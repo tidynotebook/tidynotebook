@@ -370,6 +370,38 @@ await test('a note switch shows the history of the new note', async () => {
   await act(finishStoreWork);
 });
 
+await test('a failed read after reveal keeps the new editor and its history', async (context) => {
+  const one = await createNote('One\n', 'Replay one.md');
+  const two = await createNote('Two\n', 'Replay two.md');
+  const readCachedNote = localStore.readCachedNote.bind(localStore);
+  let destinationReads = 0;
+  context.mock.method(
+    localStore,
+    'readCachedNote',
+    (account: string, workspace: string, file: string) => {
+      if (file === two && ++destinationReads > 1)
+        return Promise.reject(new Error('The repeated read aborted.'));
+      return readCachedNote(account, workspace, file);
+    },
+  );
+
+  await render(openNote(one));
+  await waitForEditor();
+  await render(openNote(two));
+  await waitForEditor('Two\n');
+  const revealed = view();
+  await act(finishStoreWork);
+  assert.ok(destinationReads > 1);
+  assert.equal(available('Undo'), false);
+  await type(' next');
+  assert.equal(view(), revealed);
+  assert.equal(available('Undo'), true);
+  await press(historyButton('Undo'));
+  assert.equal(view().state.doc.toString(), 'Two\n');
+  await render(null);
+  await act(finishStoreWork);
+});
+
 await test('a new working copy of the open editor keeps one live undo stack', async () => {
   // A note that only this editor holds, so its document is the one store
   // document of the note.

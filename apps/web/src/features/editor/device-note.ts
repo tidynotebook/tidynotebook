@@ -105,12 +105,9 @@ export type DeviceOpens<Store extends WatchedStore> = {
   open(store: Store, identity: NoteLoadIdentity): DeviceOpenRead;
   /** The open read of a note that started, or `null` when none did. */
   peek(store: Store, identity: NoteLoadIdentity): DeviceOpenRead | null;
-  /**
-   * Forgets every open read of one store.
-   *
-   * The screen calls this once it holds the state of a note, so a later open
-   * of any note reads the device again and never an answer that is old.
-   */
+  /** Releases the note's completed read after the loader commits its result. */
+  releaseCompleted(store: Store, identity: NoteLoadIdentity): void;
+  /** Invalidates the open reads of a store after an access reset. */
   forget(store: Store): void;
 };
 
@@ -124,7 +121,11 @@ function keyOf(identity: NoteLoadIdentity): string {
 }
 
 /** One kept read, and the end of its watch over the store. */
-type Kept = { readonly opened: DeviceOpenRead; readonly stop: () => void };
+type Kept = {
+  readonly opened: DeviceOpenRead;
+  readonly stop: () => void;
+  completed: boolean;
+};
 
 /**
  * Keeps the one open read of each note until the screen holds it, or until
@@ -166,12 +167,26 @@ export function createDeviceOpens<Store extends WatchedStore>(
       const kept: Kept = {
         opened: { read, held: Promise.race([answered, spent]) },
         stop: unsubscribe,
+        completed: false,
       };
+      const complete = (): void => {
+        kept.completed = true;
+      };
+      void read.then(complete, complete);
       ofStore.set(key, kept);
       return kept.opened;
     },
     peek(store, identity): DeviceOpenRead | null {
       return reads.get(store)?.get(keyOf(identity))?.opened ?? null;
+    },
+    releaseCompleted(store, identity): void {
+      const ofStore = reads.get(store);
+      if (ofStore === undefined) return;
+      const key = keyOf(identity);
+      const kept = ofStore.get(key);
+      if (kept === undefined || !kept.completed) return;
+      kept.stop();
+      ofStore.delete(key);
     },
     forget(store): void {
       for (const kept of reads.get(store)?.values() ?? []) kept.stop();

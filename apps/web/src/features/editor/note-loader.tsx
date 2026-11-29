@@ -32,6 +32,7 @@ import {
   use,
   useCallback,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type ReactNode,
@@ -215,20 +216,27 @@ export function NoteEditorLoader({
   const selectNameOnFirstFocus =
     focusText && routeFields['selectNoteName'] !== false;
 
+  const canUseLoad = useEffectEvent(
+    (source: LocalStore | null, opening: NoteLoadIdentity): boolean =>
+      source === store && isSameNote(identity, opening),
+  );
+  const revealedEditor = useEffectEvent(() =>
+    status.kind === 'ready' ? status : null,
+  );
   const cancelLoad = useRef<() => void>(() => {});
   // A purge also blocks a reload queued before React commits its state.
   const purgedIdentity = useRef<NoteLoadIdentity | null>(null);
   const serverDeletedIdentity = useRef<NoteLoadIdentity | null>(null);
   useEffect(() => {
-    let cancelled = false;
-    cancelLoad.current = () => {
-      cancelled = true;
-    };
+    const request = new AbortController();
+    const opening = { accountId, workspaceId, fileId };
+    const stale = (): boolean =>
+      request.signal.aborted || !canUseLoad(store, opening);
+    cancelLoad.current = () => request.abort();
     /** Open the note from the device first, then the server, and check Trash for a deleted note. */
     async function load(): Promise<void> {
       const quiet = quietReload.current && statusKind.current === 'ready';
       quietReload.current = false;
-      const opening = { accountId, workspaceId, fileId };
       if (
         purgedIdentity.current !== null &&
         isSameNote(purgedIdentity.current, opening)
@@ -236,18 +244,22 @@ export function NoteEditorLoader({
         setStatus({ kind: 'purged' });
         return;
       }
-      // The first render of this note started the read of the device and
-      // waited for it, so that read answers here when the store has not
-      // changed the note since. A note on the screen never goes back to the
-      // loading state: a read that follows it is quiet.
-      const started = store === null ? null : deviceOpens.peek(store, opening);
+      // Cleanup abandons only this request. Render and effect replay share
+      // the read until it is committed or a store change invalidates it.
+      const started = store === null ? null : deviceOpens.open(store, opening);
       if (!quiet && statusKind.current !== 'ready')
         setStatus({ kind: 'loading' });
-      if (store !== null) {
-        const device = await (started?.read ?? readDeviceNote(store, opening));
-        if (cancelled) return;
-        if (device !== null) {
-          setStatus(device);
+      if (store !== null && started !== null) {
+        let read = started;
+        let device = await read.read;
+        while (!stale() && deviceOpens.peek(store, opening) !== read) {
+          read = deviceOpens.open(store, opening);
+          device = await read.read;
+        }
+        if (stale()) return;
+        const current = device ?? revealedEditor();
+        if (current !== null) {
+          setStatus(current);
           return;
         }
       }
@@ -257,8 +269,13 @@ export function NoteEditorLoader({
         path: { workspaceId, fileId },
         query: { content: 'full' },
       });
-      if (cancelled) return;
+      if (stale()) return;
       if (result.error !== undefined || result.data === undefined) {
+        const revealed = revealedEditor();
+        if (revealed !== null) {
+          setStatus(revealed);
+          return;
+        }
         const code = result.response?.status ?? 0;
         if (code === 404) {
           // A cold snapshot need not hold deleted files. The regular file
@@ -271,11 +288,11 @@ export function NoteEditorLoader({
               path: { workspaceId },
               query: cursor === undefined ? {} : { cursor },
             });
-            if (cancelled) return;
+            if (stale()) return;
             // A restore can reach the device during any page or failed read.
             const current =
               store === null ? null : await readDeviceNote(store, opening);
-            if (cancelled) return;
+            if (stale()) return;
             if (current !== null) {
               serverDeletedIdentity.current = null;
               setStatus(current);
@@ -347,7 +364,7 @@ export function NoteEditorLoader({
           : await store
               .readCachedNote(accountId, workspaceId, fileId)
               .catch(() => null);
-      if (cancelled) return;
+      if (stale()) return;
       const servedDocument = head?.document ?? null;
       const paired =
         kept !== null && !kept.deleted && kept.document !== null ? kept : null;
@@ -374,24 +391,18 @@ export function NoteEditorLoader({
       });
     }
     void load();
-    return () => {
-      cancelled = true;
-    };
+    return () => request.abort();
   }, [store, accountId, workspaceId, fileId, reloadToken, setStatus]);
 
-  // Once the loader holds the state of this note, no render asks the device
-  // again, so the open reads are done. A read that a navigation started and
-  // left goes when the screen does. A later open reads the device afresh.
-  const holdsNote = isSameNote(loadState.identity, identity);
+  // Release the read after its result belongs to the committed loader.
   useEffect(() => {
-    if (store !== null && holdsNote) deviceOpens.forget(store);
-  }, [store, holdsNote, accountId, workspaceId, fileId]);
-  useEffect(() => {
-    if (store === null) return;
-    return () => {
-      deviceOpens.forget(store);
-    };
-  }, [store]);
+    if (
+      store !== null &&
+      loadState.status.kind !== 'loading' &&
+      isSameNote(loadState.identity, { accountId, workspaceId, fileId })
+    )
+      deviceOpens.releaseCompleted(store, loadState.identity);
+  }, [store, loadState, accountId, workspaceId, fileId]);
 
   // A restore can reach this device while the note screen shows it as deleted.
   // The loader then reads the note again. The open editor keeps its instance,

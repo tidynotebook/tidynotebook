@@ -210,6 +210,21 @@ await test('a read that outlasts the hold answers slow and keeps its answer', as
   assert.equal(await opened.read, heldNote);
 });
 
+await test('releasing a note keeps a pending read until it completes', async () => {
+  const { opens, reads, answer } = controlled();
+  const store = fakeStore();
+  const pending = opens.open(store, identity);
+  opens.releaseCompleted(store, identity);
+  assert.equal(opens.open(store, identity), pending);
+  assert.equal(reads(), 1);
+
+  answer(heldNote);
+  assert.equal(await pending.read, heldNote);
+  opens.releaseCompleted(store, identity);
+  assert.equal(opens.peek(store, identity), null);
+  assert.equal(store.watchers(), 0);
+});
+
 await test('a note only the server can open answers server', async () => {
   const { opens, answer } = controlled();
   const opened = opens.open(fakeStore(), identity);
