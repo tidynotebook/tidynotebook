@@ -1,5 +1,5 @@
 /** The public content frame. Put the gutter outside the capped container. */
-export const pageGutter = 'px-6 coarse:px-4';
+export const pageGutter = 'px-6 narrow-coarse:px-4';
 
 export const publicLayout = {
   gutter: `${pageGutter} flex flex-col items-center`,

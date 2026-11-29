@@ -33,7 +33,7 @@ export function ContentHeader({
       padY={padY}
       gap={2}
       justify="between"
-      className={`ui-settings-heading relative shrink-0 ${pad === undefined && padY === undefined ? 'coarse:h-11' : ''} ${fixedRegionClasses('bottom')} ${className}`}
+      className={`ui-settings-heading relative shrink-0 ${pad === undefined && padY === undefined ? 'coarse:h-touch-target' : ''} ${fixedRegionClasses('bottom')} ${className}`}
     >
       {children}
     </Inline>
@@ -72,7 +72,7 @@ export function HeaderSlot({
     <span
       {...props}
       data-header-slot={side}
-      className={`relative inline-flex h-6 ${targetWidth ? 'min-w-7 coarse:min-w-11' : 'w-4'} shrink-0 items-center justify-center ${className}`}
+      className={`relative inline-flex h-6 ${targetWidth ? 'min-w-7 coarse:min-w-touch-target' : 'w-4'} shrink-0 items-center justify-center ${className}`}
     >
       {children}
     </span>

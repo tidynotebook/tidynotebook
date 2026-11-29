@@ -82,74 +82,6 @@ const spaces = {
     12: 'gap-12',
   },
 } as const;
-const touchSpaces = {
-  gx: {
-    0: 'coarse:gap-x-0',
-    0.5: 'coarse:gap-x-0.5',
-    1: 'coarse:gap-x-1',
-    2: 'coarse:gap-x-2',
-    3: 'coarse:gap-x-3',
-    4: 'coarse:gap-x-4',
-    6: 'coarse:gap-x-6',
-    8: 'coarse:gap-x-8',
-    12: 'coarse:gap-x-12',
-  },
-  gy: {
-    0: 'coarse:gap-y-0',
-    0.5: 'coarse:gap-y-0.5',
-    1: 'coarse:gap-y-1',
-    2: 'coarse:gap-y-2',
-    3: 'coarse:gap-y-3',
-    4: 'coarse:gap-y-4',
-    6: 'coarse:gap-y-6',
-    8: 'coarse:gap-y-8',
-    12: 'coarse:gap-y-12',
-  },
-  p: {
-    0: 'coarse:p-0',
-    0.5: 'coarse:p-0.5',
-    1: 'coarse:p-1',
-    2: 'coarse:p-2',
-    3: 'coarse:p-3',
-    4: 'coarse:p-4',
-    6: 'coarse:p-6',
-    8: 'coarse:p-8',
-    12: 'coarse:p-12',
-  },
-  px: {
-    0: 'coarse:px-0',
-    0.5: 'coarse:px-0.5',
-    1: 'coarse:px-1',
-    2: 'coarse:px-2',
-    3: 'coarse:px-3',
-    4: 'coarse:px-4',
-    6: 'coarse:px-6',
-    8: 'coarse:px-8',
-    12: 'coarse:px-12',
-  },
-  py: {
-    0: 'coarse:py-0',
-    0.5: 'coarse:py-0.5',
-    1: 'coarse:py-1',
-    2: 'coarse:py-2',
-    3: 'coarse:py-3',
-    4: 'coarse:py-4',
-    6: 'coarse:py-6',
-    8: 'coarse:py-8',
-    12: 'coarse:py-12',
-  },
-  gap: {
-    0: 'coarse:gap-0',
-    0.5: 'coarse:gap-0.5',
-    1: 'coarse:gap-1',
-    2: 'coarse:gap-2',
-    3: 'coarse:gap-3',
-    4: 'coarse:gap-4',
-    6: 'coarse:gap-6',
-    8: 'coarse:gap-8',
-    12: 'coarse:gap-12',
-  },
-} as const;
 export function spaceClasses(
   kind: keyof typeof spaces,
   value: SpaceValue | undefined,
@@ -157,7 +89,7 @@ export function spaceClasses(
   if (value === undefined) return '';
   return typeof value === 'number'
     ? spaces[kind][value]
-    : `${spaces[kind][value.fine]} ${touchSpaces[kind][value.coarse]}`;
+    : `${spaces[kind][value.fine]} narrow-coarse:${spaces[kind][value.coarse]}`;
 }
 export function insetClasses({ pad, padX, padY }: InsetProps): string {
   return [
@@ -412,7 +344,7 @@ export function StatusLine<T extends Tag = 'div'>({
     as ?? 'div',
     {
       ...rest,
-      className: `flex w-full shrink-0 items-center gap-2 px-2 py-2 text-secondary coarse:px-3 ${className}`,
+      className: `flex w-full shrink-0 items-center gap-2 px-2 py-2 text-secondary narrow-coarse:px-3 ${className}`,
     },
     children,
   );

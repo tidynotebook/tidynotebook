@@ -234,3 +234,18 @@ desktop session and a 390 by 844 touch session. It checks the caret against
 the text and saves light and dark screenshots in `.local-app/screenshots/`.
 Set `REMOTE_CARET_ENGINE=webkit` and `PLAYWRIGHT_MODULE` to run the same
 checks with Playwright WebKit.
+
+## Wide touch density
+
+Run the density check with agent-browser and a signed-in test account. The
+workspace must have two or more notes in the same date group and two or more
+visible rows in the sidebar tree.
+
+```sh
+UI_AUDIT_STATE=.local-app/review-session.json \
+UI_AUDIT_WORKSPACE=workspace-id \
+pnpm test:browser:density
+```
+
+The check measures the distance between rows and the account button height on
+a tablet, a phone and a desktop.

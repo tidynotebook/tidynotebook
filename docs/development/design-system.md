@@ -5,7 +5,19 @@ This page owns the UI composition, spacing, density and depth contract for every
 ## Rules
 
 Use Tailwind in `packages/ui` components. Features compose them without spacing, size or depth rules.
-Use one spacing scale and the named size roles. `apps/web/src/tailwind.css` owns all tokens in `@theme`. The `coarse:` and `fine:` variants select pointer density. Width selects layout. Pointer type selects density only. A component defines both densities with one rule set.
+Use one spacing scale and the named size roles. `apps/web/src/tailwind.css` owns all tokens in `@theme`. Width selects layout. Pointer type selects input behavior. Width and pointer type together select density. A component defines its densities with one rule set.
+
+- Fine uses the default sizes, spacing and UI text.
+- Narrow coarse uses the larger phone sizes, spacing and UI text below the `md` breakpoint.
+- Wide coarse starts at `md`, where the sidebar becomes persistent. It uses fine spacing and UI text with a shared 40 px touch target. Note text stays at 16 px.
+
+The 40 px target meets the 24 px minimum in WCAG 2.5.8. The design uses 40 px
+on wide touch screens, below the 44 px size in WCAG 2.5.5 at level AAA.
+[WCAG 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
+[WCAG 2.5.5](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html)
+
+Use `coarse:` and `fine:` for input behavior. Use `narrow-coarse:` and
+`wide-coarse:` for sizes and spacing that depend on both input and width.
 
 Parents own padding and gaps; children have no outer margins. Keep padding symmetric,
 with `pad`, or symmetric `padX` and `padY`.
@@ -34,7 +46,8 @@ Overlay and raised-card state tokens keep at least 1.2:1 surface contrast.
 `apps/web/src/tailwind.css` owns spacing, sizes, radius, shadows, surfaces and type roles. Use Tailwind tokens, not spacing variables or arbitrary values.
 
 Typed spacing steps are `0`, `0.5`, `1`, `2`, `3`, `4`, `6`, `8` and `12`,
-or a `fine` and `coarse` pair. Shared size roles distinguish glyphs, controls,
+or a `fine` and `coarse` pair. Wide coarse takes the `fine` spacing in a pair.
+Shared size roles distinguish glyphs, controls,
 row actions, toolbars, headers and rails. Code owns their values.
 
 Use `text-title-page`, `text-title-header`, `text-body`, `text-label`,
@@ -90,11 +103,11 @@ doubled-class selectors or inline spacing styles. Runtime overlay and viewport c
   glyphs align with the body inset. Its footer has one full-width primary
   button and adds the safe area at the bottom.
 - `Dialog` owns equal desktop padding and title, body and footer gaps. The command frame owns block insets and gaps; regions own equal side insets (desktop 6, phone 4) for row fills.
-  The bare query field owns its 32 px fine or 44 px coarse target height and equal inner block padding (4 px fine, 8 px coarse). A row divider stays outside layout at the field edge. Frame gaps after the divider do not replace inner field padding.
+  The bare query field owns its target height and equal inner block padding. Its height is 32 px for fine, 44 px for narrow coarse and 40 px for wide coarse. A row divider stays outside layout at the field edge. Frame gaps after the divider do not replace inner field padding.
   The phone handle and safe area are sheet chrome outside the content inset. Footers align inline actions to the end.
 - `Menu` and `Popover` own equal padding, the overlay surface and menu rows.
 
-Command result rows keep their content at the dialog inset. Their optical fills extend into the gutter, to 4 px from the phone sheet edge. Coarse list rows have 44 px targets.
+Command result rows keep their content at the dialog inset. Their optical fills extend into the gutter, to 4 px from the phone sheet edge. One-line touch list rows use equal padding around the 20 px line box. They have 44 px targets in narrow coarse and 40 px targets in wide coarse.
 
 ## Sidebar
 

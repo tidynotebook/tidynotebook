@@ -54,7 +54,7 @@ export function noteNameFieldClassName(): string {
 export const noteNameFieldText = `px-1 py-1 text-body`;
 export const noteNameReadOnlyClassName = `min-w-0 truncate border border-transparent ${noteNameFieldText}`;
 export const noteNameFieldContainer =
-  'relative inline-grid min-w-0 max-w-full coarse:h-11';
+  'relative inline-grid min-w-0 max-w-full coarse:h-touch-target';
 export const noteNameFieldMeasure = `invisible overflow-hidden whitespace-pre border border-transparent ${noteNameFieldText}`;
 export function frameContentClassName(): string {
   return 'flex overflow-hidden flex-1 flex-col overflow-y-auto';

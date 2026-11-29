@@ -204,21 +204,21 @@ export function buttonClassName(
   const iconSizes = {
     // The target uses leading row padding; the glyph keeps its original slot.
     row: compact
-      ? 'h-7 w-7 pl-1 coarse:h-9 coarse:w-8 coarse:pl-2'
-      : 'h-7 w-7 coarse:h-9 coarse:w-10',
-    toolbar: 'h-7 w-7 coarse:h-10 coarse:w-10',
-    header: 'h-7 w-7 coarse:h-11 coarse:w-11',
-    rail: 'h-7 w-7 coarse:h-11 coarse:w-11',
-    stack: 'h-7 coarse:h-11 coarse:min-w-11',
+      ? 'h-7 w-7 pl-1 coarse:w-8 coarse:pl-2 narrow-coarse:h-9 wide-coarse:h-touch-target'
+      : 'h-7 w-7 narrow-coarse:h-9 narrow-coarse:w-10 wide-coarse:size-touch-target',
+    toolbar: 'h-7 w-7 narrow-coarse:size-10 wide-coarse:size-touch-target',
+    header: 'h-7 w-7 coarse:size-touch-target',
+    rail: 'h-7 w-7 coarse:size-touch-target',
+    stack: 'h-7 coarse:h-touch-target coarse:min-w-touch-target',
   } as const;
   const textPadding = options.endAligned
-    ? 'ps-2 coarse:ps-4'
+    ? 'ps-2 narrow-coarse:ps-4'
     : size === 'compact' && !compact
-      ? 'px-2 coarse:px-4'
-      : 'px-3 coarse:px-4';
+      ? 'px-2 narrow-coarse:px-4'
+      : 'px-3 narrow-coarse:px-4';
   const sizeClass = options.iconOnly
     ? `ui-icon-button ${iconSizes[options.iconSize ?? 'header']} p-0`
-    : `${compactSize ? 'h-7' : 'h-8'} ${textPadding} coarse:h-11`;
+    : `${compactSize ? 'h-7' : 'h-8'} ${textPadding} coarse:h-touch-target`;
   return [
     `ui-button inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md text-label no-underline ${transitionSurface} ${compact ? 'focus-visible:outline-none' : options.iconOnly ? focusOutlineInset : focusOutline} disabled:cursor-not-allowed`,
     variantClass,
@@ -232,10 +232,9 @@ export function buttonClassName(
 /**
  * The visible surface inside a compact button.
  *
- * The button keeps its 44 px touch target. A small surface is 32 px under
- * touch and 28 px on a desktop. It takes the focus treatment, fill, and hover
- * state that a person sees. An icon-only surface stays square. A disclosure
- * uses glyph padding to keep its fill inside the row focus outline.
+ * The visible surface takes the focus treatment, fill and hover state.
+ * An icon-only surface stays square. A disclosure uses glyph padding to
+ * keep its fill inside the row focus outline.
  */
 export function compactButtonVisualClassName(options: {
   readonly variant?: ButtonVariant | undefined;
@@ -337,9 +336,9 @@ export function controlStripClassName(): string {
  * The appearance of a clickable row, as classes.
  *
  * One recipe for every row a person can press: a tree row, a list row, a menu
- * row, a row of the command palette and a footer row of the sidebar. A row is
- * 28 px on a desktop and 44 px under touch, it separates from its neighbour
- * by space and by fill and never by a rule, and it takes no ring.
+ * row, a row of the command palette and a footer row of the sidebar. One
+ * line of text and equal padding give a row its height. Space and fill
+ * separate adjacent rows.
  *
  * `selected` is the choice a person made, for example the folder that a new
  * note goes into. `current` is the route that is open, which a row states to
@@ -365,7 +364,9 @@ export function controlStripClassName(): string {
  */
 /** Row content stays on the parent edge; its painted hit surface grows into the gutter. */
 export const contentEdgeRowClassName =
-  'ui-content-row relative isolate before:absolute before:inset-y-0 before:-inset-x-2 coarse:before:-inset-x-3 before:-z-10 before:rounded-md coarse:before:rounded-lg before:bg-inherit before:pointer-events-auto';
+  'ui-content-row relative isolate before:absolute before:inset-y-0 before:-inset-x-2 narrow-coarse:before:-inset-x-3 before:-z-10 before:rounded-md coarse:before:rounded-lg before:bg-inherit before:pointer-events-auto';
+
+export const touchRowPadding = 'coarse:py-touch-row';
 
 export function rowClassName(
   options: {
@@ -408,7 +409,7 @@ export function rowClassName(
       : 'disabled:cursor-not-allowed disabled:text-muted disabled:hover:bg-transparent disabled:hover:text-muted'
     : '';
   return [
-    `${options.layout === false ? '' : 'ui-tree-row flex items-center gap-2 rounded-md py-1 coarse:py-3 coarse:rounded-lg ' + (options.flush === true || options.contentEdge ? 'px-0' : 'px-2 coarse:px-3')} text-body ${colour} no-underline ${transitionSurface}`,
+    `${options.layout === false ? '' : 'ui-tree-row flex items-center gap-2 rounded-md py-1 coarse:rounded-lg ' + touchRowPadding + ' ' + (options.flush === true || options.contentEdge ? 'px-0' : 'px-2 narrow-coarse:px-3')} text-body ${colour} no-underline ${transitionSurface}`,
     options.contentEdge ? contentEdgeRowClassName : '',
     interactive ? 'cursor-pointer' : '',
     disabled,
@@ -436,7 +437,7 @@ export function sidebarViewClassName(options: {
   readonly current: boolean;
 }): string {
   return [
-    `ui-button ui-icon-button h-7 w-7 p-0 coarse:h-11 coarse:w-11 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md ${transitionSurface} ${focusOutline}`,
+    `ui-button ui-icon-button h-7 w-7 p-0 coarse:size-touch-target inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md ${transitionSurface} ${focusOutline}`,
     options.current
       ? 'bg-active text-strong'
       : 'text-muted hover:bg-hover hover:text-strong',
@@ -470,7 +471,7 @@ export function taskBoxClassName(): string {
  */
 export function tabClassName(options: { readonly selected: boolean }): string {
   return [
-    `ui-button ui-compact h-7 px-3 coarse:h-11 coarse:px-4 inline-flex shrink-0 cursor-pointer items-center rounded-md text-label ${transitionSurface} ${focusOutline}`,
+    `ui-button ui-compact h-7 px-3 coarse:h-touch-target narrow-coarse:px-4 inline-flex shrink-0 cursor-pointer items-center rounded-md text-label ${transitionSurface} ${focusOutline}`,
     options.selected
       ? 'bg-active text-strong'
       : 'text-muted hover:bg-hover hover:text-strong',
@@ -487,7 +488,7 @@ export function tabClassName(options: { readonly selected: boolean }): string {
  * field.
  */
 export function inlineFieldClassName(): string {
-  return `ui-field h-8 px-3 coarse:h-11 min-w-0 flex-1 rounded-md border bg-app text-body text-strong outline-none ${transitionField} border-edge-line focus-visible:border-focus`;
+  return `ui-field h-8 px-3 coarse:h-touch-target min-w-0 flex-1 rounded-md border bg-app text-body text-strong outline-none ${transitionField} border-edge-line focus-visible:border-focus`;
 }
 
 /** The classes of the parts of one checkbox and its label. */
@@ -612,7 +613,7 @@ export function fieldClassName(
   } = {},
 ): string {
   return [
-    `ui-field h-8 px-3 coarse:h-11 w-full ${fieldSurface} text-body`,
+    `ui-field h-8 px-3 coarse:h-touch-target w-full ${fieldSurface} text-body`,
     fieldEdge(options.invalid === true),
     options.className ?? '',
   ]
@@ -658,7 +659,7 @@ export function textAreaClassName(
  * equal inner block padding, including the space above a containing row edge.
  */
 export function bareFieldClassName(): string {
-  return `ui-field ui-bare-field h-8 coarse:h-11 py-1 coarse:py-2 min-w-0 flex-1 border-0 bg-transparent text-body text-strong outline-none placeholder:text-muted`;
+  return `ui-field ui-bare-field h-8 coarse:h-touch-target py-1 coarse:py-2 min-w-0 flex-1 border-0 bg-transparent text-body text-strong outline-none placeholder:text-muted`;
 }
 
 /**
@@ -767,7 +768,7 @@ export function calendarDayClassName(options: {
         ? 'text-ink'
         : 'text-muted';
   return [
-    `ui-calendar-day h-7 coarse:h-11 p-0 relative inline-flex w-full cursor-pointer items-center justify-center rounded-md border text-body tabular-nums ${transitionSurface} ${focusOutlineInset}`,
+    `ui-calendar-day h-7 coarse:h-touch-target p-0 relative inline-flex w-full cursor-pointer items-center justify-center rounded-md border text-body tabular-nums ${transitionSurface} ${focusOutlineInset}`,
     options.today ? 'border-edge-line text-label' : 'border-transparent',
     options.selected
       ? 'bg-active text-label'
@@ -823,10 +824,8 @@ export function buttonName(options: {
 /**
  * The approved history controls are tools of the format row.
  *
- * The button is the target of a small compact tool: 44 px under touch and the
- * 28 px of every other tool on a desktop, so the row keeps one width and one
- * gap. The surface inside it carries the look, so Undo and Redo show the same
- * 16 px glyph, fill and colours as every other tool of the row. A history
+ * The button uses the compact target. Undo and Redo show the same 16 px
+ * glyph size, fill and colours as the other tools. A history
  * control is unavailable through `aria-disabled` and not `disabled`, so it
  * keeps the focus, and its muted colour is written here and not read from a
  * `group-disabled` state that never applies to it.

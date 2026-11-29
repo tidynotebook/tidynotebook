@@ -225,7 +225,7 @@ export function Button({
       {...nativeProps}
       ref={buttonRef ?? nativeRef}
       type={type ?? 'button'}
-      className={`${full ? 'w-full' : ''} ${classes} ${optical ? 'absolute inset-x-1 top-0 coarse:inset-x-0' : ''} ${settingsRow ? 'ds-row-button absolute left-0 top-1/2 -translate-y-1/2 h-7 w-full px-2 coarse:h-11 coarse:border-0 coarse:bg-transparent coarse:px-0 ' : ''} ${settingsRow && variant === 'secondary' && tone !== 'danger' ? 'coarse:text-accent' : ''}`}
+      className={`${full ? 'w-full' : ''} ${classes} ${optical ? 'absolute inset-x-1 top-0 coarse:inset-x-0' : ''} ${settingsRow ? 'ds-row-button absolute left-0 top-1/2 -translate-y-1/2 h-7 w-full px-2 coarse:h-touch-target coarse:border-0 coarse:bg-transparent coarse:px-0 ' : ''} ${settingsRow && variant === 'secondary' && tone !== 'danger' ? 'coarse:text-accent' : ''}`}
       disabled={disabled ?? false}
       onClick={onClick}
       aria-label={name.ariaLabel}
@@ -256,11 +256,11 @@ export function Button({
   if (optical)
     return (
       <span
-        className={`relative inline-flex h-7 shrink-0 coarse:h-11 ${hideTextOnPhone ? 'coarse:max-md:w-11' : ''}`}
+        className={`relative inline-flex h-7 shrink-0 coarse:h-touch-target ${hideTextOnPhone ? 'coarse:max-md:w-11' : ''}`}
       >
         <span
           aria-hidden="true"
-          className="invisible inline-flex items-center gap-2 px-3 text-label coarse:px-4"
+          className="invisible inline-flex items-center gap-2 px-3 text-label narrow-coarse:px-4"
         >
           {content}
         </span>
@@ -816,7 +816,7 @@ export function Switch({
           aria-label={label}
           aria-checked={checked}
           disabled={disabled}
-          className="absolute left-1/2 top-1/2 inline-flex h-7 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center bg-transparent p-0 coarse:h-11"
+          className="absolute left-1/2 top-1/2 inline-flex h-7 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center bg-transparent p-0 coarse:h-touch-target"
           onClick={() => onChange(!checked)}
         >
           <span className={classes.track}>

@@ -2,9 +2,25 @@
 @custom-variant coarse (@media (pointer: coarse));
 @custom-variant fine (@media (pointer: fine));
 @custom-variant fine-hover (@media (hover: hover) and (pointer: fine));
+@custom-variant narrow-coarse {
+  @media (pointer: coarse) {
+    @variant max-md {
+      @slot;
+    }
+  }
+}
+@custom-variant wide-coarse {
+  @media (pointer: coarse) {
+    @variant md {
+      @slot;
+    }
+  }
+}
 @import 'tailwindcss';
 @source "../../../packages/ui/src";
 @source "../../../packages/editor/src";
+/* The UI spacing helper composes these typed classes. */
+@source inline("narrow-coarse:{gap-x,gap-y,p,px,py,gap}-{0,0.5,1,2,3,4,6,8,12}");
 /*
  * The published page of decision 0031 is a document that the server writes, and
  * it loads this one built stylesheet so that it cannot drift from the theme.
@@ -142,6 +158,10 @@
 
   --spacing: 0.25rem;
   --spacing-header: 2.75rem;
+  --spacing-touch-target: 2.75rem;
+  --spacing-touch-row: calc(
+    (var(--spacing-touch-target) - var(--text-ui--line-height)) / 2
+  );
   /*
    * The height of the frame: the visible part of the screen, which
    * `shell/viewport-fit.ts` writes while the iOS keyboard is open, and the
@@ -283,7 +303,13 @@
 }
 
 /* Fields share the body role. The iOS viewport rule prevents focus zoom. */
-@media (pointer: coarse) {
+@variant wide-coarse {
+  :root {
+    --spacing-touch-target: 2.5rem;
+  }
+}
+
+@variant narrow-coarse {
   :root {
     --text-page: 1.25rem;
     --text-page--line-height: 1.75rem;

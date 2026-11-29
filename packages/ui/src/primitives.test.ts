@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { insetClasses, spaceClasses } from '../dist/primitives.js';
+import { listRowClasses } from '../dist/layout.js';
+
+await test('spacing pairs use the larger inset and gap only on narrow touch screens', () => {
+  assert.equal(
+    spaceClasses('gap', { fine: 2, coarse: 3 }),
+    'gap-2 narrow-coarse:gap-3',
+  );
+  assert.equal(
+    insetClasses({ padX: { fine: 6, coarse: 4 } }).trim(),
+    'px-6 narrow-coarse:px-4',
+  );
+  assert.equal(spaceClasses('gy', 2), 'gap-y-2');
+});
+
+await test('menu and tree rows share the wide touch row padding', () => {
+  const menu = listRowClasses('menu').split(' ');
+  assert.ok(menu.includes('py-1'));
+  assert.ok(menu.includes('narrow-coarse:py-2'));
+  assert.ok(menu.includes('wide-coarse:py-touch-row'));
+  const tree = listRowClasses('tree').split(' ');
+  assert.ok(tree.includes('py-1'));
+  assert.ok(tree.includes('coarse:py-touch-row'));
+});

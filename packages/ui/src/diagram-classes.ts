@@ -2,7 +2,7 @@
 export const diagramBlockClasses = {
   framePadding: 'p-2',
   outer: 'notes-diagram min-w-0 w-full',
-  header: 'flex h-8 items-center justify-between gap-2 coarse:h-11',
+  header: 'flex h-8 items-center justify-between gap-2 coarse:h-touch-target',
   caption: 'text-secondary text-muted',
   body: 'relative min-w-0 w-full',
   viewport:
