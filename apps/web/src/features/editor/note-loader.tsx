@@ -218,8 +218,9 @@ export function NoteEditorLoader({
     (source: LocalStore | null, opening: NoteLoadIdentity): boolean =>
       source === store && isSameNote(identity, opening),
   );
+  // A recovery screen is not an editor. It must read again after a choice.
   const revealedEditor = useEffectEvent(() =>
-    status.kind === 'ready' ? status : null,
+    status.kind === 'ready' && status.recovery === undefined ? status : null,
   );
   const cancelLoad = useRef<() => void>(() => {});
   // A purge also blocks a reload queued before React commits its state.

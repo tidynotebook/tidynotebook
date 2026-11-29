@@ -3034,6 +3034,34 @@ await test('work of an old generation is refused and the note stays readable', a
   await store.close();
 });
 
+await test('a document that cannot be decoded fails a cached open as a storage error', async () => {
+  const backend = createBackend('document-undecodable');
+  const store = await openLocalStore(origin, backend.options());
+  const account = randomUUID();
+  const workspace = randomUUID();
+  const fileId = randomUUID();
+  const head = await cacheHeldNote(store, account, workspace, fileId, 'one\n');
+  const work = typeInto(head, 'one\ntwo\n');
+  await store.appendNoteWork(account, workspace, fileId, 1, work.update, 'c');
+  await store.close();
+  await withRawDatabase(backend, async (tables) => {
+    const row = await tables.documents.get([
+      origin,
+      account,
+      workspace,
+      fileId,
+    ]);
+    assert.ok(row !== undefined);
+    await tables.documents.put({ ...row, bytes: new Uint8Array([255, 1, 2]) });
+  });
+  const reopened = await openLocalStore(origin, backend.options());
+  await assert.rejects(
+    reopened.readCachedNote(account, workspace, fileId),
+    (error: unknown) => isLocalStorageError(error),
+  );
+  await reopened.close();
+});
+
 await test('an update that the document cannot take never makes the note unreadable', async () => {
   // Record 0181. An append that failed left the appends after it with work
   // that names what it wrote, and an earlier release stored them. The fold

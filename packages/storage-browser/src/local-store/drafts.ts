@@ -348,7 +348,9 @@ export function createDraftsSlice(ctx: LocalStoreContext): DraftsSlice {
             }),
         ),
       );
-      const row = foldDocumentRow(key, snapshot.row, snapshot.updates);
+      const row = await guard('reading a cached note', async () =>
+        foldDocumentRow(key, snapshot.row, snapshot.updates),
+      );
       const document: NoteDocument | null =
         row === null ? null : { bytes: row.bytes, epoch: row.epoch };
       const withDocument = (note: CachedText | null): LocalCachedNote | null =>
