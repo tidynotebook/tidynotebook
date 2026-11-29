@@ -28,14 +28,13 @@ import {
   ListRow,
   Notice,
   Popover,
-  noteColumnInset,
-  noteColumnFineInset,
+  noteNoticeColumn,
+  noticeStack,
   Stack,
 } from '@notesapp/ui';
 import { generateUUID, workspacePresenceColor } from '@notesapp/core';
 import type { Role } from '@notesapp/api-client';
 import { useSession, useTabNoticeStream, useWorkspace } from '../../app.tsx';
-import { noteColumnClassName } from '../../lib/note-column.ts';
 import { initialOf } from '../../lib/initial.ts';
 function readProperty(value: unknown, key: string): unknown {
   return value === null || typeof value !== 'object'
@@ -443,17 +442,11 @@ export function NotePresence({
 
 export function ViewerNotice(): ReactNode {
   return (
-    <Stack
-      padY={{ fine: 0, coarse: 2 }}
-      className={noteColumnInset}
-      data-viewer-notice=""
-    >
-      <Stack align="center" className={noteColumnFineInset}>
-        <div className={noteColumnClassName()}>
-          <Notice message="View only. You can read this note and its history." />
-        </div>
+    <div className={`shrink-0 ${noteNoticeColumn}`} data-viewer-notice="">
+      <Stack padY={{ fine: 0, coarse: 2 }} className={noticeStack}>
+        <Notice message="View only. You can read this note and its history." />
       </Stack>
-    </Stack>
+    </div>
   );
 }
 

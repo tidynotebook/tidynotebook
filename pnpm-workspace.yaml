@@ -55,6 +55,7 @@ patchedDependencies:
   parse5@7.3.0: patches/parse5@7.3.0.patch
   unist-util-visit-parents@6.0.2: patches/unist-util-visit-parents@6.0.2.patch
   unist-util-visit@5.1.0: patches/unist-util-visit@5.1.0.patch
+  y-codemirror.next@0.3.6: patches/y-codemirror.next@0.3.6.patch
 # These parent packages pin affected releases. Keep the fixes within the
 # same major line. The dependency security tests exercise both refusals.
 # Remove each override when its parent selects a fixed release on its own.

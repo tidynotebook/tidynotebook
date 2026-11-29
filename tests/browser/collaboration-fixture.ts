@@ -33,6 +33,7 @@ export async function collaborationFixture(
   cleanup: (() => Promise<void>)[],
   suffix: string,
   signupEmail?: string,
+  noteText = 'We are ready to edit this note together.\n',
 ) {
   configureClient(origin, undefined);
   const tag = randomUUID().slice(0, 12);
@@ -206,7 +207,7 @@ export async function collaborationFixture(
         mutationId: randomUUID(),
         revisionId: randomUUID(),
         deviceId: randomUUID(),
-        document: firstSave('We are ready to edit this note together.\n'),
+        document: firstSave(noteText),
       },
     });
     assert.ok(note.data, JSON.stringify(note.error));

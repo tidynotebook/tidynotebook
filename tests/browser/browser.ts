@@ -125,7 +125,9 @@ export type Browser = {
   contexts(): Context[];
   close(): Promise<void>;
 };
-type Chromium = { launch(): Promise<Browser> };
+type Chromium = {
+  launch(options?: { executablePath: string }): Promise<Browser>;
+};
 /** Check the external module before its browser API is used. */
 export function hasChromium(value: unknown): value is { chromium: Chromium } {
   return (

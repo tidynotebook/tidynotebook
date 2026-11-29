@@ -192,6 +192,19 @@ node tests/browser/search-vertical-cases.ts
 
 `SEARCH_CASES_OUTPUT` selects the evidence directory.
 
+## Frame notices
+
+`notice-alignment.ts` compares both edges of the update and storage notices
+with the note text and All notes columns. Use a signed-in agent-browser
+session on a disposable deployment. Set the viewport before each run. The
+service worker must have an update waiting, and the storage notice must
+be visible. For the storage notice, set `notesapp.persistence-asked` to
+`denied` in local storage and reload.
+
+```sh
+node tests/browser/notice-alignment.ts session-name 'http://localhost:3000/w/<workspace>/notes/<note>' 'http://localhost:3000/w/<workspace>'
+```
+
 ## Workspace collaboration
 
 Use a disposable Docker deployment with the bootstrap owner. The collaboration
@@ -212,6 +225,15 @@ The command writes one JSON report per audit in the output directory, plus PNG
 and geometry files for each screen. To run one measurement alone, set
 `COLLABORATION_AUDIT=1` and run `settings-symmetry.ts`, `touch-typography.ts`
 or `content-parity.ts` with the same origin and viewport settings.
+
+`remote-caret.ts` checks remote carets with two accounts in a disposable
+deployment. Bootstrap `owner@example.com` with the collaboration fixture
+password first. Build the workspace packages and run
+`node tests/browser/remote-caret.ts` to use agent-browser. The test opens a
+desktop session and a 390 by 844 touch session. It checks the caret against
+the text and saves light and dark screenshots in `.local-app/screenshots/`.
+Set `REMOTE_CARET_ENGINE=webkit` and `PLAYWRIGHT_MODULE` to run the same
+checks with Playwright WebKit.
 
 ## Wide touch density
 

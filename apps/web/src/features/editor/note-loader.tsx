@@ -1,7 +1,6 @@
 import {
   PreviewBlock,
   Inline,
-  Inset,
   LoadingState,
   Button,
   Notice,
@@ -567,86 +566,81 @@ export function NoteEditorLoader({
 
   const activeStore = store;
   return (
-    <Inset as="div" className="flex h-full flex-col">
-      {linkNotice === '' ? null : (
-        <Inset pad={{ fine: 6, coarse: 4 }}>
+    <NoteEditor
+      // The revision decides the instance, and not the count of the reads.
+      // A read that answers with the revision the editor already holds
+      // therefore mounts nothing, so an ask that arrives before the read
+      // returns cannot start a round of mounts.
+      key={`${fileId}:${status.headRevisionId ?? 'new'}:${String(generation)}`}
+      store={store}
+      linkNotice={
+        linkNotice === '' ? null : (
           <Notice
             tone="info"
             message={linkNotice}
             onDismiss={() => setLinkNotice('')}
           />
-        </Inset>
-      )}
-      <NoteEditor
-        // The revision decides the instance, and not the count of the reads.
-        // A read that answers with the revision the editor already holds
-        // therefore mounts nothing, so an ask that arrives before the read
-        // returns cannot start a round of mounts.
-        key={`${fileId}:${status.headRevisionId ?? 'new'}:${String(generation)}`}
-        store={store}
-        accountId={accountId}
-        workspaceId={workspaceId}
-        fileId={fileId}
-        baseRevisionId={status.headRevisionId}
-        initialText={status.text}
-        readOnly={role === 'viewer'}
-        initialDocument={status.document ?? null}
-        initialPath={status.path}
-        initialWorkingCopyId={status.workingCopyId}
-        initialSequence={status.sequence}
-        focusText={focusText}
-        selectNameOnFirstFocus={selectNameOnFirstFocus}
-        onMoveToFolder={onMoveToFolder}
-        onPublish={role === 'owner' || role === 'admin' ? onPublish : undefined}
-        onHeadReplaced={reopen}
-        onOpenLink={(target: LinkTarget): void => {
-          const action = resolveLinkAction(target.target, status.path);
-          if (action.kind === 'note-id') {
+        )
+      }
+      accountId={accountId}
+      workspaceId={workspaceId}
+      fileId={fileId}
+      baseRevisionId={status.headRevisionId}
+      initialText={status.text}
+      readOnly={role === 'viewer'}
+      initialDocument={status.document ?? null}
+      initialPath={status.path}
+      initialWorkingCopyId={status.workingCopyId}
+      initialSequence={status.sequence}
+      focusText={focusText}
+      selectNameOnFirstFocus={selectNameOnFirstFocus}
+      onMoveToFolder={onMoveToFolder}
+      onPublish={role === 'owner' || role === 'admin' ? onPublish : undefined}
+      onHeadReplaced={reopen}
+      onOpenLink={(target: LinkTarget): void => {
+        const action = resolveLinkAction(target.target, status.path);
+        if (action.kind === 'note-id') {
+          setLinkNotice('');
+          void navigate(`/w/${workspaceId}/notes/${action.fileId}`);
+          return;
+        }
+        if (action.kind === 'external') {
+          setLinkNotice('');
+          void openExternalLink(action.url, flushDraft).then((opened) => {
+            if (opened === 'save-failed')
+              setLinkNotice(protocolSaveFailureNotice);
+          });
+          return;
+        }
+        if (action.kind === 'note-path') {
+          void (async (): Promise<void> => {
+            let files: readonly LocalFileSummary[];
+            try {
+              files = await activeStore.listLocalFiles(accountId, workspaceId);
+            } catch {
+              // The link stays where it is and the note stays open. When
+              // local storage stopped, the write of the note fails too, and
+              // the note states that cause once (`lib/local-write.ts`).
+              return;
+            }
+            const found = files.find(
+              (file) =>
+                file.kind === 'note' &&
+                !file.deleted &&
+                file.path === action.path,
+            );
+            if (found === undefined) {
+              setLinkNotice(missingNoteNotice);
+              return;
+            }
             setLinkNotice('');
-            void navigate(`/w/${workspaceId}/notes/${action.fileId}`);
-            return;
-          }
-          if (action.kind === 'external') {
-            setLinkNotice('');
-            void openExternalLink(action.url, flushDraft).then((opened) => {
-              if (opened === 'save-failed')
-                setLinkNotice(protocolSaveFailureNotice);
-            });
-            return;
-          }
-          if (action.kind === 'note-path') {
-            void (async (): Promise<void> => {
-              let files: readonly LocalFileSummary[];
-              try {
-                files = await activeStore.listLocalFiles(
-                  accountId,
-                  workspaceId,
-                );
-              } catch {
-                // The link stays where it is and the note stays open. When
-                // local storage stopped, the write of the note fails too, and
-                // the note states that cause once (`lib/local-write.ts`).
-                return;
-              }
-              const found = files.find(
-                (file) =>
-                  file.kind === 'note' &&
-                  !file.deleted &&
-                  file.path === action.path,
-              );
-              if (found === undefined) {
-                setLinkNotice(missingNoteNotice);
-                return;
-              }
-              setLinkNotice('');
-              void navigate(`/w/${workspaceId}/notes/${found.fileId}`);
-            })();
-            return;
-          }
-          if (classifyUrl(target.target, status.path).kind === 'blocked')
-            setLinkNotice(blockedLinkNotice);
-        }}
-      />
-    </Inset>
+            void navigate(`/w/${workspaceId}/notes/${found.fileId}`);
+          })();
+          return;
+        }
+        if (classifyUrl(target.target, status.path).kind === 'blocked')
+          setLinkNotice(blockedLinkNotice);
+      }}
+    />
   );
 }
