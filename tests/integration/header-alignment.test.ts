@@ -97,7 +97,7 @@ await test('the header reads the page gutter and uses the shared header icon slo
   assert.match(shellSource, /<IconButton\s+size="header"/);
   assert.match(css, /--spacing:\s*0.25rem/);
 });
-await test('the icon slot stays on the content edge for both pointer sizes', () => {
+await test('the icon slot stays on the content edge at each density', () => {
   assert.ok(toggleSlot.classList.contains('w-4'));
   assert.ok(toggleSlot.classList.contains('h-4'));
   assert.equal(defaultIconSize, 16);
@@ -110,10 +110,16 @@ await test('the icon slot stays on the content edge for both pointer sizes', () 
   ])
     assert.ok(toggle.classList.contains(token), token);
   assert.ok(css.includes('width: calc(var(--spacing) * 4)'));
-  for (const name of ['w-7', 'h-7', 'coarse:w-11', 'coarse:h-11'])
+  for (const name of ['w-7', 'h-7', 'coarse:size-touch-target'])
     assert.ok(toggle.classList.contains(name), name);
   assert.ok(css.includes('width: calc(var(--spacing) * 7)'));
-  assert.ok(css.includes('width: calc(var(--spacing) * 11)'));
+  assert.match(css, /--spacing-touch-target:\s*2\.75rem/);
+  assert.match(
+    css,
+    /@media \(pointer: coarse\)\s*\{\s*@media \(width >= 48rem\)\s*\{\s*:root\s*\{\s*--spacing-touch-target:\s*2\.5rem/,
+  );
+  assert.ok(css.includes('width: var(--spacing-touch-target)'));
+  assert.ok(css.includes('height: var(--spacing-touch-target)'));
 });
 await test('the avatar slot keeps the outer edge of its visible mark on the gutter', () => {
   assert.ok(accountSlot.classList.contains('w-6'));

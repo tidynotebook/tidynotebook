@@ -386,7 +386,7 @@ await test('a public report keeps a multiline field instead of a single-line hei
       transitionField,
     ),
   );
-  for (const name of ['h-8', 'coarse:h-11', 'min-h-64'])
+  for (const name of ['h-8', 'coarse:h-touch-target', 'min-h-64'])
     assert.ok(!classesOf(publishedTextAreaClasses).has(name));
 });
 
