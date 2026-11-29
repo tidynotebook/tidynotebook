@@ -2201,6 +2201,7 @@ const gridView = ViewPlugin.fromClass(
     };
     private readonly widths = new Map<string, number>();
     private readonly context: CanvasRenderingContext2D | null;
+    private readonly fonts: FontFaceSet | undefined;
     private alive = true;
     private readonly fontsChanged = (): void => {
       this.widths.clear();
@@ -2211,9 +2212,11 @@ const gridView = ViewPlugin.fromClass(
 
     constructor(view: EditorView) {
       this.view = view;
-      this.context = view.dom.ownerDocument
-        .createElement('canvas')
-        .getContext('2d');
+      const document = view.dom.ownerDocument;
+      this.context = document.createElement('canvas').getContext('2d');
+      const fonts = 'fonts' in document ? document.fonts : undefined;
+      this.fonts =
+        typeof fonts?.addEventListener === 'function' ? fonts : undefined;
       this.parts = gridParts(
         view.state,
         view.visibleRanges,
@@ -2226,11 +2229,10 @@ const gridView = ViewPlugin.fromClass(
           capture: true,
           passive: true,
         });
-      view.dom.ownerDocument.fonts.addEventListener(
-        'loadingdone',
-        this.fontsChanged,
-      );
-      void view.dom.ownerDocument.fonts.ready.then(this.fontsChanged);
+      if (this.fonts !== undefined) {
+        this.fonts.addEventListener('loadingdone', this.fontsChanged);
+        void this.fonts.ready.then(this.fontsChanged);
+      }
       this.schedule();
     }
 
@@ -2322,10 +2324,7 @@ const gridView = ViewPlugin.fromClass(
       this.tables.clear();
       this.layouts = new Map();
       this.widths.clear();
-      this.view.dom.ownerDocument.fonts.removeEventListener(
-        'loadingdone',
-        this.fontsChanged,
-      );
+      this.fonts?.removeEventListener('loadingdone', this.fontsChanged);
     }
 
     private restoreScroll(): void {
@@ -2388,7 +2387,7 @@ const gridView = ViewPlugin.fromClass(
           if (
             context === null ||
             body === null ||
-            view.dom.ownerDocument.fonts.status === 'loading'
+            this.fonts?.status === 'loading'
           )
             return null;
           const bodyStyle = getComputedStyle(body);

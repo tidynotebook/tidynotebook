@@ -55,15 +55,15 @@ export type DocumentKey = {
 };
 
 /** The updates of one note that wait to be folded into its document. */
-export async function pendingDocumentUpdates(
+export function pendingDocumentUpdates(
   tables: Tables,
   key: DocumentKey,
 ): Promise<readonly DocumentUpdateRow[]> {
-  const rows: unknown[] = await tables.documentUpdates
+  return tables.documentUpdates
     .where('[serverOrigin+accountId+workspaceId+fileId]')
     .equals([key.serverOrigin, key.accountId, key.workspaceId, key.fileId])
-    .toArray();
-  return rows.map((row: unknown) => validateDocumentUpdate(row));
+    .toArray()
+    .then((rows) => rows.map((row: unknown) => validateDocumentUpdate(row)));
 }
 
 /**
@@ -139,17 +139,15 @@ function foldUpdates(
 }
 
 /** The stored row alone, without its pending updates. */
-export async function readStoredDocumentRow(
+export function readStoredDocumentRow(
   tables: Tables,
   key: DocumentKey,
 ): Promise<DocumentRow | null> {
-  const stored: unknown = await tables.documents.get([
-    key.serverOrigin,
-    key.accountId,
-    key.workspaceId,
-    key.fileId,
-  ]);
-  return stored === undefined ? null : validateDocument(stored);
+  return tables.documents
+    .get([key.serverOrigin, key.accountId, key.workspaceId, key.fileId])
+    .then((stored: unknown) =>
+      stored === undefined ? null : validateDocument(stored),
+    );
 }
 
 /**
@@ -166,10 +164,17 @@ export async function readDocumentRow(
   key: DocumentKey,
 ): Promise<DocumentRow | null> {
   const row = await readStoredDocumentRow(tables, key);
+  return foldDocumentRow(key, row, await pendingDocumentUpdates(tables, key));
+}
+
+/** Joins a stored document and updates from the same read transaction. */
+export function foldDocumentRow(
+  key: DocumentKey,
+  row: DocumentRow | null,
+  updates: readonly DocumentUpdateRow[],
+): DocumentRow | null {
   const epoch = generationOf(row);
-  const pending = (await pendingDocumentUpdates(tables, key)).filter(
-    (update) => update.epoch === epoch,
-  );
+  const pending = updates.filter((update) => update.epoch === epoch);
   if (row === null && pending.length === 0) return null;
   const base: DocumentRow = row ?? {
     ...key,

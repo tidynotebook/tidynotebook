@@ -6,13 +6,13 @@ import type {
   LocalChange,
   NoteDocument,
 } from '@notesapp/sync';
-import type { NoteLoadStatus } from '../../lib/note-load-state.ts';
 import {
   createDeviceOpens,
   readDeviceNote,
   watchDeviceNote,
   type DeviceNoteStore,
   type DeviceOpens,
+  type DeviceRead,
   type WatchedStore,
 } from './device-note.ts';
 
@@ -90,7 +90,10 @@ await test('a note with its document opens from the device', async () => {
 await test('a note of the server without its document asks the server', async () => {
   // The editor would start that note from Markdown on this device, so the
   // server read opens it instead (records 0084, 0088).
-  assert.equal(await readDeviceNote(storeOf(cachedNote, null), identity), null);
+  assert.equal(
+    await readDeviceNote(storeOf(cachedNote, null), identity),
+    'missing',
+  );
 });
 
 await test('a note that only this device holds opens without a document', async () => {
@@ -102,7 +105,7 @@ await test('a note that only this device holds opens without a document', async 
     identity,
   );
 
-  assert.equal(status?.kind, 'ready');
+  assert.equal(typeof status === 'object' && status.kind, 'ready');
 });
 
 await test('a deleted note opens as deleted and an unknown one asks the server', async () => {
@@ -113,16 +116,16 @@ await test('a deleted note opens as deleted and an unknown one asks the server',
     ),
     { kind: 'deleted', path: 'Folder/Note one.md' },
   );
-  assert.equal(await readDeviceNote(storeOf(null, null), identity), null);
+  assert.equal(await readDeviceNote(storeOf(null, null), identity), 'missing');
 });
 
-await test('a failed read of the device asks the server', async () => {
+await test('a failed read of the device differs from a cache miss', async () => {
   const failing: DeviceNoteStore = {
     ...storeOf(cachedNote, null),
     readCachedNote: () => Promise.reject(new Error('blocked')),
   };
 
-  assert.equal(await readDeviceNote(failing, identity), null);
+  assert.equal(await readDeviceNote(failing, identity), 'failed');
 });
 
 /** A store whose announcements of change the test makes itself. */
@@ -151,11 +154,11 @@ function fakeStore(): FakeStore {
 function controlled(): {
   readonly opens: DeviceOpens<FakeStore>;
   readonly reads: () => number;
-  readonly answer: (status: NoteLoadStatus | null) => void;
+  readonly answer: (status: DeviceRead) => void;
   readonly spend: () => void;
 } {
   let count = 0;
-  let answer: (status: NoteLoadStatus | null) => void = () => undefined;
+  let answer: (status: DeviceRead) => void = () => undefined;
   let spend: () => void = () => undefined;
   const opens = createDeviceOpens<FakeStore>(
     () => {
@@ -177,7 +180,7 @@ function controlled(): {
   };
 }
 
-const heldNote: NoteLoadStatus = {
+const heldNote: DeviceRead = {
   kind: 'ready',
   path: 'Note one.md',
   text: 'held text',
@@ -210,11 +213,63 @@ await test('a read that outlasts the hold answers slow and keeps its answer', as
   assert.equal(await opened.read, heldNote);
 });
 
+await test('leaving a pending read releases the entry and its watch when it settles', async () => {
+  const { opens, reads, answer } = controlled();
+  const store = fakeStore();
+  const first = opens.acquire(store, identity);
+  first.release();
+  const replay = opens.acquire(store, identity);
+  assert.equal(replay.opened, first.opened);
+  assert.equal(reads(), 1);
+  replay.release();
+  assert.equal(store.watchers(), 1);
+
+  answer(heldNote);
+  assert.equal(await first.opened.read, heldNote);
+  assert.equal(opens.peek(store, identity), null);
+  assert.equal(store.watchers(), 0);
+});
+
+await test('a settled Suspense preview has no watch and the mounted loader can invalidate it', async () => {
+  const { opens, answer } = controlled();
+  const store = fakeStore();
+  const preview = opens.open(store, identity);
+  answer(heldNote);
+  assert.equal(await preview.held, heldNote);
+  assert.equal(store.watchers(), 0);
+  assert.equal(opens.open(store, identity), preview);
+
+  opens.invalidatePreview(store, { ...identity, kind: 'draft' });
+  assert.equal(opens.peek(store, identity), null);
+  const next = opens.open(store, identity);
+  assert.notEqual(next, preview);
+  answer(heldNote);
+  await next.held;
+  opens.clearPreview(store, identity);
+  assert.equal(opens.peek(store, identity), null);
+  assert.equal(store.watchers(), 0);
+});
+
+await test('leaving a Suspense preview drops its entry when the abandoned read settles', async () => {
+  const { opens, answer } = controlled();
+  const store = fakeStore();
+  const abandoned = opens.open(store, identity);
+  answer(heldNote);
+  const next = opens.open(store, { ...identity, fileId: 'note-two' });
+
+  await abandoned.read;
+  assert.equal(opens.peek(store, identity), null);
+  assert.equal(store.watchers(), 1);
+  answer(heldNote);
+  await next.read;
+  assert.equal(store.watchers(), 0);
+});
+
 await test('a note only the server can open answers server', async () => {
   const { opens, answer } = controlled();
   const opened = opens.open(fakeStore(), identity);
 
-  answer(null);
+  answer('missing');
   assert.equal(await opened.held, 'server');
 });
 

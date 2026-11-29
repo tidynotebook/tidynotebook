@@ -8,6 +8,7 @@
  * local head, and drops a draft that says nothing the accepted head does not
  * already say.
  */
+import { Dexie } from 'dexie';
 import { contentDigest } from '@notesapp/core';
 import {
   documentStateVector,
@@ -28,7 +29,11 @@ import {
   type DraftRow,
   type FileRow,
 } from '../database.ts';
-import { readDocumentRow } from './documents.ts';
+import {
+  foldDocumentRow,
+  pendingDocumentUpdates,
+  readStoredDocumentRow,
+} from './documents.ts';
 import {
   validateAcceptedFile,
   validateCheckpoint,
@@ -79,12 +84,12 @@ export function createDraftsSlice(ctx: LocalStoreContext): DraftsSlice {
    * body this device would need is not stored, so the caller can fall back
    * to the server instead of showing an empty note.
    */
-  const headNote = async (
+  const headNote = (
     accountId: string,
     workspaceId: string,
     fileId: string,
     file: FileRow | null,
-  ): Promise<CachedText | null> => {
+  ): CachedText | null | Promise<CachedText | null> => {
     if (file === null || file.kind !== 'note') return null;
     const acceptedPath = file.path;
     const acceptedRevisionId = file.acceptedHeadRevisionId;
@@ -103,71 +108,59 @@ export function createDraftsSlice(ctx: LocalStoreContext): DraftsSlice {
       };
     const localHead = file.localHeadRevisionId;
     if (localHead !== null && localHead !== file.acceptedHeadRevisionId) {
-      const storedCheckpoint: unknown = await tables.checkpoints.get([
-        serverOrigin,
-        accountId,
-        workspaceId,
-        localHead,
-      ]);
-      if (storedCheckpoint === undefined) return null;
-      const checkpoint = validateCheckpoint(storedCheckpoint);
-      if (checkpoint.deleted)
-        return {
-          fileId,
-          path: checkpoint.path,
-          text: '',
-          deleted: true,
-          sequence: 0,
-          baseRevisionId: checkpoint.revisionId,
-          stale: false,
-          acceptedText: null,
-          acceptedPath,
-          acceptedRevisionId,
-        };
-      const body = await bodyOfDigest(
-        ctx,
-        accountId,
-        workspaceId,
-        checkpoint.digest,
-      );
-      if (body === null) return null;
-      return {
-        fileId,
-        path: checkpoint.path,
-        text: body,
-        deleted: false,
-        sequence: 0,
-        baseRevisionId: checkpoint.revisionId,
-        stale: false,
-        acceptedText: null,
-        acceptedPath,
-        acceptedRevisionId,
-      };
+      return tables.checkpoints
+        .get([serverOrigin, accountId, workspaceId, localHead])
+        .then((storedCheckpoint: unknown) => {
+          if (storedCheckpoint === undefined) return null;
+          const checkpoint = validateCheckpoint(storedCheckpoint);
+          const note = {
+            fileId,
+            path: checkpoint.path,
+            text: '',
+            deleted: checkpoint.deleted,
+            sequence: 0,
+            baseRevisionId: checkpoint.revisionId,
+            stale: false,
+            acceptedText: null,
+            acceptedPath,
+            acceptedRevisionId,
+          };
+          if (checkpoint.deleted) return note;
+          return bodyOfDigest(
+            ctx,
+            accountId,
+            workspaceId,
+            checkpoint.digest,
+          ).then((body) => (body === null ? null : { ...note, text: body }));
+        });
     }
     if (
       file.acceptedHeadRevisionId === null ||
       file.acceptedHeadDigest === null
     )
       return null;
-    const body = await bodyOfDigest(
+    const path = file.path;
+    return bodyOfDigest(
       ctx,
       accountId,
       workspaceId,
       file.acceptedHeadDigest,
+    ).then((body) =>
+      body === null
+        ? null
+        : {
+            fileId,
+            path,
+            text: body,
+            deleted: false,
+            sequence: 0,
+            baseRevisionId: acceptedRevisionId,
+            stale: false,
+            acceptedText: null,
+            acceptedPath,
+            acceptedRevisionId,
+          },
     );
-    if (body === null) return null;
-    return {
-      fileId,
-      path: file.path,
-      text: body,
-      deleted: false,
-      sequence: 0,
-      baseRevisionId: file.acceptedHeadRevisionId,
-      stale: false,
-      acceptedText: null,
-      acceptedPath,
-      acceptedRevisionId,
-    };
   };
 
   /**
@@ -291,11 +284,9 @@ export function createDraftsSlice(ctx: LocalStoreContext): DraftsSlice {
       workspaceId: string,
       fileId: string,
     ): Promise<LocalCachedNote | null> {
-      // The read runs first and alone. A digest of the draft text may be
-      // needed to compare it with the accepted head, and WebCrypto is not a
-      // database promise: awaiting it inside a Dexie transaction would leave
-      // the transaction zone. So the comparison and any removal follow the
-      // read in their own steps.
+      const key = { serverOrigin, accountId, workspaceId, fileId };
+      // Keep the reads on Dexie's promise chain until the transaction commits.
+      // Fold and decode the document after the reads, with the same snapshot.
       const snapshot = await guard('reading a cached note', () =>
         db.transaction(
           'r',
@@ -307,79 +298,69 @@ export function createDraftsSlice(ctx: LocalStoreContext): DraftsSlice {
             tables.documentUpdates,
             tables.drafts,
           ],
-          async () => {
-            const drafts = await draftsOfFile(
-              ctx,
-              accountId,
-              workspaceId,
-              fileId,
-            );
-            const draft = drafts[0] ?? null;
-            const storedFile: unknown = await tables.acceptedFiles.get([
-              serverOrigin,
-              accountId,
-              workspaceId,
-              fileId,
-            ]);
-            const file =
-              storedFile === undefined
-                ? null
-                : validateAcceptedFile(storedFile);
-            const acceptedText =
-              file === null || file.acceptedHeadDigest === null
-                ? null
-                : await bodyOfDigest(
-                    ctx,
-                    accountId,
-                    workspaceId,
-                    file.acceptedHeadDigest,
-                  );
-            // A head this device created has a checkpoint row. A head that
-            // has none came from the server, so it is the one that can leave
-            // a draft behind. Without this test a queued save of this device
-            // would read as a newer version of somebody else.
-            const acceptedIsLocal =
-              file === null || file.acceptedHeadRevisionId === null
-                ? false
-                : (await tables.checkpoints.get([
-                    serverOrigin,
-                    accountId,
-                    workspaceId,
-                    file.acceptedHeadRevisionId,
-                  ])) !== undefined;
-            const accepted = {
-              revisionId: file?.acceptedHeadRevisionId ?? null,
-              digest: file?.acceptedHeadDigest ?? null,
-              path: file === null ? null : file.path,
-              deleted: file?.deleted ?? false,
-              text: acceptedText,
-              isLocal: acceptedIsLocal,
-            };
-            const head = await headNote(accountId, workspaceId, fileId, file);
-            const leads = draft === null ? false : draftLeads(file, draft);
-            // The document comes from this read, so the text and the document
-            // that an editor opens from state the same moment (record 0133).
-            const row = await readDocumentRow(tables, {
-              serverOrigin,
-              accountId,
-              workspaceId,
-              fileId,
-            });
-            const document: NoteDocument | null =
-              row === null ? null : { bytes: row.bytes, epoch: row.epoch };
-            return { draft, accepted, head, leads, document };
-          },
+          () =>
+            Dexie.Promise.all([
+              draftsOfFile(ctx, accountId, workspaceId, fileId),
+              tables.acceptedFiles.get([
+                serverOrigin,
+                accountId,
+                workspaceId,
+                fileId,
+              ]),
+              readStoredDocumentRow(tables, key),
+              pendingDocumentUpdates(tables, key),
+            ]).then(([drafts, storedFile, row, updates]) => {
+              const draft = drafts[0] ?? null;
+              const file =
+                storedFile === undefined
+                  ? null
+                  : validateAcceptedFile(storedFile);
+              const acceptedRevision = file?.acceptedHeadRevisionId ?? null;
+              const digest = file?.acceptedHeadDigest ?? null;
+              return Dexie.Promise.all([
+                digest === null
+                  ? null
+                  : bodyOfDigest(ctx, accountId, workspaceId, digest),
+                acceptedRevision === null
+                  ? undefined
+                  : tables.checkpoints.get([
+                      serverOrigin,
+                      accountId,
+                      workspaceId,
+                      acceptedRevision,
+                    ]),
+                headNote(accountId, workspaceId, fileId, file),
+              ]).then(([text, acceptedCheckpoint, head]) => ({
+                draft,
+                file,
+                head,
+                row,
+                updates,
+                accepted: {
+                  revisionId: acceptedRevision,
+                  digest,
+                  path: file?.path ?? null,
+                  deleted: file?.deleted ?? false,
+                  isLocal: acceptedCheckpoint !== undefined,
+                  text,
+                },
+              }));
+            }),
         ),
       );
+      const row = await guard('reading a cached note', async () =>
+        foldDocumentRow(key, snapshot.row, snapshot.updates),
+      );
+      const document: NoteDocument | null =
+        row === null ? null : { bytes: row.bytes, epoch: row.epoch };
       const withDocument = (note: CachedText | null): LocalCachedNote | null =>
-        note === null ? null : { ...note, document: snapshot.document };
+        note === null ? null : { ...note, document };
       // The editor appends each key to the document at once, and a draft
       // follows only after a pause. A note that no draft leads therefore
       // reads as the text of its document, which can hold keys that no draft
       // and no version holds yet. The text of the head would undo them as
       // new work of the open (record 0175).
       const withHead = (note: CachedText | null): LocalCachedNote | null => {
-        const document = snapshot.document;
         return note === null || note.deleted || document === null
           ? withDocument(note)
           : withDocument({ ...note, text: readDocumentText(document.bytes) });
@@ -413,7 +394,6 @@ export function createDraftsSlice(ctx: LocalStoreContext): DraftsSlice {
 
       // The document can already hold this draft and a newer server head.
       // Offer a choice only when the recovery text is outside the document.
-      const document = snapshot.document;
       const covered =
         document !== null &&
         draft.documentVector !== null &&
@@ -440,12 +420,12 @@ export function createDraftsSlice(ctx: LocalStoreContext): DraftsSlice {
       // The draft no longer describes its file and holds no stale text to
       // choose from, so the accepted row is the newer statement of the path
       // and of the deletion state.
-      if (!snapshot.leads && !stale && !merged) return withHead(snapshot.head);
+      const leads = draftLeads(snapshot.file, draft);
+      if (!leads && !stale && !merged) return withHead(snapshot.head);
 
       return withDocument({
         fileId,
-        path:
-          snapshot.leads || stale ? draft.path : (accepted.path ?? draft.path),
+        path: leads || stale ? draft.path : (accepted.path ?? draft.path),
         text: covered ? readDocumentText(document.bytes) : draft.text,
         deleted: draft.deleted,
         workingCopyId: draft.workingCopyId,

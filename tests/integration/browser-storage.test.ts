@@ -26,7 +26,12 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
 import test from 'node:test';
-import { IDBFactory, IDBKeyRange as FakeKeyRange } from 'fake-indexeddb';
+import {
+  IDBFactory,
+  IDBIndex as FakeIndex,
+  IDBKeyRange as FakeKeyRange,
+  IDBRequest as FakeRequest,
+} from 'fake-indexeddb';
 import {
   contentDigest,
   type AcceptedChangeset,
@@ -2759,6 +2764,84 @@ await test('remote work keeps the keys that wait to be folded', async () => {
   await store.close();
 });
 
+await test('cached note reads finish before the read-only transaction completes', async (context) => {
+  const backend = createBackend('cached-note-transaction');
+  const store = await openLocalStore(origin, backend.options());
+  try {
+    const account = randomUUID();
+    const workspace = randomUUID();
+    const fileId = randomUUID();
+    const initial = await startEditedNote(
+      store,
+      account,
+      workspace,
+      fileId,
+      'body\n',
+    );
+    const later = typeInto(initial, 'body and pending work\n');
+    await store.saveDraft(
+      draftOf(account, workspace, fileId, 'copy', 'body\n', {
+        documentVector: documentStateVector(initial),
+      }),
+    );
+    await store.appendNoteWork(
+      account,
+      workspace,
+      fileId,
+      1,
+      later.update,
+      'copy',
+    );
+
+    // Deliver the completion callback as soon as the final read succeeds.
+    let completed = false;
+    const getAll: unknown = Reflect.get(FakeIndex.prototype, 'getAll');
+    assert.ok(typeof getAll === 'function');
+    context.mock.method(
+      FakeIndex.prototype,
+      'getAll',
+      function (
+        this: IDBIndex,
+        query?: IDBValidKey | IDBKeyRange | null,
+        count?: number,
+      ) {
+        const request: unknown = Reflect.apply(getAll, this, [query, count]);
+        assert.ok(request instanceof FakeRequest);
+        if (this.objectStore.name !== 'documentUpdates') return request;
+        const transaction = this.objectStore.transaction;
+        Object.defineProperty(request, 'onsuccess', {
+          configurable: true,
+          set(handler: typeof request.onsuccess) {
+            Object.defineProperty(request, 'onsuccess', {
+              value(event: Event) {
+                handler?.call(request, event);
+                queueMicrotask(() => {
+                  const complete = transaction.oncomplete;
+                  assert.ok(complete);
+                  transaction.oncomplete = null;
+                  completed = true;
+                  complete.call(transaction, event);
+                });
+              },
+            });
+          },
+        });
+        return request;
+      },
+    );
+
+    const cached = await store.readCachedNote(account, workspace, fileId);
+    assert.equal(completed, true);
+    assert.equal(cached?.text, 'body and pending work\n');
+    assert.equal(
+      cached?.document && readDocumentText(cached.document.bytes),
+      cached.text,
+    );
+  } finally {
+    await store.close();
+  }
+});
+
 await test('a draft that lags its document opens with the text of the document', async () => {
   // Records 0133 and 0175. The editor writes each key to the document at
   // once and the draft after a pause. The text of the draft would undo the
@@ -2949,6 +3032,34 @@ await test('work of an old generation is refused and the note stays readable', a
     'reset\nmore\nnew\n',
   );
   await store.close();
+});
+
+await test('a document that cannot be decoded fails a cached open as a storage error', async () => {
+  const backend = createBackend('document-undecodable');
+  const store = await openLocalStore(origin, backend.options());
+  const account = randomUUID();
+  const workspace = randomUUID();
+  const fileId = randomUUID();
+  const head = await cacheHeldNote(store, account, workspace, fileId, 'one\n');
+  const work = typeInto(head, 'one\ntwo\n');
+  await store.appendNoteWork(account, workspace, fileId, 1, work.update, 'c');
+  await store.close();
+  await withRawDatabase(backend, async (tables) => {
+    const row = await tables.documents.get([
+      origin,
+      account,
+      workspace,
+      fileId,
+    ]);
+    assert.ok(row !== undefined);
+    await tables.documents.put({ ...row, bytes: new Uint8Array([255, 1, 2]) });
+  });
+  const reopened = await openLocalStore(origin, backend.options());
+  await assert.rejects(
+    reopened.readCachedNote(account, workspace, fileId),
+    (error: unknown) => isLocalStorageError(error),
+  );
+  await reopened.close();
 });
 
 await test('an update that the document cannot take never makes the note unreadable', async () => {

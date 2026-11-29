@@ -32,21 +32,18 @@ export type DeviceNoteStore = Pick<
   'readCachedNote' | 'readFileSaveSnapshot'
 >;
 
-/**
- * Reads one note from this device, or `null` when the server must answer.
- *
- * A note that this device does not hold, or holds without the document that
- * the server made for it, opens from the server read. A failed local read
- * answers `null` too, because the server read can still show the note.
- */
+export type DeviceRead =
+  Extract<NoteLoadStatus, { kind: 'ready' | 'deleted' }> | 'missing' | 'failed';
+
+/** Reads the device snapshot and distinguishes a miss from a read failure. */
 export async function readDeviceNote(
   store: DeviceNoteStore,
   identity: NoteLoadIdentity,
-): Promise<NoteLoadStatus | null> {
+): Promise<DeviceRead> {
   const { accountId, workspaceId, fileId } = identity;
   try {
     const cached = await store.readCachedNote(accountId, workspaceId, fileId);
-    if (cached === null) return null;
+    if (cached === null) return 'missing';
     if (cached.deleted) return { kind: 'deleted', path: cached.path };
     // The editor binds to the document of the note, and the cached read
     // gives it with the text from one moment (records 0081, 0133). A
@@ -60,7 +57,7 @@ export async function readDeviceNote(
       fileId,
     );
     if (!opensFromDevice(document?.bytes ?? null, held.acceptedHeadRevisionId))
-      return null;
+      return 'missing';
     const recovery = noteRecoveryFor(cached);
     return {
       kind: 'ready',
@@ -73,9 +70,7 @@ export async function readDeviceNote(
       document,
     };
   } catch {
-    // A server read can still show content. A later local write failure
-    // keeps the in-memory buffer visible and closes unsafe reload.
-    return null;
+    return 'failed';
   }
 }
 
@@ -93,28 +88,25 @@ function touchesNote(change: LocalChange, identity: NoteLoadIdentity): boolean {
 
 /** The open read of one note. */
 export type DeviceOpenRead = {
-  /** The answer of the device, whenever it comes. */
-  readonly read: Promise<NoteLoadStatus | null>;
-  /** The answer of the device, or `slow` once the hold is spent. */
+  readonly read: Promise<DeviceRead>;
   readonly held: Promise<DeviceOpen>;
 };
 
-/** The open reads of every note that a navigation waits for. */
 export type DeviceOpens<Store extends WatchedStore> = {
-  /** The one open read of a note, which starts on the first ask. */
   open(store: Store, identity: NoteLoadIdentity): DeviceOpenRead;
-  /** The open read of a note that started, or `null` when none did. */
+  acquire(
+    store: Store,
+    identity: NoteLoadIdentity,
+  ): {
+    readonly opened: DeviceOpenRead;
+    readonly release: () => void;
+  };
   peek(store: Store, identity: NoteLoadIdentity): DeviceOpenRead | null;
-  /**
-   * Forgets every open read of one store.
-   *
-   * The screen calls this once it holds the state of a note, so a later open
-   * of any note reads the device again and never an answer that is old.
-   */
+  clearPreview(store: Store, identity: NoteLoadIdentity): void;
+  invalidatePreview(store: Store, change: LocalChange): void;
   forget(store: Store): void;
 };
 
-/** The key of one note in one account and one workspace. */
 function keyOf(identity: NoteLoadIdentity): string {
   return JSON.stringify([
     identity.accountId,
@@ -123,59 +115,117 @@ function keyOf(identity: NoteLoadIdentity): string {
   ]);
 }
 
-/** One kept read, and the end of its watch over the store. */
-type Kept = { readonly opened: DeviceOpenRead; readonly stop: () => void };
-
-/**
- * Keeps the one open read of each note until the screen holds it, or until
- * the store changes that note.
- *
- * The watch starts before the read, so a write that lands while the read runs
- * drops it too. A render that still waits on a dropped read asks again when it
- * settles, and that ask reads the device afresh. `wait` ends the hold. The
- * screen passes a timer, and a test passes a promise that it settles itself,
- * so no test waits on a clock.
- */
+/** Keeps in-flight reads until they settle, even between effect setups. */
 export function createDeviceOpens<Store extends WatchedStore>(
-  readDevice: (
-    store: Store,
-    identity: NoteLoadIdentity,
-  ) => Promise<NoteLoadStatus | null>,
+  readDevice: (store: Store, identity: NoteLoadIdentity) => Promise<DeviceRead>,
   wait: () => Promise<void>,
 ): DeviceOpens<Store> {
-  const reads = new WeakMap<Store, Map<string, Kept>>();
+  type Entry = {
+    readonly opened: DeviceOpenRead;
+    holders: number;
+    settled: boolean;
+    stop: (() => void) | null;
+  };
+  const reads = new WeakMap<Store, Map<string, Entry>>();
+  // Only the current Suspense preview keeps its settled promise for React.
+  // Its owner is the mounted loader, whose store listener invalidates it.
+  let preview: {
+    store: Store;
+    identity: NoteLoadIdentity;
+    entry: Entry;
+  } | null = null;
+
+  function get(store: Store, identity: NoteLoadIdentity): Entry | undefined {
+    const key = keyOf(identity);
+    if (preview?.store === store && keyOf(preview.identity) === key)
+      return preview.entry;
+    return reads.get(store)?.get(key);
+  }
+
+  function detach(store: Store, key: string, entry: Entry): void {
+    entry.stop?.();
+    entry.stop = null;
+    const entries = reads.get(store);
+    if (entries?.get(key) === entry) entries.delete(key);
+  }
+
+  function watch(store: Store, identity: NoteLoadIdentity, entry: Entry): void {
+    if (entry.stop !== null) return;
+    const key = keyOf(identity);
+    const entries = reads.get(store) ?? new Map<string, Entry>();
+    reads.set(store, entries);
+    entries.set(key, entry);
+    entry.stop = store.subscribe((change) => {
+      if (!touchesNote(change, identity)) return;
+      detach(store, key, entry);
+      if (preview?.entry === entry) preview = null;
+    });
+  }
+
+  function start(store: Store, identity: NoteLoadIdentity): Entry {
+    const entry = get(store, identity);
+    if (entry !== undefined) return entry;
+    const { promise: read, resolve } = Promise.withResolvers<DeviceRead>();
+    const answered = read.then((status): DeviceOpen =>
+      typeof status === 'string' ? 'server' : status,
+    );
+    const spent = wait().then((): DeviceOpen => 'slow');
+    const next: Entry = {
+      opened: { read, held: Promise.race([answered, spent]) },
+      holders: 0,
+      settled: false,
+      stop: null,
+    };
+    watch(store, identity, next);
+    const complete = (): void => {
+      next.settled = true;
+      if (next.holders === 0) detach(store, keyOf(identity), next);
+    };
+    void read.then(complete, complete);
+    resolve(readDevice(store, identity));
+    return next;
+  }
+
   return {
-    open(store, identity): DeviceOpenRead {
-      const key = keyOf(identity);
-      const ofStore = reads.get(store) ?? new Map<string, Kept>();
-      reads.set(store, ofStore);
-      const existing = ofStore.get(key);
-      if (existing !== undefined) return existing.opened;
-      // The store announces a change after its write commits, never inside
-      // this call, so the watch can name the read that it drops.
-      const unsubscribe = store.subscribe((change) => {
-        if (!touchesNote(change, identity)) return;
-        unsubscribe();
-        if (ofStore.get(key) === kept) ofStore.delete(key);
-      });
-      const read = readDevice(store, identity);
-      const answered: Promise<DeviceOpen> = read.then((status) =>
-        status === null ? 'server' : status,
-      );
-      const spent: Promise<DeviceOpen> = wait().then(() => 'slow');
-      const kept: Kept = {
-        opened: { read, held: Promise.race([answered, spent]) },
-        stop: unsubscribe,
+    open(store, identity) {
+      const entry = start(store, identity);
+      preview = { store, identity, entry };
+      return entry.opened;
+    },
+    acquire(store, identity) {
+      const entry = start(store, identity);
+      watch(store, identity, entry);
+      entry.holders += 1;
+      let held = true;
+      return {
+        opened: entry.opened,
+        release() {
+          if (!held) return;
+          held = false;
+          entry.holders -= 1;
+          if (entry.holders === 0 && entry.settled)
+            detach(store, keyOf(identity), entry);
+        },
       };
-      ofStore.set(key, kept);
-      return kept.opened;
     },
-    peek(store, identity): DeviceOpenRead | null {
-      return reads.get(store)?.get(keyOf(identity))?.opened ?? null;
+    peek(store, identity) {
+      return get(store, identity)?.opened ?? null;
     },
-    forget(store): void {
-      for (const kept of reads.get(store)?.values() ?? []) kept.stop();
-      reads.delete(store);
+    clearPreview(store, identity) {
+      if (
+        preview?.store === store &&
+        keyOf(preview.identity) === keyOf(identity)
+      )
+        preview = null;
+    },
+    invalidatePreview(store, change) {
+      if (preview?.store === store && touchesNote(change, preview.identity))
+        preview = null;
+    },
+    forget(store) {
+      if (preview?.store === store) preview = null;
+      for (const [key, entry] of reads.get(store) ?? [])
+        detach(store, key, entry);
     },
   };
 }
