@@ -30,6 +30,7 @@ import {
   IDBFactory,
   IDBIndex as FakeIndex,
   IDBKeyRange as FakeKeyRange,
+  IDBRequest as FakeRequest,
 } from 'fake-indexeddb';
 import {
   contentDigest,
@@ -2794,7 +2795,8 @@ await test('cached note reads finish before the read-only transaction completes'
 
     // Deliver the completion callback as soon as the final read succeeds.
     let completed = false;
-    const getAll = FakeIndex.prototype.getAll;
+    const getAll: unknown = Reflect.get(FakeIndex.prototype, 'getAll');
+    assert.ok(typeof getAll === 'function');
     context.mock.method(
       FakeIndex.prototype,
       'getAll',
@@ -2803,7 +2805,8 @@ await test('cached note reads finish before the read-only transaction completes'
         query?: IDBValidKey | IDBKeyRange | null,
         count?: number,
       ) {
-        const request = getAll.call(this, query, count);
+        const request: unknown = Reflect.apply(getAll, this, [query, count]);
+        assert.ok(request instanceof FakeRequest);
         if (this.objectStore.name !== 'documentUpdates') return request;
         const transaction = this.objectStore.transaction;
         Object.defineProperty(request, 'onsuccess', {
