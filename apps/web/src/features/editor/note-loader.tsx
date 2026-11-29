@@ -257,9 +257,13 @@ export function NoteEditorLoader({
           device = await read.read;
         }
         if (stale()) return;
-        const current = device ?? revealedEditor();
-        if (current !== null) {
-          setStatus(current);
+        if (device !== null) {
+          setStatus(device);
+          return;
+        }
+        const revealed = revealedEditor();
+        if (revealed !== null) {
+          setLoadState({ identity: opening, status: revealed });
           return;
         }
       }
@@ -271,11 +275,6 @@ export function NoteEditorLoader({
       });
       if (stale()) return;
       if (result.error !== undefined || result.data === undefined) {
-        const revealed = revealedEditor();
-        if (revealed !== null) {
-          setStatus(revealed);
-          return;
-        }
         const code = result.response?.status ?? 0;
         if (code === 404) {
           // A cold snapshot need not hold deleted files. The regular file
