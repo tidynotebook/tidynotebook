@@ -719,6 +719,41 @@ await test('account search continues within a workspace when its page fills', as
   } while (cursor !== undefined);
   assert.deepEqual(seen, ids);
 });
+await test('account search accepts its largest cursor on the next call', async () => {
+  const workspaces = [{ workspaceId, name: '😀'.repeat(200), personal: false }];
+  const query = 'x' + '\u0001'.repeat(255);
+  const matches = Array.from({ length: 100 }, () => ({
+    fileId: randomUUID(),
+    path: identity.path,
+    revisionId: version,
+    excerpt: [],
+  }));
+  const call: ContractCall = (id, input) => {
+    if (id === 'listWorkspaces')
+      return accepted(workspaceFixturePage(workspaces, input));
+    assert.equal(input?.query?.query, query);
+    return accepted({ hits: matches });
+  };
+  const first = await invoke('search_notes', { query, limit: 50 }, call);
+  assert.equal(typeof first.nextCursor, 'string');
+  const second = await invoke(
+    'search_notes',
+    { query, limit: 49, cursor: first.nextCursor },
+    call,
+  );
+  assert.ok(typeof second.nextCursor === 'string');
+  assert.ok(second.nextCursor.length <= 4096, String(second.nextCursor.length));
+  const last = await invoke(
+    'search_notes',
+    { query, cursor: second.nextCursor },
+    call,
+  );
+  assert.deepEqual(
+    rows(last, 'hits').map((hit) => hit.fileId),
+    [matches.at(-1)?.fileId],
+  );
+  assert.equal(last.nextCursor, null);
+});
 await test('account search keeps its result within the byte limit when the cursor grows', async () => {
   const workspaces = Array.from({ length: 11 }, (_, index) => ({
     workspaceId: randomUUID(),
