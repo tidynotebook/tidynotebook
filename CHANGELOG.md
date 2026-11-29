@@ -7,6 +7,17 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.27.0 - 2026-11-29
+
+### Changed
+
+- Use 40 px rows and touch targets, desktop spacing and desktop text on touch screens 768 px and wider. Phone and desktop layouts stay the same. ([PR 621](https://github.com/tidynotebook/tidynotebook/pull/621))
+
+### Fixed
+
+- Put other editors' carets beside the last character at the end of a task line and in wrapped items. Show a caret at the nearest visible edge when it is inside a hidden heading or task mark. Keep the name tag inside the editor. This uses a local pnpm patch for `y-codemirror.next@0.3.6`. ([PR 619](https://github.com/tidynotebook/tidynotebook/pull/619))
+- Align update, storage, account, theme sync, trial, template, search, shortcut and note error notices with the content column. ([PR 620](https://github.com/tidynotebook/tidynotebook/pull/620))
+
 ## 0.26.0 - 2026-11-29
 
 ### Changed
