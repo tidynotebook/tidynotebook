@@ -79,24 +79,21 @@ import {
 import { StaleDraftRecovery } from './stale-draft-recovery.tsx';
 import { recordTiming } from './timing.ts';
 
-/**
- * The open reads of the note screen.
- *
- * They live outside the screen, because React asks a suspended screen for
- * the same read again and that screen keeps no state until it commits.
- */
-const deviceOpens = createDeviceOpens<LocalStore>(
-  async (store, identity) => {
-    const startedAt = performance.now();
-    const status = await readDeviceNote(store, identity);
-    if (status !== null) recordTiming('notesapp.cached-note-open', startedAt);
-    return status;
-  },
-  () =>
-    new Promise<void>((resolve) => {
-      window.setTimeout(resolve, noteHoldMs);
-    }),
-);
+// Each mounted loader owns its Suspense preview across route transitions.
+const createNoteOpens = () =>
+  createDeviceOpens<LocalStore>(
+    async (store, identity) => {
+      const startedAt = performance.now();
+      const status = await readDeviceNote(store, identity);
+      if (typeof status !== 'string')
+        recordTiming('notesapp.cached-note-open', startedAt);
+      return status;
+    },
+    () =>
+      new Promise<void>((resolve) => {
+        window.setTimeout(resolve, noteHoldMs);
+      }),
+  );
 
 /** The bytes of one base64 value that the contract states. */
 function bytesOfBase64(value: string): Uint8Array {
@@ -144,6 +141,7 @@ export function NoteEditorLoader({
   const flushDraft = useFlushNoteDraftForHandoff();
   const location = useLocation();
   const identity: NoteLoadIdentity = { accountId, workspaceId, fileId };
+  const [deviceOpens] = useState(createNoteOpens);
   const [loadState, setLoadState] = useState<NoteLoadState>(() => ({
     identity,
     status: { kind: 'loading' },
@@ -232,7 +230,15 @@ export function NoteEditorLoader({
     const opening = { accountId, workspaceId, fileId };
     const stale = (): boolean =>
       request.signal.aborted || !canUseLoad(store, opening);
-    cancelLoad.current = () => request.abort();
+    let releaseRead: (() => void) | undefined;
+    const release = (): void => {
+      releaseRead?.();
+      releaseRead = undefined;
+    };
+    cancelLoad.current = () => {
+      request.abort();
+      release();
+    };
     /** Open the note from the device first, then the server, and check Trash for a deleted note. */
     async function load(): Promise<void> {
       const quiet = quietReload.current && statusKind.current === 'ready';
@@ -246,25 +252,29 @@ export function NoteEditorLoader({
       }
       // Cleanup abandons only this request. Render and effect replay share
       // the read until it is committed or a store change invalidates it.
-      const started = store === null ? null : deviceOpens.open(store, opening);
       if (!quiet && statusKind.current !== 'ready')
         setStatus({ kind: 'loading' });
-      if (store !== null && started !== null) {
-        let read = started;
-        let device = await read.read;
-        while (!stale() && deviceOpens.peek(store, opening) !== read) {
-          read = deviceOpens.open(store, opening);
-          device = await read.read;
+      if (store !== null) {
+        let lease = deviceOpens.acquire(store, opening);
+        releaseRead = lease.release;
+        let device = await lease.opened.read;
+        while (!stale() && deviceOpens.peek(store, opening) !== lease.opened) {
+          release();
+          lease = deviceOpens.acquire(store, opening);
+          releaseRead = lease.release;
+          device = await lease.opened.read;
         }
         if (stale()) return;
-        if (device !== null) {
+        if (typeof device !== 'string') {
           setStatus(device);
           return;
         }
-        const revealed = revealedEditor();
-        if (revealed !== null) {
-          setLoadState({ identity: opening, status: revealed });
-          return;
+        if (device === 'failed') {
+          const revealed = revealedEditor();
+          if (revealed !== null) {
+            setLoadState({ identity: opening, status: revealed });
+            return;
+          }
         }
       }
       // The editor starts from the document of the server, so it reads the
@@ -292,7 +302,7 @@ export function NoteEditorLoader({
             const current =
               store === null ? null : await readDeviceNote(store, opening);
             if (stale()) return;
-            if (current !== null) {
+            if (current !== null && typeof current !== 'string') {
               serverDeletedIdentity.current = null;
               setStatus(current);
               return;
@@ -389,9 +399,20 @@ export function NoteEditorLoader({
               }),
       });
     }
-    void load();
-    return () => request.abort();
-  }, [store, accountId, workspaceId, fileId, reloadToken, setStatus]);
+    void load().finally(release);
+    return () => {
+      request.abort();
+      release();
+    };
+  }, [
+    store,
+    accountId,
+    workspaceId,
+    fileId,
+    reloadToken,
+    setStatus,
+    deviceOpens,
+  ]);
 
   // Release the read after its result belongs to the committed loader.
   useEffect(() => {
@@ -400,8 +421,8 @@ export function NoteEditorLoader({
       loadState.status.kind !== 'loading' &&
       isSameNote(loadState.identity, { accountId, workspaceId, fileId })
     )
-      deviceOpens.releaseCompleted(store, loadState.identity);
-  }, [store, loadState, accountId, workspaceId, fileId]);
+      deviceOpens.clearPreview(store, loadState.identity);
+  }, [store, loadState, accountId, workspaceId, fileId, deviceOpens]);
 
   // A restore can reach this device while the note screen shows it as deleted.
   // The loader then reads the note again. The open editor keeps its instance,
@@ -409,6 +430,7 @@ export function NoteEditorLoader({
   useEffect(() => {
     if (store === null) return;
     const stopReset = store.subscribe((change) => {
+      deviceOpens.invalidatePreview(store, change);
       if (
         change.accountId !== accountId ||
         change.workspaceId !== workspaceId ||
@@ -456,6 +478,7 @@ export function NoteEditorLoader({
       stopWatching();
     };
   }, [
+    deviceOpens,
     store,
     accountId,
     workspaceId,

@@ -16,6 +16,7 @@ import type { WorkspaceFile } from '@notesapp/api-client';
 import { contentDigest, type AcceptedChangeset } from '@notesapp/core';
 import { createDatabase, openLocalStore } from '@notesapp/storage-browser';
 import type { Draft, LocalStore, LocalChange } from '@notesapp/sync';
+import { replaceDocumentText } from '@notesapp/note-document';
 
 // Install the DOM before loading React DOM and CodeMirror. Layout and OS
 // handlers still need the separate checks in the real browser.
@@ -1843,6 +1844,130 @@ await test('loader title rename and quiet presentation refresh keep the real edi
     assert.equal(reads, count);
   }
   await render(null);
+});
+
+await test('a quiet reload reads the server when the revealed note is missing on the device', async () => {
+  const reloadId = crypto.randomUUID();
+  const path = 'Quiet reload.md';
+  const original = 'Before the quiet reload.';
+  const updated = 'New text from the server.';
+  await store.checkpoint(
+    {
+      accountId,
+      workspaceId,
+      fileId: reloadId,
+      workingCopyId: crypto.randomUUID(),
+      baseRevisionId: null,
+      path,
+      text: original,
+      sequence: 1,
+      deleted: false,
+    },
+    null,
+    'text',
+  );
+  const document = await store.readNoteDocument(
+    accountId,
+    workspaceId,
+    reloadId,
+  );
+  assert.ok(document);
+  const changed = replaceDocumentText(document.bytes, updated);
+  assert.ok(changed.ok);
+  let cacheMissing = false;
+  const listeners = new Set<(change: LocalChange) => void>();
+  const local: LocalStore = {
+    ...store,
+    readCachedNote: (account, workspace, file) =>
+      cacheMissing && file === reloadId
+        ? Promise.resolve(null)
+        : store.readCachedNote(account, workspace, file),
+    subscribe(listener) {
+      listeners.add(listener);
+      const stop = store.subscribe(listener);
+      return () => {
+        listeners.delete(listener);
+        stop();
+      };
+    },
+  };
+  const revisionId = crypto.randomUUID();
+  const instant = '2026-10-25T20:41:11.610Z';
+  const file: WorkspaceFile = {
+    fileId: reloadId,
+    path,
+    kind: 'note',
+    headRevisionId: revisionId,
+    createdAt: instant,
+    updatedAt: instant,
+    head: {
+      revisionId,
+      fileId: reloadId,
+      path,
+      kind: 'note',
+      deleted: false,
+      parents: [],
+      digest: await contentDigest(updated),
+      size: Buffer.byteLength(updated),
+      text: updated,
+      attachmentObjectId: null,
+      message: null,
+      restoredFrom: null,
+      clientTime: instant,
+      serverTime: instant,
+      document: Buffer.from(changed.value.document).toString('base64'),
+      epoch: document.epoch,
+      merged: false,
+    },
+  };
+  const originalFetch = globalThis.fetch;
+  const reply = Promise.withResolvers<Response>();
+  let serverReads = 0;
+  globalThis.fetch = (input, init) => {
+    const address = input instanceof Request ? input.url : String(input);
+    if (!address.includes(reloadId)) return originalFetch(input, init);
+    serverReads += 1;
+    return reply.promise;
+  };
+  try {
+    await render(
+      createElement(NoteEditorLoader, {
+        store: local,
+        accountId,
+        workspaceId,
+        fileId: reloadId,
+      }),
+    );
+    await waitForEditor(container);
+    await act(finishStoreWork);
+    const revealed = view();
+    assert.equal(revealed.state.doc.toString(), original);
+    await act(async () => {
+      cacheMissing = true;
+      for (const listener of [...listeners])
+        listener({
+          accountId,
+          workspaceId,
+          fileId: null,
+          kind: 'reset',
+          accessReset: 'viewer',
+        });
+    });
+    assert.equal(serverReads, 1);
+    assert.equal(view(), revealed);
+    assert.equal(view().state.doc.toString(), original);
+    await act(async () => {
+      reply.resolve(Response.json(file));
+      await finishStoreWork();
+    });
+    await waitForEditor(container);
+    assert.equal(view().state.doc.toString(), updated);
+  } finally {
+    reply.resolve(Response.json(file));
+    await render(null);
+    await act(finishStoreWork);
+    globalThis.fetch = originalFetch;
+  }
 });
 
 await test('a suspended note transition keeps the committed title until the next device note is ready', async () => {
