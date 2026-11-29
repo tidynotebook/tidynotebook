@@ -454,26 +454,27 @@ export const draftRow = (
 });
 
 /** Every stored draft of one file, newest first. */
-export const draftsOfFile = async (
+export const draftsOfFile = (
   ctx: LocalStoreContext,
   accountId: string,
   workspaceId: string,
   fileId: string,
-): Promise<DraftRow[]> => {
-  const rows: unknown[] = await ctx.tables.drafts
+): Promise<DraftRow[]> =>
+  ctx.tables.drafts
     .where('[serverOrigin+accountId+workspaceId+fileId]')
     .equals([ctx.serverOrigin, accountId, workspaceId, fileId])
-    .toArray();
-  return rows
-    .map((row: unknown) => validateDraft(row))
-    .sort((left, right) => {
-      if (left.savedAt !== right.savedAt)
-        return left.savedAt < right.savedAt ? 1 : -1;
-      if (left.sequence !== right.sequence)
-        return right.sequence - left.sequence;
-      return left.workingCopyId < right.workingCopyId ? 1 : -1;
-    });
-};
+    .toArray()
+    .then((rows) =>
+      rows
+        .map((row: unknown) => validateDraft(row))
+        .sort((left, right) => {
+          if (left.savedAt !== right.savedAt)
+            return left.savedAt < right.savedAt ? 1 : -1;
+          if (left.sequence !== right.sequence)
+            return right.sequence - left.sequence;
+          return left.workingCopyId < right.workingCopyId ? 1 : -1;
+        }),
+    );
 
 /**
  * The next submission order number of one partition.
@@ -520,21 +521,17 @@ export const nextCheckpointSequence = async (
 };
 
 /** The stored Markdown body of one digest, or `null` when it is absent. */
-export const bodyOfDigest = async (
+export const bodyOfDigest = (
   ctx: LocalStoreContext,
   accountId: string,
   workspaceId: string,
   digest: string,
-): Promise<string | null> => {
-  const stored: unknown = await ctx.tables.contents.get([
-    ctx.serverOrigin,
-    accountId,
-    workspaceId,
-    digest,
-  ]);
-  if (stored === undefined) return null;
-  return validateContent(stored).text;
-};
+): Promise<string | null> =>
+  ctx.tables.contents
+    .get([ctx.serverOrigin, accountId, workspaceId, digest])
+    .then((stored: unknown) =>
+      stored === undefined ? null : validateContent(stored).text,
+    );
 
 /**
  * Removes every local trace of one file.

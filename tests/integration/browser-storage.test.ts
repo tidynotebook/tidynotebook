@@ -26,7 +26,11 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
 import test from 'node:test';
-import { IDBFactory, IDBKeyRange as FakeKeyRange } from 'fake-indexeddb';
+import {
+  IDBFactory,
+  IDBIndex as FakeIndex,
+  IDBKeyRange as FakeKeyRange,
+} from 'fake-indexeddb';
 import {
   contentDigest,
   type AcceptedChangeset,
@@ -2757,6 +2761,82 @@ await test('remote work keeps the keys that wait to be folded', async () => {
     assert.deepEqual(await tables.documentUpdates.toArray(), []);
   });
   await store.close();
+});
+
+await test('cached note reads finish before the read-only transaction completes', async (context) => {
+  const backend = createBackend('cached-note-transaction');
+  const store = await openLocalStore(origin, backend.options());
+  try {
+    const account = randomUUID();
+    const workspace = randomUUID();
+    const fileId = randomUUID();
+    const initial = await startEditedNote(
+      store,
+      account,
+      workspace,
+      fileId,
+      'body\n',
+    );
+    const later = typeInto(initial, 'body and pending work\n');
+    await store.saveDraft(
+      draftOf(account, workspace, fileId, 'copy', 'body\n', {
+        documentVector: documentStateVector(initial),
+      }),
+    );
+    await store.appendNoteWork(
+      account,
+      workspace,
+      fileId,
+      1,
+      later.update,
+      'copy',
+    );
+
+    // Deliver the completion callback as soon as the final read succeeds.
+    let completed = false;
+    const getAll = FakeIndex.prototype.getAll;
+    context.mock.method(
+      FakeIndex.prototype,
+      'getAll',
+      function (
+        this: IDBIndex,
+        query?: IDBValidKey | IDBKeyRange | null,
+        count?: number,
+      ) {
+        const request = getAll.call(this, query, count);
+        if (this.objectStore.name !== 'documentUpdates') return request;
+        const transaction = this.objectStore.transaction;
+        Object.defineProperty(request, 'onsuccess', {
+          configurable: true,
+          set(handler: typeof request.onsuccess) {
+            Object.defineProperty(request, 'onsuccess', {
+              value(event: Event) {
+                handler?.call(request, event);
+                queueMicrotask(() => {
+                  const complete = transaction.oncomplete;
+                  assert.ok(complete);
+                  transaction.oncomplete = null;
+                  completed = true;
+                  complete.call(transaction, event);
+                });
+              },
+            });
+          },
+        });
+        return request;
+      },
+    );
+
+    const cached = await store.readCachedNote(account, workspace, fileId);
+    assert.equal(completed, true);
+    assert.equal(cached?.text, 'body and pending work\n');
+    assert.equal(
+      cached?.document && readDocumentText(cached.document.bytes),
+      cached.text,
+    );
+  } finally {
+    await store.close();
+  }
 });
 
 await test('a draft that lags its document opens with the text of the document', async () => {
