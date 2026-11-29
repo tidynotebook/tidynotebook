@@ -11,7 +11,12 @@
  */
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { withinParseLimits } from '@notesapp/markdown';
-import { Compartment, EditorState, type Extension } from '@codemirror/state';
+import {
+  Compartment,
+  EditorState,
+  Prec,
+  type Extension,
+} from '@codemirror/state';
 import {
   EditorView,
   highlightActiveLine,
@@ -168,7 +173,8 @@ export function livePreviewExtensions(
 ): Extension {
   return [
     gatedMarkdown(noteMarkdownExtensions(), within),
-    livePreview(),
+    // The remote caret reads the replacement ranges from this update.
+    Prec.high(livePreview()),
     richCompartment.of(richWidgets(resolvers)),
     tableGridView(),
     highlightActiveLine(),

@@ -1,0 +1,125 @@
+diff --git a/dist/src/index.d.ts b/dist/src/index.d.ts
+index a4a7f2f44b4b796e7f4fbc33876179801ec8d7fc..2cc43590795ed86f6d85d10dad8ef59a62ea6a9a 100644
+--- a/dist/src/index.d.ts
++++ b/dist/src/index.d.ts
+@@ -2,6 +2,7 @@ export function yCollab(ytext: Y.Text, awareness: any, { undoManager }?: {
+     undoManager: Y.UndoManager | false;
+ }): cmState.Extension;
+ import { YRange } from "./y-range.js";
++import { yRemoteCaretPosition } from "./y-remote-selections.js";
+ import { yRemoteSelections } from "./y-remote-selections.js";
+ import { yRemoteSelectionsTheme } from "./y-remote-selections.js";
+ import { ySync } from "./y-sync.js";
+@@ -11,4 +12,4 @@ import { ySyncAnnotation } from "./y-sync.js";
+ import { yUndoManagerKeymap } from "./y-undomanager.js";
+ import * as Y from "yjs";
+ import * as cmState from "@codemirror/state";
+-export { YRange, yRemoteSelections, yRemoteSelectionsTheme, ySync, ySyncFacet, YSyncConfig, ySyncAnnotation, yUndoManagerKeymap };
++export { YRange, yRemoteCaretPosition, yRemoteSelections, yRemoteSelectionsTheme, ySync, ySyncFacet, YSyncConfig, ySyncAnnotation, yUndoManagerKeymap };
+diff --git a/dist/src/y-remote-selections.d.ts b/dist/src/y-remote-selections.d.ts
+index 175d090b4f91cbbcfa5ec1b1adaa9b5fda0b32f8..076c2c0ee12dc9eda540a8563a003d574df706e6 100644
+--- a/dist/src/y-remote-selections.d.ts
++++ b/dist/src/y-remote-selections.d.ts
+@@ -1,3 +1,4 @@
++export const yRemoteCaretPosition: cmState.Facet<(view: cmView.EditorView, position: number) => number>;
+ export const yRemoteSelectionsTheme: cmState.Extension;
+ export class YRemoteSelectionsPluginValue {
+     /**
+diff --git a/dist/y-codemirror.cjs b/dist/y-codemirror.cjs
+index 718a0404ce9a93fa2ea98882713f2617209ecf51..4ff5e7dde943fdbd670bdd864c4ab5007b652705 100644
+--- a/dist/y-codemirror.cjs
++++ b/dist/y-codemirror.cjs
+@@ -222,6 +222,8 @@ class YSyncPluginValue {
+ 
+ const ySync = cmView__namespace.ViewPlugin.fromClass(YSyncPluginValue);
+ 
++const yRemoteCaretPosition = cmState__namespace.Facet.define();
++
+ const yRemoteSelectionsTheme = cmView__namespace.EditorView.baseTheme({
+   '.cm-ySelection': {
+   },
+@@ -451,11 +453,19 @@ class YRemoteSelectionsPluginValue {
+           });
+         }
+       }
++      const caret = update.state.facet(yRemoteCaretPosition).reduce(
++        (position, place) => place(update.view, position), head.index
++      );
++      const line = update.state.doc.lineAt(caret);
++      const lineEnd = caret === line.to && line.length > 0;
++      const side = caret === head.index && anchor.index !== head.index
++        ? (head.index > anchor.index ? -1 : 1)
++        : (lineEnd ? -1 : 1);
+       decorations.push({
+-        from: head.index,
+-        to: head.index,
++        from: caret,
++        to: caret,
+         value: cmView__namespace.Decoration.widget({
+-          side: head.index - anchor.index > 0 ? -1 : 1, // the local cursor should be rendered outside the remote selection
++          side,
+           block: false,
+           widget: new YRemoteCaretWidget(color, name)
+         })
+@@ -641,6 +651,7 @@ const yCollab = (ytext, awareness, { undoManager = new Y__namespace.UndoManager(
+ exports.YRange = YRange;
+ exports.YSyncConfig = YSyncConfig;
+ exports.yCollab = yCollab;
++exports.yRemoteCaretPosition = yRemoteCaretPosition;
+ exports.yRemoteSelections = yRemoteSelections;
+ exports.yRemoteSelectionsTheme = yRemoteSelectionsTheme;
+ exports.ySync = ySync;
+diff --git a/src/index.js b/src/index.js
+index e9776bec1adcf8d452101a6458d424d6144caa4b..eaa977056135464fe1bfdf6f3c80d120321fa9b9 100644
+--- a/src/index.js
++++ b/src/index.js
+@@ -4,10 +4,10 @@ import * as cmState from '@codemirror/state' // eslint-disable-line
+ 
+ import { YRange } from './y-range.js'
+ import { ySync, ySyncFacet, YSyncConfig, ySyncAnnotation } from './y-sync.js'
+-import { yRemoteSelections, yRemoteSelectionsTheme } from './y-remote-selections.js'
++import { yRemoteCaretPosition, yRemoteSelections, yRemoteSelectionsTheme } from './y-remote-selections.js'
+ import { yUndoManager, yUndoManagerFacet, YUndoManagerConfig, undo, redo, yUndoManagerKeymap } from './y-undomanager.js'
+ 
+-export { YRange, yRemoteSelections, yRemoteSelectionsTheme, ySync, ySyncFacet, YSyncConfig, ySyncAnnotation, yUndoManagerKeymap }
++export { YRange, yRemoteCaretPosition, yRemoteSelections, yRemoteSelectionsTheme, ySync, ySyncFacet, YSyncConfig, ySyncAnnotation, yUndoManagerKeymap }
+ 
+ /**
+  * @param {Y.Text} ytext
+diff --git a/src/y-remote-selections.js b/src/y-remote-selections.js
+index d838a96a1740e1cf8a457695b3b220e60af5de64..fe7c8fe95720189d7e07e77d0f69a8a9c1487bf8 100644
+--- a/src/y-remote-selections.js
++++ b/src/y-remote-selections.js
+@@ -8,6 +8,9 @@ import * as math from 'lib0/math'
+ import * as Y from 'yjs'
+ import { ySyncFacet } from './y-sync.js'
+ 
++/** @type {cmState.Facet<(view: cmView.EditorView, position: number) => number>} */
++export const yRemoteCaretPosition = cmState.Facet.define()
++
+ export const yRemoteSelectionsTheme = cmView.EditorView.baseTheme({
+   '.cm-ySelection': {
+   },
+@@ -237,11 +240,19 @@ export class YRemoteSelectionsPluginValue {
+           })
+         }
+       }
++      const caret = update.state.facet(yRemoteCaretPosition).reduce(
++        (position, place) => place(update.view, position), head.index
++      )
++      const line = update.state.doc.lineAt(caret)
++      const lineEnd = caret === line.to && line.length > 0
++      const side = caret === head.index && anchor.index !== head.index
++        ? (head.index > anchor.index ? -1 : 1)
++        : (lineEnd ? -1 : 1)
+       decorations.push({
+-        from: head.index,
+-        to: head.index,
++        from: caret,
++        to: caret,
+         value: cmView.Decoration.widget({
+-          side: head.index - anchor.index > 0 ? -1 : 1, // the local cursor should be rendered outside the remote selection
++          side,
+           block: false,
+           widget: new YRemoteCaretWidget(color, name)
+         })

@@ -48,6 +48,7 @@ import {
   type DecorationSet,
   type ViewUpdate,
 } from '@codemirror/view';
+import { yRemoteCaretPosition } from 'y-codemirror.next';
 import {
   NodeProp,
   type SyntaxNode,
@@ -1640,6 +1641,20 @@ export function livePreview(): Extension {
             (view) => view.plugin(self)?.decorations ?? Decoration.none,
           ),
         ),
+        yRemoteCaretPosition.of((view, position) => {
+          let edge = position;
+          view
+            .plugin(self)
+            ?.decorations.between(
+              position,
+              position,
+              (from, to, decoration) => {
+                if (decoration.point && from < position && position < to)
+                  edge = position - from < to - position ? from : to;
+              },
+            );
+          return edge;
+        }),
         EditorView.outerDecorations.of(
           (view) => view.plugin(self)?.layout ?? Decoration.none,
         ),
