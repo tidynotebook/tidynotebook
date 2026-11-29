@@ -14,6 +14,7 @@
 import type { Action, Actor, Role } from '../identity/actor.ts';
 import { actionsForRole, authorize } from '../identity/actor.ts';
 import { fail, ok, type Result } from '../files/model.ts';
+import { pageSize } from '../files/read.ts';
 import { holdsFamily, settingsOf } from './themes.ts';
 import type {
   AccountOwnStanding,
@@ -22,6 +23,8 @@ import type {
   Preferences,
   PreferencesChange,
   WorkspaceAdminStore,
+  WorkspaceBoundary,
+  WorkspacePage,
   WorkspaceSummary,
 } from './ports.ts';
 
@@ -83,12 +86,22 @@ function permit(
   return decision.ok ? ok(role) : fail('forbidden');
 }
 
-/** Every workspace of the account, with its role in each. */
+/** One page of the account's workspaces, with its role in each. */
 export function listWorkspaces(
   store: WorkspaceAdminStore,
   actor: Actor,
-): Promise<Result<readonly WorkspaceSummary[]>> {
-  return store.account(actor, async (tx) => ok(await tx.workspaces()));
+  after: WorkspaceBoundary | null = null,
+  limit: number | null = null,
+): Promise<Result<WorkspacePage>> {
+  const size = pageSize(limit);
+  return store.account(actor, async (tx) => {
+    const rows = await tx.workspaces(after, size + 1);
+    const workspaces = rows.slice(0, size);
+    return ok({
+      workspaces,
+      next: rows.length > size ? (workspaces.at(-1) ?? null) : null,
+    });
+  });
 }
 
 /**

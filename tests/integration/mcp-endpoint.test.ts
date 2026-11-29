@@ -17,6 +17,7 @@ import {
   createApiKey,
   serveMcp,
   createWorkspace,
+  deleteWorkspace,
   createFile,
   createInvitation,
   registerAccount,
@@ -701,7 +702,7 @@ try {
               return Promise.resolve({
                 status: 200,
                 mediaType: 'application/json',
-                body: { workspaces: [] },
+                body: { workspaces: [], nextCursor: null },
               });
             },
           }),
@@ -2581,6 +2582,133 @@ try {
       }
     });
   }
+
+  await test('REST and MCP reach workspace 1,001 with bounded pages', async () => {
+    const actor = memberActor(grantIdentity.accountId, workspaceId);
+    const unicode = `! Shared ${'😀'.repeat(191)}`;
+    const duplicates = [randomUUID(), randomUUID()].sort();
+    await identity.account(actor, async (tx) => {
+      const count = (await tx.workspaces(null, 500)).length;
+      for (const id of duplicates)
+        await tx.createWorkspace({ workspaceId: id, name: unicode });
+      for (let i = count + duplicates.length; i < 1001; i += 1)
+        await tx.createWorkspace({
+          workspaceId: randomUUID(),
+          name: `Workspace ${i}`,
+        });
+    });
+
+    const first = await listWorkspaces({ headers: browserHeaders });
+    assert.equal(first.response?.status, 200);
+    assert.equal(first.data?.workspaces.length, 100);
+    assert.ok(first.data?.nextCursor);
+    for (const query of [
+      { limit: 0 },
+      { limit: 501 },
+      { cursor: 'invalid' },
+      { cursor: 'x'.repeat(2049) },
+    ]) {
+      const refused = await listWorkspaces({ headers: browserHeaders, query });
+      assert.equal(refused.response?.status, 400);
+    }
+
+    const ids: string[] = [];
+    let restCursor: string | undefined;
+    for (const size of [500, 500, 1]) {
+      const page = await listWorkspaces({
+        headers: browserHeaders,
+        query: {
+          limit: 500,
+          ...(restCursor === undefined ? {} : { cursor: restCursor }),
+        },
+      });
+      assert.ok(page.data, JSON.stringify(page.error));
+      assert.equal(page.data.workspaces.length, size);
+      ids.push(
+        ...page.data.workspaces.map((workspace) => workspace.workspaceId),
+      );
+      restCursor = page.data.nextCursor ?? undefined;
+    }
+    assert.equal(restCursor, undefined);
+    assert.equal(new Set(ids).size, 1001);
+    const duplicateIndex = ids.indexOf(duplicates[0] ?? '');
+    assert.ok(duplicateIndex > 0 && duplicateIndex < 500);
+    assert.deepEqual(ids.slice(duplicateIndex, duplicateIndex + 2), duplicates);
+    const last = ids.at(-1);
+    assert.ok(last);
+    await seedNote(last, 'Final workspace.md', 'lastworkspacepaginationneedle');
+
+    const listed = success(await callRead('list_workspaces', {}));
+    assert.equal(items(listed, 'workspaces').length, 20);
+    failure(
+      await callRead('list_workspaces', { offset: 1 }),
+      /Use cursor from nextCursor/,
+    );
+    const mcpIds: string[] = [];
+    let cursor: unknown;
+    for (let i = 0; i < 21; i += 1) {
+      const page = success(
+        await callRead('list_workspaces', {
+          limit: 50,
+          ...(typeof cursor === 'string' ? { cursor } : {}),
+        }),
+      );
+      mcpIds.push(
+        ...items(page, 'workspaces').map((item) =>
+          stringField(item, 'workspaceId'),
+        ),
+      );
+      cursor = page.nextCursor;
+    }
+    assert.equal(cursor, undefined);
+    assert.deepEqual(mcpIds, ids);
+
+    let searchCursor: unknown;
+    for (let i = 0; i < 101; i += 1) {
+      const found = success(
+        await callRead('search_notes', {
+          query: 'lastworkspacepaginationneedle',
+          ...(typeof searchCursor === 'string' ? { cursor: searchCursor } : {}),
+        }),
+      );
+      searchCursor = found.nextCursor;
+      if (i < 100) {
+        assert.deepEqual(found.hits, []);
+        assert.equal(typeof searchCursor, 'string');
+      } else {
+        assert.deepEqual(
+          items(found, 'hits').map((item) => item.workspaceId),
+          [last],
+        );
+        assert.equal(searchCursor, null);
+      }
+    }
+
+    const firstDuplicate = await listWorkspaces({
+      headers: browserHeaders,
+      query: { limit: duplicateIndex + 1 },
+    });
+    assert.equal(
+      firstDuplicate.data?.workspaces.at(-1)?.workspaceId,
+      duplicates[0],
+    );
+    assert.ok(firstDuplicate.data?.nextCursor);
+    const deleted = await deleteWorkspace({
+      headers: browserHeaders,
+      path: { workspaceId: duplicates[0] ?? '' },
+    });
+    assert.equal(deleted.response?.status, 200, JSON.stringify(deleted.error));
+    const earlier = await createWorkspace({
+      headers: browserHeaders,
+      body: { name: 'A workspace before the boundary' },
+    });
+    assert.equal(earlier.response?.status, 201);
+    const continued = await listWorkspaces({
+      headers: browserHeaders,
+      query: { limit: 1, cursor: firstDuplicate.data.nextCursor },
+    });
+    assert.equal(continued.data?.workspaces[0]?.workspaceId, duplicates[1]);
+  });
 
   await test('no SDK notice or credential reaches a console or server log', () => {
     assert.deepEqual(notices, []);

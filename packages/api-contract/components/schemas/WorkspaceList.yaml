@@ -1,13 +1,20 @@
 type: object
-description: Every workspace of the signed in account.
+description: One page of workspaces of the signed in account.
 additionalProperties: false
 required:
   - workspaces
+  - nextCursor
 properties:
   workspaces:
     type: array
     readOnly: true
-    description: One entry for each workspace the account belongs to.
-    maxItems: 1000
+    description: One entry for each workspace on this page.
+    maxItems: 500
     items:
       $ref: './Workspace.yaml'
+  nextCursor:
+    oneOf:
+      - $ref: './WorkspacePageToken.yaml'
+      - type: 'null'
+    readOnly: true
+    description: Position of the next page, or null at the end of the list.

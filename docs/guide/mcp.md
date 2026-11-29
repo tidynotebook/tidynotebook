@@ -90,6 +90,16 @@ create or change any notes." The assistant uses
 To change from read-only access to write access later, revoke the connection
 in tidy notebook, then authenticate again and choose **Read and write**.
 
+## Page through workspaces
+
+Starting in 0.26.0, `list_workspaces` takes `cursor` and `limit`. The default
+limit is 20 and the maximum is 50. Pass `nextCursor` as `cursor` if the result
+includes it. The first call needs no cursor.
+
+Replace `offset` and `nextOffset` with cursors. If you still have an
+account-wide `search_notes` cursor from an earlier version, start the search
+again with the same query.
+
 ## If sign-in fails
 
 - If the browser does not open, open the sign-in URL that the client shows.

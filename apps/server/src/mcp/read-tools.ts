@@ -1,6 +1,11 @@
 /** The six read mappings of plan 022. Only the contract port reaches data. */
 import { Buffer } from 'node:buffer';
 import { workspaceRoles } from '@notesapp/core';
+import {
+  decodeWorkspaceCursor,
+  encodeWorkspaceCursor,
+  maxWorkspaceCursorLength,
+} from '../workspace-cursor.ts';
 import type { ContractCall, McpTool } from './registry.ts';
 import {
   arraySchema,
@@ -21,6 +26,7 @@ import {
   offsetPage,
   offsetSchema,
   readContract,
+  readContractAnswer,
   readTool,
   record,
   rows,
@@ -67,38 +73,75 @@ const searchHitSchema = objectSchema(
   [...noteRequired, 'version', 'excerpt'],
 );
 
+const workspaceCursorSchema = {
+  ...cursorSchema,
+  maxLength: maxWorkspaceCursorLength,
+};
+
+async function workspacePage(
+  call: ContractCall,
+  limit: number,
+  cursor: string | null,
+) {
+  const answer = await readContract(call, 'listWorkspaces', {
+    query: { limit, ...(cursor === null ? {} : { cursor }) },
+  });
+  return {
+    workspaces: rows(answer, 'workspaces'),
+    nextCursor: nullableText(answer, 'nextCursor'),
+  };
+}
+
 const listWorkspaces = readTool(
   {
     name: 'list_workspaces',
     description:
-      'List the workspaces of this account. Pass nextOffset as offset to read the next page.',
-    inputSchema: objectSchema(pageInput),
+      'List one page of the workspaces in this account. Pass nextCursor as cursor to continue.',
+    inputSchema: objectSchema({
+      cursor: workspaceCursorSchema,
+      limit: limitSchema,
+    }),
     outputSchema: objectSchema(
       {
         workspaces: arraySchema(workspaceSchema),
-        nextOffset: nextOffsetSchema,
+        nextCursor: workspaceCursorSchema,
       },
-      ['workspaces', 'nextOffset'],
+      ['workspaces'],
     ),
   },
   ['listWorkspaces'],
   async (input, call) => {
-    const workspaces = rows(
-      await readContract(call, 'listWorkspaces'),
-      'workspaces',
-    ).map(({ workspaceId, name, role, personal }) => ({
-      workspaceId,
-      name,
-      role,
-      personal,
-    }));
-    return offsetPage(
-      workspaces,
-      number(input, 'offset', 0),
-      number(input, 'limit', defaultToolPageSize),
-      'workspaces',
-    );
+    const cursor = typeof input.cursor === 'string' ? input.cursor : null;
+    if (cursor !== null && decodeWorkspaceCursor(cursor) === null)
+      throw new ToolFailure(
+        'This workspace cursor is not valid. Start the list again.',
+      );
+    let limit = number(input, 'limit', defaultToolPageSize);
+    for (;;) {
+      const page = await workspacePage(call, limit, cursor);
+      const workspaces = page.workspaces.map(
+        ({ workspaceId, name, role, personal }) => ({
+          workspaceId,
+          name,
+          role,
+          personal,
+        }),
+      );
+      const body = {
+        workspaces,
+        ...(page.nextCursor === null ? {} : { nextCursor: page.nextCursor }),
+      };
+      if (fits(body)) return body;
+      if (limit === 1) tooLarge();
+      limit = Math.max(1, Math.floor(limit / 2));
+    }
   },
+  (input) =>
+    input !== null &&
+    typeof input === 'object' &&
+    Object.hasOwn(input, 'offset')
+      ? 'Use cursor from nextCursor to continue. Start the list again without offset.'
+      : undefined,
 );
 
 /** Re-read with a smaller contract limit, so its own cursor stays exact. */
@@ -351,51 +394,78 @@ const listNoteHistory = readTool(
   (input, call) => cursorPage(input, call, true),
 );
 
+type SearchPosition = {
+  readonly after: string | null;
+  readonly hitOffset: number;
+  readonly activeWorkspace: string | null;
+};
+
 function searchPosition(
   input: Record<string, unknown>,
   query: string,
-): { workspace: number; offset: number } {
-  if (input.cursor === undefined) return { workspace: 0, offset: 0 };
+): SearchPosition {
+  if (input.cursor === undefined)
+    return { after: null, hitOffset: 0, activeWorkspace: null };
   try {
-    const value: unknown = JSON.parse(
-      Buffer.from(text(input, 'cursor'), 'base64url').toString('utf8'),
+    const cursor = text(input, 'cursor');
+    const position = record(
+      JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')),
     );
-    const position = record(value);
     if (
-      Object.keys(position).sort().join(',') !== 'offset,query,workspace' ||
+      Object.keys(position).sort().join(',') !==
+        'activeWorkspace,after,hitOffset,query,version' ||
+      position.version !== 1 ||
       position.query !== query ||
-      typeof position.workspace !== 'number' ||
-      !Number.isSafeInteger(position.workspace) ||
-      position.workspace < 0 ||
-      position.workspace > 1000 ||
-      typeof position.offset !== 'number' ||
-      !Number.isSafeInteger(position.offset) ||
-      position.offset < 0 ||
-      position.offset > searchMatchLimit
+      typeof position.after !== 'string' ||
+      typeof position.hitOffset !== 'number' ||
+      !Number.isSafeInteger(position.hitOffset) ||
+      position.hitOffset < 0 ||
+      position.hitOffset >= searchMatchLimit
     )
       throw new Error('Invalid position.');
-    return { workspace: position.workspace, offset: position.offset };
+    const boundary = decodeWorkspaceCursor(position.after);
+    if (
+      boundary === null ||
+      (position.activeWorkspace !== null &&
+        position.activeWorkspace !== boundary.workspaceId) ||
+      (position.activeWorkspace === null && position.hitOffset !== 0)
+    )
+      throw new Error('Invalid position.');
+    return {
+      after: position.after,
+      hitOffset: position.hitOffset,
+      activeWorkspace:
+        position.activeWorkspace === null ? null : boundary.workspaceId,
+    };
   } catch {
     throw new ToolFailure(
-      'This search position is not valid. Start the search again.',
+      'This search cursor is not valid. Start the search again.',
     );
   }
 }
-function searchCursor(query: string, workspace: number, offset: number) {
-  return Buffer.from(JSON.stringify({ query, workspace, offset })).toString(
-    'base64url',
-  );
+function searchCursor(
+  query: string,
+  after: string,
+  activeWorkspace: string | null = null,
+  hitOffset = 0,
+) {
+  return Buffer.from(
+    JSON.stringify({ version: 1, query, after, activeWorkspace, hitOffset }),
+  ).toString('base64url');
 }
+
 async function searchHits(
   call: ContractCall,
   workspaceId: string,
   query: string,
+  skipUnavailable = false,
 ) {
-  const answer = await readContract(call, 'searchFiles', {
+  const answer = await call('searchFiles', {
     params: { workspaceId },
     query: { query, limit: searchMatchLimit },
   });
-  return rows(answer, 'hits').map((entry) => ({
+  if (skipUnavailable && [403, 404, 410].includes(answer.status)) return [];
+  return rows(readContractAnswer(answer), 'hits').map((entry) => ({
     ...noteIdentity(workspaceId, entry),
     version: text(entry, 'revisionId'),
     excerpt: rows(entry, 'excerpt').map(({ text, marked }) => ({
@@ -449,72 +519,61 @@ const searchNotes = readTool(
       throw new ToolFailure(
         'This search needs its cursor. Use the cursor from the last page.',
       );
-    const workspaces = rows(
-      await readContract(call, 'listWorkspaces'),
-      'workspaces',
-    );
     const position = searchPosition(input, query);
-    if (position.workspace > workspaces.length)
-      throw new ToolFailure(
-        'This search position is past the workspace list. Start the search again.',
-      );
+    const page = await workspacePage(
+      call,
+      searchWorkspaceLimit - (position.activeWorkspace === null ? 0 : 1),
+      position.after,
+    );
+    const visits = page.workspaces
+      .map((workspace) => {
+        const workspaceId = text(workspace, 'workspaceId');
+        const after = encodeWorkspaceCursor({
+          workspaceId,
+          name: text(workspace, 'name'),
+          personal: workspace.personal === true,
+        });
+        return { workspaceId, after, hitOffset: 0 };
+      })
+      .filter(({ workspaceId }) => workspaceId !== position.activeWorkspace);
+    if (position.activeWorkspace !== null && position.after !== null)
+      visits.unshift({
+        workspaceId: position.activeWorkspace,
+        after: position.after,
+        hitOffset: position.hitOffset,
+      });
     const hits: Record<string, unknown>[] = [];
-    let index = position.workspace;
-    let offset = position.offset;
-    let visited = 0;
-    while (index < workspaces.length && visited < searchWorkspaceLimit) {
-      const workspace = workspaces[index];
-      if (workspace === undefined) throw new Error('The workspace is missing.');
-      const matches = await searchHits(
-        call,
-        text(workspace, 'workspaceId'),
-        query,
-      );
-      visited += 1;
-      // A changed result set can shrink. Continue at the next workspace.
-      while (offset < matches.length) {
+    let lastCursor: string | null = null;
+    for (const [index, visit] of visits.entries()) {
+      const matches = await searchHits(call, visit.workspaceId, query, true);
+      for (let offset = visit.hitOffset; offset < matches.length; offset += 1) {
         const item = matches[offset];
         if (item === undefined) throw new Error('The search match is missing.');
-        const candidate = {
-          hits: [...hits, item],
-          nextOffset: null,
-          nextCursor: searchCursor(query, index, offset + 1),
-        };
-        if (!fits(candidate)) {
+        const moreInWorkspace = offset + 1 < matches.length;
+        const moreWorkspaces =
+          index + 1 < visits.length || page.nextCursor !== null;
+        const nextCursor = moreInWorkspace
+          ? searchCursor(query, visit.after, visit.workspaceId, offset + 1)
+          : moreWorkspaces
+            ? searchCursor(query, visit.after)
+            : null;
+        if (!fits({ hits: [...hits, item], nextOffset: null, nextCursor })) {
           if (hits.length === 0) tooLarge();
-          return {
-            hits,
-            nextOffset: null,
-            nextCursor: searchCursor(query, index, offset),
-          };
+          return { hits, nextOffset: null, nextCursor: lastCursor };
         }
         hits.push(item);
-        offset += 1;
-        if (hits.length === limit) {
-          const nextIndex = offset < matches.length ? index : index + 1;
-          return {
-            hits,
-            nextOffset: null,
-            nextCursor:
-              nextIndex < workspaces.length
-                ? searchCursor(
-                    query,
-                    nextIndex,
-                    offset < matches.length ? offset : 0,
-                  )
-                : null,
-          };
-        }
+        lastCursor = nextCursor;
+        if (hits.length === limit)
+          return { hits, nextOffset: null, nextCursor };
       }
-      index += 1;
-      offset = 0;
     }
-    return {
+    const body = {
       hits,
       nextOffset: null,
       nextCursor:
-        index < workspaces.length ? searchCursor(query, index, 0) : null,
+        page.nextCursor === null ? null : searchCursor(query, page.nextCursor),
     };
+    return fits(body) ? body : { ...body, nextCursor: lastCursor };
   },
 );
 

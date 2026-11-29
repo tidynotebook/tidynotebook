@@ -370,7 +370,7 @@ await test('an account sees only its own workspaces', async () => {
   const result = await listWorkspaces(store, actorFor(alice));
   assert.equal(result.ok, true);
   assert.deepEqual(
-    result.ok ? result.value.map((entry) => entry.workspaceId) : [],
+    result.ok ? result.value.workspaces.map((entry) => entry.workspaceId) : [],
     [space],
   );
 });

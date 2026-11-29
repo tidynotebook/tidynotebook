@@ -17,7 +17,12 @@ import { WorkspaceUnavailableError } from '@notesapp/storage-server';
 import { requireActor } from '../auth/actor.ts';
 import { readParameter, readString, unwrap } from './accounts.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
-import { NotFoundError } from '../plugins/problem.ts';
+import { NotFoundError, RequestContractError } from '../plugins/problem.ts';
+import { readProperty } from '../values.ts';
+import {
+  decodeWorkspaceCursor,
+  encodeWorkspaceCursor,
+} from '../workspace-cursor.ts';
 
 const jsonMediaType = 'application/json';
 
@@ -55,11 +60,32 @@ export function createWorkspaceHandlers(
   return {
     listWorkspaces: async (request): Promise<HandlerResult> => {
       const resolved = requireActor(request);
-      const workspaces = unwrap(await listWorkspaces(store, resolved.actor));
+      const cursor = readProperty(request.query, 'cursor');
+      const limit = readProperty(request.query, 'limit');
+      const after =
+        typeof cursor === 'string' ? decodeWorkspaceCursor(cursor) : null;
+      if (typeof cursor === 'string' && after === null)
+        throw new RequestContractError('query', [
+          {
+            path: '/cursor',
+            message: 'The cursor does not name a workspace position.',
+          },
+        ]);
+      const { workspaces, next } = unwrap(
+        await listWorkspaces(
+          store,
+          resolved.actor,
+          after,
+          typeof limit === 'number' ? limit : null,
+        ),
+      );
       return {
         status: 200,
         mediaType: jsonMediaType,
-        body: { workspaces: workspaces.map(workspaceBody) },
+        body: {
+          workspaces: workspaces.map(workspaceBody),
+          nextCursor: next === null ? null : encodeWorkspaceCursor(next),
+        },
       };
     },
 

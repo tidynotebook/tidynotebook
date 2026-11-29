@@ -3867,6 +3867,13 @@ export const sharedDefinitions: JsonSchema = {
           "maxLength": 200
         }
       }
+    },
+    "WorkspacePageToken": {
+      "type": "string",
+      "description": "Opaque position in the workspace list.",
+      "minLength": 1,
+      "maxLength": 2048,
+      "pattern": "^workspaces-v1\\.[0-9a-fA-F-]{36}\\.[01][A-Za-z0-9_-]+$"
     }
   }
 };
@@ -14476,6 +14483,20 @@ export const operations: readonly OperationEntry[] = [
         "required": false,
         "style": "simple",
         "explode": false
+      },
+      {
+        "name": "cursor",
+        "location": "query",
+        "required": false,
+        "style": "form",
+        "explode": true
+      },
+      {
+        "name": "limit",
+        "location": "query",
+        "required": false,
+        "style": "form",
+        "explode": true
       }
     ],
     "request": {
@@ -14488,7 +14509,16 @@ export const operations: readonly OperationEntry[] = [
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {},
+        "properties": {
+          "cursor": {
+            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspacePageToken"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
         "additionalProperties": false
       },
       "headers": {
@@ -14505,20 +14535,33 @@ export const operations: readonly OperationEntry[] = [
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
-          "description": "Every workspace of the signed in account.",
+          "description": "One page of workspaces of the signed in account.",
           "additionalProperties": false,
           "required": [
-            "workspaces"
+            "workspaces",
+            "nextCursor"
           ],
           "properties": {
             "workspaces": {
               "type": "array",
               "readOnly": true,
-              "description": "One entry for each workspace the account belongs to.",
-              "maxItems": 1000,
+              "description": "One entry for each workspace on this page.",
+              "maxItems": 500,
               "items": {
                 "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Workspace"
               }
+            },
+            "nextCursor": {
+              "oneOf": [
+                {
+                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspacePageToken"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "readOnly": true,
+              "description": "Position of the next page, or null at the end of the list."
             }
           }
         }

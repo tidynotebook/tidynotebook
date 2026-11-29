@@ -39,7 +39,6 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import {
   acceptLegalDocuments,
   createOwner,
-  listWorkspaces,
   type LegalDocuments,
   getSetupStatus,
   signInWithPassword,
@@ -66,7 +65,10 @@ import { LegalLinks } from './legal-links.tsx';
 
 import { passwordProblem, passwordRule } from '../../lib/password-policy.ts';
 
-import { downloadAll, transferFailureMessage } from '../export/export.ts';
+import {
+  downloadOwnedWorkspaces,
+  transferFailureMessage,
+} from '../export/export.ts';
 
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { productName, normalizeEmail } from '@notesapp/core';
@@ -75,18 +77,6 @@ import { productName, normalizeEmail } from '@notesapp/core';
 export { settingsTitle } from '../../lib/settings-address.ts';
 
 export { RequireSession } from './require-session.tsx';
-
-/**
- * Downloads the archive of each workspace that the account owns.
- *
- * A person who does not accept the terms, and a locked account, can still
- * take the notes out (records 0120 and 0201).
- */
-async function exportOwnedWorkspaces(): Promise<void> {
-  const listed = await listWorkspaces();
-  for (const workspace of listed.data?.workspaces ?? [])
-    if (workspace.role === 'owner') await downloadAll(workspace.workspaceId);
-}
 
 /**
  * The account that is signed in, and Sign out, under the card of a screen
@@ -173,7 +163,7 @@ export function LockedPage(): ReactNode {
     setExportError('');
     portal.reset();
     try {
-      await exportOwnedWorkspaces();
+      await downloadOwnedWorkspaces();
     } catch (failure: unknown) {
       setExportError(transferFailureMessage(failure));
     } finally {
@@ -316,7 +306,7 @@ export function ConsentPage(): ReactNode {
     setBusy(true);
     setError('');
     try {
-      await exportOwnedWorkspaces();
+      await downloadOwnedWorkspaces();
     } catch (failure: unknown) {
       setError(transferFailureMessage(failure));
     } finally {

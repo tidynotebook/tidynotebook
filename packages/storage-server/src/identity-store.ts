@@ -621,7 +621,7 @@ export function openIdentityStore(
       async setProfileName(name) {
         await client.query('select notesapp_set_profile_name($1)', [name]);
       },
-      async workspaces(): Promise<readonly WorkspaceSummary[]> {
+      async workspaces(after, limit): Promise<readonly WorkspaceSummary[]> {
         const rows = await client.query<{
           id: string;
           name: string;
@@ -629,13 +629,26 @@ export function openIdentityStore(
           role: string;
           member_count: number;
         }>(
-          `select w.id, w.name, w.personal, m.role::text as role,
-            (select count(*)::int from memberships tally where tally.workspace_id = w.id) as member_count
-             from memberships m
-             join workspaces w on w.id = m.workspace_id
-            where m.account_id = $1
-            order by w.personal desc, w.name asc, w.id asc`,
-          [accountId],
+          `select page.*,
+            (select count(*)::int from memberships tally where tally.workspace_id = page.id) as member_count
+           from (
+             select w.id, w.name, w.personal, m.role::text as role
+               from memberships m
+               join workspaces w on w.id = m.workspace_id
+              where m.account_id = $1
+                and ($2::boolean is null or w.personal < $2
+                  or (w.personal = $2 and (w.name, w.id) > ($3::text, $4::uuid)))
+              order by w.personal desc, w.name asc, w.id asc
+              limit $5
+           ) page
+           order by page.personal desc, page.name asc, page.id asc`,
+          [
+            accountId,
+            after?.personal ?? null,
+            after?.name ?? null,
+            after?.workspaceId ?? null,
+            limit,
+          ],
         );
         return rows.rows.map((row) => ({
           workspaceId: row.id,

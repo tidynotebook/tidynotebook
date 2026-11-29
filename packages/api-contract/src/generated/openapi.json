@@ -4002,14 +4002,20 @@
     "/api/workspaces": {
       "get": {
         "operationId": "listWorkspaces",
-        "summary": "List every workspace of the signed in account.",
-        "description": "Lists the workspaces that the account is a member of, with the current role in each. An account never sees a workspace it does not belong to.",
+        "summary": "List one page of workspaces of the signed in account.",
+        "description": "Lists the workspaces that the account is a member of, with the current role in each. Personal workspaces come first, followed by name and identifier. Send the cursor from the preceding page to continue.",
         "tags": [
           "workspaces"
         ],
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspacePageCursor"
+          },
+          {
+            "$ref": "#/components/parameters/PageLimit"
           }
         ],
         "responses": {
@@ -7455,6 +7461,17 @@
         "description": "Position to continue a file listing from. Use the nextCursor value of the previous page, together with the same sort. The first page names no cursor.",
         "schema": {
           "$ref": "#/components/schemas/FilePageToken"
+        }
+      },
+      "WorkspacePageCursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "style": "form",
+        "explode": true,
+        "description": "Position returned in nextCursor by the preceding workspace page.",
+        "schema": {
+          "$ref": "#/components/schemas/WorkspacePageToken"
         }
       },
       "FileSort": {
@@ -17562,20 +17579,33 @@
       },
       "WorkspaceList": {
         "type": "object",
-        "description": "Every workspace of the signed in account.",
+        "description": "One page of workspaces of the signed in account.",
         "additionalProperties": false,
         "required": [
-          "workspaces"
+          "workspaces",
+          "nextCursor"
         ],
         "properties": {
           "workspaces": {
             "type": "array",
             "readOnly": true,
-            "description": "One entry for each workspace the account belongs to.",
-            "maxItems": 1000,
+            "description": "One entry for each workspace on this page.",
+            "maxItems": 500,
             "items": {
               "$ref": "#/components/schemas/Workspace"
             }
+          },
+          "nextCursor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WorkspacePageToken"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "readOnly": true,
+            "description": "Position of the next page, or null at the end of the list."
           }
         }
       },
@@ -17698,6 +17728,13 @@
             "maxLength": 200
           }
         }
+      },
+      "WorkspacePageToken": {
+        "type": "string",
+        "description": "Opaque position in the workspace list.",
+        "minLength": 1,
+        "maxLength": 2048,
+        "pattern": "^workspaces-v1\\.[0-9a-fA-F-]{36}\\.[01][A-Za-z0-9_-]+$"
       },
       "WorkspaceSeats": {
         "type": "object",

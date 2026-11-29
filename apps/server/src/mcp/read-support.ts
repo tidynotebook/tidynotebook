@@ -2,7 +2,12 @@
 import { Buffer } from 'node:buffer';
 import { compileSchema, type OperationId } from '@notesapp/api-contract';
 import type { CallToolResult, Tool } from '@modelcontextprotocol/server';
-import type { ContractCall, ContractInput, McpTool } from './registry.ts';
+import type {
+  ContractAnswer,
+  ContractCall,
+  ContractInput,
+  McpTool,
+} from './registry.ts';
 
 export const maxToolResultBytes = 64 * 1024;
 export const notePageUnits = 16 * 1024;
@@ -157,7 +162,10 @@ export async function readContract(
   id: OperationId,
   input?: ContractInput,
 ) {
-  const answer = await call(id, input);
+  return readContractAnswer(await call(id, input));
+}
+
+export function readContractAnswer(answer: ContractAnswer) {
   if (answer.status !== 200) {
     const message =
       answer.status === 423
@@ -182,6 +190,7 @@ export function readTool(
     input: Record<string, unknown>,
     call: ContractCall,
   ) => Promise<Record<string, unknown>>,
+  invalidInput?: (input: unknown) => string | undefined,
 ): McpTool {
   const validateInput = compileSchema<Record<string, unknown>>(
     definition.inputSchema,
@@ -207,7 +216,8 @@ export function readTool(
       try {
         if (!validateInput(input))
           throw new ToolFailure(
-            'The tool input is not valid. Check the input and try again.',
+            invalidInput?.(input) ??
+              'The tool input is not valid. Check the input and try again.',
           );
         const body = await run(input, context.call);
         if (!validateOutput(body))

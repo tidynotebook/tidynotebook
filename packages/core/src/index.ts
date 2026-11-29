@@ -354,6 +354,7 @@ export type {
   WorkspaceAdminStore,
   WorkspaceAdminTransaction,
   WorkspaceSummary,
+  WorkspaceBoundary,
 } from './workspaces/ports.ts';
 export {
   readOwnStanding,

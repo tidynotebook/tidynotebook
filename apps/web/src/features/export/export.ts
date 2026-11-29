@@ -10,6 +10,7 @@
  * content disposition, which is the one place that knows the stored path.
  */
 import type { ImportResult } from '../../lib/import-result.ts';
+import { readAllWorkspaces } from '../../lib/workspace-pages.ts';
 import {
   abortWorkspaceImport,
   completeWorkspaceImport,
@@ -235,6 +236,13 @@ export function exportCheckMessage(status: number): string {
   if (status === 0)
     return 'The server could not be reached. Connect to the network and try again.';
   return 'The download did not start. Try again.';
+}
+
+/** Download an archive for each workspace the account owns, even when locked. */
+export async function downloadOwnedWorkspaces(): Promise<void> {
+  const listed = await readAllWorkspaces();
+  for (const workspace of listed.data?.workspaces ?? [])
+    if (workspace.role === 'owner') await downloadAll(workspace.workspaceId);
 }
 
 /**

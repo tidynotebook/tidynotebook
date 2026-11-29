@@ -1,13 +1,16 @@
 get:
   operationId: listWorkspaces
-  summary: List every workspace of the signed in account.
+  summary: List one page of workspaces of the signed in account.
   description: >-
     Lists the workspaces that the account is a member of, with the current
-    role in each. An account never sees a workspace it does not belong to.
+    role in each. Personal workspaces come first, followed by name and
+    identifier. Send the cursor from the preceding page to continue.
   tags:
     - workspaces
   parameters:
     - $ref: '../components/parameters/RequestId.yaml'
+    - $ref: '../components/parameters/WorkspacePageCursor.yaml'
+    - $ref: '../components/parameters/PageLimit.yaml'
   responses:
     '200':
       $ref: '../components/responses/WorkspaceList.yaml'

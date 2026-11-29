@@ -152,7 +152,7 @@ await test('an owner deletes a workspace while a second one remains', async () =
   const listed = await listWorkspaces(store, memberActor(accountId, second));
   assert.equal(listed.ok, true);
   assert.deepEqual(
-    listed.ok ? listed.value.map((entry) => entry.workspaceId) : [],
+    listed.ok ? listed.value.workspaces.map((entry) => entry.workspaceId) : [],
     [second],
   );
 });

@@ -115,6 +115,16 @@ export type WorkspaceSummary = {
   readonly memberCount?: number;
 };
 
+export type WorkspaceBoundary = Pick<
+  WorkspaceSummary,
+  'workspaceId' | 'name' | 'personal'
+>;
+
+export type WorkspacePage = {
+  readonly workspaces: readonly WorkspaceSummary[];
+  readonly next: WorkspaceBoundary | null;
+};
+
 /**
  * Reads and writes that belong to one account.
  *
@@ -135,8 +145,11 @@ export type AccountTransaction = {
   revokeApiKey(keyId: string): Promise<boolean>;
   /** Changes the name of the identity user linked to this account. */
   setProfileName(name: string): Promise<void>;
-  /** Every workspace of the account, with the account's role in each. */
-  workspaces(): Promise<readonly WorkspaceSummary[]>;
+  /** Workspaces strictly after the given position, or from the start. */
+  workspaces(
+    after: WorkspaceBoundary | null,
+    limit: number,
+  ): Promise<readonly WorkspaceSummary[]>;
   /** The current role of the account in each of its workspaces. */
   memberships(): Promise<readonly { workspaceId: string; role: Role }[]>;
   /** The stored settings of the account. */
