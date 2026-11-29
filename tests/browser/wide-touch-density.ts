@@ -78,14 +78,14 @@ for (const { name, width, height, touch, expected } of profiles) {
     );
 
     browser('wait', '.ui-list-row');
-    const list = browser('eval', pitchOf('.ui-content-list .ui-list-row'));
+    const list = browser('eval', pitchOf('.ui-content-list', '.ui-list-row'));
     const account = browser(
       'eval',
       'document.querySelector(\'button[aria-label^="Account:"]\').getBoundingClientRect().height',
     );
     if (phone) browser('tap', 'button[aria-label="Open navigation"]');
     browser('wait', '[role="treeitem"]');
-    const tree = browser('eval', pitchOf('[role="treeitem"]'));
+    const tree = browser('eval', pitchOf('[role="tree"]', '[role="treeitem"]'));
     assert.deepEqual(
       [Number(list), Number(tree), Number(account)],
       expected,
@@ -99,9 +99,14 @@ for (const { name, width, height, touch, expected } of profiles) {
   }
 }
 
-function pitchOf(selector: string): string {
+/** Measures two adjacent rows of one group, so a group heading never adds to the pitch. */
+function pitchOf(group: string, row: string): string {
   return `(() => {
-    const [first, next] = document.querySelectorAll(${JSON.stringify(selector)});
-    return next.getBoundingClientRect().top - first.getBoundingClientRect().top;
+    for (const parent of document.querySelectorAll(${JSON.stringify(group)})) {
+      const [first, next] = parent.querySelectorAll(${JSON.stringify(row)});
+      if (next !== undefined)
+        return next.getBoundingClientRect().top - first.getBoundingClientRect().top;
+    }
+    return Number.NaN;
   })()`;
 }
