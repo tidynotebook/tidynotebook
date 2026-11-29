@@ -438,8 +438,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     '.cm-content': {
       caretColor: 'var(--notes-focus)',
       width: '100%',
-      paddingInline:
-        'max(calc(var(--spacing) * 2), calc((100% - var(--container-note)) / 2))',
+      paddingInline: 'var(--spacing-note-text-edge)',
       paddingBlockStart: 'calc(var(--spacing) * 6)',
       paddingBlockEnd: 'calc(var(--spacing) * 6)',
     },
@@ -1119,8 +1118,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // already has more than that from the centring of the measure.
     [`@media ${gripPointerQuery}`]: {
       '.cm-content': {
-        paddingInlineStart:
-          'max(calc(var(--spacing) * 5), calc((100% - var(--container-note)) / 2))',
+        paddingInlineStart: 'var(--spacing-note-text-grip-edge)',
       },
     },
     '.cm-np-align-left': { textAlign: 'left' },

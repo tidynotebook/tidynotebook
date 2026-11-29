@@ -2,6 +2,7 @@ import { WorkspaceToasts } from './workspace-toasts.tsx';
 import {
   Inline,
   ApplicationContent,
+  FrameNotices,
   Panel,
   PanelHeader,
   useToolbarOverflow,
@@ -29,9 +30,7 @@ import {
   focusOutlineInset,
   Notice,
   PageBackProvider,
-  pageColumnClassName,
   pageGutter,
-  pageSideClassName,
   PanelLeftIcon,
   SearchIcon,
   transitionSurface,
@@ -136,7 +135,6 @@ import {
   folderExpansionLabels,
 } from '../lib/folder-expansion.ts';
 import { noteOrderLabel, noteOrders } from '../lib/note-order.ts';
-import { frameNoticeRowClassName } from '../lib/frame-content.ts';
 import {
   MoveItemsDialog,
   NewFolderDialog,
@@ -1930,80 +1928,68 @@ function ShellFrame({
               displayedSidebar.collapsed ? undefined : displayedSidebar.step
             }
           >
-            {/*
-              The frame notices stand in the column of the page under them
-              and keep the side region beside them, so a notice lines up
-              with the page and with the note (decision 0137).
-            */}
-            <div className={`${frameNoticeRowClassName()} ${pageGutter}`}>
-              <Stack
-                gap={4}
-                padY={4}
-                className={`${pageColumnClassName()} empty:hidden`}
-              >
-                {session.account?.controls.trialState === undefined ||
-                session.account.controls.trialState === 'none' ? null : (
-                  <Suspense fallback={null}>
-                    <TrialNotice />
-                  </Suspense>
-                )}
-                {templateProblem !== null ? (
-                  <Notice tone="problem" message={templateProblem} />
-                ) : null}
-                <UpdateNotice
-                  store={store.store}
-                  ownerId={syncSession.ownerId}
-                  required={sync.state.kind === 'update-required'}
-                  onFlushDrafts={flushNoteDraft}
-                  onStopQueue={syncSession.stop}
-                />
-                {session.error === null ? null : (
-                  <Notice tone="info" message={session.error} />
-                )}
-                {theme.syncError === null ? null : (
-                  <Notice tone="info" message={theme.syncError} />
-                )}
-                {paletteFailed ? (
-                  <Notice
-                    tone="problem"
-                    message="Search did not load. Try again."
+            <FrameNotices note={framePage === 'note' && noteActions !== null}>
+              {session.account?.controls.trialState === undefined ||
+              session.account.controls.trialState === 'none' ? null : (
+                <Suspense fallback={null}>
+                  <TrialNotice />
+                </Suspense>
+              )}
+              {templateProblem !== null ? (
+                <Notice tone="problem" message={templateProblem} />
+              ) : null}
+              <UpdateNotice
+                store={store.store}
+                ownerId={syncSession.ownerId}
+                required={sync.state.kind === 'update-required'}
+                onFlushDrafts={flushNoteDraft}
+                onStopQueue={syncSession.stop}
+              />
+              {session.error === null ? null : (
+                <Notice tone="info" message={session.error} />
+              )}
+              {theme.syncError === null ? null : (
+                <Notice tone="info" message={theme.syncError} />
+              )}
+              {paletteFailed ? (
+                <Notice
+                  tone="problem"
+                  message="Search did not load. Try again."
+                >
+                  <Button
+                    variant="secondary"
+                    size="compact"
+                    onClick={openPalette}
                   >
-                    <Button
-                      variant="secondary"
-                      size="compact"
-                      onClick={openPalette}
-                    >
-                      Try again
-                    </Button>
-                  </Notice>
-                ) : null}
-                {shortcutsFailed ? (
-                  <Notice tone="problem" message={shortcutsLoadFailure}>
-                    <Button
-                      variant="secondary"
-                      size="compact"
-                      onClick={() => setShortcutsFailed(false)}
-                    >
-                      Close
-                    </Button>
-                  </Notice>
-                ) : null}
-                {persistence.notice.kind === 'quiet' ? (
-                  <Notice tone="info" message={persistence.notice.message}>
-                    <Button
-                      variant="secondary"
-                      size="compact"
-                      onClick={persistence.close}
-                    >
-                      Close
-                    </Button>
-                  </Notice>
-                ) : persistence.notice.kind === 'at-risk' ? (
-                  <Notice tone="problem" message={persistence.notice.message} />
-                ) : null}
-              </Stack>
-              <div className={pageSideClassName()} />
-            </div>
+                    Try again
+                  </Button>
+                </Notice>
+              ) : null}
+              {shortcutsFailed ? (
+                <Notice tone="problem" message={shortcutsLoadFailure}>
+                  <Button
+                    variant="secondary"
+                    size="compact"
+                    onClick={() => setShortcutsFailed(false)}
+                  >
+                    Close
+                  </Button>
+                </Notice>
+              ) : null}
+              {persistence.notice.kind === 'quiet' ? (
+                <Notice tone="info" message={persistence.notice.message}>
+                  <Button
+                    variant="secondary"
+                    size="compact"
+                    onClick={persistence.close}
+                  >
+                    Close
+                  </Button>
+                </Notice>
+              ) : persistence.notice.kind === 'at-risk' ? (
+                <Notice tone="problem" message={persistence.notice.message} />
+              ) : null}
+            </FrameNotices>
             {/*
               Every page header of the frame draws the one back control, to
               the page above it (record 0138).

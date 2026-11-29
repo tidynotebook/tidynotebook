@@ -69,7 +69,7 @@ await test('the note column is centred by the padding of the content', () => {
   // a strip to click on.
   assert.equal(
     rule('.cm-content').paddingInline,
-    'max(calc(var(--spacing) * 2), calc((100% - var(--container-note)) / 2))',
+    'var(--spacing-note-text-edge)',
   );
   assert.equal(rule('.cm-line').marginInline, '0');
   assert.equal(rule('.cm-np-widget-block').marginInline, '0');
@@ -496,7 +496,7 @@ await test('the column keeps room for the grip of a list item where it shows', (
   if (typeof content !== 'object' || content === null) return;
   assert.equal(
     text(content, 'paddingInlineStart'),
-    'max(calc(var(--spacing) * 5), calc((100% - var(--container-note)) / 2))',
+    'var(--spacing-note-text-grip-edge)',
   );
   // The room is one step wider than the grip.
   assert.equal(

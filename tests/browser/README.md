@@ -192,6 +192,19 @@ node tests/browser/search-vertical-cases.ts
 
 `SEARCH_CASES_OUTPUT` selects the evidence directory.
 
+## Frame notices
+
+`notice-alignment.ts` compares both edges of the update and storage notices
+with the note text and All notes columns. Use a signed-in agent-browser
+session on a disposable deployment. Set the viewport before each run. The
+service worker must have an update waiting, and the storage notice must
+be visible. For the storage notice, set `notesapp.persistence-asked` to
+`denied` in local storage and reload.
+
+```sh
+node tests/browser/notice-alignment.ts session-name 'http://localhost:3000/w/<workspace>/notes/<note>' 'http://localhost:3000/w/<workspace>'
+```
+
 ## Workspace collaboration
 
 Use a disposable Docker deployment with the bootstrap owner. The collaboration

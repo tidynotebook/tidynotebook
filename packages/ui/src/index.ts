@@ -372,6 +372,7 @@ export { Dialog as Sheet } from './dialog.tsx';
 export * from './frame-classes.ts';
 export {
   ApplicationContent,
+  FrameNotices,
   sidebarInsetClassName,
   type SidebarWidth,
 } from './application-content.tsx';
