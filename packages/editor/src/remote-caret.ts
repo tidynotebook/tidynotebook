@@ -9,6 +9,11 @@ const theme = EditorView.theme({
   [labelSelector]: {
     top: 'auto',
     bottom: '100%',
+    boxSizing: 'border-box',
+    width: 'max-content',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    marginLeft: 'var(--remote-label-shift, 0px)',
     borderRadius: 'var(--radius-sm)',
     padding: '1px 4px',
     fontFamily: 'var(--font-sans)',
@@ -24,6 +29,17 @@ const theme = EditorView.theme({
   },
 });
 
+export function remoteLabelShift(
+  label: { left: number; right: number },
+  clip: { left: number; right: number },
+  previous: number,
+): number {
+  return Math.max(
+    clip.left - label.left + previous,
+    Math.min(0, clip.right - label.right + previous),
+  );
+}
+
 export function remoteCaretLabels(
   awareness: EditorBinding['awareness'],
 ): Extension {
@@ -37,12 +53,22 @@ export function remoteCaretLabels(
         { name: string; slot: number; timer: number }
       >();
       let frame: number | null = null;
+      const shifts = new WeakMap<HTMLElement, number>();
 
       const paint = (): void => {
         if (frame !== null) return;
         frame = window.requestAnimationFrame(() => {
           frame = null;
-          const top = Math.max(0, view.scrollDOM.getBoundingClientRect().top);
+          const scroller = view.scrollDOM;
+          const scrollBox = scroller.getBoundingClientRect();
+          const scrollLeft = scrollBox.left + scroller.clientLeft;
+          const left = Math.max(0, scrollLeft);
+          const right = Math.min(
+            window.innerWidth,
+            scrollLeft + scroller.clientWidth,
+          );
+          const top = Math.max(0, scrollBox.top);
+          const maxWidth = `${Math.max(0, right - left)}px`;
           for (const label of view.contentDOM.querySelectorAll<HTMLElement>(
             labelSelector,
           )) {
@@ -52,10 +78,20 @@ export function remoteCaretLabels(
                 name === label.textContent &&
                 caret?.style.backgroundColor === `var(--color-live-${slot})`,
             );
-            if (caret !== null)
+            if (caret !== null) {
+              if (label.style.maxWidth !== maxWidth)
+                label.style.maxWidth = maxWidth;
+              const box = label.getBoundingClientRect();
+              const previous = shifts.get(label) ?? 0;
+              const shift = remoteLabelShift(box, { left, right }, previous);
+              if (shift !== previous) {
+                label.style.setProperty('--remote-label-shift', `${shift}px`);
+                shifts.set(label, shift);
+              }
               label.dataset['below'] = String(
                 caret.getBoundingClientRect().top - label.offsetHeight < top,
               );
+            }
             label.setAttribute('data-active', String(visible));
           }
         });
@@ -102,12 +138,17 @@ export function remoteCaretLabels(
       };
       awareness.on('change', change);
       view.scrollDOM.addEventListener('scroll', paint, { passive: true });
+      window.addEventListener('resize', paint);
+      const resize = new window.ResizeObserver(paint);
+      resize.observe(view.scrollDOM);
 
       return {
         update: paint,
         destroy() {
           awareness.off('change', change);
           view.scrollDOM.removeEventListener('scroll', paint);
+          window.removeEventListener('resize', paint);
+          resize.disconnect();
           if (frame !== null) window.cancelAnimationFrame(frame);
           for (const id of active.keys()) clear(id);
         },

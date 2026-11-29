@@ -204,6 +204,7 @@ patchedDependencies:
   parse5@7.3.0: 6502534519b354e57c9caab0f58709b09db1342bd2299a3514b4899a60148733
   unist-util-visit-parents@6.0.2: 5c359fe1f954d81e9a53b60f4681edc8783ededcd95b6edcbc63289d191a5d16
   unist-util-visit@5.1.0: 1f86d5eb7661dc86403737ec74e95635994da3a1bcc3427f5a7028e6ae64044a
+  y-codemirror.next@0.3.6: 54dd3a2c7ebb5ffded5a657247dc66c020c864fdca26fa873f27734bab53b540
 
 importers:
 
@@ -594,7 +595,7 @@ importers:
         version: 9.0.0
       y-codemirror.next:
         specifier: 0.3.6
-        version: 0.3.6(@codemirror/state@6.7.6)(@codemirror/view@6.43.14)(yjs@13.6.33)
+        version: 0.3.6(patch_hash=54dd3a2c7ebb5ffded5a657247dc66c020c864fdca26fa873f27734bab53b540)(@codemirror/state@6.7.6)(@codemirror/view@6.43.14)(yjs@13.6.33)
       yjs:
         specifier: 'catalog:'
         version: 13.6.33
@@ -8513,7 +8514,7 @@ snapshots:
 
   xtend@4.0.2: {}
 
-  y-codemirror.next@0.3.6(@codemirror/state@6.7.6)(@codemirror/view@6.43.14)(yjs@13.6.33):
+  y-codemirror.next@0.3.6(patch_hash=54dd3a2c7ebb5ffded5a657247dc66c020c864fdca26fa873f27734bab53b540)(@codemirror/state@6.7.6)(@codemirror/view@6.43.14)(yjs@13.6.33):
     dependencies:
       '@codemirror/state': 6.7.6
       '@codemirror/view': 6.43.14
