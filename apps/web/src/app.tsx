@@ -811,7 +811,18 @@ function useWorkspaceLoader(
     );
 
     async function load(): Promise<void> {
-      const result = await listWorkspaces();
+      const first = await listWorkspaces({ query: { limit: 500 } });
+      const result =
+        first.data?.nextCursor || first.response?.status === 400
+          ? await import('./lib/workspace-pages.ts').then(
+              ({ readAllWorkspaces }) => readAllWorkspaces(first),
+              () => ({
+                data: undefined,
+                error: undefined,
+                response: undefined,
+              }),
+            )
+          : first;
       if (cancelled) return;
       if (mutation.current !== requestedMutation) {
         // An adopt or forget completed after this read started. Ask again

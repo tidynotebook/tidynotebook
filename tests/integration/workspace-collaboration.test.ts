@@ -644,14 +644,17 @@ try {
     );
     assert.deepEqual(await listWorkspaces(identity, viewer), {
       ok: true,
-      value: [
-        {
-          workspaceId: (await identity.memberships(viewerId))[0]?.workspaceId,
-          name: 'Personal',
-          role: 'owner',
-          personal: true,
-        },
-      ],
+      value: {
+        workspaces: [
+          {
+            workspaceId: (await identity.memberships(viewerId))[0]?.workspaceId,
+            name: 'Personal',
+            role: 'owner',
+            personal: true,
+          },
+        ],
+        next: null,
+      },
     });
     assert.deepEqual(await deleteWorkspace(identity, owner, workspaceId), {
       ok: true,

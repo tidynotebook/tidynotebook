@@ -31,6 +31,17 @@ The [API reference](../../packages/api-contract/openapi.yaml) lists the
 operations, the sign-in rules, the requests, the responses, and the schemas. The
 generated client uses the same reference.
 
+## List workspaces
+
+Starting in 0.26.0, `GET /api/workspaces` returns one page. Without query
+parameters, the server returns the first 100 workspaces. Set `limit` to a
+number from 1 to 500 to change the page size. Pass the returned `nextCursor`
+as `cursor` to get the next page. A `null` cursor marks the last page. Treat the
+cursor as an opaque string.
+
+Update programs that used one request to get every workspace. For MCP clients,
+see [Page through workspaces](mcp.md#page-through-workspaces).
+
 ## Revoke or replace a key
 
 Under **API keys**, each row shows the name, when the key expires, and when the

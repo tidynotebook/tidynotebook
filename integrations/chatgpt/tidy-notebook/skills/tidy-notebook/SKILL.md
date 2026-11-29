@@ -16,9 +16,9 @@ Use `search_notes` for content and `list_workspaces` and `list_notes` for
 navigation. Use the workspace and note identifiers returned by tools. If a
 name matches more than one note, use the workspace and path to resolve it.
 
-Follow returned pagination fields when more results are needed. Account-wide
-search uses `nextCursor` with the same query. An empty page can still have a
-next cursor. Workspace search and note lists use `nextOffset`.
+Pass `nextCursor` as `cursor` for workspace lists, note lists and account-wide
+search. Keep the same search query on each page. An empty search page can
+still have a next cursor. Search in one workspace uses `nextOffset`.
 
 `read_note` returns a version and a page of Markdown. Continue with that
 version and `nextOffset` to read the same saved text. Summarize the text

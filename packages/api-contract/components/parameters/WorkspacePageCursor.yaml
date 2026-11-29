@@ -1,0 +1,8 @@
+name: cursor
+in: query
+required: false
+style: form
+explode: true
+description: Position returned in nextCursor by the preceding workspace page.
+schema:
+  $ref: '../schemas/WorkspacePageToken.yaml'

@@ -3804,13 +3804,17 @@ export type WorkspaceInvitesInput = {
 };
 
 /**
- * Every workspace of the signed in account.
+ * One page of workspaces of the signed in account.
  */
 export type WorkspaceList = {
     /**
-     * One entry for each workspace the account belongs to.
+     * One entry for each workspace on this page.
      */
     readonly workspaces: Array<Workspace>;
+    /**
+     * Position of the next page, or null at the end of the list.
+     */
+    readonly nextCursor: WorkspacePageToken | null;
 };
 
 /**
@@ -3861,6 +3865,11 @@ export type WorkspaceNameInput = {
      */
     name: string;
 };
+
+/**
+ * Opaque position in the workspace list.
+ */
+export type WorkspacePageToken = string;
 
 export type WorkspaceSeats = {
     memberLimit: number;
@@ -4343,6 +4352,11 @@ export type PageCursor = Uuid;
  * Position to continue a file listing from. Use the nextCursor value of the previous page, together with the same sort. The first page names no cursor.
  */
 export type FilePageCursor = FilePageToken;
+
+/**
+ * Position returned in nextCursor by the preceding workspace page.
+ */
+export type WorkspacePageCursor = WorkspacePageToken;
 
 /**
  * Order of the listing. `updated` puts the newest accepted change first and is the default. `path` orders by the stored path, which is the order of the folder tree.
@@ -8464,7 +8478,16 @@ export type ListWorkspacesData = {
         'x-request-id'?: string;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Position returned in nextCursor by the preceding workspace page.
+         */
+        cursor?: WorkspacePageToken;
+        /**
+         * Largest number of entries in one page. The server uses 100 when the parameter is absent and never returns more than 500.
+         */
+        limit?: number;
+    };
     url: '/api/workspaces';
 };
 

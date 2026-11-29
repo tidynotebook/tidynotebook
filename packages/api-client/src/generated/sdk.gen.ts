@@ -1160,9 +1160,9 @@ export const openSyncNotices = <ThrowOnError extends boolean = false>(options: O
 export const getSyncProtocol = <ThrowOnError extends boolean = false>(options?: Options<GetSyncProtocolData, ThrowOnError>): RequestResult<GetSyncProtocolResponses, GetSyncProtocolErrors, ThrowOnError> => (options?.client ?? client).get<GetSyncProtocolResponses, GetSyncProtocolErrors, ThrowOnError>({ url: '/api/sync/protocol', ...options });
 
 /**
- * List every workspace of the signed in account.
+ * List one page of workspaces of the signed in account.
  *
- * Lists the workspaces that the account is a member of, with the current role in each. An account never sees a workspace it does not belong to.
+ * Lists the workspaces that the account is a member of, with the current role in each. Personal workspaces come first, followed by name and identifier. Send the cursor from the preceding page to continue.
  */
 export const listWorkspaces = <ThrowOnError extends boolean = false>(options?: Options<ListWorkspacesData, ThrowOnError>): RequestResult<ListWorkspacesResponses, ListWorkspacesErrors, ThrowOnError> => (options?.client ?? client).get<ListWorkspacesResponses, ListWorkspacesErrors, ThrowOnError>({
     security: [{

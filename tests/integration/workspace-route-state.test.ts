@@ -19,7 +19,11 @@ import {
   RouterProvider,
   useParams,
 } from 'react-router';
-import { requests } from './support/workspace-route-fixture.ts';
+import {
+  exportRequests,
+  requestedQueries,
+  requests,
+} from './support/workspace-route-fixture.ts';
 
 const browser = new Window({ url: 'http://localhost/' });
 const originals = new Map<string, PropertyDescriptor | undefined>();
@@ -67,7 +71,11 @@ const fixture = new URL('./support/workspace-route-fixture.ts', import.meta.url)
 const hooks = registerHooks({
   resolve(specifier, context, next) {
     if (
-      context.parentURL?.endsWith('/apps/web/dist/app.js') &&
+      (context.parentURL?.endsWith('/apps/web/dist/app.js') ||
+        context.parentURL?.endsWith('/apps/web/dist/lib/workspace-pages.js') ||
+        context.parentURL?.endsWith(
+          '/apps/web/dist/features/export/export.js',
+        )) &&
       specifier === '@notesapp/api-client'
     )
       return { url: fixture, shortCircuit: true };
@@ -98,6 +106,8 @@ const { useDocumentTitle } =
   await import('../../apps/web/dist/shell/document-title.js');
 const { RequireCurrentWorkspace, WorkspaceHome } =
   await import('../../apps/web/dist/shell/workspaces.js');
+const { downloadOwnedWorkspaces } =
+  await import('../../apps/web/dist/features/export/export.js');
 const personal: Workspace = {
   workspaceId: 'personal',
   name: 'Personal',
@@ -199,6 +209,7 @@ await test('workspace membership reload and route lifecycle', async (t) => {
     guardGeneration = 0;
     browser.localStorage.clear();
     requests.length = 0;
+    requestedQueries.length = 0;
     mounts = 0;
     protectedRequests = 0;
     account = 'account-a';
@@ -230,6 +241,68 @@ await test('workspace membership reload and route lifecycle', async (t) => {
     assert.equal(container.querySelector('[data-create]'), null);
   }
   try {
+    await t.test(
+      'startup waits for all workspace pages and deduplicates a renamed workspace',
+      async () => {
+        await start('/w/added');
+        await act(async () =>
+          requestAt(0).resolve({
+            data: { workspaces: [personal], nextCursor: 'page-two' },
+          }),
+        );
+        assert.equal(requestedQueries[1]?.cursor, 'page-two');
+        noProtectedChild();
+        await answer(1, [{ ...personal, name: 'Renamed' }, added]);
+        assert.deepEqual(
+          ready().workspaces.map((workspace) => workspace.name),
+          ['Renamed', 'Added'],
+        );
+        assert.equal(protectedRequests, 1);
+      },
+    );
+    await t.test(
+      'startup retries once with a bare GET when an old replica refuses paging',
+      async () => {
+        await start('/w/added');
+        await act(async () =>
+          requestAt(0).resolve({
+            response: { status: 400 },
+            error: { code: 'invalid_request' },
+          }),
+        );
+        assert.deepEqual(requestedQueries, [{ limit: 500 }, undefined]);
+        await answer(1, [personal, added]);
+        assert.equal(protectedRequests, 1);
+      },
+    );
+    await t.test(
+      'owned workspace export reads every page before exporting',
+      async (context) => {
+        requests.length = 0;
+        requestedQueries.length = 0;
+        exportRequests.length = 0;
+        context.mock.method(
+          browser.HTMLAnchorElement.prototype,
+          'click',
+          () => undefined,
+        );
+        const exporting = downloadOwnedWorkspaces();
+        await act(async () =>
+          requestAt(0).resolve({
+            data: { workspaces: [personal], nextCursor: 'export-next' },
+          }),
+        );
+        assert.deepEqual(exportRequests, []);
+        assert.equal(requestedQueries[1]?.cursor, 'export-next');
+        await answer(1, [
+          { ...personal, name: 'Renamed' },
+          added,
+          { ...added, workspaceId: 'viewer', role: 'viewer' },
+        ]);
+        await exporting;
+        assert.deepEqual(exportRequests, ['personal', 'added']);
+      },
+    );
     await t.test(
       'unknown target mounts no protected child while membership is pending',
       async () => {

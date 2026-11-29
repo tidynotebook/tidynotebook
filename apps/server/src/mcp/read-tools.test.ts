@@ -9,7 +9,16 @@ import {
   responseValidator,
   type OperationId,
 } from '@notesapp/api-contract';
-import { mcpTools, runTool, type ContractCall } from './registry.ts';
+import {
+  mcpTools,
+  runTool,
+  type ContractCall,
+  type ContractInput,
+} from './registry.ts';
+import {
+  decodeWorkspaceCursor,
+  encodeWorkspaceCursor,
+} from '../workspace-cursor.ts';
 import {
   maxToolResultBytes,
   notePageUnits,
@@ -253,7 +262,10 @@ await test('each MCP read tool projects valid REST responses', async () => {
   const reference = { fileId, path: file.path, revisionId: version };
   const excerpt = [{ text: 'Text', marked: true }];
   const data: Partial<Record<OperationId, unknown>> = {
-    listWorkspaces: { workspaces: [{ ...workspace, memberCount: 2 }] },
+    listWorkspaces: {
+      workspaces: [{ ...workspace, memberCount: 2 }],
+      nextCursor: null,
+    },
     listFiles: { files: [file], nextCursor: null },
     getFile: { ...file, head: { ...noteHead, document: null } },
     getRevision: noteHead,
@@ -285,12 +297,7 @@ await test('each MCP read tool projects valid REST responses', async () => {
   const summary = { ...identity, version };
   const read = { ...summary, text: 'Text', offset: 0, nextOffset: null };
   const cases = [
-    [
-      'list_workspaces',
-      {},
-      ['listWorkspaces'],
-      { workspaces: [workspace], nextOffset: null },
-    ],
+    ['list_workspaces', {}, ['listWorkspaces'], { workspaces: [workspace] }],
     [
       'list_notes',
       { workspaceId },
@@ -366,17 +373,25 @@ await test('workspace lists keep every REST role and omit REST-only fields', asy
     ...workspace,
     memberCount: 2,
   }));
-  const response = { workspaces: restWorkspaces };
-  checkRestFixture('listWorkspaces', response);
-  const call: ContractCall = () => accepted(response);
-  assert.deepEqual(await invoke('list_workspaces', { limit: 1 }, call), {
-    workspaces: workspaces.slice(0, 1),
-    nextOffset: 1,
+  checkRestFixture('listWorkspaces', {
+    workspaces: restWorkspaces,
+    nextCursor: null,
   });
-  assert.deepEqual(await invoke('list_workspaces', { offset: 1 }, call), {
-    workspaces: workspaces.slice(1),
-    nextOffset: null,
-  });
+  const call: ContractCall = (_id, input) =>
+    accepted(workspaceFixturePage(restWorkspaces, input));
+  const first = await invoke('list_workspaces', { limit: 1 }, call);
+  assert.deepEqual(first.workspaces, workspaces.slice(0, 1));
+  assert.equal(typeof first.nextCursor, 'string');
+  assert.deepEqual(
+    await invoke('list_workspaces', { cursor: first.nextCursor }, call),
+    {
+      workspaces: workspaces.slice(1),
+    },
+  );
+  assert.match(
+    await fails('list_workspaces', { offset: 1 }, call),
+    /Use cursor from nextCursor/,
+  );
 });
 
 await test('bad input fails before a contract call and a bad answer has a safe error', async () => {
@@ -603,9 +618,38 @@ await test('search pages never go past the contract best-match bound', async () 
   );
   assert.match(message, /One item is too large/);
 });
+function workspaceFixturePage<
+  T extends { workspaceId: string; personal: boolean; name: string },
+>(workspaces: readonly T[], input?: ContractInput) {
+  const cursor = input?.query?.cursor;
+  let start = 0;
+  if (typeof cursor === 'string') {
+    const after = decodeWorkspaceCursor(cursor);
+    assert.ok(after);
+    start =
+      workspaces.findIndex(
+        (workspace) => workspace.workspaceId === after.workspaceId,
+      ) + 1;
+    assert.ok(start > 0);
+  }
+  const limit = input?.query?.limit;
+  assert.ok(typeof limit === 'number');
+  const page = workspaces.slice(start, start + limit);
+  const last = page.at(-1);
+  return {
+    workspaces: page,
+    nextCursor:
+      last !== undefined && start + page.length < workspaces.length
+        ? encodeWorkspaceCursor(last)
+        : null,
+  };
+}
+
 await test('account search stops after ten workspace visits and continues with no missed match', async () => {
-  const workspaces = Array.from({ length: 23 }, () => ({
+  const workspaces = Array.from({ length: 23 }, (_, index) => ({
     workspaceId: randomUUID(),
+    name: String(index),
+    personal: false,
   }));
   const all: string[] = [];
   let cursor: string | undefined;
@@ -616,7 +660,8 @@ await test('account search stops after ten workspace visits and continues with n
       'search_notes',
       { query: 'find', ...(cursor === undefined ? {} : { cursor }) },
       (id, input) => {
-        if (id === 'listWorkspaces') return accepted({ workspaces });
+        if (id === 'listWorkspaces')
+          return accepted(workspaceFixturePage(workspaces, input));
         assert.equal(id, 'searchFiles');
         const current = input?.params?.workspaceId;
         assert.ok(current);
@@ -652,9 +697,14 @@ await test('account search continues within a workspace when its page fills', as
     const body = await invoke(
       'search_notes',
       { query: 'find', limit: 7, ...(cursor === undefined ? {} : { cursor }) },
-      (id) =>
+      (id, input) =>
         id === 'listWorkspaces'
-          ? accepted({ workspaces: [{ workspaceId }] })
+          ? accepted(
+              workspaceFixturePage(
+                [{ workspaceId, name: 'Shared', personal: false }],
+                input,
+              ),
+            )
           : accepted({
               hits: ids.map((id) => ({
                 fileId: id,
@@ -669,6 +719,131 @@ await test('account search continues within a workspace when its page fills', as
   } while (cursor !== undefined);
   assert.deepEqual(seen, ids);
 });
+await test('account search accepts its largest cursor on the next call', async () => {
+  const workspaces = [{ workspaceId, name: '😀'.repeat(200), personal: false }];
+  const query = 'x' + '\u0001'.repeat(255);
+  const matches = Array.from({ length: 100 }, () => ({
+    fileId: randomUUID(),
+    path: identity.path,
+    revisionId: version,
+    excerpt: [],
+  }));
+  const call: ContractCall = (id, input) => {
+    if (id === 'listWorkspaces')
+      return accepted(workspaceFixturePage(workspaces, input));
+    assert.equal(input?.query?.query, query);
+    return accepted({ hits: matches });
+  };
+  const first = await invoke('search_notes', { query, limit: 50 }, call);
+  assert.equal(typeof first.nextCursor, 'string');
+  const second = await invoke(
+    'search_notes',
+    { query, limit: 49, cursor: first.nextCursor },
+    call,
+  );
+  assert.ok(typeof second.nextCursor === 'string');
+  assert.ok(second.nextCursor.length <= 4096, String(second.nextCursor.length));
+  const last = await invoke(
+    'search_notes',
+    { query, cursor: second.nextCursor },
+    call,
+  );
+  assert.deepEqual(
+    rows(last, 'hits').map((hit) => hit.fileId),
+    [matches.at(-1)?.fileId],
+  );
+  assert.equal(last.nextCursor, null);
+});
+await test('account search keeps its result within the byte limit when the cursor grows', async () => {
+  const workspaces = Array.from({ length: 11 }, (_, index) => ({
+    workspaceId: randomUUID(),
+    name: index === 9 ? '😀'.repeat(200) : String(index),
+    personal: false,
+  }));
+  const first = workspaces[0];
+  const last = workspaces.at(-1);
+  assert.ok(first && last);
+  const match = { fileId, path: identity.path, revisionId: version };
+  const call: ContractCall = (id, input) => {
+    if (id === 'listWorkspaces')
+      return accepted(workspaceFixturePage(workspaces, input));
+    const current = input?.params?.workspaceId;
+    if (current === first.workspaceId)
+      return accepted({
+        hits: [
+          {
+            ...match,
+            excerpt: Array.from({ length: 30 }, () => ({
+              text: 'x'.repeat(1024),
+              marked: true,
+            })),
+          },
+        ],
+      });
+    return accepted({
+      hits: current === last.workspaceId ? [{ ...match, excerpt: [] }] : [],
+    });
+  };
+  const page = await invoke('search_notes', { query: 'find' }, call);
+  assert.deepEqual(
+    rows(page, 'hits').map((hit) => hit.workspaceId),
+    [first.workspaceId],
+  );
+  assert.equal(typeof page.nextCursor, 'string');
+  const next = await invoke(
+    'search_notes',
+    { query: 'find', cursor: page.nextCursor },
+    call,
+  );
+  assert.deepEqual(
+    rows(next, 'hits').map((hit) => hit.workspaceId),
+    [last.workspaceId],
+  );
+  assert.equal(next.nextCursor, null);
+});
+await test('account search continues after a workspace loses access', async () => {
+  const workspaces = [
+    { workspaceId, name: 'A', personal: false },
+    { workspaceId: randomUUID(), name: 'B', personal: false },
+  ];
+  const match = {
+    fileId,
+    path: identity.path,
+    revisionId: version,
+    excerpt: [],
+  };
+  let removed = false;
+  const call: ContractCall = (id, input) => {
+    if (id === 'listWorkspaces')
+      return accepted(workspaceFixturePage(workspaces, input));
+    if (input?.params?.workspaceId !== workspaceId)
+      return accepted({ hits: [match] });
+    return removed
+      ? Promise.resolve({ status: 404, body: null })
+      : accepted({ hits: [match, match] });
+  };
+  const first = await invoke('search_notes', { query: 'find', limit: 1 }, call);
+  assert.equal(typeof first.nextCursor, 'string');
+  removed = true;
+  const second = await invoke(
+    'search_notes',
+    { query: 'find', cursor: first.nextCursor },
+    call,
+  );
+  assert.deepEqual(
+    rows(second, 'hits').map((hit) => hit.workspaceId),
+    [workspaces[1]?.workspaceId],
+  );
+  assert.equal(second.nextCursor, null);
+  const oldCursor = Buffer.from(
+    JSON.stringify({ query: 'find', workspace: 0, offset: 1 }),
+  ).toString('base64url');
+  assert.match(
+    await fails('search_notes', { query: 'find', cursor: oldCursor }, call),
+    /Start the search again/,
+  );
+});
+
 await test('contract errors use safe messages with no source detail', async () => {
   for (const status of [400, 401, 403, 404, 410, 423, 429, 500]) {
     const message = await fails('list_workspaces', {}, () =>
@@ -680,12 +855,14 @@ await test('contract errors use safe messages with no source detail', async () =
 });
 
 await test('an empty account-search page still continues past the first ten workspaces', async () => {
-  const workspaces = Array.from({ length: 11 }, () => ({
+  const workspaces = Array.from({ length: 11 }, (_, index) => ({
     workspaceId: randomUUID(),
+    name: String(index),
+    personal: false,
   }));
   const call: ContractCall = (id, input) =>
     id === 'listWorkspaces'
-      ? accepted({ workspaces })
+      ? accepted(workspaceFixturePage(workspaces, input))
       : accepted({
           hits:
             input?.params?.workspaceId === workspaces[10]?.workspaceId

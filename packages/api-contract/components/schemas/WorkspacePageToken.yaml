@@ -1,0 +1,5 @@
+type: string
+description: Opaque position in the workspace list.
+minLength: 1
+maxLength: 2048
+pattern: '^workspaces-v1\.[0-9a-fA-F-]{36}\.[01][A-Za-z0-9_-]+$'

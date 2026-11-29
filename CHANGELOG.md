@@ -7,6 +7,14 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Changed
+
+- **Breaking in 0.26.0:** `GET /api/workspaces` and the MCP `list_workspaces` tool return one page. Continue with `nextCursor`. Account-wide MCP search uses a new cursor and asks clients with an old cursor to start the search again.
+
+### Removed
+
+- Remove the REST full workspace list and the MCP `offset` argument and `nextOffset` result from `list_workspaces`.
+
 ## 0.25.2 - 2026-11-28
 
 ### Fixed

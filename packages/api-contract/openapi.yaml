@@ -305,6 +305,8 @@ components:
       $ref: './components/parameters/PageCursor.yaml'
     FilePageCursor:
       $ref: './components/parameters/FilePageCursor.yaml'
+    WorkspacePageCursor:
+      $ref: './components/parameters/WorkspacePageCursor.yaml'
     FileSort:
       $ref: './components/parameters/FileSort.yaml'
     PageLimit:
@@ -764,6 +766,8 @@ components:
       $ref: './components/schemas/FileReadContent.yaml'
     FilePageToken:
       $ref: './components/schemas/FilePageToken.yaml'
+    WorkspacePageToken:
+      $ref: './components/schemas/WorkspacePageToken.yaml'
     WorkspaceFileSummary:
       $ref: './components/schemas/WorkspaceFileSummary.yaml'
     WorkspaceFileList:

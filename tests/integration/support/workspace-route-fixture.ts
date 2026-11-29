@@ -1,13 +1,38 @@
 import type { Workspace } from '@notesapp/api-client';
 export * from '@notesapp/api-client';
 type ListResult = {
-  readonly data?: { readonly workspaces: readonly Workspace[] };
+  readonly data?: {
+    readonly workspaces: readonly Workspace[];
+    readonly nextCursor?: string | null;
+  };
   readonly error?: unknown;
   readonly response?: { readonly status: number };
 };
 export const requests: ReturnType<typeof Promise.withResolvers<ListResult>>[] =
   [];
-export function listWorkspaces(): Promise<ListResult> {
+export const requestedQueries: (
+  Readonly<{ limit?: number; cursor?: string }> | undefined
+)[] = [];
+export const exportRequests: string[] = [];
+export function inspectWorkspaceExport({
+  path,
+}: {
+  path: { workspaceId: string };
+}) {
+  exportRequests.push(path.workspaceId);
+  return Promise.resolve({ response: { status: 200 } });
+}
+export function exportWorkspaceAddress({
+  workspaceId,
+}: {
+  workspaceId: string;
+}) {
+  return `http://localhost/export/${workspaceId}`;
+}
+export function listWorkspaces(options?: {
+  query?: { limit?: number; cursor?: string };
+}): Promise<ListResult> {
+  requestedQueries.push(options?.query);
   const request = Promise.withResolvers<ListResult>();
   requests.push(request);
   return request.promise;
