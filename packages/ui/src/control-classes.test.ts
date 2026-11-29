@@ -382,8 +382,8 @@ await test('text buttons use the default and compact size roles', () => {
     const parts = buttonClassName({ size }).split(' ');
     assert.ok(parts.includes(size === 'default' ? 'h-8' : 'h-7'));
     assert.ok(parts.includes(size === 'default' ? 'px-3' : 'px-2'));
-    assert.ok(parts.includes('coarse:h-11'));
-    assert.ok(parts.includes('coarse:px-4'));
+    assert.ok(parts.includes('coarse:h-touch-target'));
+    assert.ok(parts.includes('narrow-coarse:px-4'));
   }
   assert.equal(spacingSpec.fine.button, 32);
   assert.equal(spacingSpec.coarse.button, 44);
@@ -401,15 +401,28 @@ await test('icon targets have one focus outline and no text inset', () => {
     assert.ok(
       parts.includes(
         size === 'row'
-          ? 'coarse:h-9'
+          ? 'narrow-coarse:h-9'
           : size === 'toolbar'
-            ? 'coarse:h-10'
-            : 'coarse:h-11',
+            ? 'narrow-coarse:size-10'
+            : 'coarse:size-touch-target',
       ),
     );
+    if (size === 'row' || size === 'toolbar')
+      assert.ok(parts.includes('wide-coarse:size-touch-target'));
     assert.ok(parts.includes('focus-visible:-outline-offset-2'));
     assert.ok(!parts.includes('focus-visible:outline-none'));
   }
+});
+
+await test('a disclosure keeps a narrow target clear of the folder glyph', () => {
+  const parts = buttonClassName({
+    compact: true,
+    iconOnly: true,
+    iconSize: 'row',
+  }).split(' ');
+  assert.ok(parts.includes('coarse:w-8'));
+  assert.ok(parts.includes('narrow-coarse:h-9'));
+  assert.ok(parts.includes('wide-coarse:h-touch-target'));
 });
 
 await test('compact secondary actions keep their surface and padding', () => {
@@ -420,8 +433,8 @@ await test('compact secondary actions keep their surface and padding', () => {
   for (const part of [
     'h-7',
     'px-2',
-    'coarse:h-11',
-    'coarse:px-4',
+    'coarse:h-touch-target',
+    'narrow-coarse:px-4',
     'bg-card',
     'border-edge-line',
   ])
@@ -431,6 +444,8 @@ await test('compact secondary actions keep their surface and padding', () => {
 await test('a row has the line height plus equal padding', () => {
   const parts = rowClassName().split(' ');
   assert.ok(parts.includes('ui-tree-row'), 'the shared tree row role');
+  assert.ok(parts.includes('py-1'));
+  assert.ok(parts.includes('coarse:py-touch-row'));
   assert.equal(spacingSpec.fine.tree, 28);
   assert.equal(spacingSpec.coarse.tree, 36);
   assert.ok(parts.includes('rounded-md'), 'the row radius');
@@ -499,7 +514,7 @@ await test('a bare field is a field with no box of its own', () => {
   for (const part of ['border-0', 'bg-transparent', 'outline-none'])
     assert.ok(parts.includes(part), part);
   assert.ok(parts.includes('text-body'), 'the body step of the chrome');
-  for (const part of ['h-8', 'coarse:h-11', 'py-1', 'coarse:py-2'])
+  for (const part of ['h-8', 'coarse:h-touch-target', 'py-1', 'coarse:py-2'])
     assert.ok(parts.includes(part), `inner field space: ${part}`);
   assert.ok(!parts.some((part) => part.startsWith('rounded')), 'no radius');
 });
@@ -678,7 +693,7 @@ await test('a day of the calendar keeps one size in every state', () => {
     assert.ok(parts.includes('w-full'));
     assert.ok(parts.includes('ui-calendar-day'));
     assert.ok(parts.includes('h-7'));
-    assert.ok(parts.includes('coarse:h-11'));
+    assert.ok(parts.includes('coarse:h-touch-target'));
     assert.equal(spacingSpec.fine.compact, 28);
     assert.ok(parts.includes('border'));
     assert.ok(parts.includes('rounded-md'));

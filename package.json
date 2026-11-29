@@ -40,6 +40,7 @@
     "perf:start": "pnpm build && pnpm test:services && node tools/performance/cold-start.ts",
     "perf:service": "pnpm build && pnpm test:services && docker run --rm --cpus=2 --memory=4g --network=host --mount type=bind,src=\"$PWD\",dst=/work,readonly -w /work node:26.13.0-bookworm-slim@sha256:bc0a2afd3b74ce12222fc8bab99271e66257f021078f5f4a5d687a77d280c1d9 node tools/performance/service.ts",
     "test:browser:spacing": "SPACING_AUDIT=1 node tests/browser/touch-typography.ts",
+    "test:browser:density": "node tests/browser/wide-touch-density.ts",
     "test:browser:type": "node tests/browser/touch-typography.ts",
     "test:browser:drag": "node tests/browser/phone-sheet-drag.ts",
     "test:browser:drawer": "node tests/browser/phone-drawer.ts",

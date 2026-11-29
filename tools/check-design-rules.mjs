@@ -651,7 +651,8 @@ function spacingNode(path, source, node, add) {
         if (app) add('feature-spacing', token);
         else {
           const step = token.replace(/^-?(?:p[xytrblse]?|gap(?:-[xy])?)-/, '');
-          if (!steps.has(step)) add('spacing-scale', token);
+          if (!steps.has(step) && token !== 'py-touch-row')
+            add('spacing-scale', token);
         }
       }
       if (/^-?m[xytrblse]?-/.test(token) && token !== 'm-0') {

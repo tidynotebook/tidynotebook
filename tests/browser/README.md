@@ -212,3 +212,18 @@ The command writes one JSON report per audit in the output directory, plus PNG
 and geometry files for each screen. To run one measurement alone, set
 `COLLABORATION_AUDIT=1` and run `settings-symmetry.ts`, `touch-typography.ts`
 or `content-parity.ts` with the same origin and viewport settings.
+
+## Wide touch density
+
+Run the density check with agent-browser and a signed-in test account. The
+workspace must have two or more notes in the same date group and two or more
+visible rows in the sidebar tree.
+
+```sh
+UI_AUDIT_STATE=.local-app/review-session.json \
+UI_AUDIT_WORKSPACE=workspace-id \
+pnpm test:browser:density
+```
+
+The check measures the distance between rows and the account button height on
+a tablet, a phone and a desktop.
