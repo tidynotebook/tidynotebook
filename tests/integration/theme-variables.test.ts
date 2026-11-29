@@ -57,6 +57,8 @@ import { loadCompiler, webRequire } from './support/tailwind.ts';
 
 const root = resolve(fileURLToPath(import.meta.url), '../../..');
 const stylesheet = resolve(root, 'apps/web/src/tailwind.css');
+const narrowTouchText =
+  /@media \(pointer: coarse\)\s*\{\s*(?:@media \(width >= 48rem\)\s*\{\s*:root\s*\{[^}]*\}\s*\}\s*)?@media \(width < 48rem\)\s*\{\s*:root\s*\{(?=[^}]*--text-control:)([^}]+)\}/;
 
 /** Compiles the application stylesheet, with these classes, to plain CSS. */
 async function buildCss(candidates: readonly string[] = []): Promise<string> {
@@ -198,10 +200,7 @@ await test('touch form labels and fields share the computed body size', async ()
           .map((match) => match[1] ?? '')
           .join('\n'),
       ] as const;
-      const scale =
-        /@media \(pointer: coarse\)\s*\{\s*:root\s*\{(?=[^}]*--text-control:)([^}]+)\}/.exec(
-          built,
-        );
+      const scale = narrowTouchText.exec(built);
       assert.ok(variables?.[1]);
       assert.ok(scale?.[1]);
       const fontRules = ['text-label', 'text-body', 'text-secondary'].map(
@@ -269,10 +268,7 @@ await test('shared touch roles set the full size, line height, and weight', asyn
       .map((match) => match[1] ?? '')
       .join('\n'),
   ] as const;
-  const scale =
-    /@media \(pointer: coarse\)\s*\{\s*:root\s*\{(?=[^}]*--text-control:)([^}]+)\}/.exec(
-      built,
-    );
+  const scale = narrowTouchText.exec(built);
   assert.ok(variables?.[1]);
   assert.ok(scale?.[1]);
   const browser = new Window({

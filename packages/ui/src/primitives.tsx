@@ -82,74 +82,6 @@ const spaces = {
     12: 'gap-12',
   },
 } as const;
-const narrowTouchSpaces = {
-  gx: {
-    0: 'narrow-coarse:gap-x-0',
-    0.5: 'narrow-coarse:gap-x-0.5',
-    1: 'narrow-coarse:gap-x-1',
-    2: 'narrow-coarse:gap-x-2',
-    3: 'narrow-coarse:gap-x-3',
-    4: 'narrow-coarse:gap-x-4',
-    6: 'narrow-coarse:gap-x-6',
-    8: 'narrow-coarse:gap-x-8',
-    12: 'narrow-coarse:gap-x-12',
-  },
-  gy: {
-    0: 'narrow-coarse:gap-y-0',
-    0.5: 'narrow-coarse:gap-y-0.5',
-    1: 'narrow-coarse:gap-y-1',
-    2: 'narrow-coarse:gap-y-2',
-    3: 'narrow-coarse:gap-y-3',
-    4: 'narrow-coarse:gap-y-4',
-    6: 'narrow-coarse:gap-y-6',
-    8: 'narrow-coarse:gap-y-8',
-    12: 'narrow-coarse:gap-y-12',
-  },
-  p: {
-    0: 'narrow-coarse:p-0',
-    0.5: 'narrow-coarse:p-0.5',
-    1: 'narrow-coarse:p-1',
-    2: 'narrow-coarse:p-2',
-    3: 'narrow-coarse:p-3',
-    4: 'narrow-coarse:p-4',
-    6: 'narrow-coarse:p-6',
-    8: 'narrow-coarse:p-8',
-    12: 'narrow-coarse:p-12',
-  },
-  px: {
-    0: 'narrow-coarse:px-0',
-    0.5: 'narrow-coarse:px-0.5',
-    1: 'narrow-coarse:px-1',
-    2: 'narrow-coarse:px-2',
-    3: 'narrow-coarse:px-3',
-    4: 'narrow-coarse:px-4',
-    6: 'narrow-coarse:px-6',
-    8: 'narrow-coarse:px-8',
-    12: 'narrow-coarse:px-12',
-  },
-  py: {
-    0: 'narrow-coarse:py-0',
-    0.5: 'narrow-coarse:py-0.5',
-    1: 'narrow-coarse:py-1',
-    2: 'narrow-coarse:py-2',
-    3: 'narrow-coarse:py-3',
-    4: 'narrow-coarse:py-4',
-    6: 'narrow-coarse:py-6',
-    8: 'narrow-coarse:py-8',
-    12: 'narrow-coarse:py-12',
-  },
-  gap: {
-    0: 'narrow-coarse:gap-0',
-    0.5: 'narrow-coarse:gap-0.5',
-    1: 'narrow-coarse:gap-1',
-    2: 'narrow-coarse:gap-2',
-    3: 'narrow-coarse:gap-3',
-    4: 'narrow-coarse:gap-4',
-    6: 'narrow-coarse:gap-6',
-    8: 'narrow-coarse:gap-8',
-    12: 'narrow-coarse:gap-12',
-  },
-} as const;
 export function spaceClasses(
   kind: keyof typeof spaces,
   value: SpaceValue | undefined,
@@ -157,7 +89,7 @@ export function spaceClasses(
   if (value === undefined) return '';
   return typeof value === 'number'
     ? spaces[kind][value]
-    : `${spaces[kind][value.fine]} ${narrowTouchSpaces[kind][value.coarse]}`;
+    : `${spaces[kind][value.fine]} narrow-coarse:${spaces[kind][value.coarse]}`;
 }
 export function insetClasses({ pad, padX, padY }: InsetProps): string {
   return [

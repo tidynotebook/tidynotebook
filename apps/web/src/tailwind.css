@@ -18,6 +18,8 @@
 @import 'tailwindcss';
 @source "../../../packages/ui/src";
 @source "../../../packages/editor/src";
+/* The UI spacing helper composes these typed classes. */
+@source inline("narrow-coarse:{gap-x,gap-y,p,px,py,gap}-{0,0.5,1,2,3,4,6,8,12}");
 /*
  * The published page of decision 0031 is a document that the server writes, and
  * it loads this one built stylesheet so that it cannot drift from the theme.
