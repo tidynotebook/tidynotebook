@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import {
+  compileSchema,
+  describeIssues,
+  findOperation,
+  responseValidator,
+  type OperationId,
+} from '@notesapp/api-contract';
 import { mcpTools, runTool, type ContractCall } from './registry.ts';
 import {
   maxToolResultBytes,
@@ -53,113 +61,314 @@ function fails(name: string, input: unknown, call: ContractCall) {
   });
 }
 
-await test('each read mapping calls only its declared operations', async () => {
-  const data: Record<string, unknown> = {
-    listWorkspaces: {
-      workspaces: [
-        { workspaceId, name: 'Work', role: 'owner', personal: true },
+const openapi: unknown = JSON.parse(
+  await readFile(
+    new URL(
+      '../../../../packages/api-contract/src/generated/openapi.json',
+      import.meta.url,
+    ),
+    'utf8',
+  ),
+);
+
+function resolveReference(reference: string): Record<string, unknown> {
+  assert.ok(reference.startsWith('#/'), reference);
+  return reference
+    .slice(2)
+    .split('/')
+    .reduce(
+      (current, part) =>
+        record(current[part.replaceAll('~1', '/').replaceAll('~0', '~')]),
+      record(openapi),
+    );
+}
+
+function inlineSchema(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(inlineSchema);
+  if (value === null || typeof value !== 'object') return value;
+  const { $ref, ...fields } = record(value);
+  const schema = Object.fromEntries(
+    Object.entries(fields).map(([name, child]) => [name, inlineSchema(child)]),
+  );
+  if (typeof $ref !== 'string') return schema;
+  const referenced = inlineSchema(resolveReference($ref));
+  return Object.keys(schema).length === 0
+    ? referenced
+    : { allOf: [referenced, schema] };
+}
+
+function checkFixtureAlternatives(
+  alternatives: unknown[],
+  value: unknown,
+  path: string,
+): void {
+  const failures: string[] = [];
+  for (const alternative of alternatives) {
+    if (!compileSchema(record(inlineSchema(alternative)))(value)) continue;
+    try {
+      checkFixtureProperties(record(alternative), value, path);
+      return;
+    } catch (error) {
+      if (!(error instanceof assert.AssertionError)) throw error;
+      failures.push(error.message);
+    }
+  }
+  assert.fail(
+    failures.length === 0
+      ? `No schema branch matches ${path}.`
+      : failures.join(' '),
+  );
+}
+
+function checkFixtureProperties(
+  schema: Record<string, unknown>,
+  value: unknown,
+  path: string,
+): void {
+  if (typeof schema.$ref === 'string')
+    checkFixtureProperties(resolveReference(schema.$ref), value, path);
+  if (Array.isArray(schema.allOf))
+    for (const part of schema.allOf)
+      checkFixtureProperties(record(part), value, path);
+  for (const alternatives of [schema.oneOf, schema.anyOf])
+    if (Array.isArray(alternatives))
+      checkFixtureAlternatives(alternatives, value, path);
+  if (Array.isArray(value) && schema.items !== undefined) {
+    value.forEach((item: unknown, index) =>
+      checkFixtureProperties(record(schema.items), item, `${path}[${index}]`),
+    );
+  }
+  if (
+    schema.properties !== undefined &&
+    value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value)
+  ) {
+    const fields = record(value);
+    for (const [name, property] of Object.entries(record(schema.properties))) {
+      const fieldPath = `${path}.${name}`;
+      assert.ok(Object.hasOwn(fields, name), `The fixture needs ${fieldPath}.`);
+      checkFixtureProperties(record(property), fields[name], fieldPath);
+    }
+  }
+}
+
+function checkRestFixture(id: OperationId, body: unknown): void {
+  const validate = responseValidator(id, 200, 'application/json');
+  assert.ok(validate, `${id} needs a JSON response schema.`);
+  const valid = validate(body);
+  assert.ok(valid, `${id}: ${JSON.stringify(describeIssues(validate.errors))}`);
+  const operation = findOperation(id);
+  assert.ok(operation);
+  const path = record(record(record(openapi).paths)[operation.path]);
+  const example = record(
+    record(record(path[operation.method]).responses)['200'],
+  );
+  const response =
+    typeof example.$ref === 'string' ? resolveReference(example.$ref) : example;
+  const media = record(record(response.content)['application/json']);
+  checkFixtureProperties(record(media.schema), body, id);
+}
+
+await test('REST fixture completeness checks only matching schema branches', () => {
+  const variants = ['first', 'second'].map((kind) => ({
+    type: 'object',
+    required: ['kind'],
+    properties: { kind: { const: kind }, [kind]: { type: 'string' } },
+  }));
+  for (const key of ['oneOf', 'anyOf']) {
+    const schema = { [key]: variants };
+    checkFixtureProperties(
+      schema,
+      { kind: 'second', second: 'Included' },
+      'result',
+    );
+    assert.throws(
+      () =>
+        checkFixtureProperties(
+          schema,
+          { kind: 'second', first: 'Wrong branch' },
+          'result',
+        ),
+      /The fixture needs result\.second\./,
+    );
+    assert.throws(
+      () => checkFixtureProperties(schema, { kind: 'unknown' }, 'result'),
+      /No schema branch matches result\./,
+    );
+  }
+  checkFixtureProperties(
+    {
+      anyOf: [
+        { type: 'object', properties: { first: { type: 'string' } } },
+        { type: 'object', properties: { second: { type: 'string' } } },
       ],
     },
-    listFiles: {
-      files: [
-        { fileId, path: identity.path, kind: 'note', headRevisionId: version },
-      ],
-      nextCursor: null,
-    },
-    getFile: { fileId, path: identity.path, head: revision('Text') },
-    getRevision: revision('Text'),
-    searchFiles: {
-      hits: [
-        {
-          fileId,
-          path: identity.path,
-          revisionId: version,
-          excerpt: [{ text: 'Text', marked: true }],
-        },
-      ],
-    },
-    listBacklinks: {
-      backlinks: [{ fileId, path: identity.path, revisionId: version }],
-    },
+    { second: 'Included' },
+    'result',
+  );
+});
+
+await test('each MCP read tool projects valid REST responses', async () => {
+  const workspace = {
+    workspaceId,
+    name: 'Work',
+    role: 'owner',
+    personal: false,
+  };
+  const timestamp = '2026-11-28T00:00:00.000Z';
+  const file = {
+    fileId,
+    path: identity.path,
+    kind: 'note',
+    headRevisionId: version,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  };
+  const historyFields = {
+    revisionId: version,
+    fileId,
+    path: identity.path,
+    deleted: false,
+    size: 4,
+    message: 'Checkpoint',
+    merged: false,
+    restoredFrom: null,
+  };
+  const revisionDetails = {
+    ...historyFields,
+    parents: [],
+    digest: '0'.repeat(64),
+    clientTime: timestamp,
+    serverTime: timestamp,
+  };
+  const noteHead = {
+    ...revisionDetails,
+    kind: 'note',
+    text: 'Text',
+    document: 'AA==',
+    epoch: 1,
+    attachmentObjectId: null,
+  };
+  const reference = { fileId, path: file.path, revisionId: version };
+  const excerpt = [{ text: 'Text', marked: true }];
+  const data: Partial<Record<OperationId, unknown>> = {
+    listWorkspaces: { workspaces: [{ ...workspace, memberCount: 2 }] },
+    listFiles: { files: [file], nextCursor: null },
+    getFile: { ...file, head: { ...noteHead, document: null } },
+    getRevision: noteHead,
+    searchFiles: { hits: [{ ...reference, excerpt }] },
+    listBacklinks: { backlinks: [reference] },
     listHistory: {
       revisions: [
         {
-          fileId,
-          path: identity.path,
-          revisionId: version,
-          objectId: null,
-          text: 'never return history text',
-          deleted: false,
-          size: 4,
-          message: 'x'.repeat(512),
+          ...revisionDetails,
+          actorAccountId: randomUUID(),
           isCheckpoint: true,
-          merged: false,
-          restoredFrom: null,
+          checkpointName: 'Checkpoint',
+          text: 'Never return history text.',
+          objectId: null,
+          contributors: [
+            {
+              accountId: randomUUID(),
+              displayName: 'Author',
+              formerMember: false,
+              colorSlot: 2,
+            },
+          ],
         },
       ],
       nextCursor: null,
     },
   };
-  for (const entry of mcpTools.filter((tool) => tool.scope === 'notes:read')) {
-    const calls: string[] = [];
-    const input =
-      entry.definition.name === 'list_workspaces'
-        ? {}
-        : entry.definition.name === 'search_notes'
-          ? { query: 'Text' }
-          : entry.definition.name === 'list_notes'
-            ? { workspaceId }
-            : { workspaceId, fileId };
-    const body = await invoke(entry.definition.name, input, (id) => {
+  const note = { workspaceId, fileId };
+  const summary = { ...identity, version };
+  const read = { ...summary, text: 'Text', offset: 0, nextOffset: null };
+  const cases = [
+    [
+      'list_workspaces',
+      {},
+      ['listWorkspaces'],
+      { workspaces: [workspace], nextOffset: null },
+    ],
+    [
+      'list_notes',
+      { workspaceId },
+      ['listFiles'],
+      { notes: [summary], nextCursor: null },
+    ],
+    ['read_note', note, ['getFile'], read],
+    ['read_note', { ...note, version }, ['getRevision'], read],
+    [
+      'search_notes',
+      { query: 'Text' },
+      ['listWorkspaces', 'searchFiles'],
+      { hits: [{ ...summary, excerpt }], nextOffset: null, nextCursor: null },
+    ],
+    [
+      'list_backlinks',
+      note,
+      ['listBacklinks'],
+      { backlinks: [summary], nextOffset: null },
+    ],
+    [
+      'list_note_history',
+      note,
+      ['listHistory'],
+      {
+        revisions: [
+          {
+            ...summary,
+            deleted: false,
+            size: 4,
+            message: 'Checkpoint',
+            isCheckpoint: true,
+            merged: false,
+            restoredFrom: null,
+          },
+        ],
+        nextCursor: null,
+      },
+    ],
+  ] as const;
+  assert.deepEqual(
+    [...new Set(cases.map(([name]) => name))].sort(),
+    mcpTools
+      .filter((entry) => entry.scope === 'notes:read')
+      .map((entry) => entry.definition.name)
+      .sort(),
+  );
+  for (const [name, input, operations, expected] of cases) {
+    const declared = tool(name).operations;
+    for (const id of operations) {
+      assert.ok(declared.includes(id), `${name} did not declare ${id}.`);
+      checkRestFixture(id, data[id]);
+    }
+    const calls: OperationId[] = [];
+    const body = await invoke(name, input, (id) => {
       calls.push(id);
-      assert.ok(entry.operations.includes(id));
       return accepted(data[id]);
     });
-    assert.ok(calls.length > 0);
-    if (entry.definition.name === 'read_note')
-      assert.deepEqual(body, {
-        ...identity,
-        version,
-        text: 'Text',
-        offset: 0,
-        nextOffset: null,
-      });
-    if (entry.definition.name === 'list_note_history')
-      assert.equal(
-        JSON.stringify(body).includes('never return history text'),
-        false,
-      );
+    assert.deepEqual(calls, operations, name);
+    assert.deepEqual(body, expected, name);
   }
 });
-await test('workspace lists keep all membership roles and omit REST-only fields', async () => {
-  const workspaces = [
-    { workspaceId, name: 'Owned', role: 'owner', personal: false },
-    {
-      workspaceId: randomUUID(),
-      name: 'Admin',
-      role: 'admin',
-      personal: false,
-    },
-    {
-      workspaceId: randomUUID(),
-      name: 'Editor',
-      role: 'editor',
-      personal: false,
-    },
-    {
-      workspaceId: randomUUID(),
-      name: 'Viewer',
-      role: 'viewer',
-      personal: false,
-    },
-  ];
-  const call: ContractCall = () =>
-    accepted({
-      workspaces: [
-        { ...workspaces[0], memberCount: 2 },
-        ...workspaces.slice(1),
-      ],
-    });
+
+await test('workspace lists keep every REST role and omit REST-only fields', async () => {
+  const schemas = record(record(record(openapi).components).schemas);
+  const roles = record(schemas.Role).enum;
+  assert.ok(Array.isArray(roles) && roles.length > 1);
+  const workspaces = roles.map((role: unknown) => {
+    assert.equal(typeof role, 'string');
+    return { workspaceId: randomUUID(), name: 'Shared', role, personal: false };
+  });
+  const restWorkspaces = workspaces.map((workspace) => ({
+    ...workspace,
+    memberCount: 2,
+  }));
+  const response = { workspaces: restWorkspaces };
+  checkRestFixture('listWorkspaces', response);
+  const call: ContractCall = () => accepted(response);
   assert.deepEqual(await invoke('list_workspaces', { limit: 1 }, call), {
     workspaces: workspaces.slice(0, 1),
     nextOffset: 1,
@@ -323,6 +532,33 @@ await test('a large cursor page halves its contract limit and keeps that answer 
   );
   assert.deepEqual(empty, { notes: [], nextCursor: 'next' });
 });
+await test('search keeps only text and match marks from REST excerpts', async () => {
+  const excerpt = [{ text: 'Here is a match.', marked: true }];
+  const body = await invoke(
+    'search_notes',
+    { workspaceId, query: 'match' },
+    () =>
+      accepted({
+        hits: [
+          {
+            fileId,
+            path: identity.path,
+            revisionId: version,
+            excerpt: excerpt.map((part) => ({
+              ...part,
+              restOnly: 'Discard this field.',
+            })),
+          },
+        ],
+      }),
+  );
+  assert.deepEqual(body, {
+    hits: [{ ...identity, version, excerpt }],
+    nextOffset: null,
+    nextCursor: null,
+  });
+});
+
 await test('search pages never go past the contract best-match bound', async () => {
   const hits = Array.from({ length: 100 }, () => ({
     fileId: randomUUID(),

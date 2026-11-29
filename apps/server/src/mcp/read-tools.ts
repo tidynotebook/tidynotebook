@@ -398,7 +398,10 @@ async function searchHits(
   return rows(answer, 'hits').map((entry) => ({
     ...noteIdentity(workspaceId, entry),
     version: text(entry, 'revisionId'),
-    excerpt: entry.excerpt,
+    excerpt: rows(entry, 'excerpt').map(({ text, marked }) => ({
+      text,
+      marked,
+    })),
   }));
 }
 const searchNotes = readTool(
