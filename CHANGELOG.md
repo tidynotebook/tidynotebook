@@ -7,13 +7,21 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.26.0 - 2026-11-29
+
 ### Changed
 
-- **Breaking in 0.26.0:** `GET /api/workspaces` and the MCP `list_workspaces` tool return one page. Continue with `nextCursor`. Account-wide MCP search uses a new cursor and asks clients with an old cursor to start the search again.
+- **Breaking:** `GET /api/workspaces` and the MCP `list_workspaces` tool return one page of up to 500 workspaces. Continue with `nextCursor`. Account-wide MCP search uses a new cursor and asks clients with an old cursor to start the search again. ([PR 615](https://github.com/tidynotebook/tidynotebook/pull/615))
 
 ### Removed
 
-- Remove the REST full workspace list and the MCP `offset` argument and `nextOffset` result from `list_workspaces`.
+- Remove the REST full workspace list and the MCP `offset` argument and `nextOffset` result from `list_workspaces`. ([PR 615](https://github.com/tidynotebook/tidynotebook/pull/615))
+
+### Fixed
+
+- Return only the text and marks of each search excerpt from the MCP `search_notes` tool. A test now compares each MCP read tool with its REST schema. ([PR 614](https://github.com/tidynotebook/tidynotebook/pull/614))
+- Keep the undo history of a note when you switch between notes quickly, and read a note again from the server when this device does not hold it. ([PR 616](https://github.com/tidynotebook/tidynotebook/pull/616))
+- Pin the `libimagequant` source of the native image build to a commit. ([PR 613](https://github.com/tidynotebook/tidynotebook/pull/613))
 
 ## 0.25.2 - 2026-11-28
 
