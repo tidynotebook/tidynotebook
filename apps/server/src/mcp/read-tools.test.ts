@@ -3,6 +3,7 @@ import test from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import {
+  compileSchema,
   describeIssues,
   findOperation,
   responseValidator,
@@ -82,6 +83,43 @@ function resolveReference(reference: string): Record<string, unknown> {
     );
 }
 
+function inlineSchema(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(inlineSchema);
+  if (value === null || typeof value !== 'object') return value;
+  const { $ref, ...fields } = record(value);
+  const schema = Object.fromEntries(
+    Object.entries(fields).map(([name, child]) => [name, inlineSchema(child)]),
+  );
+  if (typeof $ref !== 'string') return schema;
+  const referenced = inlineSchema(resolveReference($ref));
+  return Object.keys(schema).length === 0
+    ? referenced
+    : { allOf: [referenced, schema] };
+}
+
+function checkFixtureAlternatives(
+  alternatives: unknown[],
+  value: unknown,
+  path: string,
+): void {
+  const failures: string[] = [];
+  for (const alternative of alternatives) {
+    if (!compileSchema(record(inlineSchema(alternative)))(value)) continue;
+    try {
+      checkFixtureProperties(record(alternative), value, path);
+      return;
+    } catch (error) {
+      if (!(error instanceof assert.AssertionError)) throw error;
+      failures.push(error.message);
+    }
+  }
+  assert.fail(
+    failures.length === 0
+      ? `No schema branch matches ${path}.`
+      : failures.join(' '),
+  );
+}
+
 function checkFixtureProperties(
   schema: Record<string, unknown>,
   value: unknown,
@@ -89,11 +127,12 @@ function checkFixtureProperties(
 ): void {
   if (typeof schema.$ref === 'string')
     checkFixtureProperties(resolveReference(schema.$ref), value, path);
-  for (const alternatives of [schema.allOf, schema.oneOf, schema.anyOf]) {
+  if (Array.isArray(schema.allOf))
+    for (const part of schema.allOf)
+      checkFixtureProperties(record(part), value, path);
+  for (const alternatives of [schema.oneOf, schema.anyOf])
     if (Array.isArray(alternatives))
-      for (const alternative of alternatives)
-        checkFixtureProperties(record(alternative), value, path);
-  }
+      checkFixtureAlternatives(alternatives, value, path);
   if (Array.isArray(value) && schema.items !== undefined) {
     value.forEach((item: unknown, index) =>
       checkFixtureProperties(record(schema.items), item, `${path}[${index}]`),
@@ -130,6 +169,45 @@ function checkRestFixture(id: OperationId, body: unknown): void {
   const media = record(record(response.content)['application/json']);
   checkFixtureProperties(record(media.schema), body, id);
 }
+
+await test('REST fixture completeness checks only matching schema branches', () => {
+  const variants = ['first', 'second'].map((kind) => ({
+    type: 'object',
+    required: ['kind'],
+    properties: { kind: { const: kind }, [kind]: { type: 'string' } },
+  }));
+  for (const key of ['oneOf', 'anyOf']) {
+    const schema = { [key]: variants };
+    checkFixtureProperties(
+      schema,
+      { kind: 'second', second: 'Included' },
+      'result',
+    );
+    assert.throws(
+      () =>
+        checkFixtureProperties(
+          schema,
+          { kind: 'second', first: 'Wrong branch' },
+          'result',
+        ),
+      /The fixture needs result\.second\./,
+    );
+    assert.throws(
+      () => checkFixtureProperties(schema, { kind: 'unknown' }, 'result'),
+      /No schema branch matches result\./,
+    );
+  }
+  checkFixtureProperties(
+    {
+      anyOf: [
+        { type: 'object', properties: { first: { type: 'string' } } },
+        { type: 'object', properties: { second: { type: 'string' } } },
+      ],
+    },
+    { second: 'Included' },
+    'result',
+  );
+});
 
 await test('each MCP read tool projects valid REST responses', async () => {
   const workspace = {
@@ -454,6 +532,33 @@ await test('a large cursor page halves its contract limit and keeps that answer 
   );
   assert.deepEqual(empty, { notes: [], nextCursor: 'next' });
 });
+await test('search keeps only text and match marks from REST excerpts', async () => {
+  const excerpt = [{ text: 'Here is a match.', marked: true }];
+  const body = await invoke(
+    'search_notes',
+    { workspaceId, query: 'match' },
+    () =>
+      accepted({
+        hits: [
+          {
+            fileId,
+            path: identity.path,
+            revisionId: version,
+            excerpt: excerpt.map((part) => ({
+              ...part,
+              restOnly: 'Discard this field.',
+            })),
+          },
+        ],
+      }),
+  );
+  assert.deepEqual(body, {
+    hits: [{ ...identity, version, excerpt }],
+    nextOffset: null,
+    nextCursor: null,
+  });
+});
+
 await test('search pages never go past the contract best-match bound', async () => {
   const hits = Array.from({ length: 100 }, () => ({
     fileId: randomUUID(),
