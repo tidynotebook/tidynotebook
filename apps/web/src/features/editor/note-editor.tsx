@@ -6,8 +6,6 @@ import {
 } from './live-note.tsx';
 import {
   Inset,
-  Button,
-  Notice,
   noteEditorGutterClassName,
   noteEditorHostClassName,
 } from '@notesapp/ui';
@@ -85,7 +83,7 @@ import { localWriteFailureMessage } from '../../lib/local-write.ts';
 import { FormatToolbar, toolSlashCommands } from './format-toolbar.tsx';
 import { TableMenu } from './table-menu.tsx';
 import { NoteScrollEdges } from './note-scroll-edges.tsx';
-import { NoteHeader, noteNameErrorId } from './note-header.tsx';
+import { NoteHeader } from './note-header.tsx';
 import { NoteHeaderActions } from './note-header-actions.tsx';
 import { useInsertTemplate } from './insert-template.ts';
 import { useImageUpload } from './image-upload.ts';
@@ -125,7 +123,7 @@ import {
   remoteChangeWritesDraft,
   storedDocumentStep,
 } from './head-replaced.ts';
-import { ReviewNoticeBar } from '../review/review-notice.tsx';
+import { NoteNotices } from './note-notices.tsx';
 import { ImageViewer } from './image-viewer.tsx';
 import { recordTiming } from './timing.ts';
 
@@ -167,6 +165,7 @@ export type NoteEditorProps = {
   readonly baseRevisionId: string | null;
   readonly initialText: string;
   readonly readOnly?: boolean | undefined;
+  readonly linkNotice?: ReactNode;
   /**
    * The document of the note as this device holds it, with its generation,
    * or `null` for a note it has not received yet (record 0081).
@@ -275,6 +274,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
   baseRevisionId,
   initialText,
   readOnly: viewerRole = false,
+  linkNotice,
   initialDocument = null,
   initialPath,
   initialWorkingCopyId,
@@ -1465,31 +1465,6 @@ const NoteEditorBody = memo(function NoteEditorBody({
         ref={marginRef}
         className={`flex overflow-hidden flex-1 flex-col ${noteEditorGutterClassName()}`}
       >
-        {pathError === '' ? null : (
-          <Inset as="div" id={noteNameErrorId(fileId)}>
-            <Notice tone="problem" message={pathError} />
-          </Inset>
-        )}
-        {writeFailure === null ? null : (
-          <Inset as="div">
-            <Notice tone="problem" message={writeFailure} />
-          </Inset>
-        )}
-        {editorNotice === '' ? null : (
-          <Inset as="div">
-            <Notice tone="problem" message={editorNotice} />
-          </Inset>
-        )}
-        {/*
-          A save of this device that joined work of another device offers
-          Review here, on the note it belongs to (record 0087).
-        */}
-        <ReviewNoticeBar
-          store={store}
-          accountId={accountId}
-          workspaceId={workspaceId}
-          fileId={fileId}
-        />
         <input
           ref={fileInputRef}
           className="hidden"
@@ -1504,29 +1479,20 @@ const NoteEditorBody = memo(function NoteEditorBody({
             uploadPastedFiles(chosen);
           }}
         />
-        {attachState.kind === 'uploading' ? (
-          <Inset as="p" className="text-secondary text-muted" role="status">
-            {`Uploading ${attachState.name}.`}
-          </Inset>
-        ) : null}
-        {attachState.kind === 'failed' ? (
-          <Inset as="div">
-            <Notice tone="problem" message={attachState.message}>
-              <Button
-                variant="secondary"
-                size="compact"
-                onClick={() => {
-                  retryUpload();
-                }}
-              >
-                Try again
-              </Button>
-            </Notice>
-          </Inset>
-        ) : null}
-
         <div className={noteRowClassName()}>
           <div className={noteFrameClassName()} data-scroll-frame="">
+            <NoteNotices
+              store={store}
+              accountId={accountId}
+              workspaceId={workspaceId}
+              fileId={fileId}
+              linkNotice={linkNotice}
+              pathError={pathError}
+              writeFailure={writeFailure}
+              editorNotice={editorNotice}
+              attachState={attachState}
+              retryUpload={retryUpload}
+            />
             {/* The tools use the one editor and its local history. */}
             {readOnly ? (
               <ViewerNotice />

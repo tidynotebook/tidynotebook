@@ -19,33 +19,22 @@ export function pageHeaderActionsClassName(
 }
 
 /**
- * The row of every page: the column and the side region to its right.
- *
- * `Page`, `PageRegion`, the frame notices and the note screen read this row,
- * the column and the region below, so the column has one place and one width
- * on every page and a move between two pages does not move it. See
- * [decision 0137](../../../docs/decisions/0137-every-page-shares-the-note-column-and-its-side-region.md).
+ * Pages and frame notices use this row. The note also uses it for its side
+ * region.
  */
 export function pageRowClassName(): string {
   return 'flex min-w-0 justify-center gap-6';
 }
 
 /**
- * The column of a page: the note measure, centred in the space it owns.
- *
- * The parent centers the column, so the page and the note share one centre
- * (0055).
+ * The centered column of a page.
  */
 export function pageColumnClassName(): string {
   return 'ui-page-column w-full min-w-0 max-w-page flex-1';
 }
 
 /**
- * The side region to the right of the column.
- *
- * One width on every page, and only from the extra large width up, which is
- * the first width where the note measure and the region both fit (0055). A
- * page that shows nothing in it keeps the space.
+ * The note side region at extra large widths.
  */
 export function pageSideClassName(): string {
   return 'hidden w-56 shrink-0 flex-col xl:flex';

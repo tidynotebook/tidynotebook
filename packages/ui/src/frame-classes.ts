@@ -7,8 +7,6 @@ import { pageGutter } from './public-layout.ts';
 export function noteColumnClassName(row = false): string {
   return `self-center flex w-full max-w-note ${row ? '' : 'flex-col gap-1'}`;
 }
-export const noteColumnInset = 'px-2 fine:px-4';
-export const noteColumnFineInset = 'fine:px-1';
 export function noteScreenClassName(): string {
   return 'flex overflow-hidden min-w-0 flex-1 flex-col';
 }
@@ -61,9 +59,12 @@ export const noteNameFieldMeasure = `invisible overflow-hidden whitespace-pre bo
 export function frameContentClassName(): string {
   return 'flex overflow-hidden flex-1 flex-col overflow-y-auto';
 }
-export function frameNoticeRowClassName(): string {
-  return `${pageRowClassName()} shrink-0`;
+export function frameNoticeRowClassName(note = false): string {
+  return `${pageRowClassName()} shrink-0 ${note ? noteEditorGutterClassName() : pageGutter}`;
 }
+export const noteNoticeColumn =
+  'grid grid-cols-note-text fine-hover:grid-cols-note-text-grip';
+export const noticeStack = 'col-start-2 empty:hidden';
 
 export const syncStatusClassNames = {
   status: 'flex min-w-0 flex-1 items-start gap-2 py-1',
