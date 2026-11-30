@@ -34,8 +34,11 @@ The helper loads the image into Docker. Pass a tag to test an image without star
 All worktrees share a dedicated BuildKit container and a native layer cache in
 `$XDG_CACHE_HOME/tidynotebook/docker/native` (default `~/.cache/tidynotebook/docker/native`).
 The helper uses `flock` when available. On hosts without it, run one build at a time.
-Keep the builder and native cache between deployments. You can remove the native cache
-to reclaim disk space. Docker can compile the libraries again on the next build.
+The builder targets at most 10 GiB of cache and 20 GiB of free disk space.
+An active build can use more. To reclaim space between builds, run
+`docker buildx prune --builder notesapp-local-v0351 --keep-storage 10gb`.
+This command keeps the host native cache. You can remove that directory separately
+to reclaim its space. The next build can then compile the libraries again.
 
 The local override replaces host data mounts with disposable named volumes.
 The deployment uses the production image, entry point, migrations, and health check.
