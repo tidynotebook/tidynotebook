@@ -7,7 +7,11 @@ import type {
   SendResult,
 } from '@notesapp/core';
 import { createNotificationChannelSeal } from '../auth/seal.ts';
-import { createNotificationJobs } from './notifications.ts';
+import { setImmediate } from 'node:timers/promises';
+import {
+  createNotificationJobs,
+  startNotificationJobs,
+} from './notifications.ts';
 
 await test('the sender opens the channel secret after dispatch and returns the adapter result under the claim', async () => {
   const seal = createNotificationChannelSeal('test only');
@@ -84,4 +88,43 @@ await test('the sender opens the channel secret after dispatch and returns the a
   claimed = null;
   assert.equal(await jobs.send(), false);
   assert.deepEqual(results, []);
+});
+
+await test('one 15 second cycle computes and plans before sending every due delivery', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const calls: string[] = [];
+  let remaining = 80;
+  const stop = startNotificationJobs(
+    {
+      async compute() {
+        calls.push('compute');
+        return 0;
+      },
+      async plan() {
+        calls.push('plan');
+        return 0;
+      },
+      async send() {
+        calls.push('send');
+        return remaining-- > 0;
+      },
+    },
+    (job) => assert.fail(job),
+  );
+  await setImmediate();
+  assert.deepEqual(calls, [
+    'compute',
+    'plan',
+    ...Array.from({ length: 81 }, () => 'send'),
+  ]);
+  calls.length = 0;
+  t.mock.timers.tick(14_999);
+  assert.deepEqual(calls, []);
+  t.mock.timers.tick(1);
+  await setImmediate();
+  assert.deepEqual(calls, ['compute', 'plan', 'send']);
+  await stop();
+  t.mock.timers.tick(15_000);
+  await setImmediate();
+  assert.equal(calls.length, 3);
 });

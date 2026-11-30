@@ -1313,6 +1313,7 @@ async function composeApp(
     ),
     (job) => logger.emit('maintenance.failed', { job }),
   );
+  opened.push(stopNotifications);
   app.addHook('onClose', async () => {
     // The last sums of this process are written after every answer and
     // every call to the object store that it counts, and before the store

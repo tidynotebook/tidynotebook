@@ -217,7 +217,7 @@ await test('a reminder keeps its generation and its deliveries across device zon
   await sql.query('update tasks set due_date=due_date-1 where id=$1', [task]);
   await event('due');
   assert.equal((await schedule())[0]?.generation, 2);
-  assert.equal(await jobs.planDueSchedules(), 1);
+  assert.equal(await jobs.planDueSchedules(), 0);
   assert.equal((await schedule())[0]?.state, 'stale');
 });
 
@@ -266,7 +266,9 @@ await test('dispatch checks task and channel changes, expires claims, retries an
     return value;
   }
   const original = await claim();
-  assert.equal((await jobs.beginDispatch(original))?.message.title, 'Reminder');
+  const inbox = await jobs.beginDispatch(original);
+  assert.equal(inbox?.message.title, 'Reminder');
+  assert.equal(inbox?.message.url, '/w/' + workspace + '/tasks/inbox/' + task);
   await sql.query(
     "update notification_deliveries set claim_expiry=now()-interval '1 second'",
   );
@@ -317,8 +319,15 @@ await test('dispatch checks task and channel changes, expires claims, retries an
   );
   await sql.query("update reminder_schedule set state='pending'");
   await jobs.planDueSchedules();
+  await sql.query(
+    "update tasks set due_date=(now() at time zone 'UTC')::date+2 where id=$1",
+    [task],
+  );
   const current = await claim();
-  assert.ok(await jobs.beginDispatch(current));
+  assert.equal(
+    (await jobs.beginDispatch(current))?.message.url,
+    '/w/' + workspace + '/tasks/upcoming/' + task,
+  );
   await jobs.recordDeliveryResult(current, { kind: 'accepted' });
   assert.deepEqual(await sql.query('select spent from task_reminders'), [
     { spent: true },
@@ -484,6 +493,142 @@ await test('a task change that commits before dispatch cancels the claim', async
         [task],
       ),
       [{ state: 'cancelled' }],
+    );
+  }
+});
+
+await test('new and changed instants have five minutes of grace, and a pending schedule survives a short outage', async (t) => {
+  const db = await createDisposableDatabase(),
+    sql = await openSession(db.migrationUrl);
+  const work = openNotificationWork(db.runtimeUrl);
+  t.after(async () => {
+    try {
+      await Promise.all([work.close(), sql.close()]);
+    } finally {
+      await db.destroy();
+    }
+  });
+  const workspace = randomUUID(),
+    owner = randomUUID();
+  await seedWorkspace(db, workspace, [{ accountId: owner, role: 'owner' }]);
+  await sql.query(
+    "insert into account_preferences(account_id,time_zone) values($1,'UTC') on conflict(account_id) do update set time_zone='UTC'",
+    [owner],
+  );
+  await sql.query(
+    "insert into notification_channels(account_id,id,kind,name,public_config,sealed_config) values($1,gen_random_uuid(),'test','Device','{}','sealed')",
+    [owner],
+  );
+  const ids = new Map<number, string>();
+  for (const [minutes, state] of [
+    [-60, 'stale'],
+    [2, 'pending'],
+    [-1, 'pending'],
+    [30, 'pending'],
+  ] as const) {
+    const task = randomUUID();
+    ids.set(minutes, task);
+    await sql.query(
+      `insert into tasks(workspace_id,id,title,occurrence_id,position,assignee_id,created_by,revision,field_revisions,due_date,due_time)
+      select $1,$2,'Review',gen_random_uuid(),'a',$3,$3,1,'{}',due::date,to_char(due,'HH24:MI') from
+        (select (now() at time zone 'UTC')+make_interval(mins=>$4) as due) d`,
+      [workspace, task, owner, minutes],
+    );
+    await sql.query(
+      "insert into task_reminders(workspace_id,task_id,id,kind) values($1,$2,gen_random_uuid(),'automatic')",
+      [workspace, task],
+    );
+    await sql.query(
+      "insert into task_events(workspace_id,task_id,revision,account_id,command,changed_fields) values($1,$2,1,$3,'create','[\"due\"]')",
+      [workspace, task, owner],
+    );
+    assert.deepEqual(
+      await sql.query('select state from reminder_schedule where task_id=$1', [
+        task,
+      ]),
+      [{ state }],
+    );
+  }
+  assert.equal(await work.planDueSchedules(), 1);
+  const token = await work.claimDelivery();
+  assert.ok(token);
+  assert.equal(
+    (await work.beginDispatch(token))?.message.url,
+    '/w/' + workspace + '/tasks/today/' + ids.get(-1),
+  );
+  await work.recordDeliveryResult(token, { kind: 'accepted' });
+  await sql.query(
+    'update account_preferences set automatic_reminder_minutes=60 where account_id=$1',
+    [owner],
+  );
+  await work.computeSchedules();
+  assert.deepEqual(
+    await sql.query('select state from reminder_schedule where task_id=$1', [
+      ids.get(30),
+    ]),
+    [{ state: 'stale' }],
+  );
+  const restored = ids.get(30);
+  await sql.query(
+    'update tasks set trashed_at=now(),trash_token=gen_random_uuid() where id=$1',
+    [restored],
+  );
+  await sql.query(
+    "insert into task_events(workspace_id,task_id,revision,account_id,command,changed_fields) values($1,$2,2,$3,'trash','[]')",
+    [workspace, restored, owner],
+  );
+  await sql.query(
+    'update tasks set trashed_at=null,trash_token=null where id=$1',
+    [restored],
+  );
+  await sql.query(
+    "insert into task_events(workspace_id,task_id,revision,account_id,command,changed_fields) values($1,$2,3,$3,'restore','[]')",
+    [workspace, restored, owner],
+  );
+  assert.deepEqual(
+    await sql.query('select state from reminder_schedule where task_id=$1', [
+      restored,
+    ]),
+    [{ state: 'stale' }],
+  );
+  // Advance the stored pending instant to reproduce the time the planner missed during an outage.
+  await sql.query(
+    "update reminder_schedule set state='pending',instant=now()-interval '2 hours' where task_id=$1",
+    [ids.get(2)],
+  );
+  assert.equal(await work.planDueSchedules(), 1);
+  assert.deepEqual(
+    await sql.query('select state from reminder_schedule where task_id=$1', [
+      ids.get(2),
+    ]),
+    [{ state: 'planned' }],
+  );
+});
+
+await test('notification bodies use the local deadline day and time', async (t) => {
+  const db = await createDisposableDatabase(),
+    sql = await openSession(db.migrationUrl);
+  t.after(async () => {
+    try {
+      await sql.close();
+    } finally {
+      await db.destroy();
+    }
+  });
+  for (const [date, time, label] of [
+    ['2026-12-01', '14:30', 'Due today, 14:30'],
+    ['2026-12-02', '10:00', 'Due tomorrow, 10:00'],
+    ['2026-12-04', '10:00', 'Due Fri 4 Dec, 10:00'],
+    ['2026-12-01', '09:00', 'Overdue since today, 09:00'],
+    ['2026-11-30', null, 'Overdue since Mon 30 Nov'],
+    [null, null, 'Task reminder'],
+  ]) {
+    assert.deepEqual(
+      await sql.query(
+        "select notesapp_deadline_label($1,$2,'Asia/Kolkata','2026-12-01T05:00:00Z') as label",
+        [date, time],
+      ),
+      [{ label }],
     );
   }
 });

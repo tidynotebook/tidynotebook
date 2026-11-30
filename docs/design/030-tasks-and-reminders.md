@@ -545,7 +545,7 @@ adapter for each kind, in one registry.
 ```ts
 type NotificationMessage = {
   title: string; // the task name, or "Reminder" when the channel hides it
-  body: string; // "Due 14:00" or "Overdue since Mon"
+  body: string; // "Due today, 14:00" or "Overdue since Mon 30 Nov"
   url: string; // the task in the app
   tag: string; // task and occurrence, so a second copy replaces the first
   priority: 1 | 2 | 3 | 4;
@@ -579,7 +579,10 @@ the tables and the API stay the same.
 
 Both run as jobs in `apps/server`, in every server process.
 
-- The planner wakes every 30 seconds. In a short transaction it claims due
+- A job cycle runs every 15 seconds. It computes schedules, plans deliveries,
+  then starts the sender, which drains the available deliveries.
+  A new schedule, a changed instant or recipient, or a restored reminder is
+  stale if its instant is already more than 5 minutes in the past. In a short transaction it claims due
   `reminder_schedule` rows with `FOR UPDATE SKIP LOCKED`. For each row, it
   writes one delivery for each enabled channel of the recipient, with the
   schedule generation and the channel revision, and marks the row planned. A

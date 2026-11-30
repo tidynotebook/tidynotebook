@@ -34,6 +34,7 @@ type Edit = Extract<UpdateTaskInput['command'], { kind: 'edit' }>['fields'];
 
 export function TaskDetails({
   task,
+  list,
   members,
   write,
   trash,
@@ -49,6 +50,7 @@ export function TaskDetails({
   overlay,
 }: {
   task: Task;
+  list: string;
   members: readonly TaskMember[];
   write: (command: UpdateTaskInput['command']) => Promise<void>;
   trash: () => Promise<void>;
@@ -101,7 +103,9 @@ export function TaskDetails({
     window.location.origin +
     '/w/' +
     task.workspaceId +
-    '/tasks/today/' +
+    '/tasks/' +
+    list +
+    '/' +
     task.id;
   const actions = (
     <Menu

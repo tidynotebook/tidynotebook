@@ -336,6 +336,7 @@ function TaskListPage({
       : undefined;
   const details = selected ? (
     <TaskDetails
+      list={list.id}
       key={selected.workspaceId + selected.id}
       task={selected}
       zone={view.zoneOf(selected)}

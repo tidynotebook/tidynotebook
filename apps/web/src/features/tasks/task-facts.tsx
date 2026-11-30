@@ -154,7 +154,11 @@ export function TaskFacts({
         <Inline
           as="span"
           gap={1}
-          aria-label={String(task.reminders.length) + ' reminders'}
+          aria-label={
+            task.reminders.length === 1
+              ? '1 reminder'
+              : String(task.reminders.length) + ' reminders'
+          }
         >
           <BellIcon />
           {task.reminders.length}
