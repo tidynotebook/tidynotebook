@@ -38,7 +38,9 @@ function scrollerOf(element: HTMLElement): HTMLElement | null {
  */
 export function PageSections({
   sections,
+  overlay,
 }: {
+  readonly overlay: boolean;
   readonly sections: readonly PageSection[];
 }): ReactNode {
   const [open, setOpen] = useState(true);
@@ -78,6 +80,47 @@ export function PageSections({
       scroller.removeEventListener('scroll', read);
     };
   }, [ids]);
+  const list = (
+    <ol className="m-0 list-none p-0">
+      {sections.map((section) => {
+        const marked = section.id === current;
+        return (
+          <li key={section.id}>
+            <button
+              type="button"
+              className={rowClassName({
+                current: marked,
+                className: 'w-full text-left',
+              })}
+              aria-current={marked ? 'location' : undefined}
+              onClick={(): void => {
+                const target = sectionTarget(section.id);
+                const scroller = target === null ? null : scrollerOf(target);
+                if (target === null || scroller === null) return;
+                scroller.scrollTo({
+                  top: sectionScrollTop(
+                    scroller.scrollTop,
+                    target.getBoundingClientRect().top,
+                    scroller.getBoundingClientRect().top,
+                  ),
+                });
+                // The scroller clamps the offset at its end, so the mark
+                // holds at the offset it reached and not the one it asked.
+                chosen.current = {
+                  id: section.id,
+                  scrollTop: scroller.scrollTop,
+                };
+                setCurrent(section.id);
+              }}
+            >
+              <span className="min-w-0 flex-1 truncate">{section.title}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+  if (overlay) return list;
   return (
     <CollapsibleSection
       id="page-sections"
@@ -85,44 +128,7 @@ export function PageSections({
       open={open}
       onToggle={setOpen}
     >
-      <ol className="m-0 list-none p-0">
-        {sections.map((section) => {
-          const marked = section.id === current;
-          return (
-            <li key={section.id}>
-              <button
-                type="button"
-                className={rowClassName({
-                  current: marked,
-                  className: 'w-full text-left',
-                })}
-                aria-current={marked ? 'location' : undefined}
-                onClick={(): void => {
-                  const target = sectionTarget(section.id);
-                  const scroller = target === null ? null : scrollerOf(target);
-                  if (target === null || scroller === null) return;
-                  scroller.scrollTo({
-                    top: sectionScrollTop(
-                      scroller.scrollTop,
-                      target.getBoundingClientRect().top,
-                      scroller.getBoundingClientRect().top,
-                    ),
-                  });
-                  // The scroller clamps the offset at its end, so the mark
-                  // holds at the offset it reached and not the one it asked.
-                  chosen.current = {
-                    id: section.id,
-                    scrollTop: scroller.scrollTop,
-                  };
-                  setCurrent(section.id);
-                }}
-              >
-                <span className="min-w-0 flex-1 truncate">{section.title}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+      {list}
     </CollapsibleSection>
   );
 }

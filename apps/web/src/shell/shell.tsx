@@ -1091,6 +1091,10 @@ function ShellFrame({
   const focusSideOnOpen = useRef(false);
   const [openOverlayRoute, setOpenOverlayRoute] = useState<string | null>(null);
   const overlay = geometry.overlay;
+  const sideContext = useMemo(
+    () => ({ element: sideTarget, overlay }),
+    [sideTarget, overlay],
+  );
   const sideControls = sideAvailable && !geometry.drawer;
   const sideVisible =
     sideAvailable &&
@@ -1961,7 +1965,7 @@ function ShellFrame({
               the page above it (record 0138).
             */}
             <PageBackProvider value={<BackLink />}>
-              <FrameSideTarget.Provider value={sideTarget}>
+              <FrameSideTarget.Provider value={sideContext}>
                 <Outlet />
               </FrameSideTarget.Provider>
             </PageBackProvider>
@@ -1974,7 +1978,7 @@ function ShellFrame({
           >
             {overlay && (
               <PhoneSheetHeader
-                title={framePage === 'note' ? 'Note details' : 'Page details'}
+                title={framePage === 'note' ? 'Outline' : 'On this page'}
                 closeLabel="Close the side region"
                 closeRef={sideCloseButton}
                 onClose={closeOverlay}
