@@ -19,8 +19,20 @@ import {
 import { requireActor } from '../auth/actor.ts';
 import { readProperty } from '../values.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
-import { RequestContractError, unwrapDomain } from '../plugins/problem.ts';
+import {
+  DomainProblemError,
+  RequestContractError,
+  unwrapDomain,
+} from '../plugins/problem.ts';
 import { readOptionalText, readText } from './files.ts';
+
+function syncAreas(request: FastifyRequest) {
+  const { delegatedScopes } = requireActor(request);
+  return {
+    notes: delegatedScopes?.includes('notes:read') ?? true,
+    tasks: delegatedScopes?.includes('tasks:read') ?? true,
+  };
+}
 
 const jsonMediaType = 'application/json';
 
@@ -82,6 +94,7 @@ export function createSyncHandlers(
       const started = unwrapDomain(
         await startSnapshot(store, actor, workspaceId, {
           syncVersion: version,
+          areas: syncAreas(request),
           ...(pageSize === undefined ? {} : { pageSize }),
         }),
       );
@@ -111,6 +124,7 @@ export function createSyncHandlers(
       const page = unwrapDomain(
         await getSnapshotPage(store, actor, workspaceId, {
           token,
+          areas: syncAreas(request),
           ...(position === undefined ? {} : { position }),
           ...(limit === undefined ? {} : { limit }),
         }),
@@ -126,13 +140,7 @@ export function createSyncHandlers(
           position: page.position,
           nextPosition: page.nextPosition,
           totalItems: page.totalItems,
-          items: page.items.map((item) => ({
-            fileId: item.fileId,
-            revisionId: item.revisionId,
-            path: item.path,
-            kind: item.kind,
-            deleted: item.deleted,
-          })),
+          items: page.items,
         },
       };
     },
@@ -142,6 +150,8 @@ export function createSyncHandlers(
     ): Promise<HandlerResult> => {
       const actor = requireActor(request).actor;
       const workspaceId = readText(request.params, 'workspaceId');
+      if (!syncAreas(request).notes)
+        throw new DomainProblemError({ code: 'forbidden', fileIds: [] });
       const ids = readText(request.query, 'ids').split(',');
       const revisions = unwrapDomain(
         await getSnapshotRevisions(store, actor, workspaceId, ids),
@@ -174,6 +184,8 @@ export function createSyncHandlers(
       const page = unwrapDomain(
         await getChanges(store, actor, workspaceId, {
           cursor,
+          version: readOptionalInteger(request.query, 'version') ?? 1,
+          areas: syncAreas(request),
           ...(limit === undefined ? {} : { limit }),
         }),
       );
@@ -210,6 +222,7 @@ export function createSyncHandlers(
                 epoch: change.epoch,
                 document: base64Of(change.document),
               };
+            if (change.kind !== 'update') return change;
             return {
               kind: 'update' as const,
               cursor: change.cursor,

@@ -70,6 +70,9 @@ class FakeWorkspace {
 /** Builds the store port over one fake workspace. */
 function fakeStore(state: FakeWorkspace): WorkspaceStore {
   const transaction: WorkspaceTransaction = {
+    tasks: () => {
+      throw new Error('Unexpected task access.');
+    },
     search: () => Promise.resolve([]),
     dailyNoteSettings: () => Promise.resolve(null),
     saveDailyNoteSettings: () => Promise.resolve(),

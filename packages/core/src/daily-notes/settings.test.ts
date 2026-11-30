@@ -61,6 +61,9 @@ function fakeStore(files: readonly FileRecord[]): WorkspaceStore & {
   const roles = new Map<string, Role>([[alice, 'owner']]);
   const readOnly: boolean[] = [];
   const transaction = (actor: Actor): WorkspaceTransaction => ({
+    tasks: () => {
+      throw new Error('Unexpected task access.');
+    },
     role: (accountId) => Promise.resolve(roles.get(accountId) ?? null),
     file: (fileId) =>
       Promise.resolve(files.find((file) => file.fileId === fileId) ?? null),

@@ -1,0 +1,80 @@
+import type { ObservedTaskTrash } from './lifecycle.ts';
+import type { TaskCommand } from './commands.ts';
+import type { CreateTask } from './create.ts';
+import type { Task, TaskCompletion, TaskFields } from './model.ts';
+import type { Result } from '../files/model.ts';
+
+export type TaskListKind =
+  | 'inbox'
+  | 'today'
+  | 'upcoming'
+  | 'assignedToMe'
+  | 'assignedToOthers'
+  | 'trash';
+export interface TaskListQuery {
+  readonly list: TaskListKind;
+  readonly all: boolean;
+  readonly limit: number;
+  readonly cursor: string | null;
+}
+
+export type TaskWrite =
+  | { readonly kind: 'create'; readonly task: CreateTask }
+  | TaskCommand
+  | {
+      readonly kind: 'complete';
+      readonly occurrenceId: string;
+      readonly completionId: string;
+    }
+  | { readonly kind: 'reopen'; readonly completionId: string };
+
+export interface TaskWriteRequest {
+  readonly taskId: string;
+  readonly mutationId: string;
+  readonly deviceId: string;
+  readonly digest: string;
+  readonly grantId: string | null;
+  readonly command: TaskWrite;
+}
+export type TaskWriteResult =
+  | {
+      readonly kind: 'applied' | 'unchanged';
+      readonly task: Task;
+      readonly conflicts: readonly (keyof TaskFields)[];
+    }
+  | {
+      readonly kind: 'completed';
+      readonly task: Task;
+      readonly completion: TaskCompletion;
+    }
+  | {
+      readonly kind: 'reopened';
+      readonly task: Task;
+      readonly completionId: string;
+    }
+  | { readonly kind: 'purged'; readonly taskId: string }
+  | {
+      readonly kind: 'refused';
+      readonly reason:
+        'invalid' | 'trashed' | 'not_in_trash' | 'later_completion';
+    };
+
+export interface TaskRepository {
+  emptyTrash(
+    mutationId: string,
+    digest: string,
+    entries: readonly ObservedTaskTrash[],
+  ): Promise<Result<{ taskIds: readonly string[] }>>;
+  get(id: string): Promise<Result<Task>>;
+  list(
+    query: TaskListQuery,
+  ): Promise<Result<{ tasks: readonly Task[]; nextCursor: string | null }>>;
+  completions(query: TaskListQuery): Promise<
+    Result<{
+      items: readonly { task: Task; completion: TaskCompletion }[];
+      nextCursor: string | null;
+    }>
+  >;
+  count(all: boolean): Promise<Result<number>>;
+  write(request: TaskWriteRequest): Promise<Result<TaskWriteResult>>;
+}

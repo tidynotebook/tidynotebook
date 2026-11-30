@@ -248,6 +248,9 @@ export type {
   RevisionRecord,
   SnapshotRevisionRecord,
   SnapshotItem,
+  FrozenTaskItem,
+  SyncAreas,
+  TaskFeedRecord,
   SnapshotPage,
   SnapshotStart,
   StartSnapshotInput,
@@ -740,3 +743,12 @@ export {
   reminderInstant,
   type AutomaticReminderMinutes,
 } from './tasks/reminder.ts';
+
+export type {
+  TaskListKind,
+  TaskListQuery,
+  TaskRepository,
+  TaskWrite,
+  TaskWriteRequest,
+  TaskWriteResult,
+} from './tasks/repository.ts';

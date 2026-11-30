@@ -39,6 +39,7 @@ import {
 } from '@notesapp/storage-server';
 import { createAttachmentHandlers } from './attachments.ts';
 import { createHistoryHandlers } from './history.ts';
+import { createTaskHandlers } from './tasks.ts';
 import { createSyncHandlers } from './sync.ts';
 import { createSearchHandlers } from './search.ts';
 import { createImportHandlers } from './import.ts';
@@ -271,6 +272,7 @@ export function createHandlers(
     }),
     ...createFileHandlers(dependencies.content ?? missingWorkspaceStore()),
     ...createHistoryHandlers(dependencies.content ?? missingWorkspaceStore()),
+    ...createTaskHandlers(dependencies.content ?? missingWorkspaceStore()),
     ...createSyncHandlers(
       dependencies.content ?? missingWorkspaceStore(),
       dependencies.noticeProtocols ?? ((): readonly string[] => []),

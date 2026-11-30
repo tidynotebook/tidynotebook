@@ -370,7 +370,7 @@ export function createAttachmentHandlers(
       );
       if (receiptResult.ok && receiptResult.value !== null) {
         const receipt = receiptResult.value;
-        if (receipt.digest !== reqDigest) {
+        if (receipt.digest !== reqDigest || receipt.outcome === null) {
           throw new DomainProblemError({
             code: 'mutation_reused',
             fileIds: [fileId],

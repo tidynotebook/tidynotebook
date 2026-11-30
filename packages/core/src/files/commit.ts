@@ -364,7 +364,8 @@ export async function commitChangeset(
       if (receipt !== null) {
         // The stored outcome is returned even when the heads have moved on, so a
         // client that lost the answer can retry without a conflict.
-        if (receipt.digest === digest) return ok(receipt.outcome);
+        if (receipt.digest === digest && receipt.outcome !== null)
+          return ok(receipt.outcome);
         return fail<AcceptedChangeset>('mutation_reused', fileIds);
       }
 

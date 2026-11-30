@@ -506,7 +506,7 @@ try {
       pollReads += 1;
       const now = performance.now();
       for (const change of read.data?.changes ?? []) {
-        if (change.kind === 'membership') continue;
+        if (!('fileId' in change)) continue;
         const commit = pollCommits.find(
           (entry) => entry.fileId === change.fileId,
         );

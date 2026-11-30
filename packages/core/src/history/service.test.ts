@@ -99,6 +99,9 @@ class FakeWorkspace {
 
 function fakeStore(state: FakeWorkspace): WorkspaceStore {
   const tx: WorkspaceTransaction = {
+    tasks: () => {
+      throw new Error('Unexpected task access.');
+    },
     search: () => Promise.resolve([]),
     dailyNoteSettings: () => Promise.resolve(null),
     saveDailyNoteSettings: () => Promise.resolve(),

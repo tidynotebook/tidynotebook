@@ -69,6 +69,9 @@ function fakeStore(
   seen: { token?: string },
 ): WorkspaceStore {
   const tx: WorkspaceTransaction = {
+    tasks: () => {
+      throw new Error('Unexpected task access.');
+    },
     search: () => Promise.resolve([]),
     dailyNoteSettings: () => Promise.resolve(null),
     saveDailyNoteSettings: () => Promise.resolve(),
@@ -140,9 +143,10 @@ await test('page sizes stay inside the served range', () => {
   assert.equal(snapshotPosition(-4), 0);
 });
 
-await test('only sync version 1 is supported', () => {
+await test('both installed sync versions are supported', () => {
   assert.equal(isSupportedSyncVersion(1), true);
-  assert.equal(isSupportedSyncVersion(2), false);
+  assert.equal(isSupportedSyncVersion(2), true);
+  assert.equal(isSupportedSyncVersion(3), false);
 });
 
 await test('startSnapshot rejects an unsupported version before transacting', async () => {
@@ -155,7 +159,7 @@ await test('startSnapshot rejects an unsupported version before transacting', as
     },
   };
   const result = await startSnapshot(store, memberActor(ownerId), workspaceId, {
-    syncVersion: 2,
+    syncVersion: 3,
   });
   assert.equal(result.ok, false);
   assert.equal(result.ok ? '' : result.error.code, 'unsupported_version');

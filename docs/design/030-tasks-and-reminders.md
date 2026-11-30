@@ -775,7 +775,7 @@ The contract changes first, then `pnpm generate`.
 | `createTask`                                                                                                                                 | `create_task`      | `tasks:write` |
 | `updateTask` (fields, reminders, assignee, repeat, position)                                                                                 | `update_task`      | `tasks:write` |
 | `completeTask`, `reopenTask`                                                                                                                 | `complete_task`    | `tasks:write` |
-| `trashTask`, `restoreTask`, `purgeTask`                                                                                                      | None               |               |
+| `trashTask`, `restoreTask`, `purgeTask`, `emptyTaskTrash`                                                                                    | None               |               |
 | `listCompletions`                                                                                                                            | None               |               |
 | `listNotificationChannels`, `createNotificationChannel`, `updateNotificationChannel`, `deleteNotificationChannel`, `testNotificationChannel` | None, session only |               |
 | `getPushKey`, `registerPushChannel`                                                                                                          | None, session only |               |

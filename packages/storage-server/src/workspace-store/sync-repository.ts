@@ -26,6 +26,7 @@ import {
   type SnapshotPage,
   type SnapshotStart,
   type StartSnapshotInput,
+  type SyncAreas,
   type SupersededHead,
   type SyncChangeFeed,
   type WorkspaceTransaction,
@@ -279,7 +280,16 @@ export function syncRepository(
         );
       const row = rows[0];
       if (row === undefined) return null;
-      return { digest: row.digest, outcome: parseOutcome(row.outcome) };
+      const otherRequest =
+        row.outcome !== null &&
+        typeof row.outcome === 'object' &&
+        ('taskResult' in row.outcome ||
+          'emptiedTaskTrash' in row.outcome ||
+          'purgedFileIds' in row.outcome);
+      return {
+        digest: row.digest,
+        outcome: otherRequest ? null : parseOutcome(row.outcome),
+      };
     },
 
     async accept(
@@ -346,7 +356,7 @@ export function syncRepository(
         return await captureSnapshot(client, {
           workspaceId,
           accountId: actor.accountId,
-          pageSize: input.pageSize,
+          ...input,
           now: new Date(),
           ttlMs: snapshotTtlMs,
         });
@@ -359,6 +369,7 @@ export function syncRepository(
       token: string,
       position: number,
       limit: number,
+      areas?: SyncAreas,
     ): Promise<SnapshotPage | null> {
       if (
         !Number.isInteger(position) ||
@@ -375,6 +386,7 @@ export function syncRepository(
         return await readSnapshotPage(client, {
           workspaceId,
           token,
+          ...(areas && { areas }),
           position,
           limit,
           now: new Date(),
@@ -387,6 +399,8 @@ export function syncRepository(
     async syncChanges(
       afterCursor: string,
       limit: number,
+      version = 1,
+      areas?: SyncAreas,
     ): Promise<SyncChangeFeed> {
       if (!/^[0-9]{1,32}$/.test(afterCursor)) {
         throw new OperationalError(
@@ -405,6 +419,8 @@ export function syncRepository(
           workspaceId,
           afterCursor,
           limit,
+          version,
+          ...(areas && { areas }),
         });
       } catch (error) {
         throw operational(error);
