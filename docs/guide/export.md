@@ -47,13 +47,15 @@ The files are ordinary Markdown. You need no application to read them again.
 
 ### What an export holds
 
+The zip file also holds a manifest and a task backup in the .tidynotebook folder. The backup includes tasks in Trash, reminder rules and completion history. Notification channels and account settings stay private.
+
 An export holds the versions that your server accepted. It does not hold:
 
 - text on this device that you have not saved yet;
 - notes in Trash;
 - earlier versions from History.
 
-Save first if you want your newest text included. Restore anything you need from
+Save first if you want your newest text included. Restore any notes you need from
 Trash before you export.
 
 ## Import notes
@@ -70,6 +72,8 @@ When the import is done, the **Import** section counts the notes and the images
 that came in. It also counts the files that it left out and names their kinds.
 
 ### What the import takes and leaves out
+
+Import reads the manifest and leaves the task backup in the zip file. You can read tasks.json with a text editor. A Markdown note in the .tidynotebook folder imports as usual.
 
 The import takes the Markdown files and the images of the zip file. A hidden
 file, such as `.ideas/plan.md`, is a note like any other, so a zip file of an

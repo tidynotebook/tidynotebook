@@ -8,6 +8,7 @@
  * under a key of its own, and a finalize on any server instance promotes
  * them to the key of the digest.
  */
+import { openTaskArchive, type TaskArchive } from './task-archive.ts';
 import type { Readable } from 'node:stream';
 import { and, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -35,6 +36,7 @@ import {
 } from './workspace-store/index.ts';
 
 export type AttachmentStore = {
+  taskArchive(actor: Actor, workspaceId: string): Promise<TaskArchive>;
   /** Saves metadata for an uploaded temporary attachment object. */
   saveTemporaryAttachment(
     actor: Actor,
@@ -526,6 +528,9 @@ export function openAttachmentStore(
         };
       });
     },
+
+    taskArchive: (actor, workspaceId) =>
+      openTaskArchive(pool, actor, workspaceId),
 
     async archivePlan(actor, workspaceId, after, limit) {
       return withClient(actor, workspaceId, async (client) => {

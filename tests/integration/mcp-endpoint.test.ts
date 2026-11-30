@@ -1,4 +1,8 @@
 /** The served MCP boundary and the capability of one tool call (0225, 0227). */
+import {
+  bufferSource,
+  readArchiveDirectory,
+} from '../../apps/server/src/routes/unzip.ts';
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import { createHash, randomUUID } from 'node:crypto';
@@ -1014,6 +1018,53 @@ try {
       });
       assert.equal(result.statusCode, 403);
     });
+  });
+  await test('workspace archives contain only the areas granted to the caller', async () => {
+    for (const scopes of [
+      'notes:read',
+      'tasks:read',
+      'notes:read tasks:read',
+    ]) {
+      const access = await token(scopes);
+      const grant = await identity.oauthTokenIdentity(
+        createHash('sha256').update(access).digest('hex'),
+        resource,
+      );
+      assert.ok(grant);
+      await withToolDelegation(
+        grant,
+        ['exportWorkspace', 'inspectWorkspaceExport'],
+        async () => {
+          const url = '/api/workspaces/' + workspaceId + '/export';
+          const head = await app.inject({ method: 'HEAD', url });
+          const result = await app.inject({ url });
+          assert.equal(result.statusCode, 200);
+          assert.equal(head.statusCode, 200);
+          assert.equal(
+            Number(head.headers['content-length']),
+            result.rawPayload.length,
+          );
+          const directory = await readArchiveDirectory(
+            bufferSource(result.rawPayload),
+          );
+          assert.ok(
+            directory.some(
+              (entry) => entry.path === '.tidynotebook/manifest.json',
+            ),
+          );
+          assert.equal(
+            directory.some(
+              (entry) => entry.path === '.tidynotebook/tasks.json',
+            ),
+            scopes.includes('tasks:read'),
+          );
+          assert.equal(
+            directory.some((entry) => entry.path.endsWith('.md')),
+            scopes.includes('notes:read'),
+          );
+        },
+      );
+    }
   });
   await test('each production read tool serves real notes through both protocol eras', async () => {
     for (const era of ['modern', 'legacy']) {

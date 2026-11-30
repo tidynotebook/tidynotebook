@@ -149,6 +149,10 @@ function readArchive(bytes: Buffer): ReadonlyMap<string, Buffer> {
   return entries;
 }
 
+const metadataPaths = [
+  '.tidynotebook/manifest.json',
+  '.tidynotebook/tasks.json',
+];
 const database = await createDisposableDatabase();
 const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-export-test-'));
 const identity = openIdentityStore(database.runtimeUrl);
@@ -477,6 +481,90 @@ await test('the archive follows a rename and a later edit', async () => {
   assert.equal(entries.has('moving.md'), false);
 });
 
+await test('a task backup includes Trash, reminder rules and old completions from one frozen read', async (t) => {
+  const space = await createWorkspace({
+    headers: browser(cookie),
+    body: { name: 'Task backup' },
+  });
+  const target = space.data?.workspaceId;
+  assert.ok(target);
+  const accountId = account.data?.accountId;
+  assert.ok(accountId);
+  const session = await openSession(database.migrationUrl);
+  t.after(() => session.close());
+  const taskId = randomUUID(),
+    occurrence = randomUUID(),
+    completion = randomUUID();
+  await session.query(
+    `insert into tasks(workspace_id,id,title,description,occurrence_id,position,created_by,field_revisions,trashed_at,trash_token)
+    values ($1,$2,'Read the guide','Offline notes',$3,'1',$4,'{"title":1}',now(),gen_random_uuid())`,
+    [target, taskId, occurrence, accountId],
+  );
+  await session.query(
+    "insert into task_reminders(workspace_id,task_id,id,kind,minutes) values($1,$2,gen_random_uuid(),'relative',30)",
+    [target, taskId],
+  );
+  await session.query(
+    "insert into task_completions(workspace_id,task_id,id,occurrence_id,completed_at,completed_by) values($1,$2,$3,$4,now()-interval '1 year',$5)",
+    [target, taskId, completion, occurrence, accountId],
+  );
+  const planned = await inspectWorkspaceExport({
+    headers: browser(cookie),
+    path: { workspaceId: target },
+  });
+  const result = await exportWorkspace({
+    headers: browser(cookie),
+    path: { workspaceId: target },
+  });
+  assert.equal(result.response?.status, 200);
+  const bytes = await archiveBytes(result.data);
+  assert.equal(
+    Number(planned.response?.headers.get('content-length')),
+    bytes.length,
+  );
+  const archive = readArchive(bytes);
+  const manifest = archive.get('.tidynotebook/manifest.json');
+  const tasks = archive.get('.tidynotebook/tasks.json');
+  assert.ok(manifest && tasks);
+  assert.deepEqual(JSON.parse(manifest.toString()), {
+    format: 'tidynotebook-workspace',
+    version: 1,
+    entries: metadataPaths,
+  });
+  const data: unknown = JSON.parse(tasks.toString());
+  const records: unknown = readProperty(data, 'tasks');
+  assert.ok(Array.isArray(records));
+  assert.equal(records.length, 1);
+  const item: unknown = records[0];
+  assert.equal(readProperty(item, 'id'), taskId);
+  assert.equal(readProperty(item, 'title'), 'Read the guide');
+  assert.ok(readProperty(item, 'trashedAt'));
+  assert.deepEqual(readProperty(item, 'fieldRevisions'), { title: 1 });
+  const reminders: unknown = readProperty(item, 'reminders');
+  assert.ok(Array.isArray(reminders));
+  assert.equal(readProperty(reminders[0], 'minutes'), 30);
+  const history: unknown = readProperty(data, 'completions');
+  assert.ok(Array.isArray(history));
+  assert.equal(readProperty(history[0], 'id'), completion);
+  assert.ok(data && typeof data === 'object');
+  assert.deepEqual(Object.keys(data), ['tasks', 'completions']);
+  const frozen = await attachments.taskArchive(
+    memberActor(accountId, target),
+    target,
+  );
+  try {
+    await session.query('delete from tasks where workspace_id=$1 and id=$2', [
+      target,
+      taskId,
+    ]);
+    const parts: Buffer[] = [];
+    for await (const chunk of frozen.read()) parts.push(chunk);
+    assert.deepEqual(Buffer.concat(parts), tasks);
+  } finally {
+    await frozen.close();
+  }
+});
+
 await test('a stranger cannot export a workspace', async () => {
   const otherWorkspace = randomUUID();
   await seedWorkspace(database, otherWorkspace, [
@@ -672,7 +760,7 @@ await test('an export of more than 1000 notes imports back whole', async () => {
   });
   const archive = await archiveBytes(exported.data);
   const entries = readArchive(archive);
-  assert.equal(entries.size, count);
+  assert.equal(entries.size, count + metadataPaths.length);
 
   const target = await createWorkspace({
     headers: browser(cookie),
@@ -766,7 +854,7 @@ await test('an export of more than 100 MiB imports back whole', async () => {
     archive.length,
   );
   const entries = readArchive(archive);
-  assert.equal(entries.size, images);
+  assert.equal(entries.size, images + metadataPaths.length);
 
   const target = await createWorkspace({
     headers: browser(cookie),
@@ -910,6 +998,7 @@ await test('an Obsidian vault imports with its links and its pictures', async ()
     ),
   );
   assert.deepEqual([...back.keys()].sort(), [
+    ...metadataPaths,
     'Vault/Home.md',
     'Vault/Projects/Plan.md',
     'attachments/Vault/Pasted image.png',
@@ -1011,7 +1100,10 @@ await test('an import refuses blocked and corrupt images before any write', asyn
       headers: browser(cookie),
       path: { workspaceId: targetId },
     });
-    assert.equal(readArchive(await archiveBytes(exported.data)).size, 0);
+    assert.deepEqual(
+      [...readArchive(await archiveBytes(exported.data)).keys()],
+      metadataPaths,
+    );
   }
 });
 
@@ -1025,7 +1117,12 @@ await test('a backup with hidden notes comes back whole', async () => {
   const sourceId = source.data?.workspaceId ?? '';
   const owner = memberActor(account.data?.accountId ?? '', sourceId);
   const expectedHeads: Record<string, null> = {};
-  const revisions = ['.ideas/plan.md', '.todo.md', 'shown.md'].map((path) => {
+  const revisions = [
+    '.ideas/plan.md',
+    '.tidynotebook/mine.md',
+    '.todo.md',
+    'shown.md',
+  ].map((path) => {
     const fileId = randomUUID();
     expectedHeads[fileId] = null;
     return {
@@ -1063,6 +1160,9 @@ await test('a backup with hidden notes comes back whole', async () => {
   const entries = readArchive(archive);
   assert.deepEqual([...entries.keys()].sort(), [
     '.ideas/plan.md',
+    '.tidynotebook/manifest.json',
+    '.tidynotebook/mine.md',
+    '.tidynotebook/tasks.json',
     '.todo.md',
     'shown.md',
   ]);
@@ -1080,7 +1180,7 @@ await test('a backup with hidden notes comes back whole', async () => {
   });
   assert.equal(imported.error, undefined, JSON.stringify(imported.error));
   assert.deepEqual(imported.data, {
-    notes: 3,
+    notes: 4,
     attachments: 0,
     skipped: { files: 0, kinds: [] },
   });
@@ -1141,6 +1241,7 @@ await test('a vault with other files imports its notes and its pictures and name
     ),
   );
   assert.deepEqual([...back.keys()].sort(), [
+    ...metadataPaths,
     'Vault/Home.md',
     'attachments/x 2.png',
     'attachments/x.png',
@@ -1200,7 +1301,7 @@ await test('the room of an import counts the notes as their links convert', asyn
       ).data,
     ),
   );
-  assert.equal(exported.size, 0);
+  assert.deepEqual([...exported.keys()], metadataPaths);
 });
 
 await test('an import refusal names its real cause', async () => {
@@ -1597,7 +1698,7 @@ await test('a name in another Unicode form of a live note is that note', async (
       ).data,
     ),
   );
-  assert.deepEqual([...exported.keys()], [nfc]);
+  assert.deepEqual([...exported.keys()], [...metadataPaths, nfc]);
 });
 
 await test('an archive of macOS imports its long names in NFD', async () => {
@@ -1660,7 +1761,10 @@ await test('an archive of macOS imports its long names in NFD', async () => {
       ).data,
     ),
   );
-  assert.deepEqual([...back.keys()].sort(), [ascii, korean].sort());
+  assert.deepEqual(
+    [...back.keys()].sort(),
+    [...metadataPaths, ascii, korean].sort(),
+  );
 });
 
 await test('a note that a late batch refuses stops the import before any commit', async () => {
@@ -1706,7 +1810,7 @@ await test('a note that a late batch refuses stops the import before any commit'
       ).data,
     ),
   );
-  assert.equal(exported.size, 0);
+  assert.deepEqual([...exported.keys()], metadataPaths);
 });
 
 // Teardown

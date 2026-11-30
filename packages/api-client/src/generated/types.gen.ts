@@ -10212,7 +10212,7 @@ export type ExportWorkspaceError = ExportWorkspaceErrors[keyof ExportWorkspaceEr
 
 export type ExportWorkspaceResponses = {
     /**
-     * A zip archive of every live note and its attachments.
+     * A zip archive of the workspace data in the areas the caller can read.
      */
     200: Blob | File;
 };

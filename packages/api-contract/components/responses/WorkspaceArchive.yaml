@@ -1,4 +1,4 @@
-description: A zip archive of every live note and its attachments.
+description: A zip archive of the workspace data in the areas the caller can read.
 headers:
   content-disposition:
     description: >-

@@ -4,7 +4,7 @@
  * Export is the promise that the file is the document: nothing is stored that
  * the person cannot take away as plain Markdown. One note leaves as one
  * Markdown file, and the whole workspace leaves as a zip of Markdown files in
- * their folders plus every live image file. Nothing in an
+ * their folders, each live image, a manifest and a task backup. Nothing in an
  * archive needs this application to be read again.
  *
  * The export of a workspace plans its archive before its first byte: the
@@ -20,20 +20,27 @@
  */
 import { Buffer } from 'node:buffer';
 import { Readable } from 'node:stream';
+import { crc32 } from 'node:zlib';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Actor, WorkspaceStore } from '@notesapp/core';
 import {
   archiveBytesAllowed,
   archiveNamesAllowed,
-  listFiles,
+  permitRead,
   maxArchiveBytes,
   maxArchiveEntries,
   readFile,
 } from '@notesapp/core';
 import type { ArchivePlanRow, AttachmentStore } from '@notesapp/storage-server';
-import { requireActor } from '../auth/actor.ts';
+import {
+  manifestPath,
+  tasksPath,
+  workspaceManifest,
+} from './archive-manifest.ts';
+import { readableAreas, requireActor } from '../auth/actor.ts';
 import { readText } from './files.ts';
 import {
+  DomainProblemError,
   ExportTooLargeError,
   ForbiddenError,
   NotFoundError,
@@ -175,15 +182,6 @@ export function createExportHandlers(
     actor: Actor,
     workspaceId: string,
   ): Promise<readonly ArchivePlanRow[]> {
-    // The core read check runs first, so a member that may not read is
-    // refused as the listing refuses it.
-    unwrapDomain(
-      await listFiles(store, actor, workspaceId, {
-        cursor: null,
-        limit: 1,
-        sort: 'path',
-      }),
-    );
     const rows: ArchivePlanRow[] = [];
     let after: string | null = null;
     for (;;) {
@@ -248,6 +246,76 @@ export function createExportHandlers(
     }
   }
 
+  async function planRequest(request: FastifyRequest) {
+    const actor = requireActor(request).actor;
+    const workspaceId = readText(request.params, 'workspaceId');
+    unwrapDomain(
+      await store.transact(actor, workspaceId, (tx) =>
+        permitRead(tx, actor, workspaceId),
+      ),
+    );
+    const areas = readableAreas(request);
+    const files = areas.notes ? await planArchive(actor, workspaceId) : [];
+    const conflicts = files.filter(
+      (row) =>
+        row.path === manifestPath || (areas.tasks && row.path === tasksPath),
+    );
+    if (conflicts.length)
+      throw new DomainProblemError({
+        code: 'path_conflict',
+        fileIds: conflicts.map((row) => row.fileId),
+      });
+    const manifest = workspaceManifest(areas.tasks);
+    const entries = [
+      ...files.map(({ path, size }) => ({ path, size })),
+      { path: manifestPath, size: manifest.length },
+    ];
+    if (areas.tasks) entries.push({ path: tasksPath, size: 0 });
+    const refusal = exportRefusal(entries);
+    if (refusal) throw refusal;
+    const taskArchive = areas.tasks
+      ? await attachments.taskArchive(actor, workspaceId)
+      : null;
+    try {
+      let size = 0;
+      let checksum = 0;
+      const room = maxArchiveBytes - archiveLength(entries);
+      if (taskArchive) {
+        for await (const chunk of taskArchive.read()) {
+          size += chunk.length;
+          if (size > room)
+            throw new ExportTooLargeError(
+              'The workspace is too large for one zip archive. Move some notes or tasks to another workspace, then try again.',
+            );
+          checksum = crc32(chunk, checksum);
+        }
+      }
+      const modified = new Date();
+      async function* content(): AsyncGenerator<ZipEntry> {
+        yield { path: manifestPath, bytes: manifest, modified };
+        if (taskArchive) {
+          yield {
+            path: tasksPath,
+            size,
+            checksum,
+            chunks: taskArchive.read(),
+            modified,
+          };
+          await taskArchive.close();
+        }
+        yield* plannedEntries(actor, workspaceId, files);
+      }
+      return {
+        length: archiveLength(entries) + size,
+        content,
+        close: () => taskArchive?.close(),
+      };
+    } catch (error) {
+      await taskArchive?.close();
+      throw error;
+    }
+  }
+
   return {
     exportNote: async (request): Promise<HandlerResult> => {
       const actor = requireActor(request).actor;
@@ -278,37 +346,36 @@ export function createExportHandlers(
 
     inspectWorkspaceExport: async (request): Promise<HandlerResult> => {
       refuseCrossSite(request);
-      const actor = requireActor(request).actor;
-      const workspaceId = readText(request.params, 'workspaceId');
-      const plan = await planArchive(actor, workspaceId);
-      const refusal = exportRefusal(plan);
-      if (refusal !== null) throw refusal;
-      // A HEAD asks for the headers only, so it plans and runs no job.
+      const plan = await planRequest(request);
+      await plan.close();
       return {
         ...noContent(200),
-        headers: archiveHeaders(archiveLength(plan)),
+        headers: archiveHeaders(plan.length),
       };
     },
 
     exportWorkspace: async (request, reply): Promise<HandlerResult> => {
       refuseCrossSite(request);
-      const actor = requireActor(request).actor;
-      const workspaceId = readText(request.params, 'workspaceId');
-      const plan = await planArchive(actor, workspaceId);
-      const refusal = exportRefusal(plan);
-      if (refusal !== null) throw refusal;
-      const lease = await reserveJob(reply, actor.accountId);
-      const body = zipArchive(plannedEntries(actor, workspaceId, plan));
-      // The job ends when the archive ends, fails, or the caller leaves.
-      body.once('close', () => {
-        void lease.release().catch(() => undefined);
-      });
-      return {
-        status: 200,
-        mediaType: archiveMediaType,
-        body,
-        headers: archiveHeaders(archiveLength(plan)),
-      };
+      const plan = await planRequest(request);
+      try {
+        const lease = await reserveJob(
+          reply,
+          requireActor(request).actor.accountId,
+        );
+        const body = zipArchive(plan.content());
+        body.once('close', () => {
+          void Promise.allSettled([plan.close(), lease.release()]);
+        });
+        return {
+          status: 200,
+          mediaType: archiveMediaType,
+          body,
+          headers: archiveHeaders(plan.length),
+        };
+      } catch (error) {
+        await plan.close();
+        throw error;
+      }
     },
   };
 }

@@ -7,7 +7,8 @@
  * supplies. That keeps the export free of a third party archive library.
  *
  * The archive is produced as a stream: one entry is held in memory at a time,
- * and the central directory follows the entries, exactly as the format
+ * and the writer can stream a planned entry with a known size and checksum.
+ * The central directory follows the entries, exactly as the format
  * prescribes. The format used here is the original one, not ZIP64, so an
  * archive is limited to `maxArchiveEntries` entries and to 4 GiB. A larger
  * export is refused rather than written wrong.
@@ -27,10 +28,17 @@ function megabytes(): string {
 export type ZipEntry = {
   /** The path inside the archive, with `/` separators and no leading slash. */
   readonly path: string;
-  readonly bytes: Buffer;
+
   /** The modification instant that the archive records. */
   readonly modified: Date;
-};
+} & (
+  | { readonly bytes: Buffer }
+  | {
+      readonly size: number;
+      readonly checksum: number;
+      readonly chunks: AsyncIterable<Buffer>;
+    }
+);
 
 /**
  * The refusal of an archive past a bound of the format.
@@ -150,21 +158,21 @@ async function* archiveChunks(
   let offset = 0;
   for await (const entry of entries) {
     const name = Buffer.from(entry.path, 'utf8');
-    const checksum = crc32(entry.bytes);
+    const size = 'bytes' in entry ? entry.bytes.length : entry.size;
+    const checksum = 'bytes' in entry ? crc32(entry.bytes) : entry.checksum;
     const stamp = dosStamp(entry.modified);
-    const header = localHeader(name, checksum, entry.bytes.length, stamp);
+    const header = localHeader(name, checksum, size, stamp);
     if (directory.length === maxArchiveEntries)
       throw tooLarge(
         `One zip archive holds ${String(maxArchiveEntries)} files at the most.`,
       );
-    if (offset + header.length + entry.bytes.length > maxArchiveBytes)
+    if (offset + header.length + size > maxArchiveBytes)
       throw tooLarge(megabytes());
     yield header;
-    yield entry.bytes;
-    directory.push(
-      centralHeader(name, checksum, entry.bytes.length, offset, stamp),
-    );
-    offset += header.length + entry.bytes.length;
+    if ('bytes' in entry) yield entry.bytes;
+    else yield* entry.chunks;
+    directory.push(centralHeader(name, checksum, size, offset, stamp));
+    offset += header.length + size;
   }
   const central = Buffer.concat(directory);
   if (offset + central.length + 22 > maxArchiveBytes)
