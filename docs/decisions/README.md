@@ -281,6 +281,7 @@ the development process. Old process records remain as history.
 | [0253](0253-workspace-trash-holds-tasks.md)                                           | Workspace Trash holds tasks                                                     |
 | [0254](0254-both-sidebars-follow-the-pointer.md)                                      | Both sidebars follow the pointer                                                |
 | [0255](0255-the-workspace-archive-includes-tasks.md)                                  | The workspace archive includes tasks                                            |
+| [0256](0256-task-input-uses-an-offline-parser.md)                                     | Task input uses an offline parser                                               |
 
 Records 0001 to 0015 record the decisions D1 to D15 of
 [the v0.1 revamp plan](../plans/003-v0.1-revamp.md). Record 0016 records the

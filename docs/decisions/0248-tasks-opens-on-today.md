@@ -5,11 +5,11 @@
 
 ## Context
 
-A person needs to see work due today at startup. The rail already selects one sidebar view at a time under record 0105.
+A person needs to see work due today at startup. The rail already selects one sidebar view at a time.
 
 ## Decision
 
-Tasks comes first in the rail. Startup selects Today unless the person chose to open the daily note. Today shows overdue work first. Inbox holds open tasks without deadlines. The rail counts assigned work due today or overdue in the selected scope.
+This changes the view list and default in record [0105](0105-the-sidebar-shows-one-view-at-a-time.md). Tasks comes first in the rail. Startup selects Today unless the person chose to open the daily note. Today shows overdue work first. Inbox holds open tasks without deadlines. The rail counts assigned work due today or overdue in the selected scope.
 
 ## Consequences
 

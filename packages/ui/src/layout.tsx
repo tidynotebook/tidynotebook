@@ -5,7 +5,6 @@ import {
   contentEdgeRowClassName,
   touchRowPadding,
 } from './control-classes.ts';
-import { FrameSide } from './frame-side.tsx';
 import { pageGutter } from './public-layout.ts';
 import { Stack, Inline } from './primitives.tsx';
 import { useSettingsSurface, SettingsRowActions } from './settings-layout.tsx';
@@ -50,11 +49,9 @@ import {
 import { ChevronRightIcon, MoreIcon } from './icons.tsx';
 import {
   pageColumnClassName,
-  pageSectionsShown,
   pageHeaderActionsClassName,
   pageRowClassName,
   type PageHeaderActionLayout,
-  type PageSection,
 } from './layout-classes.ts';
 
 /**
@@ -65,56 +62,6 @@ import {
  * every page of the application.
  */
 export { pageGutter } from './public-layout.ts';
-
-/**
- * The frame of one route.
- *
- * The page owns the `main` landmark, so a route renders exactly one of them
- * and a child state returns a section instead of a second landmark.
- *
- * Every page uses one centred 720 px column. Sections stay inside that
- * column. The note editor retains its own document measure and outline.
- * The optional sections prop remains compatible with existing callers.
- */
-export function Page({
-  children,
-  emptyState,
-  sections,
-}: {
-  readonly children: ReactNode;
-  readonly emptyState?: ReactNode;
-  readonly sections?: readonly PageSection[] | undefined;
-}): ReactNode {
-  return (
-    <main
-      className={`${pageRowClassName()} ${pageGutter} min-h-full shrink-0 py-6 narrow-coarse:py-4`}
-    >
-      <Stack gap={{ fine: 4, coarse: 3 }} className={pageColumnClassName()}>
-        {children}
-        {emptyState ? (
-          <div
-            data-page-empty=""
-            className="flex flex-1 items-center justify-center"
-          >
-            {emptyState}
-          </div>
-        ) : null}
-      </Stack>
-      {sections && pageSectionsShown(sections) ? (
-        <FrameSide>
-          <nav aria-label="On this page" className="flex flex-col gap-2 p-4">
-            <h2 className="text-title-header">On this page</h2>
-            {sections.map((section) => (
-              <a key={section.id} href={`#${section.id}`}>
-                {section.title}
-              </a>
-            ))}
-          </nav>
-        </FrameSide>
-      ) : null}
-    </main>
-  );
-}
 
 /**
  * The frame of one state inside a route that already owns `main`.

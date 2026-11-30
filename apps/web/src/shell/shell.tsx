@@ -1707,26 +1707,28 @@ function ShellFrame({
                 setDrawerOpen((open) => !open);
               }}
             />
-            <IconButton
-              size="header"
-              buttonRef={desktopMenuButtonRef}
-              variant="ghost"
-              slotClassName={geometry.drawer ? 'hidden' : 'max-md:hidden'}
-              label={
-                displayedSidebar.collapsed
-                  ? 'Show the sidebar'
-                  : 'Hide the sidebar'
-              }
-              title={
-                displayedSidebar.collapsed
-                  ? 'Show the sidebar'
-                  : 'Hide the sidebar'
-              }
-              glyph={<PanelLeftIcon />}
-              ariaControls="notes-sidebar"
-              ariaExpanded={!displayedSidebar.collapsed}
-              onClick={toggleSidebar}
-            />
+            {!geometry.drawer && (
+              <IconButton
+                size="header"
+                buttonRef={desktopMenuButtonRef}
+                variant="ghost"
+                slotClassName="max-md:hidden"
+                label={
+                  displayedSidebar.collapsed
+                    ? 'Show the sidebar'
+                    : 'Hide the sidebar'
+                }
+                title={
+                  displayedSidebar.collapsed
+                    ? 'Show the sidebar'
+                    : 'Hide the sidebar'
+                }
+                glyph={<PanelLeftIcon />}
+                ariaControls="notes-sidebar"
+                ariaExpanded={!displayedSidebar.collapsed}
+                onClick={toggleSidebar}
+              />
+            )}
 
             <Breadcrumb
               parts={breadcrumbParts({

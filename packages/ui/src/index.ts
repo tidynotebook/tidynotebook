@@ -145,12 +145,12 @@ export {
   Card,
   EmptyState,
   ListRow,
-  Page,
   pageGutter,
   PageBackProvider,
   PageHeader,
   PageRegion,
 } from './layout.tsx';
+export { Page } from './page.tsx';
 export type { PageSection } from './layout-classes.ts';
 export {
   checkoutFrameClassName,

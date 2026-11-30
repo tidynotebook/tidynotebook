@@ -110,6 +110,29 @@ try {
         await page.goto(origin + notePath);
         const editor = page.locator('.cm-content');
         await editor.waitFor();
+        if (width === 1440) {
+          for (const [frameWidth, placement] of [
+            [1280, 'open'],
+            [1279, 'overlay'],
+          ] as const) {
+            await page.setViewportSize({ width: frameWidth, height: 900 });
+            await page
+              .locator(`[data-frame-right="${placement}"] #frame-side`)
+              .waitFor();
+            assert.deepEqual(
+              await page.evaluate(() => [
+                document
+                  .getElementById('notes-sidebar')
+                  ?.getBoundingClientRect().width,
+                document.getElementById('frame-side')?.getBoundingClientRect()
+                  .width,
+              ]),
+              [304, 288],
+            );
+          }
+          await page.setViewportSize({ width, height: 900 });
+          await page.locator('[data-frame-right="open"] #frame-side').waitFor();
+        }
         const start = performance.now();
         await replaceText(page, source);
         await rows(page, 42);

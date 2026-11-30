@@ -9,7 +9,7 @@ The stepped left edge leaves the pointer during a drag. The fixed right region c
 
 ## Decision
 
-Replace the steps of record 0035 and the fixed width of record 0137. Both separators track pixels, support keyboard adjustment and hide on release after a drag 48 px below minimum. A double click resets the width. Store each choice on the device. The right header button and a palette action toggle the side region.
+Replace the steps of record [0035](0035-the-sidebar-width-belongs-to-the-person.md) and the fixed width of record [0137](0137-every-page-shares-the-note-column-and-its-side-region.md). Both separators track pixels, support keyboard adjustment and hide on release after a drag 48 px below minimum. A double click resets the width. Store each choice on the device. The right header button and a palette action toggle the side region.
 
 ## Consequences
 

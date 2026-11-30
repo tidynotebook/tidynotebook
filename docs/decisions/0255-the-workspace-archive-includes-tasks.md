@@ -9,7 +9,7 @@ A Markdown file can carry note text. Tasks need structured fields and completion
 
 ## Decision
 
-Extend record 0021 for export. Write .tidynotebook/manifest.json and .tidynotebook/tasks.json. Use one consistent read for tasks, reminders and completions. Omit channel secrets and account notification settings. Count both entries against archive limits.
+Extend record [0021](0021-portable-markdown-at-rest.md) for export. Write .tidynotebook/manifest.json and .tidynotebook/tasks.json. Use one consistent read for tasks, reminders and completions. Omit channel secrets and account notification settings. Count both entries against archive limits.
 
 ## Consequences
 

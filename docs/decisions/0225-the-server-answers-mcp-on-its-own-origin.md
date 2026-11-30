@@ -1,6 +1,6 @@
 # 0225. The server answers MCP on its own origin
 
-- Status: Accepted
+- Status: Accepted. MCP entry scope requirement superseded by [0251](0251-consent-grants-access-to-each-area.md)
 - Date: 2026-10-14
 
 ## Context
