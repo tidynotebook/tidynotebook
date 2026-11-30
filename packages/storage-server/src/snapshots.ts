@@ -150,10 +150,10 @@ export async function captureSnapshot(
       [input.workspaceId, hash],
     );
   if (taskCount > 0)
-    await client.query(
-      'select public.notesapp_freeze_snapshot_tasks($1,$2)',
-      [hash, cutoff],
-    );
+    await client.query('select public.notesapp_freeze_snapshot_tasks($1,$2)', [
+      hash,
+      cutoff,
+    ]);
   return {
     token,
     expiresAt: expiresAt.toISOString(),
