@@ -113,37 +113,52 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
         }),
       );
     },
-    cacheList(accountId, workspaceId, list, tasks) {
+    cacheList(accountId, workspaceId, list, tasks, startCursor) {
       return guard('caching a task list', () =>
-        db.transaction('rw', tables.tasks, tables.taskLists, async () => {
-          for (const task of tasks) {
-            if (task.workspaceId !== workspaceId)
-              throw new LocalStorageError(
-                'corrupt',
-                'A task belongs to another workspace.',
-              );
-            const row = await tables.tasks.get([
+        db.transaction(
+          'rw',
+          tables.tasks,
+          tables.taskLists,
+          tables.cursors,
+          async () => {
+            const cursor = await tables.cursors.get([
               serverOrigin,
               accountId,
               workspaceId,
-              task.id,
             ]);
-            if (!row || task.revision > row.task.revision)
-              await tables.tasks.put({
+            if (
+              (cursor?.syncVersion === 2 ? cursor.cursor : null) !== startCursor
+            )
+              return;
+            for (const task of tasks) {
+              if (task.workspaceId !== workspaceId)
+                throw new LocalStorageError(
+                  'corrupt',
+                  'A task belongs to another workspace.',
+                );
+              const row = await tables.tasks.get([
                 serverOrigin,
                 accountId,
                 workspaceId,
-                task,
-              });
-          }
-          await tables.taskLists.put({
-            serverOrigin,
-            accountId,
-            workspaceId,
-            list,
-            ids: tasks.map((task) => task.id),
-          });
-        }),
+                task.id,
+              ]);
+              if (!row || task.revision > row.task.revision)
+                await tables.tasks.put({
+                  serverOrigin,
+                  accountId,
+                  workspaceId,
+                  task,
+                });
+            }
+            await tables.taskLists.put({
+              serverOrigin,
+              accountId,
+              workspaceId,
+              list,
+              ids: tasks.map((task) => task.id),
+            });
+          },
+        ),
       );
     },
     list(accountId, workspaceId) {
