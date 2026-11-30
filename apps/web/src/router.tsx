@@ -41,7 +41,7 @@ import {
   verificationRoute,
 } from './lib/accounts.ts';
 import { portalRoute } from './lib/portal.ts';
-import { oauthConsentRoute, oauthSignInRoute } from './lib/oauth-consent.ts';
+import { oauthConsentRoute, oauthSignInRoute } from './lib/oauth-entry.ts';
 const loadShell = () => import('./shell/shell.tsx');
 const loadNoteView = () => import('./features/notes/note-view.tsx');
 const loadNotesHome = () => import('./features/notes/notes-home.tsx');

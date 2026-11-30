@@ -5,13 +5,14 @@ import {
   oauthAreas,
   oauthRedirectAddress,
   oauthScopeAllowed,
-  productName,
 } from '@notesapp/core';
+import {
+  oauthConsentRoute,
+  oauthSignInRoute,
+  oauthInvalidMessage,
+} from './oauth-entry.ts';
 import { queryValue, queryValues } from './address-query.ts';
 import { signInAddress } from './sign-in-return.ts';
-
-export const oauthConsentRoute = '/oauth/consent';
-export const oauthSignInRoute = '/oauth/sign-in';
 
 export type AreaAccess = 'none' | 'read' | 'write';
 export type OAuthAccess = Readonly<
@@ -164,9 +165,6 @@ export function oauthPageStep(
   return { kind: 'ready', request };
 }
 
-export const oauthInvalidMessage =
-  'This access request cannot open. Go back to the client and connect again.';
-
 /** OAuth descriptions are protocol values. Only the agreed grant limit has page copy. */
 export function oauthFailureMessage(error: unknown, status: number): string {
   if (error !== null && typeof error === 'object') {
@@ -181,8 +179,3 @@ export function oauthFailureMessage(error: unknown, status: number): string {
     ? 'The request did not finish. Check your connection, then go back to the client and connect again.'
     : oauthInvalidMessage;
 }
-
-/** The form states its purpose before the person gives a password. */
-export const oauthSignInDescription = `Sign in to connect an app to ${productName}. Then choose what it can do.`;
-export const oauthResetSentence =
-  'After you reset your password, go back to the app and start the connection again.';

@@ -12,9 +12,7 @@ import {
   oauthAcceptedScope,
   initialOAuthAccess,
   oauthConsentFacts,
-  oauthConsentRoute,
   oauthFailureMessage,
-  oauthInvalidMessage,
   oauthPageStep,
   oauthRequest,
   type OAuthAccess,
@@ -23,6 +21,10 @@ import {
   type OAuthRequest,
 } from '../../lib/oauth-consent.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
+import {
+  oauthConsentRoute,
+  oauthInvalidMessage,
+} from '../../lib/oauth-entry.ts';
 import { OAuthConsentView } from './consent-view.tsx';
 import { AuthFrame, LoginPage } from '../accounts/accounts.tsx';
 
