@@ -72,7 +72,7 @@ on 25 October 2026.
 3. Choose **No access**, **Read** or **Read and write** for Notes and Tasks.
    **Read only** gives read access to each requested area. **Everything
    asked** selects the full request. Give access to at least one area to continue.
-4. Select **Allow** to give access. Select **Deny** if you do not want to give
+4. Select **Allow** to give access. Select **Cancel** if you do not want to give
    access.
 5. Return to the terminal when the browser finishes. Keep the client running
    until it confirms the connection.

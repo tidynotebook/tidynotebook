@@ -118,8 +118,9 @@ export function OAuthConsentView({
         </Stack>
       ))}
       {error === '' ? null : <Notice tone="problem" message={error} />}
-      <Inline gap={2} wrap as="div">
+      <Stack gap={2}>
         <Button
+          full
           disabled={
             busy || (access.notes === 'none' && access.tasks === 'none')
           }
@@ -130,15 +131,16 @@ export function OAuthConsentView({
           Allow
         </Button>
         <Button
+          full
           variant="secondary"
           disabled={busy}
           onClick={() => {
             onAnswer(false);
           }}
         >
-          Deny
+          Cancel
         </Button>
-      </Inline>
+      </Stack>
     </AuthFrame>
   );
 }

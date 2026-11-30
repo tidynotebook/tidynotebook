@@ -221,7 +221,7 @@ try {
     assert.match(html, /aria-label="Tasks access"/);
     assert.match(html, /aria-pressed="true"[^>]*>Read and write/);
     assert.match(html, />Allow</);
-    assert.match(html, />Deny</);
+    assert.match(html, />Cancel</);
     const answer = await giveOAuthConsent({
       headers: { cookie, origin: config.origin },
       body: {
