@@ -174,7 +174,7 @@ export function TaskEditor({
                 key={part.start}
                 size="compact"
                 variant="secondary"
-                aria-label={
+                label={
                   'Keep ' + line.slice(part.start, part.end) + ' in title'
                 }
                 onClick={() => keep(part)}
