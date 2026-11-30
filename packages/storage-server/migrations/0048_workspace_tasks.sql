@@ -170,7 +170,7 @@ CREATE INDEX "tasks_assignee_due_idx" ON "tasks" USING btree ("assignee_id","sta
 CREATE INDEX "tasks_trash_idx" ON "tasks" USING btree ("workspace_id","trashed_at");--> statement-breakpoint
 CREATE INDEX "sync_changes_v1_cursor_idx" ON "sync_changes" USING btree ("workspace_id","cursor") WHERE "sync_changes"."visible_to_version_one";--> statement-breakpoint
 ALTER TABLE "snapshot_items" ADD CONSTRAINT "snapshot_item_content" CHECK (("snapshot_items"."kind" = 'file' and "snapshot_items"."file_id" is not null and "snapshot_items"."revision_id" is not null and "snapshot_items"."payload" is null) or
-      ("snapshot_items"."kind" in ('task','task_completion') and "snapshot_items"."file_id" is null and "snapshot_items"."revision_id" is null and "snapshot_items"."payload" is not null));--> statement-breakpoint
+      ("snapshot_items"."kind" = 'task' and "snapshot_items"."file_id" is null and "snapshot_items"."revision_id" is null and "snapshot_items"."payload" is not null));--> statement-breakpoint
 DO $$
 DECLARE
   name text;

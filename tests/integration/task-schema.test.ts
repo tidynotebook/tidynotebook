@@ -84,6 +84,11 @@ await test('task rows follow workspace roles through Trash and purge', async (t)
     (await admin.failure(item, [token, 1, workspaceId, 'task', null])).code,
     '23514',
   );
+  assert.equal(
+    (await admin.failure(item, [token, 1, workspaceId, 'task_completion', {}]))
+      .code,
+    '23514',
+  );
   const visibleItems = 'select ordinal from snapshot_items where token_hash=$1';
   assert.deepEqual(await admin.query(visibleItems, [token]), [{ ordinal: 0 }]);
   await admin.query(
