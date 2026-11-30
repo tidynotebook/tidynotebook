@@ -1879,7 +1879,7 @@ await test('snapshot activation and clearing publish committed invalidations', a
     serverTime: null,
   });
   await store.activateSnapshot('snapshot-token');
-  assert.deepEqual(changes, [`file:${file}`, 'cursor:all']);
+  assert.deepEqual(changes, ['task:all', `file:${file}`, 'cursor:all']);
   changes.length = 0;
   await store.clearPrivateData(account, workspace);
   assert.deepEqual(changes, ['reset:all']);
@@ -1927,7 +1927,7 @@ await test('one snapshot of many files announces one change of the workspace', a
     });
   }
   await store.activateSnapshot('many');
-  assert.deepEqual(changes, ['file:all', 'cursor:all']);
+  assert.deepEqual(changes, ['task:all', 'file:all', 'cursor:all']);
   unsubscribe();
   await otherStore.close();
   await store.close();
