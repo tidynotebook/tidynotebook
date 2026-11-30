@@ -887,3 +887,5 @@ export function switchClassNames(checked: boolean): {
 export function requiredFieldMessage(label: string): string {
   return `Enter the ${label.replace(/^[A-Z](?![A-Z])/, (initial) => initial.toLowerCase())}.`;
 }
+
+export const fieldValueClassName = 'ps-0 narrow-coarse:ps-0';

@@ -1,3 +1,4 @@
+import { fieldValueClassName } from '@notesapp/ui';
 import { TaskPicker } from './picker.tsx';
 import { useId, useRef, useState } from 'react';
 import {
@@ -44,6 +45,7 @@ export function TaskDeadline(props: Props) {
   return (
     <>
       <Button
+        className={props.row ? fieldValueClassName : ''}
         variant={props.row ? 'ghost' : 'secondary'}
         size="compact"
         label={

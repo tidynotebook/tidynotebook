@@ -27,12 +27,6 @@ browser('press', 'Tab');
 browser(
   'wait',
   '--fn',
-  'document.activeElement?.getAttribute("aria-label") === "Description"',
-);
-browser('press', 'Tab');
-browser(
-  'wait',
-  '--fn',
   'document.activeElement?.getAttribute("aria-label") === "Keep Friday in title"',
 );
 browser('press', 'Enter');
@@ -63,3 +57,90 @@ browser('back');
 browser('wait', '--fn', "location.pathname.endsWith('/tasks/inbox')");
 browser('open', address);
 browser('wait', '[aria-label="Task actions"]');
+
+function waitFor(condition: string) {
+  browser('wait', '--fn', condition);
+}
+for (const selector of [
+  'button[aria-label^="Deadline, "]',
+  'button[aria-label^="Repeat, "]',
+  'button[aria-haspopup="dialog"]',
+]) {
+  const reminder = selector === 'button[aria-haspopup="dialog"]';
+  const trigger = reminder ? 'button[data-reminder-test-trigger]' : selector;
+  if (reminder)
+    browser(
+      'eval',
+      "Array.from(document.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Add reminder')?.setAttribute('data-reminder-test-trigger','')",
+    );
+  browser('click', trigger);
+  const target =
+    'document.getElementById(document.querySelector(' +
+    JSON.stringify(trigger) +
+    ').getAttribute("aria-controls"))';
+  waitFor(
+    target +
+      '?.contains(document.activeElement) && document.activeElement !== ' +
+      target,
+  );
+  browser(
+    'eval',
+    'Array.from(' +
+      target +
+      '.querySelectorAll("button:not(:disabled)")).at(-1).focus()',
+  );
+  browser('press', 'Tab');
+  waitFor(target + '?.contains(document.activeElement)');
+  browser('press', 'Shift+Tab');
+  waitFor(target + '?.contains(document.activeElement)');
+  browser('press', 'Escape');
+  waitFor(
+    '!' +
+      target +
+      ' && document.activeElement === document.querySelector(' +
+      JSON.stringify(trigger) +
+      ')',
+  );
+  browser('click', trigger);
+  browser('click', 'main h1');
+  waitFor('!' + target);
+}
+
+browser('open', new URL('/w/' + workspace + '/tasks/inbox?add=1', origin).href);
+browser('wait', '#task-title');
+for (const rowTitle of [
+  'Keyboard alpha ',
+  'Keyboard beta ',
+  'Keyboard gamma ',
+]) {
+  browser('fill', '#task-title', rowTitle + title.slice(-8));
+  browser('click', 'form button[type=submit]');
+  waitFor(
+    "document.activeElement?.id === 'task-title' && document.activeElement.value === ''",
+  );
+}
+browser('press', 'Escape');
+const rows =
+  "Array.from(document.querySelectorAll('button[data-task-list-row]'))";
+browser('eval', rows + '[0].focus()');
+browser('press', 'ArrowDown');
+waitFor('document.activeElement === ' + rows + '[1]');
+browser('press', 'ArrowUp');
+waitFor('document.activeElement === ' + rows + '[0]');
+browser('press', 'Enter');
+waitFor("location.pathname.split('/').length === 6");
+browser('back');
+waitFor("location.pathname.endsWith('/tasks/inbox')");
+const owned =
+  rows +
+  ".findIndex(row => row.textContent.includes('Keyboard ') && row.textContent.includes(" +
+  JSON.stringify(title.slice(-8)) +
+  '))';
+const index = Number(browser('eval', owned));
+assert.ok(index >= 0);
+browser('eval', rows + '[' + index + '].focus()');
+const next = browser('eval', rows + '[' + (index + 1) + '].textContent');
+const count = Number(browser('eval', rows + '.length'));
+browser('press', 'Space');
+waitFor(rows + '.length === ' + (count - 1));
+assert.equal(browser('eval', 'document.activeElement?.textContent'), next);

@@ -1,16 +1,29 @@
+import { fieldValueClassName } from '@notesapp/ui';
 import type { Priority, TaskMember } from '@notesapp/core';
-import { FlagIcon, Inline, Menu, PersonIcon } from '@notesapp/ui';
-import type { ReactNode } from 'react';
+import {
+  FlagIcon,
+  Inline,
+  Menu,
+  PersonIcon,
+  Button,
+  Stack,
+  TextField,
+  CheckIcon,
+} from '@notesapp/ui';
+import { useId, useRef, useState, type ReactNode } from 'react';
+import { TaskPicker } from './picker.tsx';
 
 export function TaskFieldRow({
   label,
   children,
+  top = false,
 }: {
   label: string;
   children: ReactNode;
+  top?: boolean;
 }) {
   return (
-    <Inline gap={2} align="start" padY={1}>
+    <Inline gap={2} align={top ? 'start' : 'center'} padY={1}>
       <span className="w-20 shrink-0 text-secondary text-muted">{label}</span>
       <div className="min-w-0 flex-1">{children}</div>
     </Inline>
@@ -42,9 +55,13 @@ export function TaskChoices({
       label="Priority"
       icon={<FlagIcon />}
       trigger="value"
+      triggerClassName={
+        row ? fieldValueClassName : 'rounded-md border border-edge-line'
+      }
       items={([1, 2, 3, 4] as const).map((p) => ({
         id: String(p),
-        label: 'P' + p,
+        label: p === 4 ? 'No priority' : 'Priority ' + p,
+        icon: <FlagIcon />,
         selected: p === priority,
         onSelect: () => setPriority(p),
       }))}
@@ -53,24 +70,70 @@ export function TaskChoices({
     </Menu>
   );
   const people = [{ accountId: '', name: 'Unassigned' }, ...members];
+  const anchor = useRef<HTMLButtonElement>(null),
+    id = useId();
+  const [open, setOpen] = useState(false),
+    [search, setSearch] = useState('');
+  function close() {
+    setOpen(false);
+    anchor.current?.focus();
+  }
   const assigneeMenu = (
-    <Menu
-      label="Assignee"
-      icon={<PersonIcon />}
-      trigger="value"
-      items={people.map((member) => ({
-        id: member.accountId || 'unassigned',
-        label: person(member.accountId, member.name),
-        selected: member.accountId === (assignee ?? ''),
-        onSelect: () => setAssignee(member.accountId),
-      }))}
-    >
-      {current
-        ? person(current.accountId, current.name)
-        : assignee
-          ? 'Assigned member'
-          : 'Unassigned'}
-    </Menu>
+    <>
+      <Button
+        ref={anchor}
+        size="compact"
+        label="Assignee"
+        variant={row ? 'ghost' : 'secondary'}
+        className={row ? fieldValueClassName : ''}
+        icon={<PersonIcon />}
+        ariaHasPopup="dialog"
+        ariaControls={id}
+        ariaExpanded={open}
+        onClick={() => {
+          setSearch('');
+          setOpen(true);
+        }}
+      >
+        {current
+          ? person(current.accountId, current.name)
+          : assignee
+            ? 'Assigned member'
+            : 'Unassigned'}
+      </Button>
+      {open && (
+        <TaskPicker anchor={anchor} id={id} label="Assignee" onClose={close}>
+          <Stack gap={1} pad={2}>
+            <TextField
+              id={id + '-search'}
+              label="Search members"
+              value={search}
+              onChange={setSearch}
+            />
+            {people
+              .filter((member) =>
+                member.name.toLowerCase().includes(search.trim().toLowerCase()),
+              )
+              .map((member) => (
+                <Button
+                  key={member.accountId}
+                  size="compact"
+                  variant="ghost"
+                  className="justify-start!"
+                  ariaPressed={member.accountId === (assignee ?? '')}
+                  onClick={() => {
+                    setAssignee(member.accountId);
+                    close();
+                  }}
+                >
+                  {person(member.accountId, member.name)}{' '}
+                  {member.accountId === (assignee ?? '') && <CheckIcon />}
+                </Button>
+              ))}
+          </Stack>
+        </TaskPicker>
+      )}
+    </>
   );
   return row ? (
     <>

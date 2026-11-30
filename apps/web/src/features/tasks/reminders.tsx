@@ -19,6 +19,7 @@ import {
   PlusIcon,
   Stack,
   TextField,
+  SelectField,
   fieldClassName,
 } from '@notesapp/ui';
 import { dayLabel } from './task-facts.tsx';
@@ -102,7 +103,11 @@ function AddReminder({
   const [date, setDate] = useState(due?.date ?? '');
   const [time, setTime] = useState(due?.time ?? '09:00');
   const [busy, setBusy] = useState(false);
-  const minutes = offset === 'custom' ? custom : offset;
+  const [unit, setUnit] = useState('minutes');
+  const minutes =
+    offset === 'custom'
+      ? custom && String(Number(custom) * (unit === 'hours' ? 60 : 1))
+      : offset;
   const valid =
     kind === 'relative'
       ? !!due?.time &&
@@ -162,7 +167,7 @@ function AddReminder({
           {[0, 10, 60, 1440].map((value) => (
             <Button
               key={value}
-              className="justify-start!"
+              className="justify-start! aria-pressed:bg-accent-surface"
               variant="ghost"
               size="compact"
               ariaPressed={offset === String(value)}
@@ -172,7 +177,7 @@ function AddReminder({
             </Button>
           ))}
           <Button
-            className="justify-start!"
+            className="justify-start! aria-pressed:bg-accent-surface"
             variant="ghost"
             size="compact"
             ariaExpanded={offset === 'custom'}
@@ -181,13 +186,25 @@ function AddReminder({
             Custom
           </Button>
           {offset === 'custom' && (
-            <TextField
-              id={id + '-minutes'}
-              label="Minutes before"
-              inputType="number"
-              value={custom}
-              onChange={setCustom}
-            />
+            <Stack gap={1}>
+              <TextField
+                id={id + '-minutes'}
+                label="Amount before"
+                inputType="number"
+                value={custom}
+                onChange={setCustom}
+              />
+              <SelectField
+                id={id + '-unit'}
+                label="Unit"
+                value={unit}
+                onChange={setUnit}
+                options={[
+                  { value: 'minutes', label: 'Minutes' },
+                  { value: 'hours', label: 'Hours' },
+                ]}
+              />
+            </Stack>
           )}
         </>
       ) : (

@@ -1,3 +1,4 @@
+import { fieldValueClassName } from '@notesapp/ui';
 import { TaskPicker } from './picker.tsx';
 import { useId, useRef, useState } from 'react';
 import {
@@ -10,6 +11,7 @@ import type { TaskRepeat } from '@notesapp/api-client';
 import {
   Button,
   RepeatIcon,
+  CheckIcon,
   Inline,
   SelectField,
   Stack,
@@ -94,7 +96,7 @@ export function RepeatFields({
           key={value}
           variant="ghost"
           size="compact"
-          className="justify-start!"
+          className="justify-start! aria-pressed:bg-accent-surface"
           ariaPressed={!custom && frequency === value}
           onClick={() => {
             setCustom(false);
@@ -105,7 +107,7 @@ export function RepeatFields({
             );
           }}
         >
-          {label}
+          {label} {!custom && frequency === value && <CheckIcon />}
         </Button>
       ))}
       <Button
@@ -283,6 +285,7 @@ export function TaskRepeatChoice({
   return (
     <>
       <Button
+        className={fieldValueClassName}
         ref={anchor}
         label={'Repeat, ' + (repeat ? repeatLabel(repeat) : 'None')}
         ariaControls={id}

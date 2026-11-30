@@ -1,3 +1,4 @@
+import { deadlineLabel } from '../features/tasks/task-facts.tsx';
 import { useTasks } from '../features/tasks/use-tasks.ts';
 import {
   fixedRegionClasses,
@@ -105,6 +106,7 @@ type Row =
       readonly kind: 'task';
       readonly id: string;
       readonly taskId: string;
+      readonly due: string;
       readonly title: string;
     }
   | { readonly kind: 'note'; readonly id: string; readonly match: NoteMatch }
@@ -315,6 +317,19 @@ function PaletteDialog({
       id: `palette-action-${action.id}`,
       action,
     }));
+    const addTask = actions.find((action) => action.id === 'add-task');
+    const title = query.trim();
+    if (
+      title &&
+      addTask &&
+      !actionRows.some((row) => row.id === 'palette-action-add-task')
+    ) {
+      actionRows.push({
+        kind: 'action',
+        id: 'palette-action-add-task',
+        action: addTask,
+      });
+    }
     const needle = query.trim().toLocaleLowerCase();
     const taskRows: Row[] = needle
       ? taskView.tasks
@@ -329,10 +344,21 @@ function PaletteDialog({
             id: 'palette-task-' + task.id,
             taskId: task.id,
             title: task.title,
+            due: task.due
+              ? deadlineLabel(task.due, Date.now(), taskView.zoneOf(task))
+              : '',
           }))
       : [];
     return [...noteRows, ...taskRows, ...actionRows];
-  }, [stepChoices, query, notes, content.hits, actions, taskView.tasks]);
+  }, [
+    stepChoices,
+    query,
+    notes,
+    content.hits,
+    actions,
+    taskView.tasks,
+    taskView.zoneOf,
+  ]);
 
   useEffect(() => {
     setSelected(0);
@@ -380,6 +406,18 @@ function PaletteDialog({
       return;
     }
     const { action } = row;
+    if (action.id === 'add-task' && query.trim()) {
+      closeThen(
+        () =>
+          void navigate(
+            '/w/' +
+              workspaceId +
+              '/tasks/inbox?add=1&title=' +
+              encodeURIComponent(query.trim()),
+          ),
+      );
+      return;
+    }
     if (action.pick !== undefined) {
       // The palette stays open and lists the choices of the action.
       setStepId(action.id);
@@ -579,7 +617,14 @@ function PaletteDialog({
                   )}
                 </span>
                 {row.kind === 'task' ? (
-                  <span className="min-w-0 flex-1 truncate">{row.title}</span>
+                  <>
+                    <span className="min-w-0 flex-1 truncate">{row.title}</span>
+                    {row.due && (
+                      <span className="shrink-0 text-secondary text-muted">
+                        {row.due}
+                      </span>
+                    )}
+                  </>
                 ) : row.kind === 'choice' ? (
                   <>
                     <span className="min-w-0 flex-1 truncate">
@@ -623,7 +668,9 @@ function PaletteDialog({
                 ) : (
                   <>
                     <span className="min-w-0 flex-1 truncate">
-                      {row.action.label}
+                      {row.action.id === 'add-task' && query.trim()
+                        ? 'Add task: ' + query.trim()
+                        : row.action.label}
                     </span>
                     {row.action.keys === undefined ? null : (
                       <span className="shrink-0">

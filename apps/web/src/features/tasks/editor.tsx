@@ -26,6 +26,7 @@ export function TaskEditor({
   members,
   zone,
   initialDate,
+  initialTitle,
   workspaceName,
   created,
   save,
@@ -36,12 +37,13 @@ export function TaskEditor({
   members: readonly TaskMember[];
   zone: string;
   initialDate: string;
+  initialTitle: string;
   workspaceName: string;
   created: () => void;
   save: (body: CreateTaskInput) => Promise<void>;
   close: () => void;
 }) {
-  const [line, setLine] = useState(''),
+  const [line, setLine] = useState(initialTitle),
     [kept, setKept] = useState<InputRange[]>([]),
     [description, setDescription] = useState('');
   const [date, setDate] = useState<string | null>(null),
@@ -175,14 +177,6 @@ export function TaskEditor({
         change={changeLine}
         keep={keep}
       />
-      <textarea
-        rows={1}
-        aria-label="Description"
-        placeholder="Description"
-        value={description}
-        className="w-full resize-none field-sizing-content rounded-sm bg-transparent text-secondary text-strong focus-visible:outline-focus"
-        onChange={(event) => setDescription(event.currentTarget.value)}
-      />
       <div
         id="task-parse-result"
         aria-live="polite"
@@ -213,6 +207,14 @@ export function TaskEditor({
           </Inline>
         </Stack>
       )}
+      <textarea
+        rows={1}
+        aria-label="Description"
+        placeholder="Description"
+        value={description}
+        className="order-first w-full resize-none field-sizing-content rounded-sm bg-transparent text-secondary text-strong focus-visible:outline-focus"
+        onChange={(event) => setDescription(event.currentTarget.value)}
+      />
       {parsed?.issues.map((issue) =>
         issue.reason === 'ambiguous_member' ? (
           <Stack key={issue.start} gap={1}>

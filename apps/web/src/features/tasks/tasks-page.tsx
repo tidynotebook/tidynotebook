@@ -215,6 +215,27 @@ function TaskListPage({
       body: { ...ids(), seenRevision: task.revision, command },
     });
   }
+  function moveRowFocus(
+    button: HTMLElement,
+    direction: number,
+    removing = false,
+  ) {
+    const main = button.closest('main');
+    const buttons = Array.from(
+      main?.querySelectorAll<HTMLButtonElement>('button[data-task-list-row]') ??
+        [],
+    );
+    const current = button
+      .closest('[data-task-row]')
+      ?.querySelector('button[data-task-list-row]');
+    const index = buttons.findIndex((row) => row === current);
+    const next =
+      buttons[index + direction] ??
+      (removing ? buttons[index - direction] : undefined);
+    if (next) next.focus();
+    else if (removing)
+      main?.querySelector<HTMLElement>('[data-add-task]')?.focus();
+  }
   function complete(task: Task, completion?: TaskCompletion) {
     return act(
       task.workspaceId,
@@ -273,6 +294,7 @@ function TaskListPage({
     if (query.has('add')) {
       const next = createSearchParams(query);
       next.delete('add');
+      next.delete('title');
       setQuery(next, { replace: true });
     }
   };
@@ -280,7 +302,8 @@ function TaskListPage({
   const editor =
     adding && view.store ? (
       <TaskEditor
-        key={editorKey}
+        key={editorKey + ':' + (query.get('title') ?? '')}
+        initialTitle={editorKey === 0 ? (query.get('title') ?? '') : ''}
         workspaceName={scope.names.get(workspaceId) ?? 'Workspace'}
         created={() => resetEditor((k) => k + 1)}
         accountId={accountId}
@@ -308,6 +331,41 @@ function TaskListPage({
       workspaceName={scope.names.get(selected.workspaceId) ?? ''}
       accountId={accountId}
       complete={() => complete(selected)}
+      copy={async () => {
+        const occurrenceId = generateUUID(),
+          id = generateUUID();
+        const { writableRepeat } = await import('./input.ts');
+        try {
+          await enqueue(selected.workspaceId, {
+            operation: 'createTask',
+            body: {
+              ...ids(),
+              id,
+              occurrenceId,
+              position: generateUUID(),
+              title: selected.title,
+              description: selected.description,
+              due: selected.due,
+              priority: selected.priority,
+              assigneeId: selected.assigneeId,
+              repeat: selected.repeat ? writableRepeat(selected.repeat) : null,
+              reminders: selected.reminders
+                .filter((r) => r.kind !== 'absolute' || !r.spent)
+                .map((r) =>
+                  r.kind === 'absolute'
+                    ? { ...r, id: generateUUID(), occurrenceId }
+                    : { ...r, id: generateUUID() },
+                ),
+            },
+          });
+          void navigate(
+            '/w/' + selected.workspaceId + '/tasks/' + list.id + '/' + id,
+            { replace: true, state: location.state },
+          );
+        } catch {
+          setFailure('The copy could not be saved on this device.');
+        }
+      }}
       phone={!!side.drawer}
       overlay={side.overlay}
       close={closeDetails}
@@ -334,6 +392,7 @@ function TaskListPage({
     <Button
       className="self-start"
       variant="ghost"
+      data-add-task=""
       onClick={add}
       icon={<PlusIcon />}
     >
@@ -441,6 +500,7 @@ function TaskListPage({
               return (
                 <Inline
                   key={task.workspaceId + (completion?.id ?? task.id)}
+                  data-task-row=""
                   draggable={!!adjacent}
                   onDragStart={(event) => {
                     dragging.current = task;
@@ -490,7 +550,29 @@ function TaskListPage({
                   />
                   <button
                     type="button"
-                    className="min-w-0 flex-1 text-left"
+                    data-task-list-row=""
+                    className="min-w-0 flex-1 rounded-sm text-left focus-visible:outline-focus"
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === 'ArrowDown' ||
+                        event.key === 'ArrowUp'
+                      ) {
+                        event.preventDefault();
+                        moveRowFocus(
+                          event.currentTarget,
+                          event.key === 'ArrowDown' ? 1 : -1,
+                        );
+                      } else if (event.key === ' ' && !event.repeat) {
+                        event.preventDefault();
+                        if (
+                          scope.roles.get(task.workspaceId) !== 'viewer' &&
+                          (!completion || latest.get(task.id) === completion.id)
+                        ) {
+                          moveRowFocus(event.currentTarget, 1, true);
+                          void complete(task, completion);
+                        }
+                      }
+                    }}
                     onClick={(e) => {
                       detailOpener.current = e.currentTarget;
                       if (requestedTask !== task.id)

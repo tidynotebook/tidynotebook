@@ -36,6 +36,7 @@ export function TaskDetails({
   workspaceName,
   accountId,
   complete,
+  copy,
   phone,
   close,
   overlay,
@@ -49,6 +50,7 @@ export function TaskDetails({
   workspaceName: string;
   accountId: string;
   complete: () => Promise<void>;
+  copy: () => Promise<void>;
   phone: boolean;
   close: () => void;
   overlay: boolean;
@@ -97,6 +99,7 @@ export function TaskDetails({
         },
         ...(!readOnly
           ? [
+              { id: 'copy', label: 'Make a copy', onSelect: () => void copy() },
               { id: 'edit', label: 'Edit task', onSelect: startEdit },
               {
                 id: 'trash',
@@ -209,7 +212,7 @@ export function TaskDetails({
           />
         </Stack>
       </fieldset>
-      <TaskFieldRow label="Reminders">
+      <TaskFieldRow label="Reminders" top>
         <TaskReminders
           task={task}
           zone={zone}

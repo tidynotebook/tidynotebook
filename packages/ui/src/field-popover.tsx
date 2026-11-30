@@ -1,6 +1,7 @@
 /** A field popup: over the content on desktop, in the sheet on a phone. */
 import {
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -72,21 +73,78 @@ export function FieldPopover({
       window.removeEventListener('scroll', position, true);
     };
   }, [wide, anchor, align, roomy]);
-  useEffect(() => {
-    if (label !== undefined) surface.current?.focus();
-  }, [label]);
+  const close = useEffectEvent(() => onClose());
+  useLayoutEffect(() => {
+    const panel = surface.current;
+    if (!panel || label === undefined) return;
+    if (!roomy) {
+      panel.focus();
+      return;
+    }
+    const controls = () =>
+      Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]',
+        ),
+      ).filter(
+        (control) => control.tabIndex >= 0 && control.getClientRects().length,
+      );
+    function start() {
+      const all = controls();
+      (
+        all.find(
+          (control) => control.getAttribute('aria-pressed') === 'true',
+        ) ??
+        all[0] ??
+        panel
+      )?.focus();
+    }
+    start();
+    function keys(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        close();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const all = controls(),
+        first = all[0],
+        last = all.at(-1);
+      if (
+        !panel?.contains(document.activeElement) ||
+        !first ||
+        (event.shiftKey
+          ? document.activeElement === first
+          : document.activeElement === last)
+      ) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }
+    }
+    const frame = requestAnimationFrame(() => {
+      if (!panel.contains(document.activeElement)) start();
+    });
+    window.addEventListener('keydown', keys, true);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('keydown', keys, true);
+    };
+  }, [label, roomy]);
   useEffect(() => {
     const outside = (event: PointerEvent): void => {
       if (
         event.target instanceof Node &&
         !surface.current?.contains(event.target) &&
         !anchor.current?.contains(event.target)
-      )
-        onClose();
+      ) {
+        if (roomy) event.preventDefault();
+        close();
+      }
     };
     document.addEventListener('pointerdown', outside, true);
     return () => document.removeEventListener('pointerdown', outside, true);
-  }, [anchor, onClose]);
+  }, [anchor, roomy]);
   const panel = (
     <div
       id={id}

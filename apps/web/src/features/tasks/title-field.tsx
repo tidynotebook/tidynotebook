@@ -1,5 +1,5 @@
 import { Fragment, useLayoutEffect, useRef } from 'react';
-import { Stack } from '@notesapp/ui';
+import { Inset, Stack } from '@notesapp/ui';
 import type { TaskPart } from '@notesapp/core';
 
 export function TaskTitleField({
@@ -21,11 +21,15 @@ export function TaskTitleField({
   }
   useLayoutEffect(scroll, [line, parts]);
   return (
-    <Stack gap={1}>
+    <Stack gap={1} className="order-first">
       <label htmlFor="task-title" className="sr-only">
         Task name
       </label>
-      <div className="relative">
+      <Inset
+        className="relative rounded-sm focus-within:outline-2 focus-within:outline-focus"
+        padX={1}
+        padY={0.5}
+      >
         <input
           ref={field}
           id="task-title"
@@ -35,7 +39,7 @@ export function TaskTitleField({
           aria-describedby="task-parse-result"
           placeholder="Task name, deadline, or repeat"
           value={line}
-          className="w-full bg-transparent text-body text-strong rounded-sm focus-visible:outline-focus"
+          className="w-full bg-transparent text-body text-strong outline-none"
           onChange={(e) => change(e.currentTarget.value)}
           onScroll={scroll}
           onClick={(event) => {
@@ -63,7 +67,9 @@ export function TaskTitleField({
             }
           }}
         />
-        <div
+        <Inset
+          padX={1}
+          padY={0.5}
           ref={highlights}
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 flex items-center overflow-hidden text-body text-transparent"
@@ -79,8 +85,8 @@ export function TaskTitleField({
             ))}
             {line.slice(parts.at(-1)?.end ?? 0)}
           </span>
-        </div>
-      </div>
+        </Inset>
+      </Inset>
     </Stack>
   );
 }

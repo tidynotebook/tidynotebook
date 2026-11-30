@@ -105,6 +105,7 @@ export function Dialog({
   onClose,
   title,
   titleId,
+  panelId,
   hideTitle = false,
   width = 'medium',
   align = 'center',
@@ -129,6 +130,7 @@ export function Dialog({
   readonly onClose: () => void;
   readonly title: string;
   readonly titleId: string;
+  readonly panelId?: string;
   /** Keeps the title for assistive technology only. */
   readonly hideTitle?: boolean | undefined;
   readonly width?: DialogWidth | undefined;
@@ -339,7 +341,7 @@ export function Dialog({
       ) : null}
       <div
         ref={panelRef}
-        id={`${titleId}-panel`}
+        id={panelId ?? `${titleId}-panel`}
         className={`${panel} ${transitionRaise}`}
         data-scroll-frame=""
         data-dialog-inset={ownsInset ? '' : undefined}
@@ -361,6 +363,7 @@ export function Dialog({
         {phone && !hideTitle && !screen ? (
           <PhoneSheetHeader
             compactLeading={narrowSheet}
+            bodyInset={narrowSheet}
             title={title}
             titleId={titleId}
             onClose={onClose}

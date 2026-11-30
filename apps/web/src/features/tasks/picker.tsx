@@ -1,4 +1,11 @@
-import { useEffect, useState, type ReactNode, type RefObject } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { Dialog, DialogBody, FieldPopover } from '@notesapp/ui';
 
 export function TaskPicker({
@@ -21,6 +28,16 @@ export function TaskPicker({
     media.addEventListener('change', changed);
     return () => media.removeEventListener('change', changed);
   }, [media]);
+  const contents = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (wide || !contents.current) return;
+    const root = contents.current;
+    const selected = root.querySelector<HTMLElement>('[aria-pressed="true"]');
+    (
+      selected ??
+      root.querySelector<HTMLElement>('input, button:not(:disabled), select')
+    )?.focus();
+  }, [wide]);
   return wide ? (
     <FieldPopover roomy id={id} label={label} anchor={anchor} onClose={onClose}>
       {children}
@@ -30,11 +47,14 @@ export function TaskPicker({
       open
       narrowSheet
       title={label}
-      titleId={id}
+      titleId={id + '-heading'}
+      panelId={id}
       onClose={onClose}
       returnFocus={() => anchor.current?.focus()}
     >
-      <DialogBody>{children}</DialogBody>
+      <DialogBody>
+        <div ref={contents}>{children}</div>
+      </DialogBody>
     </Dialog>
   );
 }
