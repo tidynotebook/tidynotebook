@@ -6,7 +6,12 @@ import {
   LinkIcon,
   RepeatIcon,
 } from '@notesapp/ui';
-import { floatingTimeAt, taskDueState, type Task } from '@notesapp/core';
+import {
+  floatingTimeAt,
+  taskDueState,
+  type RepeatRule,
+  type Task,
+} from '@notesapp/core';
 
 const colours = [
   '',
@@ -61,6 +66,49 @@ const fullDay = new Intl.DateTimeFormat(undefined, {
 export function dayLabel(date: string, full = false) {
   return (full ? fullDay : shortDay).format(new Date(date + 'T12:00:00Z'));
 }
+const weekdayNames = [
+  '',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
+export function repeatLabel(rule: RepeatRule) {
+  const { pattern, interval } = rule;
+  const period = interval === 1 ? '' : ' every ' + interval + ' ';
+  switch (pattern.frequency) {
+    case 'daily':
+      return interval === 1 ? 'Daily' : 'Every ' + interval + ' days';
+    case 'weekdays':
+      return interval === 1 ? 'Weekdays' : 'Weekdays' + period + 'weeks';
+    case 'weekly':
+      return (
+        pattern.weekdays.map((d) => weekdayNames[d]).join(', ') +
+        (interval === 1 ? '' : period + 'weeks')
+      );
+    case 'monthly': {
+      const on = pattern.on;
+      const day =
+        'day' in on
+          ? on.day === 'last'
+            ? 'Last day'
+            : 'Day ' + on.day
+          : (on.ordinal === 'last'
+              ? 'Last'
+              : ['', 'First', 'Second', 'Third', 'Fourth'][on.ordinal]) +
+            ' ' +
+            weekdayNames[on.weekday];
+      return day + (interval === 1 ? ' of each month' : period + 'months');
+    }
+    case 'yearly':
+      return interval === 1 ? 'Yearly' : 'Every ' + interval + ' years';
+  }
+}
+
 export function TaskFacts({
   task,
   now,
@@ -74,7 +122,6 @@ export function TaskFacts({
 }) {
   const due = task.due;
   const state = taskDueState(task, now, zone);
-  const frequency = task.repeat?.pattern.frequency;
   const source = task.source?.url && URL.parse(task.source.url);
   return (
     <Inline gap={2} wrap className="text-secondary text-muted">
@@ -107,18 +154,10 @@ export function TaskFacts({
           {task.reminders.length}
         </Inline>
       )}
-      {frequency && (
+      {task.repeat && (
         <Inline as="span" gap={1}>
           <RepeatIcon />
-          {
-            {
-              daily: 'Daily',
-              weekdays: 'Weekdays',
-              weekly: 'Weekly',
-              monthly: 'Monthly',
-              yearly: 'Yearly',
-            }[frequency]
-          }
+          {repeatLabel(task.repeat)}
         </Inline>
       )}
       {source && (

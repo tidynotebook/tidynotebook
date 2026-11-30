@@ -36,7 +36,7 @@ import { TaskCheck, TaskFacts, dayLabel } from './task-facts.tsx';
 import { useTaskScope } from './scope.ts';
 import { useTasks } from './use-tasks.ts';
 import { rowsForList, taskLists, type TaskRow } from './lists.ts';
-import { reorderTasks, sameOrderGroup } from './order.ts';
+import { orderNeighbours, reorderTasks, sameOrderGroup } from './order.ts';
 import { useOlderCompletions } from './completed.ts';
 const TaskEditor = lazy(async () => ({
   default: (await import('./editor.tsx')).TaskEditor,
@@ -83,6 +83,7 @@ function TaskListPage({
       : []);
   const requestedTask = query.get('task'),
     requestedAdd = query.has('add');
+  const detailOpener = useRef<HTMLElement | null>(null);
   const opened = useRef<string | null>(null);
   useEffect(() => {
     if (requestedAdd) setAdding(true);
@@ -111,17 +112,22 @@ function TaskListPage({
     for (const { task, completion } of history.items) {
       if (!knownTasks.has(task.workspaceId + task.id))
         knownTasks.set(task.workspaceId + task.id, task);
-      if (!knownCompletions.has(completion.id))
+      const current = knownTasks.get(task.workspaceId + task.id);
+      if (
+        !knownCompletions.has(completion.id) &&
+        !(
+          current?.state === 'open' &&
+          current.occurrenceId === completion.occurrenceId
+        )
+      )
         knownCompletions.set(completion.id, completion);
     }
   }
   const readOnly = !view.role || view.role === 'viewer',
-    selected = Array.from(knownTasks.values()).find(
-      (task) =>
-        task.id === chosen?.id &&
-        task.workspaceId === chosen.workspaceId &&
-        !task.trashedAt,
-    );
+    chosenTask = chosen
+      ? knownTasks.get(chosen.workspaceId + chosen.id)
+      : undefined,
+    selected = chosenTask?.trashedAt ? undefined : chosenTask;
   const detailMembers =
     directory.get(selected?.workspaceId ?? workspaceId) ?? [];
   const rows = rowsForList(
@@ -148,6 +154,11 @@ function TaskListPage({
     const groupRows = groups.get(group) ?? [];
     groupRows.push(row);
     groups.set(group, groupRows);
+  }
+  const neighbours = orderNeighbours(rows.map(({ task }) => task));
+  const latest = new Map<string, string>();
+  for (const { task, completion } of rows) {
+    if (completion && !latest.has(task.id)) latest.set(task.id, completion.id);
   }
   const ids = () => ({
     mutationId: generateUUID(),
@@ -245,6 +256,15 @@ function TaskListPage({
         save={(body) => enqueue(workspaceId, { operation: 'createTask', body })}
       />
     ) : null;
+  const closeDetails = () => {
+    setChosen(null);
+    if (requestedTask) {
+      const next = new URLSearchParams(query);
+      next.delete('task');
+      setQuery(next, { replace: true });
+    }
+    detailOpener.current?.focus();
+  };
   const details = selected ? (
     <TaskDetails
       key={selected.workspaceId + selected.id}
@@ -254,6 +274,8 @@ function TaskListPage({
       accountId={accountId}
       complete={() => complete(selected)}
       phone={!!side.drawer}
+      overlay={side.overlay}
+      close={closeDetails}
       members={detailMembers}
       readOnly={scope.roles.get(selected.workspaceId) === 'viewer'}
       write={(c) => update(selected, c)}
@@ -360,16 +382,15 @@ function TaskListPage({
               />
             )}
             {items.map(({ task, completion }) => {
-              const peers = canMove(task)
-                ? items.filter((r) => sameOrderGroup(task, r.task))
-                : [];
-              const index = peers.findIndex((r) => r.task.id === task.id);
-              const before = peers[index - 1]?.task,
-                after = peers[index + 1]?.task;
+              const adjacent = canMove(task) ? neighbours.get(task) : undefined;
+              const { before, after } = adjacent ?? {};
+              const assignee = directory
+                .get(task.workspaceId)
+                ?.find((member) => member.accountId === task.assigneeId);
               return (
                 <Inline
                   key={task.workspaceId + (completion?.id ?? task.id)}
-                  draggable={peers.length > 1}
+                  draggable={!!adjacent}
                   onDragStart={(event) => {
                     dragging.current = task;
                     event.dataTransfer.effectAllowed = 'move';
@@ -407,13 +428,17 @@ function TaskListPage({
                   <TaskCheck
                     task={task}
                     completed={!!completion}
-                    disabled={scope.roles.get(task.workspaceId) === 'viewer'}
+                    disabled={
+                      scope.roles.get(task.workspaceId) === 'viewer' ||
+                      (!!completion && latest.get(task.id) !== completion.id)
+                    }
                     change={() => void complete(task, completion)}
                   />
                   <button
                     type="button"
                     className="min-w-0 flex-1 text-left"
                     onClick={(e) => {
+                      detailOpener.current = e.currentTarget;
                       setChosen({ workspaceId: task.workspaceId, id: task.id });
                       side.open?.(e.currentTarget);
                     }}
@@ -440,23 +465,11 @@ function TaskListPage({
                     </Stack>
                   </button>
                   {task.assigneeId && task.assigneeId !== accountId && (
-                    <span
-                      aria-label={
-                        directory
-                          .get(task.workspaceId)
-                          ?.find((p) => p.accountId === task.assigneeId)
-                          ?.name ?? 'Assigned member'
-                      }
-                    >
-                      {initialOf(
-                        directory
-                          .get(task.workspaceId)
-                          ?.find((p) => p.accountId === task.assigneeId)
-                          ?.name ?? 'Member',
-                      )}
+                    <span aria-label={assignee?.name ?? 'Assigned member'}>
+                      {initialOf(assignee?.name ?? 'Member')}
                     </span>
                   )}
-                  {peers.length > 1 && (
+                  {!!adjacent && (
                     <Menu
                       trigger="row-action"
                       label={'Change order of ' + task.title}
@@ -528,14 +541,7 @@ function TaskListPage({
           <Dialog
             open={!!selected}
             fillSheet
-            onClose={() => {
-              setChosen(null);
-              if (requestedTask) {
-                const next = new URLSearchParams(query);
-                next.delete('task');
-                setQuery(next, { replace: true });
-              }
-            }}
+            onClose={closeDetails}
             title={
               selected
                 ? (scope.names.get(selected.workspaceId) ?? 'Task details')

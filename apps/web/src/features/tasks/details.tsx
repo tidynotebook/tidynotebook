@@ -1,10 +1,5 @@
 import { useState } from 'react';
-import {
-  generateUUID,
-  type Task,
-  type TaskMember,
-  type Priority,
-} from '@notesapp/core';
+import { generateUUID, type Task, type TaskMember } from '@notesapp/core';
 import type { UpdateTaskInput } from '@notesapp/api-client';
 import {
   Button,
@@ -14,9 +9,15 @@ import {
   TextAreaField,
   SelectField,
   SectionHeading,
+  WorkspaceIcon,
+  MoreIcon,
+  CloseIcon,
+  IconButton,
+  Menu,
   fieldClassName,
 } from '@notesapp/ui';
-import { TaskCheck } from './task-facts.tsx';
+import { TaskChoices, TaskFieldRow } from './task-choices.tsx';
+import { TaskCheck, repeatLabel } from './task-facts.tsx';
 import { TaskDescription } from './description.tsx';
 import { TaskDeadline } from './deadline.tsx';
 import { writableRepeat } from './input.ts';
@@ -33,6 +34,8 @@ export function TaskDetails({
   accountId,
   complete,
   phone,
+  close,
+  overlay,
 }: {
   task: Task;
   members: readonly TaskMember[];
@@ -44,6 +47,8 @@ export function TaskDetails({
   accountId: string;
   complete: () => Promise<void>;
   phone: boolean;
+  close: () => void;
+  overlay: boolean;
 }) {
   const [editing, setEditing] = useState(false),
     [title, setTitle] = useState(task.title),
@@ -61,10 +66,45 @@ export function TaskDetails({
         ? { nextOccurrenceId: generateUUID() }
         : {}),
     });
+  const startEdit = () => {
+    setTitle(task.title);
+    setDescription(task.description);
+    setEditing(true);
+  };
   return (
-    <Stack gap={4} pad={4}>
+    <Stack gap={3} padX={phone ? 0 : 6} padY={phone ? 0 : 3}>
       {!phone && (
-        <span className="text-secondary text-muted">{workspaceName}</span>
+        <Inline gap={2} justify="between">
+          <Inline gap={1} className="min-w-0 text-secondary text-muted">
+            <WorkspaceIcon />
+            <span className="truncate">{workspaceName}</span>
+          </Inline>
+          <Inline gap={0}>
+            {!readOnly && (
+              <Menu
+                trigger="toolbar"
+                label="Task actions"
+                icon={<MoreIcon />}
+                items={[
+                  { id: 'edit', label: 'Edit task', onSelect: startEdit },
+                  {
+                    id: 'trash',
+                    label: 'Move to Trash',
+                    danger: true,
+                    onSelect: () => void trash(),
+                  },
+                ]}
+              />
+            )}
+            {!overlay && (
+              <IconButton
+                glyph={<CloseIcon />}
+                label="Close task details"
+                onClick={close}
+              />
+            )}
+          </Inline>
+        </Inline>
       )}
       {editing ? (
         <Stack gap={2}>
@@ -108,54 +148,38 @@ export function TaskDetails({
             <h2 className="text-title-header text-strong">{task.title}</h2>
           </Inline>
           {task.description && <TaskDescription text={task.description} />}
-          {!readOnly && (
-            <Button
-              variant="ghost"
-              size="compact"
-              onClick={() => {
-                setTitle(task.title);
-                setDescription(task.description);
-                setEditing(true);
-              }}
-            >
+          {!readOnly && phone && (
+            <Button variant="ghost" size="compact" onClick={startEdit}>
               Edit
             </Button>
           )}
         </Stack>
       )}
       <fieldset disabled={readOnly}>
-        <Stack gap={2}>
-          <TaskDeadline
-            due={task.due}
-            repeat={task.repeat ? writableRepeat(task.repeat) : null}
-            disabled={readOnly}
-            zone={zone}
-            needsTime={task.reminders.some((r) => r.kind !== 'absolute')}
-            change={({ due, repeat }) => void edit({ due, repeat })}
-          />
-          <SelectField
-            id="details-priority"
-            label="Priority"
-            value={String(task.priority)}
-            options={[1, 2, 3, 4].map((p) => ({
-              value: String(p),
-              label: 'P' + p,
-            }))}
-            onChange={(v) => {
-              const priority: Priority =
-                v === '1' ? 1 : v === '2' ? 2 : v === '3' ? 3 : 4;
-              void edit({ priority });
-            }}
-          />
-          <SelectField
-            id="details-assignee"
-            label="Assignee"
-            value={task.assigneeId ?? ''}
-            options={[
-              { value: '', label: 'Unassigned' },
-              ...members.map((m) => ({ value: m.accountId, label: m.name })),
-            ]}
-            onChange={(v) => void edit({ assigneeId: v || null })}
+        <Stack gap={0}>
+          <TaskFieldRow label="Deadline">
+            <TaskDeadline
+              due={task.due}
+              repeat={task.repeat ? writableRepeat(task.repeat) : null}
+              disabled={readOnly}
+              zone={zone}
+              needsTime={task.reminders.some((r) => r.kind !== 'absolute')}
+              change={({ due, repeat }) => void edit({ due, repeat })}
+            />
+          </TaskFieldRow>
+          <TaskFieldRow label="Repeat">
+            <span className="text-body text-strong">
+              {task.repeat ? repeatLabel(task.repeat) : 'None'}
+            </span>
+          </TaskFieldRow>
+          <TaskChoices
+            priority={task.priority}
+            assignee={task.assigneeId}
+            members={members}
+            accountId={accountId}
+            row
+            setPriority={(priority) => void edit({ priority })}
+            setAssignee={(value) => void edit({ assigneeId: value || null })}
           />
         </Stack>
       </fieldset>
@@ -296,7 +320,7 @@ export function TaskDetails({
           Open source
         </a>
       )}
-      {!readOnly && (
+      {phone && !readOnly && (
         <Button variant="ghost" tone="danger" onClick={() => void trash()}>
           Move to Trash
         </Button>

@@ -14,6 +14,26 @@ export function sameOrderGroup(a: OrderedTask, b: OrderedTask) {
   );
 }
 
+export function orderNeighbours<T extends OrderedTask>(tasks: readonly T[]) {
+  const latest = new Map<string, T>();
+  const neighbours = new Map<T, { before?: T; after?: T }>();
+  for (const task of tasks) {
+    const group = JSON.stringify([
+      task.workspaceId,
+      task.due?.date,
+      task.due?.time,
+      task.priority,
+    ]);
+    const before = latest.get(group);
+    if (before) {
+      neighbours.set(before, { ...neighbours.get(before), after: task });
+      neighbours.set(task, { before });
+    }
+    latest.set(group, task);
+  }
+  return neighbours;
+}
+
 function positionBetween(left: string, right: string | undefined) {
   if (right === undefined) return left + 'M';
   if (left >= right) return null;

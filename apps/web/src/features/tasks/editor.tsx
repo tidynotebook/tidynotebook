@@ -8,14 +8,8 @@ import {
   type Priority,
 } from '@notesapp/core';
 import type { CreateTaskInput, TaskRepeat } from '@notesapp/api-client';
-import {
-  Button,
-  Inline,
-  Stack,
-  TextAreaField,
-  SelectField,
-  Notice,
-} from '@notesapp/ui';
+import { Button, Inline, Stack, TextAreaField, Notice } from '@notesapp/ui';
+import { TaskChoices } from './task-choices.tsx';
 import { TaskDeadline } from './deadline.tsx';
 import { useTaskParser, localDateOrder } from './parser.ts';
 import { TaskTitleField } from './title-field.tsx';
@@ -220,27 +214,13 @@ export function TaskEditor({
             setRepeat(repeat);
           }}
         />
-        <SelectField
-          id="task-priority"
-          label="Priority"
-          value={String(level)}
-          options={[1, 2, 3, 4].map((p) => ({
-            value: String(p),
-            label: 'P' + p,
-          }))}
-          onChange={(v) =>
-            setPriority(v === '1' ? 1 : v === '2' ? 2 : v === '3' ? 3 : 4)
-          }
-        />
-        <SelectField
-          id="task-assignee"
-          label="Assignee"
-          value={person}
-          options={[
-            { value: '', label: 'Unassigned' },
-            ...members.map((m) => ({ value: m.accountId, label: m.name })),
-          ]}
-          onChange={setAssignee}
+        <TaskChoices
+          priority={level}
+          assignee={person}
+          members={members}
+          accountId={accountId}
+          setPriority={setPriority}
+          setAssignee={setAssignee}
         />
       </Inline>
       {parserFailed && (

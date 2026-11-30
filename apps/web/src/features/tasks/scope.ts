@@ -73,7 +73,12 @@ export function useTaskScope(
       if (!controller.signal.aborted && pass === generation)
         setPage({ key, tasks: pages.flat() });
     }
+    let refreshing = false;
+    let refreshAgain = false;
     async function refresh() {
+      const cursors = await Promise.all(
+        spaces.map((space) => cache.readCursor(account, space.workspaceId, 2)),
+      );
       const tasks: Task[] = [];
       let cursor: string | null = null;
       do {
@@ -91,28 +96,41 @@ export function useTaskScope(
         tasks.push(...result.data.tasks);
         cursor = result.data.nextCursor;
       } while (cursor);
-      for (const space of spaces) {
+      for (const [index, space] of spaces.entries()) {
         if (controller.signal.aborted) return;
         await cache.tasks.cacheList(
           account,
           space.workspaceId,
           remoteList,
           tasks.filter((t) => t.workspaceId === space.workspaceId),
+          cursors[index] ?? null,
         );
       }
       await read();
     }
     void read().catch(() => {});
     const reload = () => {
-      void refresh().catch(() => {});
+      if (refreshing) {
+        refreshAgain = true;
+        return;
+      }
+      refreshing = true;
+      void refresh()
+        .catch(() => {})
+        .finally(() => {
+          refreshing = false;
+          if (refreshAgain && !controller.signal.aborted) {
+            refreshAgain = false;
+            reload();
+          }
+        });
     };
     reload();
     const unsubscribe = cache.subscribe((change) => {
-      if (
-        change.accountId === account &&
-        ['task', 'queue', 'reset'].includes(change.kind)
-      )
+      if (change.accountId !== account) return;
+      if (['task', 'queue', 'reset'].includes(change.kind))
         void read().catch(() => {});
+      if (change.kind === 'task' || change.kind === 'reset') reload();
     });
     window.addEventListener('online', reload);
     window.addEventListener('focus', reload);
