@@ -689,3 +689,54 @@ export {
   type WorkspaceInviteOutcome,
   type WorkspaceMember,
 } from './workspaces/collaboration.ts';
+export { createTask, type CreateTask } from './tasks/create.ts';
+export {
+  applyTaskCommand,
+  type TaskCommand,
+  type TaskCommandContext,
+  type TaskOutcome,
+} from './tasks/commands.ts';
+export {
+  completeTask,
+  emptyTaskTrash,
+  type ObservedTaskTrash,
+  reopenTask,
+  type CompletionChange,
+} from './tasks/lifecycle.ts';
+export {
+  validTask,
+  taskDueState,
+  type Priority,
+  type Task,
+  type TaskCompletion,
+  type TaskFields,
+  type TaskReminder,
+} from './tasks/model.ts';
+export {
+  isRepeatRule,
+  nextOccurrence,
+  occurrenceOnOrAfter,
+  type MonthlyDay,
+  type RepeatPattern,
+  type RepeatRule,
+} from './tasks/repeat.ts';
+export {
+  floatingTimeAt,
+  isTaskDue,
+  resolveTaskTime,
+  type TaskDue,
+} from './tasks/time.ts';
+export type {
+  TaskParseContext,
+  InputRange,
+  ParseIssue,
+  TaskMember,
+  TaskPart,
+} from './tasks/parse/parse.ts';
+export function loadTaskParser() {
+  return import('./tasks/parse/parse.ts');
+}
+export {
+  reminderInstant,
+  type AutomaticReminderMinutes,
+} from './tasks/reminder.ts';

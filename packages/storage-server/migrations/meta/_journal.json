@@ -337,6 +337,13 @@
       "when": 1795747648109,
       "tag": "0047_owner_seats",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796060553005,
+      "tag": "0048_workspace_tasks",
+      "breakpoints": true
     }
   ]
 }

@@ -158,3 +158,7 @@ export function addMonths(date: CalendarDate, months: number): CalendarDate {
   const month = index - year * 12 + 1;
   return { year, month, day: Math.min(date.day, daysInMonth(year, month)) };
 }
+
+export function daysBetween(start: CalendarDate, end: CalendarDate): number {
+  return dayNumber(end) - dayNumber(start);
+}
