@@ -28,11 +28,16 @@ RUN python3 -m venv /opt/native-tools && \
     pip install --no-cache-dir --timeout 30 meson==1.12.1 ninja==1.13.0 && \
     cargo install cargo-c --version 0.10.26 --locked
 
+FROM base AS native-source-cache
+WORKDIR /native
+# The manifest supplies the required input when the optional cache is absent.
+COPY tools/native-sources.json tools/native-source-cach[e]/native/ ./
+
 FROM native-toolchain AS native-libraries
 WORKDIR /app
 COPY tools/native-sources.json tools/distribution-target.mjs tools/native-sources.mjs tools/workspace.mjs ./tools/
-RUN --mount=type=bind,source=tools,target=/source-inputs,readonly \
-    NATIVE_SOURCE_PROGRESS=true node tools/native-sources.mjs /sources /source-inputs/native-source-cache/native
+RUN --mount=type=bind,from=native-source-cache,source=/native,target=/source-inputs,readonly \
+    NATIVE_SOURCE_PROGRESS=true node tools/native-sources.mjs /sources /source-inputs
 COPY docker/native-inputs.mjs docker/native-source.mjs docker/prepare-native.mjs ./docker/
 RUN node docker/prepare-native.mjs && \
     cp /upstream/platforms/linux-x64/Toolchain.cmake /root/Toolchain.cmake && \
@@ -52,8 +57,6 @@ WORKDIR /app
 # Copy every workspace manifest that the context keeps, so the frozen install
 # compares each one with the lockfile. tools/check-versions.mjs holds the list.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .node-version .npmrc .pnpmfile.cjs ./
-COPY LICENSE README.md Dockerfile ./
-COPY docker ./docker
 COPY packages/api-client/package.json ./packages/api-client/
 COPY packages/api-contract/package.json ./packages/api-contract/
 COPY packages/core/package.json ./packages/core/
@@ -74,7 +77,24 @@ COPY patches ./patches
 # Install all dependencies including build tooling
 RUN pnpm install --frozen-lockfile
 
+COPY docker/build-sharp.mjs ./docker/
+RUN node docker/build-sharp.mjs
+
+# Fetch the reviewed archives once per manifest or optional archive change.
+COPY tools/distribution-target.mjs tools/native-sources.mjs tools/workspace.mjs ./tools/
+COPY tools/native-sources.json ./tools/
+# Bundle the same verified archives that built the native libraries.
+RUN --mount=type=bind,from=native-libraries,source=/sources,target=/native-source-inputs,readonly \
+    node tools/native-sources.mjs /prod/licenses/native-source /native-source-inputs
+COPY tools/base-sources.json tools/runner-sources.json ./tools/
+COPY tools/base-sources.json tools/native-source-cach[e]/base/ /source-inputs/base/
+COPY tools/runner-sources.json tools/native-source-cach[e]/runner/ /source-inputs/runner/
+RUN node tools/native-sources.mjs /prod/licenses/base-source /source-inputs/base tools/base-sources.json
+RUN node tools/native-sources.mjs /prod/licenses/runner-source /source-inputs/runner tools/runner-sources.json
+
 # Copy full application source
+COPY LICENSE README.md Dockerfile ./
+COPY docker ./docker
 COPY tsconfig.base.json tsconfig.json ./
 COPY packages ./packages
 COPY tools ./tools
@@ -82,18 +102,13 @@ COPY apps ./apps
 
 # Build contracts, libraries, web client, and server
 RUN pnpm build
-RUN pnpm --filter @notesapp/server deploy --prod /prod/server
-RUN node docker/build-sharp.mjs
+RUN --mount=type=cache,target=/root/.cache/pnpm,sharing=locked pnpm --filter @notesapp/server deploy --prod /prod/server
+RUN node docker/install-sharp.mjs
 RUN node tools/runtime-dependencies.mjs /prod/server
 RUN node tools/distribution-notices.mjs /prod/server /prod/licenses
 RUN node tools/distribution-notices.mjs /usr/local/lib/node_modules/npm /prod/licenses/base-npm
 RUN node tools/distribution-target.mjs tools/base-packages.json /prod/licenses/base-source-inventory.json /prod/server
-# Bundle the same verified archives that built the native libraries.
-RUN --mount=type=bind,from=native-libraries,source=/sources,target=/native-source-inputs,readonly \
-    node tools/native-sources.mjs /prod/licenses/native-source /native-source-inputs
-RUN node tools/native-sources.mjs /prod/licenses/base-source tools/native-source-cache/base tools/base-sources.json
 RUN mv /prod/licenses/base-source-inventory.json /prod/licenses/base-source/original-binaries.json
-RUN node tools/native-sources.mjs /prod/licenses/runner-source tools/native-source-cache/runner tools/runner-sources.json
 # The archive holds the preferred first-party source and the exact build inputs.
 RUN tar --exclude='node_modules' --exclude='dist' --exclude='*.tsbuildinfo' \
     --exclude='tools/native-source-cache' \
