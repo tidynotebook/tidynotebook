@@ -4255,6 +4255,10 @@ export type WorkspaceMember = {
      * The member's stable color slot in this workspace.
      */
     colorSlot?: number;
+    /**
+     * The time zone that resolves this member's task deadlines. UTC applies until the member sets a zone.
+     */
+    taskTimeZone?: string;
 };
 
 /**

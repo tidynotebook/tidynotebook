@@ -20658,6 +20658,10 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 2147483647
+          },
+          "taskTimeZone": {
+            "type": "string",
+            "description": "The time zone that resolves this member's task deadlines. UTC applies until the member sets a zone."
           }
         }
       },
