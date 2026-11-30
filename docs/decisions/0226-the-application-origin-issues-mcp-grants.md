@@ -1,6 +1,6 @@
 # 0226. The application origin issues MCP grants
 
-- Status: Accepted
+- Status: Accepted. Consent scope selection superseded by [0251](0251-consent-grants-access-to-each-area.md)
 - Date: 2026-10-14
 
 ## Context

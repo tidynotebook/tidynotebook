@@ -272,6 +272,16 @@ the development process. Old process records remain as history.
 | [0244](0244-live-note-rooms-share-the-sync-websocket.md)                              | Live note rooms share the sync WebSocket                                        |
 | [0245](0245-revision-contributors-come-from-client-id-bindings.md)                    | Revision contributors come from client ID bindings                              |
 | [0246](0246-the-owner-controls-workspace-invitations.md)                              | The owner controls workspace invitations                                        |
+| [0247](0247-tasks-belong-to-a-workspace.md)                                           | Tasks belong to a workspace                                                     |
+| [0248](0248-tasks-opens-on-today.md)                                                  | Tasks opens on Today                                                            |
+| [0249](0249-task-times-follow-the-assignee.md)                                        | Task times follow the assignee                                                  |
+| [0250](0250-reminder-delivery-uses-account-channels.md)                               | Reminder delivery uses account channels                                         |
+| [0251](0251-consent-grants-access-to-each-area.md)                                    | Consent grants access to each area                                              |
+| [0252](0252-task-sync-uses-protocol-version-2.md)                                     | Task sync uses protocol version 2                                               |
+| [0253](0253-workspace-trash-holds-tasks.md)                                           | Workspace Trash holds tasks                                                     |
+| [0254](0254-both-sidebars-follow-the-pointer.md)                                      | Both sidebars follow the pointer                                                |
+| [0255](0255-the-workspace-archive-includes-tasks.md)                                  | The workspace archive includes tasks                                            |
+| [0256](0256-task-input-uses-an-offline-parser.md)                                     | Task input uses an offline parser                                               |
 
 Records 0001 to 0015 record the decisions D1 to D15 of
 [the v0.1 revamp plan](../plans/003-v0.1-revamp.md). Record 0016 records the
