@@ -177,7 +177,6 @@ import {
 import { FrameSeparator } from './frame-separator.tsx';
 import { useFrameSize } from './use-frame-size.ts';
 import { useTreeDrag } from './tree-drag.ts';
-import { NoteTree } from './tree.tsx';
 import type {
   CreatedFolderReveal,
   CreatedFolderRevealOwner,
@@ -247,7 +246,6 @@ import {
 } from '../features/trash/trash.tsx';
 import { useViewportFit } from './viewport-fit.ts';
 import { TaskMembersProvider } from '../features/tasks/members.tsx';
-import { TaskNavigation } from '../features/tasks/navigation.tsx';
 import { SidebarViewBar, useSidebarView } from './sidebar-view-bar.tsx';
 import { sidebarViewLabels, type SidebarView } from '../lib/sidebar-view.ts';
 
@@ -273,6 +271,12 @@ const shortcutsLoadFailure =
 const allNotesTitle = 'All notes';
 
 /** The name of the screen that holds the notes a person deleted. */
+const TaskNavigation = lazy(async () => ({
+  default: (await import('../features/tasks/navigation.tsx')).TaskNavigation,
+}));
+const NoteTree = lazy(async () => ({
+  default: (await import('./tree.tsx')).NoteTree,
+}));
 const SidebarStatus = lazy(async () => ({
   default: (await import('./sidebar-status.tsx')).SidebarStatus,
 }));
@@ -866,22 +870,32 @@ function Sidebar({
                 </p>
               ) : (
                 <Stack gap={0.5} pad={0} className={treeListClassName}>
-                  <NoteTree
-                    workspaceId={workspaceId}
-                    nodes={tree}
-                    knownFolders={knownFolders}
-                    activeFileId={fileId}
-                    selectedFolder={selectedFolder}
-                    folderReveal={folderCreation}
-                    folders={folders}
-                    drag={drag}
-                    onSelectFolder={onSelectFolder}
-                    onNavigate={onNavigate}
-                    onNewNoteIn={onNewNoteIn}
-                    onNewFolderIn={onNewFolderIn}
-                    onPublish={onPublish}
-                    onMove={onMove}
-                  />
+                  <Suspense
+                    fallback={
+                      <LoadingState
+                        shape="list"
+                        rows={4}
+                        label="Loading notes"
+                      />
+                    }
+                  >
+                    <NoteTree
+                      workspaceId={workspaceId}
+                      nodes={tree}
+                      knownFolders={knownFolders}
+                      activeFileId={fileId}
+                      selectedFolder={selectedFolder}
+                      folderReveal={folderCreation}
+                      folders={folders}
+                      drag={drag}
+                      onSelectFolder={onSelectFolder}
+                      onNavigate={onNavigate}
+                      onNewNoteIn={onNewNoteIn}
+                      onNewFolderIn={onNewFolderIn}
+                      onPublish={onPublish}
+                      onMove={onMove}
+                    />
+                  </Suspense>
                 </Stack>
               )}
               {files.limitNotice === null ? null : (
@@ -901,7 +915,13 @@ function Sidebar({
             )}
           </>
         ) : view === 'tasks' ? (
-          <TaskNavigation workspaceId={workspaceId} onNavigate={onNavigate} />
+          <Suspense
+            fallback={
+              <LoadingState shape="list" rows={6} label="Loading task lists" />
+            }
+          >
+            <TaskNavigation workspaceId={workspaceId} onNavigate={onNavigate} />
+          </Suspense>
         ) : (
           <div className={drawerCalendarClassName}>
             <Suspense

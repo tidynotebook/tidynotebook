@@ -36,8 +36,8 @@ export const deferredLibraries = [
  * states its count: the frame and All notes. The build names a lazy chunk by
  * its module, so the chunk of `shell/shell.tsx` starts with `shell-`.
  */
-export const firstScreenChunks = ['shell', 'notes-home'] as const;
-export const tasksScreenChunks = ['shell', 'tasks-page'] as const;
+export const firstScreenChunks = ['shell', 'notes-home', 'tree'] as const;
+export const tasksScreenChunks = ['shell', 'tasks-page', 'navigation'] as const;
 
 /** Reads one script of the build, refusing a path outside of it. */
 async function readScript(

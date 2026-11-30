@@ -33,9 +33,7 @@ import {
 import { createDatabase, defaultDatabaseName, guard } from '../database.ts';
 import { ensureSchema } from '../migrations.ts';
 import { localChangeOf } from './channel.ts';
-import { createDraftsSlice } from './drafts.ts';
 import { createFilesSlice } from './files.ts';
-import { createFileActionsSlice } from './file-actions.ts';
 import { createLegacySlice } from './legacy.ts';
 import { createPreferencesSlice } from './preferences.ts';
 import { createTaskQueue } from './tasks.ts';
@@ -44,7 +42,6 @@ import { createRecoverySlice } from './recovery.ts';
 import { createReviewsSlice } from './reviews.ts';
 import { createSnapshotSlice } from './snapshot.ts';
 import type { LocalStoreContext } from './shared.ts';
-import { createVersionsSlice } from './versions.ts';
 
 /** One reference-counted invalidation bus used without browser messaging. */
 type FallbackBus = {
@@ -167,6 +164,12 @@ export async function openLocalStore(
     publish,
   };
 
+  const drafts = async () =>
+    (await import('./drafts.ts')).createDraftsSlice(ctx);
+  const versions = async () =>
+    (await import('./versions.ts')).createVersionsSlice(ctx);
+  const fileActions = async () =>
+    (await import('./file-actions.ts')).createFileActionsSlice(ctx);
   const store: LocalStore = {
     serverOrigin,
     deviceId,
@@ -180,9 +183,45 @@ export async function openLocalStore(
       };
     },
 
-    ...createDraftsSlice(ctx),
-    ...createVersionsSlice(ctx),
-    ...createFileActionsSlice(ctx),
+    async saveDraft(...args) {
+      return (await drafts()).saveDraft(...args);
+    },
+    async readDraft(...args) {
+      return (await drafts()).readDraft(...args);
+    },
+    async readCachedNote(...args) {
+      return (await drafts()).readCachedNote(...args);
+    },
+    async rebaseDraft(...args) {
+      return (await drafts()).rebaseDraft(...args);
+    },
+    async dropDraft(...args) {
+      return (await drafts()).dropDraft(...args);
+    },
+    async checkpoint(...args) {
+      return (await versions()).checkpoint(...args);
+    },
+    async listCheckpoints(...args) {
+      return (await versions()).listCheckpoints(...args);
+    },
+    async readRevisionText(...args) {
+      return (await versions()).readRevisionText(...args);
+    },
+    async readNoteDocument(...args) {
+      return (await versions()).readNoteDocument(...args);
+    },
+    async mergeNoteWork(...args) {
+      return (await versions()).mergeNoteWork(...args);
+    },
+    async appendNoteWork(...args) {
+      return (await versions()).appendNoteWork(...args);
+    },
+    async moveFiles(...args) {
+      return (await fileActions()).moveFiles(...args);
+    },
+    async trashFiles(...args) {
+      return (await fileActions()).trashFiles(...args);
+    },
     ...createQueueSlice(ctx),
     tasks: createTaskQueue(ctx),
     ...createRecoverySlice(ctx),

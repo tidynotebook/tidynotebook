@@ -7,11 +7,11 @@ import {
   PersonIcon,
   UsersIcon,
   Stack,
-  Inset,
   Inline,
   rowClassName,
   SectionHeading,
 } from '@notesapp/ui';
+import { DueCount } from './rail-count.tsx';
 import { useTaskScope } from './scope.ts';
 import { useNow } from '../../shell/now.ts';
 import { taskLists, rowsForList } from './lists.ts';
@@ -109,26 +109,14 @@ function TaskNavigationRow({
     </Stack>
   );
 }
-export function TaskRailCount({ workspaceId }: { workspaceId: string }) {
-  const view = useTasks(workspaceId);
+
+export function AllWorkspacesCount({
+  workspaceId,
+  view,
+}: {
+  workspaceId: string;
+  view: ReturnType<typeof useTasks>;
+}) {
   const scope = useTaskScope(workspaceId, 'today', view);
-  const now = useNow();
-  const count = rowsForList(
-    'today',
-    scope.tasks,
-    view.completions,
-    view.account?.accountId ?? '',
-    now,
-    view.zoneOf,
-  ).filter(({ task }) => task.assigneeId === view.account?.accountId).length;
-  return count > 0 ? (
-    <Inset
-      as="span"
-      padX={1}
-      className="absolute right-0 top-0 rounded-full bg-danger-fill text-caption text-on-danger"
-      aria-label={count + ' tasks due'}
-    >
-      {count}
-    </Inset>
-  ) : null;
+  return <DueCount tasks={scope.tasks} view={view} />;
 }

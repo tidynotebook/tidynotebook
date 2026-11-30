@@ -18,7 +18,7 @@ import {
  */
 import { useCallback, useState, type ReactNode } from 'react';
 
-import { TaskRailCount } from '../features/tasks/navigation.tsx';
+import { TaskRailCount } from '../features/tasks/rail-count.tsx';
 import { Link, useLocation } from 'react-router';
 import { actionIcon } from './action-icons.tsx';
 import { trashPageGlyph } from '../lib/delete-label.ts';

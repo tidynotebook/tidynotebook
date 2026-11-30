@@ -12,7 +12,7 @@
  * trial document, then refuses any unresolved insertion or deletion, any
  * structure other than plain text, and any result past the bounds.
  */
-import { diffChars } from 'diff';
+import { diffChars } from 'diff/lib/diff/character.js';
 import * as Y from 'yjs';
 import { documentBounds, type DocumentBounds } from './bounds.ts';
 
