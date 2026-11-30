@@ -223,3 +223,138 @@ await test('task rows follow workspace roles through Trash and purge', async (t)
     [],
   );
 });
+
+await test('task assignment and reminder delivery follow workspace membership in one transaction', async (t) => {
+  const database = await createDisposableDatabase();
+  const owner = randomUUID(),
+    member = randomUUID(),
+    other = randomUUID();
+  const workspace = randomUUID(),
+    second = randomUUID();
+  const sessions: TestSession[] = [];
+  t.after(async () => {
+    try {
+      await Promise.all(sessions.map((session) => session.close()));
+    } finally {
+      await database.destroy();
+    }
+  });
+  await seedWorkspace(database, workspace, [
+    { accountId: owner, role: 'owner' },
+    { accountId: member, role: 'editor' },
+  ]);
+  await seedWorkspace(database, second, [
+    { accountId: other, role: 'owner' },
+    { accountId: member, role: 'viewer' },
+  ]);
+  const admin = await openSession(database.runtimeUrl, owner);
+  sessions.push(admin);
+  const migration = await openSession(database.migrationUrl);
+  sessions.push(migration);
+  const task = randomUUID(),
+    occurrence = randomUUID(),
+    reminder = randomUUID(),
+    schedule = randomUUID(),
+    channel = randomUUID(),
+    claim = randomUUID();
+  const insertTask = `insert into tasks(workspace_id,id,title,occurrence_id,position,revision,field_revisions,created_by,assignee_id,due_date)
+    values($1,$2,'Meeting',$3,'a',1,'{}',$4,$5,'2026-12-01')`;
+  assert.equal(
+    (
+      await admin.failure(insertTask, [
+        workspace,
+        task,
+        occurrence,
+        owner,
+        other,
+      ])
+    ).code,
+    '23503',
+  );
+  await admin.query(insertTask, [workspace, task, occurrence, owner, member]);
+  const changeTime = 'update tasks set due_time=$2 where id=$1';
+  for (const valid of ['00:00', '09:07', '23:59', null])
+    await admin.query(changeTime, [task, valid]);
+  for (const invalid of ['24:00', '12:60', '4:09', '00:00:00', '']) {
+    assert.equal(
+      (await admin.failure(changeTime, [task, invalid])).code,
+      '23514',
+    );
+  }
+  assert.equal(
+    (
+      await admin.failure('update tasks set assignee_id=$2 where id=$1', [
+        task,
+        other,
+      ])
+    ).code,
+    '23503',
+  );
+  await admin.query(
+    "insert into task_reminders(workspace_id,task_id,id,kind,minutes) values($1,$2,$3,'relative',10)",
+    [workspace, task, reminder],
+  );
+  await migration.query(
+    `insert into reminder_schedule(workspace_id,id,task_id,reminder_id,occurrence_id,recipient_id,instant,generation,preference_version,state)
+    values($1,$2,$3,$4,$5,$6,now(),1,1,'planned')`,
+    [workspace, schedule, task, reminder, occurrence, member],
+  );
+  await migration.query(
+    `insert into notification_channels(account_id,id,kind,name,public_config,sealed_config)
+    values($1,$2,'webPush','Browser','{}','sealed')`,
+    [member, channel],
+  );
+  await migration.query(
+    `insert into notification_deliveries(workspace_id,schedule_id,generation,channel_id,recipient_id,channel_revision,state,next_attempt,claim_token,claim_expiry)
+    values($1,$2,1,$3,$4,1,'claimed',now(),$5,now()+interval '1 minute')`,
+    [workspace, schedule, channel, member, claim],
+  );
+  const read = () =>
+    migration.query(
+      `select t.assignee_id,t.revision,s.state as schedule,d.state as delivery,d.claim_token,
+    (select count(*)::int from memberships m where m.workspace_id=t.workspace_id and m.account_id=$2) as members
+    from tasks t join reminder_schedule s on s.workspace_id=t.workspace_id and s.task_id=t.id
+    join notification_deliveries d on d.workspace_id=s.workspace_id and d.schedule_id=s.id where t.id=$1`,
+      [task, member],
+    );
+  const original = [
+    {
+      assignee_id: member,
+      revision: 1,
+      schedule: 'planned',
+      delivery: 'claimed',
+      claim_token: claim,
+      members: 1,
+    },
+  ];
+  const remove = () =>
+    admin.query(
+      'select notesapp_change_workspace_member($1,$2,null,false) as result',
+      [workspace, member],
+    );
+  await admin.query('begin');
+  assert.deepEqual(await remove(), [{ result: 'ok' }]);
+  assert.deepEqual(await read(), original);
+  await admin.query('rollback');
+  assert.deepEqual(await read(), original);
+  assert.deepEqual(await remove(), [{ result: 'ok' }]);
+  assert.deepEqual(await read(), [
+    {
+      assignee_id: null,
+      revision: 2,
+      schedule: 'cancelled',
+      delivery: 'cancelled',
+      claim_token: null,
+      members: 0,
+    },
+  ]);
+  assert.equal(
+    (
+      await admin.failure('update tasks set assignee_id=$2 where id=$1', [
+        task,
+        member,
+      ])
+    ).code,
+    '23503',
+  );
+});
