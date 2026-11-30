@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   deleteNotificationChannel,
   getPushKey,
@@ -45,6 +45,7 @@ export function NotificationSettings() {
   const [edit, setEdit] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [ntfy, setNtfy] = useState<NotificationChannel | 'new' | null>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
   const currentId = account && deviceChannelId(account.accountId);
   const showName = account?.preferences.tasks?.showTaskName;
   const load = useCallback(async () => {
@@ -224,7 +225,11 @@ export function NotificationSettings() {
       heading="Channels"
       action={
         <Inline className="grow" justify="end">
-          <Button variant="secondary" onClick={() => setAdding(true)}>
+          <Button
+            buttonRef={addButton}
+            variant="secondary"
+            onClick={() => setAdding(true)}
+          >
             Add channel
           </Button>
         </Inline>
@@ -296,6 +301,7 @@ export function NotificationSettings() {
         <NtfySettings
           {...(ntfy === 'new' ? {} : { channel: ntfy })}
           defaultShowName={showName ?? true}
+          returnFocus={() => addButton.current?.focus()}
           onClose={() => setNtfy(null)}
           onSave={load}
         />

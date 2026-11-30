@@ -8,14 +8,22 @@ import {
 import { Button, Inline, Stack, Switch, TextField, Notice } from '@notesapp/ui';
 import { SettingsDialog } from './settings-dialog.tsx';
 
+function newTopic() {
+  const alphabet = 'abcdefghijklmnopqrstuvwxyz234567';
+  const bytes = crypto.getRandomValues(new Uint8Array(20));
+  return 'tidy-' + Array.from(bytes, (byte) => alphabet[byte & 31]).join('');
+}
+
 export function NtfySettings({
   channel,
   defaultShowName,
   onClose,
+  returnFocus,
   onSave,
 }: {
   readonly channel?: NotificationChannel;
   readonly defaultShowName: boolean;
+  readonly returnFocus: () => void;
   readonly onClose: () => void;
   readonly onSave: () => Promise<void>;
 }) {
@@ -25,7 +33,7 @@ export function NtfySettings({
       : undefined;
   const [name, setName] = useState(channel?.name ?? '');
   const [server, setServer] = useState(initial?.server ?? 'https://ntfy.sh');
-  const [topic, setTopic] = useState(initial?.topic ?? '');
+  const [topic, setTopic] = useState(() => initial?.topic ?? newTopic());
   const [token, setToken] = useState('');
   const [clearToken, setClearToken] = useState(false);
   const [showTaskName, setShowTaskName] = useState(
@@ -106,8 +114,17 @@ export function NtfySettings({
       title={channel ? 'Edit ntfy channel' : 'Add ntfy channel'}
       titleId="ntfy-channel-title"
       onClose={onClose}
+      returnFocus={returnFocus}
     >
       <form
+        data-dialog-escape="local"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            onClose();
+          }
+        }}
         onSubmit={(e) => {
           e.preventDefault();
           void submit(false);
@@ -168,6 +185,9 @@ export function NtfySettings({
           {problem && <Notice tone="problem" message={problem} />}
           {result && <p role="status">{result}</p>}
           <Inline justify="end" gap={2}>
+            <Button type="button" variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
             {!channel && (
               <Button
                 variant="secondary"
