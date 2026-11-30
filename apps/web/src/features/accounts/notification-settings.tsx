@@ -5,9 +5,20 @@ import {
   listNotificationChannels,
   testNotificationChannel,
   updateNotificationChannel,
+  updatePreferences,
   type NotificationChannel,
 } from '@notesapp/api-client';
-import { BellIcon, Button, ListRow, Notice, Stack, Switch } from '@notesapp/ui';
+import {
+  BellIcon,
+  Button,
+  IconButton,
+  Inline,
+  MoreIcon,
+  ListRow,
+  Notice,
+  Stack,
+  Switch,
+} from '@notesapp/ui';
 import { useSession } from '../../app.tsx';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import {
@@ -31,6 +42,7 @@ export function NotificationSettings() {
   const [edit, setEdit] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const currentId = account && deviceChannelId(account.accountId);
+  const showName = account?.preferences.tasks?.showTaskName;
   const load = useCallback(async () => {
     const [list, push] = await Promise.all([
       listNotificationChannels(),
@@ -46,7 +58,7 @@ export function NotificationSettings() {
     void load().catch(() =>
       setProblem('The notification channels did not load.'),
     );
-  }, [load]);
+  }, [load, showName]);
   async function act(f: () => Promise<void>) {
     setMessage('');
     setProblem('');
@@ -75,71 +87,75 @@ export function NotificationSettings() {
       c.kind === 'webpush' && 'browser' in c.publicConfig
         ? c.publicConfig.browser + '. Web Push.'
         : c.name;
+    const channelHelp = c.disabledReason
+      ? c.disabledReason +
+        (c.kind === 'webpush'
+          ? ' Open the app on that device to subscribe again.'
+          : '')
+      : help;
+    async function change(body: { enabled?: boolean; showTaskName?: boolean }) {
+      const updated = await updateNotificationChannel({
+        path: { channelId: c.id },
+        body,
+      });
+      if (!updated.data) throw new Error('The channel did not change.');
+    }
     return (
       <Stack key={c.id} gap={2}>
         <ListRow
           leading={<BellIcon />}
           label={name}
-          help={help}
-          onClick={() => setEdit(edit === c.id ? null : c.id)}
+          help={channelHelp}
           control={
-            <Button
-              variant="ghost"
-              disabled={busy || !c.enabled}
-              onClick={(e) => {
-                e.stopPropagation();
-                void act(async () => {
-                  const reply = await testNotificationChannel({
-                    body: { channelId: c.id },
+            <Inline as="span" align="center" gap={2}>
+              <Button
+                variant="ghost"
+                disabled={busy || !c.enabled}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void act(async () => {
+                    const reply = await testNotificationChannel({
+                      body: { channelId: c.id },
+                    });
+                    if (reply.data?.result !== 'sent')
+                      throw new Error(
+                        'The test notification did not reach the service.',
+                      );
+                    setMessage('Test notification sent.');
                   });
-                  if (reply.data?.result !== 'sent')
-                    throw new Error(
-                      'The test notification did not reach the service.',
-                    );
-                  setMessage('Test notification sent.');
-                });
-              }}
-            >
-              Test
-            </Button>
+                }}
+              >
+                Test
+              </Button>
+              <IconButton
+                size="row"
+                glyph={<MoreIcon />}
+                label={'Settings for ' + name}
+                onClick={() => setEdit(c.id)}
+              />
+              <Switch
+                hideLabel
+                label={'Enable ' + name}
+                checked={c.enabled}
+                disabled={busy || (!c.enabled && !!c.disabledReason)}
+                onChange={(enabled) => void act(() => change({ enabled }))}
+              />
+            </Inline>
           }
         />
         {edit === c.id && (
-          <>
-            <Switch
-              label="Enable this channel"
-              checked={c.enabled}
-              disabled={busy}
-              onChange={(enabled) =>
-                void act(async () => {
-                  if (
-                    !(
-                      await updateNotificationChannel({
-                        path: { channelId: c.id },
-                        body: { enabled },
-                      })
-                    ).data
-                  )
-                    throw new Error('The channel did not change.');
-                })
-              }
-            />
+          <SettingsDialog
+            open
+            title={name}
+            titleId="edit-channel-title"
+            onClose={() => setEdit(null)}
+          >
             <Switch
               label="Show the task name"
               checked={c.showTaskName}
               disabled={busy}
               onChange={(showTaskName) =>
-                void act(async () => {
-                  if (
-                    !(
-                      await updateNotificationChannel({
-                        path: { channelId: c.id },
-                        body: { showTaskName },
-                      })
-                    ).data
-                  )
-                    throw new Error('The channel did not change.');
-                })
+                void act(() => change({ showTaskName }))
               }
             />
             <Button
@@ -162,7 +178,7 @@ export function NotificationSettings() {
             >
               Remove channel
             </Button>
-          </>
+          </SettingsDialog>
         )}
       </Stack>
     );
@@ -171,10 +187,14 @@ export function NotificationSettings() {
     <SettingsSection
       section={sectionOf(settingsSections, 'notification-channels')}
       heading="Channels"
+      action={
+        <Inline className="grow" justify="end">
+          <Button variant="secondary" onClick={() => setAdding(true)}>
+            Add channel
+          </Button>
+        </Inline>
+      }
     >
-      <Button variant="secondary" onClick={() => setAdding(true)}>
-        Add channel
-      </Button>
       {adding && (
         <SettingsDialog
           open
@@ -215,26 +235,44 @@ export function NotificationSettings() {
         </SettingsDialog>
       )}
       {channels.map(row)}
-      {channels.some((c) => c.disabledReason) && (
-        <Stack gap={2}>
-          <h3>Needs attention</h3>
-          {channels
-            .filter((c) => c.disabledReason)
-            .map((c) => (
-              <ListRow
-                key={c.id}
-                label={c.name}
-                help={
-                  c.kind === 'webpush'
-                    ? 'Open the app on that device to turn it on again.'
-                    : (c.disabledReason ?? '')
-                }
-              />
-            ))}
-        </Stack>
-      )}
       {message && <p role="status">{message}</p>}
       {!adding && problem && <Notice tone="problem" message={problem} />}
+    </SettingsSection>
+  );
+}
+
+export function NotificationPrivacy() {
+  const { account, adoptPreferences } = useSession();
+  const [busy, setBusy] = useState(false),
+    [problem, setProblem] = useState('');
+  async function change(showTaskName: boolean) {
+    setBusy(true);
+    setProblem('');
+    try {
+      const result = await updatePreferences({
+        body: { tasks: { showTaskName } },
+      });
+      if (!result.data) throw new Error();
+      adoptPreferences(result.data);
+    } catch {
+      setProblem('The lock screen setting did not change.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <SettingsSection
+      section={sectionOf(settingsSections, 'notification-privacy')}
+      heading="On the lock screen"
+    >
+      <Switch
+        label="Show the task name"
+        hint="Set this for all channels. You can change one channel in its settings."
+        checked={account?.preferences.tasks?.showTaskName ?? true}
+        disabled={busy}
+        onChange={(v) => void change(v)}
+      />
+      {problem && <Notice tone="problem" message={problem} />}
     </SettingsSection>
   );
 }

@@ -30,9 +30,11 @@
  * the page keeps a share of them for its own modules. See
  * [decision 0044](../../../../docs/decisions/0044-the-worker-stays-out-of-the-first-load.md).
  */
+import { showPushMessage, type PushScope } from './push-message.ts';
 import {
   forEachBounded,
   isCacheableAsset,
+  notificationAddress,
   preloadedResponse,
   servedByWorker,
 } from './routing.ts';
@@ -43,8 +45,7 @@ import {
  * `navigationPreload` is absent in a browser that does not support it, so the
  * property is optional and every caller checks it.
  */
-type WorkerRegistration = {
-  showNotification(title: string, options: NotificationOptions): Promise<void>;
+type WorkerRegistration = PushScope['registration'] & {
   readonly navigationPreload?: {
     enable(): Promise<void>;
   };
@@ -54,10 +55,7 @@ type WorkerScope = {
   readonly location: { readonly origin: string };
   readonly caches: CacheStorage;
   readonly clients: { openWindow(url: string): Promise<unknown> };
-  readonly navigator: {
-    setAppBadge?(count: number): Promise<void>;
-    clearAppBadge?(): Promise<void>;
-  };
+  readonly navigator: PushScope['navigator'];
   addEventListener(
     type: 'push',
     listener: (event: ExtendableEvent & { data?: { json(): unknown } }) => void,
@@ -377,63 +375,21 @@ self.addEventListener('message', (event) => {
   );
 });
 
-function notificationAddress(value: unknown): URL | null {
-  if (typeof value !== 'string') return null;
-  const url = URL.parse(value, self.location.origin);
-  if (!url || url.origin !== self.location.origin || url.search || url.hash)
-    return null;
-  if (url.pathname === '/') return url;
-  if (
-    !/^\/w\/[0-9a-f-]{36}\/tasks\/(?:inbox|today|upcoming)\/[0-9a-f-]{36}$/.test(
-      url.pathname,
-    )
-  )
-    return null;
-  url.searchParams.set('notification', '1');
-  return url;
-}
-
 self.addEventListener('push', (event) => {
-  const payload = event.data?.json();
-  if (
-    !payload ||
-    typeof payload !== 'object' ||
-    !('title' in payload) ||
-    typeof payload.title !== 'string' ||
-    !('body' in payload) ||
-    typeof payload.body !== 'string' ||
-    !('tag' in payload) ||
-    typeof payload.tag !== 'string' ||
-    !('url' in payload) ||
-    !notificationAddress(payload.url)
-  )
+  let payload: unknown;
+  try {
+    payload = event.data?.json();
+  } catch {
     return;
-  const badge =
-    'badge' in payload &&
-    typeof payload.badge === 'number' &&
-    Number.isSafeInteger(payload.badge) &&
-    payload.badge >= 0
-      ? payload.badge
-      : null;
-  event.waitUntil(
-    Promise.all([
-      self.registration.showNotification(payload.title, {
-        body: payload.body,
-        tag: payload.tag,
-        data: payload.url,
-      }),
-      (badge === null
-        ? undefined
-        : badge === 0
-          ? self.navigator.clearAppBadge?.()
-          : self.navigator.setAppBadge?.(badge)
-      )?.catch(() => undefined) ?? Promise.resolve(),
-    ]),
-  );
+  }
+  event.waitUntil(showPushMessage(payload, self));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = notificationAddress(event.notification.data);
+  const url = notificationAddress(
+    event.notification.data,
+    self.location.origin,
+  );
   if (url) event.waitUntil(self.clients.openWindow(url.href));
 });

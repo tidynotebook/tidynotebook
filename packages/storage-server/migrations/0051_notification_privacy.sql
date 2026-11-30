@@ -1,0 +1,1 @@
+ALTER TABLE "account_preferences" ADD COLUMN "task_show_name" boolean DEFAULT true NOT NULL;

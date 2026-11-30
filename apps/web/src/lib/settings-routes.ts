@@ -75,7 +75,7 @@ export const settingsPages = [
     path: 'notifications',
     title: 'Notifications',
     group: 'Preferences',
-    sections: ['notification-channels'],
+    sections: ['notification-channels', 'notification-privacy'],
     scope: 'Choose where to receive task reminders.',
   },
   {

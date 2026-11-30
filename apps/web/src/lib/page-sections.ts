@@ -19,6 +19,11 @@ export const settingsSections = [
     id: 'notification-channels-heading',
     title: 'Channels',
   },
+  {
+    key: 'notification-privacy',
+    id: 'notification-privacy-heading',
+    title: 'On the lock screen',
+  },
   { key: 'spelling', id: 'spelling-heading', title: 'Spelling' },
   { key: 'members', id: 'members-heading', title: 'Members' },
   { key: 'daily-notes', id: 'daily-notes-heading', title: 'Daily notes' },
@@ -57,7 +62,10 @@ export const settingsGroups: readonly {
 }[] = [
   { title: 'Appearance', keys: ['appearance'] },
   { title: 'Tasks', keys: ['task-lists', 'task-reminders'] },
-  { title: 'Notifications', keys: ['notification-channels'] },
+  {
+    title: 'Notifications',
+    keys: ['notification-channels', 'notification-privacy'],
+  },
   { title: 'Writing', keys: ['spelling'] },
   { title: 'Workspace', keys: ['members', 'daily-notes', 'templates'] },
   { title: 'Data', keys: ['offline', 'export', 'import'] },

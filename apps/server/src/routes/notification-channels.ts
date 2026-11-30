@@ -77,7 +77,7 @@ function newChannel(
   };
 }
 
-function ntfyInput(body: unknown) {
+function ntfyInput(body: unknown, defaultShowName = true) {
   const token = readProperty(body, 'accessToken');
   return {
     channel: newChannel(
@@ -85,7 +85,9 @@ function ntfyInput(body: unknown) {
       'ntfy',
       cleanName(body),
       ntfyConfig(body),
-      readProperty(body, 'showTaskName') !== false,
+      typeof readProperty(body, 'showTaskName') === 'boolean'
+        ? readProperty(body, 'showTaskName') === true
+        : defaultShowName,
     ),
     secret: JSON.stringify({
       accessToken: typeof token === 'string' ? token : null,
@@ -122,7 +124,11 @@ export function createNotificationChannelHandlers(
     },
     createNotificationChannel: async (request) =>
       account(request, async (tx) => {
-        const value = ntfyInput(request.body);
+        await tx.lockSettings();
+        const value = ntfyInput(
+          request.body,
+          (await tx.preferences()).tasks.showTaskName,
+        );
         const channel = providers.supports('ntfy')
           ? value.channel
           : {
@@ -146,6 +152,7 @@ export function createNotificationChannelHandlers(
       }),
     updateNotificationChannel: async (request) =>
       account(request, async (tx) => {
+        await tx.lockSettings();
         const { channel, sealedConfig } = await readChannel(
           tx,
           readText(request.params, 'channelId'),
@@ -218,12 +225,19 @@ export function createNotificationChannelHandlers(
           endpoint: httpsUrl(readText(body, 'endpoint')).href,
           keys: { auth, p256dh },
         };
-        const secret = JSON.stringify(
-          providers.validatePush ? providers.validatePush(body) : saved,
-        );
+        let secret: string;
+        try {
+          secret = JSON.stringify(
+            providers.validatePush ? providers.validatePush(body) : saved,
+          );
+        } catch {
+          throw new ForbiddenError('The push subscription is invalid.');
+        }
         const browser = readText(body, 'browser');
         await tx.lockSettings();
         const previous = await tx.channels().read(id);
+        if (!previous && readProperty(body, 'renewOnly') === true)
+          throw new NotFoundError();
         if (previous && previous.channel.kind !== 'webpush')
           throw new ForbiddenError('This channel uses another service.');
         if (
@@ -244,7 +258,13 @@ export function createNotificationChannelHandlers(
               disabledReason: null,
               failureCount: 0,
             }
-          : newChannel(id, 'webpush', cleanName(body), { browser }, true);
+          : newChannel(
+              id,
+              'webpush',
+              cleanName(body),
+              { browser },
+              (await tx.preferences()).tasks.showTaskName,
+            );
         const value = { channel, sealedConfig: seal.seal(secret) };
         if (previous) await tx.channels().replace(value);
         else await tx.channels().add(value);

@@ -202,7 +202,9 @@ export async function signOut(
       'Pending changes wait on this device. Settle them online or discard them explicitly.',
     );
   if (!online) {
-    await import('./push.ts').then(({forgetPushChannel})=>forgetPushChannel()).catch(()=>undefined);
+    await import('./push.ts')
+      .then(({ forgetPushChannel }) => forgetPushChannel())
+      .catch(() => undefined);
     await store.clearPrivateData(accountId);
     await store.setSignOutMarker(accountId);
     return;

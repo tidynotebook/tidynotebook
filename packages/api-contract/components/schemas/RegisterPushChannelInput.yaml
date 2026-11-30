@@ -11,6 +11,9 @@ properties:
     type: string
     minLength: 1
     maxLength: 120
+  renewOnly:
+    type: boolean
+    description: Renew an existing channel. If the account removed it, return 404.
   endpoint:
     type: string
     minLength: 1

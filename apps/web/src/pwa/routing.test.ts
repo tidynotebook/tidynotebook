@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   forEachBounded,
   isCacheableAsset,
+  notificationAddress,
   preloadedResponse,
   servedByWorker,
   type RoutedRequest,
@@ -235,5 +236,27 @@ await test('root icon fallbacks pass through the worker for revalidation', () =>
       servedByWorker(request, origin, new Set([request.url])),
       false,
     );
+  }
+});
+
+await test('a reminder opens its task through an access check on the installation', () => {
+  const workspace = 'f45a55ce-275b-4ff4-99dd-3fbb435ca6be';
+  const task = 'bdd6d802-0078-47d6-8cc6-19df7efdc4cc';
+  for (const list of ['inbox', 'today', 'upcoming']) {
+    const path = '/w/' + workspace + '/tasks/' + list + '/' + task;
+    assert.equal(
+      notificationAddress(path, origin)?.href,
+      origin + path + '?notification=1',
+    );
+  }
+  assert.equal(notificationAddress('/', origin)?.href, origin + '/');
+  for (const invalid of [
+    null,
+    '//other.example/',
+    '/sign-in',
+    '/?next=home',
+    '/#fragment',
+  ]) {
+    assert.equal(notificationAddress(invalid, origin), null);
   }
 });

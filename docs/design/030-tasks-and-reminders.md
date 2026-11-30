@@ -529,7 +529,7 @@ it off.
 | `ntfy`    | Server URL, topic           | Access token, when one is set |
 
 `kind` is text that the adapter registry checks, not a database enum, so a new
-kind needs no migration. Each browser with Web Push is one channel row, bound
+kind needs no migration. The lock screen switch sets the name choice for existing and new channels. Each channel can change its own choice. Each browser with Web Push is one channel row, bound
 to the account that was signed in when it subscribed. Sign out or an account
 switch on that browser removes the subscription and the row. The sealed
 configuration uses the existing auth sealing helper with a purpose of its own.

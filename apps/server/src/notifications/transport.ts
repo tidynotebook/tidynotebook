@@ -1,3 +1,4 @@
+import type { LookupAddress } from 'node:dns';
 import { lookup } from 'node:dns/promises';
 import { request } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
@@ -68,6 +69,30 @@ export type ChannelTransport = (
 
 class RefusedAddress extends Error {}
 
+// Return one checked address to the socket. The URL still supplies the TLS name.
+export function channelLookup(
+  allowPrivate: boolean,
+  resolve: (host: string) => Promise<LookupAddress[]> = (host) =>
+    lookup(host, { all: true }),
+): LookupFunction {
+  return (host, options, callback) => {
+    void resolve(host)
+      .then((addresses) => {
+        const address = addresses[0];
+        if (
+          !address ||
+          !addresses.every((row) =>
+            channelAddressAllowed(row.address, allowPrivate),
+          )
+        )
+          throw new RefusedAddress();
+        if (options.all) callback(null, [address]);
+        else callback(null, address.address, address.family);
+      })
+      .catch((error: Error) => callback(error, '', 0));
+  };
+}
+
 export function createChannelTransport(
   privateHosts: readonly string[],
 ): ChannelTransport {
@@ -93,30 +118,13 @@ export function createChannelTransport(
     } as const;
     if (isIP(hostname) && !channelAddressAllowed(hostname, allowPrivate))
       return refused;
-    // Node uses this answer for the socket. TLS and the Host header still use the URL.
-    const pin: LookupFunction = (host, options, callback) => {
-      void lookup(host, { all: true })
-        .then((addresses) => {
-          const address = addresses[0];
-          if (
-            !address ||
-            !addresses.every((row) =>
-              channelAddressAllowed(row.address, allowPrivate),
-            )
-          )
-            throw new RefusedAddress();
-          if (options.all) callback(null, [address]);
-          else callback(null, address.address, address.family);
-        })
-        .catch((error: Error) => callback(error, '', 0));
-    };
     return new Promise<SendResult>((resolve) => {
       const outgoing = request(
         url,
         {
           method: 'POST',
           agent: false,
-          lookup: pin,
+          lookup: channelLookup(allowPrivate),
           headers: input.headers,
           signal,
         },

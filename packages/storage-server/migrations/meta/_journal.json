@@ -358,6 +358,13 @@
       "when": 1796074371635,
       "tag": "0050_notification_workers",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796074636543,
+      "tag": "0051_notification_privacy",
+      "breakpoints": true
     }
   ]
 }

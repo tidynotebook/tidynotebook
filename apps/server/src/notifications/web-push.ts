@@ -1,3 +1,4 @@
+import { ECDH } from 'node:crypto';
 import { generateRequestDetails } from 'web-push';
 import type { ChannelAdapter } from '@notesapp/core';
 import { readProperty } from '../values.ts';
@@ -23,6 +24,7 @@ function subscription(input: unknown) {
     Buffer.from(p256dh, 'base64url')[0] !== 4
   )
     throw new Error('The push subscription is invalid.');
+  ECDH.convertKey(Buffer.from(p256dh, 'base64url'), 'prime256v1');
   return { endpoint: url.href, keys: { auth, p256dh } };
 }
 

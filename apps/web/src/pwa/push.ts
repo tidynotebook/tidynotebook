@@ -57,7 +57,9 @@ async function removeBinding() {
 
 let tail = Promise.resolve();
 function enqueue(operation: () => Promise<void>) {
-  const result = tail.then(operation);
+  const result = tail.then(() =>
+    navigator.locks ? navigator.locks.request(key, operation) : operation(),
+  );
   tail = result.catch(() => undefined);
   return result;
 }
@@ -120,26 +122,42 @@ async function updatePushChannel(account: string, subscribe: boolean) {
     await subscription.unsubscribe();
     subscription = null;
   }
-  subscription ??= await reg.pushManager.subscribe({
-    userVisibleOnly: true,
-    applicationServerKey: publicKey,
-  });
-  const keys = subscription.toJSON().keys;
-  const auth = keys?.['auth'],
-    p256dh = keys?.['p256dh'];
-  if (!auth || !p256dh)
-    throw new Error('The browser did not give a push subscription.');
-  const name = browserName(),
-    id = current?.account === account ? current.id : crypto.randomUUID();
-  const saved = await registerPushChannel({
-    body: {
-      id,
-      name,
-      browser: name,
-      endpoint: subscription.endpoint,
-      keys: { auth, p256dh },
-    },
-  });
+  const name = browserName();
+  const id = current?.account === account ? current.id : crypto.randomUUID();
+  const register = async (value: PushSubscription) => {
+    const keys = value.toJSON().keys;
+    const auth = keys?.['auth'],
+      p256dh = keys?.['p256dh'];
+    if (!auth || !p256dh)
+      throw new Error('The browser did not give a push subscription.');
+    return registerPushChannel({
+      body: {
+        id,
+        name,
+        browser: name,
+        endpoint: value.endpoint,
+        keys: { auth, p256dh },
+        renewOnly: !subscribe,
+      },
+    });
+  };
+  const newSubscription = () =>
+    reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: publicKey,
+    });
+  subscription ??= await newSubscription();
+  let saved = await register(subscription);
+  if (saved.data?.disabledReason) {
+    await subscription.unsubscribe();
+    subscription = await newSubscription();
+    saved = await register(subscription);
+  }
+  if (!subscribe && saved.response?.status === 404) {
+    await subscription.unsubscribe();
+    localStorage.removeItem(key);
+    return;
+  }
   if (!saved.data) throw new Error('The push subscription could not be saved.');
   localStorage.setItem(key, account + '/' + id);
 }

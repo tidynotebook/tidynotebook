@@ -115,3 +115,29 @@ export async function forEachBounded<Item>(
   const readers = Math.max(0, Math.min(limit, items.length));
   await Promise.all(Array.from({ length: readers }, () => reader()));
 }
+
+export function notificationAddress(
+  value: unknown,
+  origin: string,
+): URL | null {
+  if (typeof value !== 'string') return null;
+  const url = URL.parse(value, origin);
+  if (
+    !url ||
+    url.origin !== origin ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash
+  )
+    return null;
+  if (url.pathname === '/') return url;
+  if (
+    !/^\/w\/[0-9a-f-]{36}\/tasks\/(?:inbox|today|upcoming)\/[0-9a-f-]{36}$/.test(
+      url.pathname,
+    )
+  )
+    return null;
+  url.searchParams.set('notification', '1');
+  return url;
+}

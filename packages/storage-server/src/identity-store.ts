@@ -318,12 +318,13 @@ type PreferenceRow = {
   time_zone: string | null;
   time_zone_automatic: boolean | null;
   automatic_reminder_minutes: number | null;
+  task_show_name: boolean | null;
   task_all_workspaces: boolean | null;
   task_preference_version: number | null;
 };
 
 const preferenceColumns = `p.theme, p.theme_family, p.spell_check, p.time_zone,
-  p.time_zone_automatic, p.automatic_reminder_minutes, p.task_all_workspaces, p.task_preference_version`;
+  p.time_zone_automatic, p.automatic_reminder_minutes, p.task_all_workspaces, p.task_show_name, p.task_preference_version`;
 
 function storedPreferences(row: PreferenceRow | undefined): Preferences {
   return {
@@ -336,6 +337,7 @@ function storedPreferences(row: PreferenceRow | undefined): Preferences {
         : {
             timeZone: row.time_zone,
             timeZoneAutomatic: row.time_zone_automatic ?? true,
+            showTaskName: row.task_show_name ?? true,
             allWorkspaces: row.task_all_workspaces ?? false,
             automaticReminderMinutes: row.automatic_reminder_minutes,
             version: row.task_preference_version,
@@ -902,9 +904,15 @@ export function openIdentityStore(
 
       async savePreferences(preferences: Preferences): Promise<void> {
         await client.query(
+          `update notification_channels c set show_task_name=$2,revision=revision+1
+           where c.account_id=$1 and c.show_task_name<>$2 and exists
+           (select from account_preferences p where p.account_id=c.account_id and p.task_show_name<>$2)`,
+          [accountId, preferences.tasks.showTaskName],
+        );
+        await client.query(
           `update account_preferences set theme=$2, theme_family=$3, spell_check=$4,
             time_zone=$5, time_zone_automatic=$6, automatic_reminder_minutes=$7,
-            task_all_workspaces=$8, updated_at=now() where account_id=$1`,
+            task_all_workspaces=$8, task_show_name=$9, updated_at=now() where account_id=$1`,
           [
             accountId,
             preferences.appearance,
@@ -914,6 +922,7 @@ export function openIdentityStore(
             preferences.tasks.timeZoneAutomatic,
             preferences.tasks.automaticReminderMinutes,
             preferences.tasks.allWorkspaces,
+            preferences.tasks.showTaskName,
           ],
         );
       },

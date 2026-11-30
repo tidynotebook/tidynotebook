@@ -143,7 +143,10 @@ import {
   SettingsTopicContext,
 } from './settings-section.tsx';
 import { ApiKeySettings } from './api-keys.tsx';
-import { NotificationSettings } from './notification-settings.tsx';
+import {
+  NotificationSettings,
+  NotificationPrivacy,
+} from './notification-settings.tsx';
 import { TaskSettings } from './task-settings.tsx';
 import { ThemeSettings } from './theme-settings.tsx';
 import {
@@ -936,6 +939,7 @@ export function SettingsModal({
     'task-lists': <TaskSettings />,
     'task-reminders': null,
     'notification-channels': <NotificationSettings />,
+    'notification-privacy': <NotificationPrivacy />,
     spelling: <SpellCheckSettings />,
     members:
       currentWorkspace === undefined ? null : (

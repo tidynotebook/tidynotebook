@@ -14,6 +14,7 @@
  * ```
  */
 import assert from 'node:assert/strict';
+import { createECDH, randomUUID, randomBytes } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -322,6 +323,70 @@ await test('only the account session manages channels, and neither credentials n
   assert.deepEqual((await deleteNotificationChannel({ headers, path })).data, {
     removed: true,
   });
+  assert.deepEqual((await listNotificationChannels({ headers })).data, {
+    channels: [],
+  });
+});
+
+await test('a browser renews a saved push channel without changing its settings or recreating a removed channel', async (t) => {
+  const key = createECDH('prime256v1');
+  key.generateKeys();
+  const publicKey = key.getPublicKey().toString('base64url');
+  const pushServer = await startTestServer({
+    environment: environment(),
+    handlers: (value) =>
+      createHandlers(value, undefined, {
+        store: identity,
+        content,
+        attachments,
+        channelProviders: {
+          supports: (kind) => kind === 'webpush',
+          pushKey: publicKey,
+          test: async () => 'unavailable',
+        },
+      }),
+    identity: adapter.resolver,
+  });
+  configureClient(pushServer.baseUrl, undefined);
+  t.after(async () => {
+    configureClient(server.baseUrl, undefined);
+    await pushServer.close();
+  });
+  const id = randomUUID(),
+    path = { channelId: id };
+  const body = {
+    id,
+    browser: 'Browser',
+    name: 'Desk',
+    endpoint: 'https://example.invalid/push/desk',
+    keys: { p256dh: publicKey, auth: randomBytes(16).toString('base64url') },
+  };
+  assert.equal((await getPushKey({ headers })).data?.publicKey, publicKey);
+  const privacy = await updatePreferences({
+    headers,
+    body: { tasks: { showTaskName: false } },
+  });
+  assert.equal(privacy.data?.tasks?.showTaskName, false);
+  const registered = await registerPushChannel({ headers, body });
+  assert.equal(registered.data?.showTaskName, false);
+  assert.equal(registered.data?.enabled, true);
+  const changed = await updateNotificationChannel({
+    headers,
+    path,
+    body: { showTaskName: false, enabled: false },
+  });
+  assert.equal(changed.data?.revision, 2);
+  const renew = () =>
+    registerPushChannel({ headers, body: { ...body, renewOnly: true } });
+  assert.deepEqual((await renew()).data, changed.data);
+  assert.doesNotMatch(
+    JSON.stringify((await listNotificationChannels({ headers })).data),
+    /example.invalid|p256dh|endpoint/,
+  );
+  await updatePreferences({ headers, body: { tasks: { showTaskName: true } } });
+  assert.equal((await renew()).data?.showTaskName, true);
+  assert.ok((await deleteNotificationChannel({ headers, path })).data);
+  assert.equal((await renew()).response?.status, 404);
   assert.deepEqual((await listNotificationChannels({ headers })).data, {
     channels: [],
   });

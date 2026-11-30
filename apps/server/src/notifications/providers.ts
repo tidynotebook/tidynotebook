@@ -10,6 +10,7 @@ export function notificationProviders(settings: NotificationSettings) {
     settings.vapid && createWebPushAdapter(settings.vapid, transport);
   const adapters: ChannelAdapter<AbortSignal>[] = push ? [push] : [];
   const providers: ChannelProviders = {
+    supports: (kind) => adapters.some((adapter) => adapter.kind === kind),
     pushKey: settings.vapid?.publicKey ?? null,
     ...(push
       ? { validatePush: (input: unknown) => push.validate(input).secret }

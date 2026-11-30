@@ -3,6 +3,7 @@ import test from 'node:test';
 import { createECDH, randomBytes } from 'node:crypto';
 import {
   channelAddressAllowed,
+  channelLookup,
   channelResponse,
   createChannelTransport,
 } from './transport.ts';
@@ -78,6 +79,31 @@ await test('the channel transport separates public addresses from approved priva
     afterSeconds: 120,
   });
 });
+await test('the socket receives a single checked DNS answer and rejects mixed public and private answers', async () => {
+  let lookups = 0;
+  const answers = [
+    { address: '1.1.1.1', family: 4 },
+    { address: '8.8.8.8', family: 4 },
+  ];
+  const pin = channelLookup(false, async (host) => {
+    assert.equal(host, 'push.example');
+    lookups++;
+    return answers;
+  });
+  function resolve() {
+    return new Promise<unknown>((accept, reject) =>
+      pin('push.example', { all: true }, (error, value) =>
+        error ? reject(error) : accept(value),
+      ),
+    );
+  }
+  assert.deepEqual(await resolve(), [answers[0]]);
+  assert.equal(lookups, 1);
+  answers[1] = { address: '192.168.2.10', family: 4 };
+  await assert.rejects(resolve());
+  assert.equal(lookups, 2);
+});
+
 await test('Web Push encrypts the payload and signs the request before it reaches the pinned transport', async () => {
   const vapid = { ...pair(), subject: 'mailto:admin@example.com' };
   const browser = pair();

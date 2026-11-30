@@ -772,6 +772,9 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
           },
@@ -17032,6 +17035,10 @@
             "minLength": 1,
             "maxLength": 120
           },
+          "renewOnly": {
+            "type": "boolean",
+            "description": "Renew an existing channel. If the account removed it, return 404."
+          },
           "endpoint": {
             "type": "string",
             "minLength": 1,
@@ -19096,6 +19103,7 @@
           "timeZoneAutomatic",
           "version",
           "allWorkspaces",
+          "showTaskName",
           "automaticReminderMinutes"
         ],
         "properties": {
@@ -19115,6 +19123,10 @@
             "minimum": 0,
             "readOnly": true,
             "description": "The version that a device sends with its time zone report."
+          },
+          "showTaskName": {
+            "type": "boolean",
+            "description": "Show task names on the lock screen. A change sets this choice for existing and new channels."
           },
           "allWorkspaces": {
             "type": "boolean",
@@ -19149,6 +19161,10 @@
           },
           "timeZoneAutomatic": {
             "type": "boolean"
+          },
+          "showTaskName": {
+            "type": "boolean",
+            "description": "Show task names on the lock screen. A change sets this choice for existing and new channels."
           },
           "allWorkspaces": {
             "type": "boolean"

@@ -111,6 +111,7 @@ export function SettingsSection({
   section,
   grouped = false,
   heading,
+  action,
   danger = false,
   description,
   warning,
@@ -120,6 +121,7 @@ export function SettingsSection({
   readonly grouped?: boolean;
   /** The group label in the modal, when it is not the section title. */
   readonly heading?: string | undefined;
+  readonly action?: ReactNode;
   /** Draws the group label in the danger colour, for the Danger zone. */
   readonly danger?: boolean | undefined;
   readonly description?: string | undefined;
@@ -132,10 +134,13 @@ export function SettingsSection({
   const hidden = topic !== null && topic.hiddenTitles.includes(section.id);
   return (
     <Stack as="section" gap={2} aria-label={section.title}>
-      {hidden ? null : topic !== null ? (
+      {hidden ? (
+        action
+      ) : topic !== null ? (
         <SectionHeading
           id={section.id}
           label={heading ?? section.title}
+          action={action}
           danger={danger}
           divider
         />
@@ -148,6 +153,7 @@ export function SettingsSection({
           >
             {section.title}
           </h2>
+          {action}
           {description === undefined ? null : (
             <p className="text-secondary text-muted">{description}</p>
           )}
