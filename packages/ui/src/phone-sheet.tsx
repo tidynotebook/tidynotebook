@@ -11,6 +11,7 @@ export function PhoneSheetHeader({
   onClose,
   leading,
   trailing,
+  closeRef,
   closeLabel = 'Close dialog',
 }: {
   readonly title: ReactNode;
@@ -19,6 +20,7 @@ export function PhoneSheetHeader({
   readonly onClose: () => void;
   readonly leading?: ReactNode;
   readonly trailing?: ReactNode;
+  readonly closeRef?: Ref<HTMLButtonElement>;
   readonly closeLabel?: string;
 }): ReactNode {
   return (
@@ -43,6 +45,7 @@ export function PhoneSheetHeader({
         {trailing ? <HeaderSlot targetWidth>{trailing}</HeaderSlot> : null}
         <HeaderSlot side="trailing">
           <IconButton
+            buttonRef={closeRef}
             glyph={<CloseIcon />}
             size="header"
             label={closeLabel}

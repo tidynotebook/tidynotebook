@@ -46,7 +46,9 @@ export function Page({
       </Stack>
       {sections && pageSectionsShown(sections) ? (
         <FrameSide>
-          <PageSections sections={sections} />
+          <div className="pt-6 narrow-coarse:pt-4">
+            <PageSections sections={sections} />
+          </div>
         </FrameSide>
       ) : null}
     </main>

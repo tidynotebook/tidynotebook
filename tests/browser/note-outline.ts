@@ -116,6 +116,14 @@ try {
             [1279, 'overlay'],
           ] as const) {
             await page.setViewportSize({ width: frameWidth, height: 900 });
+            if (placement === 'overlay') {
+              await page
+                .getByRole('button', {
+                  name: 'Show the side region',
+                  exact: true,
+                })
+                .click();
+            }
             await page
               .locator(`[data-frame-right="${placement}"] #frame-side`)
               .waitFor();
@@ -130,6 +138,26 @@ try {
               [304, 288],
             );
           }
+          await page
+            .getByRole('button', { name: 'Close the side region', exact: true })
+            .waitFor();
+          await page.keyboard.press('Escape');
+          await page.locator('[data-frame-right="hidden"]').waitFor();
+          assert.equal(
+            await page.evaluate(() =>
+              document.activeElement?.getAttribute('aria-label'),
+            ),
+            'Show the side region',
+          );
+          await page
+            .getByRole('button', { name: 'Show the side region', exact: true })
+            .click();
+          await page.goto(origin + otherPath);
+          await page
+            .getByRole('button', { name: 'Show the side region', exact: true })
+            .waitFor();
+          await page.goto(origin + notePath);
+          await editor.waitFor();
           await page.setViewportSize({ width, height: 900 });
           await page.locator('[data-frame-right="open"] #frame-side').waitFor();
         }
