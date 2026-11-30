@@ -51,16 +51,18 @@ export type TaskQueueEntry = {
   readonly conflicts: readonly string[];
 };
 
+export type TaskDirectoryMember = TaskMember & { readonly owner: boolean };
+
 export type TaskAnswer = TaskMutation | EmptiedTaskTrash;
 export type TaskQueueStore = {
   readMembers(
     accountId: string,
     workspaceId: string,
-  ): Promise<readonly TaskMember[]>;
+  ): Promise<readonly TaskDirectoryMember[]>;
   cacheMembers(
     accountId: string,
     workspaceId: string,
-    members: readonly TaskMember[],
+    members: readonly TaskDirectoryMember[],
   ): Promise<void>;
   readList(
     accountId: string,

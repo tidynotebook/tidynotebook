@@ -29,6 +29,7 @@ import {
   type Preference,
   type QueueState,
   type TaskQueueEntry,
+  type TaskDirectoryMember,
   type RecoveryRecord,
   type StagedSnapshot,
 } from '@notesapp/sync';
@@ -37,7 +38,6 @@ import type {
   Task,
   TaskCompletion,
   FrozenTaskItem,
-  TaskMember,
 } from '@notesapp/core';
 
 /**
@@ -343,7 +343,7 @@ export type Tables = {
     [string, string, string, string]
   >;
   readonly taskMembers: Table<
-    WorkspacePartition & { members: readonly TaskMember[] },
+    WorkspacePartition & { members: readonly TaskDirectoryMember[] },
     [string, string, string]
   >;
   readonly taskQueue: Table<

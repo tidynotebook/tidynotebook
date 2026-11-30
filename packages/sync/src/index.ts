@@ -154,5 +154,6 @@ export {
   type QueuedTaskCommand,
   type TaskQueueEntry,
   type TaskQueueStore,
+  type TaskDirectoryMember,
   type TaskAnswer,
 } from './task-queue.ts';
