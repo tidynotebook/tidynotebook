@@ -18,7 +18,12 @@ import {
   type TaskMutation,
   type EmptiedTaskTrash,
 } from '@notesapp/api-client';
-import { requestDigest, type Task, type TaskCompletion } from '@notesapp/core';
+import {
+  requestDigest,
+  type Task,
+  type TaskCompletion,
+  type TaskMember,
+} from '@notesapp/core';
 import { toProblem } from './problem.ts';
 import {
   sendWithRetry,
@@ -48,6 +53,26 @@ export type TaskQueueEntry = {
 
 export type TaskAnswer = TaskMutation | EmptiedTaskTrash;
 export type TaskQueueStore = {
+  readMembers(
+    accountId: string,
+    workspaceId: string,
+  ): Promise<readonly TaskMember[]>;
+  cacheMembers(
+    accountId: string,
+    workspaceId: string,
+    members: readonly TaskMember[],
+  ): Promise<void>;
+  readList(
+    accountId: string,
+    workspaceId: string,
+    list: string,
+  ): Promise<readonly Task[]>;
+  cacheList(
+    accountId: string,
+    workspaceId: string,
+    list: string,
+    tasks: readonly Task[],
+  ): Promise<void>;
   list(
     accountId: string,
     workspaceId: string,

@@ -72,6 +72,8 @@ type RecoverySlice = Pick<
 const privateTables = (tables: Tables) => [
   tables.taskQueue,
   tables.taskReceipts,
+  tables.taskLists,
+  tables.taskMembers,
   tables.tasks,
   tables.completions,
   tables.stagedTasks,
@@ -121,6 +123,8 @@ export function createRecoverySlice(ctx: LocalStoreContext): RecoverySlice {
       tables.stagedTasks,
       tables.taskQueue,
       tables.taskReceipts,
+      tables.taskLists,
+      tables.taskMembers,
     ])
       await table
         .where('[serverOrigin+accountId+workspaceId]')
@@ -280,6 +284,8 @@ export function createRecoverySlice(ctx: LocalStoreContext): RecoverySlice {
       tables.stagedTasks,
       tables.taskQueue,
       tables.taskReceipts,
+      tables.taskLists,
+      tables.taskMembers,
     ])
       for (const row of await table.toArray()) collect(row);
     for (const row of await tables.drafts.toArray())

@@ -37,6 +37,7 @@ import type {
   Task,
   TaskCompletion,
   FrozenTaskItem,
+  TaskMember,
 } from '@notesapp/core';
 
 /**
@@ -337,6 +338,14 @@ export type Tables = {
     },
     [string, string, string, string]
   >;
+  readonly taskLists: Table<
+    WorkspacePartition & { list: string; ids: readonly string[] },
+    [string, string, string, string]
+  >;
+  readonly taskMembers: Table<
+    WorkspacePartition & { members: readonly TaskMember[] },
+    [string, string, string]
+  >;
   readonly taskQueue: Table<
     TaskQueueEntry & WorkspacePartition,
     [string, string, string, string]
@@ -552,6 +561,9 @@ export const schemaVersions: readonly {
         '[serverOrigin+accountId+workspaceId+task.id], [serverOrigin+accountId+workspaceId]',
       completions:
         '[serverOrigin+accountId+workspaceId+completion.id], [serverOrigin+accountId+workspaceId], [serverOrigin+accountId+workspaceId+completion.taskId]',
+      taskLists:
+        '[serverOrigin+accountId+workspaceId+list], [serverOrigin+accountId+workspaceId]',
+      taskMembers: '[serverOrigin+accountId+workspaceId]',
       taskReceipts:
         '[serverOrigin+accountId+workspaceId+mutationId], [serverOrigin+accountId+workspaceId]',
       taskQueue:
@@ -569,6 +581,8 @@ export const tableNames: readonly string[] = [
   'stagedTasks',
   'taskQueue',
   'taskReceipts',
+  'taskMembers',
+  'taskLists',
   'drafts',
   'checkpoints',
   'contents',
@@ -623,6 +637,8 @@ export function createDatabase(
   for (const entry of schemaVersions)
     db.version(entry.version).stores(entry.stores);
   const tables: Tables = {
+    taskLists: db.table('taskLists'),
+    taskMembers: db.table('taskMembers'),
     taskReceipts: db.table('taskReceipts'),
     taskQueue: db.table('taskQueue'),
     tasks: db.table('tasks'),

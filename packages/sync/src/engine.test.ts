@@ -68,6 +68,10 @@ type Staged = {
 /** An in-memory `LocalStore` with controllable time. */
 class FakeStore implements LocalStore {
   readonly tasks: LocalStore['tasks'] = {
+    readMembers: () => Promise.resolve([]),
+    cacheMembers: () => Promise.resolve(),
+    readList: () => Promise.resolve([]),
+    cacheList: () => Promise.resolve(),
     list: () => Promise.resolve([]),
     read: () => Promise.resolve({ tasks: [], completions: [] }),
     enqueue: () => {
