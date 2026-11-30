@@ -6598,6 +6598,12 @@ await test('the version 2 snapshot keeps local work and commits task changes wit
       tasks: [],
       completions: [],
     });
+    await local.tasks.cacheList(account, workspace, 'today', [task], '16');
+    assert.deepEqual(
+      await local.tasks.readList(account, workspace, 'today'),
+      [],
+    );
+    assert.deepEqual((await local.tasks.read(account, workspace)).tasks, []);
     await local.tasks.settle(account, workspace, create, {
       kind: 'refused',
       reason: 'invalid',

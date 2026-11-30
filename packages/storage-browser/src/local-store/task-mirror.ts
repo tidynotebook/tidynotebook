@@ -61,14 +61,22 @@ export async function applyTaskRecord(
     partition.workspaceId,
   ];
   switch (record.kind) {
-    case 'task':
+    case 'task': {
       if (record.task.workspaceId !== partition.workspaceId)
         throw new LocalStorageError(
           'corrupt',
           'A task belongs to another workspace.',
         );
-      await tables.tasks.put({ ...partition, task: record.task });
+      const previous = await tables.tasks.get([
+        partition.serverOrigin,
+        partition.accountId,
+        partition.workspaceId,
+        record.task.id,
+      ]);
+      if (!previous || record.task.revision >= previous.task.revision)
+        await tables.tasks.put({ ...partition, task: record.task });
       break;
+    }
     case 'task_completion':
       if (record.completion.workspaceId !== partition.workspaceId)
         throw new LocalStorageError(

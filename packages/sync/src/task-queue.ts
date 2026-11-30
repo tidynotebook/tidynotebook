@@ -74,6 +74,7 @@ export type TaskQueueStore = {
     workspaceId: string,
     list: string,
     tasks: readonly Task[],
+    startCursor: string | null,
   ): Promise<void>;
   list(
     accountId: string,
