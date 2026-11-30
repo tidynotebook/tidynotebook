@@ -582,8 +582,8 @@ Both run as jobs in `apps/server`, in every server process.
 - A job cycle runs every 15 seconds. It computes schedules, plans deliveries,
   then starts the sender, which drains the available deliveries.
   A new schedule, a changed instant or recipient, or a restored reminder is
-  stale if its instant is already more than 5 minutes in the past. In a short transaction it claims due
-  `reminder_schedule` rows with `FOR UPDATE SKIP LOCKED`. For each row, it
+  stale if its instant is already more than 5 minutes in the past. The planner claims due
+  `reminder_schedule` rows with `FOR UPDATE SKIP LOCKED` in a short transaction. For each row, it
   writes one delivery for each enabled channel of the recipient, with the
   schedule generation and the channel revision, and marks the row planned. A
   row more than 12 hours late is marked stale. A computation that
