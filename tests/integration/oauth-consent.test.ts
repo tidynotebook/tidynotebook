@@ -1,4 +1,5 @@
 /** The served OAuth flow and the built consent screen (record 0226). */
+import { Window } from 'happy-dom';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
@@ -150,6 +151,19 @@ async function markup(facts: OAuthConsentFacts): Promise<string> {
   return html;
 }
 
+function consentButtons(html: string) {
+  const window = new Window({
+    settings: { disableJavaScriptEvaluation: true },
+  });
+  const document = new window.DOMParser().parseFromString(html, 'text/html');
+  return [...document.querySelectorAll('button')].map((button) => ({
+    label: button.textContent.trim(),
+    pressed: button.getAttribute('aria-pressed') === 'true',
+    disabled: button.disabled,
+    area: button.closest('[role="group"]')?.getAttribute('aria-label'),
+  }));
+}
+
 /** The footer adds one trusted local image. Client identity still permits no image. */
 function withoutFooterMark(html: string): string {
   const mark = '<img src="/favicon.svg" width="16" height="16" alt=""/>';
@@ -219,7 +233,15 @@ try {
     assert.match(html, /Your answer goes to an app on this computer\./);
     assert.match(html, /aria-label="Notes access"/);
     assert.match(html, /aria-label="Tasks access"/);
-    assert.match(html, /aria-pressed="true"[^>]*>Read and write/);
+    assert.ok(
+      consentButtons(html).some(
+        (button) =>
+          button.area === 'Notes access' &&
+          button.label === 'Read and write' &&
+          button.pressed &&
+          !button.disabled,
+      ),
+    );
     assert.match(html, />Allow</);
     assert.match(html, />Cancel</);
     const answer = await giveOAuthConsent({
@@ -293,11 +315,16 @@ try {
     const facts = oauthConsentFacts(request, client.data);
     assert.ok(facts);
     const html = await markup(facts);
-    const writeButtons = [
-      ...html.matchAll(/<button([^>]*)>Read and write<\/button>/g),
-    ];
-    assert.equal(writeButtons.length, 2);
-    assert.ok(writeButtons.every((button) => button[1]?.includes('disabled')));
+    const writeButtons = consentButtons(html).filter(
+      (button) => button.label === 'Read and write',
+    );
+    assert.deepEqual(
+      writeButtons.map((button) => button.area),
+      ['Notes access', 'Tasks access'],
+    );
+    assert.ok(
+      writeButtons.every((button) => button.disabled && !button.pressed),
+    );
     const write = await consentRequest(id);
     const answer = await giveOAuthConsent({
       body: {
