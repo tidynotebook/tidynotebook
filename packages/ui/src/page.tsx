@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { Stack } from './primitives.tsx';
 import { pageGutter } from './public-layout.ts';
-import { FrameSide } from './frame-side.tsx';
+import { FrameSide, FrameSideTarget } from './frame-side.tsx';
 import { PageSections } from './page-sections.tsx';
 import {
   pageColumnClassName,
@@ -29,6 +29,7 @@ export function Page({
   readonly emptyState?: ReactNode;
   readonly sections?: readonly PageSection[] | undefined;
 }): ReactNode {
+  const { overlay } = useContext(FrameSideTarget);
   return (
     <main
       className={`${pageRowClassName()} ${pageGutter} min-h-full shrink-0 py-6 narrow-coarse:py-4`}
@@ -46,8 +47,8 @@ export function Page({
       </Stack>
       {sections && pageSectionsShown(sections) ? (
         <FrameSide>
-          <div className="pt-6 narrow-coarse:pt-4">
-            <PageSections sections={sections} />
+          <div className={overlay ? undefined : 'pt-6 narrow-coarse:pt-4'}>
+            <PageSections sections={sections} overlay={overlay} />
           </div>
         </FrameSide>
       ) : null}

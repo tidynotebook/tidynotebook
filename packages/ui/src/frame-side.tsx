@@ -1,10 +1,13 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
-export const FrameSideTarget = createContext<HTMLElement | null>(null);
+export const FrameSideTarget = createContext<{
+  readonly element: HTMLElement | null;
+  readonly overlay: boolean;
+}>({ element: null, overlay: false });
 
 export function FrameSide({ children }: { readonly children: ReactNode }) {
-  const target = useContext(FrameSideTarget);
+  const { element: target } = useContext(FrameSideTarget);
   return target ? createPortal(children, target) : null;
 }
 
