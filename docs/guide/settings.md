@@ -68,6 +68,30 @@ device starts with it.
 The avatar menu also has a **Theme** item. It moves from **System** to
 **Light** to **Dark**. See [Appearance and shortcuts](appearance-and-shortcuts.md).
 
+## Lists
+
+In **Tasks**, turn on **Show tasks from all workspaces** to include your other
+workspaces in Today, Upcoming and Assigned.
+
+## Reminders
+
+Choose an **Automatic reminder** for tasks that have a deadline time.
+**Set time zone automatically** uses the time zone of the device when you
+open the app or return to it. Turn it off to choose a time zone yourself.
+
+## Channels
+
+In **Notifications**, select **Add channel** and **Subscribe** to receive
+reminders on this browser. Allow notifications when the browser asks. On an
+iPhone, open the Home Screen app first. Use **Test** to check delivery. Use
+the switch beside a channel to pause it, or open its menu to remove it.
+
+## On the lock screen
+
+Turn off **Show the task name** to show the title **Reminder** with the
+deadline. This choice applies to your current channels and each new channel.
+To change one channel, open its menu and change **Show the task name** there.
+
 ## Spelling
 
 **Check spelling** is under **Editor** on **Appearance and editor**. It lets
