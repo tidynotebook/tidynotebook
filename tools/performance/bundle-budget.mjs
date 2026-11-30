@@ -18,6 +18,7 @@ const dist = resolve(root, 'apps/web/dist/web');
 // Keep the existing first-screen measurement and compression unchanged.
 const ceilingBytes = firstScreenCeilingBytes;
 const budgetBytes = firstScreenBudgetBytes;
+/** @param {readonly string[]} chunks */
 async function measure(chunks) {
   const scripts = await firstScreenScripts(dist, [], chunks);
   const files = scripts.map((script) => ({
