@@ -463,11 +463,13 @@ requires the protocol upgrade before the new format.
   completions names, with all its fields. A `task` feed record also carries a
   completed task, so the client always has the title of a completion it shows.
   Older completions and their tasks are an online read.
-- The server pins the version and the included areas in the snapshot header.
-  A file item pins its revision. A task or completion item pins its value at
-  the same cursor, because later edits can change a task or remove a
-  completion. Existing snapshot rows use version 1 and keep their pinned
-  revisions.
+- The server takes the included areas from the caller's verified grant and
+  stores them with the protocol version in the snapshot header. The capture
+  reads only those areas. A file item pins one revision. A task item freezes
+  the task, its reminders and its recent completions in the capture
+  transaction. Each item has exactly one form. Later edits and a Reopen do
+  not change a captured page. Existing snapshot rows use version 1. The
+  same expiry and cleanup remove the task items with their snapshot.
 - The device stores each feed page and its cursor in one IndexedDB
   transaction, so a crash cannot skip a record.
 
