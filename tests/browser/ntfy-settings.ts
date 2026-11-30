@@ -28,7 +28,11 @@ function button(name: string) {
   browser('find', 'role', 'button', 'click', '--name', name, '--exact');
 }
 function newForm() {
-  button('Add channel');
+  const opener =
+    "Array.from(document.querySelectorAll('button')).find(b => b.getClientRects().length && b.textContent.trim() === 'Add channel')";
+  browser('wait', '--fn', 'Boolean(' + opener + ')');
+  browser('eval', opener + '.focus()');
+  browser('press', 'Enter');
   button('Set up ntfy');
   browser('wait', '#ntfy-topic');
   const topic = browser('get', 'value', '#ntfy-topic');
