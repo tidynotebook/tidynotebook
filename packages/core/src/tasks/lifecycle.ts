@@ -20,7 +20,7 @@ export type CompletionChange =
       readonly completionId: string;
     };
 
-export async function completeTask(
+export function completeTask(
   task: Task,
   input: {
     readonly occurrenceId: string;
@@ -30,7 +30,7 @@ export async function completeTask(
     readonly at: string;
     readonly today: string;
   },
-): Promise<CompletionChange> {
+): CompletionChange {
   if (!actionsForRole(input.role).includes('write'))
     return { kind: 'refused', reason: 'permission' };
   if (task.trashedAt) return { kind: 'refused', reason: 'trashed' };
@@ -57,7 +57,7 @@ export async function completeTask(
         ...task,
         revision: task.revision + 1,
         due: { ...task.due, date: next },
-        occurrenceId: await followingOccurrenceId(task.occurrenceId, next),
+        occurrenceId: followingOccurrenceId(task.occurrenceId, next),
       },
     };
   return {

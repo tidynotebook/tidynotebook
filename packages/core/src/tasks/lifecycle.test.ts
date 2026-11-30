@@ -41,13 +41,13 @@ function example() {
   assert.ok(result.kind === 'created');
   return result.task;
 }
-await test('advancing an occurrence gives the standard UUID v5 value', async () => {
+await test('advancing an occurrence gives the standard UUID v5 value', () => {
   assert.equal(
-    await followingOccurrenceId(original, '2026-12-08'),
+    followingOccurrenceId(original, '2026-12-08'),
     'b3aa1394-a5a1-5d0e-8707-75795006f2f3',
   );
 });
-await test('retries of Complete and Reopen cannot undo later work', async () => {
+await test('retries of Complete and Reopen cannot undo later work', () => {
   const task = example();
   assert.deepEqual(task.reminders, [{ id: 'automatic', kind: 'automatic' }]);
   const input = {
@@ -58,14 +58,14 @@ await test('retries of Complete and Reopen cannot undo later work', async () => 
     at: commandContext.at,
     today: '2026-11-30',
   };
-  assert.deepEqual(await completeTask(task, { ...input, role: 'viewer' }), {
+  assert.deepEqual(completeTask(task, { ...input, role: 'viewer' }), {
     kind: 'refused',
     reason: 'permission',
   });
-  const first = await completeTask(task, input);
+  const first = completeTask(task, input);
   assert.ok(first.kind === 'completed');
   assert.equal(first.task.due?.date, '2026-12-08');
-  assert.deepEqual(await completeTask(first.task, input), {
+  assert.deepEqual(completeTask(first.task, input), {
     kind: 'unchanged',
   });
   assert.deepEqual(
@@ -78,7 +78,7 @@ await test('retries of Complete and Reopen cannot undo later work', async () => 
   const reopened = reopenTask(first.task, first.completion, 'first', ctx.role);
   assert.ok(reopened.kind === 'reopened');
   assert.equal(reopened.task.occurrenceId, original);
-  const again = await completeTask(reopened.task, {
+  const again = completeTask(reopened.task, {
     ...input,
     completionId: 'second',
   });
