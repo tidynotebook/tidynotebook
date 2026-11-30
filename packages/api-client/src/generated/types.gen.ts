@@ -1111,6 +1111,14 @@ export type DeleteFileInput = {
 export type DeviceId = string;
 
 /**
+ * The time zone of the device and the preference version that it last read.
+ */
+export type DeviceTimeZoneReport = {
+    deviceTimeZone: string;
+    version: number;
+};
+
+/**
  * The generation of the document of one note. Identities of one epoch say nothing about another, so two states are compared inside one epoch only. Routine compaction keeps the epoch; a migration or an explicit repair starts a new one.
  */
 export type DocumentEpoch = number;
@@ -2429,6 +2437,10 @@ export type Preferences = {
      * The themes that the account imported, oldest first.
      */
     readonly themes: Array<ImportedTheme>;
+    /**
+     * The task settings. A server with task support supplies them.
+     */
+    readonly tasks?: TaskPreferences;
 };
 
 /**
@@ -2447,6 +2459,10 @@ export type PreferencesInput = {
      * Whether the editor checks the spelling of a note.
      */
     spellCheck?: boolean;
+    /**
+     * Change task settings or report a device time zone.
+     */
+    tasks?: TaskPreferencesChange | DeviceTimeZoneReport;
 };
 
 /**
@@ -3609,6 +3625,42 @@ export type TaskMutation = {
 };
 
 /**
+ * The task list and reminder settings of the account.
+ */
+export type TaskPreferences = {
+    /**
+     * The IANA time zone, or null until the account sets one.
+     */
+    timeZone: string | null;
+    /**
+     * Whether the account takes the time zone of its device.
+     */
+    timeZoneAutomatic: boolean;
+    /**
+     * The version that a device sends with its time zone report.
+     */
+    readonly version: number;
+    /**
+     * Whether task lists include the other workspaces of the account.
+     */
+    allWorkspaces: boolean;
+    /**
+     * Minutes before a timed deadline, or null to turn the reminder off.
+     */
+    automaticReminderMinutes: null | 0 | 10 | 30 | 60;
+};
+
+export type TaskPreferencesChange = {
+    /**
+     * The IANA time zone to use when automatic time zones are off.
+     */
+    timeZone?: string;
+    timeZoneAutomatic?: boolean;
+    allWorkspaces?: boolean;
+    automaticReminderMinutes?: null | 0 | 10 | 30 | 60;
+};
+
+/**
  * One reminder of a task.
  */
 export type TaskReminder = {
@@ -4627,6 +4679,28 @@ export type SyncUpdateRecordWritable = {
      * Names this record form.
      */
     kind: 'update';
+};
+
+/**
+ * The task list and reminder settings of the account.
+ */
+export type TaskPreferencesWritable = {
+    /**
+     * The IANA time zone, or null until the account sets one.
+     */
+    timeZone: string | null;
+    /**
+     * Whether the account takes the time zone of its device.
+     */
+    timeZoneAutomatic: boolean;
+    /**
+     * Whether task lists include the other workspaces of the account.
+     */
+    allWorkspaces: boolean;
+    /**
+     * Minutes before a timed deadline, or null to turn the reminder off.
+     */
+    automaticReminderMinutes: null | 0 | 10 | 30 | 60;
 };
 
 /**

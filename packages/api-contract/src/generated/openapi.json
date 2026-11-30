@@ -12639,6 +12639,27 @@
         "minLength": 1,
         "maxLength": 128
       },
+      "DeviceTimeZoneReport": {
+        "type": "object",
+        "description": "The time zone of the device and the preference version that it last read.",
+        "additionalProperties": false,
+        "required": [
+          "deviceTimeZone",
+          "version"
+        ],
+        "properties": {
+          "deviceTimeZone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        }
+      },
       "DocumentEpoch": {
         "type": "integer",
         "description": "The generation of the document of one note. Identities of one epoch say nothing about another, so two states are compared inside one epoch only. Routine compaction keeps the epoch; a migration or an explicit repair starts a new one.",
@@ -15652,6 +15673,15 @@
             "items": {
               "$ref": "#/components/schemas/ImportedTheme"
             }
+          },
+          "tasks": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaskPreferences"
+              }
+            ],
+            "readOnly": true,
+            "description": "The task settings. A server with task support supplies them."
           }
         }
       },
@@ -15680,6 +15710,17 @@
           "spellCheck": {
             "type": "boolean",
             "description": "Whether the editor checks the spelling of a note."
+          },
+          "tasks": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TaskPreferencesChange"
+              },
+              {
+                "$ref": "#/components/schemas/DeviceTimeZoneReport"
+              }
+            ],
+            "description": "Change task settings or report a device time zone."
           }
         }
       },
@@ -18382,6 +18423,87 @@
             ]
           }
         ]
+      },
+      "TaskPreferences": {
+        "type": "object",
+        "description": "The task list and reminder settings of the account.",
+        "additionalProperties": false,
+        "required": [
+          "timeZone",
+          "timeZoneAutomatic",
+          "version",
+          "allWorkspaces",
+          "automaticReminderMinutes"
+        ],
+        "properties": {
+          "timeZone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The IANA time zone, or null until the account sets one."
+          },
+          "timeZoneAutomatic": {
+            "type": "boolean",
+            "description": "Whether the account takes the time zone of its device."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "readOnly": true,
+            "description": "The version that a device sends with its time zone report."
+          },
+          "allWorkspaces": {
+            "type": "boolean",
+            "description": "Whether task lists include the other workspaces of the account."
+          },
+          "automaticReminderMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              null,
+              0,
+              10,
+              30,
+              60
+            ],
+            "description": "Minutes before a timed deadline, or null to turn the reminder off."
+          }
+        }
+      },
+      "TaskPreferencesChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "timeZone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "The IANA time zone to use when automatic time zones are off."
+          },
+          "timeZoneAutomatic": {
+            "type": "boolean"
+          },
+          "allWorkspaces": {
+            "type": "boolean"
+          },
+          "automaticReminderMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              null,
+              0,
+              10,
+              30,
+              60
+            ]
+          }
+        }
       },
       "TaskReminder": {
         "description": "One reminder of a task.",
