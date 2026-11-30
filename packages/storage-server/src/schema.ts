@@ -982,6 +982,9 @@ export const snapshots = pgTable(
   'snapshots',
   {
     tokenHash: text('token_hash').primaryKey(),
+    protocolVersion: integer('protocol_version').notNull().default(1),
+    includesNotes: boolean('includes_notes').notNull().default(true),
+    includesTasks: boolean('includes_tasks').notNull().default(false),
     workspaceId: uuid('workspace_id')
       .notNull()
       .references(() => workspaces.id),
@@ -1012,11 +1015,18 @@ export const snapshotItems = pgTable(
     workspaceId: uuid('workspace_id')
       .notNull()
       .references(() => workspaces.id),
-    fileId: uuid('file_id').notNull(),
-    revisionId: uuid('revision_id').notNull(),
+    fileId: uuid('file_id'),
+    revisionId: uuid('revision_id'),
+    kind: text('kind').notNull().default('file'),
+    payload: jsonb('payload'),
   },
   (table) => [
     primaryKey({ columns: [table.tokenHash, table.ordinal] }),
+    check(
+      'snapshot_item_content',
+      sql`(${table.kind} = 'file' and ${table.fileId} is not null and ${table.revisionId} is not null and ${table.payload} is null) or
+      (${table.kind} in ('task','task_completion') and ${table.fileId} is null and ${table.revisionId} is null and ${table.payload} is not null)`,
+    ),
     foreignKey({
       name: 'snapshot_items_revision_fk',
       columns: [table.workspaceId, table.revisionId],

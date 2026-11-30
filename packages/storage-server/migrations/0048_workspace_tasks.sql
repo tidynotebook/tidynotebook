@@ -130,11 +130,18 @@ CREATE TABLE "tasks" (
 	CONSTRAINT "tasks_fields_check" CHECK (length(btrim("tasks"."title")) between 1 and 500 and length("tasks"."description") <= 10000 and "tasks"."priority" between 1 and 4 and "tasks"."revision" > 0 and ("tasks"."due_time" is null or "tasks"."due_date" is not null) and ("tasks"."repeat" is null or "tasks"."due_date" is not null) and (("tasks"."trashed_at" is null) = ("tasks"."trash_token" is null)))
 );
 --> statement-breakpoint
+ALTER TABLE "snapshot_items" ALTER COLUMN "file_id" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "snapshot_items" ALTER COLUMN "revision_id" DROP NOT NULL;--> statement-breakpoint
 ALTER TABLE "account_preferences" ADD COLUMN "time_zone" text;--> statement-breakpoint
 ALTER TABLE "account_preferences" ADD COLUMN "time_zone_automatic" boolean DEFAULT true NOT NULL;--> statement-breakpoint
 ALTER TABLE "account_preferences" ADD COLUMN "task_preference_version" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
 ALTER TABLE "account_preferences" ADD COLUMN "task_all_workspaces" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "account_preferences" ADD COLUMN "automatic_reminder_minutes" integer DEFAULT 0;--> statement-breakpoint
+ALTER TABLE "snapshot_items" ADD COLUMN "kind" text DEFAULT 'file' NOT NULL;--> statement-breakpoint
+ALTER TABLE "snapshot_items" ADD COLUMN "payload" jsonb;--> statement-breakpoint
+ALTER TABLE "snapshots" ADD COLUMN "protocol_version" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
+ALTER TABLE "snapshots" ADD COLUMN "includes_notes" boolean DEFAULT true NOT NULL;--> statement-breakpoint
+ALTER TABLE "snapshots" ADD COLUMN "includes_tasks" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "sync_changes" ADD COLUMN "visible_to_version_one" boolean DEFAULT true NOT NULL;--> statement-breakpoint
 ALTER TABLE "sync_changes" ADD COLUMN "payload" jsonb;--> statement-breakpoint
 ALTER TABLE "notification_channels" ADD CONSTRAINT "notification_channels_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -161,8 +168,9 @@ CREATE UNIQUE INDEX "tasks_source_idx" ON "tasks" USING btree ("workspace_id","s
 CREATE INDEX "tasks_workspace_due_idx" ON "tasks" USING btree ("workspace_id","state","due_date","due_time");--> statement-breakpoint
 CREATE INDEX "tasks_assignee_due_idx" ON "tasks" USING btree ("assignee_id","state","due_date","due_time");--> statement-breakpoint
 CREATE INDEX "tasks_trash_idx" ON "tasks" USING btree ("workspace_id","trashed_at");--> statement-breakpoint
-CREATE INDEX "sync_changes_v1_cursor_idx" ON "sync_changes" USING btree ("workspace_id","cursor") WHERE "sync_changes"."visible_to_version_one";
---> statement-breakpoint
+CREATE INDEX "sync_changes_v1_cursor_idx" ON "sync_changes" USING btree ("workspace_id","cursor") WHERE "sync_changes"."visible_to_version_one";--> statement-breakpoint
+ALTER TABLE "snapshot_items" ADD CONSTRAINT "snapshot_item_content" CHECK (("snapshot_items"."kind" = 'file' and "snapshot_items"."file_id" is not null and "snapshot_items"."revision_id" is not null and "snapshot_items"."payload" is null) or
+      ("snapshot_items"."kind" in ('task','task_completion') and "snapshot_items"."file_id" is null and "snapshot_items"."revision_id" is null and "snapshot_items"."payload" is not null));--> statement-breakpoint
 DO $$
 DECLARE
   name text;

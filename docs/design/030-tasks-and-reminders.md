@@ -463,6 +463,11 @@ requires the protocol upgrade before the new format.
   completions names, with all its fields. A `task` feed record also carries a
   completed task, so the client always has the title of a completion it shows.
   Older completions and their tasks are an online read.
+- The server pins the version and the included areas in the snapshot header.
+  A file item pins its revision. A task or completion item pins its value at
+  the same cursor, because later edits can change a task or remove a
+  completion. Existing snapshot rows use version 1 and keep their pinned
+  revisions.
 - The device stores each feed page and its cursor in one IndexedDB
   transaction, so a crash cannot skip a record.
 
