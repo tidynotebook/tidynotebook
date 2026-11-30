@@ -2397,11 +2397,13 @@ await test('a server with a later protocol gets no push and no pull', async () =
   assert.equal(store.lease, null);
 });
 
-await test('a server without the protocol operation serves version 1', async () => {
+await test('a version 2 client keeps queued work on a server without the protocol operation', async () => {
   const store = new FakeStore();
   store.enqueue(queuedEntry('file-a', 'rev-a', '# A\n', null, 'mutation-1'));
   store.cursors.set(`${accountId}/${workspaceId}`, '0');
   const notices: SyncNotice[] = [];
+  const queued = structuredClone(store.queued());
+  let pulls = 0;
   const ops = stubOperations({
     syncProtocol: () =>
       Promise.resolve({
@@ -2413,11 +2415,13 @@ await test('a server without the protocol operation serves version 1', async () 
         ok: true as const,
         value: accepted(input.mutationId, ['rev-a'], '1'),
       }),
-    changes: (cursor) =>
-      Promise.resolve({
+    changes: (cursor) => {
+      pulls += 1;
+      return Promise.resolve({
         ok: true as const,
         value: { changes: [], nextCursor: cursor },
-      }),
+      });
+    },
   });
   const engine = createSyncEngine(store, accountId, workspaceId, {
     ownerId: 'owner-1',
@@ -2431,14 +2435,18 @@ await test('a server without the protocol operation serves version 1', async () 
   });
   const controller = new AbortController();
   const running = engine.run(controller.signal);
-  await waitFor(() => ops.commitCalls.length === 1);
-  controller.abort();
-  await running;
-  // Version 1 is the version of this build, so a legacy server fits.
-  assert.equal(syncProtocolVersion, 1);
-  assert.equal(
-    notices.some((notice) => notice.kind === 'protocol'),
-    false,
+  try {
+    await waitFor(() => notices.some((notice) => notice.kind === 'protocol'));
+  } finally {
+    controller.abort();
+    await running;
+  }
+  assert.equal(ops.commitCalls.length, 0);
+  assert.equal(pulls, 0);
+  assert.deepEqual(store.queued(), queued);
+  assert.deepEqual(
+    notices.filter((notice) => notice.kind === 'protocol'),
+    [{ kind: 'protocol', fit: 'server-behind' }],
   );
 });
 
