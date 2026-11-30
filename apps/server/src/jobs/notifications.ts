@@ -7,7 +7,7 @@ import type { Seal } from '../auth/seal.ts';
 
 export function createNotificationJobs(
   store: NotificationWork,
-  adapters: readonly ChannelAdapter[],
+  adapters: readonly ChannelAdapter<AbortSignal>[],
   seal: Seal,
 ) {
   const registry = new Map(adapters.map((adapter) => [adapter.kind, adapter]));

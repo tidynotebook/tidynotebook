@@ -19,7 +19,7 @@ export interface NotificationConfig {
   readonly secret: unknown;
 }
 
-export interface ChannelAdapter {
+export interface ChannelAdapter<Signal> {
   readonly kind: string;
   readonly capabilities: {
     readonly badge: boolean;
@@ -30,7 +30,7 @@ export interface ChannelAdapter {
   send(
     message: NotificationMessage,
     config: NotificationConfig,
-    signal: AbortSignal,
+    signal: Signal,
   ): Promise<SendResult>;
 }
 

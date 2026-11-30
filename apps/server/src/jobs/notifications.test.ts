@@ -36,7 +36,7 @@ await test('the sender opens the channel secret after dispatch and returns the a
       results.push(result);
     },
   };
-  const adapter: ChannelAdapter = {
+  const adapter: ChannelAdapter<AbortSignal> = {
     kind: 'test',
     capabilities: { badge: true, replaceByTag: true, priority: false },
     validate: () => ({ public: {}, secret: {} }),
