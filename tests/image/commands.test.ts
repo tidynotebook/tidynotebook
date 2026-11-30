@@ -500,7 +500,9 @@ await test('migrate rotates the worker login with the runtime password', async (
           await worker.computeSchedules();
           console.log('connected');
         } catch (error) {
+          if (error.code !== '28P01') throw error;
           console.log(error.code);
+          process.exitCode = 3;
         } finally {
           await worker.close();
         }
@@ -508,8 +510,8 @@ await test('migrate rotates the worker login with the runtime password', async (
       ],
     });
     const answer = await finish(name);
-    assert.equal(answer.code, 0, answer.output);
-    assert.equal(answer.output.trim(), expected);
+    assert.equal(answer.code, expected === 'connected' ? 0 : 3, answer.output);
+    assert.ok(answer.output.split(/\r?\n/).includes(expected), answer.output);
   }
 });
 
