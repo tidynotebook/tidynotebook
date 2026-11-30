@@ -6,12 +6,12 @@ import {
   drawerPanelClassName,
   drawerTreeClassName,
 } from './drawer.ts';
-import { defaultSidebarSize } from './sidebar-size.ts';
+import { readPanelSize } from './frame-size.ts';
 
 /** The classes of one drawer state, as a list. */
 function classes(open: boolean, collapsed = false): readonly string[] {
   return drawerClassName(open, {
-    ...defaultSidebarSize,
+    ...readPanelSize('left', null),
     collapsed,
   }).split(' ');
 }
@@ -60,17 +60,12 @@ await test('the phone overlay opens whatever the wide frame collapsed', () => {
   assert.ok(!open.includes('max-md:invisible'));
 });
 
-await test('the panel carries the width of the chosen step', () => {
+await test('a narrow frame uses the drawer above the phone breakpoint', () => {
+  const size = readPanelSize('left', null);
   assert.ok(
-    drawerClassName(false, { step: 'widest', collapsed: false }).includes(
-      'w-92',
-    ),
+    drawerClassName(false, size, true).split(' ').includes('invisible'),
   );
-  assert.ok(
-    drawerClassName(false, { step: 'narrow', collapsed: false }).includes(
-      'w-68',
-    ),
-  );
+  assert.ok(!drawerClassName(true, size, true).includes('md:top-header'));
 });
 
 await test('only the tree region scrolls between the fixed top and footer', () => {

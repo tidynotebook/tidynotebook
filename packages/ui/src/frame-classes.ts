@@ -1,6 +1,6 @@
 /** Shared geometry for document frames and their controls. */
 import { fixedRegionClasses } from './scroll-classes.ts';
-import { pageRowClassName, pageSideClassName } from './layout-classes.ts';
+import { pageRowClassName } from './layout-classes.ts';
 import { controlStripClassName, focusOutline } from './control-classes.ts';
 import { transitionSurface } from './motion.ts';
 import { pageGutter } from './public-layout.ts';
@@ -19,13 +19,13 @@ export function noteEditorHostClassName(): string {
 }
 /** The visible note side region owns the right edge of the frame. */
 export function noteEditorGutterClassName(): string {
-  return `${pageGutter} xl:pr-0 coarse:xl:pr-0`;
+  return pageGutter;
 }
 export function noteRowClassName(): string {
   return `${pageRowClassName()} overflow-hidden flex-1`;
 }
 export function noteSideRegionClassName(): string {
-  return `${pageSideClassName()} overflow-hidden`;
+  return 'flex h-full overflow-hidden flex-col';
 }
 export function noteOutlineScrollClassName(): string {
   return 'overflow-hidden overflow-y-auto overscroll-contain';

@@ -145,12 +145,12 @@ export {
   Card,
   EmptyState,
   ListRow,
-  Page,
   pageGutter,
   PageBackProvider,
   PageHeader,
   PageRegion,
 } from './layout.tsx';
+export { Page } from './page.tsx';
 export type { PageSection } from './layout-classes.ts';
 export {
   checkoutFrameClassName,
@@ -370,12 +370,7 @@ export { PreviewSurface } from './preview-surface.tsx';
 export { Dialog as Sheet } from './dialog.tsx';
 
 export * from './frame-classes.ts';
-export {
-  ApplicationContent,
-  FrameNotices,
-  sidebarInsetClassName,
-  type SidebarWidth,
-} from './application-content.tsx';
+export { ApplicationContent, FrameNotices } from './application-content.tsx';
 export { NavigationHeading } from './navigation-heading.tsx';
 export { FieldPopover as Popover } from './field-popover.tsx';
 export { Viewport, CanvasImage } from './primitives.tsx';
@@ -397,3 +392,12 @@ export {
 } from './editor-search-classes.ts';
 
 export { diagramBlockClasses } from './diagram-classes.ts';
+
+export {
+  FrameSide,
+  FrameSideTarget,
+  frameSideClass,
+  frameSidebarClass,
+} from './frame-side.tsx';
+
+export { frameEdgeHover } from './motion.ts';

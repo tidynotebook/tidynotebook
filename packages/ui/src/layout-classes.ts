@@ -34,7 +34,7 @@ export function pageColumnClassName(): string {
 }
 
 /**
- * The note side region at extra large widths.
+ * The guide reserves a fixed outline column on wide screens.
  */
 export function pageSideClassName(): string {
   return 'hidden w-56 shrink-0 flex-col xl:flex';

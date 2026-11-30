@@ -5,6 +5,7 @@ import {
   FrameNotices,
   Panel,
   PanelHeader,
+  PhoneSheetHeader,
   useToolbarOverflow,
   Stack,
   Region,
@@ -27,7 +28,8 @@ import {
   type MenuItem,
   type MenuAnchor,
   focusOutline,
-  focusOutlineInset,
+  FrameSideTarget,
+  frameSideClass,
   Notice,
   PageBackProvider,
   pageGutter,
@@ -64,7 +66,7 @@ import { useNavigationDrawer } from './use-navigation-drawer.ts';
  * (decision 0069). No row of it is a filled button, because the one
  * action of a screen lives in the screen (decision 0062). Its width and its
  * collapse state belong to the person and live in browser settings, where
- * `./sidebar-size.ts` holds the steps and `./drawer.ts` turns one state into
+ * `./frame-size.ts` reads the width and `./drawer.ts` turns one state into
  * classes. Every route below owns exactly one `main` landmark.
  *
  * The tree marks two things at once: the note the screen shows, and the
@@ -172,15 +174,8 @@ import {
   drawerClassName,
   drawerTreeClassName,
 } from './drawer.ts';
-import {
-  formatSidebarSize,
-  parseSidebarSize,
-  sidebarSizeStorageKey,
-  sidebarWidthPx,
-  stepAfterKey,
-  stepForWidth,
-  type SidebarSize,
-} from './sidebar-size.ts';
+import { FrameSeparator } from './frame-separator.tsx';
+import { useFrameSize } from './use-frame-size.ts';
 import { useTreeDrag } from './tree-drag.ts';
 import { NoteTree } from './tree.tsx';
 import type {
@@ -592,7 +587,7 @@ function Sidebar({
         data-scroll-edge="above"
         className="ui-sidebar-top"
       >
-        <PanelHeader className="ui-sidebar-header md:hidden">
+        <PanelHeader className="ui-sidebar-header md:hidden frame-drawer:flex">
           <span className="text-title-header text-strong">
             {sidebarViewLabels[view]}
           </span>
@@ -951,151 +946,6 @@ function Sidebar({
   );
 }
 
-/** The sidebar width and collapse state of this device. */
-type SidebarControl = {
-  readonly size: SidebarSize;
-  readonly setStep: (step: SidebarSize['step']) => void;
-  readonly toggleCollapsed: () => void;
-};
-
-/**
- * Keeps the sidebar width and the collapse choice across reloads.
- *
- * Both are choices of this person on this device, so they live next to the
- * open folders of the tree in browser settings and never reach the account.
- */
-function useSidebarSize(): SidebarControl {
-  const [size, setSize] = useState<SidebarSize>(() => {
-    try {
-      return parseSidebarSize(
-        window.localStorage.getItem(sidebarSizeStorageKey),
-      );
-    } catch {
-      return parseSidebarSize(null);
-    }
-  });
-
-  /**
-   * Moves to one size and stores it.
-   *
-   * A drag reports every pointer move, and most of those moves land on the
-   * step the sidebar already has. The write is therefore skipped when nothing
-   * changed, so one gesture writes once for each step it crosses.
-   */
-  const change = useCallback(
-    (next: (current: SidebarSize) => SidebarSize): void => {
-      setSize((current) => {
-        const wanted = next(current);
-        if (
-          wanted.step === current.step &&
-          wanted.collapsed === current.collapsed
-        )
-          return current;
-        try {
-          window.localStorage.setItem(
-            sidebarSizeStorageKey,
-            formatSidebarSize(wanted),
-          );
-        } catch {
-          // The sidebar still works when browser preference storage fails.
-        }
-        return wanted;
-      });
-    },
-    [],
-  );
-
-  const setStep = useCallback(
-    (step: SidebarSize['step']): void => {
-      // A drag on a collapsed sidebar means the person wants it back.
-      change(() => ({ step, collapsed: false }));
-    },
-    [change],
-  );
-
-  const toggleCollapsed = useCallback((): void => {
-    change((current) => ({ ...current, collapsed: !current.collapsed }));
-  }, [change]);
-
-  return useMemo(
-    () => ({ size, setStep, toggleCollapsed }),
-    [size, setStep, toggleCollapsed],
-  );
-}
-
-/**
- * The edge of the sidebar that sets its width.
- *
- * It is a separator, which is the role a person and a screen reader both know
- * for this control: a pointer drags it, and the arrow keys move it one step
- * at a time, so the width is reachable without a pointer. The width moves in
- * named steps, because presentation comes from utility classes and a pixel
- * width would need an inline style.
- *
- * The hit area is wider than the line a person sees, so the edge is easy to
- * catch. It is hidden below the medium width, where the sidebar is an overlay
- * that covers the screen and has no width to set.
- */
-function SidebarResizer({
-  size,
-  onStep,
-}: {
-  readonly size: SidebarSize;
-  readonly onStep: (step: SidebarSize['step']) => void;
-}): ReactNode {
-  const [dragging, setDragging] = useState(false);
-
-  const follow = useCallback(
-    (clientX: number): void => {
-      onStep(stepForWidth(clientX));
-    },
-    [onStep],
-  );
-
-  useEffect(() => {
-    if (!dragging) return;
-    const onMove = (event: PointerEvent): void => {
-      event.preventDefault();
-      follow(event.clientX);
-    };
-    const onUp = (): void => setDragging(false);
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
-    // A drag over text would select it, which makes the gesture look broken.
-    const previous = document.body.style.userSelect;
-    document.body.style.userSelect = 'none';
-    return () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
-      document.body.style.userSelect = previous;
-    };
-  }, [dragging, follow]);
-
-  return (
-    <div
-      role="separator"
-      aria-label="Sidebar width"
-      aria-orientation="vertical"
-      aria-valuenow={sidebarWidthPx(size.step)}
-      aria-valuemin={sidebarWidthPx('narrow')}
-      aria-valuemax={sidebarWidthPx('widest')}
-      tabIndex={0}
-      className={`absolute bottom-0 right-0 top-0 z-10 hidden w-2 translate-x-1 cursor-col-resize md:block ${focusOutlineInset}`}
-      onPointerDown={(event) => {
-        event.preventDefault();
-        setDragging(true);
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-        event.preventDefault();
-        onStep(stepAfterKey(size.step, event.key === 'ArrowRight' ? 1 : -1));
-      }}
-    />
-  );
-}
-
 /** The old Settings routes load through the frame chunk (issue 517). */
 export { loadLegacySettings } from './settings-modal.tsx';
 
@@ -1223,8 +1073,73 @@ function ShellFrame({
     setSelectedFolder('');
   }, [workspaceId]);
   const framePage = framePageOf(matches.map((match) => match.handle));
-  const sidebar = useSidebarSize();
-  const displayedSidebar = sidebar.size;
+  const geometry = useFrameSize();
+  const displayedSidebar = geometry.left.size;
+  const [sideTarget, setSideTarget] = useState<HTMLDivElement | null>(null);
+  const [sideAvailable, setSideAvailable] = useState(false);
+  useLayoutEffect(() => {
+    if (!sideTarget) return;
+    const update = () => setSideAvailable(sideTarget.childElementCount > 0);
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(sideTarget, { childList: true });
+    return () => observer.disconnect();
+  }, [sideTarget]);
+  const sideButton = useRef<HTMLButtonElement>(null);
+  const sideOpener = useRef<HTMLElement | null>(null);
+  const sideCloseButton = useRef<HTMLButtonElement>(null);
+  const focusSideOnOpen = useRef(false);
+  const [openOverlayRoute, setOpenOverlayRoute] = useState<string | null>(null);
+  const overlay = geometry.overlay;
+  const sideContext = useMemo(
+    () => ({ element: sideTarget, overlay }),
+    [sideTarget, overlay],
+  );
+  const sideControls = sideAvailable && !geometry.drawer;
+  const sideVisible =
+    sideAvailable &&
+    (overlay
+      ? sideControls && openOverlayRoute === location.key
+      : !geometry.right.size.collapsed);
+  useLayoutEffect(() => {
+    setOpenOverlayRoute(null);
+    sideOpener.current = null;
+    focusSideOnOpen.current = false;
+  }, [location.key, overlay, geometry.drawer]);
+  const toggleRight = geometry.right.toggle;
+  const toggleSide = useCallback(
+    (opener?: HTMLElement | null) => {
+      focusSideOnOpen.current = overlay && !sideVisible;
+      if (focusSideOnOpen.current) {
+        const active = opener ?? document.activeElement;
+        sideOpener.current =
+          active instanceof HTMLElement && active !== document.body
+            ? active
+            : sideButton.current;
+      }
+      if (overlay) setOpenOverlayRoute(sideVisible ? null : location.key);
+      else toggleRight();
+    },
+    [location.key, toggleRight, overlay, sideVisible],
+  );
+  const closeOverlay = useCallback(() => {
+    setOpenOverlayRoute(null);
+    const opener = sideOpener.current;
+    (opener?.isConnected ? opener : sideButton.current)?.focus();
+    sideOpener.current = null;
+  }, []);
+  useEffect(() => {
+    if (!overlay || !sideVisible) return;
+    if (focusSideOnOpen.current) {
+      sideCloseButton.current?.focus();
+      focusSideOnOpen.current = false;
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !event.defaultPrevented) closeOverlay();
+    }
+    window.addEventListener('keydown', escape);
+    return () => window.removeEventListener('keydown', escape);
+  }, [overlay, sideVisible, closeOverlay]);
   const {
     phoneButton: menuButtonRef,
     desktopButton: desktopMenuButtonRef,
@@ -1232,9 +1147,15 @@ function ShellFrame({
     scrim: drawerScrimRef,
     rememberOpener,
     modal: navigationModal,
-  } = useNavigationDrawer(drawerOpen, setDrawerOpen);
+  } = useNavigationDrawer(drawerOpen, setDrawerOpen, geometry.drawer);
   /** Collapses or shows the sidebar. Settings is a modal, so no page hides it. */
-  const toggleSidebar = sidebar.toggleCollapsed;
+  const toggleLeft = geometry.left.toggle;
+  const toggleSidebar = useCallback(() => {
+    if (geometry.drawer) {
+      if (!drawerOpen) rememberOpener();
+      setDrawerOpen((open) => !open);
+    } else toggleLeft();
+  }, [geometry.drawer, toggleLeft, drawerOpen, rememberOpener]);
   const [sidebarView, setSidebarView] = useSidebarView();
   // The frame is the visible part of the screen, so iOS cannot scroll it
   // away under an open keyboard.
@@ -1507,6 +1428,17 @@ function ShellFrame({
               run: () => daily.open(today()),
             },
           ]),
+      ...(sideControls
+        ? [
+            {
+              id: 'toggle-side-region',
+              label: 'Show or hide the side region',
+              keywords: 'details outline panel',
+              icon: 'sidebar' as const,
+              run: toggleSide,
+            },
+          ]
+        : []),
       {
         id: 'toggle-sidebar',
         label: 'Show or hide the sidebar',
@@ -1723,6 +1655,8 @@ function ShellFrame({
       otherWorkspaces,
       selectedFolder,
       toggleSidebar,
+      toggleSide,
+      sideControls,
       templates.settings,
       themeIconName,
       workspaceId,
@@ -1736,9 +1670,20 @@ function ShellFrame({
     <SyncProvider value={sync}>
       <DeleteNoticeProvider>
         <div
+          ref={geometry.frame}
+          data-frame-drawer={geometry.drawer || undefined}
+          data-frame-left={displayedSidebar.collapsed ? 'hidden' : 'open'}
+          data-frame-right={
+            sideVisible ? (overlay ? 'overlay' : 'open') : 'hidden'
+          }
           data-scroll-frame=""
           className="flex h-viewport flex-col bg-app text-strong"
         >
+          <div
+            ref={geometry.measure}
+            aria-hidden="true"
+            className={`absolute invisible pointer-events-none box-content w-frame-measure h-0 right-full ${pageGutter}`}
+          />
           <a
             className={buttonClassName({
               variant: 'primary',
@@ -1776,7 +1721,7 @@ function ShellFrame({
               size="header"
               buttonRef={menuButtonRef}
               variant="ghost"
-              slotClassName="md:hidden"
+              slotClassName={geometry.drawer ? '' : 'md:hidden'}
               label="Open navigation"
               title="Open navigation"
               glyph={<MenuIcon />}
@@ -1787,26 +1732,28 @@ function ShellFrame({
                 setDrawerOpen((open) => !open);
               }}
             />
-            <IconButton
-              size="header"
-              buttonRef={desktopMenuButtonRef}
-              variant="ghost"
-              slotClassName="max-md:hidden"
-              label={
-                displayedSidebar.collapsed
-                  ? 'Show the sidebar'
-                  : 'Hide the sidebar'
-              }
-              title={
-                displayedSidebar.collapsed
-                  ? 'Show the sidebar'
-                  : 'Hide the sidebar'
-              }
-              glyph={<PanelLeftIcon />}
-              ariaControls="notes-sidebar"
-              ariaExpanded={!displayedSidebar.collapsed}
-              onClick={toggleSidebar}
-            />
+            {!geometry.drawer && (
+              <IconButton
+                size="header"
+                buttonRef={desktopMenuButtonRef}
+                variant="ghost"
+                slotClassName="max-md:hidden"
+                label={
+                  displayedSidebar.collapsed
+                    ? 'Show the sidebar'
+                    : 'Hide the sidebar'
+                }
+                title={
+                  displayedSidebar.collapsed
+                    ? 'Show the sidebar'
+                    : 'Hide the sidebar'
+                }
+                glyph={<PanelLeftIcon />}
+                ariaControls="notes-sidebar"
+                ariaExpanded={!displayedSidebar.collapsed}
+                onClick={toggleSidebar}
+              />
+            )}
 
             <Breadcrumb
               parts={breadcrumbParts({
@@ -1849,6 +1796,20 @@ function ShellFrame({
               </Inline>
             </Button>
 
+            {sideControls && (
+              <IconButton
+                size="header"
+                buttonRef={sideButton}
+                variant="ghost"
+                glyph={<PanelLeftIcon className="rotate-180" />}
+                label={
+                  sideVisible ? 'Hide the side region' : 'Show the side region'
+                }
+                ariaControls="frame-side"
+                ariaExpanded={sideVisible}
+                onClick={() => toggleSide(sideButton.current)}
+              />
+            )}
             <Menu
               label={accountLabel}
               icon={<span className={avatarClassName()}>{accountInitial}</span>}
@@ -1873,7 +1834,7 @@ function ShellFrame({
             ref={drawerScrimRef}
             data-drawer-scrim=""
             className={
-              drawerOpen ? 'fixed inset-0 z-30 bg-scrim/70 md:hidden' : 'hidden'
+              navigationModal ? 'fixed inset-0 z-30 bg-scrim/70' : 'hidden'
             }
             role="presentation"
             onClick={() => setDrawerOpen(false)}
@@ -1882,7 +1843,11 @@ function ShellFrame({
           <aside
             ref={sidebarRef}
             id="notes-sidebar"
-            className={drawerClassName(drawerOpen, displayedSidebar)}
+            className={drawerClassName(
+              drawerOpen,
+              displayedSidebar,
+              geometry.drawer,
+            )}
             aria-label="Notes navigation"
             aria-modal={navigationModal ? true : undefined}
             role={navigationModal ? 'dialog' : undefined}
@@ -1919,14 +1884,19 @@ function ShellFrame({
                 onClose={() => setDrawerOpen(false)}
               />
             </Stack>
-            <SidebarResizer size={sidebar.size} onStep={sidebar.setStep} />
           </aside>
 
+          {!geometry.drawer && (
+            <FrameSeparator
+              edge="left"
+              controls="notes-sidebar"
+              {...geometry.left}
+            />
+          )}
           <ApplicationContent
             id="notes-content"
-            sidebar={
-              displayedSidebar.collapsed ? undefined : displayedSidebar.step
-            }
+            sideRegion={sideVisible && !overlay}
+            sidebar={!displayedSidebar.collapsed && !geometry.drawer}
           >
             <FrameNotices note={framePage === 'note' && noteActions !== null}>
               {session.account?.controls.trialState === undefined ||
@@ -1995,9 +1965,43 @@ function ShellFrame({
               the page above it (record 0138).
             */}
             <PageBackProvider value={<BackLink />}>
-              <Outlet />
+              <FrameSideTarget.Provider value={sideContext}>
+                <Outlet />
+              </FrameSideTarget.Provider>
             </PageBackProvider>
           </ApplicationContent>
+          <aside
+            id="frame-side"
+            aria-label="Side region"
+            hidden={!sideVisible}
+            className={`${frameSideClass} ${sideVisible ? 'flex' : 'hidden'} ${overlay ? 'shadow-edge-left' : ''}`}
+          >
+            {overlay && (
+              <PhoneSheetHeader
+                title={framePage === 'note' ? 'Outline' : 'On this page'}
+                closeLabel="Close the side region"
+                closeRef={sideCloseButton}
+                onClose={closeOverlay}
+              />
+            )}
+            <div ref={setSideTarget} className="flex-1 overflow-y-auto" />
+          </aside>
+          {sideControls && (!overlay || sideVisible) && (
+            <FrameSeparator
+              edge="right"
+              controls="frame-side"
+              {...geometry.right}
+              size={
+                overlay
+                  ? { ...geometry.right.size, collapsed: false }
+                  : geometry.right.size
+              }
+              commit={(next) => {
+                geometry.right.commit(next);
+                if (overlay && next.collapsed) closeOverlay();
+              }}
+            />
+          )}
 
           <DeleteNoticeBar />
 
