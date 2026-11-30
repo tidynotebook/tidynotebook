@@ -68,16 +68,18 @@ BEGIN
       AND (s.occurrence_id <> item.occurrence_id OR NOT EXISTS (SELECT FROM desired d WHERE d.id=s.reminder_id AND d.instant IS NOT NULL))
   )
   INSERT INTO public.reminder_schedule AS s (workspace_id,id,task_id,reminder_id,occurrence_id,recipient_id,instant,generation,preference_version,state)
-    SELECT space,gen_random_uuid(),task_key,d.id,item.occurrence_id,item.assignee_id,d.instant,1,pref.task_preference_version,'pending'
+    SELECT space,gen_random_uuid(),task_key,d.id,item.occurrence_id,item.assignee_id,d.instant,1,pref.task_preference_version,
+      CASE WHEN d.instant < now()-interval '5 minutes' THEN 'stale' ELSE 'pending' END
     FROM desired d WHERE d.instant IS NOT NULL
   ON CONFLICT (workspace_id,task_id,reminder_id,occurrence_id) DO UPDATE SET
     preference_version=excluded.preference_version, recipient_id=excluded.recipient_id,
     instant=excluded.instant,
     generation=s.generation + CASE WHEN s.recipient_id <> excluded.recipient_id OR
       s.instant <> excluded.instant THEN 1 ELSE 0 END,
-    state=CASE WHEN s.recipient_id <> excluded.recipient_id THEN 'pending'
+    state=CASE WHEN s.recipient_id <> excluded.recipient_id OR s.instant <> excluded.instant THEN excluded.state
+      WHEN s.state='cancelled' AND excluded.state='stale' THEN 'stale'
       WHEN s.state='cancelled' AND excluded.instant <= now() THEN 'cancelled'
-      WHEN s.instant <> excluded.instant OR s.state='cancelled' THEN 'pending' ELSE s.state END;
+      WHEN s.state='cancelled' THEN 'pending' ELSE s.state END;
   UPDATE public.notification_deliveries d SET state='cancelled', claim_expiry=NULL, claim_token=NULL
     FROM public.reminder_schedule s WHERE s.workspace_id=space AND s.task_id=task_key AND
       d.workspace_id=space AND d.schedule_id=s.id AND (s.state='cancelled' OR d.generation<>s.generation)
@@ -185,6 +187,18 @@ REVOKE ALL ON FUNCTION public.claim_deliveries() FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.claim_deliveries() TO notesapp_worker;
 --> statement-breakpoint
+CREATE FUNCTION public.notesapp_deadline_label(due_day date, due_time text, zone text, reference_time timestamptz)
+RETURNS text LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT CASE WHEN due_day IS NULL THEN 'Task reminder' ELSE
+    CASE WHEN due_day < today OR (due_time IS NOT NULL AND public.notesapp_reminder_instant(due_day,due_time,zone) < reference_time)
+      THEN 'Overdue since ' ELSE 'Due ' END ||
+    CASE WHEN due_day=today THEN 'today' WHEN due_day=today+1 THEN 'tomorrow' ELSE to_char(due_day,'Dy FMDD Mon') END ||
+    CASE WHEN due_time IS NULL THEN '' ELSE ', ' || due_time END END
+  FROM (SELECT (reference_time AT TIME ZONE zone)::date AS today) clock;
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_deadline_label(date,text,text,timestamptz) FROM PUBLIC;
+--> statement-breakpoint
 CREATE FUNCTION public.begin_dispatch(token uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE item public.tasks%ROWTYPE; delivery public.notification_deliveries%ROWTYPE;
   schedule public.reminder_schedule%ROWTYPE; channel public.notification_channels%ROWTYPE;
@@ -224,10 +238,9 @@ BEGIN
   UPDATE public.notification_deliveries SET state='dispatching',attempt=attempt+1 WHERE claim_token=token;
   RETURN jsonb_build_object('kind',channel.kind,'publicConfig',channel.public_config,'sealedConfig',channel.sealed_config,
     'message',jsonb_build_object('title',CASE WHEN channel.show_task_name THEN item.title ELSE 'Reminder' END,
-      'body',CASE WHEN item.due_date<local_today THEN 'Overdue since ' || to_char(item.due_date,'Dy DD Mon')
-        WHEN item.due_time IS NOT NULL THEN 'Due ' || item.due_time
-        WHEN item.due_date IS NOT NULL THEN 'Due ' || to_char(item.due_date,'Dy DD Mon') ELSE 'Task reminder' END,
-      'url','/w/' || item.workspace_id || '/tasks/today/' || item.id,
+      'body',public.notesapp_deadline_label(item.due_date,item.due_time,pref.time_zone,now()),
+      'url','/w/' || item.workspace_id || '/tasks/' ||
+        CASE WHEN item.due_date IS NULL THEN 'inbox' WHEN item.due_date<=local_today THEN 'today' ELSE 'upcoming' END || '/' || item.id,
       'tag',item.id::text || ':' || item.occurrence_id::text,'priority',item.priority,'badge',badge));
 END $$;
 --> statement-breakpoint

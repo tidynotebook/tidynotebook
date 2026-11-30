@@ -55,35 +55,57 @@ export function startNotificationJobs(
   failed: (job: 'schedules' | 'planner' | 'sender') => void,
 ) {
   let stopping = false;
-  const operations = [
-    { name: 'schedules', run: jobs.compute },
-    { name: 'planner', run: jobs.plan },
-    { name: 'sender', run: () => jobs.send() },
-  ] as const;
-  const runners = operations.map(({ name, run }) => {
-    let active: Promise<void> | undefined;
-    async function processBatch() {
-      for (let n = 0; n < 64 && !stopping; n++) {
-        if (!(await run())) break;
+  let planning: Promise<void> | undefined;
+  let sending: Promise<void> | undefined;
+  let sendRequested = false;
+
+  async function drain() {
+    do {
+      sendRequested = false;
+      while (!stopping && (await jobs.send())) {
+        // Each attempt releases its claim before the next one starts.
       }
+    } while (sendRequested && !stopping);
+  }
+
+  function wakeSender() {
+    sendRequested = true;
+    sending ??= drain()
+      .catch(() => failed('sender'))
+      .finally(() => {
+        sending = undefined;
+        if (sendRequested && !stopping) wakeSender();
+      });
+  }
+
+  async function plan() {
+    for (let batch = 0; batch < 64 && !stopping; batch++) {
+      const computed = await jobs.compute().catch(() => {
+        failed('schedules');
+        return 0;
+      });
+      if (stopping) return;
+      const planned = await jobs.plan().catch(() => {
+        failed('planner');
+        return 0;
+      });
+      if (!stopping) wakeSender();
+      if (!computed && !planned) return;
     }
-    function start() {
-      active ??= processBatch()
-        .catch(() => failed(name))
-        .finally(() => {
-          active = undefined;
-        });
-    }
-    const timer = setInterval(start, 30_000);
-    timer.unref();
-    start();
-    return () => {
-      clearInterval(timer);
-      return active ?? Promise.resolve();
-    };
-  });
+  }
+
+  function cycle() {
+    planning ??= plan().finally(() => {
+      planning = undefined;
+    });
+  }
+  const timer = setInterval(cycle, 15_000);
+  timer.unref();
+  cycle();
   return async () => {
     stopping = true;
-    await Promise.all(runners.map((stop) => stop()));
+    clearInterval(timer);
+    await planning;
+    await sending;
   };
 }
