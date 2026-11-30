@@ -26,7 +26,7 @@ transaction. A second database role owns them instead.
 
 ## Roles
 
-Three credentials exist and they do not overlap.
+Four database roles separate these operations.
 
 - **The migration role** owns the schema and is the only credential that may
   run DDL. It must not be a superuser and must not hold `BYPASSRLS`: forced row
@@ -41,6 +41,11 @@ Three credentials exist and they do not overlap.
   tables, so an application query cannot reach them however it sets its
   identity. The few facts the application needs from that side come from named
   `SECURITY DEFINER` functions that each return one narrow answer.
+- **The notification worker role** can call five functions to compute schedules,
+  plan deliveries, claim a delivery, start dispatch and record the result.
+  The worker has no table rights. Migration and serving derive its password
+  from the runtime password. Running migrate after runtime password rotation
+  updates both logins.
 
 Two consequences reach the operator: an owner policy names the migration role
 by the name it had when the migration ran, and the migration sets a password
