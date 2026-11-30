@@ -249,3 +249,11 @@ pnpm test:browser:density
 
 The check measures the distance between rows and the account button height on
 a tablet, a phone and a desktop.
+
+`task-input.ts` uses a signed-in agent-browser session and a disposable workspace.
+It types a task with a weekday and a priority, keeps the weekday with the
+keyboard, and checks the title and priority of the saved task.
+
+```sh
+UI_AUDIT_SESSION=task-review TASK_WORKSPACE_ID=<workspace-id> node tests/browser/task-input.ts
+```

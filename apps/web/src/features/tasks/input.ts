@@ -1,4 +1,4 @@
-import type { InputRange, TaskPart, RepeatRule } from '@notesapp/core';
+import type { InputRange, RepeatRule } from '@notesapp/core';
 import type { TaskRepeat } from '@notesapp/api-client';
 
 export function keepAfterEdit(
@@ -35,23 +35,4 @@ export function writableRepeat(rule: RepeatRule): TaskRepeat {
     ...rule,
     pattern: p.frequency === 'weekly' ? { ...p, weekdays: [...p.weekdays] } : p,
   };
-}
-export function resultText(
-  part: TaskPart,
-  line: string,
-  memberName: (id: string) => string,
-) {
-  switch (part.kind) {
-    case 'repeat':
-      return line.slice(part.start, part.end);
-    case 'time':
-    case 'date':
-      return part.value;
-    case 'relativeTime':
-      return part.value.date + ', ' + part.value.time;
-    case 'priority':
-      return 'P' + part.value;
-    case 'assignee':
-      return memberName(part.value);
-  }
 }

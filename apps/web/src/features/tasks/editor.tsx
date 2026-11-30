@@ -4,16 +4,16 @@ import {
   generateUUID,
   type TaskMember,
   type InputRange,
-  type TaskPart,
   type Priority,
 } from '@notesapp/core';
 import type { CreateTaskInput, TaskRepeat } from '@notesapp/api-client';
 import { Button, Inline, Stack, TextAreaField, Notice } from '@notesapp/ui';
 import { TaskChoices } from './task-choices.tsx';
+import { dayLabel, repeatLabel } from './task-facts.tsx';
 import { TaskDeadline } from './deadline.tsx';
 import { useTaskParser, localDateOrder } from './parser.ts';
 import { TaskTitleField } from './title-field.tsx';
-import { keepAfterEdit, resultText, writableRepeat } from './input.ts';
+import { keepAfterEdit, writableRepeat } from './input.ts';
 
 export function TaskEditor({
   accountId,
@@ -122,9 +122,20 @@ export function TaskEditor({
       setBusy(false);
     }
   }
-  function describe(part: TaskPart) {
-    return resultText(part, line, name);
-  }
+  const preview = [
+    day ? [dayLabel(day), timed].filter(Boolean).join(', ') : '',
+    repeatRule ? repeatLabel(repeatRule) : '',
+    parts.some((p) => p.kind === 'priority') || priority !== null
+      ? 'Priority ' + level
+      : '',
+    parts.some((p) => p.kind === 'assignee') || assignee !== null
+      ? person
+        ? 'Assigned to ' + name(person)
+        : 'Unassigned'
+      : '',
+  ]
+    .filter(Boolean)
+    .join('. ');
   return (
     <Stack
       as="form"
@@ -147,7 +158,12 @@ export function TaskEditor({
         aria-live="polite"
         className="text-secondary text-muted empty:hidden"
       >
-        {parts.map(describe).join('. ')}
+        {parts.length > 0 && (
+          <Stack gap={0.5}>
+            <strong className="text-body text-strong">{parsed?.title}</strong>
+            <span>{preview}</span>
+          </Stack>
+        )}
       </div>
       {parts.length > 0 && (
         <Stack gap={1}>
