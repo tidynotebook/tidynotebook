@@ -189,7 +189,7 @@ export async function runMigrations(run: MigrationRun): Promise<void> {
         await setRolePassword(
           client,
           notificationWorkerRole,
-          notificationWorkerPassword(run.runtimePassword, run.authPassword),
+          notificationWorkerPassword(run.runtimePassword),
         );
 
       await migratePortableMarkdown(run.databaseUrl, run.documents);

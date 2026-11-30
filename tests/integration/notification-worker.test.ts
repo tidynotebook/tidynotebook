@@ -5,6 +5,7 @@ import { resolveTaskTime } from '@notesapp/core';
 import {
   notificationWorkerUrl,
   openNotificationWork,
+  withCredentials,
 } from '@notesapp/storage-server';
 import {
   createDisposableDatabase,
@@ -14,9 +15,7 @@ import {
 
 await test('the notification worker can only use the five job operations', async (t) => {
   const database = await createDisposableDatabase();
-  const worker = await openSession(
-    notificationWorkerUrl(database.runtimeUrl, database.authUrl),
-  );
+  const worker = await openSession(notificationWorkerUrl(database.runtimeUrl));
   const app = await openSession(database.runtimeUrl);
   t.after(async () => {
     try {
@@ -42,6 +41,26 @@ await test('the notification worker can only use the five job operations', async
       'record_delivery_result',
     ],
   );
+  assert.deepEqual(
+    await worker.query(
+      "select parent.rolname from pg_roles parent where parent.rolname<>current_user and pg_has_role(current_user,parent.oid,'MEMBER')",
+    ),
+    [],
+  );
+  const workerPassword = decodeURIComponent(
+    new URL(notificationWorkerUrl(database.runtimeUrl)).password,
+  );
+  for (const url of [
+    database.runtimeUrl,
+    database.authUrl,
+    database.migrationUrl,
+  ]) {
+    const otherRole = decodeURIComponent(new URL(url).username);
+    await assert.rejects(
+      openSession(withCredentials(url, otherRole, workerPassword)),
+      { code: '28P01' },
+    );
+  }
   const tables =
     await worker.query(`select relname from pg_class c join pg_namespace s on s.oid=c.relnamespace
     where s.nspname='public' and c.relkind in ('r','v','p','m') and has_table_privilege(current_user,c.oid,'select,insert,update,delete,truncate,references,trigger')`);
@@ -63,7 +82,7 @@ await test('a reminder keeps its generation and its deliveries across device zon
     space = randomUUID(),
     task = randomUUID();
   const sql = await openSession(database.migrationUrl);
-  const jobs = openNotificationWork(database.runtimeUrl, database.authUrl);
+  const jobs = openNotificationWork(database.runtimeUrl);
   t.after(async () => {
     try {
       await Promise.all([sql.close(), jobs.close()]);
@@ -162,7 +181,7 @@ await test('dispatch checks task and channel changes, expires claims, retries an
     channel = randomUUID(),
     occurrence = randomUUID();
   const sql = await openSession(database.migrationUrl);
-  const jobs = openNotificationWork(database.runtimeUrl, database.authUrl);
+  const jobs = openNotificationWork(database.runtimeUrl);
   t.after(async () => {
     try {
       await Promise.all([sql.close(), jobs.close()]);
@@ -299,7 +318,7 @@ await test('the schedule resolves local clock gaps and folds at the same minute 
 await test('each worker takes one account request and a bounded batch from one workspace', async (t) => {
   const db = await createDisposableDatabase();
   const sql = await openSession(db.migrationUrl);
-  const workerUrl = notificationWorkerUrl(db.runtimeUrl, db.authUrl);
+  const workerUrl = notificationWorkerUrl(db.runtimeUrl);
   const first = await openSession(workerUrl),
     second = await openSession(workerUrl);
   t.after(async () => {
@@ -353,7 +372,7 @@ await test('each worker takes one account request and a bounded batch from one w
 await test('a task change that commits before dispatch cancels the claim', async (t) => {
   const db = await createDisposableDatabase();
   const sql = await openSession(db.migrationUrl);
-  const jobs = openNotificationWork(db.runtimeUrl, db.authUrl);
+  const jobs = openNotificationWork(db.runtimeUrl);
   t.after(async () => {
     try {
       await Promise.all([sql.close(), jobs.close()]);

@@ -4,10 +4,9 @@ import { openPool, poolSizes } from './pool.ts';
 
 export function openNotificationWork(
   runtimeUrl: string,
-  identityUrl: string,
 ): NotificationWork & { close(): Promise<void> } {
   const pool = openPool({
-    connectionString: notificationWorkerUrl(runtimeUrl, identityUrl),
+    connectionString: notificationWorkerUrl(runtimeUrl),
     max: poolSizes.notifications,
   });
   return {

@@ -634,9 +634,9 @@ only call these functions, each of which checks its own rule:
 The functions read the task, the membership, the account preferences and the
 channel that they need. Integration tests in `tests/integration` call each one
 as the worker role and prove that the role can do nothing else.
-The migration and the server derive the worker password from both existing
-database passwords with HKDF-SHA256 and a purpose specific to this role. An
-upgrade needs no new secret file. Rotation of either password rotates the
+The migration and the server derive the worker password from the runtime database
+password with HKDF-SHA256 and a dedicated salt and purpose. An upgrade
+needs no new secret file. Rotation of the runtime password rotates the
 worker password when the migration runs.
 
 ### Web Push
