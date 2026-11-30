@@ -2,15 +2,15 @@ import {
   listNotificationChannels,
   updatePreferences,
 } from '@notesapp/api-client';
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 import { useLocalStore, useSession, useWorkspace } from '../app.tsx';
 import { taskBadgeCount } from './task-badge.ts';
 import { useNow } from '../shell/now.ts';
 import { setChannelAttention } from './channel-attention.ts';
 import { syncPushChannel } from './push.ts';
 
-export function TaskNotifications() {
-  const { account, adoptPreferences } = useSession();
+export default function TaskNotifications() {
+  const { account, status, adoptPreferences } = useSession();
   const { state } = useWorkspace(),
     { store } = useLocalStore();
   const id = account?.accountId,
@@ -86,25 +86,32 @@ export function TaskNotifications() {
       document.removeEventListener('visibilitychange', renew);
     };
   }, [id]);
+  const workspaces = state.status === 'ready' ? state.workspaces : [];
+  const membershipKey = workspaces
+    .map((w) => w.workspaceId + ':' + w.role)
+    .sort()
+    .join(',');
+  const currentWorkspaces = useEffectEvent(() => workspaces);
   useEffect(() => {
     if (!('setAppBadge' in navigator)) return;
     if (!workspace || !id) {
-      void navigator.clearAppBadge?.().catch(() => undefined);
+      if (status === 'signed-out')
+        void navigator.clearAppBadge?.().catch(() => undefined);
       return;
     }
     const workspaceId = workspace;
     let request = 0;
     async function read() {
       const latest = ++request;
-      if (state.status !== 'ready' || !id) return;
+      if (!id) return;
       const count = await taskBadgeCount(
         id,
         workspaceId,
-        state.workspaces,
+        currentWorkspaces(),
         store,
         preferences?.timeZone ?? 'UTC',
       );
-      if (latest === request)
+      if (latest === request && count !== null)
         await (count
           ? navigator.setAppBadge(count)
           : navigator.clearAppBadge());
@@ -126,6 +133,14 @@ export function TaskNotifications() {
       off?.();
       window.removeEventListener('online', refresh);
     };
-  }, [id, workspace, state, store, date, preferences?.timeZone]);
+  }, [
+    id,
+    status,
+    workspace,
+    membershipKey,
+    store,
+    date,
+    preferences?.timeZone,
+  ]);
   return null;
 }
