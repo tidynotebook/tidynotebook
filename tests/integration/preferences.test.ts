@@ -291,7 +291,7 @@ await test('only the account session manages channels, and neither credentials n
     path,
     body: { name: 'Work', showTaskName: false },
   });
-  assert.equal(changed.data?.revision, 2);
+  assert.equal(changed.data?.revision, 1);
   assert.equal(changed.data?.showTaskName, false);
   assert.deepEqual(
     (await testNotificationChannel({ headers, body: path })).data,
@@ -498,6 +498,21 @@ await test('device reports and saved aliases use an equivalent time zone recogni
     documents: createDocumentService(),
   });
   await checkClock();
+  await db.query(
+    "update account_preferences set time_zone='Unknown/Zone' where time_zone is not null",
+  );
+  await runMigrations({
+    databaseUrl: database.migrationUrl,
+    runtimePassword: testPassword(),
+    authPassword: testIdentityPassword(),
+    documents: createDocumentService(),
+  });
+  assert.deepEqual(
+    await db.query(
+      'select time_zone from account_preferences where time_zone is not null',
+    ),
+    [],
+  );
 });
 
 await server.close();

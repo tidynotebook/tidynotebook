@@ -53,10 +53,8 @@ export async function migrateTaskTimeZones(
   for (const { time_zone } of zones.rows) {
     const zone = storedTaskZone(names, time_zone);
     if (!zone)
-      throw new Error(
-        'PostgreSQL has no equivalent for the saved time zone ' +
-          time_zone +
-          '.',
+      process.emitWarning(
+        'A saved task time zone is unavailable. The saved zone was cleared.',
       );
     await client.query(
       'update account_preferences set time_zone=$2 where time_zone=$1',
