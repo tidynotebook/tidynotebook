@@ -1,0 +1,31 @@
+type: object
+description: One completed occurrence and its deadline at completion.
+additionalProperties: false
+properties:
+  id:
+    $ref: ./Uuid.yaml
+  taskId:
+    $ref: ./Uuid.yaml
+  workspaceId:
+    $ref: ./Uuid.yaml
+  occurrenceId:
+    $ref: ./Uuid.yaml
+  due:
+    oneOf:
+      - $ref: ./TaskDue.yaml
+      - type: 'null'
+  completedBy:
+    $ref: ./Uuid.yaml
+  completedAt:
+    type: string
+    minLength: 20
+    maxLength: 64
+    format: date-time
+required:
+  - id
+  - taskId
+  - workspaceId
+  - occurrenceId
+  - due
+  - completedBy
+  - completedAt

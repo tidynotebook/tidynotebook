@@ -1,0 +1,13 @@
+type: object
+description: The time zone of the device and the preference version that it last read.
+additionalProperties: false
+required: [deviceTimeZone, version]
+properties:
+  deviceTimeZone:
+    type: string
+    minLength: 1
+    maxLength: 128
+  version:
+    type: integer
+    minimum: 0
+    maximum: 2147483647

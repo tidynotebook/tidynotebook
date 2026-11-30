@@ -40,6 +40,8 @@ import { applicationOrigins, type ServedOrigin } from '../served-origins.ts';
 /** A verified actor and the account facts of its credential. */
 export type ResolvedActor = {
   readonly actor: Actor;
+  readonly delegatedGrantId?: string;
+  readonly delegatedScopes?: readonly string[];
   /** Pending personal workspace from the existing membership read. */
   readonly welcomeWorkspaceId?: string;
   /** Whether the account uses every operation or the list of record 0201. */
@@ -344,6 +346,10 @@ export function createIdentityAdapter(
     );
     return {
       actor: verified.value,
+      ...(delegation && {
+        delegatedScopes: delegation.grant.scopes,
+        delegatedGrantId: delegation.grant.grantId,
+      }),
       ...(personal === undefined
         ? {}
         : { welcomeWorkspaceId: personal.workspaceId }),

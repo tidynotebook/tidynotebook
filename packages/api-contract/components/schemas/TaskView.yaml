@@ -1,0 +1,8 @@
+type: object
+description: One task from the open workspace.
+additionalProperties: false
+properties:
+  task:
+    $ref: ./WorkspaceTask.yaml
+required:
+  - task

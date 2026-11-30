@@ -1,0 +1,16 @@
+type: object
+additionalProperties: false
+minProperties: 1
+properties:
+  timeZone:
+    type: string
+    minLength: 1
+    maxLength: 128
+    description: The IANA time zone to use when automatic time zones are off.
+  timeZoneAutomatic:
+    type: boolean
+  allWorkspaces:
+    type: boolean
+  automaticReminderMinutes:
+    type: [integer, 'null']
+    enum: [null, 0, 10, 30, 60]

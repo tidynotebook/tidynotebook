@@ -1,0 +1,10 @@
+type: object
+description: The tasks purged by this command.
+additionalProperties: false
+required: [taskIds]
+properties:
+  taskIds:
+    type: array
+    maxItems: 500
+    items:
+      $ref: ./Uuid.yaml

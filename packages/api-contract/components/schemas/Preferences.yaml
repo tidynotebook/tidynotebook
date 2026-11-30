@@ -30,3 +30,8 @@ properties:
     maxItems: 20
     items:
       $ref: './ImportedTheme.yaml'
+  tasks:
+    allOf:
+      - $ref: './TaskPreferences.yaml'
+    readOnly: true
+    description: The task settings. A server with task support supplies them.

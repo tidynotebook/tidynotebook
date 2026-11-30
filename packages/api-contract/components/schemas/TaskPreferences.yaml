@@ -1,0 +1,30 @@
+type: object
+description: The task list and reminder settings of the account.
+additionalProperties: false
+required:
+  [
+    timeZone,
+    timeZoneAutomatic,
+    version,
+    allWorkspaces,
+    automaticReminderMinutes,
+  ]
+properties:
+  timeZone:
+    type: [string, 'null']
+    description: The IANA time zone, or null until the account sets one.
+  timeZoneAutomatic:
+    type: boolean
+    description: Whether the account takes the time zone of its device.
+  version:
+    type: integer
+    minimum: 0
+    readOnly: true
+    description: The version that a device sends with its time zone report.
+  allWorkspaces:
+    type: boolean
+    description: Whether task lists include the other workspaces of the account.
+  automaticReminderMinutes:
+    type: [integer, 'null']
+    enum: [null, 0, 10, 30, 60]
+    description: Minutes before a timed deadline, or null to turn the reminder off.

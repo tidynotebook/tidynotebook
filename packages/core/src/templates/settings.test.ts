@@ -45,6 +45,9 @@ function fakeStore(): WorkspaceStore & {
   const roles = new Map<string, Role>([[alice, 'owner']]);
   const readOnly: boolean[] = [];
   const transaction = (actor: Actor): WorkspaceTransaction => ({
+    tasks: () => {
+      throw new Error('Unexpected task access.');
+    },
     role: (accountId) => Promise.resolve(roles.get(accountId) ?? null),
     templateSettings: () =>
       Promise.resolve(stored.get(actor.accountId) ?? null),

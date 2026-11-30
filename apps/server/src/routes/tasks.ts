@@ -1,0 +1,220 @@
+import type { FastifyRequest } from 'fastify';
+import { requestValidator } from '@notesapp/api-contract';
+import {
+  requestDigest,
+  type CreateTask,
+  type TaskCommand,
+  type TaskListKind,
+  type TaskWrite,
+  type WorkspaceStore,
+} from '@notesapp/core';
+import { requireActor } from '../auth/actor.ts';
+import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
+import {
+  DomainProblemError,
+  RequestContractError,
+  unwrapDomain,
+} from '../plugins/problem.ts';
+import { readProperty } from '../values.ts';
+import { readOptionalText, readText } from './files.ts';
+
+type TaskWriteOperation =
+  | 'createTask'
+  | 'updateTask'
+  | 'completeTask'
+  | 'reopenTask'
+  | 'trashTask'
+  | 'restoreTask'
+  | 'purgeTask';
+
+type UpdateCommand =
+  | Exclude<TaskCommand, { kind: 'purge' | 'restore' | 'trash' | 'edit' }>
+  | Omit<Extract<TaskCommand, { kind: 'edit' }>, 'seenRevision'>;
+
+function createBody(body: unknown): body is CreateTask {
+  return requestValidator('createTask', 'body')?.(body) === true;
+}
+function editBody(
+  body: unknown,
+): body is { seenRevision: number; command: UpdateCommand } {
+  return requestValidator('updateTask', 'body')?.(body) === true;
+}
+function commandOf(operation: TaskWriteOperation, body: unknown): TaskWrite {
+  switch (operation) {
+    case 'createTask':
+      if (createBody(body)) return { kind: 'create', task: body };
+      break;
+    case 'updateTask':
+      if (editBody(body))
+        return body.command.kind === 'edit'
+          ? { ...body.command, seenRevision: body.seenRevision }
+          : body.command;
+      break;
+    case 'completeTask':
+      return {
+        kind: 'complete',
+        completionId: readText(body, 'completionId'),
+        occurrenceId: readText(body, 'occurrenceId'),
+      };
+    case 'reopenTask':
+      return { kind: 'reopen', completionId: readText(body, 'completionId') };
+    case 'trashTask':
+      return { kind: 'trash', trashToken: readText(body, 'trashToken') };
+    case 'restoreTask':
+      return { kind: 'restore' };
+    case 'purgeTask':
+      return { kind: 'purge' };
+  }
+  throw new RequestContractError('body', [
+    { path: '/', message: 'The task command is invalid.' },
+  ]);
+}
+function taskActor(request: FastifyRequest, write: boolean) {
+  const resolved = requireActor(request);
+  if (
+    resolved.delegatedScopes &&
+    (!resolved.delegatedScopes.includes('tasks:read') ||
+      (write && !resolved.delegatedScopes.includes('tasks:write')))
+  ) {
+    throw new DomainProblemError({ code: 'forbidden', fileIds: [] });
+  }
+  return resolved;
+}
+function taskQuery(query: unknown) {
+  const list = readProperty(query, 'list'),
+    limit = readProperty(query, 'limit');
+  const selected: TaskListKind =
+    list === 'today' ||
+    list === 'upcoming' ||
+    list === 'assignedToMe' ||
+    list === 'assignedToOthers' ||
+    list === 'trash'
+      ? list
+      : 'inbox';
+  return {
+    list: selected,
+    all: readProperty(query, 'scope') === 'all',
+    limit: typeof limit === 'number' ? limit : 100,
+    cursor: readOptionalText(query, 'cursor'),
+  };
+}
+function json(body: unknown): HandlerResult {
+  return { status: 200, mediaType: 'application/json', body };
+}
+
+export function createTaskHandlers(store: WorkspaceStore): HandlerMap {
+  const write =
+    (operation: TaskWriteOperation) => async (request: FastifyRequest) => {
+      const sender = taskActor(request, true),
+        workspaceId = readText(request.params, 'workspaceId');
+      const command = commandOf(operation, request.body);
+      const taskId =
+        command.kind === 'create'
+          ? command.task.id
+          : readText(request.params, 'taskId');
+      const digest = await requestDigest(
+        operation,
+        { workspaceId, taskId },
+        request.body,
+      );
+      return json(
+        unwrapDomain(
+          await store.transact(sender.actor, workspaceId, (tx) =>
+            tx.tasks().write({
+              command,
+              taskId,
+              digest,
+              mutationId: readText(request.body, 'mutationId'),
+              deviceId: readText(request.body, 'deviceId'),
+              grantId: sender.delegatedGrantId ?? null,
+            }),
+          ),
+        ),
+      );
+    };
+  return {
+    emptyTaskTrash: async (request) => {
+      const { actor } = taskActor(request, true);
+      const workspaceId = readText(request.params, 'workspaceId'),
+        mutationId = readText(request.body, 'mutationId');
+      const observed = readProperty(request.body, 'entries');
+      if (!Array.isArray(observed))
+        throw new RequestContractError('body', [
+          { path: '/entries', message: 'The Trash entries are required.' },
+        ]);
+      const entries = observed.map((row: unknown) => ({
+        taskId: readText(row, 'taskId'),
+        trashToken: readText(row, 'trashToken'),
+      }));
+      const digest = await requestDigest(
+        'emptyTaskTrash',
+        { workspaceId },
+        request.body,
+      );
+      return json(
+        unwrapDomain(
+          await store.transact(actor, workspaceId, (tx) =>
+            tx.tasks().emptyTrash(mutationId, digest, entries),
+          ),
+        ),
+      );
+    },
+    listTasks: async (request) => {
+      const { actor } = taskActor(request, false);
+      return json(
+        unwrapDomain(
+          await store.transact(
+            actor,
+            readText(request.params, 'workspaceId'),
+            (tx) => tx.tasks().list(taskQuery(request.query)),
+            { readOnly: true },
+          ),
+        ),
+      );
+    },
+    getTask: async (request) => {
+      const { actor } = taskActor(request, false);
+      const task = unwrapDomain(
+        await store.transact(
+          actor,
+          readText(request.params, 'workspaceId'),
+          (tx) => tx.tasks().get(readText(request.params, 'taskId')),
+          { readOnly: true },
+        ),
+      );
+      return json({ task });
+    },
+    countTasks: async (request) => {
+      const { actor } = taskActor(request, false);
+      const count = unwrapDomain(
+        await store.transact(
+          actor,
+          readText(request.params, 'workspaceId'),
+          (tx) => tx.tasks().count(taskQuery(request.query).all),
+          { readOnly: true },
+        ),
+      );
+      return json({ count });
+    },
+    listCompletions: async (request) => {
+      const { actor } = taskActor(request, false);
+      return json(
+        unwrapDomain(
+          await store.transact(
+            actor,
+            readText(request.params, 'workspaceId'),
+            (tx) => tx.tasks().completions(taskQuery(request.query)),
+            { readOnly: true },
+          ),
+        ),
+      );
+    },
+    createTask: write('createTask'),
+    updateTask: write('updateTask'),
+    completeTask: write('completeTask'),
+    reopenTask: write('reopenTask'),
+    trashTask: write('trashTask'),
+    restoreTask: write('restoreTask'),
+    purgeTask: write('purgeTask'),
+  };
+}

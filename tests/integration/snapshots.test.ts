@@ -20,6 +20,18 @@ import { join } from 'node:path';
 import test from 'node:test';
 import {
   commitChangeset,
+  createTask,
+  updateTask,
+  listTasks,
+  getTask,
+  completeTask,
+  emptyTaskTrash,
+  reopenTask,
+  trashTask,
+  restoreTask,
+  purgeTask,
+  listCompletions,
+  countTasks,
   configureClient,
   createFile,
   getAccount,
@@ -33,7 +45,12 @@ import {
   startSnapshot,
   updateFile,
 } from '@notesapp/api-client';
-import { maxFilesPerChangeset, syncMaxLimit } from '@notesapp/core';
+import {
+  maxFilesPerChangeset,
+  syncMaxLimit,
+  startSnapshot as capture,
+  getSnapshotPage as readPage,
+} from '@notesapp/core';
 import {
   bootstrapOwner,
   createAuth,
@@ -53,7 +70,11 @@ import {
   openIdentityStore,
   openWorkspaceStore,
 } from '@notesapp/storage-server';
-import { createDisposableDatabase, openSession } from './support/database.ts';
+import {
+  createDisposableDatabase,
+  openSession,
+  testActor,
+} from './support/database.ts';
 import { startTestServer } from './support/server.ts';
 
 /** Reads one property of an unknown value without asserting its shape. */
@@ -320,7 +341,10 @@ await test('late commits do not change snapshot pages but appear in changes', as
     query: { limit: 500 },
   });
   assert.equal(reread.error, undefined, JSON.stringify(reread.error));
-  const pinned = reread.data?.items.find((item) => item.fileId === fileId);
+  const pinned = reread.data?.items.find(
+    (item) => item.kind !== 'task' && item.fileId === fileId,
+  );
+  assert.ok(pinned && pinned.kind !== 'task');
   assert.equal(pinned?.revisionId, before.revisionId);
 
   // The pinned revision still carries the old content, not the new head.
@@ -349,9 +373,7 @@ await test('late commits do not change snapshot pages but appear in changes', as
   }
   // A record of a note states the file, its revision, and its work, so a
   // reader needs no second request to learn what changed (record 0081).
-  const late = rows.find(
-    (row) => row.kind !== 'membership' && row.fileId === fileId,
-  );
+  const late = rows.find((row) => 'fileId' in row && row.fileId === fileId);
   assert.ok(late !== undefined, 'the updated file must have a change record');
   assert.equal(
     late?.kind === 'update' || late?.kind === 'document'
@@ -376,15 +398,92 @@ await test('late commits do not change snapshot pages but appear in changes', as
   assert.equal(quiet.data?.nextCursor, snapshotCursor);
 });
 
+await test('task snapshots keep only the granted areas and survive a later purge', async () => {
+  const actor = testActor(ownerAccountId, [{ workspaceId, actions: ['read'] }]);
+  const session = await openSession(database.runtimeUrl, ownerAccountId);
+  const task = randomUUID(),
+    occurrence = randomUUID(),
+    reminder = randomUUID(),
+    completion = randomUUID();
+  const tasks = { notes: false, tasks: true },
+    notes = { notes: true, tasks: false };
+  try {
+    await session.query(
+      `insert into tasks (workspace_id,id,title,occurrence_id,position,revision,field_revisions,created_by)
+      values ($1,$2,'Before capture',$3,'a',1,'{}',$4)`,
+      [workspaceId, task, occurrence, ownerAccountId],
+    );
+    await session.query(
+      "insert into task_reminders (workspace_id,task_id,id,kind,minutes) values ($1,$2,$3,'relative',10)",
+      [workspaceId, task, reminder],
+    );
+    for (const [id, days] of [
+      [completion, 1],
+      [randomUUID(), 91],
+    ] as const) {
+      await session.query(
+        `insert into task_completions (workspace_id,task_id,id,occurrence_id,completed_at,completed_by)
+      values ($1,$2,$3,$4,now()-$5::integer*interval '1 day',$6)`,
+        [workspaceId, task, id, randomUUID(), days, ownerAccountId],
+      );
+    }
+    const scoped = await capture(content, actor, workspaceId, {
+      syncVersion: 2,
+      areas: tasks,
+    });
+    assert.ok(scoped.ok);
+    assert.equal(scoped.value.itemCount, 1);
+    const files = await capture(content, actor, workspaceId, {
+      syncVersion: 2,
+      areas: notes,
+    });
+    assert.ok(files.ok);
+    const filePage = await readPage(content, actor, workspaceId, {
+      areas: notes,
+      token: files.value.token,
+    });
+    assert.ok(filePage.ok && filePage.value.items.length > 0);
+    assert.ok(filePage.value.items.every((item) => item.kind !== 'task'));
+    const denied = await readPage(content, actor, workspaceId, {
+      areas: notes,
+      token: scoped.value.token,
+    });
+    assert.ok(!denied.ok && denied.error.code === 'snapshot_required');
+    await session.query(
+      "update tasks set title='Later',trashed_at=now(),trash_token=$2 where id=$1",
+      [task, randomUUID()],
+    );
+    await session.query('delete from tasks where id=$1', [task]);
+    const page = await readPage(content, actor, workspaceId, {
+      areas: tasks,
+      token: scoped.value.token,
+    });
+    assert.ok(page.ok);
+    const [item] = page.value.items;
+    assert.ok(item?.kind === 'task');
+    assert.equal(item.task.title, 'Before capture');
+    assert.equal(item.task.trashedAt, null);
+    assert.deepEqual(item.task.reminders, [
+      { id: reminder, kind: 'relative', minutes: 10 },
+    ]);
+    assert.deepEqual(
+      item.completions.map((row) => row.id),
+      [completion],
+    );
+  } finally {
+    await session.close();
+  }
+});
+
 await test('an unsupported sync version is rejected without changing data', async () => {
-  // The contract states version 1, so no generated operation can send another
+  // The contract states versions 1 and 2, so no generated operation can send another
   // one. `app.inject` is the one way to send a request that no operation
   // expresses.
   const rejected = await server.app.inject({
     method: 'POST',
     url: `/api/workspaces/${workspaceId}/sync/snapshots`,
     headers: { ...browser(ownerCookie), 'content-type': 'application/json' },
-    payload: { syncVersion: 2 },
+    payload: { syncVersion: 3 },
   });
   assert.equal(rejected.statusCode, 400);
   assert.equal(problemCode(JSON.parse(rejected.body)), 'invalid_request');
@@ -497,6 +596,10 @@ async function createNotes(
 function recordKey(record: FeedRecord): string {
   if (record.kind === 'membership') return `membership:${record.accountId}`;
   if (record.kind === 'purge') return `purge:${record.fileId}`;
+  assert.ok(
+    record.kind === 'update' || record.kind === 'document',
+    'Version one only returns file and membership records.',
+  );
   return `${record.fileId}:${record.revisionId}`;
 }
 
@@ -613,6 +716,177 @@ await test('the largest commit arrives whole at every page size', async () => {
   const byLargest = await readFeed(after, syncMaxLimit);
   assert.deepEqual(byLargest.records.toSorted(), expected);
   assert.deepEqual(byLargest.pageSizes, [1, maxFilesPerChangeset]);
+});
+
+await test('task commands replay their receipts and version one passes task-only commits', async () => {
+  const cursor = await highWater();
+  const id = randomUUID(),
+    occurrenceId = randomUUID(),
+    completionId = randomUUID();
+  const headers = browser(ownerCookie),
+    path = { workspaceId, taskId: id };
+  const ids = () => ({ mutationId: randomUUID(), deviceId: 'task-test' });
+  const body = {
+    ...ids(),
+    id,
+    occurrenceId,
+    title: 'Read the agenda',
+    position: 'a',
+  };
+  const created = await createTask({ headers, path: { workspaceId }, body });
+  assert.equal(created.error, undefined, JSON.stringify(created.error));
+  assert.equal(created.data?.kind, 'applied');
+  const outsideAccount = randomUUID();
+  const invalidCreate = await createTask({
+    headers,
+    path: { workspaceId },
+    body: { ...body, ...ids(), id: randomUUID(), assigneeId: outsideAccount },
+  });
+  assert.deepEqual(invalidCreate.data, { kind: 'refused', reason: 'invalid' });
+  const invalidAssignment = await updateTask({
+    headers,
+    path,
+    body: {
+      ...ids(),
+      seenRevision: 1,
+      command: { kind: 'edit', fields: { assigneeId: outsideAccount } },
+    },
+  });
+  assert.deepEqual(invalidAssignment.data, {
+    kind: 'refused',
+    reason: 'invalid',
+  });
+  const repeated = await createTask({ headers, path: { workspaceId }, body });
+  assert.deepEqual(repeated.data, created.data);
+  const reused = await createTask({
+    headers,
+    path: { workspaceId },
+    body: { ...body, title: 'Different' },
+  });
+  assert.equal(problemCode(reused.error), 'mutation_reused');
+  const title = await updateTask({
+    headers,
+    path,
+    body: {
+      ...ids(),
+      seenRevision: 1,
+      command: { kind: 'edit', fields: { title: 'Review the agenda' } },
+    },
+  });
+  assert.equal(title.data?.kind, 'applied', JSON.stringify(title.error));
+  const partial = await updateTask({
+    headers,
+    path,
+    body: {
+      ...ids(),
+      seenRevision: 1,
+      command: {
+        kind: 'edit',
+        fields: { title: 'Earlier title', priority: 1 },
+      },
+    },
+  });
+  assert.ok(partial.data?.kind === 'applied');
+  assert.deepEqual(partial.data.conflicts, ['title']);
+  const inbox = await listTasks({
+    headers,
+    path: { workspaceId },
+    query: { list: 'inbox' },
+  });
+  assert.ok(
+    inbox.data?.tasks.some(
+      (t) => t.id === id && t.priority === 1 && t.title === 'Review the agenda',
+    ),
+    JSON.stringify(inbox.error),
+  );
+  const count = await countTasks({ headers, path: { workspaceId } });
+  assert.equal(count.data?.count, 0, JSON.stringify(count.error));
+  const done = await completeTask({
+    headers,
+    path,
+    body: { ...ids(), seenRevision: 1, occurrenceId, completionId },
+  });
+  assert.equal(done.data?.kind, 'completed', JSON.stringify(done.error));
+  const completions = await listCompletions({ headers, path: { workspaceId } });
+  assert.equal(
+    completions.data?.items[0]?.completion.id,
+    completionId,
+    JSON.stringify(completions.error),
+  );
+  const late = await completeTask({
+    headers,
+    path,
+    body: {
+      ...ids(),
+      seenRevision: 1,
+      occurrenceId,
+      completionId: randomUUID(),
+    },
+  });
+  assert.equal(late.data?.kind, 'unchanged');
+  const quiet = await getChanges({
+    headers,
+    path: { workspaceId },
+    query: { cursor, limit: 2 },
+  });
+  assert.deepEqual(quiet.data?.changes, [], JSON.stringify(quiet.error));
+  assert.equal(quiet.data?.nextCursor, await highWater());
+  const note = await newFile('task-feed.md');
+  const v1 = await getChanges({
+    headers,
+    path: { workspaceId },
+    query: { cursor, limit: 2 },
+  });
+  assert.equal(v1.data?.changes.length, 1, JSON.stringify(v1.error));
+  assert.equal(v1.data?.changes[0]?.kind, 'update');
+  assert.equal(readProperty(v1.data?.changes[0], 'fileId'), note.fileId);
+  const v2 = await getChanges({
+    headers,
+    path: { workspaceId },
+    query: { cursor, version: 2 },
+  });
+  assert.deepEqual(
+    v2.data?.changes.map((change) => change.kind),
+    ['task', 'task', 'task', 'task', 'task_completion', 'update'],
+    JSON.stringify(v2.error),
+  );
+  const reopened = await reopenTask({
+    headers,
+    path,
+    body: { ...ids(), seenRevision: 4, completionId },
+  });
+  assert.equal(reopened.data?.kind, 'reopened', JSON.stringify(reopened.error));
+  const trashed = await trashTask({
+    headers,
+    path,
+    body: { ...ids(), seenRevision: 5, trashToken: randomUUID() },
+  });
+  assert.equal(trashed.data?.kind, 'applied', JSON.stringify(trashed.error));
+  const restored = await restoreTask({
+    headers,
+    path,
+    body: { ...ids(), seenRevision: 6 },
+  });
+  assert.equal(restored.data?.kind, 'applied', JSON.stringify(restored.error));
+  await trashTask({
+    headers,
+    path,
+    body: { ...ids(), seenRevision: 7, trashToken: randomUUID() },
+  });
+  const stale = await emptyTaskTrash({
+    headers,
+    path: { workspaceId },
+    body: { ...ids(), entries: [{ taskId: id, trashToken: randomUUID() }] },
+  });
+  assert.deepEqual(stale.data?.taskIds, [], JSON.stringify(stale.error));
+  const purge = { ...ids(), seenRevision: 8 };
+  const removed = await purgeTask({ headers, path, body: purge });
+  assert.equal(removed.data?.kind, 'purged', JSON.stringify(removed.error));
+  assert.deepEqual(
+    (await purgeTask({ headers, path, body: purge })).data,
+    removed.data,
+  );
+  assert.equal((await getTask({ headers, path })).response?.status, 404);
 });
 
 await test('change records expire after 90 days but history is preserved', async () => {

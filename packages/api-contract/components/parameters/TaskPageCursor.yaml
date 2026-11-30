@@ -1,0 +1,10 @@
+name: cursor
+in: query
+style: form
+explode: true
+required: false
+description: Continue after the last row of the previous page.
+schema:
+  type: string
+  minLength: 1
+  maxLength: 2048

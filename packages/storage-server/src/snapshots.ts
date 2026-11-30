@@ -18,15 +18,17 @@ import {
   maxOpenSnapshots,
   syncRetentionDays,
   type SnapshotItem,
+  type FrozenTaskItem,
+  type SyncAreas,
+  type TaskFeedRecord,
   type SnapshotPage,
   type SnapshotStart,
   type SyncChange,
   type SyncChangeFeed,
 } from '@notesapp/core';
 
-/** Rows written per snapshot item statement, so a large workspace stays bounded. */
-const itemInsertChunk = 250;
-
+const snapshotFiles = `from files
+  where workspace_id=$1 and not deleted and head_revision_id is not null`;
 /** A snapshot token is 32 random bytes in unpadded base64url. */
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
 
@@ -77,21 +79,36 @@ export async function captureSnapshot(
     readonly pageSize: number;
     readonly now: Date;
     readonly ttlMs: number;
+    readonly syncVersion?: number;
+    readonly areas?: SyncAreas;
   },
 ): Promise<SnapshotStart> {
   const cursor = await highWater(client, input.workspaceId);
-  const live = await client.query<{
-    id: string;
-    head_revision_id: string;
-    path: string;
-    kind: string;
-    deleted: boolean;
-  }>(
-    `select id, head_revision_id, path, kind, deleted from files
-      where workspace_id = $1 and deleted = false and head_revision_id is not null
-      order by id`,
-    [input.workspaceId],
-  );
+  const version = input.syncVersion ?? 1;
+  const notes = input.areas?.notes ?? true;
+  const tasks = version === 2 && input.areas?.tasks === true;
+  const cutoff = new Date(input.now.getTime() - syncRetentionDays * 86_400_000);
+  const fileCount = notes
+    ? Number(
+        (
+          await client.query<{ count: string }>(
+            `select count(*) ${snapshotFiles}`,
+            [input.workspaceId],
+          )
+        ).rows[0]?.count,
+      )
+    : 0;
+  const taskCount = tasks
+    ? Number(
+        (
+          await client.query<{ count: string }>(
+            'select count(*) from public.notesapp_snapshot_tasks($1,$2)',
+            [input.workspaceId, cutoff],
+          )
+        ).rows[0]?.count,
+      )
+    : 0;
+  const itemCount = fileCount + taskCount;
   const open = await client.query<{ token_hash: string }>(
     `select token_hash from snapshots
       where workspace_id = $1 and expires_at > $2
@@ -107,50 +124,41 @@ export async function captureSnapshot(
   }
   const token = newSnapshotToken();
   const expiresAt = new Date(input.now.getTime() + input.ttlMs);
+  const hash = snapshotTokenHash(token);
   await client.query(
     `insert into snapshots
-        (token_hash, workspace_id, account_id, cursor, item_count, page_size, expires_at)
-      values ($1, $2, $3, $4::bigint, $5, $6, $7::timestamptz)`,
+        (token_hash, workspace_id, account_id, cursor, item_count, page_size, expires_at, protocol_version, includes_notes, includes_tasks)
+      values ($1, $2, $3, $4::bigint, $5, $6, $7::timestamptz,$8,$9,$10)`,
     [
-      snapshotTokenHash(token),
+      hash,
       input.workspaceId,
       input.accountId,
       cursor.toString(),
-      live.rows.length,
+      itemCount,
       input.pageSize,
       expiresAt,
+      version,
+      notes,
+      tasks,
     ],
   );
-  const hash = snapshotTokenHash(token);
-  for (let at = 0; at < live.rows.length; at += itemInsertChunk) {
-    const chunk = live.rows.slice(at, at + itemInsertChunk);
-    const values: string[] = [];
-    const params: unknown[] = [];
-    chunk.forEach((row, index) => {
-      const base = params.length;
-      values.push(
-        `($${String(base + 1)}, $${String(base + 2)}, $${String(base + 3)}, $${String(base + 4)}, $${String(base + 5)})`,
-      );
-      params.push(
-        hash,
-        at + index,
-        input.workspaceId,
-        row.id,
-        row.head_revision_id,
-      );
-    });
+  if (fileCount > 0)
     await client.query(
-      `insert into snapshot_items
-          (token_hash, ordinal, workspace_id, file_id, revision_id)
-        values ${values.join(', ')}`,
-      params,
+      `insert into snapshot_items (token_hash,ordinal,workspace_id,file_id,revision_id)
+     select $2,row_number() over(order by id)-1,workspace_id,id,head_revision_id
+     ${snapshotFiles}`,
+      [input.workspaceId, hash],
     );
-  }
+  if (taskCount > 0)
+    await client.query('select public.notesapp_freeze_snapshot_tasks($1,$2)', [
+      hash,
+      cutoff,
+    ]);
   return {
     token,
     expiresAt: expiresAt.toISOString(),
     cursor: cursor.toString(),
-    itemCount: live.rows.length,
+    itemCount,
     pageSize: input.pageSize,
   };
 }
@@ -167,6 +175,7 @@ export async function readSnapshotPage(
   input: {
     readonly workspaceId: string;
     readonly token: string;
+    readonly areas?: SyncAreas;
     readonly position: number;
     readonly limit: number;
     readonly now: Date;
@@ -180,8 +189,14 @@ export async function readSnapshotPage(
     expires_at: Date;
   }>(
     `select cursor, item_count, page_size, expires_at from snapshots
-      where token_hash = $1 and workspace_id = $2`,
-    [snapshotTokenHash(input.token), input.workspaceId],
+      where token_hash = $1 and workspace_id = $2
+        and (not includes_notes or $3) and (not includes_tasks or $4)`,
+    [
+      snapshotTokenHash(input.token),
+      input.workspaceId,
+      input.areas?.notes ?? true,
+      input.areas?.tasks ?? false,
+    ],
   );
   const snapshot = stored.rows[0];
   if (snapshot === undefined) return null;
@@ -197,27 +212,32 @@ export async function readSnapshotPage(
   // state.
   if (total < snapshot.item_count) return null;
   const rows = await client.query<{
+    payload: FrozenTaskItem | null;
     file_id: string;
     revision_id: string;
     path: string;
     kind: string;
     deleted: boolean;
   }>(
-    `select si.file_id, si.revision_id, f.path, f.kind, f.deleted
+    `select si.file_id, si.revision_id, r.path, f.kind, r.deleted, si.payload
       from snapshot_items si
-      join files f on f.workspace_id = si.workspace_id and f.id = si.file_id
+      left join files f on f.workspace_id = si.workspace_id and f.id = si.file_id
+      left join revisions r on r.workspace_id=si.workspace_id and r.id=si.revision_id
       where si.token_hash = $1 and si.ordinal >= $2
       order by si.ordinal
       limit $3`,
     [snapshotTokenHash(input.token), input.position, input.limit],
   );
-  const items: SnapshotItem[] = rows.rows.map((row) => ({
-    fileId: row.file_id,
-    revisionId: row.revision_id,
-    path: row.path,
-    kind: row.kind === 'attachment' ? 'attachment' : 'note',
-    deleted: row.deleted,
-  }));
+  const items: SnapshotItem[] = rows.rows.map(
+    (row) =>
+      row.payload ?? {
+        fileId: row.file_id,
+        revisionId: row.revision_id,
+        path: row.path,
+        kind: row.kind === 'attachment' ? 'attachment' : 'note',
+        deleted: row.deleted,
+      },
+  );
   const next =
     input.position + items.length < total
       ? input.position + items.length
@@ -249,6 +269,8 @@ export async function readSyncChanges(
   input: {
     readonly workspaceId: string;
     readonly afterCursor: string;
+    readonly version?: number;
+    readonly areas?: SyncAreas;
     readonly limit: number;
   },
 ): Promise<SyncChangeFeed> {
@@ -257,14 +279,24 @@ export async function readSyncChanges(
   // enters, so a commit larger than the limit still makes progress. One
   // transaction writes every row of a commit, so the second statement cannot
   // see a part of a commit that the first one counted.
+  const notes = input.areas?.notes ?? true;
+  const tasks = input.version === 2 && input.areas?.tasks === true;
+  const visible =
+    notes && tasks
+      ? 'true'
+      : notes
+        ? 'c.visible_to_version_one'
+        : tasks
+          ? "(not c.visible_to_version_one or c.entity_kind='membership')"
+          : 'false';
   const bound = await client.query<{ last: string | null }>(
     `select max(g.cursor)::text as last
       from (
         select cursor,
                row_number() over (order by cursor) as place,
                sum(count(*)) over (order by cursor) as through
-          from sync_changes
-          where workspace_id = $1 and cursor > $2::bigint
+          from sync_changes c
+          where workspace_id = $1 and cursor > $2::bigint and ${visible}
           group by cursor
           order by cursor
           limit $3
@@ -280,6 +312,7 @@ export async function readSyncChanges(
   const rows = await client.query<{
     cursor: string;
     entity_kind: string;
+    payload: TaskFeedRecord | null;
     entity_id: string;
     revision_id: string | null;
     deleted: boolean;
@@ -293,7 +326,7 @@ export async function readSyncChanges(
     document_current_epoch: number | null;
   }>(
     `select c.cursor,
-            c.entity_kind,
+            c.entity_kind, c.payload,
             c.entity_id,
             c.revision_id,
             c.deleted,
@@ -312,7 +345,7 @@ export async function readSyncChanges(
         on f.workspace_id = c.workspace_id and f.id = c.entity_id
       left join note_documents d
         on d.workspace_id = c.workspace_id and d.file_id = c.entity_id
-      where c.workspace_id = $1
+      where c.workspace_id = $1 and ${visible}
         and c.cursor > $2::bigint
         and c.cursor <= $3::bigint
       order by c.cursor asc, c.entity_kind asc, c.entity_id asc`,
@@ -326,6 +359,7 @@ export async function readSyncChanges(
   const oldestCursor = oldest.rows[0]?.oldest ?? null;
   const changes: SyncChange[] = rows.rows.map((row) => {
     const at = BigInt(row.cursor).toString();
+    if (row.payload !== null) return { ...row.payload, cursor: at };
     if (row.entity_kind === 'membership')
       return {
         kind: 'membership' as const,
@@ -394,7 +428,8 @@ export async function emitSyncRows(
   input: {
     readonly workspaceId: string;
     readonly entries: readonly {
-      readonly entityKind: 'file' | 'membership';
+      readonly entityKind: 'file' | 'membership' | TaskFeedRecord['kind'];
+      readonly payload?: TaskFeedRecord;
       readonly entityId: string;
       readonly revisionId: string | null;
       readonly deleted: boolean;
@@ -418,18 +453,20 @@ export async function emitSyncRows(
   for (const entry of input.entries) {
     const base = params.length;
     values.push(
-      `($1, $2::bigint, $${String(base + 1)}, $${String(base + 2)}, $${String(base + 3)}, $${String(base + 4)})`,
+      `($1, $2::bigint, $${String(base + 1)}, $${String(base + 2)}, $${String(base + 3)}, $${String(base + 4)}, $${String(base + 5)}, $${String(base + 6)})`,
     );
     params.push(
       entry.entityKind,
       entry.entityId,
       entry.revisionId,
       entry.deleted,
+      entry.payload === undefined,
+      entry.payload ?? null,
     );
   }
   await client.query(
     `insert into sync_changes
-        (workspace_id, cursor, entity_kind, entity_id, revision_id, deleted)
+        (workspace_id, cursor, entity_kind, entity_id, revision_id, deleted,visible_to_version_one,payload)
       values ${values.join(', ')}`,
     params,
   );

@@ -1,0 +1,6 @@
+required: true
+description: Move the task to Trash.
+content:
+  application/json:
+    schema:
+      $ref: ../schemas/TrashTaskInput.yaml

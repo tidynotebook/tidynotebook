@@ -1,0 +1,6 @@
+required: true
+description: Complete the occurrence the person saw.
+content:
+  application/json:
+    schema:
+      $ref: ../schemas/CompleteTaskInput.yaml

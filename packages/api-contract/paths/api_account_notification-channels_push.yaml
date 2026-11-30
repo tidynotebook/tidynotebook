@@ -1,0 +1,40 @@
+put:
+  operationId: registerPushChannel
+  summary: Register this browser for Web Push.
+  description:
+    Creates or renews the subscription for this browser and account. The
+    response contains only the public channel settings.
+  tags:
+    - accounts
+  security:
+    - sessionCookie: []
+  parameters:
+    - $ref: ../components/parameters/RequestId.yaml
+  requestBody:
+    required: true
+    description: Register this browser for Web Push.
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/RegisterPushChannelInput.yaml
+  responses:
+    '200':
+      description: Register this browser for Web Push.
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/NotificationChannel.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '413':
+      $ref: ../components/responses/PayloadTooLarge.yaml
+    '415':
+      $ref: ../components/responses/UnsupportedMediaType.yaml
+    '423':
+      $ref: ../components/responses/AccountLocked.yaml
+    '500':
+      $ref: ../components/responses/ServerError.yaml

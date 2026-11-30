@@ -11,6 +11,7 @@
  * permission and a denied rule, so an answer never tells a stranger which
  * workspace or account exists.
  */
+import { changedTaskPreferences } from '../tasks/preferences.ts';
 import type { Action, Actor, Role } from '../identity/actor.ts';
 import { actionsForRole, authorize } from '../identity/actor.ts';
 import { fail, ok, type Result } from '../files/model.ts';
@@ -239,7 +240,20 @@ export function updatePreferences(
     const themeFamily = change.themeFamily ?? current.themeFamily;
     if (!isThemeFamilyId(themeFamily) || !(await holdsFamily(tx, themeFamily)))
       return fail<AccountSettings>('forbidden');
+    const tasks =
+      change.tasks === undefined
+        ? current.tasks
+        : changedTaskPreferences(current.tasks, change.tasks);
+    if (tasks === null) return fail<AccountSettings>('forbidden');
+    if (
+      tasks === current.tasks &&
+      appearance === current.appearance &&
+      themeFamily === current.themeFamily &&
+      (change.spellCheck ?? current.spellCheck) === current.spellCheck
+    )
+      return ok(await settingsOf(tx));
     const checked: Preferences = {
+      tasks,
       appearance,
       themeFamily,
       spellCheck: change.spellCheck ?? current.spellCheck,

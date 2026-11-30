@@ -1,0 +1,9 @@
+type: object
+additionalProperties: false
+properties:
+  channels:
+    type: array
+    items:
+      $ref: ./NotificationChannel.yaml
+required:
+  - channels

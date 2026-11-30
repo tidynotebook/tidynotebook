@@ -1,0 +1,17 @@
+type: object
+additionalProperties: false
+properties:
+  server:
+    type: string
+    minLength: 1
+    maxLength: 2048
+    format: uri
+    pattern: ^https://
+  topic:
+    type: string
+    minLength: 1
+    maxLength: 128
+    pattern: ^[A-Za-z0-9_-]+$
+required:
+  - server
+  - topic

@@ -1,0 +1,10 @@
+name: version
+in: query
+style: form
+explode: true
+required: false
+description: Sync protocol to read. The default is version 1.
+schema:
+  type: integer
+  minimum: 1
+  maximum: 2

@@ -7,3 +7,7 @@ oneOf:
   - $ref: './SyncDocumentRecord.yaml'
   - $ref: './SyncPurgeRecord.yaml'
   - $ref: './SyncMembershipRecord.yaml'
+  - $ref: './SyncTaskRecord.yaml'
+  - $ref: './SyncTaskCompletionRecord.yaml'
+  - $ref: './SyncTaskReopenRecord.yaml'
+  - $ref: './SyncTaskPurgeRecord.yaml'

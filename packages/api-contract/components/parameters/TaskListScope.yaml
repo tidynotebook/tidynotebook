@@ -1,0 +1,11 @@
+name: scope
+in: query
+style: form
+explode: true
+required: false
+description: Workspaces to include in this read.
+schema:
+  type: string
+  enum:
+    - workspace
+    - all

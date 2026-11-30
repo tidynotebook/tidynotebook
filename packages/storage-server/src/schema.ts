@@ -2129,6 +2129,15 @@ export const tasks = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.workspaceId, t.id] }),
+    foreignKey({
+      name: 'tasks_assignee_membership_fk',
+      columns: [t.workspaceId, t.assigneeId],
+      foreignColumns: [memberships.workspaceId, memberships.accountId],
+    }),
+    check(
+      'tasks_due_time_check',
+      sql`${t.dueTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`,
+    ),
     uniqueIndex('tasks_source_idx').on(
       t.workspaceId,
       t.sourceClientId,

@@ -1,0 +1,8 @@
+name: taskId
+in: path
+style: simple
+explode: false
+required: true
+description: Identifier of the task.
+schema:
+  $ref: ../schemas/Uuid.yaml

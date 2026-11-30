@@ -7,8 +7,7 @@ post:
     pages for 15 minutes. Each item names an immutable revision identifier;
     content transfer reuses the revision read by that identifier, never a
     later current head. The syncVersion names the sync protocol version;
-    only version 1 is served and any other value is rejected without
-    changing data.
+    version 2 also pins task records and recent completions.
   tags:
     - files
   parameters:

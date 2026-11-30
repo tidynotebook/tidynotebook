@@ -62,6 +62,9 @@ function fakeStore(code: DomainErrorCode | null, state: Partial<State> = {}) {
   let commits = 0;
   let writes = 0;
   const transaction: WorkspaceTransaction = {
+    tasks: () => {
+      throw new Error('Unexpected task access.');
+    },
     role: () => Promise.resolve('owner'),
     receipt: () => Promise.resolve(null),
     purgedFiles: () => Promise.resolve([]),

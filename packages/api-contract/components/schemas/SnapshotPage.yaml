@@ -49,7 +49,9 @@ properties:
   items:
     type: array
     readOnly: true
-    description: The captured items of this page, ordered by file.
+    description: The captured items of this page, in capture order.
     maxItems: 500
     items:
-      $ref: './SnapshotItem.yaml'
+      oneOf:
+        - $ref: './SnapshotItem.yaml'
+        - $ref: './SnapshotTaskItem.yaml'

@@ -1,0 +1,5 @@
+description: The task entries that the command purged.
+content:
+  application/json:
+    schema:
+      $ref: ../schemas/EmptiedTaskTrash.yaml

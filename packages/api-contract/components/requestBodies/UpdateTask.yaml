@@ -1,0 +1,6 @@
+required: true
+description: Change one task at the revision the device saw.
+content:
+  application/json:
+    schema:
+      $ref: ../schemas/UpdateTaskInput.yaml

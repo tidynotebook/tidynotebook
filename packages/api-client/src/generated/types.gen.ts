@@ -877,6 +877,17 @@ export type ChangesetInput = {
 export type CheckpointMessage = string | null;
 
 /**
+ * Complete the occurrence the person saw.
+ */
+export type CompleteTaskInput = {
+    mutationId: Uuid;
+    deviceId: DeviceId;
+    seenRevision: number;
+    occurrenceId: Uuid;
+    completionId: Uuid;
+};
+
+/**
  * The public facts of one connected app. No credential is returned.
  */
 export type ConnectedApp = {
@@ -985,6 +996,13 @@ export type CreateFileInput = {
     message?: CheckpointMessage;
 };
 
+export type CreateNotificationChannelInput = {
+    kind: 'ntfy';
+    name: string;
+    publicConfig: NtfyChannelConfig;
+    showTaskName?: boolean;
+};
+
 /**
  * What to publish, and how a reader reaches it.
  */
@@ -997,6 +1015,31 @@ export type CreatePublishedLinkInput = {
      * Password that a reader gives before it reads the link. Leave it out for a link that opens without one. The product keeps one password policy, so this bound is the bound of an account password.
      */
     password?: unknown;
+};
+
+/**
+ * Create one task. A repeated mutation returns its saved result.
+ */
+export type CreateTaskInput = {
+    mutationId: Uuid;
+    deviceId: DeviceId;
+    id: Uuid;
+    occurrenceId: Uuid;
+    position: string;
+    title: string;
+    description?: string;
+    due?: TaskDue | null;
+    priority?: 1 | 2 | 3 | 4;
+    assigneeId?: Uuid | null;
+    repeat?: TaskRepeat | null;
+    reminders?: Array<TaskReminder>;
+    /**
+     * Source of the new task.
+     */
+    source?: {
+        url?: string;
+        key?: string;
+    };
 };
 
 /**
@@ -1075,6 +1118,14 @@ export type DeleteFileInput = {
 export type DeviceId = string;
 
 /**
+ * The time zone of the device and the preference version that it last read.
+ */
+export type DeviceTimeZoneReport = {
+    deviceTimeZone: string;
+    version: number;
+};
+
+/**
  * The generation of the document of one note. Identities of one epoch say nothing about another, so two states are compared inside one epoch only. Routine compaction keeps the epoch; a migration or an explicit repair starts a new one.
  */
 export type DocumentEpoch = number;
@@ -1116,6 +1167,25 @@ export type DocumentUpdate = string;
  * A sign-in address.
  */
 export type EmailAddress = string;
+
+/**
+ * The tasks purged by this command.
+ */
+export type EmptiedTaskTrash = {
+    taskIds: Array<Uuid>;
+};
+
+/**
+ * Purge each task that still has the observed Trash token.
+ */
+export type EmptyTaskTrashInput = {
+    mutationId: Uuid;
+    deviceId: DeviceId;
+    entries: Array<{
+        taskId: Uuid;
+        trashToken: Uuid;
+    }>;
+};
 
 /**
  * A conditional request header value: either the literal *, or one or more entity tags separated by commas. A tag is quoted, and a weak tag carries the W/ prefix. A write compares strongly, as RFC 9110 requires, so it accepts a strong tag only.
@@ -1941,6 +2011,32 @@ export type MutationReceipt = {
     readonly accepted: AcceptedChangeset | null;
 };
 
+export type NotificationChannel = {
+    id: Uuid;
+    kind: string;
+    name: string;
+    enabled: boolean;
+    showTaskName: boolean;
+    revision: number;
+    publicConfig: NtfyChannelConfig | PushChannelConfig;
+    lastSuccess: string | null;
+    failureCount: number;
+    disabledReason: string | null;
+};
+
+export type NotificationChannelList = {
+    channels: Array<NotificationChannel>;
+};
+
+export type NotificationTestResult = {
+    result: 'sent' | 'unavailable' | 'failed';
+};
+
+export type NtfyChannelConfig = {
+    server: string;
+    topic: string;
+};
+
 /**
  * Client metadata from the authorization server. Names are client claims.
  */
@@ -2374,6 +2470,10 @@ export type Preferences = {
      * The themes that the account imported, oldest first.
      */
     readonly themes: Array<ImportedTheme>;
+    /**
+     * The task settings. A server with task support supplies them.
+     */
+    readonly tasks?: TaskPreferences;
 };
 
 /**
@@ -2392,6 +2492,10 @@ export type PreferencesInput = {
      * Whether the editor checks the spelling of a note.
      */
     spellCheck?: boolean;
+    /**
+     * Change task settings or report a device time zone.
+     */
+    tasks?: TaskPreferencesChange | DeviceTimeZoneReport;
 };
 
 /**
@@ -2657,6 +2761,15 @@ export type PurgePreview = {
 };
 
 /**
+ * Delete a task in Trash permanently.
+ */
+export type PurgeTaskInput = {
+    mutationId: Uuid;
+    deviceId: DeviceId;
+    seenRevision: number;
+};
+
+/**
  * Outcome of executed permanent file purge.
  */
 export type PurgedFiles = {
@@ -2664,6 +2777,14 @@ export type PurgedFiles = {
     purgedFileIds: Array<Uuid>;
     purgedRevisionIds: Array<Uuid>;
     reclaimedBytes: number;
+};
+
+export type PushChannelConfig = {
+    browser: string;
+};
+
+export type PushKey = {
+    publicKey: string | null;
 };
 
 /**
@@ -2717,6 +2838,16 @@ export type ReadingTicketGrant = {
  */
 export type ReadingTicketValue = string;
 
+export type RegisterPushChannelInput = {
+    id: Uuid;
+    name: string;
+    browser: string;
+    keys: {
+        auth: string;
+        p256dh: string;
+    };
+};
+
 /**
  * Confirmation that the account exists and that its session started.
  */
@@ -2765,6 +2896,16 @@ export type Removed = {
 };
 
 /**
+ * Reopen the last completion.
+ */
+export type ReopenTaskInput = {
+    mutationId: Uuid;
+    deviceId: DeviceId;
+    seenRevision: number;
+    completionId: Uuid;
+};
+
+/**
  * Why a reader reports a published link. The list is fixed, so an administrator can sort the reports.
  */
 export type ReportReason = 'phishing' | 'malware' | 'illegal' | 'harassment' | 'spam' | 'other';
@@ -2791,6 +2932,15 @@ export type RestoreRevisionInput = {
     revisionId: Uuid;
     path?: FilePath;
     message?: CheckpointMessage;
+};
+
+/**
+ * Restore the task from Trash.
+ */
+export type RestoreTaskInput = {
+    mutationId: Uuid;
+    deviceId: DeviceId;
+    seenRevision: number;
 };
 
 /**
@@ -3014,9 +3164,9 @@ export type SnapshotPage = {
      */
     readonly totalItems: number;
     /**
-     * The captured items of this page, ordered by file.
+     * The captured items of this page, in capture order.
      */
-    readonly items: Array<SnapshotItem>;
+    readonly items: Array<SnapshotItem | SnapshotTaskItem>;
 };
 
 /**
@@ -3099,13 +3249,25 @@ export type SnapshotStarted = {
 };
 
 /**
+ * The task at the snapshot cursor.
+ */
+export type SnapshotTaskItem = {
+    kind: 'task';
+    task: WorkspaceTask;
+    /**
+     * The completed occurrences captured with this task.
+     */
+    completions: Array<TaskCompletion>;
+};
+
+/**
  * Snapshot start payload.
  */
 export type StartSnapshotInput = {
     /**
-     * Sync protocol version of the client. Only version 1 is served; any other value is rejected without changing data.
+     * Sync protocol version of the client. Version 2 includes tasks.
      */
-    syncVersion: 1;
+    syncVersion: 1 | 2;
     /**
      * Largest number of snapshot items in one page. The server uses 100 when the value is absent and never stores more than 500.
      */
@@ -3349,7 +3511,45 @@ export type SyncPurgeRecord = {
 /**
  * One record of the ordered feed. The kind states which form applies: the work of one save, a whole document at a new generation, a note that the workspace removed for good, or a change of the membership.
  */
-export type SyncRecord = SyncUpdateRecord | SyncDocumentRecord | SyncPurgeRecord | SyncMembershipRecord;
+export type SyncRecord = SyncUpdateRecord | SyncDocumentRecord | SyncPurgeRecord | SyncMembershipRecord | SyncTaskRecord | SyncTaskCompletionRecord | SyncTaskReopenRecord | SyncTaskPurgeRecord;
+
+/**
+ * One task change at a workspace cursor.
+ */
+export type SyncTaskCompletionRecord = {
+    kind: 'task_completion';
+    cursor: SyncCursorValue;
+    completion: TaskCompletion;
+};
+
+/**
+ * One task change at a workspace cursor.
+ */
+export type SyncTaskPurgeRecord = {
+    kind: 'task_purge';
+    cursor: SyncCursorValue;
+    taskId: Uuid;
+};
+
+/**
+ * One task change at a workspace cursor.
+ */
+export type SyncTaskRecord = {
+    kind: 'task';
+    cursor: SyncCursorValue;
+    task: WorkspaceTask;
+};
+
+/**
+ * One task change at a workspace cursor.
+ */
+export type SyncTaskReopenRecord = {
+    kind: 'task_reopen';
+    cursor: SyncCursorValue;
+    taskId: Uuid;
+    occurrenceId: Uuid;
+    completionId: Uuid;
+};
 
 /**
  * One accepted change of a note, as the work that follows the state the reader already holds. The record binds the update, the derived text digest, the revision, and the generation to one committed state.
@@ -3402,6 +3602,171 @@ export type SyncUpdateRecord = {
 };
 
 /**
+ * One completed occurrence and its deadline at completion.
+ */
+export type TaskCompletion = {
+    id: Uuid;
+    taskId: Uuid;
+    workspaceId: Uuid;
+    occurrenceId: Uuid;
+    due: TaskDue | null;
+    completedBy: Uuid;
+    completedAt: string;
+};
+
+/**
+ * A page of completed occurrences with the tasks they name.
+ */
+export type TaskCompletionList = {
+    items: Array<{
+        task: WorkspaceTask;
+        completion: TaskCompletion;
+    }>;
+    nextCursor: string | null;
+};
+
+/**
+ * The number of open tasks assigned to the account that are overdue or due today.
+ */
+export type TaskCount = {
+    count: number;
+};
+
+/**
+ * A floating deadline in the local calendar.
+ */
+export type TaskDue = {
+    date: string;
+    time?: string;
+};
+
+/**
+ * A page of tasks in list order.
+ */
+export type TaskList = {
+    tasks: Array<WorkspaceTask>;
+    nextCursor: string | null;
+};
+
+/**
+ * The saved result of one task mutation.
+ */
+export type TaskMutation = {
+    kind: 'applied';
+    task: WorkspaceTask;
+    conflicts: Array<'assigneeId' | 'description' | 'due' | 'priority' | 'repeat' | 'title'>;
+} | {
+    kind: 'unchanged';
+    task: WorkspaceTask;
+    conflicts: Array<'assigneeId' | 'description' | 'due' | 'priority' | 'repeat' | 'title'>;
+} | {
+    kind: 'completed';
+    task: WorkspaceTask;
+    completion: TaskCompletion;
+} | {
+    kind: 'reopened';
+    task: WorkspaceTask;
+    completionId: Uuid;
+} | {
+    kind: 'purged';
+    taskId: Uuid;
+} | {
+    kind: 'refused';
+    reason: 'trashed' | 'invalid' | 'not_in_trash' | 'later_completion';
+};
+
+/**
+ * The task list and reminder settings of the account.
+ */
+export type TaskPreferences = {
+    /**
+     * The IANA time zone, or null until the account sets one.
+     */
+    timeZone: string | null;
+    /**
+     * Whether the account takes the time zone of its device.
+     */
+    timeZoneAutomatic: boolean;
+    /**
+     * The version that a device sends with its time zone report.
+     */
+    readonly version: number;
+    /**
+     * Whether task lists include the other workspaces of the account.
+     */
+    allWorkspaces: boolean;
+    /**
+     * Minutes before a timed deadline, or null to turn the reminder off.
+     */
+    automaticReminderMinutes: null | 0 | 10 | 30 | 60;
+};
+
+export type TaskPreferencesChange = {
+    /**
+     * The IANA time zone to use when automatic time zones are off.
+     */
+    timeZone?: string;
+    timeZoneAutomatic?: boolean;
+    allWorkspaces?: boolean;
+    automaticReminderMinutes?: null | 0 | 10 | 30 | 60;
+};
+
+/**
+ * One reminder of a task.
+ */
+export type TaskReminder = {
+    kind: 'automatic';
+    id: Uuid;
+} | {
+    kind: 'relative';
+    id: Uuid;
+    minutes: number;
+} | {
+    kind: 'absolute';
+    id: Uuid;
+    date: string;
+    time: string;
+    occurrenceId: Uuid;
+    spent: boolean;
+};
+
+/**
+ * An anchored repeat rule with an inclusive end date.
+ */
+export type TaskRepeat = {
+    pattern: {
+        frequency: 'daily';
+    } | {
+        frequency: 'weekdays';
+    } | {
+        frequency: 'weekly';
+        weekdays: Array<1 | 2 | 3 | 4 | 5 | 6 | 7>;
+    } | {
+        frequency: 'monthly';
+        on: {
+            day: number | 'last';
+        } | {
+            ordinal: 1 | 2 | 3 | 4 | 'last';
+            weekday: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+        };
+    } | {
+        frequency: 'yearly';
+        month: number;
+        day: number;
+    };
+    anchor: string;
+    interval: number;
+    until?: string;
+};
+
+/**
+ * One task from the open workspace.
+ */
+export type TaskView = {
+    task: WorkspaceTask;
+};
+
+/**
  * The template settings that one member keeps in one workspace.
  */
 export type TemplateSettings = {
@@ -3420,6 +3785,10 @@ export type TemplateSettingsInput = {
      */
     folder: string;
 };
+
+export type TestNotificationChannelInput = {
+    channelId: Uuid;
+} | CreateNotificationChannelInput;
 
 /**
  * One colour of an imported theme, as a hash and six hexadecimal digits.
@@ -3494,6 +3863,16 @@ export type ThemePaletteTokens = {
 };
 
 /**
+ * Move the task to Trash.
+ */
+export type TrashTaskInput = {
+    mutationId: Uuid;
+    deviceId: DeviceId;
+    seenRevision: number;
+    trashToken: Uuid;
+};
+
+/**
  * The password of one published link.
  */
 export type UnlockPublishedLinkInput = {
@@ -3531,6 +3910,49 @@ export type UpdateFileInput = {
      * Name of this checkpoint, or null.
      */
     message?: CheckpointMessage;
+};
+
+export type UpdateNotificationChannelInput = {
+    name?: string;
+    enabled?: boolean;
+    showTaskName?: boolean;
+    publicConfig?: NtfyChannelConfig;
+};
+
+/**
+ * Change one task at the revision the device saw.
+ */
+export type UpdateTaskInput = {
+    mutationId: Uuid;
+    deviceId: DeviceId;
+    seenRevision: number;
+    /**
+     * A change to one task.
+     */
+    command: {
+        kind: 'edit';
+        /**
+         * Fields to change.
+         */
+        fields: {
+            title?: string;
+            description?: string;
+            due?: TaskDue | null;
+            priority?: 1 | 2 | 3 | 4;
+            assigneeId?: Uuid | null;
+            repeat?: TaskRepeat | null;
+        };
+        nextOccurrenceId?: Uuid;
+    } | {
+        kind: 'reorder';
+        position: string;
+    } | {
+        kind: 'addReminder';
+        reminder: TaskReminder;
+    } | {
+        kind: 'removeReminder';
+        id: Uuid;
+    };
 };
 
 /**
@@ -3833,6 +4255,10 @@ export type WorkspaceMember = {
      * The member's stable color slot in this workspace.
      */
     colorSlot?: number;
+    /**
+     * The time zone that resolves this member's task deadlines. UTC applies until the member sets a zone.
+     */
+    taskTimeZone?: string;
 };
 
 /**
@@ -3876,6 +4302,34 @@ export type WorkspaceSeats = {
     membersUsed: number;
     pendingInvites: number;
     freePlaces: number;
+};
+
+/**
+ * One workspace task, including its current reminders.
+ */
+export type WorkspaceTask = {
+    title: string;
+    description: string;
+    due: TaskDue | null;
+    priority: 1 | 2 | 3 | 4;
+    assigneeId: Uuid | null;
+    repeat: TaskRepeat | null;
+    id: Uuid;
+    workspaceId: Uuid;
+    occurrenceId: Uuid;
+    position: string;
+    revision: number;
+    state: 'open' | 'completed';
+    source: {
+        url: string | null;
+        key: string | null;
+        clientId: string | null;
+    } | null;
+    createdBy: Uuid;
+    createdByGrant: string | null;
+    trashedAt: string | null;
+    trashToken: Uuid | null;
+    reminders: Array<TaskReminder>;
 };
 
 /**
@@ -3989,6 +4443,14 @@ export type AuthSessionRecordWritable = {
  */
 export type AuthSignOutWritable = {
     [key: string]: never;
+};
+
+export type CreateNotificationChannelInputWritable = {
+    kind: 'ntfy';
+    name: string;
+    publicConfig: NtfyChannelConfig;
+    accessToken?: string;
+    showTaskName?: boolean;
 };
 
 /**
@@ -4170,6 +4632,17 @@ export type PublishedReportFormInputWritable = {
     note?: string;
 };
 
+export type RegisterPushChannelInputWritable = {
+    id: Uuid;
+    name: string;
+    browser: string;
+    endpoint: string;
+    keys: {
+        auth: string;
+        p256dh: string;
+    };
+};
+
 /**
  * What a person gives to make an account. The address comes from the invitation.
  */
@@ -4281,7 +4754,7 @@ export type SyncPurgeRecordWritable = {
 /**
  * One record of the ordered feed. The kind states which form applies: the work of one save, a whole document at a new generation, a note that the workspace removed for good, or a change of the membership.
  */
-export type SyncRecordWritable = SyncUpdateRecordWritable | SyncDocumentRecordWritable | SyncPurgeRecordWritable | SyncMembershipRecordWritable;
+export type SyncRecordWritable = SyncUpdateRecordWritable | SyncDocumentRecordWritable | SyncPurgeRecordWritable | SyncMembershipRecordWritable | SyncTaskRecord | SyncTaskCompletionRecord | SyncTaskReopenRecord | SyncTaskPurgeRecord;
 
 /**
  * One accepted change of a note, as the work that follows the state the reader already holds. The record binds the update, the derived text digest, the revision, and the generation to one committed state.
@@ -4292,6 +4765,75 @@ export type SyncUpdateRecordWritable = {
      */
     kind: 'update';
 };
+
+/**
+ * The task list and reminder settings of the account.
+ */
+export type TaskPreferencesWritable = {
+    /**
+     * The IANA time zone, or null until the account sets one.
+     */
+    timeZone: string | null;
+    /**
+     * Whether the account takes the time zone of its device.
+     */
+    timeZoneAutomatic: boolean;
+    /**
+     * Whether task lists include the other workspaces of the account.
+     */
+    allWorkspaces: boolean;
+    /**
+     * Minutes before a timed deadline, or null to turn the reminder off.
+     */
+    automaticReminderMinutes: null | 0 | 10 | 30 | 60;
+};
+
+export type TestNotificationChannelInputWritable = {
+    channelId: Uuid;
+} | CreateNotificationChannelInputWritable;
+
+export type UpdateNotificationChannelInputWritable = {
+    name?: string;
+    enabled?: boolean;
+    showTaskName?: boolean;
+    publicConfig?: NtfyChannelConfig;
+    accessToken?: string | null;
+};
+
+/**
+ * Sync protocol to read. The default is version 1.
+ */
+export type FeedVersion = number;
+
+/**
+ * Maximum number of records in one page.
+ */
+export type TaskPageLimit = number;
+
+/**
+ * Continue after the last row of the previous page.
+ */
+export type TaskPageCursor = string;
+
+/**
+ * Workspaces to include in this read.
+ */
+export type TaskListScope = 'workspace' | 'all';
+
+/**
+ * The list to read.
+ */
+export type TaskListKind = 'inbox' | 'today' | 'upcoming' | 'assignedToMe' | 'assignedToOthers' | 'trash';
+
+/**
+ * Identifier of the notification channel.
+ */
+export type ChannelId = Uuid;
+
+/**
+ * Identifier of the task.
+ */
+export type TaskId = Uuid;
 
 /**
  * The stable identity that the device gave one mutation.
@@ -4507,6 +5049,46 @@ export type AfterAccountId = Uuid;
  * The note of a folder link that the page shows. Leave it out to read the list of every note that the link opens. A link over one note opens that note, so it needs no value here.
  */
 export type PublishedNote = PublishedNoteReference;
+
+/**
+ * The task entries that the device saw in Trash.
+ */
+export type EmptyTaskTrash = EmptyTaskTrashInput;
+
+/**
+ * Delete a task in Trash permanently.
+ */
+export type PurgeTask = PurgeTaskInput;
+
+/**
+ * Restore the task from Trash.
+ */
+export type RestoreTask = RestoreTaskInput;
+
+/**
+ * Move the task to Trash.
+ */
+export type TrashTask = TrashTaskInput;
+
+/**
+ * Reopen the last completion.
+ */
+export type ReopenTask = ReopenTaskInput;
+
+/**
+ * Complete the occurrence the person saw.
+ */
+export type CompleteTask = CompleteTaskInput;
+
+/**
+ * Change one task at the revision the device saw.
+ */
+export type UpdateTask = UpdateTaskInput;
+
+/**
+ * Create one task. A repeated mutation returns its saved result.
+ */
+export type CreateTask = CreateTaskInput;
 
 /**
  * The settings to store for the signed in account.
@@ -5225,6 +5807,401 @@ export type RevokeApiKeyResponses = {
 };
 
 export type RevokeApiKeyResponse = RevokeApiKeyResponses[keyof RevokeApiKeyResponses];
+
+export type ListNotificationChannelsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/account/notification-channels';
+};
+
+export type ListNotificationChannelsErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type ListNotificationChannelsError = ListNotificationChannelsErrors[keyof ListNotificationChannelsErrors];
+
+export type ListNotificationChannelsResponses = {
+    /**
+     * List notification channels.
+     */
+    200: NotificationChannelList;
+};
+
+export type ListNotificationChannelsResponse = ListNotificationChannelsResponses[keyof ListNotificationChannelsResponses];
+
+export type CreateNotificationChannelData = {
+    /**
+     * Add an ntfy channel.
+     */
+    body: CreateNotificationChannelInputWritable;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/account/notification-channels';
+};
+
+export type CreateNotificationChannelErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type CreateNotificationChannelError = CreateNotificationChannelErrors[keyof CreateNotificationChannelErrors];
+
+export type CreateNotificationChannelResponses = {
+    /**
+     * Add an ntfy channel.
+     */
+    201: NotificationChannel;
+};
+
+export type CreateNotificationChannelResponse = CreateNotificationChannelResponses[keyof CreateNotificationChannelResponses];
+
+export type RegisterPushChannelData = {
+    /**
+     * Register this browser for Web Push.
+     */
+    body: RegisterPushChannelInputWritable;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/account/notification-channels/push';
+};
+
+export type RegisterPushChannelErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type RegisterPushChannelError = RegisterPushChannelErrors[keyof RegisterPushChannelErrors];
+
+export type RegisterPushChannelResponses = {
+    /**
+     * Register this browser for Web Push.
+     */
+    200: NotificationChannel;
+};
+
+export type RegisterPushChannelResponse = RegisterPushChannelResponses[keyof RegisterPushChannelResponses];
+
+export type GetPushKeyData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/account/notification-channels/push-key';
+};
+
+export type GetPushKeyErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type GetPushKeyError = GetPushKeyErrors[keyof GetPushKeyErrors];
+
+export type GetPushKeyResponses = {
+    /**
+     * Read the public key for Web Push.
+     */
+    200: PushKey;
+};
+
+export type GetPushKeyResponse = GetPushKeyResponses[keyof GetPushKeyResponses];
+
+export type TestNotificationChannelData = {
+    /**
+     * Send a test notification.
+     */
+    body: TestNotificationChannelInputWritable;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/account/notification-channels/test';
+};
+
+export type TestNotificationChannelErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type TestNotificationChannelError = TestNotificationChannelErrors[keyof TestNotificationChannelErrors];
+
+export type TestNotificationChannelResponses = {
+    /**
+     * Send a test notification.
+     */
+    200: NotificationTestResult;
+};
+
+export type TestNotificationChannelResponse = TestNotificationChannelResponses[keyof TestNotificationChannelResponses];
+
+export type DeleteNotificationChannelData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the notification channel.
+         */
+        channelId: Uuid;
+    };
+    query?: never;
+    url: '/api/account/notification-channels/{channelId}';
+};
+
+export type DeleteNotificationChannelErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type DeleteNotificationChannelError = DeleteNotificationChannelErrors[keyof DeleteNotificationChannelErrors];
+
+export type DeleteNotificationChannelResponses = {
+    /**
+     * Remove a notification channel.
+     */
+    200: Removed;
+};
+
+export type DeleteNotificationChannelResponse = DeleteNotificationChannelResponses[keyof DeleteNotificationChannelResponses];
+
+export type UpdateNotificationChannelData = {
+    /**
+     * Change a notification channel.
+     */
+    body: UpdateNotificationChannelInputWritable;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the notification channel.
+         */
+        channelId: Uuid;
+    };
+    query?: never;
+    url: '/api/account/notification-channels/{channelId}';
+};
+
+export type UpdateNotificationChannelErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type UpdateNotificationChannelError = UpdateNotificationChannelErrors[keyof UpdateNotificationChannelErrors];
+
+export type UpdateNotificationChannelResponses = {
+    /**
+     * Change a notification channel.
+     */
+    200: NotificationChannel;
+};
+
+export type UpdateNotificationChannelResponse = UpdateNotificationChannelResponses[keyof UpdateNotificationChannelResponses];
 
 export type OpenAccountPortalData = {
     /**
@@ -11392,6 +12369,10 @@ export type GetChangesData = {
          * Largest number of change records in one answer. The server uses 100 when the parameter is absent and accepts at most 500. A page ends only at the end of a commit, so the server stops before a commit that does not fit. When the first commit is larger than the limit, the answer holds that one whole commit.
          */
         limit?: number;
+        /**
+         * Sync protocol to read. The default is version 1.
+         */
+        version?: number;
     };
     url: '/api/workspaces/{workspaceId}/sync/changes';
 };
@@ -11670,6 +12651,921 @@ export type GetSnapshotPageResponses = {
 };
 
 export type GetSnapshotPageResponse = GetSnapshotPageResponses[keyof GetSnapshotPageResponses];
+
+export type ListTasksData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: {
+        /**
+         * The list to read.
+         */
+        list?: 'inbox' | 'today' | 'upcoming' | 'assignedToMe' | 'assignedToOthers' | 'trash';
+        /**
+         * Workspaces to include in this read.
+         */
+        scope?: 'workspace' | 'all';
+        /**
+         * Continue after the last row of the previous page.
+         */
+        cursor?: string;
+        /**
+         * Maximum number of records in one page.
+         */
+        limit?: number;
+    };
+    url: '/api/workspaces/{workspaceId}/tasks';
+};
+
+export type ListTasksErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     */
+    409: ProblemDetails;
+    /**
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. Each of them leaves the accepted state exactly as it was.
+     */
+    422: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type ListTasksError = ListTasksErrors[keyof ListTasksErrors];
+
+export type ListTasksResponses = {
+    /**
+     * A page of tasks in list order.
+     */
+    200: TaskList;
+};
+
+export type ListTasksResponse = ListTasksResponses[keyof ListTasksResponses];
+
+export type CreateTaskData = {
+    /**
+     * Create one task. A repeated mutation returns its saved result.
+     */
+    body: CreateTask;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/tasks';
+};
+
+export type CreateTaskErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     */
+    409: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. Each of them leaves the accepted state exactly as it was.
+     */
+    422: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type CreateTaskError = CreateTaskErrors[keyof CreateTaskErrors];
+
+export type CreateTaskResponses = {
+    /**
+     * The saved result of one task mutation.
+     */
+    200: TaskMutation;
+};
+
+export type CreateTaskResponse = CreateTaskResponses[keyof CreateTaskResponses];
+
+export type ListCompletionsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: {
+        /**
+         * Continue after the last row of the previous page.
+         */
+        cursor?: string;
+        /**
+         * Maximum number of records in one page.
+         */
+        limit?: number;
+    };
+    url: '/api/workspaces/{workspaceId}/tasks/completions';
+};
+
+export type ListCompletionsErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     */
+    409: ProblemDetails;
+    /**
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. Each of them leaves the accepted state exactly as it was.
+     */
+    422: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type ListCompletionsError = ListCompletionsErrors[keyof ListCompletionsErrors];
+
+export type ListCompletionsResponses = {
+    /**
+     * A page of completed occurrences with the tasks they name.
+     */
+    200: TaskCompletionList;
+};
+
+export type ListCompletionsResponse = ListCompletionsResponses[keyof ListCompletionsResponses];
+
+export type CountTasksData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: {
+        /**
+         * Workspaces to include in this read.
+         */
+        scope?: 'workspace' | 'all';
+    };
+    url: '/api/workspaces/{workspaceId}/tasks/count';
+};
+
+export type CountTasksErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     */
+    409: ProblemDetails;
+    /**
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. Each of them leaves the accepted state exactly as it was.
+     */
+    422: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type CountTasksError = CountTasksErrors[keyof CountTasksErrors];
+
+export type CountTasksResponses = {
+    /**
+     * The number of open tasks assigned to the account that are overdue or due today.
+     */
+    200: TaskCount;
+};
+
+export type CountTasksResponse = CountTasksResponses[keyof CountTasksResponses];
+
+export type EmptyTaskTrashData = {
+    /**
+     * The task entries that the device saw in Trash.
+     */
+    body: EmptyTaskTrash;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/tasks/trash/empty';
+};
+
+export type EmptyTaskTrashErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     */
+    409: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. Each of them leaves the accepted state exactly as it was.
+     */
+    422: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type EmptyTaskTrashError = EmptyTaskTrashErrors[keyof EmptyTaskTrashErrors];
+
+export type EmptyTaskTrashResponses = {
+    /**
+     * The task entries that the command purged.
+     */
+    200: EmptiedTaskTrash;
+};
+
+export type EmptyTaskTrashResponse = EmptyTaskTrashResponses[keyof EmptyTaskTrashResponses];
+
+export type GetTaskData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+        /**
+         * Identifier of the task.
+         */
+        taskId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/tasks/{taskId}';
+};
+
+export type GetTaskErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     */
+    409: ProblemDetails;
+    /**
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. Each of them leaves the accepted state exactly as it was.
+     */
+    422: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type GetTaskError = GetTaskErrors[keyof GetTaskErrors];
+
+export type GetTaskResponses = {
+    /**
+     * One task from the open workspace.
+     */
+    200: TaskView;
+};
+
+export type GetTaskResponse = GetTaskResponses[keyof GetTaskResponses];
+
+export type UpdateTaskData = {
+    /**
+     * Change one task at the revision the device saw.
+     */
+    body: UpdateTask;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+        /**
+         * Identifier of the task.
+         */
+        taskId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/tasks/{taskId}';
+};
+
+export type UpdateTaskErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     */
+    409: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. Each of them leaves the accepted state exactly as it was.
+     */
+    422: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type UpdateTaskError = UpdateTaskErrors[keyof UpdateTaskErrors];
+
+export type UpdateTaskResponses = {
+    /**
+     * The saved result of one task mutation.
+     */
+    200: TaskMutation;
+};
+
+export type UpdateTaskResponse = UpdateTaskResponses[keyof UpdateTaskResponses];
+
+export type CompleteTaskData = {
+    /**
+     * Complete the occurrence the person saw.
+     */
+    body: CompleteTask;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+        /**
+         * Identifier of the task.
+         */
+        taskId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/tasks/{taskId}/completions';
+};
+
+export type CompleteTaskErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     */
+    409: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. Each of them leaves the accepted state exactly as it was.
+     */
+    422: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type CompleteTaskError = CompleteTaskErrors[keyof CompleteTaskErrors];
+
+export type CompleteTaskResponses = {
+    /**
+     * The saved result of one task mutation.
+     */
+    200: TaskMutation;
+};
+
+export type CompleteTaskResponse = CompleteTaskResponses[keyof CompleteTaskResponses];
+
+export type PurgeTaskData = {
+    /**
+     * Delete a task in Trash permanently.
+     */
+    body: PurgeTask;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+        /**
+         * Identifier of the task.
+         */
+        taskId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/tasks/{taskId}/purge';
+};
+
+export type PurgeTaskErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     */
+    409: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. Each of them leaves the accepted state exactly as it was.
+     */
+    422: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type PurgeTaskError = PurgeTaskErrors[keyof PurgeTaskErrors];
+
+export type PurgeTaskResponses = {
+    /**
+     * The saved result of one task mutation.
+     */
+    200: TaskMutation;
+};
+
+export type PurgeTaskResponse = PurgeTaskResponses[keyof PurgeTaskResponses];
+
+export type ReopenTaskData = {
+    /**
+     * Reopen the last completion.
+     */
+    body: ReopenTask;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+        /**
+         * Identifier of the task.
+         */
+        taskId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/tasks/{taskId}/reopen';
+};
+
+export type ReopenTaskErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     */
+    409: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. Each of them leaves the accepted state exactly as it was.
+     */
+    422: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type ReopenTaskError = ReopenTaskErrors[keyof ReopenTaskErrors];
+
+export type ReopenTaskResponses = {
+    /**
+     * The saved result of one task mutation.
+     */
+    200: TaskMutation;
+};
+
+export type ReopenTaskResponse = ReopenTaskResponses[keyof ReopenTaskResponses];
+
+export type RestoreTaskData = {
+    /**
+     * Restore the task from Trash.
+     */
+    body: RestoreTask;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+        /**
+         * Identifier of the task.
+         */
+        taskId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/tasks/{taskId}/restore';
+};
+
+export type RestoreTaskErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     */
+    409: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. Each of them leaves the accepted state exactly as it was.
+     */
+    422: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type RestoreTaskError = RestoreTaskErrors[keyof RestoreTaskErrors];
+
+export type RestoreTaskResponses = {
+    /**
+     * The saved result of one task mutation.
+     */
+    200: TaskMutation;
+};
+
+export type RestoreTaskResponse = RestoreTaskResponses[keyof RestoreTaskResponses];
+
+export type TrashTaskData = {
+    /**
+     * Move the task to Trash.
+     */
+    body: TrashTask;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+        /**
+         * Identifier of the task.
+         */
+        taskId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/tasks/{taskId}/trash';
+};
+
+export type TrashTaskErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     */
+    409: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. Each of them leaves the accepted state exactly as it was.
+     */
+    422: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type TrashTaskError = TrashTaskErrors[keyof TrashTaskErrors];
+
+export type TrashTaskResponses = {
+    /**
+     * The saved result of one task mutation.
+     */
+    200: TaskMutation;
+};
+
+export type TrashTaskResponse = TrashTaskResponses[keyof TrashTaskResponses];
 
 export type GetTemplateSettingsData = {
     body?: never;

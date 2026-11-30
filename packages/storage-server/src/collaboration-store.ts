@@ -30,6 +30,7 @@ type MemberRow = {
   member_count: string;
   color_slot: number;
   owner_workspace_memberships: number;
+  task_zone: string;
 };
 
 function storedRole(text: string): Role {
@@ -60,6 +61,7 @@ function memberOf(row: MemberRow): WorkspaceMember {
   return {
     accountId: row.account_id,
     displayName: row.display_name,
+    taskTimeZone: row.task_zone,
     email: row.email,
     role: storedRole(row.role),
     colorSlot: row.color_slot,
@@ -176,7 +178,9 @@ export function collaborationTransaction(
     },
     async members(after) {
       const { rows } = await client.query<MemberRow>(
-        'select * from notesapp_workspace_member_page($1, $2)',
+        `select m.*, clock.zone as task_zone from notesapp_workspace_member_page($1, $2) with ordinality m
+         cross join lateral notesapp_task_clock($1, m.account_id, m.account_id) clock
+         order by m.ordinality`,
         [workspaceId, after],
       );
       const members = rows.slice(0, workspaceMemberPageSize).map(memberOf);
@@ -191,7 +195,8 @@ export function collaborationTransaction(
     },
     async member(accountId) {
       const { rows } = await client.query<MemberRow>(
-        'select * from notesapp_workspace_member_page($1, null, $2)',
+        `select m.*, clock.zone as task_zone from notesapp_workspace_member_page($1, null, $2) m
+         cross join lateral notesapp_task_clock($1, m.account_id, m.account_id) clock`,
         [workspaceId, accountId],
       );
       return rows[0] === undefined ? null : memberOf(rows[0]);

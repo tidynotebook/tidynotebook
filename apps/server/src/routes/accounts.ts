@@ -6,10 +6,12 @@
  * input to a use case and maps the domain result back to a declared response.
  * No handler repeats a contract shape and no handler reads the database.
  */
+import { requestValidator } from '@notesapp/api-contract';
 import type { FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type {
   AccountSettings,
+  PreferencesChange,
   ImportedPalette,
   LegalDocuments,
   Result,
@@ -89,30 +91,8 @@ export function readParameter(request: FastifyRequest, key: string): string {
   return value;
 }
 
-/**
- * Reads a validated member that the body may leave out.
- *
- * The contract states the type of a member that is present, and the use case
- * decides whether its value is one it stores.
- */
-function optionalMember<T>(
-  body: unknown,
-  key: string,
-  is: (value: unknown) => value is T,
-): T | undefined {
-  const value = readProperty(body, key);
-  if (value === undefined) return undefined;
-  if (!is(value))
-    throw new ForbiddenError(`The request body has an invalid ${key}.`);
-  return value;
-}
-
-function isString(value: unknown): value is string {
-  return typeof value === 'string';
-}
-
-function isBoolean(value: unknown): value is boolean {
-  return typeof value === 'boolean';
+function isPreferencesChange(body: unknown): body is PreferencesChange {
+  return requestValidator('updatePreferences', 'body')?.(body) === true;
 }
 
 /** The public shape of one palette of an imported theme. */
@@ -128,6 +108,7 @@ function preferencesBody(
     appearance: preferences.appearance,
     themeFamily: preferences.themeFamily,
     spellCheck: preferences.spellCheck,
+    tasks: preferences.tasks,
     themes: preferences.themes.map((theme) => ({
       themeId: theme.themeId,
       name: theme.name,
@@ -365,12 +346,11 @@ export function createAccountHandlers(
 
     updatePreferences: async (request): Promise<HandlerResult> => {
       const resolved = requireActor(request);
+      const body = request.body;
+      if (!isPreferencesChange(body))
+        throw new ForbiddenError('The account settings are invalid.');
       const stored = unwrap(
-        await updatePreferences(store, resolved.actor, {
-          appearance: optionalMember(request.body, 'appearance', isString),
-          themeFamily: optionalMember(request.body, 'themeFamily', isString),
-          spellCheck: optionalMember(request.body, 'spellCheck', isBoolean),
-        }),
+        await updatePreferences(store, resolved.actor, body),
       );
       return {
         status: 200,

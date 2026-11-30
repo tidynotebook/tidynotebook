@@ -1,0 +1,73 @@
+patch:
+  operationId: updateNotificationChannel
+  summary: Change a notification channel.
+  description:
+    Keeps settings that the request omits. An explicit null clears an ntfy
+    access token.
+  tags:
+    - accounts
+  security:
+    - sessionCookie: []
+  parameters:
+    - $ref: ../components/parameters/RequestId.yaml
+    - $ref: ../components/parameters/ChannelId.yaml
+  requestBody:
+    required: true
+    description: Change a notification channel.
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/UpdateNotificationChannelInput.yaml
+  responses:
+    '200':
+      description: Change a notification channel.
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/NotificationChannel.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '413':
+      $ref: ../components/responses/PayloadTooLarge.yaml
+    '415':
+      $ref: ../components/responses/UnsupportedMediaType.yaml
+    '423':
+      $ref: ../components/responses/AccountLocked.yaml
+    '500':
+      $ref: ../components/responses/ServerError.yaml
+delete:
+  operationId: deleteNotificationChannel
+  summary: Remove a notification channel.
+  description: Removes this account channel and its deliveries.
+  tags:
+    - accounts
+  security:
+    - sessionCookie: []
+  parameters:
+    - $ref: ../components/parameters/RequestId.yaml
+    - $ref: ../components/parameters/ChannelId.yaml
+  responses:
+    '200':
+      description: Remove a notification channel.
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/Removed.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '423':
+      $ref: ../components/responses/AccountLocked.yaml
+    '500':
+      $ref: ../components/responses/ServerError.yaml

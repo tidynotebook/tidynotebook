@@ -1,0 +1,11 @@
+type: object
+additionalProperties: false
+properties:
+  result:
+    type: string
+    enum:
+      - sent
+      - unavailable
+      - failed
+required:
+  - result

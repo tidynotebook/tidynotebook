@@ -1,3 +1,8 @@
+import type { AccountChannels } from '../tasks/channels.ts';
+import type {
+  TaskPreferences,
+  TaskPreferencesChange,
+} from '../tasks/preferences.ts';
 import type { ConnectedAppRecord } from '../identity/connected-apps.ts';
 /**
  * Storage ports for accounts and workspaces.
@@ -30,6 +35,7 @@ export type AppearanceChoice = 'system' | 'light' | 'dark';
  * asks the browser to check the spelling of a note (record 0103).
  */
 export type Preferences = {
+  readonly tasks: TaskPreferences;
   readonly appearance: AppearanceChoice;
   readonly themeFamily: string;
   readonly spellCheck: boolean;
@@ -78,6 +84,7 @@ export type AccountSettings = Preferences & {
  * proved.
  */
 export type PreferencesChange = {
+  readonly tasks?: TaskPreferencesChange;
   readonly appearance?: string | undefined;
   readonly themeFamily?: string | undefined;
   readonly spellCheck?: boolean | undefined;
@@ -133,6 +140,7 @@ export type WorkspacePage = {
  * mistake.
  */
 export type AccountTransaction = {
+  channels(): AccountChannels;
   /** Public facts of this account's grants, without a token or a digest. */
   connectedApps(): Promise<readonly ConnectedAppRecord[]>;
   /** Ends one consent and all its credentials. False means no such grant. */

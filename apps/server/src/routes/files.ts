@@ -501,7 +501,7 @@ export function createFileHandlers(store: WorkspaceStore): HandlerMap {
       ),
     );
     if (receipt === null) return null;
-    if (receipt.digest !== input.digest)
+    if (receipt.digest !== input.digest || receipt.outcome === null)
       refuse('mutation_reused', [input.fileId]);
     return answerAccepted(reply, receipt.outcome, input.status);
   }
@@ -575,7 +575,7 @@ export function createFileHandlers(store: WorkspaceStore): HandlerMap {
       const receipt = unwrapDomain(
         await readMutationReceipt(store, actor, workspaceId, mutationId),
       );
-      const accepted = receipt !== null && receipt.digest === digest;
+      const accepted = receipt?.outcome != null && receipt.digest === digest;
       return {
         status: 200,
         mediaType: jsonMediaType,
@@ -588,7 +588,7 @@ export function createFileHandlers(store: WorkspaceStore): HandlerMap {
                 ? 'accepted'
                 : 'other_request',
           accepted:
-            accepted && receipt !== null ? acceptedBody(receipt.outcome) : null,
+            accepted && receipt?.outcome ? acceptedBody(receipt.outcome) : null,
         },
       };
     },

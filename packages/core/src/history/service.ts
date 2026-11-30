@@ -107,7 +107,8 @@ export async function restoreRevision(
 
       const receipt = await tx.receipt(input.ids.mutationId, actor.accountId);
       if (receipt !== null) {
-        if (receipt.digest === digest) return ok(receipt.outcome);
+        if (receipt.digest === digest && receipt.outcome !== null)
+          return ok(receipt.outcome);
         return fail('mutation_reused', [input.fileId]);
       }
 

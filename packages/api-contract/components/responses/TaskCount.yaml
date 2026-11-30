@@ -1,0 +1,5 @@
+description: The number of open tasks assigned to the account that are overdue or due today.
+content:
+  application/json:
+    schema:
+      $ref: ../schemas/TaskCount.yaml

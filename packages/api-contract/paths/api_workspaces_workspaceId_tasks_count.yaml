@@ -1,0 +1,29 @@
+get:
+  operationId: countTasks
+  summary: Count tasks that are overdue or due today.
+  description: Count tasks that are overdue or due today.
+  tags:
+    - tasks
+  parameters:
+    - $ref: ../components/parameters/RequestId.yaml
+    - $ref: ../components/parameters/WorkspaceId.yaml
+    - $ref: ../components/parameters/TaskListScope.yaml
+  responses:
+    '200':
+      $ref: ../components/responses/TaskCount.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '409':
+      $ref: ../components/responses/Conflict.yaml
+    '422':
+      $ref: ../components/responses/UnprocessableContent.yaml
+    '423':
+      $ref: ../components/responses/AccountLocked.yaml
+    '500':
+      $ref: ../components/responses/ServerError.yaml

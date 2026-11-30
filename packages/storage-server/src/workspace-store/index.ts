@@ -43,6 +43,9 @@ import { notesRepository } from './notes-repository.ts';
 import { historyRepository } from './history-repository.ts';
 import { trashRepository } from './trash-repository.ts';
 import { searchRepository } from './search-repository.ts';
+import { purgeObservedTasks } from './task-trash.ts';
+import { taskReads } from './task-reads.ts';
+import { writeTask } from './task-writes.ts';
 import { syncRepository } from './sync-repository.ts';
 import {
   pendingWelcomeNote,
@@ -267,6 +270,12 @@ function createTransaction(
 ): WorkspaceTransaction {
   const context = { client, db, actor, workspaceId, documents };
   return {
+    tasks: () => ({
+      ...taskReads(context),
+      emptyTrash: (mutationId, digest, entries) =>
+        purgeObservedTasks(context, mutationId, digest, entries),
+      write: (request) => writeTask(context, request),
+    }),
     ...membershipRepository(context),
     ...dailyNoteSettingsRepository(context),
     ...templateSettingsRepository(context),

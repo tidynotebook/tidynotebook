@@ -19,6 +19,7 @@ import { fail, ok, type Result } from './model.ts';
 import { permitRead } from './permit.ts';
 import type {
   SnapshotPage,
+  SyncAreas,
   SnapshotRevisionRecord,
   SnapshotStart,
   SyncPage,
@@ -35,10 +36,9 @@ import type {
 export const syncProtocolVersion = 1;
 
 /**
- * Sync protocol versions that this server accepts.
+ * Sync protocol versions advertised to clients.
  *
- * `getSyncProtocol` answers this list, and `startSnapshot` refuses a version
- * outside it, so the capability answer and the refusal cannot disagree.
+ * Version 2 becomes discoverable when the browser can activate task snapshots.
  */
 export const supportedSyncVersions = [syncProtocolVersion] as const;
 
@@ -117,11 +117,12 @@ export function snapshotPosition(position: number | null | undefined): number {
 
 /** Whether the requested sync protocol version is accepted. */
 export function isSupportedSyncVersion(version: number): boolean {
-  return supportedSyncVersions.some((supported) => supported === version);
+  return version === 1 || version === 2;
 }
 
 /** What a caller asks for when it starts a snapshot. */
 export type StartSnapshotOptions = {
+  readonly areas?: SyncAreas;
   readonly syncVersion: number;
   readonly pageSize?: number | null;
 };
@@ -151,6 +152,8 @@ export async function startSnapshot(
       if (!permitted.ok) return fail('forbidden');
       return ok(
         await tx.startSnapshot({
+          syncVersion: options.syncVersion,
+          ...(options.areas && { areas: options.areas }),
           pageSize: snapshotPageSize(options.pageSize),
         }),
       );
@@ -161,6 +164,7 @@ export async function startSnapshot(
 
 /** What a caller asks for when it reads one snapshot page. */
 export type SnapshotPageOptions = {
+  readonly areas?: SyncAreas;
   readonly token: string;
   readonly position?: number | null;
   readonly limit?: number | null;
@@ -191,6 +195,7 @@ export async function getSnapshotPage(
         options.token,
         snapshotPosition(options.position),
         snapshotPageSize(options.limit),
+        options.areas,
       );
       if (page === null) return fail('snapshot_required');
       return ok(page);
@@ -222,6 +227,8 @@ export function getSnapshotRevisions(
 
 /** What a caller asks for when it reads incremental changes. */
 export type SyncChangesOptions = {
+  readonly version?: number;
+  readonly areas?: SyncAreas;
   readonly cursor: string;
   readonly limit?: number | null;
 };
@@ -242,6 +249,8 @@ export async function getChanges(
   workspaceId: string,
   options: SyncChangesOptions,
 ): Promise<Result<SyncPage>> {
+  if (!isSupportedSyncVersion(options.version ?? 1))
+    return fail('unsupported_version');
   const after = parseSyncCursor(options.cursor);
   if (after === null) return fail('invalid_content', []);
   return store.transact<Result<SyncPage>>(actor, workspaceId, async (tx) => {
@@ -252,6 +261,8 @@ export async function getChanges(
     const feed = await tx.syncChanges(
       formatSyncCursor(after),
       syncLimit(options.limit),
+      options.version,
+      options.areas,
     );
     const high = BigInt(feed.highWater);
     const oldest =
@@ -262,7 +273,7 @@ export async function getChanges(
       // No record after the cursor, yet the cursor is behind the high-water
       // mark: the records in between are gone, so this is a restart, not an
       // empty poll.
-      if (after < high) return fail('snapshot_required');
+      if (oldest === null && after < high) return fail('snapshot_required');
       return ok({
         changes: [],
         nextCursor: after > high ? formatSyncCursor(after) : feed.highWater,

@@ -99,3 +99,7 @@ export function createWorkspaceInvitationSeal(secret: string): Seal {
 export function createLiveRelaySeal(secret: string): Seal {
   return createSeal(secret, 'notesapp live room relay');
 }
+
+export function createNotificationChannelSeal(secret: string): Seal {
+  return createSeal(secret, 'notesapp notification channel');
+}

@@ -43,6 +43,10 @@
       "description": "Accounts, invitations, and the settings of the installation. Only an administrator reaches these operations, and none of them reads a note."
     },
     {
+      "name": "tasks",
+      "description": "Workspace tasks, occurrences and reminders."
+    },
+    {
       "name": "workspaces",
       "description": "Workspace containers for the files of an account."
     },
@@ -603,6 +607,414 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/account/notification-channels": {
+      "get": {
+        "operationId": "listNotificationChannels",
+        "summary": "List notification channels.",
+        "description": "Lists the public settings and delivery status of channels that belong to this account.",
+        "tags": [
+          "accounts"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List notification channels.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationChannelList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createNotificationChannel",
+        "summary": "Add an ntfy channel.",
+        "description": "Stores the server, topic and optional access token for this account.",
+        "tags": [
+          "accounts"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Add an ntfy channel.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateNotificationChannelInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Add an ntfy channel.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationChannel"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/account/notification-channels/push": {
+      "put": {
+        "operationId": "registerPushChannel",
+        "summary": "Register this browser for Web Push.",
+        "description": "Creates or renews the subscription for this browser and account. The response contains only the public channel settings.",
+        "tags": [
+          "accounts"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Register this browser for Web Push.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterPushChannelInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Register this browser for Web Push.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationChannel"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/account/notification-channels/push-key": {
+      "get": {
+        "operationId": "getPushKey",
+        "summary": "Read the public key for Web Push.",
+        "description": "Returns null when Web Push is off on this installation.",
+        "tags": [
+          "accounts"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the public key for Web Push.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushKey"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/account/notification-channels/test": {
+      "post": {
+        "operationId": "testNotificationChannel",
+        "summary": "Send a test notification.",
+        "description": "Tests a saved channel or the ntfy settings in the form. The response gives the result without provider details.",
+        "tags": [
+          "accounts"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Send a test notification.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestNotificationChannelInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Send a test notification.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationTestResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/account/notification-channels/{channelId}": {
+      "patch": {
+        "operationId": "updateNotificationChannel",
+        "summary": "Change a notification channel.",
+        "description": "Keeps settings that the request omits. An explicit null clears an ntfy access token.",
+        "tags": [
+          "accounts"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/ChannelId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Change a notification channel.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNotificationChannelInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Change a notification channel.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationChannel"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteNotificationChannel",
+        "summary": "Remove a notification channel.",
+        "description": "Removes this account channel and its deliveries.",
+        "tags": [
+          "accounts"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/ChannelId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Remove a notification channel.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Removed"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
@@ -6225,6 +6637,9 @@
           },
           {
             "$ref": "#/components/parameters/SyncLimit"
+          },
+          {
+            "$ref": "#/components/parameters/FeedVersion"
           }
         ],
         "responses": {
@@ -6312,7 +6727,7 @@
       "post": {
         "operationId": "startSnapshot",
         "summary": "Capture a consistent download snapshot of a workspace.",
-        "description": "Captures the accepted file metadata and the workspace high-water cursor in one repeatable-read transaction and materializes bounded metadata pages for 15 minutes. Each item names an immutable revision identifier; content transfer reuses the revision read by that identifier, never a later current head. The syncVersion names the sync protocol version; only version 1 is served and any other value is rejected without changing data.",
+        "description": "Captures the accepted file metadata and the workspace high-water cursor in one repeatable-read transaction and materializes bounded metadata pages for 15 minutes. Each item names an immutable revision identifier; content transfer reuses the revision read by that identifier, never a later current head. The syncVersion names the sync protocol version; version 2 also pins task records and recent completions.",
         "tags": [
           "files"
         ],
@@ -6423,6 +6838,680 @@
           "503": {
             "$ref": "#/components/responses/SyncProtocolUnsupported"
           }
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/tasks": {
+      "get": {
+        "operationId": "listTasks",
+        "summary": "Read a page of tasks.",
+        "description": "Read a page of tasks.",
+        "tags": [
+          "tasks"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/TaskListKind"
+          },
+          {
+            "$ref": "#/components/parameters/TaskListScope"
+          },
+          {
+            "$ref": "#/components/parameters/TaskPageCursor"
+          },
+          {
+            "$ref": "#/components/parameters/TaskPageLimit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TaskList"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createTask",
+        "summary": "Create a task in this workspace.",
+        "description": "Create a task in this workspace.",
+        "tags": [
+          "tasks"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TaskMutation"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "$ref": "#/components/requestBodies/CreateTask"
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/tasks/completions": {
+      "get": {
+        "operationId": "listCompletions",
+        "summary": "Read completed occurrences, newest first.",
+        "description": "Read completed occurrences, newest first.",
+        "tags": [
+          "tasks"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/TaskPageCursor"
+          },
+          {
+            "$ref": "#/components/parameters/TaskPageLimit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TaskCompletionList"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/tasks/count": {
+      "get": {
+        "operationId": "countTasks",
+        "summary": "Count tasks that are overdue or due today.",
+        "description": "Count tasks that are overdue or due today.",
+        "tags": [
+          "tasks"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/TaskListScope"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TaskCount"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/tasks/trash/empty": {
+      "post": {
+        "operationId": "emptyTaskTrash",
+        "summary": "Purge the task entries the device saw in Trash.",
+        "description": "Purge the task entries the device saw in Trash.",
+        "tags": [
+          "tasks"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/EmptiedTaskTrash"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "$ref": "#/components/requestBodies/EmptyTaskTrash"
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/tasks/{taskId}": {
+      "get": {
+        "operationId": "getTask",
+        "summary": "Read one task with its reminders.",
+        "description": "Read one task with its reminders.",
+        "tags": [
+          "tasks"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/TaskId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TaskView"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateTask",
+        "summary": "Change a workspace task.",
+        "description": "Change a workspace task.",
+        "tags": [
+          "tasks"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/TaskId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TaskMutation"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "$ref": "#/components/requestBodies/UpdateTask"
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/tasks/{taskId}/completions": {
+      "post": {
+        "operationId": "completeTask",
+        "summary": "Complete one occurrence.",
+        "description": "Complete one occurrence.",
+        "tags": [
+          "tasks"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/TaskId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TaskMutation"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "$ref": "#/components/requestBodies/CompleteTask"
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/tasks/{taskId}/purge": {
+      "post": {
+        "operationId": "purgeTask",
+        "summary": "Delete a task permanently.",
+        "description": "Delete a task permanently.",
+        "tags": [
+          "tasks"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/TaskId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TaskMutation"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "$ref": "#/components/requestBodies/PurgeTask"
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/tasks/{taskId}/reopen": {
+      "post": {
+        "operationId": "reopenTask",
+        "summary": "Reopen the named completion.",
+        "description": "Reopen the named completion.",
+        "tags": [
+          "tasks"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/TaskId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TaskMutation"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "$ref": "#/components/requestBodies/ReopenTask"
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/tasks/{taskId}/restore": {
+      "post": {
+        "operationId": "restoreTask",
+        "summary": "Restore a task from Trash.",
+        "description": "Restore a task from Trash.",
+        "tags": [
+          "tasks"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/TaskId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TaskMutation"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "$ref": "#/components/requestBodies/RestoreTask"
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/tasks/{taskId}/trash": {
+      "post": {
+        "operationId": "trashTask",
+        "summary": "Move a task to Trash.",
+        "description": "Move a task to Trash.",
+        "tags": [
+          "tasks"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/TaskId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TaskMutation"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "$ref": "#/components/requestBodies/TrashTask"
         }
       }
     },
@@ -7322,6 +8411,101 @@
       }
     },
     "parameters": {
+      "FeedVersion": {
+        "name": "version",
+        "in": "query",
+        "style": "form",
+        "explode": true,
+        "required": false,
+        "description": "Sync protocol to read. The default is version 1.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2
+        }
+      },
+      "TaskPageLimit": {
+        "name": "limit",
+        "in": "query",
+        "style": "form",
+        "explode": true,
+        "required": false,
+        "description": "Maximum number of records in one page.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        }
+      },
+      "TaskPageCursor": {
+        "name": "cursor",
+        "in": "query",
+        "style": "form",
+        "explode": true,
+        "required": false,
+        "description": "Continue after the last row of the previous page.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        }
+      },
+      "TaskListScope": {
+        "name": "scope",
+        "in": "query",
+        "style": "form",
+        "explode": true,
+        "required": false,
+        "description": "Workspaces to include in this read.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "workspace",
+            "all"
+          ]
+        }
+      },
+      "TaskListKind": {
+        "name": "list",
+        "in": "query",
+        "style": "form",
+        "explode": true,
+        "required": false,
+        "description": "The list to read.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "inbox",
+            "today",
+            "upcoming",
+            "assignedToMe",
+            "assignedToOthers",
+            "trash"
+          ]
+        }
+      },
+      "ChannelId": {
+        "name": "channelId",
+        "in": "path",
+        "style": "simple",
+        "explode": false,
+        "required": true,
+        "description": "Identifier of the notification channel.",
+        "schema": {
+          "$ref": "#/components/schemas/Uuid"
+        }
+      },
+      "TaskId": {
+        "name": "taskId",
+        "in": "path",
+        "style": "simple",
+        "explode": false,
+        "required": true,
+        "description": "Identifier of the task.",
+        "schema": {
+          "$ref": "#/components/schemas/Uuid"
+        }
+      },
       "MutationId": {
         "name": "mutationId",
         "in": "path",
@@ -7835,6 +9019,94 @@
       }
     },
     "requestBodies": {
+      "EmptyTaskTrash": {
+        "required": true,
+        "description": "The task entries that the device saw in Trash.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/EmptyTaskTrashInput"
+            }
+          }
+        }
+      },
+      "PurgeTask": {
+        "required": true,
+        "description": "Delete a task in Trash permanently.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/PurgeTaskInput"
+            }
+          }
+        }
+      },
+      "RestoreTask": {
+        "required": true,
+        "description": "Restore the task from Trash.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/RestoreTaskInput"
+            }
+          }
+        }
+      },
+      "TrashTask": {
+        "required": true,
+        "description": "Move the task to Trash.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/TrashTaskInput"
+            }
+          }
+        }
+      },
+      "ReopenTask": {
+        "required": true,
+        "description": "Reopen the last completion.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ReopenTaskInput"
+            }
+          }
+        }
+      },
+      "CompleteTask": {
+        "required": true,
+        "description": "Complete the occurrence the person saw.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CompleteTaskInput"
+            }
+          }
+        }
+      },
+      "UpdateTask": {
+        "required": true,
+        "description": "Change one task at the revision the device saw.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/UpdateTaskInput"
+            }
+          }
+        }
+      },
+      "CreateTask": {
+        "required": true,
+        "description": "Create one task. A repeated mutation returns its saved result.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CreateTaskInput"
+            }
+          }
+        }
+      },
       "PreferencesUpdate": {
         "description": "The settings to store for the signed in account.",
         "required": true,
@@ -8255,6 +9527,66 @@
       }
     },
     "responses": {
+      "EmptiedTaskTrash": {
+        "description": "The task entries that the command purged.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/EmptiedTaskTrash"
+            }
+          }
+        }
+      },
+      "TaskMutation": {
+        "description": "The saved result of one task mutation.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/TaskMutation"
+            }
+          }
+        }
+      },
+      "TaskCompletionList": {
+        "description": "A page of completed occurrences with the tasks they name.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/TaskCompletionList"
+            }
+          }
+        }
+      },
+      "TaskCount": {
+        "description": "The number of open tasks assigned to the account that are overdue or due today.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/TaskCount"
+            }
+          }
+        }
+      },
+      "TaskList": {
+        "description": "A page of tasks in list order.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/TaskList"
+            }
+          }
+        }
+      },
+      "TaskView": {
+        "description": "One task from the open workspace.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/TaskView"
+            }
+          }
+        }
+      },
       "Health": {
         "description": "The service process is running.",
         "content": {
@@ -11207,6 +12539,37 @@
         "description": "Name of a checkpoint, or null for an ordinary revision. It is written by the author and is not interpreted by the server.",
         "maxLength": 512
       },
+      "CompleteTaskInput": {
+        "type": "object",
+        "description": "Complete the occurrence the person saw.",
+        "additionalProperties": false,
+        "properties": {
+          "mutationId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "deviceId": {
+            "$ref": "#/components/schemas/DeviceId"
+          },
+          "seenRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "occurrenceId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "completionId": {
+            "$ref": "#/components/schemas/Uuid"
+          }
+        },
+        "required": [
+          "mutationId",
+          "deviceId",
+          "seenRevision",
+          "occurrenceId",
+          "completionId"
+        ]
+      },
       "ConnectedApp": {
         "type": "object",
         "description": "The public facts of one connected app. No credential is returned.",
@@ -11418,6 +12781,38 @@
           }
         }
       },
+      "CreateNotificationChannelInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "ntfy"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "publicConfig": {
+            "$ref": "#/components/schemas/NtfyChannelConfig"
+          },
+          "accessToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "writeOnly": true
+          },
+          "showTaskName": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "publicConfig"
+        ]
+      },
       "CreatePublishedLinkInput": {
         "type": "object",
         "description": "What to publish, and how a reader reaches it.",
@@ -11450,6 +12845,113 @@
             "maxLength": 64
           }
         }
+      },
+      "CreateTaskInput": {
+        "type": "object",
+        "description": "Create one task. A repeated mutation returns its saved result.",
+        "additionalProperties": false,
+        "properties": {
+          "mutationId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "deviceId": {
+            "$ref": "#/components/schemas/DeviceId"
+          },
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "occurrenceId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "position": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "pattern": "^[^\\r\\n]+$"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 10000
+          },
+          "due": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TaskDue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priority": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              4
+            ]
+          },
+          "assigneeId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repeat": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TaskRepeat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reminders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskReminder"
+            },
+            "maxItems": 10
+          },
+          "source": {
+            "type": "object",
+            "description": "Source of the new task.",
+            "additionalProperties": false,
+            "properties": {
+              "url": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048,
+                "format": "uri"
+              },
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              }
+            }
+          }
+        },
+        "required": [
+          "mutationId",
+          "deviceId",
+          "id",
+          "occurrenceId",
+          "title",
+          "position"
+        ]
       },
       "DailyNoteSettings": {
         "type": "object",
@@ -11592,6 +13094,27 @@
         "minLength": 1,
         "maxLength": 128
       },
+      "DeviceTimeZoneReport": {
+        "type": "object",
+        "description": "The time zone of the device and the preference version that it last read.",
+        "additionalProperties": false,
+        "required": [
+          "deviceTimeZone",
+          "version"
+        ],
+        "properties": {
+          "deviceTimeZone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        }
+      },
       "DocumentEpoch": {
         "type": "integer",
         "description": "The generation of the document of one note. Identities of one epoch say nothing about another, so two states are compared inside one epoch only. Routine compaction keeps the epoch; a migration or an explicit repair starts a new one.",
@@ -11663,6 +13186,63 @@
         "format": "email",
         "minLength": 3,
         "maxLength": 320
+      },
+      "EmptiedTaskTrash": {
+        "type": "object",
+        "description": "The tasks purged by this command.",
+        "additionalProperties": false,
+        "required": [
+          "taskIds"
+        ],
+        "properties": {
+          "taskIds": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          }
+        }
+      },
+      "EmptyTaskTrashInput": {
+        "type": "object",
+        "description": "Purge each task that still has the observed Trash token.",
+        "additionalProperties": false,
+        "required": [
+          "mutationId",
+          "deviceId",
+          "entries"
+        ],
+        "properties": {
+          "mutationId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "deviceId": {
+            "$ref": "#/components/schemas/DeviceId"
+          },
+          "entries": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "description": "The observed task and Trash token.",
+              "additionalProperties": false,
+              "required": [
+                "taskId",
+                "trashToken"
+              ],
+              "properties": {
+                "taskId": {
+                  "$ref": "#/components/schemas/Uuid"
+                },
+                "trashToken": {
+                  "$ref": "#/components/schemas/Uuid"
+                }
+              }
+            }
+          }
+        }
       },
       "EntityTagCondition": {
         "type": "string",
@@ -13600,6 +15180,130 @@
           }
         }
       },
+      "NotificationChannel": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "showTaskName": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "publicConfig": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NtfyChannelConfig"
+              },
+              {
+                "$ref": "#/components/schemas/PushChannelConfig"
+              }
+            ]
+          },
+          "lastSuccess": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "failureCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "disabledReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 160
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "enabled",
+          "showTaskName",
+          "revision",
+          "publicConfig",
+          "lastSuccess",
+          "failureCount",
+          "disabledReason"
+        ]
+      },
+      "NotificationChannelList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationChannel"
+            }
+          }
+        },
+        "required": [
+          "channels"
+        ]
+      },
+      "NotificationTestResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "unavailable",
+              "failed"
+            ]
+          }
+        },
+        "required": [
+          "result"
+        ]
+      },
+      "NtfyChannelConfig": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "server": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "format": "uri",
+            "pattern": "^https://"
+          },
+          "topic": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          }
+        },
+        "required": [
+          "server",
+          "topic"
+        ]
+      },
       "OAuthClient": {
         "type": "object",
         "description": "Client metadata from the authorization server. Names are client claims.",
@@ -14548,6 +16252,15 @@
             "items": {
               "$ref": "#/components/schemas/ImportedTheme"
             }
+          },
+          "tasks": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TaskPreferences"
+              }
+            ],
+            "readOnly": true,
+            "description": "The task settings. A server with task support supplies them."
           }
         }
       },
@@ -14576,6 +16289,17 @@
           "spellCheck": {
             "type": "boolean",
             "description": "Whether the editor checks the spelling of a note."
+          },
+          "tasks": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TaskPreferencesChange"
+              },
+              {
+                "$ref": "#/components/schemas/DeviceTimeZoneReport"
+              }
+            ],
+            "description": "Change task settings or report a device time zone."
           }
         }
       },
@@ -15110,6 +16834,29 @@
           }
         }
       },
+      "PurgeTaskInput": {
+        "type": "object",
+        "description": "Delete a task in Trash permanently.",
+        "additionalProperties": false,
+        "properties": {
+          "mutationId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "deviceId": {
+            "$ref": "#/components/schemas/DeviceId"
+          },
+          "seenRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "mutationId",
+          "deviceId",
+          "seenRevision"
+        ]
+      },
       "PurgedFiles": {
         "type": "object",
         "description": "Outcome of executed permanent file purge.",
@@ -15140,6 +16887,36 @@
             "type": "integer"
           }
         }
+      },
+      "PushChannelConfig": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "browser": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "browser"
+        ]
+      },
+      "PushKey": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "publicKey": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "publicKey"
+        ]
       },
       "ReadinessCheck": {
         "type": "object",
@@ -15238,6 +17015,60 @@
         "minLength": 22,
         "maxLength": 64
       },
+      "RegisterPushChannelInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "browser": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "endpoint": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "format": "uri",
+            "pattern": "^https://",
+            "writeOnly": true
+          },
+          "keys": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "auth": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "p256dh": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              }
+            },
+            "required": [
+              "auth",
+              "p256dh"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "browser",
+          "endpoint",
+          "keys"
+        ]
+      },
       "Registered": {
         "type": "object",
         "description": "Confirmation that the account exists and that its session started.",
@@ -15316,6 +17147,33 @@
             "description": "Always true. The record no longer exists."
           }
         }
+      },
+      "ReopenTaskInput": {
+        "type": "object",
+        "description": "Reopen the last completion.",
+        "additionalProperties": false,
+        "properties": {
+          "mutationId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "deviceId": {
+            "$ref": "#/components/schemas/DeviceId"
+          },
+          "seenRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "completionId": {
+            "$ref": "#/components/schemas/Uuid"
+          }
+        },
+        "required": [
+          "mutationId",
+          "deviceId",
+          "seenRevision",
+          "completionId"
+        ]
       },
       "ReportReason": {
         "type": "string",
@@ -15404,6 +17262,29 @@
             "$ref": "#/components/schemas/CheckpointMessage"
           }
         }
+      },
+      "RestoreTaskInput": {
+        "type": "object",
+        "description": "Restore the task from Trash.",
+        "additionalProperties": false,
+        "properties": {
+          "mutationId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "deviceId": {
+            "$ref": "#/components/schemas/DeviceId"
+          },
+          "seenRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "mutationId",
+          "deviceId",
+          "seenRevision"
+        ]
       },
       "RevisionContributor": {
         "type": "object",
@@ -15883,10 +17764,17 @@
           "items": {
             "type": "array",
             "readOnly": true,
-            "description": "The captured items of this page, ordered by file.",
+            "description": "The captured items of this page, in capture order.",
             "maxItems": 500,
             "items": {
-              "$ref": "#/components/schemas/SnapshotItem"
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SnapshotItem"
+                },
+                {
+                  "$ref": "#/components/schemas/SnapshotTaskItem"
+                }
+              ]
             }
           }
         }
@@ -16070,6 +17958,34 @@
           }
         }
       },
+      "SnapshotTaskItem": {
+        "type": "object",
+        "description": "The task at the snapshot cursor.",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "task"
+            ]
+          },
+          "task": {
+            "$ref": "#/components/schemas/WorkspaceTask"
+          },
+          "completions": {
+            "type": "array",
+            "description": "The completed occurrences captured with this task.",
+            "items": {
+              "$ref": "#/components/schemas/TaskCompletion"
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "task",
+          "completions"
+        ]
+      },
       "StartSnapshotInput": {
         "type": "object",
         "description": "Snapshot start payload.",
@@ -16080,9 +17996,10 @@
         "properties": {
           "syncVersion": {
             "type": "integer",
-            "description": "Sync protocol version of the client. Only version 1 is served; any other value is rejected without changing data.",
+            "description": "Sync protocol version of the client. Version 2 includes tasks.",
             "enum": [
-              1
+              1,
+              2
             ]
           },
           "pageSize": {
@@ -16600,7 +18517,123 @@
           },
           {
             "$ref": "#/components/schemas/SyncMembershipRecord"
+          },
+          {
+            "$ref": "#/components/schemas/SyncTaskRecord"
+          },
+          {
+            "$ref": "#/components/schemas/SyncTaskCompletionRecord"
+          },
+          {
+            "$ref": "#/components/schemas/SyncTaskReopenRecord"
+          },
+          {
+            "$ref": "#/components/schemas/SyncTaskPurgeRecord"
           }
+        ]
+      },
+      "SyncTaskCompletionRecord": {
+        "type": "object",
+        "description": "One task change at a workspace cursor.",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "task_completion"
+            ]
+          },
+          "cursor": {
+            "$ref": "#/components/schemas/SyncCursorValue"
+          },
+          "completion": {
+            "$ref": "#/components/schemas/TaskCompletion"
+          }
+        },
+        "required": [
+          "kind",
+          "cursor",
+          "completion"
+        ]
+      },
+      "SyncTaskPurgeRecord": {
+        "type": "object",
+        "description": "One task change at a workspace cursor.",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "task_purge"
+            ]
+          },
+          "cursor": {
+            "$ref": "#/components/schemas/SyncCursorValue"
+          },
+          "taskId": {
+            "$ref": "#/components/schemas/Uuid"
+          }
+        },
+        "required": [
+          "kind",
+          "cursor",
+          "taskId"
+        ]
+      },
+      "SyncTaskRecord": {
+        "type": "object",
+        "description": "One task change at a workspace cursor.",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "task"
+            ]
+          },
+          "cursor": {
+            "$ref": "#/components/schemas/SyncCursorValue"
+          },
+          "task": {
+            "$ref": "#/components/schemas/WorkspaceTask"
+          }
+        },
+        "required": [
+          "kind",
+          "cursor",
+          "task"
+        ]
+      },
+      "SyncTaskReopenRecord": {
+        "type": "object",
+        "description": "One task change at a workspace cursor.",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "task_reopen"
+            ]
+          },
+          "cursor": {
+            "$ref": "#/components/schemas/SyncCursorValue"
+          },
+          "taskId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "occurrenceId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "completionId": {
+            "$ref": "#/components/schemas/Uuid"
+          }
+        },
+        "required": [
+          "kind",
+          "cursor",
+          "taskId",
+          "occurrenceId",
+          "completionId"
         ]
       },
       "SyncUpdateRecord": {
@@ -16725,6 +18758,738 @@
           }
         }
       },
+      "TaskCompletion": {
+        "type": "object",
+        "description": "One completed occurrence and its deadline at completion.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "taskId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "occurrenceId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "due": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TaskDue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completedBy": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "completedAt": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 64,
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "taskId",
+          "workspaceId",
+          "occurrenceId",
+          "due",
+          "completedBy",
+          "completedAt"
+        ]
+      },
+      "TaskCompletionList": {
+        "type": "object",
+        "description": "A page of completed occurrences with the tasks they name.",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One completion with its task.",
+              "additionalProperties": false,
+              "properties": {
+                "task": {
+                  "$ref": "#/components/schemas/WorkspaceTask"
+                },
+                "completion": {
+                  "$ref": "#/components/schemas/TaskCompletion"
+                }
+              },
+              "required": [
+                "task",
+                "completion"
+              ]
+            },
+            "maxItems": 500
+          },
+          "nextCursor": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "TaskCount": {
+        "type": "object",
+        "description": "The number of open tasks assigned to the account that are overdue or due today.",
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "count"
+        ]
+      },
+      "TaskDue": {
+        "type": "object",
+        "description": "A floating deadline in the local calendar.",
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 10,
+            "format": "date"
+          },
+          "time": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 5,
+            "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+          }
+        },
+        "required": [
+          "date"
+        ]
+      },
+      "TaskList": {
+        "type": "object",
+        "description": "A page of tasks in list order.",
+        "additionalProperties": false,
+        "properties": {
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceTask"
+            },
+            "maxItems": 500
+          },
+          "nextCursor": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "tasks",
+          "nextCursor"
+        ]
+      },
+      "TaskMutation": {
+        "description": "The saved result of one task mutation.",
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The saved result of one task mutation.",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "applied"
+                ]
+              },
+              "task": {
+                "$ref": "#/components/schemas/WorkspaceTask"
+              },
+              "conflicts": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "assigneeId",
+                    "description",
+                    "due",
+                    "priority",
+                    "repeat",
+                    "title"
+                  ]
+                },
+                "maxItems": 6
+              }
+            },
+            "required": [
+              "kind",
+              "task",
+              "conflicts"
+            ]
+          },
+          {
+            "type": "object",
+            "description": "The saved result of one task mutation.",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "unchanged"
+                ]
+              },
+              "task": {
+                "$ref": "#/components/schemas/WorkspaceTask"
+              },
+              "conflicts": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "assigneeId",
+                    "description",
+                    "due",
+                    "priority",
+                    "repeat",
+                    "title"
+                  ]
+                },
+                "maxItems": 6
+              }
+            },
+            "required": [
+              "kind",
+              "task",
+              "conflicts"
+            ]
+          },
+          {
+            "type": "object",
+            "description": "The saved result of one task mutation.",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "completed"
+                ]
+              },
+              "task": {
+                "$ref": "#/components/schemas/WorkspaceTask"
+              },
+              "completion": {
+                "$ref": "#/components/schemas/TaskCompletion"
+              }
+            },
+            "required": [
+              "kind",
+              "task",
+              "completion"
+            ]
+          },
+          {
+            "type": "object",
+            "description": "The saved result of one task mutation.",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "reopened"
+                ]
+              },
+              "task": {
+                "$ref": "#/components/schemas/WorkspaceTask"
+              },
+              "completionId": {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            },
+            "required": [
+              "kind",
+              "task",
+              "completionId"
+            ]
+          },
+          {
+            "type": "object",
+            "description": "The saved result of one task mutation.",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "purged"
+                ]
+              },
+              "taskId": {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            },
+            "required": [
+              "kind",
+              "taskId"
+            ]
+          },
+          {
+            "type": "object",
+            "description": "The saved result of one task mutation.",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "refused"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "trashed",
+                  "invalid",
+                  "not_in_trash",
+                  "later_completion"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "reason"
+            ]
+          }
+        ]
+      },
+      "TaskPreferences": {
+        "type": "object",
+        "description": "The task list and reminder settings of the account.",
+        "additionalProperties": false,
+        "required": [
+          "timeZone",
+          "timeZoneAutomatic",
+          "version",
+          "allWorkspaces",
+          "automaticReminderMinutes"
+        ],
+        "properties": {
+          "timeZone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The IANA time zone, or null until the account sets one."
+          },
+          "timeZoneAutomatic": {
+            "type": "boolean",
+            "description": "Whether the account takes the time zone of its device."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "readOnly": true,
+            "description": "The version that a device sends with its time zone report."
+          },
+          "allWorkspaces": {
+            "type": "boolean",
+            "description": "Whether task lists include the other workspaces of the account."
+          },
+          "automaticReminderMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              null,
+              0,
+              10,
+              30,
+              60
+            ],
+            "description": "Minutes before a timed deadline, or null to turn the reminder off."
+          }
+        }
+      },
+      "TaskPreferencesChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "timeZone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "The IANA time zone to use when automatic time zones are off."
+          },
+          "timeZoneAutomatic": {
+            "type": "boolean"
+          },
+          "allWorkspaces": {
+            "type": "boolean"
+          },
+          "automaticReminderMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              null,
+              0,
+              10,
+              30,
+              60
+            ]
+          }
+        }
+      },
+      "TaskReminder": {
+        "description": "One reminder of a task.",
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "One reminder of a task.",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "automatic"
+                ]
+              },
+              "id": {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ]
+          },
+          {
+            "type": "object",
+            "description": "One reminder of a task.",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "relative"
+                ]
+              },
+              "id": {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              "minutes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 40320
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "minutes"
+            ]
+          },
+          {
+            "type": "object",
+            "description": "One reminder of a task.",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "absolute"
+                ]
+              },
+              "id": {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              "date": {
+                "type": "string",
+                "minLength": 10,
+                "maxLength": 10,
+                "format": "date"
+              },
+              "time": {
+                "type": "string",
+                "minLength": 5,
+                "maxLength": 5,
+                "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+              },
+              "occurrenceId": {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              "spent": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "date",
+              "time",
+              "occurrenceId",
+              "spent"
+            ]
+          }
+        ]
+      },
+      "TaskRepeat": {
+        "type": "object",
+        "description": "An anchored repeat rule with an inclusive end date.",
+        "additionalProperties": false,
+        "properties": {
+          "pattern": {
+            "oneOf": [
+              {
+                "type": "object",
+                "description": "Calendar rule for each repeat.",
+                "additionalProperties": false,
+                "properties": {
+                  "frequency": {
+                    "type": "string",
+                    "enum": [
+                      "daily"
+                    ]
+                  }
+                },
+                "required": [
+                  "frequency"
+                ]
+              },
+              {
+                "type": "object",
+                "description": "Calendar rule for each repeat.",
+                "additionalProperties": false,
+                "properties": {
+                  "frequency": {
+                    "type": "string",
+                    "enum": [
+                      "weekdays"
+                    ]
+                  }
+                },
+                "required": [
+                  "frequency"
+                ]
+              },
+              {
+                "type": "object",
+                "description": "Calendar rule for each repeat.",
+                "additionalProperties": false,
+                "properties": {
+                  "frequency": {
+                    "type": "string",
+                    "enum": [
+                      "weekly"
+                    ]
+                  },
+                  "weekdays": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "enum": [
+                        1,
+                        2,
+                        3,
+                        4,
+                        5,
+                        6,
+                        7
+                      ]
+                    },
+                    "maxItems": 7,
+                    "minItems": 1,
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "frequency",
+                  "weekdays"
+                ]
+              },
+              {
+                "type": "object",
+                "description": "Calendar rule for each repeat.",
+                "additionalProperties": false,
+                "properties": {
+                  "frequency": {
+                    "type": "string",
+                    "enum": [
+                      "monthly"
+                    ]
+                  },
+                  "on": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "description": "Day of the month.",
+                        "additionalProperties": false,
+                        "properties": {
+                          "day": {
+                            "oneOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 31
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "last"
+                                ]
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "day"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "description": "Weekday of the month.",
+                        "additionalProperties": false,
+                        "properties": {
+                          "ordinal": {
+                            "oneOf": [
+                              {
+                                "type": "integer",
+                                "enum": [
+                                  1,
+                                  2,
+                                  3,
+                                  4
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "last"
+                                ]
+                              }
+                            ]
+                          },
+                          "weekday": {
+                            "type": "integer",
+                            "enum": [
+                              1,
+                              2,
+                              3,
+                              4,
+                              5,
+                              6,
+                              7
+                            ]
+                          }
+                        },
+                        "required": [
+                          "ordinal",
+                          "weekday"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "frequency",
+                  "on"
+                ]
+              },
+              {
+                "type": "object",
+                "description": "Calendar rule for each repeat.",
+                "additionalProperties": false,
+                "properties": {
+                  "frequency": {
+                    "type": "string",
+                    "enum": [
+                      "yearly"
+                    ]
+                  },
+                  "month": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "day": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 31
+                  }
+                },
+                "required": [
+                  "frequency",
+                  "month",
+                  "day"
+                ]
+              }
+            ]
+          },
+          "anchor": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 10,
+            "format": "date"
+          },
+          "interval": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "until": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 10,
+            "format": "date"
+          }
+        },
+        "required": [
+          "pattern",
+          "anchor",
+          "interval"
+        ]
+      },
+      "TaskView": {
+        "type": "object",
+        "description": "One task from the open workspace.",
+        "additionalProperties": false,
+        "properties": {
+          "task": {
+            "$ref": "#/components/schemas/WorkspaceTask"
+          }
+        },
+        "required": [
+          "task"
+        ]
+      },
       "TemplateSettings": {
         "type": "object",
         "description": "The template settings that one member keeps in one workspace.",
@@ -16757,6 +19522,25 @@
             "maxLength": 1024
           }
         }
+      },
+      "TestNotificationChannelInput": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "channelId": {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            },
+            "required": [
+              "channelId"
+            ]
+          },
+          {
+            "$ref": "#/components/schemas/CreateNotificationChannelInput"
+          }
+        ]
       },
       "ThemeColour": {
         "type": "string",
@@ -16945,6 +19729,33 @@
           }
         }
       },
+      "TrashTaskInput": {
+        "type": "object",
+        "description": "Move the task to Trash.",
+        "additionalProperties": false,
+        "properties": {
+          "mutationId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "deviceId": {
+            "$ref": "#/components/schemas/DeviceId"
+          },
+          "seenRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "trashToken": {
+            "$ref": "#/components/schemas/Uuid"
+          }
+        },
+        "required": [
+          "mutationId",
+          "deviceId",
+          "seenRevision",
+          "trashToken"
+        ]
+      },
       "UnlockPublishedLinkInput": {
         "type": "object",
         "description": "The password of one published link.",
@@ -17021,6 +19832,205 @@
             "description": "Name of this checkpoint, or null."
           }
         }
+      },
+      "UpdateNotificationChannelInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "showTaskName": {
+            "type": "boolean"
+          },
+          "publicConfig": {
+            "$ref": "#/components/schemas/NtfyChannelConfig"
+          },
+          "accessToken": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 2048,
+            "writeOnly": true
+          }
+        },
+        "minProperties": 1
+      },
+      "UpdateTaskInput": {
+        "type": "object",
+        "description": "Change one task at the revision the device saw.",
+        "additionalProperties": false,
+        "properties": {
+          "mutationId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "deviceId": {
+            "$ref": "#/components/schemas/DeviceId"
+          },
+          "seenRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "command": {
+            "description": "A change to one task.",
+            "oneOf": [
+              {
+                "type": "object",
+                "description": "Edit the fields the person changed.",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "edit"
+                    ]
+                  },
+                  "fields": {
+                    "type": "object",
+                    "description": "Fields to change.",
+                    "additionalProperties": false,
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "pattern": "^[^\\r\\n]+$"
+                      },
+                      "description": {
+                        "type": "string",
+                        "minLength": 0,
+                        "maxLength": 10000
+                      },
+                      "due": {
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/TaskDue"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "priority": {
+                        "type": "integer",
+                        "enum": [
+                          1,
+                          2,
+                          3,
+                          4
+                        ]
+                      },
+                      "assigneeId": {
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/Uuid"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "repeat": {
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/TaskRepeat"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "minProperties": 1
+                  },
+                  "nextOccurrenceId": {
+                    "$ref": "#/components/schemas/Uuid"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "fields"
+                ]
+              },
+              {
+                "type": "object",
+                "description": "A change to one task.",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "reorder"
+                    ]
+                  },
+                  "position": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "required": [
+                  "kind",
+                  "position"
+                ]
+              },
+              {
+                "type": "object",
+                "description": "A change to one task.",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "addReminder"
+                    ]
+                  },
+                  "reminder": {
+                    "$ref": "#/components/schemas/TaskReminder"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "reminder"
+                ]
+              },
+              {
+                "type": "object",
+                "description": "A change to one task.",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "removeReminder"
+                    ]
+                  },
+                  "id": {
+                    "$ref": "#/components/schemas/Uuid"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "mutationId",
+          "deviceId",
+          "seenRevision",
+          "command"
+        ]
       },
       "UploadAttachmentInput": {
         "type": "object",
@@ -17648,6 +20658,10 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 2147483647
+          },
+          "taskTimeZone": {
+            "type": "string",
+            "description": "The time zone that resolves this member's task deadlines. UTC applies until the member sets a zone."
           }
         }
       },
@@ -17765,6 +20779,210 @@
             "maximum": 10000
           }
         }
+      },
+      "WorkspaceTask": {
+        "type": "object",
+        "description": "One workspace task, including its current reminders.",
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "pattern": "^[^\\r\\n]+$"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 10000
+          },
+          "due": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TaskDue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priority": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              4
+            ]
+          },
+          "assigneeId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repeat": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TaskRepeat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "occurrenceId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "position": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "completed"
+            ]
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "object",
+                "description": "The source of a task. The server supplies the client ID.",
+                "additionalProperties": false,
+                "properties": {
+                  "url": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2048,
+                        "format": "uri"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "key": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1024
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "clientId": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "url",
+                  "key",
+                  "clientId"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "createdByGrant": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trashedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 20,
+                "maxLength": 64,
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trashToken": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reminders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskReminder"
+            },
+            "maxItems": 10
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "due",
+          "priority",
+          "assigneeId",
+          "repeat",
+          "id",
+          "workspaceId",
+          "occurrenceId",
+          "position",
+          "revision",
+          "state",
+          "source",
+          "createdBy",
+          "createdByGrant",
+          "trashedAt",
+          "trashToken",
+          "reminders"
+        ]
       }
     }
   }

@@ -792,13 +792,17 @@ function createOperations(
         value: {
           token: sent.data.token,
           cursor: sent.data.cursor,
-          items: sent.data.items.map((item) => ({
-            fileId: item.fileId,
-            revisionId: item.revisionId,
-            path: item.path,
-            fileKind: item.kind,
-            deleted: item.deleted,
-          })),
+          items: sent.data.items.map((item) => {
+            if (item.kind === 'task')
+              throw new SyncFailedError('unsupported_version', 400);
+            return {
+              fileId: item.fileId,
+              revisionId: item.revisionId,
+              path: item.path,
+              fileKind: item.kind,
+              deleted: item.deleted,
+            };
+          }),
           nextPosition: sent.data.nextPosition,
         },
       };
@@ -871,6 +875,8 @@ function createOperations(
               return { file: null, purgedFileId: change.fileId };
             if (change.kind === 'membership')
               return { file: null, purgedFileId: null };
+            if (change.kind !== 'document' && change.kind !== 'update')
+              throw new SyncFailedError('unsupported_version', 400);
             const document =
               change.kind === 'document'
                 ? {

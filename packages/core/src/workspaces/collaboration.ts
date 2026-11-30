@@ -34,6 +34,7 @@ export type WorkspaceMember = {
   readonly role: Role;
   readonly colorSlot: number;
   readonly ownerWorkspaceMemberships: number;
+  readonly taskTimeZone?: string;
 };
 
 export type WorkspaceInvite = {

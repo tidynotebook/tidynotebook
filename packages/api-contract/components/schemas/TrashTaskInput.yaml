@@ -1,0 +1,19 @@
+type: object
+description: Move the task to Trash.
+additionalProperties: false
+properties:
+  mutationId:
+    $ref: ./Uuid.yaml
+  deviceId:
+    $ref: ./DeviceId.yaml
+  seenRevision:
+    type: integer
+    minimum: 1
+    maximum: 2147483647
+  trashToken:
+    $ref: ./Uuid.yaml
+required:
+  - mutationId
+  - deviceId
+  - seenRevision
+  - trashToken

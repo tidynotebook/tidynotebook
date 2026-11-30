@@ -1,0 +1,117 @@
+description: The saved result of one task mutation.
+oneOf:
+  - type: object
+    description: The saved result of one task mutation.
+    additionalProperties: false
+    properties:
+      kind:
+        type: string
+        enum:
+          - applied
+      task:
+        $ref: ./WorkspaceTask.yaml
+      conflicts:
+        type: array
+        items:
+          type: string
+          enum:
+            - assigneeId
+            - description
+            - due
+            - priority
+            - repeat
+            - title
+        maxItems: 6
+    required:
+      - kind
+      - task
+      - conflicts
+  - type: object
+    description: The saved result of one task mutation.
+    additionalProperties: false
+    properties:
+      kind:
+        type: string
+        enum:
+          - unchanged
+      task:
+        $ref: ./WorkspaceTask.yaml
+      conflicts:
+        type: array
+        items:
+          type: string
+          enum:
+            - assigneeId
+            - description
+            - due
+            - priority
+            - repeat
+            - title
+        maxItems: 6
+    required:
+      - kind
+      - task
+      - conflicts
+  - type: object
+    description: The saved result of one task mutation.
+    additionalProperties: false
+    properties:
+      kind:
+        type: string
+        enum:
+          - completed
+      task:
+        $ref: ./WorkspaceTask.yaml
+      completion:
+        $ref: ./TaskCompletion.yaml
+    required:
+      - kind
+      - task
+      - completion
+  - type: object
+    description: The saved result of one task mutation.
+    additionalProperties: false
+    properties:
+      kind:
+        type: string
+        enum:
+          - reopened
+      task:
+        $ref: ./WorkspaceTask.yaml
+      completionId:
+        $ref: ./Uuid.yaml
+    required:
+      - kind
+      - task
+      - completionId
+  - type: object
+    description: The saved result of one task mutation.
+    additionalProperties: false
+    properties:
+      kind:
+        type: string
+        enum:
+          - purged
+      taskId:
+        $ref: ./Uuid.yaml
+    required:
+      - kind
+      - taskId
+  - type: object
+    description: The saved result of one task mutation.
+    additionalProperties: false
+    properties:
+      kind:
+        type: string
+        enum:
+          - refused
+      reason:
+        type: string
+        enum:
+          - trashed
+          - invalid
+          - not_in_trash
+          - later_completion
+    required:
+      - kind
+      - reason

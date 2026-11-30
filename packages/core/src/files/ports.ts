@@ -10,6 +10,8 @@
  * files sorted by identifier. `transact` acquires the workspace lock, and the
  * use case runs its reads and its `accept` call inside that one transaction.
  */
+import type { TaskRepository } from '../tasks/repository.ts';
+import type { Task, TaskCompletion } from '../tasks/model.ts';
 import type { Actor, Role } from '../identity/actor.ts';
 import type {
   AcceptedChangeset,
@@ -124,7 +126,7 @@ export const documentRefusals: readonly DomainErrorCode[] = [
 /** A stored outcome of an earlier accepted changeset, kept for safe retries. */
 export type MutationReceipt = {
   readonly digest: string;
-  readonly outcome: AcceptedChangeset;
+  readonly outcome: AcceptedChangeset | null;
 };
 
 /** Whether a file holds Markdown or an attachment. */
@@ -278,6 +280,7 @@ export type SnapshotRevisionRecord = Pick<
 
 /** Reads and the one write of an open workspace transaction. */
 export type WorkspaceTransaction = {
+  tasks(): TaskRepository;
   /** The account's current role in this workspace, or `null` for a stranger. */
   role(accountId: string): Promise<Role | null>;
   /**
@@ -462,6 +465,7 @@ export type WorkspaceTransaction = {
     token: string,
     position: number,
     limit: number,
+    areas?: SyncAreas,
   ): Promise<SnapshotPage | null>;
   /**
    * Reads the ordered change records after one cursor.
@@ -473,7 +477,12 @@ export type WorkspaceTransaction = {
    * cursor, so the caller can tell an empty poll from a cursor that predates
    * the retained window.
    */
-  syncChanges(afterCursor: string, limit: number): Promise<SyncChangeFeed>;
+  syncChanges(
+    afterCursor: string,
+    limit: number,
+    version?: number,
+    areas?: SyncAreas,
+  ): Promise<SyncChangeFeed>;
 };
 
 /** One historic revision item for history listing. */
@@ -540,10 +549,14 @@ export type PurgedFilesResult = {
 };
 
 /** The kind of entity that one incremental sync record refers to. */
-export type SyncEntityKind = 'file' | 'membership';
+export type SyncEntityKind = 'file' | 'membership' | TaskFeedRecord['kind'];
 
 /** What a caller asks for when it starts a snapshot. */
+export type SyncAreas = { readonly notes: boolean; readonly tasks: boolean };
+
 export type StartSnapshotInput = {
+  readonly syncVersion?: number;
+  readonly areas?: SyncAreas;
   /** Largest number of items in one snapshot page. */
   readonly pageSize: number;
 };
@@ -555,13 +568,21 @@ export type StartSnapshotInput = {
  * page shows. Content transfer reuses the revision read by this identifier,
  * never the later current head.
  */
-export type SnapshotItem = {
-  readonly fileId: string;
-  readonly revisionId: string;
-  readonly path: string;
-  readonly kind: FileKind;
-  readonly deleted: boolean;
+export type FrozenTaskItem = {
+  readonly kind: 'task';
+  readonly task: Task;
+  readonly completions: readonly TaskCompletion[];
 };
+
+export type SnapshotItem =
+  | FrozenTaskItem
+  | {
+      readonly fileId: string;
+      readonly revisionId: string;
+      readonly path: string;
+      readonly kind: FileKind;
+      readonly deleted: boolean;
+    };
 
 /** The captured state that a snapshot start returns. */
 export type SnapshotStart = {
@@ -604,7 +625,19 @@ export type SnapshotPage = {
  * nothing about another. A purge names the note alone, because its revisions
  * are gone. A membership record only moves the cursor.
  */
+export type TaskFeedRecord =
+  | { readonly kind: 'task'; readonly task: Task }
+  | { readonly kind: 'task_completion'; readonly completion: TaskCompletion }
+  | {
+      readonly kind: 'task_reopen';
+      readonly taskId: string;
+      readonly occurrenceId: string;
+      readonly completionId: string;
+    }
+  | { readonly kind: 'task_purge'; readonly taskId: string };
+
 export type SyncChange =
+  | (TaskFeedRecord & { readonly cursor: string })
   | {
       readonly kind: 'update';
       /** The commit ordered position of this record, as a decimal string. */

@@ -1,0 +1,19 @@
+type: object
+description: The task at the snapshot cursor.
+additionalProperties: false
+properties:
+  kind:
+    type: string
+    enum:
+      - task
+  task:
+    $ref: ./WorkspaceTask.yaml
+  completions:
+    type: array
+    description: The completed occurrences captured with this task.
+    items:
+      $ref: ./TaskCompletion.yaml
+required:
+  - kind
+  - task
+  - completions

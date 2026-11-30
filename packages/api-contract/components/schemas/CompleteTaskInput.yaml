@@ -1,0 +1,22 @@
+type: object
+description: Complete the occurrence the person saw.
+additionalProperties: false
+properties:
+  mutationId:
+    $ref: ./Uuid.yaml
+  deviceId:
+    $ref: ./DeviceId.yaml
+  seenRevision:
+    type: integer
+    minimum: 1
+    maximum: 2147483647
+  occurrenceId:
+    $ref: ./Uuid.yaml
+  completionId:
+    $ref: ./Uuid.yaml
+required:
+  - mutationId
+  - deviceId
+  - seenRevision
+  - occurrenceId
+  - completionId

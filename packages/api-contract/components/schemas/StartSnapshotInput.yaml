@@ -7,10 +7,10 @@ properties:
   syncVersion:
     type: integer
     description: >-
-      Sync protocol version of the client. Only version 1 is served; any
-      other value is rejected without changing data.
+      Sync protocol version of the client. Version 2 includes tasks.
     enum:
       - 1
+      - 2
   pageSize:
     type: integer
     description: >-

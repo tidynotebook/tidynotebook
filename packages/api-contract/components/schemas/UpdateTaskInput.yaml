@@ -1,0 +1,104 @@
+type: object
+description: Change one task at the revision the device saw.
+additionalProperties: false
+properties:
+  mutationId:
+    $ref: ./Uuid.yaml
+  deviceId:
+    $ref: ./DeviceId.yaml
+  seenRevision:
+    type: integer
+    minimum: 1
+    maximum: 2147483647
+  command:
+    description: A change to one task.
+    oneOf:
+      - type: object
+        description: Edit the fields the person changed.
+        additionalProperties: false
+        properties:
+          kind:
+            type: string
+            enum:
+              - edit
+          fields:
+            type: object
+            description: Fields to change.
+            additionalProperties: false
+            properties:
+              title:
+                type: string
+                minLength: 1
+                maxLength: 500
+                pattern: ^[^\r\n]+$
+              description:
+                type: string
+                minLength: 0
+                maxLength: 10000
+              due:
+                oneOf:
+                  - $ref: ./TaskDue.yaml
+                  - type: 'null'
+              priority:
+                type: integer
+                enum: [1, 2, 3, 4]
+              assigneeId:
+                oneOf:
+                  - $ref: ./Uuid.yaml
+                  - type: 'null'
+              repeat:
+                oneOf:
+                  - $ref: ./TaskRepeat.yaml
+                  - type: 'null'
+            minProperties: 1
+          nextOccurrenceId:
+            $ref: ./Uuid.yaml
+        required:
+          - kind
+          - fields
+      - type: object
+        description: A change to one task.
+        additionalProperties: false
+        properties:
+          kind:
+            type: string
+            enum:
+              - reorder
+          position:
+            type: string
+            minLength: 1
+            maxLength: 256
+        required:
+          - kind
+          - position
+      - type: object
+        description: A change to one task.
+        additionalProperties: false
+        properties:
+          kind:
+            type: string
+            enum:
+              - addReminder
+          reminder:
+            $ref: ./TaskReminder.yaml
+        required:
+          - kind
+          - reminder
+      - type: object
+        description: A change to one task.
+        additionalProperties: false
+        properties:
+          kind:
+            type: string
+            enum:
+              - removeReminder
+          id:
+            $ref: ./Uuid.yaml
+        required:
+          - kind
+          - id
+required:
+  - mutationId
+  - deviceId
+  - seenRevision
+  - command

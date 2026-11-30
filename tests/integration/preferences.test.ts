@@ -19,12 +19,21 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
+  type PreferencesInput,
   configureClient,
+  createNotificationChannel,
+  updateNotificationChannel,
+  deleteNotificationChannel,
+  listNotificationChannels,
+  testNotificationChannel,
+  registerPushChannel,
+  getPushKey,
+  createApiKey,
   getAccount,
   signInWithPassword,
   updatePreferences,
 } from '@notesapp/api-client';
-import { defaultSpellCheck } from '@notesapp/core';
+import { defaultSpellCheck, defaultTaskPreferences } from '@notesapp/core';
 import {
   bootstrapOwner,
   createAuth,
@@ -132,6 +141,7 @@ await test('an account that never chose has its spelling checked', async () => {
     themeFamily: 'default',
     spellCheck: true,
     themes: [],
+    tasks: defaultTaskPreferences,
   });
 });
 
@@ -146,6 +156,7 @@ await test('a write keeps every setting that it does not name', async () => {
     themeFamily: 'default',
     spellCheck: false,
     themes: [],
+    tasks: defaultTaskPreferences,
   });
 
   // The theme write of a client that knows no spell check leaves it off.
@@ -159,6 +170,7 @@ await test('a write keeps every setting that it does not name', async () => {
     themeFamily: 'ink',
     spellCheck: false,
     themes: [],
+    tasks: defaultTaskPreferences,
   });
 
   const on = await updatePreferences({ headers, body: { spellCheck: true } });
@@ -168,6 +180,7 @@ await test('a write keeps every setting that it does not name', async () => {
     themeFamily: 'ink',
     spellCheck: true,
     themes: [],
+    tasks: defaultTaskPreferences,
   });
 });
 
@@ -184,6 +197,126 @@ await test('a refused write changes nothing', async () => {
     themeFamily: 'ink',
     spellCheck: true,
     themes: [],
+    tasks: defaultTaskPreferences,
+  });
+});
+
+await test('a stale device report cannot replace a manual zone or queue another schedule change', async () => {
+  async function write(tasks: NonNullable<PreferencesInput['tasks']>) {
+    const response = await updatePreferences({ headers, body: { tasks } });
+    assert.equal(response.error, undefined, JSON.stringify(response.error));
+    return response.data?.tasks;
+  }
+  const first = await write({ deviceTimeZone: 'Asia/Tokyo', version: 0 });
+  assert.equal(first?.version, 1);
+  assert.deepEqual(
+    await write({ deviceTimeZone: 'Asia/Tokyo', version: 1 }),
+    first,
+  );
+  const manual = await write({
+    timeZoneAutomatic: false,
+    timeZone: 'America/Los_Angeles',
+    automaticReminderMinutes: null,
+  });
+  assert.equal(manual?.version, 2);
+  assert.equal(manual?.timeZone, 'America/Los_Angeles');
+  assert.equal(manual?.automaticReminderMinutes, null);
+  assert.deepEqual(
+    await write({ deviceTimeZone: 'Asia/Tokyo', version: 1 }),
+    manual,
+  );
+  assert.deepEqual(
+    await write({ deviceTimeZone: 'Asia/Tokyo', version: 2 }),
+    manual,
+  );
+  const lists = await write({ allWorkspaces: true });
+  assert.equal(lists?.allWorkspaces, true);
+  assert.equal(lists?.version, 2);
+  const invalid = await updatePreferences({
+    headers,
+    body: { tasks: { timeZone: 'Invalid/Zone' } },
+  });
+  assert.equal(responseOf(invalid.response).status, 403);
+  const automatic = await write({ timeZoneAutomatic: true });
+  assert.equal(automatic?.version, 3);
+  assert.deepEqual(
+    await write({ deviceTimeZone: 'Asia/Tokyo', version: 1 }),
+    automatic,
+  );
+  const east = await write({ deviceTimeZone: 'Asia/Tokyo', version: 3 });
+  assert.equal(east?.timeZone, 'Asia/Tokyo');
+  assert.equal(east?.version, 4);
+});
+
+await test('only the account session manages channels, and neither credentials nor endpoints enter a response', async () => {
+  const { data: push } = await getPushKey({ headers });
+  assert.deepEqual(push, { publicKey: null });
+  const made = await createNotificationChannel({
+    headers,
+    body: {
+      kind: 'ntfy',
+      name: 'Desk',
+      publicConfig: { server: 'https://example.invalid', topic: 'tasks' },
+      accessToken: 'test-ntfy-credential',
+    },
+  });
+  assert.equal(made.error, undefined, JSON.stringify(made.error));
+  assert.ok(made.data);
+  const channel = made.data;
+  assert.equal(channel.showTaskName, true);
+  assert.equal(channel.revision, 1);
+  const path = { channelId: channel.id };
+  const listed = await listNotificationChannels({ headers });
+  assert.deepEqual(listed.data?.channels, [channel]);
+  assert.doesNotMatch(
+    JSON.stringify(listed.data),
+    /test-ntfy-credential|sealedConfig|accessToken/,
+  );
+  const changed = await updateNotificationChannel({
+    headers,
+    path,
+    body: { name: 'Work', showTaskName: false },
+  });
+  assert.equal(changed.data?.revision, 2);
+  assert.equal(changed.data?.showTaskName, false);
+  assert.deepEqual(
+    (await testNotificationChannel({ headers, body: path })).data,
+    { result: 'unavailable' },
+  );
+  const key = await createApiKey({
+    headers,
+    body: { name: 'Channel access check' },
+  });
+  assert.ok(key.data);
+  const keyHeaders = { authorization: 'Bearer ' + key.data.token };
+  for (const answer of [
+    await listNotificationChannels({ headers: keyHeaders }),
+    await getPushKey({ headers: keyHeaders }),
+    await updateNotificationChannel({
+      headers: keyHeaders,
+      path,
+      body: { name: 'New' },
+    }),
+    await deleteNotificationChannel({ headers: keyHeaders, path }),
+    await testNotificationChannel({ headers: keyHeaders, body: path }),
+  ])
+    assert.equal(responseOf(answer.response).status, 401);
+  const refused = await registerPushChannel({
+    headers,
+    body: {
+      id: channel.id,
+      browser: 'Browser',
+      name: 'Desk',
+      endpoint: 'https://example.invalid/private',
+      keys: { auth: 'abc', p256dh: 'abc' },
+    },
+  });
+  assert.equal(responseOf(refused.response).status, 403);
+  assert.deepEqual((await deleteNotificationChannel({ headers, path })).data, {
+    removed: true,
+  });
+  assert.deepEqual((await listNotificationChannels({ headers })).data, {
+    channels: [],
   });
 });
 
