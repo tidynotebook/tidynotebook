@@ -21,6 +21,14 @@ import test from 'node:test';
 import {
   type PreferencesInput,
   configureClient,
+  createNotificationChannel,
+  updateNotificationChannel,
+  deleteNotificationChannel,
+  listNotificationChannels,
+  testNotificationChannel,
+  registerPushChannel,
+  getPushKey,
+  createApiKey,
   getAccount,
   signInWithPassword,
   updatePreferences,
@@ -238,6 +246,78 @@ await test('a stale device report cannot replace a manual zone or queue another 
   const east = await write({ deviceTimeZone: 'Asia/Tokyo', version: 3 });
   assert.equal(east?.timeZone, 'Asia/Tokyo');
   assert.equal(east?.version, 4);
+});
+
+await test('only the account session manages channels, and neither credentials nor endpoints enter a response', async () => {
+  const { data: push } = await getPushKey({ headers });
+  assert.deepEqual(push, { publicKey: null });
+  const made = await createNotificationChannel({
+    headers,
+    body: {
+      kind: 'ntfy',
+      name: 'Desk',
+      publicConfig: { server: 'https://example.invalid', topic: 'tasks' },
+      accessToken: 'test-ntfy-credential',
+    },
+  });
+  assert.equal(made.error, undefined, JSON.stringify(made.error));
+  assert.ok(made.data);
+  const channel = made.data;
+  assert.equal(channel.showTaskName, true);
+  assert.equal(channel.revision, 1);
+  const path = { channelId: channel.id };
+  const listed = await listNotificationChannels({ headers });
+  assert.deepEqual(listed.data?.channels, [channel]);
+  assert.doesNotMatch(
+    JSON.stringify(listed.data),
+    /test-ntfy-credential|sealedConfig|accessToken/,
+  );
+  const changed = await updateNotificationChannel({
+    headers,
+    path,
+    body: { name: 'Work', showTaskName: false },
+  });
+  assert.equal(changed.data?.revision, 2);
+  assert.equal(changed.data?.showTaskName, false);
+  assert.deepEqual(
+    (await testNotificationChannel({ headers, body: path })).data,
+    { result: 'unavailable' },
+  );
+  const key = await createApiKey({
+    headers,
+    body: { name: 'Channel access check' },
+  });
+  assert.ok(key.data);
+  const keyHeaders = { authorization: 'Bearer ' + key.data.token };
+  for (const answer of [
+    await listNotificationChannels({ headers: keyHeaders }),
+    await getPushKey({ headers: keyHeaders }),
+    await updateNotificationChannel({
+      headers: keyHeaders,
+      path,
+      body: { name: 'New' },
+    }),
+    await deleteNotificationChannel({ headers: keyHeaders, path }),
+    await testNotificationChannel({ headers: keyHeaders, body: path }),
+  ])
+    assert.equal(responseOf(answer.response).status, 401);
+  const refused = await registerPushChannel({
+    headers,
+    body: {
+      id: channel.id,
+      browser: 'Browser',
+      name: 'Desk',
+      endpoint: 'https://example.invalid/private',
+      keys: { auth: 'abc', p256dh: 'abc' },
+    },
+  });
+  assert.equal(responseOf(refused.response).status, 403);
+  assert.deepEqual((await deleteNotificationChannel({ headers, path })).data, {
+    removed: true,
+  });
+  assert.deepEqual((await listNotificationChannels({ headers })).data, {
+    channels: [],
+  });
 });
 
 await server.close();

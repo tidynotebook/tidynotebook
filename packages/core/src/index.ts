@@ -758,3 +758,10 @@ export {
   type TaskPreferences,
   type TaskPreferencesChange,
 } from './tasks/preferences.ts';
+
+export type {
+  AccountChannels,
+  ChannelConfig,
+  NotificationChannel,
+  SavedChannel,
+} from './tasks/channels.ts';

@@ -1,3 +1,4 @@
+import type { AccountChannels } from '../tasks/channels.ts';
 import type {
   TaskPreferences,
   TaskPreferencesChange,
@@ -139,6 +140,7 @@ export type WorkspacePage = {
  * mistake.
  */
 export type AccountTransaction = {
+  channels(): AccountChannels;
   /** Public facts of this account's grants, without a token or a digest. */
   connectedApps(): Promise<readonly ConnectedAppRecord[]>;
   /** Ends one consent and all its credentials. False means no such grant. */

@@ -39,6 +39,10 @@ import {
 } from '@notesapp/storage-server';
 import { createAttachmentHandlers } from './attachments.ts';
 import { createHistoryHandlers } from './history.ts';
+import {
+  createNotificationChannelHandlers,
+  type ChannelProviders,
+} from './notification-channels.ts';
 import { createTaskHandlers } from './tasks.ts';
 import { createSyncHandlers } from './sync.ts';
 import { createSearchHandlers } from './search.ts';
@@ -52,7 +56,11 @@ import { secretDigest } from '../auth/publication-secrets.ts';
 import { createPublicationHandlers } from './publications.ts';
 import { createPublishedHandlers } from './published.ts';
 import { createLegalHandlers, type LegalDependencies } from './legal.ts';
-import { createAddressSeal, createMailPasswordSeal } from '../auth/seal.ts';
+import {
+  createAddressSeal,
+  createMailPasswordSeal,
+  createNotificationChannelSeal,
+} from '../auth/seal.ts';
 import { createInstallationSettings } from '../installation-settings.ts';
 import { publishedOrigin } from '../served-origins.ts';
 import { chargeReader } from '../usage/boundary.ts';
@@ -224,6 +232,7 @@ export type HandlerDependencies = {
    * and closes nothing.
    */
   readonly usage?: UsageMeter;
+  readonly channelProviders?: ChannelProviders;
 };
 
 /**
@@ -272,6 +281,14 @@ export function createHandlers(
     }),
     ...createFileHandlers(dependencies.content ?? missingWorkspaceStore()),
     ...createHistoryHandlers(dependencies.content ?? missingWorkspaceStore()),
+    ...createNotificationChannelHandlers(
+      store,
+      createNotificationChannelSeal(config.authSecret),
+      dependencies.channelProviders ?? {
+        pushKey: null,
+        test: () => Promise.resolve('unavailable'),
+      },
+    ),
     ...createTaskHandlers(dependencies.content ?? missingWorkspaceStore()),
     ...createSyncHandlers(
       dependencies.content ?? missingWorkspaceStore(),

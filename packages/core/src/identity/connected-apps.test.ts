@@ -37,6 +37,7 @@ function fixture(): {
           held.splice(index, 1);
           return true;
         },
+        channels: fail,
         apiKeys: fail,
         createApiKey: fail,
         revokeApiKey: fail,

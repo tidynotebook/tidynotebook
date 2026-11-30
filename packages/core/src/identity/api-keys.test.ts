@@ -47,6 +47,7 @@ function fixture(full = false): {
       return run({
         connectedApps: () => Promise.resolve([]),
         revokeConnectedApp: () => Promise.resolve(false),
+        channels: fail,
         apiKeys: async () => held,
         createApiKey: async (value) => {
           inputs.push(value);

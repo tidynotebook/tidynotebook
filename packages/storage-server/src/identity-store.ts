@@ -90,6 +90,7 @@ import {
   reportReasons,
   reportedLinkStates,
 } from '@notesapp/core';
+import { accountChannels } from './account-channels.ts';
 import pg from 'pg';
 import {
   accountControlsColumns,
@@ -617,6 +618,7 @@ export function openIdentityStore(
     accountId: string,
   ): AccountTransaction {
     return {
+      channels: () => accountChannels(client, accountId),
       async apiKeys() {
         const rows = await client.query<ApiKeyRow>(
           'select * from notesapp_account_keys()',
