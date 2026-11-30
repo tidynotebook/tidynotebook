@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Inset } from './primitives.tsx';
 import { CollapsibleSection } from './controls.tsx';
 import { rowClassName } from './control-classes.ts';
 import {
@@ -120,7 +121,12 @@ export function PageSections({
       })}
     </ol>
   );
-  if (overlay) return list;
+  if (overlay)
+    return (
+      <Inset padX={4} padY={2}>
+        {list}
+      </Inset>
+    );
   return (
     <CollapsibleSection
       id="page-sections"

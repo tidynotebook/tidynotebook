@@ -42,6 +42,13 @@ export function FrameSeparator({
   const limits = panelLimits[edge];
   const direction = edge === 'left' ? 1 : -1;
 
+  function moveHint(edge: HTMLElement, y: number) {
+    const bounds = edge.getBoundingClientRect();
+    edge.style.setProperty(
+      '--drag-hint-offset',
+      Math.max(0, Math.min(bounds.height - 32, y - bounds.top + 12)) + 'px',
+    );
+  }
   function desired(x: number) {
     const active = drag.current;
     if (!active) return null;
@@ -74,6 +81,7 @@ export function FrameSeparator({
         event.preventDefault();
         event.currentTarget.focus();
         event.currentTarget.setPointerCapture(event.pointerId);
+        moveHint(event.currentTarget, event.clientY);
         drag.current = {
           element: event.currentTarget,
           pointerId: event.pointerId,
@@ -84,6 +92,7 @@ export function FrameSeparator({
       }}
       onPointerMove={(event) => {
         if (drag.current?.pointerId !== event.pointerId) return;
+        moveHint(event.currentTarget, event.clientY);
         const next = desired(event.clientX);
         if (next) {
           preview({ ...next, collapsed: false });
@@ -140,7 +149,7 @@ export function FrameSeparator({
           padX={2}
           padY={1}
           aria-hidden="true"
-          className={`pointer-events-none absolute top-2 w-max rounded-md text-secondary shadow-overlay ${edge === 'right' ? 'left-full translate-x-2' : 'right-full -translate-x-2'} ${hint === 'hide' ? 'bg-danger-fill text-on-danger' : 'border border-overlay-edge bg-overlay text-strong'}`}
+          className={`pointer-events-none absolute top-frame-hint w-max rounded-md text-secondary shadow-overlay ${edge === 'right' ? 'left-full translate-x-2' : 'right-full -translate-x-2'} ${hint === 'hide' ? 'bg-danger-fill text-on-danger' : 'border border-overlay-edge bg-overlay text-strong'}`}
         >
           {hint === 'hide' ? 'Release to hide' : `${size.width} px`}
         </Inset>

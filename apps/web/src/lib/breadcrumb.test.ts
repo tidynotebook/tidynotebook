@@ -156,6 +156,7 @@ await test('a link part is identified by its place and its word', () => {
 
 /** The words of the pages, as the shell passes them in. */
 const titles: PageTitles = {
+  tasks: 'Tasks',
   notes: 'All notes',
   trash: 'Trash',
   published: 'Published links',

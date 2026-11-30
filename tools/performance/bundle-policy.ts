@@ -31,3 +31,6 @@ export function withinFirstScreenBudget(bytes: number): boolean {
     Number.isFinite(bytes) && bytes >= 0 && bytes <= firstScreenBudgetBytes
   );
 }
+
+/** Gzip bytes for the English parser loaded when the task editor opens. */
+export const taskParserBudgetBytes = 3 * 1024;

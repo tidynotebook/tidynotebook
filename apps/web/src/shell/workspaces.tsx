@@ -69,9 +69,18 @@ export function WorkspaceHome(): ReactNode {
 
   useEffect(() => {
     if (state.status === 'ready')
-      void navigate(addressInWorkspace(state.workspaceId, location), {
-        replace: true,
-      });
+      void navigate(
+        addressInWorkspace(
+          state.workspaceId,
+          location.pathname === '/'
+            ? { ...location, pathname: '/tasks/today' }
+            : location,
+        ),
+        {
+          state: location.pathname === '/' ? { applicationStart: true } : null,
+          replace: true,
+        },
+      );
   }, [state, navigate, location]);
 
   return (

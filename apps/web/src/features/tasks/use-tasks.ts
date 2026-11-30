@@ -1,0 +1,79 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { Task, TaskCompletion } from '@notesapp/core';
+import { useSession, useLocalStore, useWorkspaceRole } from '../../app.tsx';
+import { deadlineZone, useTaskDirectory } from './members.tsx';
+import { tasksWithPending } from './pending.ts';
+
+export function useTasks(workspaceId: string) {
+  const { account } = useSession(),
+    { store } = useLocalStore(),
+    role = useWorkspaceRole(workspaceId);
+  const accountId = account?.accountId;
+  const zone = account?.preferences.tasks?.timeZone ?? 'UTC';
+  const directory = useTaskDirectory();
+  const zoneOf = useCallback(
+    (task: Task) => deadlineZone(task, directory, accountId ?? '', zone),
+    [directory, accountId, zone],
+  );
+  const key = JSON.stringify([accountId, workspaceId]);
+  const [view, setView] = useState<{
+    key: string;
+    tasks: readonly Task[];
+    completions: readonly TaskCompletion[];
+  } | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  useEffect(() => {
+    if (!store || !accountId || !role) return;
+    let current = 0;
+    function read() {
+      const version = ++current;
+      if (!store || !accountId || !role) return;
+      void Promise.all([
+        store.tasks.read(accountId, workspaceId),
+        store.tasks.list(accountId, workspaceId),
+      ])
+        .then(async ([mirror, queue]) => {
+          const value = await tasksWithPending(
+            mirror.tasks,
+            mirror.completions,
+            queue,
+            accountId,
+            workspaceId,
+            role,
+            zoneOf,
+            Date.now(),
+          );
+          if (version !== current) return;
+          setView({ key, ...value });
+          setFailure(null);
+        })
+        .catch(() => {
+          if (version === current) setFailure(key);
+        });
+    }
+    read();
+    const off = store.subscribe((change) => {
+      if (
+        change.accountId === accountId &&
+        change.workspaceId === workspaceId &&
+        ['queue', 'task', 'reset'].includes(change.kind)
+      )
+        read();
+    });
+    return () => {
+      ++current;
+      off();
+    };
+  }, [key, workspaceId, accountId, store, role, zoneOf]);
+  return {
+    tasks: view?.key === key ? view.tasks : [],
+    completions: view?.key === key ? view.completions : [],
+    loading: view?.key !== key,
+    failed: failure === key,
+    account,
+    role,
+    zone,
+    zoneOf,
+    store,
+  };
+}

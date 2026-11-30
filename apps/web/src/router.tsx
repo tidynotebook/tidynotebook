@@ -72,6 +72,9 @@ const ReviewView = lazy(async () => ({
   default: (await import('./features/review/review.tsx')).ReviewView,
 }));
 /** Load the Trash page only when its route opens. */
+const TasksView = lazy(async () => ({
+  default: (await import('./features/tasks/tasks-page.tsx')).TasksView,
+}));
 const TrashView = lazy(async () => ({
   default: (await import('./features/trash/trash-page.tsx')).TrashView,
 }));
@@ -209,6 +212,11 @@ const routes: RouteObject[] = [
                   path: 'folders/*',
                   element: deferred(<LegacyFolderRedirect />),
                   handle: page('notes'),
+                },
+                {
+                  path: 'tasks/:list',
+                  element: deferred(<TasksView />),
+                  handle: page('tasks'),
                 },
                 {
                   path: 'trash',

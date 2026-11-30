@@ -5,6 +5,7 @@ import {
   Stack,
   CalendarIcon,
   FolderIcon,
+  TaskListIcon,
   LinkIcon,
 } from '@notesapp/ui';
 /**
@@ -17,6 +18,7 @@ import {
  */
 import { useCallback, useState, type ReactNode } from 'react';
 
+import { TaskRailCount } from '../features/tasks/navigation.tsx';
 import { Link, useLocation } from 'react-router';
 import { actionIcon } from './action-icons.tsx';
 import { trashPageGlyph } from '../lib/delete-label.ts';
@@ -30,6 +32,7 @@ import {
 
 /** The glyph of each view. */
 const viewIcons: Readonly<Record<SidebarView, ReactNode>> = {
+  tasks: <TaskListIcon />,
   notes: <FolderIcon />,
   calendar: <CalendarIcon />,
 };
@@ -82,7 +85,16 @@ export function SidebarViewBar({
           <IconButton
             key={candidate}
             size="rail"
-            glyph={viewIcons[candidate]}
+            glyph={
+              candidate === 'tasks' ? (
+                <span className="relative inline-flex">
+                  {viewIcons.tasks}
+                  <TaskRailCount workspaceId={workspaceId} />
+                </span>
+              ) : (
+                viewIcons[candidate]
+              )
+            }
             label={sidebarViewLabels[candidate]}
             current={
               candidate === view &&

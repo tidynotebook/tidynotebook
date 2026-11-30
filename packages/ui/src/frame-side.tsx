@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom';
 export const FrameSideTarget = createContext<{
   readonly element: HTMLElement | null;
   readonly overlay: boolean;
+  readonly drawer?: boolean;
+  readonly open?: (opener: HTMLElement) => void;
 }>({ element: null, overlay: false });
 
 export function FrameSide({ children }: { readonly children: ReactNode }) {

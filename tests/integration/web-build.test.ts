@@ -1,6 +1,7 @@
 import { gzipSync } from 'node:zlib';
 import {
   firstScreenBudgetBytes,
+  taskParserBudgetBytes,
   firstScreenCeilingBytes,
 } from '../../tools/performance/bundle-policy.ts';
 /**
@@ -46,6 +47,7 @@ import {
   builtScripts,
   deferredLibraries,
   firstScreenScripts,
+  tasksScreenChunks,
 } from '../../tools/performance/first-route.ts';
 import {
   derivePrecache,
@@ -363,14 +365,22 @@ await test('the build emits one card of a link preview under a hashed name', asy
 
 await test('the first screen meets the shared CI budget and defers action implementations', async () => {
   const scripts = await firstScreenScripts(distribution);
-  const bytes = scripts.reduce(
-    (total, script) => total + gzipSync(script.bytes, { level: 9 }).byteLength,
-    0,
+  const taskScripts = await firstScreenScripts(
+    distribution,
+    [],
+    tasksScreenChunks,
   );
-  assert.ok(
-    bytes <= firstScreenBudgetBytes,
-    `${bytes} exceeds ${firstScreenBudgetBytes}`,
-  );
+  for (const page of [scripts, taskScripts]) {
+    const bytes = page.reduce(
+      (total, script) =>
+        total + gzipSync(script.bytes, { level: 9 }).byteLength,
+      0,
+    );
+    assert.ok(
+      bytes <= firstScreenBudgetBytes,
+      `${bytes} exceeds ${firstScreenBudgetBytes}`,
+    );
+  }
   assert.ok(firstScreenBudgetBytes <= firstScreenCeilingBytes);
   const deferred = [
     'features/accounts/accounts.tsx',
@@ -384,8 +394,13 @@ await test('the first screen meets the shared CI budget and defers action implem
     'features/templates/new-from-template-dialog.tsx',
     'features/publishing/publish-dialog.tsx',
     'features/history/history.tsx',
+    'features/tasks/editor.tsx',
+    'features/tasks/details.tsx',
   ];
-  const critical = new Set(scripts.map((script) => script.file));
+  const critical = new Set(
+    [...scripts, ...taskScripts].map((script) => script.file),
+  );
+  const parserChunks = new Map<string, number>();
   const found = new Set<string>();
   for (const script of await builtScripts(distribution)) {
     const map = await readFile(
@@ -401,6 +416,20 @@ await test('the first screen meets the shared CI budget and defers action implem
     for (const source of checked) {
       assert.equal(typeof source, 'string');
       if (typeof source !== 'string') continue;
+      if (
+        /\/tasks\/parse\/(?:parse|english-date|english-repeat)\.[jt]s$/u.test(
+          source,
+        )
+      ) {
+        assert.ok(
+          !critical.has(script.file),
+          `The task parser is eager in ${script.file}`,
+        );
+        parserChunks.set(
+          script.file,
+          gzipSync(script.bytes, { level: 9 }).byteLength,
+        );
+      }
       for (const path of deferred)
         if (source.endsWith('/' + path)) {
           found.add(path);
@@ -411,6 +440,15 @@ await test('the first screen meets the shared CI budget and defers action implem
         }
     }
   }
+  assert.ok(parserChunks.size > 0, 'The task parser ships with the editor');
+  const parserBytes = [...parserChunks.values()].reduce(
+    (sum, bytes) => sum + bytes,
+    0,
+  );
+  assert.ok(
+    parserBytes <= taskParserBudgetBytes,
+    `The task parser uses ${parserBytes} gzip bytes`,
+  );
   for (const path of deferred)
     assert.ok(found.has(path), `${path} still ships as a deferred feature`);
 });

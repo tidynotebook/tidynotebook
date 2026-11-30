@@ -33,14 +33,14 @@ import type {
  * itself by construction. Two deployments agree only when the client reads
  * the served list first; record 0086 states that check.
  */
-export const syncProtocolVersion = 1;
+export const syncProtocolVersion = 2;
 
 /**
  * Sync protocol versions advertised to clients.
  *
  * Version 2 becomes discoverable when the browser can activate task snapshots.
  */
-export const supportedSyncVersions = [syncProtocolVersion] as const;
+export const supportedSyncVersions = [1, syncProtocolVersion] as const;
 
 /** How long a materialized snapshot stays readable, in milliseconds. */
 export const snapshotTtlMs = 15 * 60 * 1000;

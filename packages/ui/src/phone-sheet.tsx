@@ -12,6 +12,7 @@ export function PhoneSheetHeader({
   leading,
   trailing,
   closeRef,
+  compactLeading = false,
   closeLabel = 'Close dialog',
 }: {
   readonly title: ReactNode;
@@ -20,6 +21,7 @@ export function PhoneSheetHeader({
   readonly onClose: () => void;
   readonly leading?: ReactNode;
   readonly trailing?: ReactNode;
+  readonly compactLeading?: boolean;
   readonly closeRef?: Ref<HTMLButtonElement>;
   readonly closeLabel?: string;
 }): ReactNode {
@@ -27,11 +29,13 @@ export function PhoneSheetHeader({
     <ContentHeader
       data-sheet-drag=""
       data-scroll-edge="above"
-      padX={4}
+      padX={compactLeading ? 6 : 4}
       className="ui-sheet-header touch-pan-x touch-pinch-zoom"
     >
-      <HeaderSlot side="leading">{leading}</HeaderSlot>
-      <HeaderTitle>
+      {compactLeading ? null : (
+        <HeaderSlot side="leading">{leading}</HeaderSlot>
+      )}
+      <HeaderTitle align={compactLeading ? 'start' : 'center'}>
         <h2
           id={titleId}
           ref={titleRef}

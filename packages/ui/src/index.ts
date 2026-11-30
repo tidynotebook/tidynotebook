@@ -203,6 +203,8 @@ export {
   ArrowLeftIcon,
   ArrowRightIcon,
   ArrowUpIcon,
+  BellIcon,
+  RepeatIcon,
   BoldIcon,
   BulletListIcon,
   CalendarDayIcon,

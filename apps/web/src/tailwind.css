@@ -448,6 +448,7 @@
   --color-danger-fill: var(--notes-danger-fill, #e0524f);
   --color-danger-fill-hover: var(--notes-danger-fill-hover, #e46764);
   --color-danger-surface: var(--notes-danger-surface, #2b2121);
+  --color-priority-two: light-dark(#aa541b, #e8a06a);
   --color-on-danger: var(--notes-on-danger, #0a0a0a);
   --color-edge: var(--notes-border, #807e79);
   --color-edge-line: var(--notes-border-line, #4d4c49);
@@ -591,6 +592,7 @@
 
 @theme inline {
   --spacing-frame-sidebar: min(var(--frame-sidebar-width), 100vw);
+  --spacing-frame-hint: var(--drag-hint-offset);
   --spacing-frame-side: min(var(--frame-side-width), 100vw);
   --spacing-frame-measure: var(--container-note);
   --grid-template-columns-frame-side: minmax(0, 1fr) var(--frame-side-width);

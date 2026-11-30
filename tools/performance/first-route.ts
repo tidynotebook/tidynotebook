@@ -37,6 +37,7 @@ export const deferredLibraries = [
  * its module, so the chunk of `shell/shell.tsx` starts with `shell-`.
  */
 export const firstScreenChunks = ['shell', 'notes-home'] as const;
+export const tasksScreenChunks = ['shell', 'tasks-page'] as const;
 
 /** Reads one script of the build, refusing a path outside of it. */
 async function readScript(
@@ -147,6 +148,7 @@ async function screenChunk(
 export async function firstScreenScripts(
   dist: string,
   additionalChunks: readonly string[] = [],
+  screenChunks: readonly string[] = firstScreenChunks,
 ): Promise<readonly BuiltScript[]> {
   const every = await builtScripts(dist);
   const byName = new Map(
@@ -155,7 +157,7 @@ export async function firstScreenScripts(
   const start = [
     ...(await firstRouteScripts(dist)),
     ...(await Promise.all(
-      [...firstScreenChunks, ...additionalChunks].map((name) =>
+      [...screenChunks, ...additionalChunks].map((name) =>
         screenChunk(dist, every, name),
       ),
     )),

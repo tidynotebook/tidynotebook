@@ -1,0 +1,135 @@
+import { useEffect, useMemo, useState } from 'react';
+import { listTasks, type ListTasksData } from '@notesapp/api-client';
+import { useWorkspace } from '../../app.tsx';
+import type { Task } from '@notesapp/core';
+import type { TaskListId } from './lists.ts';
+import { tasksWithPending } from './pending.ts';
+import type { useTasks } from './use-tasks.ts';
+
+type RemoteList = NonNullable<NonNullable<ListTasksData['query']>['list']>;
+const remoteLists: Partial<Record<TaskListId, RemoteList>> = {
+  today: 'today',
+  upcoming: 'upcoming',
+  'assigned-to-others': 'assignedToOthers',
+  'assigned-to-me': 'assignedToMe',
+};
+export function useTaskScope(
+  workspaceId: string,
+  list: TaskListId,
+  local: ReturnType<typeof useTasks>,
+) {
+  const { state } = useWorkspace(),
+    accountId = local.account?.accountId,
+    store = local.store,
+    zoneOf = local.zoneOf;
+  const request = local.account?.preferences.tasks?.allWorkspaces
+    ? remoteLists[list]
+    : undefined;
+  const spaces = useMemo(
+    () => (state.status === 'ready' ? state.workspaces : []),
+    [state],
+  );
+  const key = JSON.stringify([
+    accountId,
+    workspaceId,
+    request,
+    spaces.map((s) => s.workspaceId),
+  ]);
+  const [page, setPage] = useState<{
+    key: string;
+    tasks: readonly Task[];
+  } | null>(null);
+  useEffect(() => {
+    if (!request || !store || !accountId || !spaces.length) return;
+    const remoteList = request,
+      cache = store,
+      account = accountId;
+    const controller = new AbortController();
+    let generation = 0;
+    async function read() {
+      const pass = ++generation;
+      const pages = await Promise.all(
+        spaces
+          .filter((s) => s.workspaceId !== workspaceId)
+          .map(async (space) => {
+            const [tasks, queue] = await Promise.all([
+              cache.tasks.readList(account, space.workspaceId, remoteList),
+              cache.tasks.list(account, space.workspaceId),
+            ]);
+            return (
+              await tasksWithPending(
+                tasks,
+                [],
+                queue,
+                account,
+                space.workspaceId,
+                space.role,
+                zoneOf,
+                Date.now(),
+              )
+            ).tasks;
+          }),
+      );
+      if (!controller.signal.aborted && pass === generation)
+        setPage({ key, tasks: pages.flat() });
+    }
+    async function refresh() {
+      const tasks: Task[] = [];
+      let cursor: string | null = null;
+      do {
+        const result: Awaited<ReturnType<typeof listTasks>> = await listTasks({
+          path: { workspaceId },
+          query: {
+            list: remoteList,
+            scope: 'all',
+            limit: 100,
+            ...(cursor ? { cursor } : {}),
+          },
+          signal: controller.signal,
+        });
+        if (!result.data || controller.signal.aborted) return;
+        tasks.push(...result.data.tasks);
+        cursor = result.data.nextCursor;
+      } while (cursor);
+      for (const space of spaces) {
+        if (controller.signal.aborted) return;
+        await cache.tasks.cacheList(
+          account,
+          space.workspaceId,
+          remoteList,
+          tasks.filter((t) => t.workspaceId === space.workspaceId),
+        );
+      }
+      await read();
+    }
+    void read().catch(() => {});
+    const reload = () => {
+      void refresh().catch(() => {});
+    };
+    reload();
+    const unsubscribe = cache.subscribe((change) => {
+      if (
+        change.accountId === account &&
+        ['task', 'queue', 'reset'].includes(change.kind)
+      )
+        void read().catch(() => {});
+    });
+    window.addEventListener('online', reload);
+    window.addEventListener('focus', reload);
+    return () => {
+      controller.abort();
+      unsubscribe();
+      window.removeEventListener('online', reload);
+      window.removeEventListener('focus', reload);
+    };
+  }, [store, accountId, workspaceId, request, key, spaces, zoneOf]);
+  return {
+    tasks: [
+      ...local.tasks,
+      ...(request && page?.key === key ? page.tasks : []),
+    ],
+    names: new Map(spaces.map((s) => [s.workspaceId, s.name])),
+    roles: new Map(spaces.map((s) => [s.workspaceId, s.role])),
+    all: !!request,
+  };
+}

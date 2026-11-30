@@ -927,3 +927,19 @@ export function FlagIcon(props: IconProps): ReactNode {
     </IconFrame>
   );
 }
+
+export function BellIcon(props: IconProps): ReactNode {
+  return (
+    <IconFrame {...props}>
+      <path d="M6 16.5v-6a6 6 0 0 1 12 0v6l1.5 2.25h-15L6 16.5zM9.75 21h4.5" />
+    </IconFrame>
+  );
+}
+
+export function RepeatIcon(props: IconProps): ReactNode {
+  return (
+    <IconFrame {...props}>
+      <path d="M4.5 10.5V9a3 3 0 0 1 3-3H18l-3-3M19.5 13.5V15a3 3 0 0 1-3 3H6l3 3" />
+    </IconFrame>
+  );
+}

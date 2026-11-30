@@ -246,6 +246,8 @@ import {
   DeleteNoticeProvider,
 } from '../features/trash/trash.tsx';
 import { useViewportFit } from './viewport-fit.ts';
+import { TaskMembersProvider } from '../features/tasks/members.tsx';
+import { TaskNavigation } from '../features/tasks/navigation.tsx';
 import { SidebarViewBar, useSidebarView } from './sidebar-view-bar.tsx';
 import { sidebarViewLabels, type SidebarView } from '../lib/sidebar-view.ts';
 
@@ -286,6 +288,7 @@ const trashTitle = 'Trash';
  * which page is open (record 0091).
  */
 const pageTitles: PageTitles = {
+  tasks: 'Tasks',
   notes: allNotesTitle,
   trash: trashTitle,
   published: publishedLinksTitle,
@@ -897,6 +900,8 @@ function Sidebar({
               </p>
             )}
           </>
+        ) : view === 'tasks' ? (
+          <TaskNavigation workspaceId={workspaceId} onNavigate={onNavigate} />
         ) : (
           <div className={drawerCalendarClassName}>
             <Suspense
@@ -968,7 +973,9 @@ export function Shell(): ReactNode {
             <NoteSaveScope>
               <NoteActionsScope>
                 <HeaderSlotProvider>
-                  <ShellFrame workspaceId={workspaceId} />
+                  <TaskMembersProvider workspaceId={workspaceId}>
+                    <ShellFrame workspaceId={workspaceId} />
+                  </TaskMembersProvider>
                 </HeaderSlotProvider>
               </NoteActionsScope>
             </NoteSaveScope>
@@ -1091,10 +1098,6 @@ function ShellFrame({
   const focusSideOnOpen = useRef(false);
   const [openOverlayRoute, setOpenOverlayRoute] = useState<string | null>(null);
   const overlay = geometry.overlay;
-  const sideContext = useMemo(
-    () => ({ element: sideTarget, overlay }),
-    [sideTarget, overlay],
-  );
   const sideControls = sideAvailable && !geometry.drawer;
   const sideVisible =
     sideAvailable &&
@@ -1121,6 +1124,25 @@ function ShellFrame({
       else toggleRight();
     },
     [location.key, toggleRight, overlay, sideVisible],
+  );
+  const openSide = useCallback(
+    (opener: HTMLElement) => {
+      if (overlay) {
+        sideOpener.current = opener;
+        focusSideOnOpen.current = true;
+        setOpenOverlayRoute(location.key);
+      } else if (geometry.right.size.collapsed) toggleRight();
+    },
+    [overlay, location.key, geometry.right.size.collapsed, toggleRight],
+  );
+  const sideContext = useMemo(
+    () => ({
+      element: sideTarget,
+      overlay,
+      drawer: geometry.drawer,
+      open: openSide,
+    }),
+    [sideTarget, overlay, geometry.drawer, openSide],
   );
   const closeOverlay = useCallback(() => {
     setOpenOverlayRoute(null);
@@ -1156,7 +1178,13 @@ function ShellFrame({
       setDrawerOpen((open) => !open);
     } else toggleLeft();
   }, [geometry.drawer, toggleLeft, drawerOpen, rememberOpener]);
-  const [sidebarView, setSidebarView] = useSidebarView();
+  const [storedView, setSidebarView] = useSidebarView();
+  const sidebarView =
+    framePage === 'tasks' && storedView !== 'calendar'
+      ? 'tasks'
+      : storedView === 'tasks' && framePage !== 'tasks'
+        ? 'notes'
+        : storedView;
   // The frame is the visible part of the screen, so iOS cannot scroll it
   // away under an open keyboard.
   useViewportFit();
@@ -1400,6 +1428,15 @@ function ShellFrame({
       ...(openWorkspace?.role === 'viewer'
         ? []
         : [
+            {
+              id: 'add-task',
+              label: 'Add task',
+              keywords: 'create new reminder deadline',
+              icon: 'new-note' as const,
+              run: () => {
+                void navigate('/w/' + workspaceId + '/tasks/today?add=1');
+              },
+            },
             {
               id: 'new-note',
               label:
@@ -1855,7 +1892,13 @@ function ShellFrame({
             <SidebarViewBar
               workspaceId={workspaceId}
               view={sidebarView}
-              onChoose={setSidebarView}
+              onChoose={(view) => {
+                setSidebarView(view);
+                if (view === 'tasks')
+                  void navigate('/w/' + workspaceId + '/tasks/today');
+                else if (view === 'notes' && framePage === 'tasks')
+                  void navigate('/w/' + workspaceId);
+              }}
               onNavigate={() => setDrawerOpen(false)}
             />
             <Stack className="h-full min-w-0 flex-1">
@@ -1978,7 +2021,14 @@ function ShellFrame({
           >
             {overlay && (
               <PhoneSheetHeader
-                title={framePage === 'note' ? 'Outline' : 'On this page'}
+                compactLeading
+                title={
+                  framePage === 'tasks'
+                    ? 'Task details'
+                    : framePage === 'note'
+                      ? 'Outline'
+                      : 'On this page'
+                }
                 closeLabel="Close the side region"
                 closeRef={sideCloseButton}
                 onClose={closeOverlay}
