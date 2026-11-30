@@ -37,12 +37,11 @@ exporting another one.
 
 Your browser downloads one zip file to its downloads folder, as with any other
 download. A large workspace does not need the memory of the device. The zip file
-holds:
+holds these files and folders.
 
-- every note as a `.md` file, at its folder path, so your folders come out as
-  folders;
-- an `attachments` folder with your images;
-- a `.tidynotebook` folder with `manifest.json` and `tasks.json`.
+- Each note is a `.md` file at its folder path.
+- The `attachments` folder holds your images.
+- The `.tidynotebook` folder holds `manifest.json` and `tasks.json`.
 
 You can read the Markdown notes and the JSON task backup with a text editor.
 
