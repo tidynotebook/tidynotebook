@@ -38,8 +38,9 @@ server when you connect again.
 ## Send reminders to ntfy
 
 In **Settings**, open **Notifications**, select **Add channel**, then **Set up ntfy**.
-Enter a name, an HTTPS server address and a topic. The default server is
-`https://ntfy.sh`. For a protected topic, enter its access token.
+Enter a name. The form suggests a random topic and uses `https://ntfy.sh`
+as the default server. You can change either value. Subscribe to the same
+topic in your ntfy client. For a protected topic, enter its access token.
 
 The ntfy server can read the notification. Turn off **Show the task name** to
 send the deadline with the title **Reminder**. Select **Send a test** and
