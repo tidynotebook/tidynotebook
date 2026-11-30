@@ -496,8 +496,8 @@ await test('a task backup includes Trash, reminder rules and old completions fro
     occurrence = randomUUID(),
     completion = randomUUID();
   await session.query(
-    `insert into tasks(workspace_id,id,title,description,occurrence_id,position,created_by,field_revisions,trashed_at,trash_token)
-    values ($1,$2,'Read the guide','Offline notes',$3,'1',$4,'{"title":1}',now(),gen_random_uuid())`,
+    `insert into tasks(workspace_id,id,title,description,occurrence_id,position,created_by,revision,field_revisions,trashed_at,trash_token)
+    values ($1,$2,'Read the guide','Offline notes',$3,'1',$4,1,'{"title":1}',now(),gen_random_uuid())`,
     [target, taskId, occurrence, accountId],
   );
   await session.query(
