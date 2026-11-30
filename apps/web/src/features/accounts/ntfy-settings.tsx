@@ -25,7 +25,7 @@ export function NtfySettings({
   readonly defaultShowName: boolean;
   readonly returnFocus: () => void;
   readonly onClose: () => void;
-  readonly onSave: () => Promise<void>;
+  readonly onSave: (channel: NotificationChannel) => void;
 }) {
   const initial =
     channel && 'topic' in channel.publicConfig
@@ -56,9 +56,9 @@ export function NtfySettings({
       url.href !== url.origin + '/'
     )
       return setProblem('Enter the root HTTPS address of the ntfy server.');
-    if (!/^[A-Za-z0-9_-]{1,128}$/.test(topic.trim()))
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(topic.trim()))
       return setProblem(
-        'Use 1 to 128 letters, numbers, underscores or hyphens for the topic.',
+        'Use 1 to 64 letters, numbers, underscores or hyphens for the topic.',
       );
     const input = {
       kind: 'ntfy' as const,
@@ -97,7 +97,7 @@ export function NtfySettings({
           throw new Error(
             'The channel was not saved. Check the settings and try again.',
           );
-        await onSave();
+        onSave(reply.data);
         onClose();
       }
     } catch (error) {

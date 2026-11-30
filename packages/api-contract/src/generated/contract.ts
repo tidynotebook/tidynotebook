@@ -1407,7 +1407,7 @@ export const sharedDefinitions: JsonSchema = {
         "topic": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 128,
+          "maxLength": 64,
           "pattern": "^[A-Za-z0-9_-]+$"
         }
       },
