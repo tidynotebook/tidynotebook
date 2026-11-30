@@ -267,7 +267,7 @@ export function NotificationSettings() {
                       })
                     }
                   >
-                    Subscribe
+                    {currentId ? 'Subscribed' : 'Subscribe'}
                   </Button>
                 }
               />
