@@ -1,6 +1,6 @@
 # 0227. A tool calls the contract as the actor of its grant
 
-- Status: Accepted
+- Status: Accepted. Tool scope requirement superseded by [0251](0251-consent-grants-access-to-each-area.md)
 - Date: 2026-10-14
 
 ## Context

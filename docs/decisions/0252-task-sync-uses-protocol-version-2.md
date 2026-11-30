@@ -9,7 +9,7 @@ An older device stops at the first empty feed page. Its cursor can already be pa
 
 ## Decision
 
-Under record 0086, a missing version selects version 1. Page whole visible commits and skip task-only commits before applying the page limit. Version 2 includes task records. On upgrade activate a fresh snapshot and retain queued commands, drafts and recovery data.
+Under record [0086](0086-protocol-upgrades-precede-the-breaking-sync-format.md), a missing version selects version 1. Page whole visible commits and skip task-only commits before applying the page limit. Version 2 includes task records. On upgrade activate a fresh snapshot and retain queued commands, drafts and recovery data.
 
 ## Consequences
 
