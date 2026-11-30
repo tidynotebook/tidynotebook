@@ -15,10 +15,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type pg from 'pg';
 import {
-  taskProjection,
-  completionProjection,
-} from './workspace-store/task-projections.ts';
-import {
   maxOpenSnapshots,
   syncRetentionDays,
   type SnapshotItem,
@@ -33,13 +29,6 @@ import {
 
 const snapshotFiles = `from files
   where workspace_id=$1 and not deleted and head_revision_id is not null`;
-const snapshotTasks = `from tasks t where t.workspace_id=$1 and (
-  t.state='open' or t.trashed_at is not null or exists (
-    select 1 from task_completions c where c.workspace_id=t.workspace_id
-    and c.task_id=t.id and c.completed_at >= $2
-  )
-)`;
-
 /** A snapshot token is 32 random bytes in unpadded base64url. */
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
 
@@ -113,7 +102,7 @@ export async function captureSnapshot(
     ? Number(
         (
           await client.query<{ count: string }>(
-            `select count(*) ${snapshotTasks}`,
+            'select count(*) from public.notesapp_snapshot_tasks($1,$2)',
             [input.workspaceId, cutoff],
           )
         ).rows[0]?.count,
@@ -162,14 +151,8 @@ export async function captureSnapshot(
     );
   if (taskCount > 0)
     await client.query(
-      `insert into snapshot_items (token_hash,ordinal,workspace_id,kind,payload)
-     select $3,$4::integer+row_number() over(order by t.id)-1,t.workspace_id,'task',
-       jsonb_build_object('kind','task','task',${taskProjection},'completions',
-         coalesce((select jsonb_agg(${completionProjection} order by c.completed_at,c.id)
-           from task_completions c where c.workspace_id=t.workspace_id
-           and c.task_id=t.id and c.completed_at >= $2),'[]'::jsonb))
-     ${snapshotTasks}`,
-      [input.workspaceId, cutoff, hash, fileCount],
+      'select public.notesapp_freeze_snapshot_tasks($1,$2)',
+      [hash, cutoff],
     );
   return {
     token,
