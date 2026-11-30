@@ -48,6 +48,19 @@ await test('task rows follow workspace roles through Trash and purge', async (t)
     { title: 'Visit' },
   ]);
   assert.deepEqual(await outsider.query(readTask, [taskId]), []);
+  const channelId = randomUUID();
+  const channel = `insert into notification_channels(account_id,id,kind,name,public_config,sealed_config)
+    values ($1,$2,'webPush','Browser','{}','sealed')`;
+  assert.equal(
+    (await reader.failure(channel, [owner, channelId])).code,
+    '42501',
+  );
+  await admin.query(channel, [owner, channelId]);
+  const readChannel = 'select id from notification_channels where id=$1';
+  assert.deepEqual(await admin.query(readChannel, [channelId]), [
+    { id: channelId },
+  ]);
+  assert.deepEqual(await writer.query(readChannel, [channelId]), []);
   const purge = 'delete from tasks where id=$1 returning id';
   assert.deepEqual(await admin.query(purge, [taskId]), []);
   assert.deepEqual(
@@ -60,6 +73,15 @@ await test('task rows follow workspace roles through Trash and purge', async (t)
   await writer.query(
     'insert into task_completions (workspace_id,task_id,id,occurrence_id,completed_at,completed_by) values ($1,$2,$3,$4,now(),$5)',
     [workspaceId, taskId, randomUUID(), occurrenceId, editor],
+  );
+  assert.equal(
+    (
+      await writer.failure(
+        'insert into task_completions (workspace_id,task_id,id,occurrence_id,completed_at,completed_by) values ($1,$2,$3,$4,now(),$5)',
+        [workspaceId, taskId, randomUUID(), occurrenceId, editor],
+      )
+    ).code,
+    '23505',
   );
   await writer.query(
     'update tasks set trashed_at=now(),trash_token=$2 where id=$1',
