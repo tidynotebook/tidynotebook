@@ -2363,5 +2363,8 @@ export const notificationDeliveries = pgTable(
     }).onDelete('cascade'),
     index('deliveries_next_idx').on(t.state, t.nextAttempt),
     index('deliveries_claim_idx').on(t.claimExpiry),
+    uniqueIndex('deliveries_token_idx')
+      .on(t.claimToken)
+      .where(sql`${t.claimToken} is not null`),
   ],
 );

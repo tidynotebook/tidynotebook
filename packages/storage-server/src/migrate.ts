@@ -24,6 +24,10 @@ import {
   readDeploySecrets,
   type MigrationProfile,
 } from './profiles.ts';
+import {
+  notificationWorkerRole,
+  notificationWorkerPassword,
+} from './notification-worker-role.ts';
 import { migratePortableMarkdown } from './portable-markdown-migration.ts';
 import { migrateNoteDocuments } from './note-document-migration.ts';
 import { migrateSearchIndex } from './search-index-migration.ts';
@@ -47,7 +51,7 @@ export const authRole = 'notesapp_auth';
  * `migrations/meta/_journal.json`. The readiness probe compares its answer
  * with this constant, so one value describes the required set.
  */
-export const requiredSchemaVersion = 50;
+export const requiredSchemaVersion = 51;
 
 /**
  * One PostgreSQL advisory lock serializes every migration run.
@@ -178,6 +182,16 @@ export async function runMigrations(run: MigrationRun): Promise<void> {
       ] as const) {
         await setRolePassword(client, role, password);
       }
+      const worker = await client.query<{ installed: boolean }>(
+        "select to_regprocedure('public.plan_due_schedules()') is not null as installed",
+      );
+      if (worker.rows[0]?.installed)
+        await setRolePassword(
+          client,
+          notificationWorkerRole,
+          notificationWorkerPassword(run.runtimePassword, run.authPassword),
+        );
+
       await migratePortableMarkdown(run.databaseUrl, run.documents);
       await migrateNoteDocuments(run.databaseUrl, run.documents);
       await migrateSearchIndex(run.databaseUrl);

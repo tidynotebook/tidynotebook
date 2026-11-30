@@ -1,0 +1,49 @@
+import type { Dispatch, NotificationWork } from '@notesapp/core';
+import { notificationWorkerUrl } from './notification-worker-role.ts';
+import { openPool, poolSizes } from './pool.ts';
+
+export function openNotificationWork(
+  runtimeUrl: string,
+  identityUrl: string,
+): NotificationWork & { close(): Promise<void> } {
+  const pool = openPool({
+    connectionString: notificationWorkerUrl(runtimeUrl, identityUrl),
+    max: poolSizes.notifications,
+  });
+  return {
+    async computeSchedules() {
+      const answer = await pool.query<{ count: number }>(
+        'select public.compute_schedules() as count',
+      );
+      return answer.rows[0]?.count ?? 0;
+    },
+    async planDueSchedules() {
+      const answer = await pool.query<{ count: number }>(
+        'select public.plan_due_schedules() as count',
+      );
+      return answer.rows[0]?.count ?? 0;
+    },
+    async claimDelivery() {
+      const answer = await pool.query<{ token: string | null }>(
+        'select public.claim_deliveries() as token',
+      );
+      return answer.rows[0]?.token ?? null;
+    },
+    async beginDispatch(token) {
+      const answer = await pool.query<{ dispatch: Dispatch | null }>(
+        'select public.begin_dispatch($1) as dispatch',
+        [token],
+      );
+      return answer.rows[0]?.dispatch ?? null;
+    },
+    async recordDeliveryResult(token, result) {
+      await pool.query('select public.record_delivery_result($1, $2, $3, $4)', [
+        token,
+        result.kind,
+        result.kind === 'retry' ? (result.afterSeconds ?? null) : null,
+        'reason' in result ? result.reason : null,
+      ]);
+    },
+    close: () => pool.end(),
+  };
+}

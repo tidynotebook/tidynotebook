@@ -66,6 +66,11 @@ import {
   refuseLocked,
   requestActor,
 } from './auth/actor.ts';
+import { createNotificationChannelSeal } from './auth/seal.ts';
+import {
+  createNotificationJobs,
+  startNotificationJobs,
+} from './jobs/notifications.ts';
 import { seedWelcomeNote } from './auth/welcome-note.ts';
 import { readProperty } from './values.ts';
 import { createMcpProtocol } from './mcp/protocol.ts';
@@ -88,6 +93,7 @@ import {
   openSyncListener,
   openIdentityStore,
   openObjectStore,
+  openNotificationWork,
   openWorkspaceStore,
   type ListenerSchedule,
   type ObjectStoreSettings,
@@ -1297,6 +1303,19 @@ async function composeApp(
   // it listens, so no stream can miss a commit that follows its admission.
   liveCluster.start();
   gateway.start();
+  const notificationWork = openNotificationWork(
+    config.databaseUrl,
+    config.authDatabaseUrl,
+  );
+  opened.push(() => notificationWork.close());
+  const stopNotifications = startNotificationJobs(
+    createNotificationJobs(
+      notificationWork,
+      [],
+      createNotificationChannelSeal(config.authSecret),
+    ),
+    (job) => logger.emit('maintenance.failed', { job }),
+  );
   app.addHook('onClose', async () => {
     // The last sums of this process are written after every answer and
     // every call to the object store that it counts, and before the store
@@ -1308,6 +1327,8 @@ async function composeApp(
         await gateway.close();
         await liveCluster.close();
         clearInterval(cleanupTimer);
+        await stopNotifications();
+        await notificationWork.close();
         await auth.close();
         await authPool.end();
         await attachments.close();

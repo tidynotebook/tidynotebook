@@ -77,6 +77,7 @@ export const poolSizes = {
   coordination: 4,
   auth: 5,
   listener: 1,
+  notifications: 1,
 } as const;
 
 /** The most connections that one server process opens. */
