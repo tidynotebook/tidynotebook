@@ -12,6 +12,7 @@ import {
   type RepeatRule,
   type Task,
   type TaskCompletion,
+  type TaskDue,
 } from '@notesapp/core';
 
 const colours = [
@@ -52,13 +53,13 @@ export function TaskCheck({
     </button>
   );
 }
-const shortDay = new Intl.DateTimeFormat(undefined, {
+const shortDay = new Intl.DateTimeFormat('en-GB', {
   weekday: 'short',
   day: 'numeric',
   month: 'short',
   timeZone: 'UTC',
 });
-const fullDay = new Intl.DateTimeFormat(undefined, {
+const fullDay = new Intl.DateTimeFormat('en-GB', {
   weekday: 'long',
   day: 'numeric',
   month: 'long',
@@ -66,6 +67,11 @@ const fullDay = new Intl.DateTimeFormat(undefined, {
 });
 export function dayLabel(date: string, full = false) {
   return (full ? fullDay : shortDay).format(new Date(date + 'T12:00:00Z'));
+}
+export function deadlineLabel(due: TaskDue, now: number, zone: string) {
+  const day =
+    due.date === floatingTimeAt(now, zone).date ? 'Today' : dayLabel(due.date);
+  return due.time ? day + ', ' + due.time : day;
 }
 const weekdayNames = [
   '',
@@ -141,10 +147,7 @@ export function TaskFacts({
           }
         >
           <CalendarIcon />
-          {due.date === floatingTimeAt(now, zone).date
-            ? 'Today'
-            : dayLabel(due.date)}{' '}
-          {due.time}
+          {deadlineLabel(due, now, zone)}
         </Inline>
       )}
       {!!task.reminders.length && (

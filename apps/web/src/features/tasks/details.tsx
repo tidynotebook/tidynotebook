@@ -3,6 +3,8 @@ import { generateUUID, type Task, type TaskMember } from '@notesapp/core';
 import type { UpdateTaskInput } from '@notesapp/api-client';
 import {
   Button,
+  DialogHeaderAction,
+  Notice,
   Inline,
   Stack,
   TextField,
@@ -17,6 +19,7 @@ import { TaskChoices, TaskFieldRow } from './task-choices.tsx';
 import { TaskCheck } from './task-facts.tsx';
 import { TaskRepeatChoice } from './repeat-fields.tsx';
 import { TaskReminders } from './reminders.tsx';
+import { copyText } from '../../platform.ts';
 import { useSession } from '../../app.tsx';
 import { TaskDescription } from './description.tsx';
 import { TaskDeadline } from './deadline.tsx';
@@ -74,6 +77,38 @@ export function TaskDetails({
     setDescription(task.description);
     setEditing(true);
   };
+  const [copyFailed, setCopyFailed] = useState(false);
+  const link =
+    window.location.origin +
+    '/w/' +
+    task.workspaceId +
+    '/tasks/today/' +
+    task.id;
+  const actions = (
+    <Menu
+      trigger="toolbar"
+      label="Task actions"
+      icon={<MoreIcon />}
+      items={[
+        {
+          id: 'link',
+          label: 'Copy link to task',
+          onSelect: () => void copyText(link).then((ok) => setCopyFailed(!ok)),
+        },
+        ...(!readOnly
+          ? [
+              { id: 'edit', label: 'Edit task', onSelect: startEdit },
+              {
+                id: 'trash',
+                label: 'Move to Trash',
+                danger: true,
+                onSelect: () => void trash().then(close),
+              },
+            ]
+          : []),
+      ]}
+    />
+  );
   return (
     <Stack gap={3} padX={phone ? 0 : 6} padY={phone ? 0 : 3}>
       {!phone && (
@@ -83,22 +118,7 @@ export function TaskDetails({
             <span className="truncate">{workspaceName}</span>
           </Inline>
           <Inline gap={0}>
-            {!readOnly && (
-              <Menu
-                trigger="toolbar"
-                label="Task actions"
-                icon={<MoreIcon />}
-                items={[
-                  { id: 'edit', label: 'Edit task', onSelect: startEdit },
-                  {
-                    id: 'trash',
-                    label: 'Move to Trash',
-                    danger: true,
-                    onSelect: () => void trash(),
-                  },
-                ]}
-              />
-            )}
+            {actions}
             {!overlay && (
               <IconButton
                 glyph={<CloseIcon />}
@@ -109,6 +129,8 @@ export function TaskDetails({
           </Inline>
         </Inline>
       )}
+      {phone && <DialogHeaderAction>{actions}</DialogHeaderAction>}
+      {copyFailed && <Notice message={'Copy this link: ' + link} />}
       {editing ? (
         <Stack gap={2}>
           <TextField
@@ -140,7 +162,7 @@ export function TaskDetails({
       ) : (
         <Stack gap={1}>
           <Inline gap={2} align="start">
-            {task.state === 'open' && (
+            {!phone && task.state === 'open' && (
               <TaskCheck
                 task={task}
                 completed={false}
@@ -151,17 +173,13 @@ export function TaskDetails({
             <h2 className="text-title-header text-strong">{task.title}</h2>
           </Inline>
           {task.description && <TaskDescription text={task.description} />}
-          {!readOnly && phone && (
-            <Button variant="ghost" size="compact" onClick={startEdit}>
-              Edit
-            </Button>
-          )}
         </Stack>
       )}
       <fieldset disabled={readOnly}>
         <Stack gap={0}>
           <TaskFieldRow label="Deadline">
             <TaskDeadline
+              row
               due={task.due}
               repeat={task.repeat ? writableRepeat(task.repeat) : null}
               disabled={readOnly}
@@ -217,11 +235,6 @@ export function TaskDetails({
         <a href={task.source.url} target="_blank" rel="noreferrer">
           Open source
         </a>
-      )}
-      {phone && !readOnly && (
-        <Button variant="ghost" tone="danger" onClick={() => void trash()}>
-          Move to Trash
-        </Button>
       )}
     </Stack>
   );

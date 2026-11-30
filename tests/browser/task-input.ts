@@ -27,6 +27,12 @@ browser('press', 'Tab');
 browser(
   'wait',
   '--fn',
+  'document.activeElement?.getAttribute("aria-label") === "Description"',
+);
+browser('press', 'Tab');
+browser(
+  'wait',
+  '--fn',
   'document.activeElement?.getAttribute("aria-label") === "Keep Friday in title"',
 );
 browser('press', 'Enter');
@@ -38,9 +44,22 @@ browser(
 browser('click', 'form button[type=submit]');
 const check = '[aria-label=' + JSON.stringify('Complete ' + title) + ']';
 browser('wait', check);
+browser(
+  'wait',
+  '--fn',
+  "document.activeElement?.id === 'task-title' && document.activeElement.value === ''",
+);
+browser('press', 'Escape');
 browser('find', 'role', 'button', 'click', '--name', title, '--exact');
 browser(
   'wait',
   '--fn',
   'Array.from(document.querySelectorAll(\'button[aria-label="Priority"]\')).some(button => button.textContent?.includes("P1"))',
 );
+
+browser('wait', '--fn', "location.pathname.split('/').length === 6");
+const address = browser('get', 'url');
+browser('back');
+browser('wait', '--fn', "location.pathname.endsWith('/tasks/inbox')");
+browser('open', address);
+browser('wait', '[aria-label="Task actions"]');

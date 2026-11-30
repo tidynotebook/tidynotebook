@@ -114,9 +114,11 @@ export function Dialog({
   actions,
   headerActions = false,
   fillSheet = false,
+  narrowSheet = false,
   titleDivider = true,
 }: {
   readonly fillSheet?: boolean;
+  readonly narrowSheet?: boolean;
   readonly titleDivider?: boolean;
   readonly anchor?: HTMLElement | null;
   /** Controls at the end of the title row, such as a link to settings. */
@@ -137,19 +139,19 @@ export function Dialog({
   readonly returnFocus?: (() => void) | undefined;
 }): ReactNode {
   const settings = useSettingsSurface();
+  const sheetQuery = narrowSheet
+    ? '(max-width: 1023px)'
+    : '(max-width: 1023px) and (pointer: coarse)';
   const [phone, setPhone] = useState(
     () =>
-      typeof window !== 'undefined' &&
-      window.matchMedia('(max-width: 1023px) and (pointer: coarse)').matches,
+      typeof window !== 'undefined' && window.matchMedia(sheetQuery).matches,
   );
   useEffect(() => {
-    const media = window.matchMedia(
-      '(max-width: 1023px) and (pointer: coarse)',
-    );
+    const media = window.matchMedia(sheetQuery);
     const change = (): void => setPhone(media.matches);
     media.addEventListener('change', change);
     return () => media.removeEventListener('change', change);
-  }, []);
+  }, [sheetQuery]);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [headerTarget, setHeaderTarget] = useState<HTMLDivElement | null>(null);
@@ -358,6 +360,7 @@ export function Dialog({
         ) : null}
         {phone && !hideTitle && !screen ? (
           <PhoneSheetHeader
+            compactLeading={narrowSheet}
             title={title}
             titleId={titleId}
             onClose={onClose}

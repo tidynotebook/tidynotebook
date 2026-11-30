@@ -1169,7 +1169,14 @@ function ShellFrame({
     const opener = sideOpener.current;
     (opener?.isConnected ? opener : sideButton.current)?.focus();
     sideOpener.current = null;
-  }, []);
+    if (params.taskId && params.list) {
+      if (location.state?.taskDetailsOpenedHere === true) void navigate(-1);
+      else
+        void navigate('/w/' + workspaceId + '/tasks/' + params.list, {
+          replace: true,
+        });
+    }
+  }, [params.taskId, params.list, location.state, navigate, workspaceId]);
   useEffect(() => {
     if (!overlay || !sideVisible) return;
     if (focusSideOnOpen.current) {

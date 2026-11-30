@@ -1,6 +1,12 @@
 import { lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
-import { createSearchParams, useParams, useSearchParams } from 'react-router';
-import type { UpdateTaskInput } from '@notesapp/api-client';
+import {
+  createSearchParams,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router';
+import { getTask, type UpdateTaskInput } from '@notesapp/api-client';
 import { useTaskDirectory } from './members.tsx';
 import {
   floatingTimeAt,
@@ -69,9 +75,7 @@ function TaskListPage({
     side = useContext(FrameSideTarget),
     [query, setQuery] = useSearchParams();
   const [adding, setAdding] = useState(() => query.has('add')),
-    [chosen, setChosen] = useState<{ workspaceId: string; id: string } | null>(
-      null,
-    ),
+    [editorKey, resetEditor] = useState(0),
     [failure, setFailure] = useState('');
   const scope = useTaskScope(workspaceId, list.id, view);
   const accountId = view.account?.accountId ?? '';
@@ -81,26 +85,26 @@ function TaskListPage({
     (view.account
       ? [{ accountId, name: view.account.name || 'You', timeZone: view.zone }]
       : []);
-  const requestedTask = query.get('task'),
-    requestedAdd = query.has('add');
+  const navigate = useNavigate();
+  const location = useLocation();
+  const requestedTask = useParams().taskId ?? query.get('task');
   const detailOpener = useRef<HTMLElement | null>(null);
   const opened = useRef<string | null>(null);
   useEffect(() => {
-    if (requestedAdd) setAdding(true);
+    if (query.has('add')) setAdding(true);
+  }, [query]);
+  useEffect(() => {
     if (!requestedTask) {
       opened.current = null;
       return;
     }
-    if (
-      opened.current === requestedTask ||
-      !view.tasks.some((t) => t.id === requestedTask)
-    )
-      return;
-    opened.current = requestedTask;
-    setChosen({ workspaceId, id: requestedTask });
-    const opener = document.activeElement;
-    if (opener instanceof HTMLElement && !side.drawer) side.open?.(opener);
-  }, [requestedTask, requestedAdd, side, view.tasks, workspaceId]);
+    if (opened.current === location.key || side.drawer) return;
+    const opener = detailOpener.current ?? document.activeElement;
+    if (opener instanceof HTMLElement && side.open) {
+      opened.current = location.key;
+      side.open(opener);
+    }
+  }, [requestedTask, location.key, side]);
   const history = useOlderCompletions(
     list.id === 'completed' ? view.store : null,
     accountId,
@@ -128,11 +132,35 @@ function TaskListPage({
         knownCompletions.set(completion.id, completion);
     }
   }
-  const readOnly = !view.role || view.role === 'viewer',
-    chosenTask = chosen
-      ? knownTasks.get(chosen.workspaceId + chosen.id)
-      : undefined,
-    selected = chosenTask?.trashedAt ? undefined : chosenTask;
+  const readOnly = !view.role || view.role === 'viewer';
+  const localTask = requestedTask
+    ? knownTasks.get(workspaceId + requestedTask)
+    : undefined;
+  const [linked, setLinked] = useState<{
+    id: string;
+    task: Task | null;
+  } | null>(null);
+  useEffect(() => {
+    if (localTask || !requestedTask || view.loading || !view.role) return;
+    const controller = new AbortController();
+    void getTask({
+      path: { workspaceId, taskId: requestedTask },
+      signal: controller.signal,
+    })
+      .then(({ data }) => {
+        if (!controller.signal.aborted)
+          setLinked({ id: requestedTask, task: data?.task ?? null });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setLinked({ id: requestedTask, task: null });
+      });
+    return () => controller.abort();
+  }, [localTask, requestedTask, view.loading, view.role, workspaceId]);
+  const chosenTask =
+    localTask ??
+    (linked?.id === requestedTask && view.role ? linked?.task : null);
+  const selected = chosenTask?.trashedAt ? undefined : chosenTask;
   const detailMembers =
     directory.get(selected?.workspaceId ?? workspaceId) ?? [];
   const rows = rowsForList(
@@ -252,6 +280,9 @@ function TaskListPage({
   const editor =
     adding && view.store ? (
       <TaskEditor
+        key={editorKey}
+        workspaceName={scope.names.get(workspaceId) ?? 'Workspace'}
+        created={() => resetEditor((k) => k + 1)}
         accountId={accountId}
         deviceId={view.store.deviceId}
         members={people}
@@ -262,12 +293,11 @@ function TaskListPage({
       />
     ) : null;
   const closeDetails = () => {
-    setChosen(null);
-    if (requestedTask) {
-      const next = createSearchParams(query);
-      next.delete('task');
-      setQuery(next, { replace: true });
-    }
+    if (location.state?.taskDetailsOpenedHere === true) void navigate(-1);
+    else
+      void navigate('/w/' + workspaceId + '/tasks/' + list.id, {
+        replace: true,
+      });
     detailOpener.current?.focus();
   };
   const details = selected ? (
@@ -282,7 +312,10 @@ function TaskListPage({
       overlay={side.overlay}
       close={closeDetails}
       members={detailMembers}
-      readOnly={scope.roles.get(selected.workspaceId) === 'viewer'}
+      readOnly={
+        !scope.roles.get(selected.workspaceId) ||
+        scope.roles.get(selected.workspaceId) === 'viewer'
+      }
       write={(c) => update(selected, c)}
       trash={() =>
         act(selected.workspaceId, {
@@ -298,7 +331,12 @@ function TaskListPage({
     />
   ) : null;
   const addButton = !readOnly && (
-    <Button variant="ghost" onClick={add} icon={<PlusIcon />}>
+    <Button
+      className="self-start"
+      variant="ghost"
+      onClick={add}
+      icon={<PlusIcon />}
+    >
       Add task
     </Button>
   );
@@ -328,6 +366,10 @@ function TaskListPage({
         description={list.id === 'today' ? dayLabel(today, true) : undefined}
         count={view.loading ? undefined : rows.length}
       />
+      {requestedTask &&
+        !localTask &&
+        linked?.id === requestedTask &&
+        !selected && <Notice message="This task is unavailable." />}
       {(view.failed || failure) && (
         <Notice
           tone="problem"
@@ -344,11 +386,15 @@ function TaskListPage({
             {group && (
               <SectionHeading
                 label={
-                  /^\d{4}-\d{2}-\d{2}$/.test(group)
-                    ? dayLabel(group, true)
-                    : group
+                  <Inline as="span" gap={2}>
+                    {/^\d{4}-\d{2}-\d{2}$/.test(group)
+                      ? dayLabel(group, true)
+                      : group}
+                    <span className="text-secondary text-muted">
+                      {items.length}
+                    </span>
+                  </Inline>
                 }
-                count={items.length}
                 danger={group === 'Overdue'}
                 action={
                   group === 'Overdue' && !readOnly ? (
@@ -424,11 +470,14 @@ function TaskListPage({
                     }
                   }}
                   gap={2}
-                  className={rowClassName({
-                    current:
-                      selected?.id === task.id &&
-                      selected.workspaceId === task.workspaceId,
-                  })}
+                  className={
+                    'border-b border-edge-subtle last:border-b-0 ' +
+                    rowClassName({
+                      current:
+                        selected?.id === task.id &&
+                        selected.workspaceId === task.workspaceId,
+                    })
+                  }
                 >
                   <TaskCheck
                     task={task}
@@ -444,8 +493,19 @@ function TaskListPage({
                     className="min-w-0 flex-1 text-left"
                     onClick={(e) => {
                       detailOpener.current = e.currentTarget;
-                      setChosen({ workspaceId: task.workspaceId, id: task.id });
-                      side.open?.(e.currentTarget);
+                      if (requestedTask !== task.id)
+                        void navigate(
+                          '/w/' +
+                            task.workspaceId +
+                            '/tasks/' +
+                            list.id +
+                            '/' +
+                            task.id,
+                          {
+                            state: { taskDetailsOpenedHere: true },
+                            replace: !!requestedTask,
+                          },
+                        );
                     }}
                   >
                     <Stack gap={0.5}>
@@ -525,7 +585,7 @@ function TaskListPage({
         <>
           <Dialog
             open={adding}
-            fillSheet
+            narrowSheet
             onClose={closeAdd}
             title="Add task"
             titleId="task-add-heading"
@@ -546,7 +606,8 @@ function TaskListPage({
           </Dialog>
           <Dialog
             open={!!selected}
-            fillSheet
+            narrowSheet
+            headerActions
             onClose={closeDetails}
             title={
               selected

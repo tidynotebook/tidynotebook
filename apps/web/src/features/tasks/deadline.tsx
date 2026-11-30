@@ -1,6 +1,9 @@
+import { TaskPicker } from './picker.tsx';
 import { useId, useRef, useState } from 'react';
 import {
   floatingTimeAt,
+  parseCalendarDate,
+  formatCalendarDate,
   isRepeatRule,
   isTaskDue,
   type TaskDue,
@@ -9,15 +12,16 @@ import type { TaskRepeat } from '@notesapp/api-client';
 import {
   Button,
   CalendarIcon,
-  FieldPopover,
   Inline,
   Notice,
   Stack,
   TextField,
-  fieldClassName,
+  RepeatIcon,
 } from '@notesapp/ui';
 import { writableRepeat } from './input.ts';
 import { localDateOrder, useTaskParser } from './parser.ts';
+import { deadlineLabel, repeatLabel } from './task-facts.tsx';
+import { SidebarCalendar } from '../daily-notes/calendar.tsx';
 import { RepeatFields } from './repeat-fields.tsx';
 
 type Deadline = { due: TaskDue | null; repeat: TaskRepeat | null };
@@ -25,6 +29,7 @@ type Props = Deadline & {
   zone: string;
   needsTime?: boolean;
   disabled?: boolean;
+  row?: boolean;
   change: (value: Deadline) => void;
 };
 
@@ -39,7 +44,14 @@ export function TaskDeadline(props: Props) {
   return (
     <>
       <Button
-        variant="secondary"
+        variant={props.row ? 'ghost' : 'secondary'}
+        size="compact"
+        label={
+          'Deadline, ' +
+          (props.due
+            ? deadlineLabel(props.due, Date.now(), props.zone)
+            : 'None')
+        }
         icon={<CalendarIcon />}
         ref={anchor}
         ariaControls={id}
@@ -49,11 +61,13 @@ export function TaskDeadline(props: Props) {
         onClick={() => setOpen(!open)}
       >
         {props.due
-          ? [props.due.date, props.due.time].filter(Boolean).join(', ')
-          : 'Deadline'}
+          ? deadlineLabel(props.due, Date.now(), props.zone)
+          : props.row
+            ? 'None'
+            : 'Deadline'}
       </Button>
       {open && (
-        <FieldPopover id={id} label="Deadline" anchor={anchor} onClose={close}>
+        <TaskPicker id={id} label="Deadline" anchor={anchor} onClose={close}>
           <DeadlineForm
             {...props}
             save={(value) => {
@@ -61,7 +75,7 @@ export function TaskDeadline(props: Props) {
               close();
             }}
           />
-        </FieldPopover>
+        </TaskPicker>
       )}
     </>
   );
@@ -128,6 +142,26 @@ function DeadlineForm({
     setRule(value.repeat);
     setLine('');
   }
+  const [choosingRepeat, setChoosingRepeat] = useState(false);
+  const today = parseCalendarDate(floatingTimeAt(now, zone).date);
+  if (choosingRepeat)
+    return (
+      <Stack gap={2} pad={2}>
+        <h3 className="text-group">Repeat</h3>
+        <RepeatFields
+          date={date || floatingTimeAt(now, zone).date}
+          rule={value.repeat}
+          change={(next) => {
+            commitText();
+            if (next && !date) setDate(next.anchor);
+            setRule(next);
+          }}
+        />
+        <Button size="compact" onClick={() => setChoosingRepeat(false)}>
+          Back to deadline
+        </Button>
+      </Stack>
+    );
   return (
     <Stack
       gap={2}
@@ -156,12 +190,13 @@ function DeadlineForm({
       {failed && (
         <Notice message="Task input could not load. Use the date and time fields." />
       )}
-      <Inline gap={1} wrap>
+      <Stack gap={0}>
         {['Today', 'Tomorrow', 'Next week'].map((day) => (
           <Button
             key={day}
             size="compact"
             variant="ghost"
+            className="justify-start!"
             disabled={!parser}
             onClick={() => {
               const candidate = parser
@@ -176,39 +211,38 @@ function DeadlineForm({
             {day}
           </Button>
         ))}
-      </Inline>
-      <label>
-        Date
-        <input
-          type="date"
-          className={fieldClassName()}
-          value={date}
-          onChange={(e) => {
+      </Stack>
+      {today && (
+        <SidebarCalendar
+          today={today}
+          todayLabel="Choose today"
+          openNoteDate={parseCalendarDate(date)}
+          daysWithNotes={() => new Set()}
+          onOpen={(day) => {
             commitText();
-            setDate(e.currentTarget.value);
+            setDate(formatCalendarDate(day));
           }}
         />
-      </label>
-      <label>
-        Time
-        <input
-          type="time"
-          className={fieldClassName()}
-          value={time}
-          onChange={(e) => {
-            commitText();
-            setTime(e.currentTarget.value);
-          }}
-        />
-      </label>
-      <RepeatFields
-        date={date}
-        rule={value.repeat}
-        change={(next) => {
+      )}
+      <TextField
+        id={id + '-time'}
+        label="Time"
+        placeholder="HH:MM"
+        value={time}
+        onChange={(next) => {
           commitText();
-          setRule(next);
+          setTime(next);
         }}
       />
+      <Button
+        size="compact"
+        variant="ghost"
+        className="justify-start!"
+        icon={<RepeatIcon />}
+        onClick={() => setChoosingRepeat(true)}
+      >
+        {'Repeat, ' + (value.repeat ? repeatLabel(value.repeat) : 'None')}
+      </Button>
       {needsTime && !time && (
         <Notice message="Remove the reminders that use the deadline time first." />
       )}

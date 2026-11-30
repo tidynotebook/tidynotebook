@@ -6,8 +6,13 @@ import {
   type InputRange,
   type Priority,
 } from '@notesapp/core';
-import type { CreateTaskInput, TaskRepeat } from '@notesapp/api-client';
-import { Button, Inline, Stack, TextAreaField, Notice } from '@notesapp/ui';
+import type {
+  CreateTaskInput,
+  TaskRepeat,
+  TaskReminder,
+} from '@notesapp/api-client';
+import { Button, Inline, Stack, WorkspaceIcon, Notice } from '@notesapp/ui';
+import { offsetLabel, ReminderButton } from './reminders.tsx';
 import { TaskChoices } from './task-choices.tsx';
 import { dayLabel, repeatLabel } from './task-facts.tsx';
 import { TaskDeadline } from './deadline.tsx';
@@ -21,6 +26,8 @@ export function TaskEditor({
   members,
   zone,
   initialDate,
+  workspaceName,
+  created,
   save,
   close,
 }: {
@@ -29,6 +36,8 @@ export function TaskEditor({
   members: readonly TaskMember[];
   zone: string;
   initialDate: string;
+  workspaceName: string;
+  created: () => void;
   save: (body: CreateTaskInput) => Promise<void>;
   close: () => void;
 }) {
@@ -44,6 +53,8 @@ export function TaskEditor({
     [failure, setFailure] = useState('');
   const { parser, failed: parserFailed } = useTaskParser();
   const [manualRepeat, setRepeat] = useState<TaskRepeat | null | undefined>();
+  const [occurrenceId] = useState(generateUUID);
+  const [reminders, setReminders] = useState<TaskReminder[]>([]);
   const order = localDateOrder(instant);
   const selectedZone =
     members.find((member) => member.accountId === assignee)?.timeZone ?? zone;
@@ -101,7 +112,8 @@ export function TaskEditor({
         id: generateUUID(),
         deviceId,
         mutationId: generateUUID(),
-        occurrenceId: generateUUID(),
+        occurrenceId,
+        reminders,
         position: generateUUID(),
         title: parsed.title,
         description,
@@ -114,8 +126,12 @@ export function TaskEditor({
         setFailure('Set a deadline date.');
         return;
       }
+      if (!timed && reminders.some((r) => r.kind === 'relative')) {
+        setFailure('Set a deadline time for this reminder.');
+        return;
+      }
       await save(body);
-      close();
+      created();
     } catch {
       setFailure('The task could not be saved on this device. Try again.');
     } finally {
@@ -139,7 +155,13 @@ export function TaskEditor({
   return (
     <Stack
       as="form"
-      gap={3}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !event.defaultPrevented) {
+          event.stopPropagation();
+          close();
+        }
+      }}
+      gap={2}
       pad={3}
       className="rounded-md border border-edge-line"
       onSubmit={(event) => {
@@ -152,6 +174,14 @@ export function TaskEditor({
         parts={parts}
         change={changeLine}
         keep={keep}
+      />
+      <textarea
+        rows={1}
+        aria-label="Description"
+        placeholder="Description"
+        value={description}
+        className="w-full resize-none field-sizing-content rounded-sm bg-transparent text-secondary text-strong focus-visible:outline-focus"
+        onChange={(event) => setDescription(event.currentTarget.value)}
       />
       <div
         id="task-parse-result"
@@ -174,9 +204,7 @@ export function TaskEditor({
                 key={part.start}
                 size="compact"
                 variant="secondary"
-                label={
-                  'Keep ' + line.slice(part.start, part.end) + ' in title'
-                }
+                label={'Keep ' + line.slice(part.start, part.end) + ' in title'}
                 onClick={() => keep(part)}
               >
                 {line.slice(part.start, part.end)}
@@ -213,15 +241,10 @@ export function TaskEditor({
           </p>
         ),
       )}
-      <TextAreaField
-        id="task-description"
-        label="Description"
-        value={description}
-        onChange={setDescription}
-      />
       <Inline gap={2} wrap>
         <TaskDeadline
           due={day ? { date: day, ...(timed ? { time: timed } : {}) } : null}
+          needsTime={reminders.some((r) => r.kind !== 'absolute')}
           repeat={repeatRule}
           zone={members.find((m) => m.accountId === person)?.timeZone ?? zone}
           change={({ due, repeat }) => {
@@ -238,7 +261,36 @@ export function TaskEditor({
           setPriority={setPriority}
           setAssignee={setAssignee}
         />
+        {reminders.length < 10 && (
+          <ReminderButton
+            chip
+            count={reminders.length}
+            due={day ? { date: day, ...(timed ? { time: timed } : {}) } : null}
+            occurrenceId={occurrenceId}
+            save={async (reminder) =>
+              setReminders((values) => [...values, reminder])
+            }
+          />
+        )}
       </Inline>
+      {reminders.map((r) => (
+        <Button
+          key={r.id}
+          className="self-start"
+          variant="ghost"
+          size="compact"
+          onClick={() =>
+            setReminders((values) => values.filter((v) => v.id !== r.id))
+          }
+        >
+          Remove{' '}
+          {r.kind === 'absolute'
+            ? r.date + ', ' + r.time
+            : r.kind === 'relative'
+              ? offsetLabel(r.minutes)
+              : 'automatic reminder'}
+        </Button>
+      ))}
       {parserFailed && (
         <Notice
           tone="problem"
@@ -246,13 +298,19 @@ export function TaskEditor({
         />
       )}
       {failure && <Notice tone="problem" message={failure} />}
-      <Inline gap={2} justify="end">
-        <Button variant="secondary" onClick={close}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={busy || !parsed?.title.trim()}>
-          Add task
-        </Button>
+      <Inline gap={2} justify="between" wrap>
+        <Inline gap={1} className="text-secondary text-muted">
+          <WorkspaceIcon />
+          {workspaceName}
+        </Inline>
+        <Inline gap={2}>
+          <Button variant="secondary" onClick={close}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={busy || !parsed?.title.trim()}>
+            Add task
+          </Button>
+        </Inline>
       </Inline>
     </Stack>
   );

@@ -16,11 +16,13 @@ export function FieldPopover({
   id,
   anchor,
   align = 'start',
+  roomy = false,
   label,
   onClose,
   children,
 }: {
   readonly id: string;
+  readonly roomy?: boolean;
   readonly align?: 'start' | 'end';
   readonly label?: string;
   readonly anchor: RefObject<HTMLElement | null>;
@@ -47,12 +49,13 @@ export function FieldPopover({
       if (field === null || panel === null) return;
       const rect = field.getBoundingClientRect();
       const room = readVisibleArea();
-      panel.style.width = `${String(Math.min(Math.max(rect.width, 240), room.right - room.left - 16))}px`;
+      panel.style.width = `${String(Math.min(Math.max(rect.width, roomy ? 304 : 240), room.right - room.left - 16))}px`;
       const placement = placeOverlay({
         anchor: rect,
         overlay: { width: panel.offsetWidth, height: panel.scrollHeight },
         screen: room,
         align,
+        ...(roomy ? { heightLimit: room.bottom - room.top } : {}),
       });
       panel.style.top = `${String(placement.top)}px`;
       panel.style.left = `${String(placement.left)}px`;
@@ -68,7 +71,7 @@ export function FieldPopover({
       stop();
       window.removeEventListener('scroll', position, true);
     };
-  }, [wide, anchor, align]);
+  }, [wide, anchor, align, roomy]);
   useEffect(() => {
     if (label !== undefined) surface.current?.focus();
   }, [label]);

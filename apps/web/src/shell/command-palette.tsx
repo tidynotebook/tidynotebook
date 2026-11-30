@@ -357,7 +357,7 @@ function PaletteDialog({
         void navigate(
           '/w/' +
             workspaceId +
-            '/tasks/today?task=' +
+            '/tasks/today/' +
             encodeURIComponent(row.taskId),
         );
       });

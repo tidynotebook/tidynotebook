@@ -1,3 +1,4 @@
+import { TaskPicker } from './picker.tsx';
 import { useId, useRef, useState } from 'react';
 import {
   floatingTimeAt,
@@ -6,14 +7,16 @@ import {
   type AutomaticReminderMinutes,
   type Task,
 } from '@notesapp/core';
-import type { UpdateTaskInput } from '@notesapp/api-client';
+import type {
+  UpdateTaskInput,
+  TaskReminder,
+  TaskDue,
+} from '@notesapp/api-client';
 import {
   BellIcon,
   Button,
-  FieldPopover,
   Inline,
   PlusIcon,
-  SelectField,
   Stack,
   TextField,
   fieldClassName,
@@ -22,7 +25,7 @@ import { dayLabel } from './task-facts.tsx';
 
 type Write = (command: UpdateTaskInput['command']) => Promise<void>;
 
-function offsetLabel(minutes: number) {
+export function offsetLabel(minutes: number) {
   if (minutes === 0) return 'At the deadline';
   const unit =
     minutes % 1440 === 0 ? 'day' : minutes % 60 === 0 ? 'hour' : 'minute';
@@ -30,26 +33,79 @@ function offsetLabel(minutes: number) {
   return count + ' ' + unit + (count === 1 ? '' : 's') + ' before';
 }
 
+type ReminderFields = {
+  due: TaskDue | null;
+  occurrenceId: string;
+  save: (value: TaskReminder) => Promise<void>;
+};
+
+export function ReminderButton({
+  due,
+  occurrenceId,
+  save,
+  chip,
+  count = 0,
+}: ReminderFields & { chip?: boolean; count?: number }) {
+  const id = useId(),
+    anchor = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  function close() {
+    setOpen(false);
+    anchor.current?.focus();
+  }
+  return (
+    <>
+      <Button
+        ref={anchor}
+        variant={chip ? 'secondary' : 'ghost'}
+        size="compact"
+        icon={chip ? <BellIcon /> : <PlusIcon />}
+        className="self-start"
+        ariaControls={id}
+        ariaExpanded={open}
+        ariaHasPopup="dialog"
+        onClick={() => setOpen(!open)}
+      >
+        {chip
+          ? 'Reminders' + (count ? ' (' + count + ')' : '')
+          : 'Add reminder'}
+      </Button>
+      {open && (
+        <TaskPicker
+          id={id}
+          label="Add reminder"
+          anchor={anchor}
+          onClose={close}
+        >
+          <AddReminder
+            due={due}
+            occurrenceId={occurrenceId}
+            save={save}
+            close={close}
+          />
+        </TaskPicker>
+      )}
+    </>
+  );
+}
+
 function AddReminder({
-  task,
-  write,
+  due,
+  occurrenceId,
+  save,
   close,
-}: {
-  task: Task;
-  write: Write;
-  close: () => void;
-}) {
+}: ReminderFields & { close: () => void }) {
   const id = useId();
-  const [kind, setKind] = useState(task.due?.time ? 'relative' : 'absolute');
+  const [kind, setKind] = useState(due?.time ? 'relative' : 'absolute');
   const [offset, setOffset] = useState('60');
   const [custom, setCustom] = useState('');
-  const [date, setDate] = useState(task.due?.date ?? '');
-  const [time, setTime] = useState(task.due?.time ?? '09:00');
+  const [date, setDate] = useState(due?.date ?? '');
+  const [time, setTime] = useState(due?.time ?? '09:00');
   const [busy, setBusy] = useState(false);
   const minutes = offset === 'custom' ? custom : offset;
   const valid =
     kind === 'relative'
-      ? !!task.due?.time &&
+      ? !!due?.time &&
         minutes !== '' &&
         Number.isInteger(Number(minutes)) &&
         Number(minutes) >= 0 &&
@@ -70,11 +126,11 @@ function AddReminder({
             id: generateUUID(),
             date,
             time,
-            occurrenceId: task.occurrenceId,
+            occurrenceId: occurrenceId,
             spent: false,
           };
     try {
-      await write({ kind: 'addReminder', reminder });
+      await save(reminder);
       close();
     } finally {
       setBusy(false);
@@ -82,33 +138,48 @@ function AddReminder({
   }
   return (
     <Stack gap={2} pad={2}>
-      <SelectField
-        id={id + '-kind'}
-        label="Reminder type"
-        value={kind}
-        onChange={setKind}
-        options={[
-          ...(task.due?.time
-            ? [{ value: 'relative', label: 'Before the deadline' }]
-            : []),
-          { value: 'absolute', label: 'At a time' },
-        ]}
-      />
+      <Inline gap={1} wrap>
+        <Button
+          variant={kind === 'relative' ? 'secondary' : 'ghost'}
+          size="compact"
+          disabled={!due?.time}
+          ariaPressed={kind === 'relative'}
+          onClick={() => setKind('relative')}
+        >
+          Before the deadline
+        </Button>
+        <Button
+          variant={kind === 'absolute' ? 'secondary' : 'ghost'}
+          size="compact"
+          ariaPressed={kind === 'absolute'}
+          onClick={() => setKind('absolute')}
+        >
+          At a time
+        </Button>
+      </Inline>
       {kind === 'relative' ? (
         <>
-          <SelectField
-            id={id + '-offset'}
-            label="When"
-            value={offset}
-            onChange={setOffset}
-            options={[
-              ...[0, 10, 60, 1440].map((value) => ({
-                value: String(value),
-                label: offsetLabel(value),
-              })),
-              { value: 'custom', label: 'Custom' },
-            ]}
-          />
+          {[0, 10, 60, 1440].map((value) => (
+            <Button
+              key={value}
+              className="justify-start!"
+              variant="ghost"
+              size="compact"
+              ariaPressed={offset === String(value)}
+              onClick={() => setOffset(String(value))}
+            >
+              {offsetLabel(value)}
+            </Button>
+          ))}
+          <Button
+            className="justify-start!"
+            variant="ghost"
+            size="compact"
+            ariaExpanded={offset === 'custom'}
+            onClick={() => setOffset('custom')}
+          >
+            Custom
+          </Button>
           {offset === 'custom' && (
             <TextField
               id={id + '-minutes'}
@@ -170,13 +241,6 @@ export function TaskReminders({
   readOnly: boolean;
   write: Write;
 }) {
-  const id = useId(),
-    anchor = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  function close() {
-    setOpen(false);
-    anchor.current?.focus();
-  }
   return (
     <Stack gap={1}>
       {readOnly && task.reminders.length === 0 && <span>None</span>}
@@ -226,28 +290,11 @@ export function TaskReminders({
         );
       })}
       {!readOnly && task.reminders.length < 10 && (
-        <Button
-          ref={anchor}
-          variant="ghost"
-          size="compact"
-          icon={<PlusIcon />}
-          ariaControls={id}
-          ariaExpanded={open}
-          ariaHasPopup="dialog"
-          onClick={() => setOpen(!open)}
-        >
-          Add reminder
-        </Button>
-      )}
-      {open && (
-        <FieldPopover
-          id={id}
-          label="Add reminder"
-          anchor={anchor}
-          onClose={close}
-        >
-          <AddReminder task={task} write={write} close={close} />
-        </FieldPopover>
+        <ReminderButton
+          due={task.due}
+          occurrenceId={task.occurrenceId}
+          save={(reminder) => write({ kind: 'addReminder', reminder })}
+        />
       )}
     </Stack>
   );

@@ -82,42 +82,37 @@ export function SidebarViewBar({
     >
       <Stack gap={0.5} align="center" className="ui-sidebar-rail-group">
         {sidebarViews.map((candidate) => (
-          <IconButton
-            key={candidate}
-            size="rail"
-            glyph={
-              candidate === 'tasks' ? (
-                <span className="relative inline-flex">
-                  {viewIcons.tasks}
-                  <TaskRailCount workspaceId={workspaceId} />
-                </span>
-              ) : (
-                viewIcons[candidate]
-              )
-            }
-            label={sidebarViewLabels[candidate]}
-            current={
-              candidate === view &&
-              !/\/(trash|published)$/.test(location.pathname)
-            }
-            ariaPressed={candidate === view}
-            onPointerEnter={
-              candidate === 'calendar'
-                ? () => {
-                    void preloadCalendar().catch(() => {});
-                  }
-                : undefined
-            }
-            onFocus={
-              candidate === 'calendar'
-                ? () => {
-                    void preloadCalendar().catch(() => {});
-                  }
-                : undefined
-            }
-            onClick={() => onChoose(candidate)}
-            className="ui-sidebar-rail-button"
-          />
+          <span key={candidate} className="relative inline-flex">
+            <IconButton
+              size="rail"
+              glyph={viewIcons[candidate]}
+              label={sidebarViewLabels[candidate]}
+              current={
+                candidate === view &&
+                !/\/(trash|published)$/.test(location.pathname)
+              }
+              ariaPressed={candidate === view}
+              onPointerEnter={
+                candidate === 'calendar'
+                  ? () => {
+                      void preloadCalendar().catch(() => {});
+                    }
+                  : undefined
+              }
+              onFocus={
+                candidate === 'calendar'
+                  ? () => {
+                      void preloadCalendar().catch(() => {});
+                    }
+                  : undefined
+              }
+              onClick={() => onChoose(candidate)}
+              className="ui-sidebar-rail-button"
+            />
+            {candidate === 'tasks' && (
+              <TaskRailCount workspaceId={workspaceId} />
+            )}
+          </span>
         ))}
       </Stack>
       <div aria-hidden="true" />

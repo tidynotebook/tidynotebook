@@ -10,9 +10,9 @@ export function TaskFieldRow({
   children: ReactNode;
 }) {
   return (
-    <Inline gap={2} justify="between" padY={1}>
-      <span className="text-secondary text-muted">{label}</span>
-      {children}
+    <Inline gap={2} align="start" padY={1}>
+      <span className="w-20 shrink-0 text-secondary text-muted">{label}</span>
+      <div className="min-w-0 flex-1">{children}</div>
     </Inline>
   );
 }

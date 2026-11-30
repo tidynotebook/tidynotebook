@@ -1,5 +1,5 @@
 import { Fragment, useLayoutEffect, useRef } from 'react';
-import { Stack, fieldClassName } from '@notesapp/ui';
+import { Stack } from '@notesapp/ui';
 import type { TaskPart } from '@notesapp/core';
 
 export function TaskTitleField({
@@ -22,7 +22,7 @@ export function TaskTitleField({
   useLayoutEffect(scroll, [line, parts]);
   return (
     <Stack gap={1}>
-      <label htmlFor="task-title" className="text-label text-strong">
+      <label htmlFor="task-title" className="sr-only">
         Task name
       </label>
       <div className="relative">
@@ -35,7 +35,7 @@ export function TaskTitleField({
           aria-describedby="task-parse-result"
           placeholder="Task name, deadline, or repeat"
           value={line}
-          className={fieldClassName()}
+          className="w-full bg-transparent text-body text-strong rounded-sm focus-visible:outline-focus"
           onChange={(e) => change(e.currentTarget.value)}
           onScroll={scroll}
           onClick={(event) => {
@@ -66,16 +66,13 @@ export function TaskTitleField({
         <div
           ref={highlights}
           aria-hidden="true"
-          className={fieldClassName({
-            className:
-              'bg-transparent! text-transparent! border-transparent! pointer-events-none absolute inset-0 flex items-center overflow-hidden',
-          })}
+          className="pointer-events-none absolute inset-0 flex items-center overflow-hidden text-body text-transparent"
         >
           <span className="whitespace-pre">
             {parts.map((part, index) => (
               <Fragment key={part.start}>
                 {line.slice(parts[index - 1]?.end ?? 0, part.start)}
-                <mark className="rounded-sm bg-accent-fill/20 text-transparent">
+                <mark className="rounded-sm bg-accent-surface text-accent">
                   {line.slice(part.start, part.end)}
                 </mark>
               </Fragment>

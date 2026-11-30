@@ -214,7 +214,7 @@ const routes: RouteObject[] = [
                   handle: page('notes'),
                 },
                 {
-                  path: 'tasks/:list',
+                  path: 'tasks/:list/:taskId?',
                   element: deferred(<TasksView />),
                   handle: page('tasks'),
                 },

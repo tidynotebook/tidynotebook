@@ -1,3 +1,4 @@
+import { TaskPicker } from './picker.tsx';
 import { useId, useRef, useState } from 'react';
 import {
   isRepeatRule,
@@ -8,7 +9,6 @@ import {
 import type { TaskRepeat } from '@notesapp/api-client';
 import {
   Button,
-  FieldPopover,
   RepeatIcon,
   Inline,
   SelectField,
@@ -39,6 +39,7 @@ export function RepeatFields({
   change: (rule: TaskRepeat | null) => void;
 }) {
   const id = useId();
+  const [custom, setCustom] = useState(false);
   const anchor = parseCalendarDate(date);
   if (!anchor) return null;
   const weekday = weekdayOf(anchor),
@@ -76,34 +77,66 @@ export function RepeatFields({
   }
   return (
     <Stack gap={2}>
-      <SelectField
-        id={id}
-        label="Repeat"
-        value={frequency}
-        options={[
-          { value: '', label: 'None' },
-          { value: 'daily', label: 'Daily' },
-          { value: 'weekdays', label: 'Weekdays' },
-          { value: 'weekly', label: 'Weekly' },
-          { value: 'monthly', label: 'Monthly, on day ' + day },
-          { value: 'monthlyWeekday', label: 'Monthly, by weekday' },
-          { value: 'yearly', label: 'Yearly' },
-        ]}
-        onChange={(value) =>
-          change(
-            value
-              ? {
-                  anchor: date,
-                  interval: rule?.interval ?? 1,
-                  ...(rule?.until ? { until: rule.until } : {}),
-                  pattern: patternOf(value),
-                }
-              : null,
-          )
-        }
-      />
-      {rule && (
+      {[
+        { value: '', label: 'None' },
+        { value: 'daily', label: 'Daily' },
+        { value: 'weekdays', label: 'Weekdays' },
+        { value: 'weekly', label: 'Weekly' },
+        { value: 'monthly', label: 'Monthly on day ' + day },
+        {
+          value: 'monthlyWeekday',
+          label:
+            'Monthly on the last ' + days.find(([n]) => n === weekday)?.[1],
+        },
+        { value: 'yearly', label: 'Yearly' },
+      ].map(({ value, label }) => (
+        <Button
+          key={value}
+          variant="ghost"
+          size="compact"
+          className="justify-start!"
+          ariaPressed={!custom && frequency === value}
+          onClick={() => {
+            setCustom(false);
+            change(
+              value
+                ? { anchor: date, interval: 1, pattern: patternOf(value) }
+                : null,
+            );
+          }}
+        >
+          {label}
+        </Button>
+      ))}
+      <Button
+        variant="ghost"
+        size="compact"
+        className="justify-start!"
+        ariaExpanded={custom}
+        onClick={() => {
+          if (!rule)
+            change({ anchor: date, interval: 1, pattern: patternOf('daily') });
+          setCustom(!custom);
+        }}
+      >
+        Custom
+      </Button>
+      {custom && rule && (
         <>
+          <SelectField
+            id={id + '-period'}
+            label="Repeat each"
+            value={frequency}
+            options={[
+              { value: 'daily', label: 'Days' },
+              { value: 'weekdays', label: 'Weekdays' },
+              { value: 'weekly', label: 'Weeks' },
+              { value: 'monthly', label: 'Months, by date' },
+              { value: 'monthlyWeekday', label: 'Months, by weekday' },
+              { value: 'yearly', label: 'Years' },
+            ]}
+            onChange={(value) => change({ ...rule, pattern: patternOf(value) })}
+          />
           <label>
             Interval
             <input
@@ -268,7 +301,7 @@ export function TaskRepeatChoice({
         {repeat ? repeatLabel(repeat) : 'None'}
       </Button>
       {open && (
-        <FieldPopover id={id} label="Repeat" anchor={anchor} onClose={close}>
+        <TaskPicker id={id} label="Repeat" anchor={anchor} onClose={close}>
           <Stack pad={2} gap={2}>
             {!date && (
               <label>
@@ -306,7 +339,7 @@ export function TaskRepeatChoice({
               </Button>
             </Inline>
           </Stack>
-        </FieldPopover>
+        </TaskPicker>
       )}
     </>
   );
