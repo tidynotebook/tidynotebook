@@ -21,11 +21,11 @@ if ! docker buildx inspect "$builder" | grep -Eq '^Driver:[[:space:]]+docker-con
 fi
 
 build=(docker buildx build --builder "$builder" --provenance=false --sbom=false)
-cache_from=()
+native_build=("${build[@]}" --target native-libraries)
 if [[ -f "$cache/native/index.json" ]]; then
-  cache_from=(--cache-from "type=local,src=$cache/native")
+  native_build+=(--cache-from "type=local,src=$cache/native")
 fi
-"${build[@]}" --target native-libraries "${cache_from[@]}" \
+"${native_build[@]}" \
   --cache-to "type=local,dest=$cache/native,mode=max" --output type=cacheonly .
 "${build[@]}" --cache-from "type=local,src=$cache/native" \
   --load --tag "${1:-notesapp-local:latest}" .

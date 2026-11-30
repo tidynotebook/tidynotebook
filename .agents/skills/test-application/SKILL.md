@@ -12,6 +12,7 @@ Keep unrelated projects and remote hosts outside this task.
 Create local secrets and Compose settings:
 
 ```sh
+set -e
 mkdir -p .local-app
 sudo tools/ops/create-secrets.sh "$PWD/.local-app/secrets"
 cat > .local-app/compose.env <<EOF
