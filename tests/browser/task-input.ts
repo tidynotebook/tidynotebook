@@ -44,7 +44,8 @@ browser(
   "document.activeElement?.id === 'task-title' && document.activeElement.value === ''",
 );
 browser('press', 'Escape');
-browser('find', 'role', 'button', 'click', '--name', title, '--exact');
+browser('focus', '[data-task-row]:has(' + check + ') [data-task-list-row]');
+browser('press', 'Enter');
 browser(
   'wait',
   '--fn',
@@ -114,7 +115,10 @@ for (const rowTitle of [
   'Keyboard gamma ',
 ]) {
   browser('fill', '#task-title', rowTitle + title.slice(-8));
-  browser('click', 'form button[type=submit]');
+  waitFor(
+    "document.querySelector('form button[type=submit]')?.disabled === false",
+  );
+  browser('press', 'Enter');
   waitFor(
     "document.activeElement?.id === 'task-title' && document.activeElement.value === ''",
   );
