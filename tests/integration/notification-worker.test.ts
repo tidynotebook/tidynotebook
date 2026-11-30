@@ -47,6 +47,44 @@ await test('the notification worker can only use the five job operations', async
     ),
     [],
   );
+  assert.deepEqual(
+    await worker.query(
+      'select rolinherit from pg_roles where rolname=current_user',
+    ),
+    [{ rolinherit: false }],
+  );
+  assert.deepEqual(
+    await worker.query(`select target.rolname as role, m.admin_option, m.inherit_option, m.set_option
+    from pg_auth_members m join pg_roles worker on worker.oid=m.roleid join pg_roles target on target.oid=m.member
+    where worker.rolname=current_user`),
+    [
+      {
+        role: decodeURIComponent(new URL(database.migrationUrl).username),
+        admin_option: true,
+        inherit_option: false,
+        set_option: false,
+      },
+    ],
+  );
+  assert.deepEqual(
+    await worker.query(
+      "select nspname from pg_namespace where has_schema_privilege(current_user,oid,'CREATE')",
+    ),
+    [],
+  );
+  assert.deepEqual(
+    await worker.query(`select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace
+    where c.relkind='S' and n.nspname !~ '^pg_' and has_sequence_privilege(current_user,c.oid,'USAGE,SELECT,UPDATE')`),
+    [],
+  );
+  assert.deepEqual(
+    await worker.query<{ name: string }>(
+      `select proname as name from pg_proc where pronamespace='public'::regnamespace
+    and proname=any($1::name[]) and prosecdef and proconfig=ARRAY['search_path=pg_catalog, pg_temp'] order by proname`,
+      [grants.map((g) => g.name)],
+    ),
+    grants,
+  );
   const workerPassword = decodeURIComponent(
     new URL(notificationWorkerUrl(database.runtimeUrl)).password,
   );
@@ -63,7 +101,7 @@ await test('the notification worker can only use the five job operations', async
   }
   const tables =
     await worker.query(`select relname from pg_class c join pg_namespace s on s.oid=c.relnamespace
-    where s.nspname='public' and c.relkind in ('r','v','p','m') and has_table_privilege(current_user,c.oid,'select,insert,update,delete,truncate,references,trigger')`);
+    where s.nspname !~ '^pg_' and s.nspname <> 'information_schema' and c.relkind in ('r','v','p','m','f') and has_table_privilege(current_user,c.oid,'select,insert,update,delete,truncate,references,trigger,maintain')`);
   assert.deepEqual(tables, []);
   assert.equal(
     (await worker.failure('select * from notification_channels')).code,

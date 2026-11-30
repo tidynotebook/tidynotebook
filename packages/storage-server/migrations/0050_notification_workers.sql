@@ -9,6 +9,15 @@ BEGIN
   ELSIF NOT existing.rolcanlogin OR EXISTS (SELECT FROM pg_catalog.pg_auth_members WHERE member=existing.oid) OR existing.rolsuper OR existing.rolbypassrls OR existing.rolreplication OR existing.rolcreatedb OR existing.rolcreaterole OR existing.rolinherit THEN
     RAISE EXCEPTION 'notesapp: the notification worker requires a restricted role';
   END IF;
+  IF EXISTS (
+    SELECT FROM pg_catalog.pg_auth_members m
+      JOIN pg_catalog.pg_roles worker ON worker.oid=m.roleid
+      JOIN pg_catalog.pg_roles grantee ON grantee.oid=m.member
+      WHERE worker.rolname='notesapp_worker' AND
+        (grantee.rolname<>current_user OR NOT m.admin_option OR m.inherit_option OR m.set_option)
+  ) THEN
+    RAISE EXCEPTION 'notesapp: the notification worker role has an unexpected member';
+  END IF;
   EXECUTE format('GRANT CONNECT ON DATABASE %I TO notesapp_worker',current_database());
 END $$;
 --> statement-breakpoint

@@ -462,4 +462,55 @@ await test('an unknown command starts nothing and names the commands', async () 
   assert.doesNotMatch(result.output, /migrations applied|listening on/);
 });
 
+await test('migrate rotates the worker login with the runtime password', async () => {
+  const rotated = randomBytes(18).toString('hex');
+  const migration = `notesapp-image-rotate-${run}`;
+  const secrets = await secretDirectory('rotated-migration', {
+    ...migrationFiles,
+    runtime_database_password: rotated,
+  });
+  await startContainer(migration, {
+    environment: [],
+    secrets: [secrets],
+    command: ['/app/entrypoint.sh', 'migrate'],
+  });
+  const migrated = await finish(migration);
+  assert.equal(migrated.code, 0, migrated.output);
+  const newUrl = await secretDirectory('rotated-runtime', {
+    runtime_database_url: `postgres://notesapp_app:${rotated}@${database}:5432/notesapp`,
+  });
+  for (const [files, expected] of [
+    [newUrl, 'connected'],
+    [servingSecrets, '28P01'],
+  ] as const) {
+    const name = `notesapp-image-worker-${expected.toLowerCase()}-${run}`;
+    await startContainer(name, {
+      environment: [],
+      secrets: [files],
+      command: [
+        'node',
+        '--input-type=module',
+        '--eval',
+        `
+        import { readFile } from 'node:fs/promises';
+        import { openNotificationWork } from '/app/server/node_modules/@notesapp/storage-server/dist/index.js';
+        const url = await readFile('/run/secrets/runtime_database_url', 'utf8');
+        const worker = openNotificationWork(url.trim());
+        try {
+          await worker.computeSchedules();
+          console.log('connected');
+        } catch (error) {
+          console.log(error.code);
+        } finally {
+          await worker.close();
+        }
+      `,
+      ],
+    });
+    const answer = await finish(name);
+    assert.equal(answer.code, 0, answer.output);
+    assert.equal(answer.output.trim(), expected);
+  }
+});
+
 await removeEverything();
