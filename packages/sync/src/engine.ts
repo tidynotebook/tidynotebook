@@ -879,9 +879,9 @@ function createOperations(
         path: { workspaceId },
         // Earlier version 1 servers accept only the cursor parameter.
         query:
-          syncProtocolVersion === 1
-            ? { cursor }
-            : { cursor, version: syncProtocolVersion },
+          syncProtocolVersion >= 2
+            ? { cursor, version: syncProtocolVersion }
+            : { cursor },
         signal,
       });
       if (sent.error !== undefined || sent.data === undefined)

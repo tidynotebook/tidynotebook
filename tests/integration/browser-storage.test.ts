@@ -42,6 +42,7 @@ import {
   isLocalStorageError,
   LocalStorageError,
   parkRefusedSave,
+  pullNew,
   type Draft,
   type LocalChange,
   type LocalStore,
@@ -6439,6 +6440,18 @@ await test('the version 2 snapshot keeps local work and commits task changes wit
     assert.equal(await local.readCursor(account, workspace, 2), null);
     const draft = draftOf(account, workspace, 'note', 'copy', 'offline draft');
     await local.saveDraft(draft);
+    const noteSave = await local.checkpoint(
+      draftOf(
+        account,
+        workspace,
+        'pending-note',
+        'pending-copy',
+        'Unsent note',
+      ),
+      null,
+      'text',
+    );
+    assert.ok(noteSave);
     await local.addRecovery(account, workspace, {
       fileId: 'note',
       path: 'Note.md',
@@ -6533,7 +6546,44 @@ await test('the version 2 snapshot keeps local work and commits task changes wit
       tasks: [],
       completions: [],
     });
-    await local.activateSnapshot('new');
+    const outcome = await pullNew(
+      local,
+      account,
+      workspace,
+      {
+        start: async () => ({
+          ok: true,
+          value: { token: 'upgrade', cursor: '16', itemCount: 1 },
+        }),
+        page: async (token) => ({
+          ok: true,
+          value: {
+            token,
+            cursor: '16',
+            nextPosition: null,
+            items: [{ kind: 'task', task, completions: [completion] }],
+          },
+        }),
+        revision: () => {
+          throw new Error('A frozen task has no file revision.');
+        },
+        changes: async (cursor) => {
+          assert.equal(cursor, '16');
+          return { ok: true, value: { changes: [], nextCursor: cursor } };
+        },
+      },
+      {
+        syncVersion: 2,
+        owner: 'tab',
+        signal: new AbortController().signal,
+        announce: () => {},
+        sleep: async () => {},
+        random: () => 0,
+        id: randomUUID,
+      },
+    );
+    assert.equal(outcome, 'done');
+    assert.deepEqual(await local.pending(account, workspace), [noteSave]);
     assert.equal(await local.readCursor(account, workspace, 2), '16');
     assert.equal(await local.readCursor(account, workspace, 1), null);
     assert.deepEqual(await local.tasks.read(account, workspace), {
