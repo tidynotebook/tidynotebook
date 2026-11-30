@@ -1,6 +1,6 @@
 # 0105. The sidebar shows one view at a time
 
-- Status: Accepted
+- Status: Accepted. View list and default view superseded by [0248](0248-tasks-opens-on-today.md)
 - Date: 2026-09-25
 
 ## Context

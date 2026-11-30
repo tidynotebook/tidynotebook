@@ -1,6 +1,6 @@
 # 0137. Every page shares the note column and its side region
 
-- Status: Refined
+- Status: Accepted. Fixed side region width superseded by [0254](0254-both-sidebars-follow-the-pointer.md)
 - Date: 2026-09-30
 
 The current [page family rules](../development/layouts.md#note-app-pages) refine

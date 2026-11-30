@@ -1,6 +1,6 @@
 # 0035. The sidebar width belongs to the person
 
-- Status: Superseded by 0254
+- Status: Superseded by [0254](0254-both-sidebars-follow-the-pointer.md)
 - Date: 2026-09-15
 
 ## Context

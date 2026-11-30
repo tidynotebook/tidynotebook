@@ -9,7 +9,7 @@ Members need to recover a task they removed. Other devices can still have pendin
 
 ## Decision
 
-Extend record 0026 with typed task entries. Move to Trash cancels pending reminders. Restore schedules future reminders. Permanent deletion and Empty Trash require Owner or Admin. Purge removes task data and writes a task_purge record for devices.
+Extend record [0026](0026-slim-the-save-and-delete-surfaces.md) with typed task entries. Move to Trash cancels pending reminders. Restore schedules future reminders. Permanent deletion and Empty Trash require Owner or Admin. Purge removes task data and writes a task_purge record for devices.
 
 ## Consequences
 

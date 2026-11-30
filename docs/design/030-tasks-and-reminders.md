@@ -806,6 +806,7 @@ Decisions for this design:
   record 0035 and the fixed width of record 0137, and adds the frame geometry
   contract to the design system.
 - [Record 0255](../decisions/0255-the-workspace-archive-includes-tasks.md). The export archive holds a manifest and tasks. This extends record 0021.
+- [Record 0256](../decisions/0256-task-input-uses-an-offline-parser.md). The browser parses English task input offline and lets the person keep each part as text.
 
 Records 0002, 0022 and 0025 do not change: tasks are outside CodeMirror and
 make no note version.
