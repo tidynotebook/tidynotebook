@@ -13,6 +13,7 @@ import {
   Button,
   IconButton,
   Inline,
+  Inset,
   MoreIcon,
   ListRow,
   Notice,
@@ -212,36 +213,38 @@ export function NotificationSettings() {
           }
           onClose={() => setAdding(false)}
         >
-          <Stack gap={2} className="py-2">
-            <ListRow
-              leading={<BellIcon />}
-              label="This browser (Web Push)"
-              help={
-                !key
-                  ? 'Web Push is off on this installation.'
-                  : !pushSupported()
-                    ? 'Open the Home Screen app on iPhone, or use a browser with Web Push.'
-                    : currentId
-                      ? 'This browser already receives reminders.'
-                      : 'Receive task reminders on this device.'
-              }
-              control={
-                <Button
-                  variant="secondary"
-                  disabled={busy || !key || !pushSupported() || !!currentId}
-                  onClick={() =>
-                    void act(async () => {
-                      await subscribe();
-                      setAdding(false);
-                    })
-                  }
-                >
-                  Subscribe
-                </Button>
-              }
-            />
-            {problem && <Notice tone="problem" message={problem} />}
-          </Stack>
+          <Inset padY={2}>
+            <Stack gap={2}>
+              <ListRow
+                leading={<BellIcon />}
+                label="This browser (Web Push)"
+                help={
+                  !key
+                    ? 'Web Push is off on this installation.'
+                    : !pushSupported()
+                      ? 'Open the Home Screen app on iPhone, or use a browser with Web Push.'
+                      : currentId
+                        ? 'This browser already receives reminders.'
+                        : 'Receive task reminders on this device.'
+                }
+                control={
+                  <Button
+                    variant="secondary"
+                    disabled={busy || !key || !pushSupported() || !!currentId}
+                    onClick={() =>
+                      void act(async () => {
+                        await subscribe();
+                        setAdding(false);
+                      })
+                    }
+                  >
+                    Subscribe
+                  </Button>
+                }
+              />
+              {problem && <Notice tone="problem" message={problem} />}
+            </Stack>
+          </Inset>
         </SettingsDialog>
       )}
       {channels.length === 0 && (
@@ -251,9 +254,9 @@ export function NotificationSettings() {
       )}
       {channels.map(row)}
       {message && (
-        <p role="status" className="py-2 text-body text-muted">
+        <Inset as="p" padY={2} role="status" className="text-body text-muted">
           {message}
-        </p>
+        </Inset>
       )}
       {!adding && problem && <Notice tone="problem" message={problem} />}
     </SettingsSection>
