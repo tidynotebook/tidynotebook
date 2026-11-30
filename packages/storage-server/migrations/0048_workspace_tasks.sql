@@ -185,7 +185,7 @@ BEGIN
     EXECUTE format('CREATE POLICY task_read ON public.%I FOR SELECT TO notesapp_app USING (public.notesapp_is_member(workspace_id))', name);
     EXECUTE format('CREATE POLICY task_insert ON public.%I FOR INSERT TO notesapp_app WITH CHECK (%s)', name, write_role);
     EXECUTE format('GRANT SELECT, INSERT ON public.%I TO notesapp_app', name);
-    EXECUTE format('CREATE TRIGGER task_locked_guard BEFORE INSERT OR UPDATE OR DELETE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.notesapp_guard_locked_write(''workspace_id'', ''workspace'')',name);
+    EXECUTE format('CREATE TRIGGER %I BEFORE INSERT OR UPDATE OR DELETE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.notesapp_guard_locked_write(''workspace_id'', ''workspace'')',name || '_locked_guard',name);
   END LOOP;
   FOREACH name IN ARRAY ARRAY['tasks','task_reminders'] LOOP
     EXECUTE format('CREATE POLICY task_update ON public.%I FOR UPDATE TO notesapp_app USING (%s) WITH CHECK (%s)', name, write_role, write_role);
@@ -207,7 +207,7 @@ USING (account_id = public.notesapp_current_account()) WITH CHECK (account_id = 
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.notification_channels TO notesapp_app;
 --> statement-breakpoint
-CREATE TRIGGER channel_locked_guard BEFORE INSERT OR UPDATE OR DELETE ON public.notification_channels
+CREATE TRIGGER notification_channels_locked_guard BEFORE INSERT OR UPDATE OR DELETE ON public.notification_channels
 FOR EACH ROW EXECUTE FUNCTION public.notesapp_guard_locked_write('account_id','account');
 --> statement-breakpoint
 CREATE FUNCTION public.notesapp_version_task_preferences() RETURNS trigger
