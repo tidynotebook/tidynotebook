@@ -5,6 +5,7 @@ import {
 import { useEffect, useEffectEvent } from 'react';
 import { useLocalStore, useSession, useWorkspace } from '../app.tsx';
 import { taskBadgeCount } from './task-badge.ts';
+import { createCoalescedRead } from '../lib/coalesced-read.ts';
 import { useNow } from '../shell/now.ts';
 import { setChannelAttention } from './channel-attention.ts';
 import { syncPushChannel } from './push.ts';
@@ -100,9 +101,9 @@ export default function TaskNotifications() {
       return;
     }
     const workspaceId = workspace;
-    let request = 0;
-    async function read() {
-      const latest = ++request;
+    let current = true;
+    let timer: number | undefined;
+    const read = createCoalescedRead(async () => {
       if (!id) return;
       const count = await taskBadgeCount(
         id,
@@ -111,27 +112,31 @@ export default function TaskNotifications() {
         store,
         preferences?.timeZone ?? 'UTC',
       );
-      if (latest === request && count !== null)
+      if (current && count !== null)
         await (count
           ? navigator.setAppBadge(count)
           : navigator.clearAppBadge());
-    }
-    const refresh = () => {
-      void read().catch(() => undefined);
-    };
-    refresh();
-    window.addEventListener('online', refresh);
+    });
+    read.ask();
+    window.addEventListener('online', read.ask);
     const off = store?.subscribe((change) => {
       if (
         change.accountId === id &&
-        ['queue', 'task', 'reset'].includes(change.kind)
-      )
-        refresh();
+        ['queue', 'task', 'reset'].includes(change.kind) &&
+        timer === undefined
+      ) {
+        timer = window.setTimeout(() => {
+          timer = undefined;
+          read.ask();
+        }, 100);
+      }
     });
     return () => {
-      request++;
+      current = false;
+      read.stop();
+      window.clearTimeout(timer);
       off?.();
-      window.removeEventListener('online', refresh);
+      window.removeEventListener('online', read.ask);
     };
   }, [
     id,
