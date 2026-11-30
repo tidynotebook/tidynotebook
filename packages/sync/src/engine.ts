@@ -615,6 +615,11 @@ export function createSyncEngine(
                   workspaceId,
                   operations.sendTask,
                   ctx,
+                  async () => {
+                    const session = await verifyOnce(signal);
+                    if (session === 'other-account') return 'access-lost';
+                    return session === 'ok' ? pull() : session;
+                  },
                 )
               : notePush;
           if (pushed === 'paused') {
