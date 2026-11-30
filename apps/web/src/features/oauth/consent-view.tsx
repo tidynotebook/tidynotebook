@@ -1,12 +1,6 @@
-import {
-  Stack,
-  Inset,
-  Inline,
-  Button,
-  Notice,
-  SelectField,
-} from '@notesapp/ui';
+import { Stack, Inline, Button, Notice, SectionHeading } from '@notesapp/ui';
 /** The consent screen uses client facts as text, never as markup or a link. */
+import { oauthAreas } from '@notesapp/core';
 import type { ReactNode } from 'react';
 
 import { AuthFrame } from '../accounts/accounts.tsx';
@@ -32,7 +26,7 @@ export function OAuthConsentView({
   readonly onAnswer: (accept: boolean) => void;
 }): ReactNode {
   return (
-    <AuthFrame title="Allow access to your notes">
+    <AuthFrame title="Allow account access">
       <Stack gap={4} as="dl" className="text-body">
         <div>
           <dt className="text-body text-strong">The client calls itself</dt>
@@ -64,32 +58,71 @@ export function OAuthConsentView({
       {facts.localWarning === null ? null : (
         <Notice message={facts.localWarning} />
       )}
-      <Inset as="p" className="text-body text-strong">
-        {facts.accessSentence}
-      </Inset>
-      {facts.writeRequested ? (
-        <Inset
-          pad={0}
-          as="fieldset"
-          className="min-w-0 border-0"
+      <p className="text-body text-muted">
+        Choose what this app can do in your workspaces. You can remove access in
+        Settings, API keys and apps.
+      </p>
+      <Inline gap={2} align="center" wrap>
+        <span>Set all</span>
+        <Button
+          variant="secondary"
           disabled={busy}
+          onClick={() =>
+            onAccess({
+              notes: facts.requested.notes === 'none' ? 'none' : 'read',
+              tasks: facts.requested.tasks === 'none' ? 'none' : 'read',
+            })
+          }
         >
-          <SelectField
-            id="oauth-access"
-            label="Access to give"
-            value={access}
-            options={oauthAccessChoices}
-            onChange={(value) => {
-              onAccess(value === 'write' ? 'write' : 'read');
-            }}
-            hint="Read only lets the client read your notes. Read and write also lets it change them and move them to Trash."
-          />
-        </Inset>
-      ) : null}
+          Read only
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={() => onAccess(facts.requested)}
+        >
+          Everything asked
+        </Button>
+      </Inline>
+      {oauthAreas.map((area) => (
+        <Stack key={area} gap={2}>
+          <SectionHeading label={area === 'notes' ? 'Notes' : 'Tasks'} />
+          <p className="text-body text-muted">
+            {area === 'notes'
+              ? 'Read, create, change and move notes to Trash.'
+              : 'Read, create, change and complete tasks, and set reminders.'}
+          </p>
+          <div
+            role="group"
+            aria-label={area === 'notes' ? 'Notes access' : 'Tasks access'}
+          >
+            <Inline gap={1} wrap>
+              {oauthAccessChoices.map(({ value, label }) => (
+                <Button
+                  key={value}
+                  size="compact"
+                  variant={access[area] === value ? 'primary' : 'secondary'}
+                  ariaPressed={access[area] === value}
+                  disabled={
+                    busy ||
+                    (value !== 'none' && facts.requested[area] === 'none') ||
+                    (value === 'write' && facts.requested[area] !== 'write')
+                  }
+                  onClick={() => onAccess({ ...access, [area]: value })}
+                >
+                  {label}
+                </Button>
+              ))}
+            </Inline>
+          </div>
+        </Stack>
+      ))}
       {error === '' ? null : <Notice tone="problem" message={error} />}
       <Inline gap={2} wrap as="div">
         <Button
-          disabled={busy}
+          disabled={
+            busy || (access.notes === 'none' && access.tasks === 'none')
+          }
           onClick={() => {
             onAnswer(true);
           }}

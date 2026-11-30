@@ -1,6 +1,8 @@
 /** The one tool registry and its contract-only execution port (0227). */
 import { findOperation, type OperationId } from '@notesapp/api-contract';
+import type { OAuthAreaScope } from '@notesapp/core';
 import type { CallToolResult, Tool } from '@modelcontextprotocol/server';
+import { taskTools } from './task-tools.ts';
 import { readTools } from './read-tools.ts';
 import { incrementalTools } from './incremental-tools.ts';
 import { writeTools } from './write-tools.ts';
@@ -27,7 +29,7 @@ export type ToolContext = {
 };
 export type McpTool = {
   readonly definition: Tool;
-  readonly scope: 'notes:read' | 'notes:write';
+  readonly scope: OAuthAreaScope;
   readonly operations: readonly OperationId[];
   readonly run: (
     input: unknown,
@@ -40,6 +42,7 @@ export const mcpTools: readonly McpTool[] = [
   ...readTools,
   ...writeTools,
   ...incrementalTools,
+  ...taskTools,
 ];
 
 export function checkToolRegistry(tools: readonly McpTool[]): void {
@@ -62,7 +65,7 @@ export function checkToolRegistry(tools: readonly McpTool[]): void {
         throw new Error('A tool must name an account contract operation.');
       if (
         !['get', 'head'].includes(operation.method) &&
-        tool.scope !== 'notes:write'
+        !tool.scope.endsWith(':write')
       )
         throw new Error('A write operation needs the write scope.');
     }

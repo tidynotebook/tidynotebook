@@ -132,6 +132,7 @@ export function writeTool(
     call: ContractCall,
     grantId?: string,
   ) => Promise<Record<string, unknown>>,
+  scope: 'notes:write' | 'tasks:write' = 'notes:write',
 ): McpTool {
   const outputSchema: NonNullable<Tool['outputSchema']> =
     definition.outputSchema ?? writeOutput;
@@ -154,11 +155,11 @@ export function writeTool(
           'patch_note',
           'move_note_to_trash',
         ].includes(definition.name),
-        idempotentHint: true,
+        idempotentHint: definition.annotations?.idempotentHint ?? true,
         openWorldHint: false,
       },
     },
-    scope: 'notes:write',
+    scope,
     operations,
     run: async (input, context) => {
       try {
@@ -179,7 +180,9 @@ export function writeTool(
               text:
                 error instanceof ToolFailure
                   ? error.message
-                  : 'The server cannot change the note. Try again later.',
+                  : scope === 'tasks:write'
+                    ? 'The server cannot change the task. Try again later.'
+                    : 'The server cannot change the note. Try again later.',
             },
           ],
         };

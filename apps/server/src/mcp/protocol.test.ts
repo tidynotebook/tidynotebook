@@ -42,7 +42,7 @@ await test('the exact registered handler refuses a write before tool or contract
   assert.equal(contractCalls, 0);
 });
 
-await test('all registered note handlers send no notification before or with their result', async (t) => {
+await test('all registered note and task handlers send no notification before or with their result', async (t) => {
   const { InMemoryTransport } = await import('@modelcontextprotocol/server');
   const { createMcpServer } = await import('./protocol.ts');
   const { mcpTools } = await import('./registry.ts');
@@ -61,7 +61,10 @@ await test('all registered note handlers send no notification before or with the
       const messages: unknown[] = [];
       let calls = 0;
       const server = createMcpServer(
-        { ...grant, scopes: ['notes:read', 'notes:write'] },
+        {
+          ...grant,
+          scopes: ['notes:read', 'notes:write', 'tasks:read', 'tasks:write'],
+        },
         [
           {
             ...tool,
@@ -76,6 +79,25 @@ await test('all registered note handlers send no notification before or with the
           calls += 1;
           entered.resolve();
           await release.promise;
+          if (id === 'countTasks') return { status: 200, body: { count: 3 } };
+          if (
+            id === 'createTask' ||
+            id === 'updateTask' ||
+            id === 'completeTask'
+          )
+            return {
+              status: 200,
+              body: {
+                kind: id === 'completeTask' ? 'completed' : 'applied',
+                task: {
+                  workspaceId,
+                  id: fileId,
+                  occurrenceId: version,
+                  state: id === 'completeTask' ? 'completed' : 'open',
+                  revision: 2,
+                },
+              },
+            };
           return {
             status: id === 'createFile' ? 201 : 200,
             body: {
@@ -139,32 +161,55 @@ await test('all registered note handlers send no notification before or with the
           method: 'notifications/initialized',
         });
         const input =
-          tool.definition.name === 'list_workspaces'
-            ? {}
-            : tool.definition.name === 'list_notes'
-              ? { workspaceId }
-              : tool.definition.name === 'search_notes'
-                ? { query: 'find' }
-                : tool.definition.name === 'create_note'
-                  ? { workspaceId, path: 'New.md', text: 'New' }
-                  : ['edit_note', 'append_to_note'].includes(
-                        tool.definition.name,
-                      )
-                    ? { workspaceId, fileId, version, text: 'New' }
-                    : tool.definition.name === 'patch_note'
-                      ? {
-                          workspaceId,
-                          fileId,
-                          version,
-                          changes: [
-                            { operation: 'insert_at_end', text: 'New' },
-                          ],
-                        }
-                      : tool.definition.name === 'move_note'
-                        ? { workspaceId, fileId, version, path: 'Moved.md' }
-                        : tool.definition.name === 'move_note_to_trash'
-                          ? { workspaceId, fileId, version }
-                          : { workspaceId, fileId };
+          tool.definition.name === 'list_tasks'
+            ? { workspaceId, mode: 'count' }
+            : tool.definition.name === 'create_task'
+              ? { workspaceId, title: 'Desk' }
+              : tool.definition.name === 'update_task'
+                ? {
+                    workspaceId,
+                    taskId: fileId,
+                    seenRevision: 1,
+                    command: { kind: 'edit', fields: { title: 'Desk' } },
+                  }
+                : tool.definition.name === 'complete_task'
+                  ? {
+                      workspaceId,
+                      taskId: fileId,
+                      seenRevision: 1,
+                      occurrenceId: version,
+                    }
+                  : tool.definition.name === 'list_workspaces'
+                    ? {}
+                    : tool.definition.name === 'list_notes'
+                      ? { workspaceId }
+                      : tool.definition.name === 'search_notes'
+                        ? { query: 'find' }
+                        : tool.definition.name === 'create_note'
+                          ? { workspaceId, path: 'New.md', text: 'New' }
+                          : ['edit_note', 'append_to_note'].includes(
+                                tool.definition.name,
+                              )
+                            ? { workspaceId, fileId, version, text: 'New' }
+                            : tool.definition.name === 'patch_note'
+                              ? {
+                                  workspaceId,
+                                  fileId,
+                                  version,
+                                  changes: [
+                                    { operation: 'insert_at_end', text: 'New' },
+                                  ],
+                                }
+                              : tool.definition.name === 'move_note'
+                                ? {
+                                    workspaceId,
+                                    fileId,
+                                    version,
+                                    path: 'Moved.md',
+                                  }
+                                : tool.definition.name === 'move_note_to_trash'
+                                  ? { workspaceId, fileId, version }
+                                  : { workspaceId, fileId };
         await client.send({
           jsonrpc: '2.0',
           id: 2,

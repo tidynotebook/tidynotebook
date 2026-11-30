@@ -2,6 +2,7 @@
 import type { Account, OAuthPublicClient } from '@notesapp/api-client';
 import {
   oauthClientIdentity,
+  oauthAreas,
   oauthRedirectAddress,
   oauthScopeAllowed,
   productName,
@@ -12,11 +13,38 @@ import { signInAddress } from './sign-in-return.ts';
 export const oauthConsentRoute = '/oauth/consent';
 export const oauthSignInRoute = '/oauth/sign-in';
 
-export type OAuthAccess = 'read' | 'write';
+export type AreaAccess = 'none' | 'read' | 'write';
+export type OAuthAccess = Readonly<
+  Record<(typeof oauthAreas)[number], AreaAccess>
+>;
 export const oauthAccessChoices = [
-  { value: 'read', label: 'Read only' },
+  { value: 'none', label: 'No access' },
+  { value: 'read', label: 'Read' },
   { value: 'write', label: 'Read and write' },
 ] as const;
+
+export function oauthAreaAccess(scopes: readonly string[]): OAuthAccess {
+  const level = (area: string): AreaAccess =>
+    !scopes.includes(area + ':read')
+      ? 'none'
+      : scopes.includes(area + ':write')
+        ? 'write'
+        : 'read';
+  return { notes: level('notes'), tasks: level('tasks') };
+}
+
+export function initialOAuthAccess(
+  requested: OAuthAccess,
+  previous: readonly string[],
+): OAuthAccess {
+  const prior = oauthAreaAccess(previous);
+  function level(area: keyof OAuthAccess) {
+    return requested[area] === 'write' && prior[area] === 'read'
+      ? 'read'
+      : requested[area];
+  }
+  return { notes: level('notes'), tasks: level('tasks') };
+}
 
 export type OAuthRequest = {
   /** The original query, without the leading question mark. Never serialize it again. */
@@ -24,7 +52,7 @@ export type OAuthRequest = {
   readonly clientId: string;
   readonly redirect: string;
   readonly scopes: readonly string[];
-  readonly writeRequested: boolean;
+  readonly requested: OAuthAccess;
 };
 
 /** Parse only what the page needs. The server checks the signature on each answer. */
@@ -51,7 +79,7 @@ export function oauthRequest(search: string): OAuthRequest | null {
     clientId,
     redirect,
     scopes: scope.split(' '),
-    writeRequested: scope.split(' ').includes('notes:write'),
+    requested: oauthAreaAccess(scope.split(' ')),
   };
 }
 
@@ -60,8 +88,7 @@ export type OAuthConsentFacts = {
   readonly clientHost: string | null;
   readonly redirectHost: string | null;
   readonly localWarning: string | null;
-  readonly writeRequested: boolean;
-  readonly accessSentence: string;
+  readonly requested: OAuthAccess;
 };
 
 /** Identity comes from the CIMD address, never from a name, logo, or client_uri. */
@@ -81,10 +108,7 @@ export function oauthConsentFacts(
       target.kind === 'native' || target.loopback
         ? 'Your answer goes to an app on this computer.'
         : null,
-    writeRequested: request.writeRequested,
-    accessSentence: request.writeRequested
-      ? 'This client asks to read and change notes in all your workspaces.'
-      : 'This client asks to read notes in all your workspaces.',
+    requested: request.requested,
   };
 }
 
@@ -93,12 +117,16 @@ export function oauthAcceptedScope(
   request: OAuthRequest,
   access: OAuthAccess,
 ): string {
+  const allowed = request.scopes.filter((scope) =>
+    oauthAreas.some(
+      (area) =>
+        (scope === area + ':read' && access[area] !== 'none') ||
+        (scope === area + ':write' && access[area] === 'write'),
+    ),
+  );
+  if (!allowed.length) return '';
   return request.scopes
-    .filter(
-      (scope) =>
-        scope !== 'notes:write' ||
-        (request.writeRequested && access === 'write'),
-    )
+    .filter((scope) => scope === 'offline_access' || allowed.includes(scope))
     .join(' ');
 }
 

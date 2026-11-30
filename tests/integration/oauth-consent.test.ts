@@ -139,7 +139,7 @@ async function markup(facts: OAuthConsentFacts): Promise<string> {
   const html: unknown = render(
     OAuthConsentView({
       facts,
-      access: 'read',
+      access: facts.requested,
       busy: false,
       error: '',
       onAccess: () => {},
@@ -217,7 +217,9 @@ try {
       /<img|openai\.com|oauth-state/,
     );
     assert.match(html, /Your answer goes to an app on this computer\./);
-    assert.match(html, /<option value="read" selected="">Read only/);
+    assert.match(html, /aria-label="Notes access"/);
+    assert.match(html, /aria-label="Tasks access"/);
+    assert.match(html, /aria-pressed="true"[^>]*>Read and write/);
     assert.match(html, />Allow</);
     assert.match(html, />Deny</);
     const answer = await giveOAuthConsent({
@@ -225,7 +227,7 @@ try {
       body: {
         accept: true,
         oauth_query: request.query,
-        scope: oauthAcceptedScope(request, 'read'),
+        scope: oauthAcceptedScope(request, { notes: 'read', tasks: 'none' }),
       },
     });
     assert.equal(answer.response?.status, 200, JSON.stringify(answer.error));
@@ -290,13 +292,18 @@ try {
     assert.ok(client.data);
     const facts = oauthConsentFacts(request, client.data);
     assert.ok(facts);
-    assert.doesNotMatch(await markup(facts), /<select|Read and write/);
+    const html = await markup(facts);
+    const writeButtons = [
+      ...html.matchAll(/<button([^>]*)>Read and write<\/button>/g),
+    ];
+    assert.equal(writeButtons.length, 2);
+    assert.ok(writeButtons.every((button) => button[1]?.includes('disabled')));
     const write = await consentRequest(id);
     const answer = await giveOAuthConsent({
       body: {
         accept: true,
         oauth_query: write.query,
-        scope: oauthAcceptedScope(write, 'write'),
+        scope: oauthAcceptedScope(write, { notes: 'write', tasks: 'none' }),
       },
       headers: { cookie, origin: config.origin },
     });

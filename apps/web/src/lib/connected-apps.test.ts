@@ -21,7 +21,7 @@ await test('a grant shows its access and no use without its identifiers', () => 
   assert.equal(connectedAppName(app), 'My app');
   assert.equal(
     connectedAppFacts(app, now),
-    'Read access to all your workspaces. Not used yet.',
+    'Read notes in all your workspaces. Not used yet.',
   );
   assert.equal(connectedAppIdentity(app), 'Client identity: Not verified.');
   assert.equal(connectedAppName({ ...app, clientName: null }), 'Unnamed app');
@@ -37,7 +37,7 @@ await test('a used write grant shows relative use and only the metadata host', (
       },
       now,
     ),
-    'Read and Write access to all your workspaces. Last used 1 hour ago.',
+    'Read and write notes in all your workspaces. Last used 1 hour ago.',
   );
   assert.equal(
     connectedAppIdentity({

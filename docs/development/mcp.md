@@ -42,10 +42,9 @@ through its existing runtime pool.
 ## Tools and delegation
 
 `apps/server/src/mcp/registry.ts` holds the tool definitions, required scopes
-and permitted contract operations. It exposes the note tools of plan 022 and design 027.
+and permitted contract operations. It exposes the note tools of plan 022 and design 027, and the task tools of design 030.
 `apps/server/src/mcp/read-tools.ts` maps each read tool to only those operations.
-A tool list does not filter by scope. The adapter checks write scope before it calls
-a tool, so a read grant receives a challenge for more access.
+A tool list does not filter by scope. The adapter checks the scope of each tool before dispatch. A grant without that scope receives a challenge that names it. A task-only grant can enter MCP and read Personal workspace metadata through its task tools.
 
 `apps/server/src/mcp/read-support.ts` owns the named bounds and schema checks.
 Each answer contains text and structured data. Lists keep whole items. A paged
@@ -113,9 +112,9 @@ validation, locked account rule, usage limits and logs of the pipeline.
 
 ## Proof
 
-`apps/server/src/mcp/registry.test.ts` pins the production note tools and
+`apps/server/src/mcp/registry.test.ts` pins the production note and task tools and
 checks their operations and scopes. `apps/server/src/mcp/protocol.test.ts`
-holds each real registered note tool while its contract call waits. It proves
+holds each real registered tool while its contract call waits. It proves
 that no notification can precede its result.
 `apps/server/src/mcp/read-tools.test.ts` proves read schemas, bounds and paging.
 `apps/server/src/mcp/write-tools.test.ts` proves write schemas, exact matching,

@@ -27,10 +27,10 @@ properties:
     type: array
     readOnly: true
     uniqueItems: true
-    maxItems: 2
+    maxItems: 4
     items:
       type: string
-      enum: ['notes:read', 'notes:write']
+      enum: ['notes:read', 'notes:write', 'tasks:read', 'tasks:write']
     description: The access that this account gives to the client.
   lastUsedAt:
     type: [string, 'null']

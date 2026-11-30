@@ -315,7 +315,12 @@ try {
       assert.deepEqual(result.data, {
         resource,
         authorization_servers: [`${config.origin}/api/auth`],
-        scopes_supported: ['notes:read', 'notes:write'],
+        scopes_supported: [
+          'notes:read',
+          'notes:write',
+          'tasks:read',
+          'tasks:write',
+        ],
         bearer_methods_supported: ['header'],
       });
     }
@@ -467,7 +472,7 @@ try {
       assert.deepEqual(json(answer), { error: 'insufficient_scope' });
       assert.equal(
         answer.headers['www-authenticate'],
-        `Bearer resource_metadata="${config.mcpOrigin}/.well-known/oauth-protected-resource/mcp", scope="notes:read notes:write", error="insufficient_scope"`,
+        `Bearer resource_metadata="${config.mcpOrigin}/.well-known/oauth-protected-resource/mcp", scope="notes:write", error="insufficient_scope"`,
       );
     }
     for (const [payload, requestHeaders] of [
@@ -902,6 +907,114 @@ try {
     assert.ok(Array.isArray(value));
     return value.map(object);
   }
+  await test('an issued tasks-only grant changes a Personal task through both MCP protocols and cannot read notes', async () => {
+    const tasks = await token('tasks:read tasks:write');
+    const readTasks = await token('tasks:read');
+    const input = {
+      title: 'Renew the domain',
+      priority: 2,
+      source: { key: 'renewal-42', url: 'https://example.test/renewal' },
+      due: { date: '2030-12-04', time: '10:00' },
+      reminders: [{ kind: 'relative', minutes: 15 }],
+    };
+    const made = success(await callRead('create_task', input, 'modern', tasks));
+    assert.equal(made.workspaceId, workspaceId);
+    const again = success(
+      await callRead('create_task', input, 'legacy', tasks),
+    );
+    assert.equal(again.taskId, made.taskId);
+    const params = { workspaceId, taskId: made.taskId };
+    const seen = success(
+      await callRead(
+        'list_tasks',
+        { ...params, mode: 'get' },
+        'legacy',
+        readTasks,
+      ),
+    );
+    assert.equal(object(seen.task).title, input.title);
+    assert.equal(object(seen.task).priority, 2);
+    const listed = success(
+      await callRead(
+        'list_tasks',
+        { workspaceId, list: 'upcoming', scope: 'all' },
+        'modern',
+        readTasks,
+      ),
+    );
+    assert.ok(items(listed, 'tasks').some((t) => t.id === made.taskId));
+    const changed = success(
+      await callRead(
+        'update_task',
+        {
+          ...params,
+          seenRevision: made.revision,
+          command: {
+            kind: 'edit',
+            fields: { title: 'Renew the registration' },
+          },
+        },
+        'legacy',
+        tasks,
+      ),
+    );
+    const complete = {
+      ...params,
+      seenRevision: changed.revision,
+      occurrenceId: made.occurrenceId,
+    };
+    const done = success(
+      await callRead('complete_task', complete, 'modern', tasks),
+    );
+    assert.equal(done.state, 'completed');
+    assert.deepEqual(
+      success(await callRead('complete_task', complete, 'legacy', tasks)),
+      done,
+    );
+    const opened = success(
+      await callRead(
+        'complete_task',
+        {
+          ...params,
+          action: 'reopen',
+          seenRevision: done.revision,
+          completionId: done.completionId,
+        },
+        'modern',
+        tasks,
+      ),
+    );
+    assert.equal(opened.state, 'open');
+    for (const [credential, name, missing] of [
+      [tasks, 'list_notes', 'notes:read'],
+      [read, 'list_tasks', 'tasks:read'],
+      [readTasks, 'create_task', 'tasks:write'],
+    ] as const) {
+      const denied = await app.inject({
+        method: 'POST',
+        url: '/mcp',
+        headers: modernHeaders('tools/call', credential, name),
+        payload: modern('tools/call', { name, arguments: {} }),
+      });
+      assert.equal(denied.statusCode, 403);
+      assert.ok(
+        String(denied.headers['www-authenticate']).includes(
+          'scope="' + missing + '"',
+        ),
+      );
+    }
+    const grant = await identity.oauthTokenIdentity(
+      createHash('sha256').update(tasks).digest('hex'),
+      resource,
+    );
+    assert.ok(grant);
+    await withToolDelegation(grant, ['listFiles'], async () => {
+      const result = await app.inject({
+        url: '/api/workspaces/' + workspaceId + '/files',
+      });
+      assert.equal(result.statusCode, 403);
+    });
+  });
   await test('each production read tool serves real notes through both protocol eras', async () => {
     for (const era of ['modern', 'legacy']) {
       const workspaces = success(await callRead('list_workspaces', {}, era));
@@ -2157,7 +2270,7 @@ try {
         );
         assert.match(
           String(answer.headers['www-authenticate']),
-          /scope="notes:read notes:write"/,
+          /scope="notes:write"/,
         );
         assert.match(
           String(answer.headers['www-authenticate']),

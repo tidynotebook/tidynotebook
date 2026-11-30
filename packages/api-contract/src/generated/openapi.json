@@ -7798,6 +7798,11 @@
             "mcpAccessToken": [
               "notes:read"
             ]
+          },
+          {
+            "mcpAccessToken": [
+              "tasks:read"
+            ]
           }
         ],
         "x-notesapp-protocol": "mcp",
@@ -7963,6 +7968,11 @@
           {
             "mcpAccessToken": [
               "notes:read"
+            ]
+          },
+          {
+            "mcpAccessToken": [
+              "tasks:read"
             ]
           }
         ],
@@ -8390,7 +8400,9 @@
             "tokenUrl": "/api/auth/oauth2/token",
             "scopes": {
               "notes:read": "Read notes in the account.",
-              "notes:write": "Change notes in the account."
+              "notes:write": "Change notes in the account.",
+              "tasks:read": "Read tasks in the account.",
+              "tasks:write": "Change tasks in the account."
             }
           }
         }
@@ -12610,12 +12622,14 @@
             "type": "array",
             "readOnly": true,
             "uniqueItems": true,
-            "maxItems": 2,
+            "maxItems": 4,
             "items": {
               "type": "string",
               "enum": [
                 "notes:read",
-                "notes:write"
+                "notes:write",
+                "tasks:read",
+                "tasks:write"
               ]
             },
             "description": "The access that this account gives to the client."
@@ -15115,7 +15129,9 @@
               "type": "string",
               "enum": [
                 "notes:read",
-                "notes:write"
+                "notes:write",
+                "tasks:read",
+                "tasks:write"
               ]
             },
             "description": "The access scopes of this resource."

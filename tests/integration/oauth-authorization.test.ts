@@ -449,6 +449,8 @@ try {
     assert.deepEqual(metadata.data?.scopes_supported, [
       'notes:read',
       'notes:write',
+      'tasks:read',
+      'tasks:write',
       'offline_access',
     ]);
     assert.deepEqual(metadata.data?.response_types_supported, ['code']);

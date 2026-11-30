@@ -7,7 +7,7 @@ import {
   type McpTool,
 } from './registry.ts';
 
-await test('the production registry has the note tools of plan 022 and design 027', () => {
+await test('the production registry pins the scopes and operations of every note and task tool', () => {
   assert.deepEqual(
     mcpTools.map((tool) => [tool.definition.name, tool.scope, tool.operations]),
     [
@@ -31,19 +31,27 @@ await test('the production registry has the note tools of plan 022 and design 02
         'notes:write',
         ['getMutationReceipt', 'getFile', 'commitChangeset'],
       ],
+      [
+        'list_tasks',
+        'tasks:read',
+        ['listWorkspaces', 'listTasks', 'getTask', 'countTasks'],
+      ],
+      ['create_task', 'tasks:write', ['listWorkspaces', 'createTask']],
+      ['update_task', 'tasks:write', ['updateTask']],
+      ['complete_task', 'tasks:write', ['completeTask', 'reopenTask']],
     ],
   );
   for (const tool of mcpTools) {
     assert.equal(tool.definition.inputSchema.type, 'object');
     assert.equal(tool.definition.outputSchema?.type, 'object');
     assert.deepEqual(tool.definition.annotations, {
-      readOnlyHint: tool.scope === 'notes:read',
+      readOnlyHint: tool.scope.endsWith(':read'),
       destructiveHint: [
         'edit_note',
         'patch_note',
         'move_note_to_trash',
       ].includes(tool.definition.name),
-      idempotentHint: true,
+      idempotentHint: tool.definition.name !== 'create_task',
       openWorldHint: false,
     });
   }

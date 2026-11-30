@@ -14,11 +14,16 @@ await test('MCP scopes keep read access and refuse other access', () => {
     'notes:read',
     'notes:read notes:write',
     'notes:read offline_access',
+    'tasks:read tasks:write offline_access',
+    'notes:read tasks:read',
   ])
     assert.equal(oauthScopeAllowed(value), true);
   for (const value of [
     '',
     'notes:write',
+    'tasks:write notes:read',
+    'notes:write tasks:read',
+    'offline_access',
     'openid notes:read',
     'notes:read  notes:write',
   ])

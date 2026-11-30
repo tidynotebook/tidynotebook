@@ -365,6 +365,13 @@
       "when": 1796074636543,
       "tag": "0051_notification_privacy",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796077021582,
+      "tag": "0052_task_consent_areas",
+      "breakpoints": true
     }
   ]
 }

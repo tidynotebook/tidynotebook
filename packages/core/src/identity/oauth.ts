@@ -1,9 +1,16 @@
 /** The MCP authorization policy of record 0226. */
-export const oauthScopes = [
+export const oauthAreas = ['notes', 'tasks'] as const;
+export const oauthAreaScopes = [
   'notes:read',
   'notes:write',
-  'offline_access',
+  'tasks:read',
+  'tasks:write',
 ] as const;
+export type OAuthAreaScope = (typeof oauthAreaScopes)[number];
+export const oauthScopes = [...oauthAreaScopes, 'offline_access'] as const;
+export function isOAuthAreaScope(scope: string): scope is OAuthAreaScope {
+  return oauthAreaScopes.some((value) => value === scope);
+}
 export const oauthGrantTypes = ['authorization_code', 'refresh_token'] as const;
 export const oauthAccessLifetimeSeconds = 60 * 60;
 export const oauthRefreshLifetimeSeconds = 30 * 24 * 60 * 60;
@@ -23,11 +30,15 @@ export function oauthGrantCountAllowed(
   );
 }
 
-/** Read access is always present. Write access is an optional addition. */
+/** A write scope needs the read scope of the same area. */
 export function oauthScopeAllowed(value: string): boolean {
   const scopes = value.split(' ');
   return (
-    scopes.includes('notes:read') &&
+    oauthAreas.some((area) => scopes.includes(area + ':read')) &&
+    oauthAreas.every(
+      (area) =>
+        !scopes.includes(area + ':write') || scopes.includes(area + ':read'),
+    ) &&
     scopes.every((scope) => oauthScopes.some((known) => known === scope))
   );
 }
