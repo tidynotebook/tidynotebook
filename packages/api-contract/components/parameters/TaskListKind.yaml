@@ -1,0 +1,15 @@
+name: list
+in: query
+style: form
+explode: true
+required: false
+description: The list to read.
+schema:
+  type: string
+  enum:
+    - inbox
+    - today
+    - upcoming
+    - assignedToMe
+    - assignedToOthers
+    - trash

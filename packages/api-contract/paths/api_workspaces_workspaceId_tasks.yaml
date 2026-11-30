@@ -1,0 +1,66 @@
+get:
+  operationId: listTasks
+  summary: Read a page of tasks.
+  description: Read a page of tasks.
+  tags:
+    - tasks
+  parameters:
+    - $ref: ../components/parameters/RequestId.yaml
+    - $ref: ../components/parameters/WorkspaceId.yaml
+    - $ref: ../components/parameters/TaskListKind.yaml
+    - $ref: ../components/parameters/TaskListScope.yaml
+    - $ref: ../components/parameters/TaskPageCursor.yaml
+    - $ref: ../components/parameters/TaskPageLimit.yaml
+  responses:
+    '200':
+      $ref: ../components/responses/TaskList.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '409':
+      $ref: ../components/responses/Conflict.yaml
+    '422':
+      $ref: ../components/responses/UnprocessableContent.yaml
+    '423':
+      $ref: ../components/responses/AccountLocked.yaml
+    '500':
+      $ref: ../components/responses/ServerError.yaml
+post:
+  operationId: createTask
+  summary: Create a task in this workspace.
+  description: Create a task in this workspace.
+  tags:
+    - tasks
+  parameters:
+    - $ref: ../components/parameters/RequestId.yaml
+    - $ref: ../components/parameters/WorkspaceId.yaml
+  responses:
+    '200':
+      $ref: ../components/responses/TaskMutation.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '409':
+      $ref: ../components/responses/Conflict.yaml
+    '422':
+      $ref: ../components/responses/UnprocessableContent.yaml
+    '423':
+      $ref: ../components/responses/AccountLocked.yaml
+    '500':
+      $ref: ../components/responses/ServerError.yaml
+    '413':
+      $ref: ../components/responses/PayloadTooLarge.yaml
+    '415':
+      $ref: ../components/responses/UnsupportedMediaType.yaml
+  requestBody:
+    $ref: ../components/requestBodies/CreateTask.yaml

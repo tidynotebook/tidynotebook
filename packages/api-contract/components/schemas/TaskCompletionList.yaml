@@ -1,0 +1,28 @@
+type: object
+description: A page of completed occurrences with the tasks they name.
+additionalProperties: false
+properties:
+  items:
+    type: array
+    items:
+      type: object
+      description: One completion with its task.
+      additionalProperties: false
+      properties:
+        task:
+          $ref: ./WorkspaceTask.yaml
+        completion:
+          $ref: ./TaskCompletion.yaml
+      required:
+        - task
+        - completion
+    maxItems: 500
+  nextCursor:
+    oneOf:
+      - type: string
+        minLength: 1
+        maxLength: 2048
+      - type: 'null'
+required:
+  - items
+  - nextCursor

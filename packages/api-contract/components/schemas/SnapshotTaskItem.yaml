@@ -1,0 +1,13 @@
+type: object
+description: The task at the snapshot cursor.
+additionalProperties: false
+properties:
+  kind:
+    type: string
+    enum:
+      - task
+  task:
+    $ref: ./WorkspaceTask.yaml
+required:
+  - kind
+  - task

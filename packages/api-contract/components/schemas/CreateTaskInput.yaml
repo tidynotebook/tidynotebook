@@ -1,0 +1,67 @@
+type: object
+description: Create one task. A repeated mutation returns its saved result.
+additionalProperties: false
+properties:
+  mutationId:
+    $ref: ./Uuid.yaml
+  deviceId:
+    $ref: ./DeviceId.yaml
+  id:
+    $ref: ./Uuid.yaml
+  occurrenceId:
+    $ref: ./Uuid.yaml
+  position:
+    type: string
+    minLength: 1
+    maxLength: 256
+  title:
+    type: string
+    minLength: 1
+    maxLength: 500
+    pattern: ^[^\r\n]+$
+  description:
+    type: string
+    minLength: 0
+    maxLength: 10000
+  due:
+    oneOf:
+      - $ref: ./TaskDue.yaml
+      - type: 'null'
+  priority:
+    type: integer
+    minimum: 1
+    maximum: 4
+  assigneeId:
+    oneOf:
+      - $ref: ./Uuid.yaml
+      - type: 'null'
+  repeat:
+    oneOf:
+      - $ref: ./TaskRepeat.yaml
+      - type: 'null'
+  reminders:
+    type: array
+    items:
+      $ref: ./TaskReminder.yaml
+    maxItems: 10
+  source:
+    type: object
+    description: Source of the new task.
+    additionalProperties: false
+    properties:
+      url:
+        type: string
+        minLength: 1
+        maxLength: 2048
+        format: uri
+      key:
+        type: string
+        minLength: 1
+        maxLength: 1024
+required:
+  - mutationId
+  - deviceId
+  - id
+  - occurrenceId
+  - title
+  - position

@@ -1,0 +1,5 @@
+description: The saved result of one task mutation.
+content:
+  application/json:
+    schema:
+      $ref: ../schemas/TaskMutation.yaml

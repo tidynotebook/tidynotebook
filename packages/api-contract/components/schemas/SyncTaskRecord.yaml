@@ -1,0 +1,16 @@
+type: object
+description: One task change at a workspace cursor.
+additionalProperties: false
+properties:
+  kind:
+    type: string
+    enum:
+      - task
+  cursor:
+    $ref: ./SyncCursorValue.yaml
+  task:
+    $ref: ./WorkspaceTask.yaml
+required:
+  - kind
+  - cursor
+  - task

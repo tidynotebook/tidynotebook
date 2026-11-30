@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.js';
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape, urlSearchParamsBodySerializer } from './client/index.js';
-import type { AbortWorkspaceImportData, AbortWorkspaceImportErrors, AbortWorkspaceImportResponses, AcceptLegalDocumentsData, AcceptLegalDocumentsErrors, AcceptLegalDocumentsResponses, AcceptWorkspaceInviteData, AcceptWorkspaceInviteErrors, AcceptWorkspaceInviteResponses, CommitChangesetData, CommitChangesetErrors, CommitChangesetResponses, CompleteWorkspaceImportData, CompleteWorkspaceImportErrors, CompleteWorkspaceImportResponses, ContinueOAuthAuthorizationData, ContinueOAuthAuthorizationErrors, ContinueOAuthAuthorizationResponses, CreateApiKeyData, CreateApiKeyErrors, CreateApiKeyResponses, CreateFileData, CreateFileErrors, CreateFileResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, CreateOwnerData, CreateOwnerErrors, CreateOwnerResponses, CreatePublishedLinkData, CreatePublishedLinkErrors, CreatePublishedLinkResponses, CreateWorkspaceData, CreateWorkspaceErrors, CreateWorkspaceInvitesData, CreateWorkspaceInvitesErrors, CreateWorkspaceInvitesResponses, CreateWorkspaceResponses, DeclineWorkspaceInviteData, DeclineWorkspaceInviteErrors, DeclineWorkspaceInviteResponses, DeleteFileData, DeleteFileErrors, DeleteFileResponses, DeleteThemeData, DeleteThemeErrors, DeleteThemeResponses, DeleteWorkspaceData, DeleteWorkspaceErrors, DeleteWorkspaceResponses, DismissReportData, DismissReportErrors, DismissReportResponses, ExchangeOAuthTokenData, ExchangeOAuthTokenErrors, ExchangeOAuthTokenResponses, ExportNoteData, ExportNoteErrors, ExportNoteResponses, ExportWorkspaceData, ExportWorkspaceErrors, ExportWorkspaceResponses, FinalizeAttachmentData, FinalizeAttachmentErrors, FinalizeAttachmentResponses, FindOperatorAccountData, FindOperatorAccountErrors, FindOperatorAccountResponses, GetAccountData, GetAccountErrors, GetAccountResponses, GetAttachmentRevisionData, GetAttachmentRevisionErrors, GetAttachmentRevisionResponses, GetAuthSessionData, GetAuthSessionErrors, GetAuthSessionResponses, GetChangesData, GetChangesErrors, GetChangesResponses, GetDailyNoteSettingsData, GetDailyNoteSettingsErrors, GetDailyNoteSettingsResponses, GetFileData, GetFileErrors, GetFileResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetInstallationData, GetInstallationErrors, GetInstallationResponses, GetLegalDocumentData, GetLegalDocumentErrors, GetLegalDocumentResponses, GetLegalDocumentSettingsData, GetLegalDocumentSettingsErrors, GetLegalDocumentSettingsResponses, GetMcpMetadataData, GetMcpMetadataErrors, GetMcpMetadataResponses, GetMutationReceiptData, GetMutationReceiptErrors, GetMutationReceiptResponses, GetOAuthClientData, GetOAuthClientErrors, GetOAuthClientResponses, GetOAuthMetadataData, GetOAuthMetadataErrors, GetOAuthMetadataResponses, GetPublishedAttachmentData, GetPublishedAttachmentErrors, GetPublishedAttachmentResponses, GetPublishedPageData, GetPublishedPageErrors, GetPublishedPageResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetReportPageData, GetReportPageErrors, GetReportPageResponses, GetRevisionData, GetRevisionErrors, GetRevisionResponses, GetRootHealthData, GetRootHealthErrors, GetRootHealthResponses, GetRootMcpMetadataData, GetRootMcpMetadataErrors, GetRootMcpMetadataResponses, GetRootReadinessData, GetRootReadinessErrors, GetRootReadinessResponses, GetSetupStatusData, GetSetupStatusErrors, GetSetupStatusResponses, GetSignUpChallengeData, GetSignUpChallengeErrors, GetSignUpChallengeResponses, GetSnapshotPageData, GetSnapshotPageErrors, GetSnapshotPageResponses, GetSnapshotRevisionsData, GetSnapshotRevisionsErrors, GetSnapshotRevisionsResponses, GetSyncProtocolData, GetSyncProtocolErrors, GetSyncProtocolResponses, GetTemplateSettingsData, GetTemplateSettingsErrors, GetTemplateSettingsResponses, GiveOAuthConsentData, GiveOAuthConsentErrors, GiveOAuthConsentResponses, ImportThemeData, ImportThemeErrors, ImportThemeResponses, InspectWorkspaceExportData, InspectWorkspaceExportErrors, InspectWorkspaceExportResponses, LeaveWorkspaceData, LeaveWorkspaceErrors, LeaveWorkspaceResponses, ListAccountsData, ListAccountsErrors, ListAccountsResponses, ListApiKeysData, ListApiKeysErrors, ListApiKeysResponses, ListBacklinksData, ListBacklinksErrors, ListBacklinksResponses, ListConnectedAppsData, ListConnectedAppsErrors, ListConnectedAppsResponses, ListDeletedFilesData, ListDeletedFilesErrors, ListDeletedFilesResponses, ListFilesData, ListFilesErrors, ListFilesResponses, ListHistoryData, ListHistoryErrors, ListHistoryResponses, ListInvitationsData, ListInvitationsErrors, ListInvitationsResponses, ListMyWorkspaceInvitesData, ListMyWorkspaceInvitesErrors, ListMyWorkspaceInvitesResponses, ListOperatorAccountEventsData, ListOperatorAccountEventsErrors, ListOperatorAccountEventsResponses, ListPublishedLinksData, ListPublishedLinksErrors, ListPublishedLinksResponses, ListReportsData, ListReportsErrors, ListReportsResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListWorkspaceInvitesData, ListWorkspaceInvitesErrors, ListWorkspaceInvitesResponses, ListWorkspaceMembersData, ListWorkspaceMembersErrors, ListWorkspaceMembersResponses, ListWorkspacesData, ListWorkspacesErrors, ListWorkspacesResponses, OpenAccountPortalData, OpenAccountPortalErrors, OpenAccountPortalResponses, OpenMcpData, OpenMcpErrors, OpenMcpResponses, OpenPublishedPageData, OpenPublishedPageErrors, OpenPublishedPageResponses, OpenSyncNoticesData, OpenSyncNoticesErrors, PreviewPurgeData, PreviewPurgeErrors, PreviewPurgeResponses, PreviewWorkspaceInvitesData, PreviewWorkspaceInvitesErrors, PreviewWorkspaceInvitesResponses, PurgeFilesData, PurgeFilesErrors, PurgeFilesResponses, ReadInvitationData, ReadInvitationErrors, ReadInvitationResponses, ReadOperatorAccountData, ReadOperatorAccountErrors, ReadOperatorAccountResponses, ReadOperatorAccountSeatsData, ReadOperatorAccountSeatsErrors, ReadOperatorAccountSeatsResponses, ReadOperatorTotalsData, ReadOperatorTotalsErrors, ReadOperatorTotalsResponses, ReadWorkspaceInviteData, ReadWorkspaceInviteErrors, ReadWorkspaceInviteLinkData, ReadWorkspaceInviteLinkErrors, ReadWorkspaceInviteLinkResponses, ReadWorkspaceInviteResponses, RedeemAccountHandoffData, RedeemAccountHandoffErrors, RedeemAccountHandoffResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, RegisterOAuthClientData, RegisterOAuthClientErrors, RegisterOAuthClientResponses, RemoveAccountData, RemoveAccountErrors, RemoveAccountResponses, RemoveLegalDocumentData, RemoveLegalDocumentErrors, RemoveLegalDocumentResponses, RemoveMailSettingsData, RemoveMailSettingsErrors, RemoveMailSettingsResponses, RemoveOperatorAccountData, RemoveOperatorAccountErrors, RemoveOperatorAccountResponses, RemoveOwnAccountData, RemoveOwnAccountErrors, RemoveOwnAccountResponses, RemoveWorkspaceMemberData, RemoveWorkspaceMemberErrors, RemoveWorkspaceMemberResponses, ReportPublishedLinkData, ReportPublishedLinkErrors, ReportPublishedLinkResponses, RequestPasswordResetData, RequestPasswordResetErrors, RequestPasswordResetResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RestoreFileData, RestoreFileErrors, RestoreFileResponses, RestoreRevisionData, RestoreRevisionErrors, RestoreRevisionResponses, RevokeApiKeyData, RevokeApiKeyErrors, RevokeApiKeyResponses, RevokeConnectedAppData, RevokeConnectedAppErrors, RevokeConnectedAppResponses, RevokeInvitationData, RevokeInvitationErrors, RevokeInvitationResponses, RevokeOAuthTokenData, RevokeOAuthTokenErrors, RevokeOAuthTokenResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokePublishedLinkData, RevokePublishedLinkErrors, RevokePublishedLinkResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, RevokeWorkspaceInviteData, RevokeWorkspaceInviteErrors, RevokeWorkspaceInviteResponses, SearchFilesData, SearchFilesErrors, SearchFilesResponses, SendTestMessageData, SendTestMessageErrors, SendTestMessageResponses, SendWorkspaceImportPartData, SendWorkspaceImportPartErrors, SendWorkspaceImportPartResponses, ServeMcpData, ServeMcpErrors, ServeMcpResponses, SetOperatorAccountControlsData, SetOperatorAccountControlsErrors, SetOperatorAccountControlsResponses, SignInWithPasswordData, SignInWithPasswordErrors, SignInWithPasswordResponses, SignOutData, SignOutErrors, SignOutResponses, SignUpAccountData, SignUpAccountErrors, SignUpAccountResponses, StartSnapshotData, StartSnapshotErrors, StartSnapshotResponses, StartWorkspaceImportData, StartWorkspaceImportErrors, StartWorkspaceImportResponses, TakeDownReportedLinkData, TakeDownReportedLinkErrors, TakeDownReportedLinkResponses, UnlockPublishedLinkData, UnlockPublishedLinkErrors, UnlockPublishedLinkResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateDailyNoteSettingsData, UpdateDailyNoteSettingsErrors, UpdateDailyNoteSettingsResponses, UpdateFileData, UpdateFileErrors, UpdateFileResponses, UpdateInstallationData, UpdateInstallationErrors, UpdateInstallationResponses, UpdateLegalDocumentData, UpdateLegalDocumentErrors, UpdateLegalDocumentResponses, UpdateMailSettingsData, UpdateMailSettingsErrors, UpdateMailSettingsResponses, UpdatePreferencesData, UpdatePreferencesErrors, UpdatePreferencesResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateTemplateSettingsData, UpdateTemplateSettingsErrors, UpdateTemplateSettingsResponses, UpdateWorkspaceData, UpdateWorkspaceErrors, UpdateWorkspaceMemberRoleData, UpdateWorkspaceMemberRoleErrors, UpdateWorkspaceMemberRoleResponses, UpdateWorkspaceResponses, UploadAttachmentData, UploadAttachmentErrors, UploadAttachmentResponses, VerifyAddressData, VerifyAddressErrors, VerifyAddressResponses } from './types.gen.js';
+import type { AbortWorkspaceImportData, AbortWorkspaceImportErrors, AbortWorkspaceImportResponses, AcceptLegalDocumentsData, AcceptLegalDocumentsErrors, AcceptLegalDocumentsResponses, AcceptWorkspaceInviteData, AcceptWorkspaceInviteErrors, AcceptWorkspaceInviteResponses, CommitChangesetData, CommitChangesetErrors, CommitChangesetResponses, CompleteTaskData, CompleteTaskErrors, CompleteTaskResponses, CompleteWorkspaceImportData, CompleteWorkspaceImportErrors, CompleteWorkspaceImportResponses, ContinueOAuthAuthorizationData, ContinueOAuthAuthorizationErrors, ContinueOAuthAuthorizationResponses, CountTasksData, CountTasksErrors, CountTasksResponses, CreateApiKeyData, CreateApiKeyErrors, CreateApiKeyResponses, CreateFileData, CreateFileErrors, CreateFileResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, CreateOwnerData, CreateOwnerErrors, CreateOwnerResponses, CreatePublishedLinkData, CreatePublishedLinkErrors, CreatePublishedLinkResponses, CreateTaskData, CreateTaskErrors, CreateTaskResponses, CreateWorkspaceData, CreateWorkspaceErrors, CreateWorkspaceInvitesData, CreateWorkspaceInvitesErrors, CreateWorkspaceInvitesResponses, CreateWorkspaceResponses, DeclineWorkspaceInviteData, DeclineWorkspaceInviteErrors, DeclineWorkspaceInviteResponses, DeleteFileData, DeleteFileErrors, DeleteFileResponses, DeleteThemeData, DeleteThemeErrors, DeleteThemeResponses, DeleteWorkspaceData, DeleteWorkspaceErrors, DeleteWorkspaceResponses, DismissReportData, DismissReportErrors, DismissReportResponses, ExchangeOAuthTokenData, ExchangeOAuthTokenErrors, ExchangeOAuthTokenResponses, ExportNoteData, ExportNoteErrors, ExportNoteResponses, ExportWorkspaceData, ExportWorkspaceErrors, ExportWorkspaceResponses, FinalizeAttachmentData, FinalizeAttachmentErrors, FinalizeAttachmentResponses, FindOperatorAccountData, FindOperatorAccountErrors, FindOperatorAccountResponses, GetAccountData, GetAccountErrors, GetAccountResponses, GetAttachmentRevisionData, GetAttachmentRevisionErrors, GetAttachmentRevisionResponses, GetAuthSessionData, GetAuthSessionErrors, GetAuthSessionResponses, GetChangesData, GetChangesErrors, GetChangesResponses, GetDailyNoteSettingsData, GetDailyNoteSettingsErrors, GetDailyNoteSettingsResponses, GetFileData, GetFileErrors, GetFileResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetInstallationData, GetInstallationErrors, GetInstallationResponses, GetLegalDocumentData, GetLegalDocumentErrors, GetLegalDocumentResponses, GetLegalDocumentSettingsData, GetLegalDocumentSettingsErrors, GetLegalDocumentSettingsResponses, GetMcpMetadataData, GetMcpMetadataErrors, GetMcpMetadataResponses, GetMutationReceiptData, GetMutationReceiptErrors, GetMutationReceiptResponses, GetOAuthClientData, GetOAuthClientErrors, GetOAuthClientResponses, GetOAuthMetadataData, GetOAuthMetadataErrors, GetOAuthMetadataResponses, GetPublishedAttachmentData, GetPublishedAttachmentErrors, GetPublishedAttachmentResponses, GetPublishedPageData, GetPublishedPageErrors, GetPublishedPageResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetReportPageData, GetReportPageErrors, GetReportPageResponses, GetRevisionData, GetRevisionErrors, GetRevisionResponses, GetRootHealthData, GetRootHealthErrors, GetRootHealthResponses, GetRootMcpMetadataData, GetRootMcpMetadataErrors, GetRootMcpMetadataResponses, GetRootReadinessData, GetRootReadinessErrors, GetRootReadinessResponses, GetSetupStatusData, GetSetupStatusErrors, GetSetupStatusResponses, GetSignUpChallengeData, GetSignUpChallengeErrors, GetSignUpChallengeResponses, GetSnapshotPageData, GetSnapshotPageErrors, GetSnapshotPageResponses, GetSnapshotRevisionsData, GetSnapshotRevisionsErrors, GetSnapshotRevisionsResponses, GetSyncProtocolData, GetSyncProtocolErrors, GetSyncProtocolResponses, GetTaskData, GetTaskErrors, GetTaskResponses, GetTemplateSettingsData, GetTemplateSettingsErrors, GetTemplateSettingsResponses, GiveOAuthConsentData, GiveOAuthConsentErrors, GiveOAuthConsentResponses, ImportThemeData, ImportThemeErrors, ImportThemeResponses, InspectWorkspaceExportData, InspectWorkspaceExportErrors, InspectWorkspaceExportResponses, LeaveWorkspaceData, LeaveWorkspaceErrors, LeaveWorkspaceResponses, ListAccountsData, ListAccountsErrors, ListAccountsResponses, ListApiKeysData, ListApiKeysErrors, ListApiKeysResponses, ListBacklinksData, ListBacklinksErrors, ListBacklinksResponses, ListCompletionsData, ListCompletionsErrors, ListCompletionsResponses, ListConnectedAppsData, ListConnectedAppsErrors, ListConnectedAppsResponses, ListDeletedFilesData, ListDeletedFilesErrors, ListDeletedFilesResponses, ListFilesData, ListFilesErrors, ListFilesResponses, ListHistoryData, ListHistoryErrors, ListHistoryResponses, ListInvitationsData, ListInvitationsErrors, ListInvitationsResponses, ListMyWorkspaceInvitesData, ListMyWorkspaceInvitesErrors, ListMyWorkspaceInvitesResponses, ListOperatorAccountEventsData, ListOperatorAccountEventsErrors, ListOperatorAccountEventsResponses, ListPublishedLinksData, ListPublishedLinksErrors, ListPublishedLinksResponses, ListReportsData, ListReportsErrors, ListReportsResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListTasksData, ListTasksErrors, ListTasksResponses, ListWorkspaceInvitesData, ListWorkspaceInvitesErrors, ListWorkspaceInvitesResponses, ListWorkspaceMembersData, ListWorkspaceMembersErrors, ListWorkspaceMembersResponses, ListWorkspacesData, ListWorkspacesErrors, ListWorkspacesResponses, OpenAccountPortalData, OpenAccountPortalErrors, OpenAccountPortalResponses, OpenMcpData, OpenMcpErrors, OpenMcpResponses, OpenPublishedPageData, OpenPublishedPageErrors, OpenPublishedPageResponses, OpenSyncNoticesData, OpenSyncNoticesErrors, PreviewPurgeData, PreviewPurgeErrors, PreviewPurgeResponses, PreviewWorkspaceInvitesData, PreviewWorkspaceInvitesErrors, PreviewWorkspaceInvitesResponses, PurgeFilesData, PurgeFilesErrors, PurgeFilesResponses, PurgeTaskData, PurgeTaskErrors, PurgeTaskResponses, ReadInvitationData, ReadInvitationErrors, ReadInvitationResponses, ReadOperatorAccountData, ReadOperatorAccountErrors, ReadOperatorAccountResponses, ReadOperatorAccountSeatsData, ReadOperatorAccountSeatsErrors, ReadOperatorAccountSeatsResponses, ReadOperatorTotalsData, ReadOperatorTotalsErrors, ReadOperatorTotalsResponses, ReadWorkspaceInviteData, ReadWorkspaceInviteErrors, ReadWorkspaceInviteLinkData, ReadWorkspaceInviteLinkErrors, ReadWorkspaceInviteLinkResponses, ReadWorkspaceInviteResponses, RedeemAccountHandoffData, RedeemAccountHandoffErrors, RedeemAccountHandoffResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, RegisterOAuthClientData, RegisterOAuthClientErrors, RegisterOAuthClientResponses, RemoveAccountData, RemoveAccountErrors, RemoveAccountResponses, RemoveLegalDocumentData, RemoveLegalDocumentErrors, RemoveLegalDocumentResponses, RemoveMailSettingsData, RemoveMailSettingsErrors, RemoveMailSettingsResponses, RemoveOperatorAccountData, RemoveOperatorAccountErrors, RemoveOperatorAccountResponses, RemoveOwnAccountData, RemoveOwnAccountErrors, RemoveOwnAccountResponses, RemoveWorkspaceMemberData, RemoveWorkspaceMemberErrors, RemoveWorkspaceMemberResponses, ReopenTaskData, ReopenTaskErrors, ReopenTaskResponses, ReportPublishedLinkData, ReportPublishedLinkErrors, ReportPublishedLinkResponses, RequestPasswordResetData, RequestPasswordResetErrors, RequestPasswordResetResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RestoreFileData, RestoreFileErrors, RestoreFileResponses, RestoreRevisionData, RestoreRevisionErrors, RestoreRevisionResponses, RestoreTaskData, RestoreTaskErrors, RestoreTaskResponses, RevokeApiKeyData, RevokeApiKeyErrors, RevokeApiKeyResponses, RevokeConnectedAppData, RevokeConnectedAppErrors, RevokeConnectedAppResponses, RevokeInvitationData, RevokeInvitationErrors, RevokeInvitationResponses, RevokeOAuthTokenData, RevokeOAuthTokenErrors, RevokeOAuthTokenResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokePublishedLinkData, RevokePublishedLinkErrors, RevokePublishedLinkResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, RevokeWorkspaceInviteData, RevokeWorkspaceInviteErrors, RevokeWorkspaceInviteResponses, SearchFilesData, SearchFilesErrors, SearchFilesResponses, SendTestMessageData, SendTestMessageErrors, SendTestMessageResponses, SendWorkspaceImportPartData, SendWorkspaceImportPartErrors, SendWorkspaceImportPartResponses, ServeMcpData, ServeMcpErrors, ServeMcpResponses, SetOperatorAccountControlsData, SetOperatorAccountControlsErrors, SetOperatorAccountControlsResponses, SignInWithPasswordData, SignInWithPasswordErrors, SignInWithPasswordResponses, SignOutData, SignOutErrors, SignOutResponses, SignUpAccountData, SignUpAccountErrors, SignUpAccountResponses, StartSnapshotData, StartSnapshotErrors, StartSnapshotResponses, StartWorkspaceImportData, StartWorkspaceImportErrors, StartWorkspaceImportResponses, TakeDownReportedLinkData, TakeDownReportedLinkErrors, TakeDownReportedLinkResponses, TrashTaskData, TrashTaskErrors, TrashTaskResponses, UnlockPublishedLinkData, UnlockPublishedLinkErrors, UnlockPublishedLinkResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateDailyNoteSettingsData, UpdateDailyNoteSettingsErrors, UpdateDailyNoteSettingsResponses, UpdateFileData, UpdateFileErrors, UpdateFileResponses, UpdateInstallationData, UpdateInstallationErrors, UpdateInstallationResponses, UpdateLegalDocumentData, UpdateLegalDocumentErrors, UpdateLegalDocumentResponses, UpdateMailSettingsData, UpdateMailSettingsErrors, UpdateMailSettingsResponses, UpdatePreferencesData, UpdatePreferencesErrors, UpdatePreferencesResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateTaskData, UpdateTaskErrors, UpdateTaskResponses, UpdateTemplateSettingsData, UpdateTemplateSettingsErrors, UpdateTemplateSettingsResponses, UpdateWorkspaceData, UpdateWorkspaceErrors, UpdateWorkspaceMemberRoleData, UpdateWorkspaceMemberRoleErrors, UpdateWorkspaceMemberRoleResponses, UpdateWorkspaceResponses, UploadAttachmentData, UploadAttachmentErrors, UploadAttachmentResponses, VerifyAddressData, VerifyAddressErrors, VerifyAddressResponses } from './types.gen.js';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -2036,7 +2036,7 @@ export const getSnapshotRevisions = <ThrowOnError extends boolean = false>(optio
 /**
  * Capture a consistent download snapshot of a workspace.
  *
- * Captures the accepted file metadata and the workspace high-water cursor in one repeatable-read transaction and materializes bounded metadata pages for 15 minutes. Each item names an immutable revision identifier; content transfer reuses the revision read by that identifier, never a later current head. The syncVersion names the sync protocol version; only version 1 is served and any other value is rejected without changing data.
+ * Captures the accepted file metadata and the workspace high-water cursor in one repeatable-read transaction and materializes bounded metadata pages for 15 minutes. Each item names an immutable revision identifier; content transfer reuses the revision read by that identifier, never a later current head. The syncVersion names the sync protocol version; version 2 also pins task records and recent completions.
  */
 export const startSnapshot = <ThrowOnError extends boolean = false>(options: Options<StartSnapshotData, ThrowOnError>): RequestResult<StartSnapshotResponses, StartSnapshotErrors, ThrowOnError> => (options.client ?? client).post<StartSnapshotResponses, StartSnapshotErrors, ThrowOnError>({
     security: [{
@@ -2073,6 +2073,243 @@ export const getSnapshotPage = <ThrowOnError extends boolean = false>(options: O
         }],
     url: '/api/workspaces/{workspaceId}/sync/snapshots/{token}',
     ...options
+});
+
+/**
+ * Read a page of tasks.
+ *
+ * Read a page of tasks.
+ */
+export const listTasks = <ThrowOnError extends boolean = false>(options: Options<ListTasksData, ThrowOnError>): RequestResult<ListTasksResponses, ListTasksErrors, ThrowOnError> => (options.client ?? client).get<ListTasksResponses, ListTasksErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'notesapp_session',
+            type: 'apiKey'
+        }, {
+            key: 'personalApiKey',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/api/workspaces/{workspaceId}/tasks',
+    ...options
+});
+
+/**
+ * Create a task in this workspace.
+ *
+ * Create a task in this workspace.
+ */
+export const createTask = <ThrowOnError extends boolean = false>(options: Options<CreateTaskData, ThrowOnError>): RequestResult<CreateTaskResponses, CreateTaskErrors, ThrowOnError> => (options.client ?? client).post<CreateTaskResponses, CreateTaskErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'notesapp_session',
+            type: 'apiKey'
+        }, {
+            key: 'personalApiKey',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/api/workspaces/{workspaceId}/tasks',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Read completed occurrences, newest first.
+ *
+ * Read completed occurrences, newest first.
+ */
+export const listCompletions = <ThrowOnError extends boolean = false>(options: Options<ListCompletionsData, ThrowOnError>): RequestResult<ListCompletionsResponses, ListCompletionsErrors, ThrowOnError> => (options.client ?? client).get<ListCompletionsResponses, ListCompletionsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'notesapp_session',
+            type: 'apiKey'
+        }, {
+            key: 'personalApiKey',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/api/workspaces/{workspaceId}/tasks/completions',
+    ...options
+});
+
+/**
+ * Count tasks that are overdue or due today.
+ *
+ * Count tasks that are overdue or due today.
+ */
+export const countTasks = <ThrowOnError extends boolean = false>(options: Options<CountTasksData, ThrowOnError>): RequestResult<CountTasksResponses, CountTasksErrors, ThrowOnError> => (options.client ?? client).get<CountTasksResponses, CountTasksErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'notesapp_session',
+            type: 'apiKey'
+        }, {
+            key: 'personalApiKey',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/api/workspaces/{workspaceId}/tasks/count',
+    ...options
+});
+
+/**
+ * Read one task with its reminders.
+ *
+ * Read one task with its reminders.
+ */
+export const getTask = <ThrowOnError extends boolean = false>(options: Options<GetTaskData, ThrowOnError>): RequestResult<GetTaskResponses, GetTaskErrors, ThrowOnError> => (options.client ?? client).get<GetTaskResponses, GetTaskErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'notesapp_session',
+            type: 'apiKey'
+        }, {
+            key: 'personalApiKey',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/api/workspaces/{workspaceId}/tasks/{taskId}',
+    ...options
+});
+
+/**
+ * Change a workspace task.
+ *
+ * Change a workspace task.
+ */
+export const updateTask = <ThrowOnError extends boolean = false>(options: Options<UpdateTaskData, ThrowOnError>): RequestResult<UpdateTaskResponses, UpdateTaskErrors, ThrowOnError> => (options.client ?? client).patch<UpdateTaskResponses, UpdateTaskErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'notesapp_session',
+            type: 'apiKey'
+        }, {
+            key: 'personalApiKey',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/api/workspaces/{workspaceId}/tasks/{taskId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Complete one occurrence.
+ *
+ * Complete one occurrence.
+ */
+export const completeTask = <ThrowOnError extends boolean = false>(options: Options<CompleteTaskData, ThrowOnError>): RequestResult<CompleteTaskResponses, CompleteTaskErrors, ThrowOnError> => (options.client ?? client).post<CompleteTaskResponses, CompleteTaskErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'notesapp_session',
+            type: 'apiKey'
+        }, {
+            key: 'personalApiKey',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/api/workspaces/{workspaceId}/tasks/{taskId}/completions',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a task permanently.
+ *
+ * Delete a task permanently.
+ */
+export const purgeTask = <ThrowOnError extends boolean = false>(options: Options<PurgeTaskData, ThrowOnError>): RequestResult<PurgeTaskResponses, PurgeTaskErrors, ThrowOnError> => (options.client ?? client).post<PurgeTaskResponses, PurgeTaskErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'notesapp_session',
+            type: 'apiKey'
+        }, {
+            key: 'personalApiKey',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/api/workspaces/{workspaceId}/tasks/{taskId}/purge',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Reopen the named completion.
+ *
+ * Reopen the named completion.
+ */
+export const reopenTask = <ThrowOnError extends boolean = false>(options: Options<ReopenTaskData, ThrowOnError>): RequestResult<ReopenTaskResponses, ReopenTaskErrors, ThrowOnError> => (options.client ?? client).post<ReopenTaskResponses, ReopenTaskErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'notesapp_session',
+            type: 'apiKey'
+        }, {
+            key: 'personalApiKey',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/api/workspaces/{workspaceId}/tasks/{taskId}/reopen',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Restore a task from Trash.
+ *
+ * Restore a task from Trash.
+ */
+export const restoreTask = <ThrowOnError extends boolean = false>(options: Options<RestoreTaskData, ThrowOnError>): RequestResult<RestoreTaskResponses, RestoreTaskErrors, ThrowOnError> => (options.client ?? client).post<RestoreTaskResponses, RestoreTaskErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'notesapp_session',
+            type: 'apiKey'
+        }, {
+            key: 'personalApiKey',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/api/workspaces/{workspaceId}/tasks/{taskId}/restore',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Move a task to Trash.
+ *
+ * Move a task to Trash.
+ */
+export const trashTask = <ThrowOnError extends boolean = false>(options: Options<TrashTaskData, ThrowOnError>): RequestResult<TrashTaskResponses, TrashTaskErrors, ThrowOnError> => (options.client ?? client).post<TrashTaskResponses, TrashTaskErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'notesapp_session',
+            type: 'apiKey'
+        }, {
+            key: 'personalApiKey',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/api/workspaces/{workspaceId}/tasks/{taskId}/trash',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**

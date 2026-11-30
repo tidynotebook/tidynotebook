@@ -1,0 +1,130 @@
+type: object
+description: An anchored repeat rule with an inclusive end date.
+additionalProperties: false
+properties:
+  pattern:
+    oneOf:
+      - type: object
+        description: Calendar rule for each repeat.
+        additionalProperties: false
+        properties:
+          frequency:
+            type: string
+            enum:
+              - daily
+        required:
+          - frequency
+      - type: object
+        description: Calendar rule for each repeat.
+        additionalProperties: false
+        properties:
+          frequency:
+            type: string
+            enum:
+              - weekdays
+        required:
+          - frequency
+      - type: object
+        description: Calendar rule for each repeat.
+        additionalProperties: false
+        properties:
+          frequency:
+            type: string
+            enum:
+              - weekly
+          weekdays:
+            type: array
+            items:
+              type: integer
+              minimum: 1
+              maximum: 7
+            maxItems: 7
+            minItems: 1
+            uniqueItems: true
+        required:
+          - frequency
+          - weekdays
+      - type: object
+        description: Calendar rule for each repeat.
+        additionalProperties: false
+        properties:
+          frequency:
+            type: string
+            enum:
+              - monthly
+          'on':
+            oneOf:
+              - type: object
+                description: Day of the month.
+                additionalProperties: false
+                properties:
+                  day:
+                    oneOf:
+                      - type: integer
+                        minimum: 1
+                        maximum: 31
+                      - type: string
+                        enum:
+                          - last
+                required:
+                  - day
+              - type: object
+                description: Weekday of the month.
+                additionalProperties: false
+                properties:
+                  ordinal:
+                    oneOf:
+                      - type: integer
+                        minimum: 1
+                        maximum: 4
+                      - type: string
+                        enum:
+                          - last
+                  weekday:
+                    type: integer
+                    minimum: 1
+                    maximum: 7
+                required:
+                  - ordinal
+                  - weekday
+        required:
+          - frequency
+          - 'on'
+      - type: object
+        description: Calendar rule for each repeat.
+        additionalProperties: false
+        properties:
+          frequency:
+            type: string
+            enum:
+              - yearly
+          month:
+            type: integer
+            minimum: 1
+            maximum: 12
+          day:
+            type: integer
+            minimum: 1
+            maximum: 31
+        required:
+          - frequency
+          - month
+          - day
+  anchor:
+    type: string
+    minLength: 10
+    maxLength: 10
+    format: date
+  interval:
+    type: integer
+    minimum: 1
+    maximum: 365
+  until:
+    type: string
+    minLength: 10
+    maxLength: 10
+    format: date
+required:
+  - pattern
+  - anchor
+  - interval

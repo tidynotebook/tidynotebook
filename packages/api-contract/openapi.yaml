@@ -31,6 +31,8 @@ tags:
     description: >-
       Accounts, invitations, and the settings of the installation. Only an
       administrator reaches these operations, and none of them reads a note.
+  - name: tasks
+    description: Workspace tasks, occurrences and reminders.
   - name: workspaces
     description: Workspace containers for the files of an account.
   - name: files
@@ -64,6 +66,24 @@ security:
   - sessionCookie: []
   - personalApiKey: []
 paths:
+  /api/workspaces/{workspaceId}/tasks/{taskId}/purge:
+    $ref: './paths/api_workspaces_workspaceId_tasks_taskId_purge.yaml'
+  /api/workspaces/{workspaceId}/tasks/{taskId}/restore:
+    $ref: './paths/api_workspaces_workspaceId_tasks_taskId_restore.yaml'
+  /api/workspaces/{workspaceId}/tasks/{taskId}/trash:
+    $ref: './paths/api_workspaces_workspaceId_tasks_taskId_trash.yaml'
+  /api/workspaces/{workspaceId}/tasks/{taskId}/reopen:
+    $ref: './paths/api_workspaces_workspaceId_tasks_taskId_reopen.yaml'
+  /api/workspaces/{workspaceId}/tasks/{taskId}/completions:
+    $ref: './paths/api_workspaces_workspaceId_tasks_taskId_completions.yaml'
+  /api/workspaces/{workspaceId}/tasks/{taskId}:
+    $ref: './paths/api_workspaces_workspaceId_tasks_taskId.yaml'
+  /api/workspaces/{workspaceId}/tasks/completions:
+    $ref: './paths/api_workspaces_workspaceId_tasks_completions.yaml'
+  /api/workspaces/{workspaceId}/tasks/count:
+    $ref: './paths/api_workspaces_workspaceId_tasks_count.yaml'
+  /api/workspaces/{workspaceId}/tasks:
+    $ref: './paths/api_workspaces_workspaceId_tasks.yaml'
   /mcp:
     $ref: './paths/mcp.yaml'
   /.well-known/oauth-protected-resource/mcp:
@@ -281,6 +301,18 @@ components:
     operatorToken:
       $ref: './components/securitySchemes/operatorToken.yaml'
   parameters:
+    FeedVersion:
+      $ref: './components/parameters/FeedVersion.yaml'
+    TaskPageLimit:
+      $ref: './components/parameters/TaskPageLimit.yaml'
+    TaskPageCursor:
+      $ref: './components/parameters/TaskPageCursor.yaml'
+    TaskListScope:
+      $ref: './components/parameters/TaskListScope.yaml'
+    TaskListKind:
+      $ref: './components/parameters/TaskListKind.yaml'
+    TaskId:
+      $ref: './components/parameters/TaskId.yaml'
     MutationId:
       $ref: './components/parameters/MutationId.yaml'
     RequestDigest:
@@ -366,6 +398,20 @@ components:
     AfterAccountId:
       $ref: './components/parameters/AfterAccountId.yaml'
   requestBodies:
+    PurgeTask:
+      $ref: './components/requestBodies/PurgeTask.yaml'
+    RestoreTask:
+      $ref: './components/requestBodies/RestoreTask.yaml'
+    TrashTask:
+      $ref: './components/requestBodies/TrashTask.yaml'
+    ReopenTask:
+      $ref: './components/requestBodies/ReopenTask.yaml'
+    CompleteTask:
+      $ref: './components/requestBodies/CompleteTask.yaml'
+    UpdateTask:
+      $ref: './components/requestBodies/UpdateTask.yaml'
+    CreateTask:
+      $ref: './components/requestBodies/CreateTask.yaml'
     PreferencesUpdate:
       $ref: './components/requestBodies/PreferencesUpdate.yaml'
     ThemeImport:
@@ -433,6 +479,16 @@ components:
     WorkspaceInvitesCreate:
       $ref: './components/requestBodies/WorkspaceInvitesCreate.yaml'
   responses:
+    TaskMutation:
+      $ref: './components/responses/TaskMutation.yaml'
+    TaskCompletionList:
+      $ref: './components/responses/TaskCompletionList.yaml'
+    TaskCount:
+      $ref: './components/responses/TaskCount.yaml'
+    TaskList:
+      $ref: './components/responses/TaskList.yaml'
+    TaskView:
+      $ref: './components/responses/TaskView.yaml'
     Health:
       $ref: './components/responses/Health.yaml'
     Readiness:
@@ -644,6 +700,52 @@ components:
     WorkspaceMemberPage:
       $ref: './components/responses/WorkspaceMemberPage.yaml'
   schemas:
+    SnapshotCompletionItem:
+      $ref: './components/schemas/SnapshotCompletionItem.yaml'
+    SnapshotTaskItem:
+      $ref: './components/schemas/SnapshotTaskItem.yaml'
+    SyncTaskPurgeRecord:
+      $ref: './components/schemas/SyncTaskPurgeRecord.yaml'
+    SyncTaskReopenRecord:
+      $ref: './components/schemas/SyncTaskReopenRecord.yaml'
+    SyncTaskCompletionRecord:
+      $ref: './components/schemas/SyncTaskCompletionRecord.yaml'
+    SyncTaskRecord:
+      $ref: './components/schemas/SyncTaskRecord.yaml'
+    TaskMutation:
+      $ref: './components/schemas/TaskMutation.yaml'
+    TaskCompletionList:
+      $ref: './components/schemas/TaskCompletionList.yaml'
+    TaskCount:
+      $ref: './components/schemas/TaskCount.yaml'
+    TaskList:
+      $ref: './components/schemas/TaskList.yaml'
+    TaskView:
+      $ref: './components/schemas/TaskView.yaml'
+    PurgeTaskInput:
+      $ref: './components/schemas/PurgeTaskInput.yaml'
+    RestoreTaskInput:
+      $ref: './components/schemas/RestoreTaskInput.yaml'
+    TrashTaskInput:
+      $ref: './components/schemas/TrashTaskInput.yaml'
+    ReopenTaskInput:
+      $ref: './components/schemas/ReopenTaskInput.yaml'
+    CompleteTaskInput:
+      $ref: './components/schemas/CompleteTaskInput.yaml'
+    UpdateTaskInput:
+      $ref: './components/schemas/UpdateTaskInput.yaml'
+    CreateTaskInput:
+      $ref: './components/schemas/CreateTaskInput.yaml'
+    TaskCompletion:
+      $ref: './components/schemas/TaskCompletion.yaml'
+    WorkspaceTask:
+      $ref: './components/schemas/WorkspaceTask.yaml'
+    TaskReminder:
+      $ref: './components/schemas/TaskReminder.yaml'
+    TaskRepeat:
+      $ref: './components/schemas/TaskRepeat.yaml'
+    TaskDue:
+      $ref: './components/schemas/TaskDue.yaml'
     HealthReport:
       $ref: './components/schemas/HealthReport.yaml'
     ReadinessReport:

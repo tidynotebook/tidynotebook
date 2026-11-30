@@ -1,0 +1,13 @@
+type: object
+description: A completion at the snapshot cursor.
+additionalProperties: false
+properties:
+  kind:
+    type: string
+    enum:
+      - task_completion
+  completion:
+    $ref: ./TaskCompletion.yaml
+required:
+  - kind
+  - completion

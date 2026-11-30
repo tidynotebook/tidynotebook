@@ -52,4 +52,7 @@ properties:
     description: The captured items of this page, ordered by file.
     maxItems: 500
     items:
-      $ref: './SnapshotItem.yaml'
+      oneOf:
+        - $ref: './SnapshotItem.yaml'
+        - $ref: './SnapshotTaskItem.yaml'
+        - $ref: './SnapshotCompletionItem.yaml'

@@ -1,0 +1,5 @@
+description: A page of completed occurrences with the tasks they name.
+content:
+  application/json:
+    schema:
+      $ref: ../schemas/TaskCompletionList.yaml

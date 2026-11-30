@@ -1,0 +1,121 @@
+type: object
+description: One workspace task, including its current reminders.
+additionalProperties: false
+properties:
+  title:
+    type: string
+    minLength: 1
+    maxLength: 500
+    pattern: ^[^\r\n]+$
+  description:
+    type: string
+    minLength: 0
+    maxLength: 10000
+  due:
+    oneOf:
+      - $ref: ./TaskDue.yaml
+      - type: 'null'
+  priority:
+    type: integer
+    minimum: 1
+    maximum: 4
+  assigneeId:
+    oneOf:
+      - $ref: ./Uuid.yaml
+      - type: 'null'
+  repeat:
+    oneOf:
+      - $ref: ./TaskRepeat.yaml
+      - type: 'null'
+  id:
+    $ref: ./Uuid.yaml
+  workspaceId:
+    $ref: ./Uuid.yaml
+  occurrenceId:
+    $ref: ./Uuid.yaml
+  position:
+    type: string
+    minLength: 1
+    maxLength: 256
+  revision:
+    type: integer
+    minimum: 1
+    maximum: 2147483647
+  state:
+    type: string
+    enum:
+      - open
+      - completed
+  source:
+    oneOf:
+      - type: object
+        description: The source of a task. The server supplies the client ID.
+        additionalProperties: false
+        properties:
+          url:
+            oneOf:
+              - type: string
+                minLength: 1
+                maxLength: 2048
+                format: uri
+              - type: 'null'
+          key:
+            oneOf:
+              - type: string
+                minLength: 1
+                maxLength: 1024
+              - type: 'null'
+          clientId:
+            oneOf:
+              - type: string
+                minLength: 1
+                maxLength: 256
+              - type: 'null'
+        required:
+          - url
+          - key
+          - clientId
+      - type: 'null'
+  createdBy:
+    $ref: ./Uuid.yaml
+  createdByGrant:
+    oneOf:
+      - type: string
+        minLength: 1
+        maxLength: 256
+      - type: 'null'
+  trashedAt:
+    oneOf:
+      - type: string
+        minLength: 20
+        maxLength: 64
+        format: date-time
+      - type: 'null'
+  trashToken:
+    oneOf:
+      - $ref: ./Uuid.yaml
+      - type: 'null'
+  reminders:
+    type: array
+    items:
+      $ref: ./TaskReminder.yaml
+    maxItems: 10
+required:
+  - title
+  - description
+  - due
+  - priority
+  - assigneeId
+  - repeat
+  - id
+  - workspaceId
+  - occurrenceId
+  - position
+  - revision
+  - state
+  - source
+  - createdBy
+  - createdByGrant
+  - trashedAt
+  - trashToken
+  - reminders

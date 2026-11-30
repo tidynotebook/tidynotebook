@@ -1,0 +1,6 @@
+required: true
+description: Restore the task from Trash.
+content:
+  application/json:
+    schema:
+      $ref: ../schemas/RestoreTaskInput.yaml

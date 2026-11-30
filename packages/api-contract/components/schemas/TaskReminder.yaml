@@ -1,0 +1,64 @@
+description: One reminder of a task.
+oneOf:
+  - type: object
+    description: One reminder of a task.
+    additionalProperties: false
+    properties:
+      kind:
+        type: string
+        enum:
+          - automatic
+      id:
+        $ref: ./Uuid.yaml
+    required:
+      - kind
+      - id
+  - type: object
+    description: One reminder of a task.
+    additionalProperties: false
+    properties:
+      kind:
+        type: string
+        enum:
+          - relative
+      id:
+        $ref: ./Uuid.yaml
+      minutes:
+        type: integer
+        minimum: 0
+        maximum: 40320
+    required:
+      - kind
+      - id
+      - minutes
+  - type: object
+    description: One reminder of a task.
+    additionalProperties: false
+    properties:
+      kind:
+        type: string
+        enum:
+          - absolute
+      id:
+        $ref: ./Uuid.yaml
+      date:
+        type: string
+        minLength: 10
+        maxLength: 10
+        format: date
+      time:
+        type: string
+        minLength: 5
+        maxLength: 5
+        pattern: ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$
+      occurrenceId:
+        $ref: ./Uuid.yaml
+      spent:
+        type: boolean
+    required:
+      - kind
+      - id
+      - date
+      - time
+      - occurrenceId
+      - spent

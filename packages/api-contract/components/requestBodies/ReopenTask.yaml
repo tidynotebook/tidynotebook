@@ -1,0 +1,6 @@
+required: true
+description: Reopen the last completion.
+content:
+  application/json:
+    schema:
+      $ref: ../schemas/ReopenTaskInput.yaml

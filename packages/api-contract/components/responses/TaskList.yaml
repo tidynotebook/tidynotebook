@@ -1,0 +1,5 @@
+description: A page of tasks in list order.
+content:
+  application/json:
+    schema:
+      $ref: ../schemas/TaskList.yaml

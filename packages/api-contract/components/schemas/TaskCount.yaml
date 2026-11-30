@@ -1,0 +1,10 @@
+type: object
+description: The number of open tasks assigned to the account that are overdue or due today.
+additionalProperties: false
+properties:
+  count:
+    type: integer
+    minimum: 0
+    maximum: 2147483647
+required:
+  - count

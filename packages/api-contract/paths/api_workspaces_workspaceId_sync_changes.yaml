@@ -17,6 +17,7 @@ get:
     - $ref: '../components/parameters/WorkspaceId.yaml'
     - $ref: '../components/parameters/SyncCursor.yaml'
     - $ref: '../components/parameters/SyncLimit.yaml'
+    - $ref: '../components/parameters/FeedVersion.yaml'
   responses:
     '200':
       $ref: '../components/responses/SyncChanges.yaml'
