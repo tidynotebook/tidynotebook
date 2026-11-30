@@ -50,6 +50,13 @@ await test('the account contract names every browser session operation', () => {
   const cookieOnly = new Set([
     'openSyncNotices',
     'revokeOtherSessions',
+    'listNotificationChannels',
+    'createNotificationChannel',
+    'updateNotificationChannel',
+    'deleteNotificationChannel',
+    'testNotificationChannel',
+    'registerPushChannel',
+    'getPushKey',
     'listWorkspaceMembers',
     'updateWorkspaceMemberRole',
     'removeWorkspaceMember',
