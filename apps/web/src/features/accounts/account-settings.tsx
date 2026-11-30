@@ -979,12 +979,12 @@ export function SettingsModal({
         section={settingsSection('export')}
         grouped
         rows
-        description="A zip of every note and image, with their folders."
+        description="Download a zip file of this workspace."
       >
         <SettingActionRow
           label="Export this workspace"
           actionLabel="Export"
-          help="A zip of every note and image, with their folders."
+          help="Includes your notes, images, tasks, reminders and completion history."
           disabled={exporting}
           onClick={() => {
             setExportError('');
