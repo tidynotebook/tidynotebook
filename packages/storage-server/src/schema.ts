@@ -157,6 +157,10 @@ export const reportReason = pgEnum('report_reason', [
 export const syncEntityKind = pgEnum('sync_entity_kind', [
   'file',
   'membership',
+  'task',
+  'task_completion',
+  'task_reopen',
+  'task_purge',
 ]);
 
 /**
@@ -946,6 +950,10 @@ export const syncChanges = pgTable(
       .notNull()
       .references(() => workspaces.id),
     cursor: bigint('cursor', { mode: 'bigint' }).notNull(),
+    visibleToVersionOne: boolean('visible_to_version_one')
+      .notNull()
+      .default(true),
+    payload: jsonb('payload'),
     entityKind: syncEntityKind('entity_kind').notNull(),
     entityId: uuid('entity_id').notNull(),
     revisionId: uuid('revision_id'),
@@ -955,6 +963,9 @@ export const syncChanges = pgTable(
       .defaultNow(),
   },
   (table) => [
+    index('sync_changes_v1_cursor_idx')
+      .on(table.workspaceId, table.cursor)
+      .where(sql`${table.visibleToVersionOne}`),
     primaryKey({
       columns: [
         table.workspaceId,
@@ -1589,6 +1600,13 @@ export const accountPreferences = pgTable('account_preferences', {
   accountId: uuid('account_id')
     .primaryKey()
     .references(() => accounts.id),
+  timeZone: text('time_zone'),
+  timeZoneAutomatic: boolean('time_zone_automatic').notNull().default(true),
+  taskPreferenceVersion: integer('task_preference_version')
+    .notNull()
+    .default(0),
+  taskAllWorkspaces: boolean('task_all_workspaces').notNull().default(false),
+  automaticReminderMinutes: integer('automatic_reminder_minutes').default(0),
   theme: text('theme').notNull().default('system'),
   themeFamily: text('theme_family').notNull().default('default'),
   spellCheck: boolean('spell_check').notNull().default(true),
@@ -2067,5 +2085,264 @@ export const revisionContributors = pgTable(
       columns: [table.workspaceId, table.revisionId],
       foreignColumns: [revisions.workspaceId, revisions.id],
     }).onDelete('cascade'),
+  ],
+);
+
+export const tasks = pgTable(
+  'tasks',
+  {
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    id: uuid('id').notNull(),
+    title: text('title').notNull(),
+    description: text('description').notNull().default(''),
+    dueDate: date('due_date'),
+    dueTime: text('due_time'),
+    priority: integer('priority').notNull().default(4),
+    assigneeId: uuid('assignee_id').references(() => accounts.id),
+    repeat: jsonb('repeat'),
+    occurrenceId: uuid('occurrence_id').notNull(),
+    position: text('position').notNull(),
+    sourceUrl: text('source_url'),
+    sourceKey: text('source_key'),
+    sourceClientId: text('source_client_id'),
+    state: text('state').notNull().default('open'),
+    trashedAt: timestamp('trashed_at', { withTimezone: true }),
+    trashToken: uuid('trash_token'),
+    revision: integer('revision').notNull(),
+    fieldRevisions: jsonb('field_revisions').notNull(),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => accounts.id),
+    createdByGrant: text('created_by_grant'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.workspaceId, t.id] }),
+    uniqueIndex('tasks_source_idx').on(
+      t.workspaceId,
+      t.sourceClientId,
+      t.sourceKey,
+    ),
+    index('tasks_workspace_due_idx').on(
+      t.workspaceId,
+      t.state,
+      t.dueDate,
+      t.dueTime,
+    ),
+    index('tasks_assignee_due_idx').on(
+      t.assigneeId,
+      t.state,
+      t.dueDate,
+      t.dueTime,
+    ),
+    index('tasks_trash_idx').on(t.workspaceId, t.trashedAt),
+    check('tasks_state_check', sql`${t.state} in ('open','completed')`),
+    check(
+      'tasks_fields_check',
+      sql`length(btrim(${t.title})) between 1 and 500 and length(${t.description}) <= 10000 and ${t.priority} between 1 and 4 and ${t.revision} > 0 and (${t.dueTime} is null or ${t.dueDate} is not null) and (${t.repeat} is null or ${t.dueDate} is not null) and ((${t.trashedAt} is null) = (${t.trashToken} is null))`,
+    ),
+  ],
+);
+
+export const taskReminders = pgTable(
+  'task_reminders',
+  {
+    workspaceId: uuid('workspace_id').notNull(),
+    taskId: uuid('task_id').notNull(),
+    id: uuid('id').notNull(),
+    kind: text('kind').notNull(),
+    minutes: integer('minutes'),
+    date: date('local_date'),
+    time: text('local_time'),
+    occurrenceId: uuid('occurrence_id'),
+    spent: boolean('spent').notNull().default(false),
+  },
+  (t) => [
+    primaryKey({ columns: [t.workspaceId, t.taskId, t.id] }),
+    foreignKey({
+      columns: [t.workspaceId, t.taskId],
+      foreignColumns: [tasks.workspaceId, tasks.id],
+    }).onDelete('cascade'),
+    uniqueIndex('task_single_automatic_idx')
+      .on(t.workspaceId, t.taskId)
+      .where(sql`${t.kind} = 'automatic'`),
+    check(
+      'task_reminders_kind_check',
+      sql`(${t.kind}='automatic' and ${t.minutes} is null and ${t.date} is null and ${t.time} is null and ${t.occurrenceId} is null) or
+ (${t.kind}='relative' and ${t.minutes} is not null and ${t.minutes} between 0 and 40320 and ${t.date} is null and ${t.time} is null and ${t.occurrenceId} is null) or
+ (${t.kind}='absolute' and ${t.minutes} is null and ${t.date} is not null and ${t.time} is not null and ${t.occurrenceId} is not null)`,
+    ),
+  ],
+);
+
+export const taskCompletions = pgTable(
+  'task_completions',
+  {
+    workspaceId: uuid('workspace_id').notNull(),
+    taskId: uuid('task_id').notNull(),
+    id: uuid('id').notNull(),
+    occurrenceId: uuid('occurrence_id').notNull(),
+    dueDate: date('due_date'),
+    dueTime: text('due_time'),
+    completedAt: timestamp('completed_at', { withTimezone: true }).notNull(),
+    completedBy: uuid('completed_by')
+      .notNull()
+      .references(() => accounts.id),
+  },
+  (t) => [
+    primaryKey({ columns: [t.workspaceId, t.id] }),
+    foreignKey({
+      columns: [t.workspaceId, t.taskId],
+      foreignColumns: [tasks.workspaceId, tasks.id],
+    }).onDelete('cascade'),
+    unique('task_completions_occurrence_key').on(
+      t.workspaceId,
+      t.taskId,
+      t.occurrenceId,
+    ),
+    index('task_completions_time_idx').on(t.workspaceId, t.completedAt, t.id),
+  ],
+);
+
+export const taskEvents = pgTable(
+  'task_events',
+  {
+    workspaceId: uuid('workspace_id').notNull(),
+    taskId: uuid('task_id').notNull(),
+    revision: integer('revision').notNull(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => accounts.id),
+    grantId: text('grant_id'),
+    deviceId: text('device_id'),
+    command: text('command').notNull(),
+    changedFields: jsonb('changed_fields').notNull(),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.workspaceId, t.taskId, t.revision] }),
+    foreignKey({
+      columns: [t.workspaceId, t.taskId],
+      foreignColumns: [tasks.workspaceId, tasks.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+export const notificationChannels = pgTable(
+  'notification_channels',
+  {
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    id: uuid('id').notNull(),
+    kind: text('kind').notNull(),
+    name: text('name').notNull(),
+    publicConfig: jsonb('public_config').notNull(),
+    sealedConfig: text('sealed_config').notNull(),
+    enabled: boolean('enabled').notNull().default(true),
+    showTaskName: boolean('show_task_name').notNull().default(true),
+    revision: integer('revision').notNull().default(1),
+    lastSuccess: timestamp('last_success', { withTimezone: true }),
+    failureCount: integer('failure_count').notNull().default(0),
+    disabledReason: text('disabled_reason'),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.id] })],
+);
+
+export const reminderSchedule = pgTable(
+  'reminder_schedule',
+  {
+    workspaceId: uuid('workspace_id').notNull(),
+    id: uuid('id').notNull(),
+    taskId: uuid('task_id').notNull(),
+    reminderId: uuid('reminder_id').notNull(),
+    occurrenceId: uuid('occurrence_id').notNull(),
+    recipientId: uuid('recipient_id')
+      .notNull()
+      .references(() => accounts.id),
+    instant: timestamp('instant', { withTimezone: true }).notNull(),
+    generation: integer('generation').notNull(),
+    preferenceVersion: integer('preference_version').notNull(),
+    state: text('state').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.workspaceId, t.id] }),
+    foreignKey({
+      columns: [t.workspaceId, t.taskId, t.reminderId],
+      foreignColumns: [
+        taskReminders.workspaceId,
+        taskReminders.taskId,
+        taskReminders.id,
+      ],
+    }).onDelete('cascade'),
+    unique('reminder_occurrence_key').on(
+      t.workspaceId,
+      t.taskId,
+      t.reminderId,
+      t.occurrenceId,
+    ),
+    index('reminder_pending_idx')
+      .on(t.state, t.instant)
+      .where(sql`${t.state} = 'pending'`),
+  ],
+);
+
+export const scheduleRequests = pgTable(
+  'schedule_requests',
+  {
+    id: uuid('id').primaryKey(),
+    accountId: uuid('account_id').references(() => accounts.id, {
+      onDelete: 'cascade',
+    }),
+    workspaceId: uuid('workspace_id'),
+    taskId: uuid('task_id'),
+    preferenceVersion: integer('preference_version').notNull(),
+    afterWorkspace: uuid('after_workspace'),
+    afterTask: uuid('after_task'),
+  },
+  (t) => [
+    unique('schedule_account_request_key').on(t.accountId),
+    unique('schedule_task_request_key').on(t.workspaceId, t.taskId),
+    foreignKey({
+      columns: [t.workspaceId, t.taskId],
+      foreignColumns: [tasks.workspaceId, tasks.id],
+    }).onDelete('cascade'),
+    check(
+      'schedule_request_target',
+      sql`(${t.accountId} is not null and ${t.taskId} is null and ${t.workspaceId} is null) or (${t.accountId} is null and ${t.taskId} is not null and ${t.workspaceId} is not null)`,
+    ),
+  ],
+);
+
+export const notificationDeliveries = pgTable(
+  'notification_deliveries',
+  {
+    workspaceId: uuid('workspace_id').notNull(),
+    scheduleId: uuid('schedule_id').notNull(),
+    generation: integer('generation').notNull(),
+    channelId: uuid('channel_id').notNull(),
+    recipientId: uuid('recipient_id').notNull(),
+    channelRevision: integer('channel_revision').notNull(),
+    state: text('state').notNull(),
+    attempt: integer('attempt').notNull().default(0),
+    nextAttempt: timestamp('next_attempt', { withTimezone: true }).notNull(),
+    claimToken: uuid('claim_token'),
+    claimExpiry: timestamp('claim_expiry', { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({
+      columns: [t.workspaceId, t.scheduleId, t.generation, t.channelId],
+    }),
+    foreignKey({
+      columns: [t.workspaceId, t.scheduleId],
+      foreignColumns: [reminderSchedule.workspaceId, reminderSchedule.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [t.recipientId, t.channelId],
+      foreignColumns: [notificationChannels.accountId, notificationChannels.id],
+    }).onDelete('cascade'),
+    index('deliveries_next_idx').on(t.state, t.nextAttempt),
+    index('deliveries_claim_idx').on(t.claimExpiry),
   ],
 );
