@@ -402,5 +402,5 @@ self.addEventListener('notificationclick', (event) => {
     event.notification.data,
     self.location.origin,
   );
-  if (url) event.waitUntil(openNotification(url, self.clients));
+  if (url) event.waitUntil(openNotification(url.href, self.clients));
 });
