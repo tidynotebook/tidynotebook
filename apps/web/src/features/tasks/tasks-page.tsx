@@ -36,6 +36,7 @@ import {
   TaskListIcon,
   rowClassName,
 } from '@notesapp/ui';
+import { useDocumentTitle } from '../../shell/document-title.ts';
 import { useNow } from '../../shell/now.ts';
 import { initialOf } from '../../lib/initial.ts';
 import { TaskCheck, TaskFacts, dayLabel } from './task-facts.tsx';
@@ -161,6 +162,7 @@ function TaskListPage({
     localTask ??
     (linked?.id === requestedTask && view.role ? linked?.task : null);
   const selected = chosenTask?.trashedAt ? undefined : chosenTask;
+  useDocumentTitle(selected?.title ?? list.label);
   const detailMembers =
     directory.get(selected?.workspaceId ?? workspaceId) ?? [];
   const rows = rowsForList(

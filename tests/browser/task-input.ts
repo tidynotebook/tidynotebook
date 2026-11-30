@@ -53,6 +53,11 @@ browser(
 );
 
 browser('wait', '--fn', "location.pathname.split('/').length === 6");
+browser(
+  'wait',
+  '--fn',
+  'document.title.startsWith(' + JSON.stringify(title + ' - ') + ')',
+);
 const address = browser('get', 'url');
 browser('back');
 browser('wait', '--fn', "location.pathname.endsWith('/tasks/inbox')");
