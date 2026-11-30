@@ -351,6 +351,13 @@
       "when": 1796064489585,
       "tag": "0049_task_assignment_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796074371635,
+      "tag": "0050_notification_workers",
+      "breakpoints": true
     }
   ]
 }

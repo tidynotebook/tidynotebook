@@ -31,6 +31,9 @@ export type LogEventFields = {
       | 'pending'
       | 'streams'
       | 'trials'
+      | 'schedules'
+      | 'planner'
+      | 'sender'
       | 'removals'
       | 'usage';
   };

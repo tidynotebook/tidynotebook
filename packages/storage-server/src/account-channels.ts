@@ -61,8 +61,8 @@ export function accountChannels(
     async add({ channel, sealedConfig }) {
       await client.query(
         `insert into notification_channels
-        (account_id,id,kind,name,public_config,sealed_config,enabled,show_task_name)
-        values ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        (account_id,id,kind,name,public_config,sealed_config,enabled,show_task_name,disabled_reason)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
         [
           accountId,
           channel.id,
@@ -72,6 +72,7 @@ export function accountChannels(
           sealedConfig,
           channel.enabled,
           channel.showTaskName,
+          channel.disabledReason,
         ],
       );
     },

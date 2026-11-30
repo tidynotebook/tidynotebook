@@ -765,3 +765,12 @@ export type {
   NotificationChannel,
   SavedChannel,
 } from './tasks/channels.ts';
+
+export type {
+  ChannelAdapter,
+  Dispatch,
+  NotificationConfig,
+  NotificationMessage,
+  NotificationWork,
+  SendResult,
+} from './tasks/notifications.ts';

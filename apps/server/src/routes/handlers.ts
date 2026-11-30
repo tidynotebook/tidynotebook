@@ -285,6 +285,7 @@ export function createHandlers(
       store,
       createNotificationChannelSeal(config.authSecret),
       dependencies.channelProviders ?? {
+        supports: () => false,
         pushKey: null,
         test: () => Promise.resolve('unavailable'),
       },

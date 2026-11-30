@@ -183,3 +183,6 @@ export {
   updateActors,
   type AwarenessEntry,
 } from '@notesapp/note-document';
+
+export { openNotificationWork } from './notification-worker.ts';
+export { notificationWorkerUrl } from './notification-worker-role.ts';

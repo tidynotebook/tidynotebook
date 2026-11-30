@@ -2361,7 +2361,14 @@ export const notificationDeliveries = pgTable(
       columns: [t.recipientId, t.channelId],
       foreignColumns: [notificationChannels.accountId, notificationChannels.id],
     }).onDelete('cascade'),
+    check(
+      'notification_deliveries_state_check',
+      sql`${t.state} in ('pending','claimed','dispatching','retry','cancelled','stale','accepted','gone','refused')`,
+    ),
     index('deliveries_next_idx').on(t.state, t.nextAttempt),
     index('deliveries_claim_idx').on(t.claimExpiry),
+    uniqueIndex('deliveries_token_idx')
+      .on(t.claimToken)
+      .where(sql`${t.claimToken} is not null`),
   ],
 );
