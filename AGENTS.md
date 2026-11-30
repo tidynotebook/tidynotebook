@@ -18,7 +18,7 @@ Skills are optional Markdown instructions for repeated tasks. They contain no sc
 - Push, open a PR, and review your own diff. Include test results and relevant screenshots.
 - Follow the review and approval policy in [CONTRIBUTING.md](CONTRIBUTING.md#review-and-merge).
 - CI runs scoped checks on each push. `Check` is the required aggregate. Ask the owner to merge when Check and self-review pass.
-- After merge, remove the task worktree and branch, and all local core Docker containers, volumes, images, networks, and build cache. Keep the shared native cache image for later builds. Leave no deployment running.
+- After merge, remove the task worktree and branch, and all local core Docker containers, volumes, images, networks, and build cache. Keep the shared local builder and native build cache. Leave no deployment running.
 - Keep the main checkout, other active work, and the `pr-screenshots` branch.
 - A source change does not permit a release or remote deployment. Release is currently unavailable.
 
@@ -41,7 +41,7 @@ Skills are optional Markdown instructions for repeated tasks. They contain no sc
 ## Commands
 
 - Install: `pnpm install --frozen-lockfile`.
-- Local Docker: build the native cache image as shown in the test-application skill, then run `docker compose --env-file .local-app/compose.env -p notesapp-local -f docker-compose.yml -f compose.local.yaml up --build -d --wait`.
+- Local Docker: run `tools/local/build-image.sh`, then `docker compose --env-file .local-app/compose.env -p notesapp-local -f docker-compose.yml -f compose.local.yaml up --no-build -d --wait`.
 - The optional `test-application` skill gives the disposable Docker setup commands.
 - Check everything locally: `pnpm verify`.
 - Format changed files: `pnpm exec prettier --write <files>`.

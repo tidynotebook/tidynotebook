@@ -24,13 +24,17 @@ NOTESAPP_DATABASE_DIR=$PWD/.local-app/unused-database
 NOTESAPP_STORAGE_DIR=$PWD/.local-app/unused-storage
 NOTESAPP_BREACH_CHECK=off
 EOF
-docker build --target native-libraries --build-arg BUILDKIT_INLINE_CACHE=1 --cache-from localhost/notesapp-native:local -t localhost/notesapp-native:local .
+tools/local/build-image.sh
 docker compose --env-file .local-app/compose.env -p notesapp-local -f docker-compose.yml -f compose.local.yaml down --volumes --remove-orphans
-docker compose --env-file .local-app/compose.env -p notesapp-local -f docker-compose.yml -f compose.local.yaml up --build -d --wait
+docker compose --env-file .local-app/compose.env -p notesapp-local -f docker-compose.yml -f compose.local.yaml up --no-build -d --wait
 ```
 
-The tagged native image keeps the build layers and their cache records between worktrees.
-Build this target before each local deployment so a native input change updates the image.
+The helper loads the image into Docker. Pass a tag to test an image without starting Compose.
+All worktrees share a dedicated BuildKit container and a native layer cache in
+`$XDG_CACHE_HOME/tidynotebook/docker/native` (default `~/.cache/tidynotebook/docker/native`).
+The helper uses `flock` when available. On hosts without it, run one build at a time.
+Keep the builder and native cache between deployments. You can remove the native cache
+to reclaim disk space. Docker can compile the libraries again on the next build.
 
 The local override replaces host data mounts with disposable named volumes.
 The deployment uses the production image, entry point, migrations, and health check.
