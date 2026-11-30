@@ -28,11 +28,16 @@ RUN python3 -m venv /opt/native-tools && \
     pip install --no-cache-dir --timeout 30 meson==1.12.1 ninja==1.13.0 && \
     cargo install cargo-c --version 0.10.26 --locked
 
+FROM scratch AS native-source-cache
+WORKDIR /native
+# The manifest supplies the required input when the optional cache is absent.
+COPY tools/native-sources.json tools/native-source-cach[e]/native/ ./
+
 FROM native-toolchain AS native-libraries
 WORKDIR /app
 COPY tools/native-sources.json tools/distribution-target.mjs tools/native-sources.mjs tools/workspace.mjs ./tools/
-RUN --mount=type=bind,source=tools,target=/source-inputs,readonly \
-    NATIVE_SOURCE_PROGRESS=true node tools/native-sources.mjs /sources /source-inputs/native-source-cache/native
+RUN --mount=type=bind,from=native-source-cache,source=/native,target=/source-inputs,readonly \
+    NATIVE_SOURCE_PROGRESS=true node tools/native-sources.mjs /sources /source-inputs
 COPY docker/native-inputs.mjs docker/native-source.mjs docker/prepare-native.mjs ./docker/
 RUN node docker/prepare-native.mjs && \
     cp /upstream/platforms/linux-x64/Toolchain.cmake /root/Toolchain.cmake && \
