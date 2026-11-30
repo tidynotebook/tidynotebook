@@ -15,6 +15,7 @@ import { readProperty } from '../values.ts';
 import { readText } from './files.ts';
 
 export type ChannelProviders = {
+  supports(kind: NotificationChannel['kind']): boolean;
   readonly pushKey: string | null;
   test(
     channel: NotificationChannel,
@@ -121,11 +122,18 @@ export function createNotificationChannelHandlers(
     createNotificationChannel: async (request) =>
       account(request, async (tx) => {
         const value = ntfyInput(request.body);
+        const channel = providers.supports('ntfy')
+          ? value.channel
+          : {
+              ...value.channel,
+              enabled: false,
+              disabledReason: 'This channel type is unavailable.',
+            };
         await tx.channels().add({
-          channel: value.channel,
+          channel,
           sealedConfig: seal.seal(value.secret),
         });
-        return json(value.channel, 201);
+        return json(channel, 201);
       }),
     deleteNotificationChannel: async (request) =>
       account(request, async (tx) => {
@@ -171,6 +179,8 @@ export function createNotificationChannelHandlers(
             : sealedConfig;
         const enabled = readProperty(body, 'enabled'),
           showTaskName = readProperty(body, 'showTaskName');
+        if (enabled === true && !providers.supports(channel.kind))
+          throw new ForbiddenError('This channel type is unavailable.');
         const channelEnabled =
           typeof enabled === 'boolean' ? enabled : channel.enabled;
         const next = {
@@ -190,7 +200,7 @@ export function createNotificationChannelHandlers(
       }),
     registerPushChannel: async (request) =>
       account(request, async (tx) => {
-        if (!providers.pushKey)
+        if (!providers.pushKey || !providers.supports('webpush'))
           throw new ForbiddenError('Web Push is off on this installation.');
         const body = request.body,
           id = readText(body, 'id'),

@@ -16,8 +16,7 @@ export function createNotificationJobs(
     const dispatch = await store.beginDispatch(token);
     if (!dispatch) return null;
     const adapter = registry.get(dispatch.kind);
-    if (!adapter)
-      return { kind: 'refused', reason: 'This channel is unavailable.' };
+    if (!adapter) return { kind: 'retry' };
     const plain = seal.open(dispatch.sealedConfig);
     let secret: unknown;
     try {
