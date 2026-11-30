@@ -34,10 +34,10 @@ export function pageColumnClassName(): string {
 }
 
 /**
- * The note side region at extra large widths.
+ * Contents fill the available height of the shared side region.
  */
 export function pageSideClassName(): string {
-  return 'hidden w-56 shrink-0 flex-col xl:flex';
+  return 'flex h-full overflow-hidden flex-col';
 }
 
 /** One section that the side region of a page lists. */

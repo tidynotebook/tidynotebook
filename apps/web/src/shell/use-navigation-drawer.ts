@@ -16,6 +16,7 @@ import {
 export function useNavigationDrawer(
   drawerOpen: boolean,
   setOpen: Dispatch<SetStateAction<boolean>>,
+  narrowFrame = false,
 ) {
   const [viewport] = useState(() => window.matchMedia('(width < 48rem)'));
   /** Keep one media subscription while open state and focus change. */
@@ -31,7 +32,7 @@ export function useNavigationDrawer(
     () => viewport.matches,
     () => false,
   );
-  const modal = drawerOpen && phone;
+  const modal = drawerOpen && (phone || narrowFrame);
   const phoneButton = useRef<HTMLButtonElement | null>(null);
   const desktopButton = useRef<HTMLButtonElement | null>(null);
   const panel = useRef<HTMLElement | null>(null);

@@ -1,0 +1,13 @@
+import { createContext, useContext, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+
+export const FrameSideTarget = createContext<HTMLElement | null>(null);
+
+export function FrameSide({ children }: { readonly children: ReactNode }) {
+  const target = useContext(FrameSideTarget);
+  return target ? createPortal(children, target) : null;
+}
+
+export const frameSidebarClass = 'w-frame-sidebar';
+export const frameSideClass =
+  'fixed top-header bottom-0 right-0 z-20 w-frame-side flex-col border-l border-edge-line bg-surface';

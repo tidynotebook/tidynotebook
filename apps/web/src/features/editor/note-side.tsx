@@ -1,13 +1,13 @@
 /** The note outline and inbound links share one side region. */
 import type { ReactNode } from 'react';
 import type { LocalStore } from '@notesapp/sync';
-import { Inset, Panel, CollapsibleSection } from '@notesapp/ui';
+import { FrameSide, Inset, Panel, CollapsibleSection } from '@notesapp/ui';
 import { OutlinePanel } from './outline.tsx';
 import { Backlinks } from './backlinks.tsx';
 import { NoteWordCount } from './note-word-count.tsx';
 import {
-  noteSideRegionClassName,
   noteOutlineScrollClassName,
+  noteSideRegionClassName,
 } from '../../lib/note-column.ts';
 export function NoteSide({
   store,
@@ -31,37 +31,39 @@ export function NoteSide({
   readonly onBacklinksChange: (open: boolean) => void;
 }): ReactNode {
   return (
-    <Panel
-      as="aside"
-      className={noteSideRegionClassName()}
-      aria-label="Note outline and inbound links"
-    >
-      <NoteWordCount initialText={text} />
-      <div className={noteOutlineScrollClassName()}>
-        <OutlinePanel
-          text={text}
-          open={outlineOpen}
-          onToggle={onOutlineChange}
-        />
-      </div>
-      <Inset
-        as="div"
-        className="max-h-1/2 shrink-0 overflow-y-auto overscroll-contain"
+    <FrameSide>
+      <Panel
+        as="aside"
+        className={noteSideRegionClassName()}
+        aria-label="Note outline and inbound links"
       >
-        <CollapsibleSection
-          id="notes-backlinks"
-          title="Links to this note"
-          open={backlinksOpen}
-          onToggle={onBacklinksChange}
-        >
-          <Backlinks
-            store={store}
-            accountId={accountId}
-            workspaceId={workspaceId}
-            fileId={fileId}
+        <NoteWordCount initialText={text} />
+        <div className={noteOutlineScrollClassName()}>
+          <OutlinePanel
+            text={text}
+            open={outlineOpen}
+            onToggle={onOutlineChange}
           />
-        </CollapsibleSection>
-      </Inset>
-    </Panel>
+        </div>
+        <Inset
+          as="div"
+          className="max-h-1/2 shrink-0 overflow-y-auto overscroll-contain"
+        >
+          <CollapsibleSection
+            id="notes-backlinks"
+            title="Links to this note"
+            open={backlinksOpen}
+            onToggle={onBacklinksChange}
+          >
+            <Backlinks
+              store={store}
+              accountId={accountId}
+              workspaceId={workspaceId}
+              fileId={fileId}
+            />
+          </CollapsibleSection>
+        </Inset>
+      </Panel>
+    </FrameSide>
   );
 }

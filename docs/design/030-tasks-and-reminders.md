@@ -748,9 +748,10 @@ panels read them through two named classes in `packages/ui`.
 component. `tools/check-design-rules.mjs` allows exactly these two properties,
 set from exactly that hook. No other code sets a width this way.
 
-The right side region keeps its contents: word count, outline and links for a
-note, "On this page" for a page with sections, and the task details on the
-Tasks pages.
+The note contributes its word count, outline and links to the side region.
+Notes and History already supply section IDs. The Page component must use
+these IDs to show "On this page" when a page has two or more sections.
+Tasks pages contribute task details to the same region.
 
 ## Operations
 

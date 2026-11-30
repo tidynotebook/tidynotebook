@@ -19,7 +19,7 @@ export function noteEditorHostClassName(): string {
 }
 /** The visible note side region owns the right edge of the frame. */
 export function noteEditorGutterClassName(): string {
-  return `${pageGutter} xl:pr-0 coarse:xl:pr-0`;
+  return pageGutter;
 }
 export function noteRowClassName(): string {
   return `${pageRowClassName()} overflow-hidden flex-1`;

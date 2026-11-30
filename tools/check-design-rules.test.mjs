@@ -1159,3 +1159,21 @@ await test('spacing allowlist read, parse and schema errors remain fatal', () =>
     }
   }
 });
+
+await test('only the frame hook sets either frame width', () => {
+  const hook = 'apps/web/src/shell/use-frame-size.ts';
+  for (const width of ['--frame-side-width', '--frame-sidebar-width']) {
+    const source = `element.style.setProperty('${width}', '300px');`;
+    assert.deepEqual(scanSource(hook, source), []);
+    assert.ok(
+      scanSource('apps/web/src/shell/shell.tsx', source).some(
+        (item) => item.rule === 'frame-geometry',
+      ),
+    );
+  }
+  assert.ok(
+    scanSource(hook, "element.style.setProperty('--frame-other', '1px');").some(
+      (item) => item.rule === 'frame-geometry',
+    ),
+  );
+});

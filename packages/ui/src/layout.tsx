@@ -5,6 +5,7 @@ import {
   contentEdgeRowClassName,
   touchRowPadding,
 } from './control-classes.ts';
+import { FrameSide } from './frame-side.tsx';
 import { pageGutter } from './public-layout.ts';
 import { Stack, Inline } from './primitives.tsx';
 import { useSettingsSurface, SettingsRowActions } from './settings-layout.tsx';
@@ -49,6 +50,7 @@ import {
 import { ChevronRightIcon, MoreIcon } from './icons.tsx';
 import {
   pageColumnClassName,
+  pageSectionsShown,
   pageHeaderActionsClassName,
   pageRowClassName,
   type PageHeaderActionLayout,
@@ -77,6 +79,7 @@ export { pageGutter } from './public-layout.ts';
 export function Page({
   children,
   emptyState,
+  sections,
 }: {
   readonly children: ReactNode;
   readonly emptyState?: ReactNode;
@@ -97,6 +100,18 @@ export function Page({
           </div>
         ) : null}
       </Stack>
+      {sections && pageSectionsShown(sections) ? (
+        <FrameSide>
+          <nav aria-label="On this page" className="flex flex-col gap-2 p-4">
+            <h2 className="text-title-header">On this page</h2>
+            {sections.map((section) => (
+              <a key={section.id} href={`#${section.id}`}>
+                {section.title}
+              </a>
+            ))}
+          </nav>
+        </FrameSide>
+      ) : null}
     </main>
   );
 }

@@ -583,3 +583,15 @@
   --color-live-4: #82d7b5;
   --color-live-5: #aab1f0;
 }
+
+@theme inline {
+  --spacing-frame-sidebar: min(var(--frame-sidebar-width), 100vw);
+  --spacing-frame-side: min(var(--frame-side-width), 100vw);
+  --spacing-frame-measure: var(--container-note);
+  --grid-template-columns-frame-side: minmax(0, 1fr) var(--frame-side-width);
+  --grid-template-columns-frame-both: var(--frame-sidebar-width) minmax(0, 1fr)
+    var(--frame-side-width);
+  --grid-template-columns-frame-sidebar: var(--frame-sidebar-width)
+    minmax(0, 1fr);
+}
+@custom-variant frame-drawer ([data-frame-drawer] &);
