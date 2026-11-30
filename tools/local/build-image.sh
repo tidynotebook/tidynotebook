@@ -15,7 +15,7 @@ if ! docker buildx inspect "$builder" >/dev/null 2>&1; then
   docker buildx create --name "$builder" --driver docker-container \
     --driver-opt "image=$buildkit" --buildkitd-config tools/local/buildkitd.toml
 fi
-if ! docker buildx inspect "$builder" | grep -Eq '^Driver:[[:space:]]+docker-container$'; then
+if ! docker buildx inspect "$builder" | grep -E '^Driver:[[:space:]]+docker-container$' >/dev/null; then
   echo "The $builder builder requires the docker-container driver." >&2
   exit 1
 fi
