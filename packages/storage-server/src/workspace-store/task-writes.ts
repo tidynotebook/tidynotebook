@@ -383,7 +383,7 @@ export async function writeTask(
       });
   }
   const rows = await client.query<TaskRow>(
-    `select ${taskProjection} as task,t.field_revisions from tasks t where workspace_id=$1 and id=$2`,
+    `select ${taskProjection} as task,t.field_revisions from tasks t where workspace_id=$1 and id=$2 for update of t`,
     [workspaceId, request.taskId],
   );
   const previous = rows.rows[0];

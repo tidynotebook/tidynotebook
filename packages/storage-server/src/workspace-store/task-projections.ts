@@ -1,4 +1,4 @@
-/** SQL projections shared by task reads and snapshot capture. */
+/** The public task and completion shapes for reads and write outcomes. */
 export const taskProjection = 'public.notesapp_task_value(t)';
 
 export const completionProjection = `jsonb_build_object(

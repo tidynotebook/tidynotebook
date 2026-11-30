@@ -48,12 +48,12 @@ function readOptionalInteger(value: unknown, key: string): number | undefined {
   return member;
 }
 
-/** Builds the snapshot and incremental sync handlers. */
 /** One byte string as the base64 that the contract states. */
 function base64Of(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString('base64');
 }
 
+/** Builds the snapshot and incremental sync handlers. */
 export function createSyncHandlers(
   store: WorkspaceStore,
   noticeProtocols: () => readonly string[],
