@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createECDH, randomBytes } from 'node:crypto';
+import {
+  channelAddressAllowed,
+  channelResponse,
+  createChannelTransport,
+} from './transport.ts';
+import { readNotificationSettings } from './settings.ts';
+import { createWebPushAdapter } from './web-push.ts';
+
+function pair() {
+  const key = createECDH('prime256v1');
+  key.generateKeys();
+  return {
+    publicKey: key.getPublicKey().toString('base64url'),
+    privateKey: Buffer.from(
+      key.getPrivateKey().toString('hex').padStart(64, '0'),
+      'hex',
+    ).toString('base64url'),
+  };
+}
+
+await test('the push settings accept only a complete matching key pair and contact', () => {
+  const keys = pair();
+  const input = {
+    NOTESAPP_PUSH_SUBJECT: 'mailto:owner@example.com',
+    NOTESAPP_PUSH_VAPID_PUBLIC_KEY: keys.publicKey,
+    NOTESAPP_PUSH_VAPID_PRIVATE_KEY: keys.privateKey,
+  };
+  assert.equal(readNotificationSettings(input).ok, true);
+  assert.deepEqual(readNotificationSettings({}), {
+    ok: true,
+    value: { vapid: null, privateHosts: [] },
+  });
+  for (const changes of [
+    { NOTESAPP_PUSH_VAPID_PRIVATE_KEY: '' },
+    { NOTESAPP_PUSH_VAPID_PUBLIC_KEY: pair().publicKey },
+    { NOTESAPP_PUSH_SUBJECT: 'contact' },
+  ])
+    assert.equal(readNotificationSettings({ ...input, ...changes }).ok, false);
+});
+await test('the channel transport separates public addresses from approved private hosts', async () => {
+  for (const address of [
+    '0.0.0.0',
+    '::',
+    '127.0.0.1',
+    '169.254.3.4',
+    '::1',
+    'fe80::1',
+    '::ffff:127.0.0.1',
+    '192.0.2.12',
+  ]) {
+    assert.equal(channelAddressAllowed(address, false), false);
+    assert.equal(channelAddressAllowed(address, true), false);
+  }
+  for (const address of ['192.168.0.1', 'fd00::1']) {
+    assert.equal(channelAddressAllowed(address, false), false);
+    assert.equal(channelAddressAllowed(address, true), true);
+  }
+  assert.equal(channelAddressAllowed('1.1.1.1', false), true);
+  assert.equal(channelAddressAllowed('2606:4700:4700::1111', false), true);
+  const send = createChannelTransport(['192.168.0.1']);
+  const result = await send(
+    {
+      kind: 'webpush',
+      url: 'https://192.168.0.1',
+      body: Buffer.alloc(0),
+      headers: {},
+    },
+    AbortSignal.timeout(1000),
+  );
+  assert.equal(result.kind, 'refused');
+  assert.equal(channelResponse(302, undefined).kind, 'refused');
+  assert.equal(channelResponse(410, undefined).kind, 'gone');
+  assert.deepEqual(channelResponse(429, '120'), {
+    kind: 'retry',
+    afterSeconds: 120,
+  });
+});
+await test('Web Push encrypts the payload and signs the request before it reaches the pinned transport', async () => {
+  const vapid = { ...pair(), subject: 'mailto:admin@example.com' };
+  const browser = pair();
+  const message = {
+    title: 'Review the agenda',
+    body: 'Due 09:00',
+    url: '/',
+    tag: 'test',
+    priority: 4,
+  } as const;
+  let calls = 0;
+  const adapter = createWebPushAdapter(vapid, async (req) => {
+    calls++;
+    assert.equal(req.kind, 'webpush');
+    assert.equal(req.headers['Content-Encoding'], 'aes128gcm');
+    assert.match(String(req.headers['Authorization']), /^vapid /);
+    assert.ok(!req.body.includes(message.title));
+    return { kind: 'accepted' };
+  });
+  const valid = adapter.validate({
+    browser: 'Browser',
+    endpoint: 'https://push.example.com/test',
+    keys: {
+      auth: randomBytes(16).toString('base64url'),
+      p256dh: browser.publicKey,
+    },
+  });
+  assert.deepEqual(
+    await adapter.send(message, valid, new AbortController().signal),
+    { kind: 'accepted' },
+  );
+  assert.equal(
+    (
+      await adapter.send(
+        message,
+        { public: {}, secret: {} },
+        new AbortController().signal,
+      )
+    ).kind,
+    'gone',
+  );
+  assert.equal(calls, 1);
+});

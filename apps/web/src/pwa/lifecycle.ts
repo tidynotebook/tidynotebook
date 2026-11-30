@@ -159,7 +159,11 @@ export function registerServiceWorker(): void {
 
 /** Revokes the server session through the generated client. */
 export function revokeSessionViaClient(): Promise<void> {
-  return signOutRequest({ body: {} }).then(() => undefined);
+  return import('./push.ts')
+    .then(({ forgetPushChannel }) => forgetPushChannel())
+    .catch(() => undefined)
+    .then(() => signOutRequest({ body: {} }))
+    .then(() => undefined);
 }
 
 /** Counts the queued mutations of several workspaces. */
@@ -198,6 +202,7 @@ export async function signOut(
       'Pending changes wait on this device. Settle them online or discard them explicitly.',
     );
   if (!online) {
+    await import('./push.ts').then(({forgetPushChannel})=>forgetPushChannel()).catch(()=>undefined);
     await store.clearPrivateData(accountId);
     await store.setSignOutMarker(accountId);
     return;

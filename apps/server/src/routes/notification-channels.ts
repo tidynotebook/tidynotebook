@@ -16,6 +16,7 @@ import { readText } from './files.ts';
 
 export type ChannelProviders = {
   readonly pushKey: string | null;
+  validatePush?(input: unknown): unknown;
   test(
     channel: NotificationChannel,
     secret: string,
@@ -203,10 +204,13 @@ export function createNotificationChannelHandlers(
           Buffer.from(p256dh, 'base64url')[0] !== 4
         )
           throw new ForbiddenError('The push subscription keys are invalid.');
-        const secret = JSON.stringify({
+        const saved = {
           endpoint: httpsUrl(readText(body, 'endpoint')).href,
           keys: { auth, p256dh },
-        });
+        };
+        const secret = JSON.stringify(
+          providers.validatePush ? providers.validatePush(body) : saved,
+        );
         const browser = readText(body, 'browser');
         await tx.lockSettings();
         const previous = await tx.channels().read(id);

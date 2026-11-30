@@ -54,6 +54,10 @@ services:
         condition: service_healthy
     environment:
       NOTESAPP_ORIGIN: ${NOTESAPP_ORIGIN:?set NOTESAPP_ORIGIN in .env to the public URL of this installation, for example https://notes.example.com}
+      NOTESAPP_PUSH_VAPID_PUBLIC_KEY: ${NOTESAPP_PUSH_VAPID_PUBLIC_KEY:-}
+      NOTESAPP_PUSH_VAPID_PRIVATE_KEY: ${NOTESAPP_PUSH_VAPID_PRIVATE_KEY:-}
+      NOTESAPP_PUSH_SUBJECT: ${NOTESAPP_PUSH_SUBJECT:-}
+      NOTESAPP_NOTIFY_PRIVATE_HOSTS: ${NOTESAPP_NOTIFY_PRIVATE_HOSTS:-}
       NOTESAPP_DATABASE_URL_FILE: /run/secrets/runtime_database_url
       NOTESAPP_AUTH_DATABASE_URL_FILE: /run/secrets/auth_database_url
       NOTESAPP_STORAGE_ROOT: /var/lib/notesapp

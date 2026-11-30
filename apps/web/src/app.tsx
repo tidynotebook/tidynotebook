@@ -9,6 +9,8 @@ import type { WorkspaceRecoveryNotice } from './lib/workspace-recovery.ts';
  */
 import {
   createContext,
+  lazy,
+  Suspense,
   Fragment,
   useCallback,
   useContext,
@@ -119,6 +121,10 @@ export function problemMessage(error: unknown): string {
 }
 
 /** Where the session stands. */
+const TaskNotifications = lazy(async () => ({
+  default: (await import('./pwa/task-notifications.tsx')).TaskNotifications,
+}));
+
 export type SessionStatus = 'loading' | 'signed-in' | 'signed-out';
 
 /** The signed-in account, or why there is none yet. */
@@ -1809,6 +1815,9 @@ export function AppProviders({
                 <SessionScope
                   accountKey={session.account?.accountId ?? 'signed-out'}
                 >
+                  <Suspense fallback={null}>
+                    <TaskNotifications />
+                  </Suspense>
                   {children}
                 </SessionScope>
               </NoticesContext.Provider>

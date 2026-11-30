@@ -1,0 +1,9 @@
+services:
+  app:
+    environment:
+      NOTESAPP_PUSH_VAPID_PRIVATE_KEY_FILE: /run/secrets/push_vapid_private_key
+    secrets:
+      - push_vapid_private_key
+secrets:
+  push_vapid_private_key:
+    file: ${NOTESAPP_SECRETS_DIR:?Set NOTESAPP_SECRETS_DIR in .env.}/push_vapid_private_key

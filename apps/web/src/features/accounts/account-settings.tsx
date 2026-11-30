@@ -27,6 +27,8 @@ import {
   ChevronRightIcon,
   CloseIcon,
   ComputerIcon,
+  BellIcon,
+  TaskListIcon,
   Dialog,
   DialogBody,
   DialogFooter,
@@ -141,6 +143,8 @@ import {
   SettingsTopicContext,
 } from './settings-section.tsx';
 import { ApiKeySettings } from './api-keys.tsx';
+import { NotificationSettings } from './notification-settings.tsx';
+import { TaskSettings } from './task-settings.tsx';
 import { ThemeSettings } from './theme-settings.tsx';
 import {
   sectionOf,
@@ -167,6 +171,8 @@ function settingsSection(key: SettingsSectionKey): PageSection {
 /** The icon of each page in the modal sidebar. */
 const pageIcons: Readonly<Record<SettingsPagePath, ReactNode>> = {
   appearance: <PaletteIcon />,
+  tasks: <TaskListIcon />,
+  notifications: <BellIcon />,
   offline: <DownloadIcon />,
   members: <UsersIcon />,
   'daily-notes': <CalendarIcon />,
@@ -927,6 +933,9 @@ export function SettingsModal({
   // body for each name of the list (decision 0137).
   const sectionBodies: Record<SettingsSectionKey, ReactNode> = {
     appearance: <ThemeSettings />,
+    'task-lists': <TaskSettings />,
+    'task-reminders': null,
+    'notification-channels': <NotificationSettings />,
     spelling: <SpellCheckSettings />,
     members:
       currentWorkspace === undefined ? null : (

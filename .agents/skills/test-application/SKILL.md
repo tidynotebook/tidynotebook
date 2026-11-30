@@ -24,10 +24,12 @@ NOTESAPP_SECRETS_DIR=$PWD/.local-app/secrets
 NOTESAPP_DATABASE_DIR=$PWD/.local-app/unused-database
 NOTESAPP_STORAGE_DIR=$PWD/.local-app/unused-storage
 NOTESAPP_BREACH_CHECK=off
+NOTESAPP_PUSH_VAPID_PUBLIC_KEY=$(sudo cat "$PWD/.local-app/secrets/push_vapid_public_key")
+NOTESAPP_PUSH_SUBJECT=mailto:owner@example.com
 EOF
 tools/local/build-image.sh
-docker compose --env-file .local-app/compose.env -p notesapp-local -f docker-compose.yml -f compose.local.yaml down --volumes --remove-orphans
-docker compose --env-file .local-app/compose.env -p notesapp-local -f docker-compose.yml -f compose.local.yaml up --no-build -d --wait
+docker compose --env-file .local-app/compose.env -p notesapp-local -f docker-compose.yml -f compose.local.yaml -f compose.web-push.yaml down --volumes --remove-orphans
+docker compose --env-file .local-app/compose.env -p notesapp-local -f docker-compose.yml -f compose.local.yaml -f compose.web-push.yaml up --no-build -d --wait
 ```
 
 The helper loads the image into Docker. Pass a tag to test an image without starting Compose.
@@ -47,7 +49,7 @@ On a later run, reuse the secret files and settings. The volume reset still give
 Create the first account. The command asks for its password:
 
 ```sh
-docker compose --env-file .local-app/compose.env -p notesapp-local -f docker-compose.yml -f compose.local.yaml exec app node /app/server/dist/cli/bootstrap.js --email owner@example.com
+docker compose --env-file .local-app/compose.env -p notesapp-local -f docker-compose.yml -f compose.local.yaml -f compose.web-push.yaml exec app node /app/server/dist/cli/bootstrap.js --email owner@example.com
 ```
 
 Open `http://localhost:3000` in the available browser tool.
@@ -59,5 +61,5 @@ attachment tool or the optional `tools/pr-screenshots.mjs` uploader.
 Stop the deployment and remove its data after merge:
 
 ```sh
-docker compose --env-file .local-app/compose.env -p notesapp-local -f docker-compose.yml -f compose.local.yaml down --volumes --rmi all --remove-orphans
+docker compose --env-file .local-app/compose.env -p notesapp-local -f docker-compose.yml -f compose.local.yaml -f compose.web-push.yaml down --volumes --rmi all --remove-orphans
 ```

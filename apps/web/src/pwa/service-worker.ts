@@ -44,6 +44,7 @@ import {
  * property is optional and every caller checks it.
  */
 type WorkerRegistration = {
+  showNotification(title: string, options: NotificationOptions): Promise<void>;
   readonly navigationPreload?: {
     enable(): Promise<void>;
   };
@@ -52,6 +53,19 @@ type WorkerRegistration = {
 type WorkerScope = {
   readonly location: { readonly origin: string };
   readonly caches: CacheStorage;
+  readonly clients: { openWindow(url: string): Promise<unknown> };
+  readonly navigator: {
+    setAppBadge?(count: number): Promise<void>;
+    clearAppBadge?(): Promise<void>;
+  };
+  addEventListener(
+    type: 'push',
+    listener: (event: ExtendableEvent & { data?: { json(): unknown } }) => void,
+  ): void;
+  addEventListener(
+    type: 'notificationclick',
+    listener: (event: ExtendableEvent & { notification: Notification }) => void,
+  ): void;
   readonly registration: WorkerRegistration;
   readonly skipWaiting: () => Promise<void>;
   addEventListener(
@@ -361,4 +375,65 @@ self.addEventListener('message', (event) => {
       pinnedUrls.delete(new URL(message.url, self.location.origin).href);
     })(),
   );
+});
+
+function notificationAddress(value: unknown): URL | null {
+  if (typeof value !== 'string') return null;
+  const url = URL.parse(value, self.location.origin);
+  if (!url || url.origin !== self.location.origin || url.search || url.hash)
+    return null;
+  if (url.pathname === '/') return url;
+  if (
+    !/^\/w\/[0-9a-f-]{36}\/tasks\/(?:inbox|today|upcoming)\/[0-9a-f-]{36}$/.test(
+      url.pathname,
+    )
+  )
+    return null;
+  url.searchParams.set('notification', '1');
+  return url;
+}
+
+self.addEventListener('push', (event) => {
+  const payload = event.data?.json();
+  if (
+    !payload ||
+    typeof payload !== 'object' ||
+    !('title' in payload) ||
+    typeof payload.title !== 'string' ||
+    !('body' in payload) ||
+    typeof payload.body !== 'string' ||
+    !('tag' in payload) ||
+    typeof payload.tag !== 'string' ||
+    !('url' in payload) ||
+    !notificationAddress(payload.url)
+  )
+    return;
+  const badge =
+    'badge' in payload &&
+    typeof payload.badge === 'number' &&
+    Number.isSafeInteger(payload.badge) &&
+    payload.badge >= 0
+      ? payload.badge
+      : null;
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(payload.title, {
+        body: payload.body,
+        tag: payload.tag,
+        data: payload.url,
+      }),
+      (badge === null
+        ? undefined
+        : badge === 0
+          ? self.navigator.clearAppBadge?.()
+          : self.navigator.setAppBadge?.(badge)
+      )?.catch(() => undefined) ?? Promise.resolve(),
+    ]),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = notificationAddress(event.notification.data);
+  if (url) event.waitUntil(self.clients.openWindow(url.href));
 });

@@ -6,6 +6,10 @@
  * empty value, or a value outside its stated range stops startup instead of
  * falling back to a default that a deployment did not choose.
  */
+import {
+  readNotificationSettings,
+  type NotificationSettings,
+} from './notifications/settings.ts';
 import type { SchemaObject } from '@notesapp/api-contract';
 import { compileSchema, describeIssues } from '@notesapp/api-contract';
 import {
@@ -131,6 +135,7 @@ export type ServerConfig = {
   readonly objectStore: ObjectStoreConfig;
   /** Secret that signs sessions and tokens. */
   readonly authSecret: string;
+  readonly notifications: NotificationSettings;
   /**
    * Every origin that this deployment serves and its role, the canonical one
    * first and the published origin, when there is one, last.
@@ -435,6 +440,10 @@ export const optionalVariables = [
   'NOTESAPP_NEW_ACCOUNT_STANDING',
   'NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER',
   'NOTESAPP_OPERATOR_TOKEN',
+  'NOTESAPP_PUSH_VAPID_PUBLIC_KEY',
+  'NOTESAPP_PUSH_VAPID_PRIVATE_KEY',
+  'NOTESAPP_PUSH_SUBJECT',
+  'NOTESAPP_NOTIFY_PRIVATE_HOSTS',
   'NOTESAPP_ACCOUNT_PORTAL_URL',
   'NOTESAPP_REGISTRATION_POLICY',
   'NOTESAPP_PUBLISHED_TRANSFER_CAP_BYTES',
@@ -461,6 +470,7 @@ export const protectedFiles = {
   NOTESAPP_S3_ACCESS_KEY_ID: 'NOTESAPP_S3_ACCESS_KEY_ID_FILE',
   NOTESAPP_S3_SECRET_ACCESS_KEY: 'NOTESAPP_S3_SECRET_ACCESS_KEY_FILE',
   NOTESAPP_OPERATOR_TOKEN: 'NOTESAPP_OPERATOR_TOKEN_FILE',
+  NOTESAPP_PUSH_VAPID_PRIVATE_KEY: 'NOTESAPP_PUSH_VAPID_PRIVATE_KEY_FILE',
 } as const;
 
 /** The name of one secret of the server. */
@@ -756,6 +766,10 @@ const configSchema: SchemaObject = {
       pattern: '^[1-9][0-9]{0,3}d$',
     },
     NOTESAPP_OPERATOR_TOKEN: { type: 'string' },
+    NOTESAPP_PUSH_VAPID_PUBLIC_KEY: { type: 'string', maxLength: 128 },
+    NOTESAPP_PUSH_VAPID_PRIVATE_KEY: { type: 'string', maxLength: 128 },
+    NOTESAPP_PUSH_SUBJECT: { type: 'string', maxLength: 512 },
+    NOTESAPP_NOTIFY_PRIVATE_HOSTS: { type: 'string', maxLength: 4096 },
     NOTESAPP_ACCOUNT_PORTAL_URL: { type: 'string', maxLength: 2048 },
     NOTESAPP_REGISTRATION_POLICY: {
       type: 'string',
@@ -886,6 +900,8 @@ export function loadServerConfig(
     );
   if (partial.length > 0) throw new ConfigError(partial);
   const accountPortal = readAccountPortal(raw.NOTESAPP_ACCOUNT_PORTAL_URL);
+  const notifications = readNotificationSettings(raw);
+  if (!notifications.ok) throw new ConfigError([notifications.issue]);
   const operatorToken = readOperatorToken(
     raw.NOTESAPP_OPERATOR_TOKEN,
     secretSource(environment, 'NOTESAPP_OPERATOR_TOKEN'),
@@ -911,6 +927,7 @@ export function loadServerConfig(
     storageRoot: raw.NOTESAPP_STORAGE_ROOT,
     objectStore: readObjectStore(raw, environment),
     authSecret: raw.NOTESAPP_AUTH_SECRET,
+    notifications: notifications.value,
     servedOrigins: withMcpOrigin(served.origins, mcpOrigin),
     listen,
     trustedProxies: trusted.proxies,

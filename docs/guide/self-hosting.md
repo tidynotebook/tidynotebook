@@ -150,7 +150,7 @@ another user. Only `root` can set that owner, so the script needs `sudo`. The
 script never replaces a file that exists. This protects the passwords that
 the database already holds.
 
-These are the nine files:
+The script creates these files.
 
 | File                        | Content                                                                                 |
 | --------------------------- | --------------------------------------------------------------------------------------- |
@@ -162,9 +162,21 @@ These are the nine files:
 | `auth_database_url`         | The database address of `notesapp_auth`, with host `postgres`.                          |
 | `auth_secret`               | The random secret that signs the sessions.                                              |
 | `backup_key`                | The passphrase that encrypts the backups. Compose does not read it.                     |
+| `push_vapid_private_key`    | The private key used to sign Web Push messages.                                         |
+| `push_vapid_public_key`     | The public key that browsers use to subscribe.                                          |
 | `installation_id`           | A random ID of this installation, which each backup carries. Compose does not read it.  |
 
-The first migration creates the two restricted roles and sets their passwords.
+To enable browser reminders, set `NOTESAPP_PUSH_VAPID_PUBLIC_KEY` to the
+contents of `push_vapid_public_key` and `NOTESAPP_PUSH_SUBJECT` to a contact
+address such as `mailto:admin@example.org`. Include `-f docker-compose.yml
+-f compose.web-push.yaml` in the Compose command. The extra file mounts
+the private key. For an existing secret directory, run
+`sudo tools/ops/create-secrets.sh --push-keys DIR` once. The command refuses
+to replace existing keys. Keep the same pair across restarts. New keys cause
+browsers to subscribe again. With all three VAPID settings empty, Web Push
+is off.
+
+The migration sets the credentials of the restricted roles.
 Never give either role the right to change the database structure.
 
 Copy `backup_key` and `installation_id` to a safe place that is not this host,

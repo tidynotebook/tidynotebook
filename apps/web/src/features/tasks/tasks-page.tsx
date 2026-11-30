@@ -134,9 +134,10 @@ function TaskListPage({
     }
   }
   const readOnly = !view.role || view.role === 'viewer';
-  const localTask = requestedTask
-    ? knownTasks.get(workspaceId + requestedTask)
-    : undefined;
+  const localTask =
+    !query.has('notification') && requestedTask
+      ? knownTasks.get(workspaceId + requestedTask)
+      : undefined;
   const [linked, setLinked] = useState<{
     id: string;
     task: Task | null;

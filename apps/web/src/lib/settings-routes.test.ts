@@ -65,6 +65,8 @@ await test('the modal groups its sections as the wireframe does, with no Sign ou
       ['Security', 'Devices'],
       ['Security', 'API keys and apps'],
       ['Preferences', 'Appearance and editor'],
+      ['Preferences', 'Tasks'],
+      ['Preferences', 'Notifications'],
       ['Preferences', 'Offline'],
       ['Workspace', 'Members'],
       ['Workspace', 'Daily notes'],
