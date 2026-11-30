@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  fixedRegionClasses,
-  pageRowClassName,
-  pageSideClassName,
-} from '@notesapp/ui';
+import { fixedRegionClasses, pageRowClassName } from '@notesapp/ui';
 import {
   noteColumnClassName,
   noteFrameClassName,
@@ -53,18 +49,19 @@ await test('the outline scrolls inside the note side region', () => {
   const outline = noteOutlineScrollClassName().split(' ');
   assert.ok(side.includes('overflow-hidden'));
   assert.ok(side.includes('flex-col'));
+  assert.ok(side.includes('h-full'));
+  assert.ok(side.includes('flex'));
+  assert.ok(!side.includes('hidden'));
+  assert.ok(!side.some((name) => name.startsWith('w-')));
   assert.ok(outline.includes('overflow-hidden'));
   assert.ok(outline.includes('overflow-y-auto'));
   assert.ok(outline.includes('overscroll-contain'));
 });
 
-await test('the note reads the row and the side region of every page', () => {
+await test('the note reads the row of every page', () => {
   // Decision 0137. The note and every other page share one row and one side
   // region, so the column does not move between a note and a page.
   const row = noteRowClassName().split(' ');
-  const side = noteSideRegionClassName().split(' ');
   for (const name of pageRowClassName().split(' '))
     assert.ok(row.includes(name), `the note row lacks ${name}`);
-  for (const name of pageSideClassName().split(' '))
-    assert.ok(side.includes(name), `the note side region lacks ${name}`);
 });

@@ -89,6 +89,8 @@ export type Page = {
     type(text: string): Promise<void>;
   };
   mouse: {
+    down(): Promise<void>;
+    up(): Promise<void>;
     move(x: number, y: number): Promise<void>;
     wheel(deltaX: number, deltaY: number): Promise<void>;
   };
