@@ -66,6 +66,8 @@ security:
   - sessionCookie: []
   - personalApiKey: []
 paths:
+  /api/workspaces/{workspaceId}/tasks/trash/empty:
+    $ref: './paths/api_workspaces_workspaceId_tasks_trash_empty.yaml'
   /api/workspaces/{workspaceId}/tasks/{taskId}/purge:
     $ref: './paths/api_workspaces_workspaceId_tasks_taskId_purge.yaml'
   /api/workspaces/{workspaceId}/tasks/{taskId}/restore:
@@ -398,6 +400,8 @@ components:
     AfterAccountId:
       $ref: './components/parameters/AfterAccountId.yaml'
   requestBodies:
+    EmptyTaskTrash:
+      $ref: './components/requestBodies/EmptyTaskTrash.yaml'
     PurgeTask:
       $ref: './components/requestBodies/PurgeTask.yaml'
     RestoreTask:
@@ -479,6 +483,8 @@ components:
     WorkspaceInvitesCreate:
       $ref: './components/requestBodies/WorkspaceInvitesCreate.yaml'
   responses:
+    EmptiedTaskTrash:
+      $ref: './components/responses/EmptiedTaskTrash.yaml'
     TaskMutation:
       $ref: './components/responses/TaskMutation.yaml'
     TaskCompletionList:
@@ -700,6 +706,10 @@ components:
     WorkspaceMemberPage:
       $ref: './components/responses/WorkspaceMemberPage.yaml'
   schemas:
+    EmptiedTaskTrash:
+      $ref: './components/schemas/EmptiedTaskTrash.yaml'
+    EmptyTaskTrashInput:
+      $ref: './components/schemas/EmptyTaskTrashInput.yaml'
     SnapshotTaskItem:
       $ref: './components/schemas/SnapshotTaskItem.yaml'
     SyncTaskPurgeRecord:

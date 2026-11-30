@@ -1,0 +1,6 @@
+required: true
+description: The task entries that the device saw in Trash.
+content:
+  application/json:
+    schema:
+      $ref: ../schemas/EmptyTaskTrashInput.yaml

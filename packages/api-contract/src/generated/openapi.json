@@ -6649,6 +6649,62 @@
         }
       }
     },
+    "/api/workspaces/{workspaceId}/tasks/trash/empty": {
+      "post": {
+        "operationId": "emptyTaskTrash",
+        "summary": "Purge the task entries the device saw in Trash.",
+        "description": "Purge the task entries the device saw in Trash.",
+        "tags": [
+          "tasks"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/EmptiedTaskTrash"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "$ref": "#/components/requestBodies/EmptyTaskTrash"
+        }
+      }
+    },
     "/api/workspaces/{workspaceId}/tasks/{taskId}": {
       "get": {
         "operationId": "getTask",
@@ -8544,6 +8600,17 @@
       }
     },
     "requestBodies": {
+      "EmptyTaskTrash": {
+        "required": true,
+        "description": "The task entries that the device saw in Trash.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/EmptyTaskTrashInput"
+            }
+          }
+        }
+      },
       "PurgeTask": {
         "required": true,
         "description": "Delete a task in Trash permanently.",
@@ -9041,6 +9108,16 @@
       }
     },
     "responses": {
+      "EmptiedTaskTrash": {
+        "description": "The task entries that the command purged.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/EmptiedTaskTrash"
+            }
+          }
+        }
+      },
       "TaskMutation": {
         "description": "The saved result of one task mutation.",
         "content": {
@@ -12633,6 +12710,63 @@
         "format": "email",
         "minLength": 3,
         "maxLength": 320
+      },
+      "EmptiedTaskTrash": {
+        "type": "object",
+        "description": "The tasks purged by this command.",
+        "additionalProperties": false,
+        "required": [
+          "taskIds"
+        ],
+        "properties": {
+          "taskIds": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          }
+        }
+      },
+      "EmptyTaskTrashInput": {
+        "type": "object",
+        "description": "Purge each task that still has the observed Trash token.",
+        "additionalProperties": false,
+        "required": [
+          "mutationId",
+          "deviceId",
+          "entries"
+        ],
+        "properties": {
+          "mutationId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "deviceId": {
+            "$ref": "#/components/schemas/DeviceId"
+          },
+          "entries": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "description": "The observed task and Trash token.",
+              "additionalProperties": false,
+              "required": [
+                "taskId",
+                "trashToken"
+              ],
+              "properties": {
+                "taskId": {
+                  "$ref": "#/components/schemas/Uuid"
+                },
+                "trashToken": {
+                  "$ref": "#/components/schemas/Uuid"
+                }
+              }
+            }
+          }
+        }
       },
       "EntityTagCondition": {
         "type": "string",

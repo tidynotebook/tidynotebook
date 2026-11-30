@@ -1,0 +1,23 @@
+type: object
+description: Purge each task that still has the observed Trash token.
+additionalProperties: false
+required: [mutationId, deviceId, entries]
+properties:
+  mutationId:
+    $ref: ./Uuid.yaml
+  deviceId:
+    $ref: ./DeviceId.yaml
+  entries:
+    type: array
+    minItems: 1
+    maxItems: 500
+    items:
+      type: object
+      description: The observed task and Trash token.
+      additionalProperties: false
+      required: [taskId, trashToken]
+      properties:
+        taskId:
+          $ref: ./Uuid.yaml
+        trashToken:
+          $ref: ./Uuid.yaml
