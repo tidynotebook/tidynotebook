@@ -1,0 +1,834 @@
+<title>Tasks and reminders design</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: screen designs for the owner of tidy notebook to review
+   IDEA the product itself: each screen redrawn from screenshots of a fresh local deployment
+   PICTURE the Tasks section, Today, with task details in the resizable right side region
+   COLOUR default theme tokens; priority colours from the existing danger, warm and accent tones
+   TYPE Geist + Geist Mono, the faces of the product
+   LAYOUT title and the review ask, then the full width app window; then screens in labelled rows */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#191919);--surface:light-dark(#f7f7f5,#141414);--card:light-dark(#ffffff,#222222);
+--hover:light-dark(#f0efec,#2b2b2b);--active:light-dark(#e8e7e3,#323232);
+--text:light-dark(#37352f,#d0cfcc);--strong:light-dark(#191917,#f5f4f2);--muted:light-dark(#67655f,#a5a39e);
+--accent:light-dark(#1a63c4,#6fa8f5);--fill:light-dark(#1a1917,#ececea);--onfill:light-dark(#ffffff,#141414);
+--success:light-dark(#1c6f37,#59b871);--danger:light-dark(#c02b3a,#f5817d);--warn:light-dark(#9a5100,#e8a06a);
+--edge:light-dark(#e6e4e0,#2e2e2e);--border:light-dark(#85837d,#807e79);
+--tint:color-mix(in srgb,var(--accent) 11%,var(--bg));--dtint:color-mix(in srgb,var(--danger) 11%,var(--bg));--wtint:color-mix(in srgb,var(--warn) 13%,var(--bg));
+--scrim:light-dark(rgb(25 25 23/.35),rgb(0 0 0/.55))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 Geist,ui-sans-serif,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin-inline:auto}
+.ground{background:var(--surface)}
+h1{font-size:clamp(32px,4.4vw,46px);line-height:1.05;letter-spacing:-.02em;color:var(--strong);margin:0 0 12px;font-weight:700}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;color:var(--strong);margin:0 0 8px;font-weight:650}
+h3{font-size:17px;color:var(--strong);margin:0 0 6px;font-weight:600}
+p{margin:0 0 12px;max-width:72ch}
+code{font:13.5px 'Geist Mono',ui-monospace,monospace;background:var(--hover);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.lede{font-size:18px;max-width:74ch}
+.small{font-size:14px;color:var(--muted)}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;align-items:flex-end;margin-bottom:24px}
+.seg{display:inline-flex;border:1px solid var(--edge);border-radius:8px;background:var(--card);padding:3px;gap:2px;flex:none}
+.seg button{font:inherit;font-size:14px;border:0;background:none;color:var(--muted);padding:6px 12px;border-radius:6px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--active);color:var(--strong)}
+.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.cap{margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px 28px}
+.cap div{font-size:14px;color:var(--muted)}.cap b{color:var(--strong);font-weight:600;display:block}
+.label{font-size:13px;font-weight:600;color:var(--muted);margin:0 0 8px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:28px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px}
+.q{border-left:3px solid var(--accent);padding:2px 0 2px 12px;font-size:14px;color:var(--text);margin-top:14px;max-width:90ch}
+.q b{color:var(--strong)}
+.win{container-type:inline-size;background:var(--bg);border:1px solid var(--edge);border-radius:12px;overflow:hidden;box-shadow:0 1px 2px rgb(0 0 0/.06),0 14px 34px -20px rgb(0 0 0/.3);font-size:14px;position:relative}
+.hdr{display:flex;align-items:center;gap:12px;height:44px;padding:0 14px;border-bottom:1px solid var(--edge);background:var(--surface);color:var(--muted);font-size:13px}
+.hdr .crumb{display:flex;gap:6px;white-space:nowrap;overflow:hidden}
+.hdr .crumb b{color:var(--strong);font-weight:500}
+.hdr .sp{flex:1}
+.hib{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;color:var(--muted);flex:none}
+.hib.on{background:var(--active);color:var(--strong)}
+.hib.new{box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent)}
+.kbd{font:11px 'Geist Mono',monospace;border:1px solid var(--edge);border-radius:4px;padding:0 5px;background:var(--card);color:var(--muted)}
+.srch{display:flex;gap:6px;align-items:center;color:var(--strong);white-space:nowrap}
+.ava{width:22px;height:22px;border-radius:50%;background:var(--active);display:inline-grid;place-items:center;font-size:10.5px;font-weight:600;color:var(--strong);flex:none;font-style:normal}
+.ava.s{background:light-dark(#dfe8f5,#2a3646);color:var(--accent)}
+.ava.p{background:light-dark(#f3e3d6,#3a2c22);color:var(--warn)}
+.ava.w{width:18px;height:18px;border-radius:4px;font-size:9px}
+.frame{display:grid;grid-template-columns:44px 228px minmax(0,1fr) 288px;min-height:620px}
+.rail{background:var(--surface);border-right:1px solid var(--edge);display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0}
+.rail .gap{flex:1}
+.ri{width:30px;height:30px;border-radius:6px;display:grid;place-items:center;color:var(--muted);position:relative}
+.ri.on{background:var(--active);color:var(--strong)}
+.ri .cnt{position:absolute;top:-3px;right:-5px;min-width:16px;height:16px;border-radius:8px;background:var(--danger);color:#fff;font-size:10px;font-weight:600;display:grid;place-items:center;padding:0 4px;box-shadow:0 0 0 2px var(--surface)}
+.side{background:var(--surface);border-right:1px solid var(--edge);display:flex;flex-direction:column;position:relative}
+.wsr{display:flex;gap:8px;align-items:center;padding:12px 14px;font-weight:600;color:var(--strong);border-bottom:1px solid var(--edge)}
+.wsr i{font-style:normal;width:20px;height:20px;border-radius:4px;background:var(--active);display:grid;place-items:center;font-size:10px}
+.wsr .sp{flex:1}
+.sbody{padding:10px 8px;display:flex;flex-direction:column;gap:1px}
+.row{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;color:var(--text);white-space:nowrap;overflow:hidden}
+.row .nm{flex:1;overflow:hidden;text-overflow:ellipsis}
+.row .ct{color:var(--muted);font-size:12px}
+.row .ct.d{color:var(--danger);font-weight:600}
+.row.sel{background:var(--active);color:var(--strong)}
+.sgrp{font-size:12px;font-weight:600;color:var(--muted);padding:12px 8px 4px}
+.foot{margin-top:auto;padding:10px 14px;font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--success);flex:none}
+.main{overflow:hidden;display:flex;flex-direction:column}
+.page{width:100%;max-width:680px;margin-inline:auto;padding:22px clamp(14px,3cqw,28px) 28px}
+.ph1{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.ph1 h5{margin:0;font-size:21px;font-weight:650;color:var(--strong)}
+.ph1 .n{color:var(--muted);font-size:13px}
+.ph1 .sp{flex:1}
+.sub{font-size:13px;color:var(--muted);margin-bottom:10px}
+.btn{display:inline-flex;gap:6px;align-items:center;justify-content:center;background:var(--fill);color:var(--onfill);border-radius:7px;padding:6px 12px;font-weight:600;font-size:13px;white-space:nowrap}
+.btn.q{background:var(--card);color:var(--strong);font-weight:500;border:1px solid var(--edge)}
+.btn.g{background:none;color:var(--muted);font-weight:500;padding:6px 8px}
+.btn.full{display:flex;width:100%;padding:10px}
+.rsz{position:relative}
+.rsz::before{content:"";position:absolute;left:-1px;top:0;bottom:0;width:2px;background:var(--accent);z-index:2}
+.rp{background:var(--surface);border-left:1px solid var(--edge);padding:14px 16px;font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:12px;position:relative;overflow:hidden}
+@container (max-width:1080px){.frame{grid-template-columns:44px 228px minmax(0,1fr)}.frame>.rp{display:none}}
+@container (max-width:760px){.frame{grid-template-columns:minmax(0,1fr)}.frame>.side,.frame>.rail{display:none}}
+@container (max-width:520px){.hdr .crumb .p,.hdr .kbd,.hdr .srch span{display:none}}
+.grp{display:flex;align-items:center;gap:8px;padding:14px 0 6px;border-bottom:1px solid var(--edge);font-size:13px;font-weight:600;color:var(--strong)}
+.grp .n{color:var(--muted);font-weight:400}
+.grp .sp{flex:1}
+.grp.d{color:var(--danger)}
+.lnk{color:var(--accent);font-weight:500;text-decoration:none}
+.tk{display:flex;gap:10px;padding:9px 6px;border-bottom:1px solid var(--edge);align-items:flex-start}
+.tk.sel{background:var(--active);border-radius:6px;border-bottom-color:transparent}
+.tk.hov{background:var(--hover)}
+.ck{width:18px;height:18px;border-radius:50%;border:1.6px solid var(--border);flex:none;margin-top:1px;display:grid;place-items:center}
+.ck.p1{border-color:var(--danger);background:var(--dtint)}
+.ck.p2{border-color:var(--warn);background:var(--wtint)}
+.ck.p3{border-color:var(--accent);background:var(--tint)}
+.tb{flex:1;display:flex;flex-direction:column;gap:3px;overflow:hidden}
+.tt{color:var(--strong);line-height:1.35}
+.td{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tm{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted);align-items:center}
+.tm span{display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
+.tm .due{color:var(--success)}
+.tm .late{color:var(--danger)}
+.tm .soon{color:var(--accent)}
+.tr{display:flex;gap:6px;align-items:center;flex:none}
+.acts{display:flex;gap:2px;color:var(--muted)}
+.acts span{width:24px;height:24px;border-radius:5px;display:grid;place-items:center}
+.add{display:flex;gap:10px;align-items:center;padding:10px 6px;color:var(--muted)}
+.add .plus{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;color:var(--accent)}
+.tok{background:var(--tint);color:var(--accent);border-radius:3px;padding:0 2px}
+.prev{font-size:12.5px;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.prev b{color:var(--strong);font-weight:500}
+.meas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px 24px;margin-top:16px}
+.meas div{border-top:2px solid var(--edge);padding-top:8px;font-size:14px;color:var(--muted)}
+.meas b{display:block;color:var(--strong);font-size:20px;font-weight:650;font-variant-numeric:tabular-nums}
+.kp{display:inline-flex;gap:4px;align-items:center;font-size:12px;border:1px solid var(--edge);border-radius:999px;padding:1px 4px 1px 8px;color:var(--text);background:var(--bg)}
+.kp i{font-style:normal;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;color:var(--muted)}
+.kp.f{box-shadow:0 0 0 2px var(--accent)}
+.caret{display:inline-block;width:1.5px;height:15px;background:var(--accent);vertical-align:-2px;margin-left:1px}
+.qa{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:10px 0;display:flex;flex-direction:column;gap:6px;background:var(--card)}
+.qa .t1{color:var(--strong);font-weight:500}
+.qa .t2{color:var(--muted);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.chip{display:inline-flex;gap:5px;align-items:center;border:1px solid var(--edge);border-radius:6px;padding:2px 8px;font-size:12.5px;color:var(--text);background:var(--bg);white-space:nowrap}
+.chip.set{color:var(--success);border-color:color-mix(in srgb,var(--success) 35%,var(--edge))}
+.chip.p1{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 35%,var(--edge))}
+.qaf{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--edge);padding-top:8px;margin-top:4px;gap:8px}
+.qaf .ws{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--muted)}
+.empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:32px 10px;text-align:center}
+.empty b{color:var(--strong);font-size:15px}
+.empty span{font-size:13px;color:var(--muted);max-width:32ch}
+.dh{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.dh .sp{flex:1}
+.dh .ws{font-size:12.5px;display:flex;gap:6px;align-items:center}
+.dtitle{display:flex;gap:10px;align-items:flex-start}
+.dtitle b{font-size:16px;font-weight:600;color:var(--strong);line-height:1.3}
+.ddesc{font-size:13px;color:var(--text);line-height:1.5}
+.ddesc a{color:var(--accent);text-decoration:none}
+.flist{display:flex;flex-direction:column;border-top:1px solid var(--edge)}
+.fr{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--edge);font-size:13px}
+.fr>span:first-child{color:var(--muted)}
+.fr>span:last-child{color:var(--strong);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.rem{display:flex;flex-direction:column;gap:4px;width:100%}
+.rem div{display:flex;gap:6px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--edge);border-radius:6px;padding:4px 8px;font-size:12.5px;color:var(--strong)}
+.rem div small{color:var(--muted);font-size:11.5px}
+.rem .addr{border-style:dashed;color:var(--accent);justify-content:flex-start;background:none}
+.log{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px;border-left:2px solid var(--edge);padding-left:10px}
+.pop{background:var(--card);border:1px solid var(--edge);border-radius:10px;box-shadow:0 14px 34px -14px rgb(0 0 0/.35);padding:8px;font-size:13px;width:100%;max-width:300px}
+.pop .ph{display:flex;justify-content:space-between;align-items:center;padding:4px 6px 8px;color:var(--strong);font-weight:600}
+.pop .tabs{display:flex;gap:2px;background:var(--hover);border-radius:7px;padding:2px;margin:0 4px 8px}
+.pop .tabs span{flex:1;text-align:center;padding:4px;border-radius:5px;color:var(--muted)}
+.pop .tabs span.on{background:var(--card);color:var(--strong);box-shadow:0 1px 2px rgb(0 0 0/.1)}
+.pop .row{padding:6px 8px}
+.pop .row.sel{background:var(--active)}
+.pop .row .ck2{color:var(--accent);margin-left:auto}
+.pop .div{height:1px;background:var(--edge);margin:6px 4px}
+.pop .inp{display:flex;gap:6px;margin:4px}
+.pop .inp>span{flex:1;border:1px solid var(--edge);border-radius:6px;padding:5px 8px;color:var(--strong);background:var(--bg)}
+.mcal{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12px;gap:2px;padding:0 4px}
+.mcal b{color:var(--muted);font-weight:600;padding:3px 0}
+.mcal span{padding:4px 0;border-radius:50%;color:var(--strong)}
+.mcal span.t{color:var(--danger);font-weight:600}
+.days{display:flex;gap:4px;margin:4px}
+.days span{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--edge);color:var(--muted);font-size:12px}
+.days span.on{background:var(--fill);color:var(--onfill);border-color:var(--fill)}
+.rzd{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:20px}
+.mini{border:1px solid var(--edge);border-radius:10px;overflow:hidden;background:var(--bg);height:170px;display:grid;position:relative}
+.mini .a{background:var(--surface);border-right:1px solid var(--edge)}
+.mini .b{padding:14px}
+.mini .c{background:var(--surface);border-left:1px solid var(--edge);position:relative}
+.mini .ln{height:8px;border-radius:4px;background:var(--active);margin-bottom:8px}
+.edge{position:absolute;top:0;bottom:0;width:2px;background:var(--accent)}
+.tip{position:absolute;font-size:11.5px;background:var(--fill);color:var(--onfill);border-radius:5px;padding:2px 6px;white-space:nowrap}
+.mfig{margin:0}
+.mfig figcaption{margin-top:8px;font-size:14px;color:var(--muted)}
+.mfig figcaption b{color:var(--strong);display:block;font-weight:600}
+.scrimw{background:var(--scrim);padding:22px 16px;display:grid;place-items:center;min-height:520px}
+.modal{width:min(100%,860px);background:var(--card);border-radius:12px;box-shadow:0 20px 60px -20px rgb(0 0 0/.5);display:grid;grid-template-columns:220px minmax(0,1fr);min-height:470px;overflow:hidden}
+.mnav{border-right:1px solid var(--edge);padding:14px 8px;display:flex;flex-direction:column;gap:1px;font-size:13px}
+.acct{display:flex;gap:10px;align-items:center;padding:4px 8px 10px}
+.acct b{display:block;color:var(--strong);font-size:14px}
+.acct small{color:var(--muted);font-size:12px}
+.newtag{font-size:11px;color:var(--accent);background:var(--tint);border-radius:999px;padding:0 6px}
+.later{font-size:11px;color:var(--muted);border:1px solid var(--edge);border-radius:999px;padding:0 6px}
+.mbody{display:flex;flex-direction:column}
+.mh{padding:16px 22px 14px;border-bottom:1px solid var(--edge);display:flex;justify-content:space-between;gap:10px}
+.mh b{display:block;color:var(--strong);font-size:15px}
+.mh small{color:var(--muted);font-size:13px}
+.mc{padding:4px 22px 18px}
+.sec{font-size:13px;font-weight:600;color:var(--muted);padding:16px 0 8px;border-bottom:1px solid var(--edge);display:flex;justify-content:space-between;align-items:center}
+.sr{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--edge)}
+.sr:last-child{border-bottom:0}
+.sr .ic{width:28px;height:28px;border-radius:7px;background:var(--hover);display:grid;place-items:center;color:var(--strong);flex:none}
+.sr .l{flex:1}
+.sr .l b{display:block;font-weight:400;color:var(--strong)}
+.sr .l small{color:var(--muted);font-size:12.5px}
+.sr .l small.bad{color:var(--danger)}
+.sr .v{color:var(--muted);display:flex;gap:8px;align-items:center;white-space:nowrap;font-size:13px}
+.sw{width:32px;height:18px;border-radius:9px;background:var(--fill);position:relative;flex:none}
+.sw::after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:var(--onfill)}
+.sw.off{background:var(--bg);box-shadow:inset 0 0 0 1.5px var(--border)}
+.sw.off::after{left:2px;right:auto;background:var(--border)}
+@container (max-width:760px){.modal{grid-template-columns:minmax(0,1fr)}.mnav{display:none}}
+.dlg{width:min(100%,460px);background:var(--card);border:1px solid var(--edge);border-radius:12px;box-shadow:0 20px 60px -20px rgb(0 0 0/.4);padding:20px;display:flex;flex-direction:column;gap:14px}
+.dlg h6{margin:0;font-size:16px;color:var(--strong)}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.fld b{font-weight:500;color:var(--strong)}
+.fld span.in{border:1px solid var(--border);border-radius:7px;padding:7px 10px;color:var(--strong);background:var(--bg)}
+.fld small{color:var(--muted);font-size:12px}
+.dlgf{display:flex;justify-content:flex-end;gap:8px}
+.auth{background:var(--surface);padding:28px 16px;display:grid;place-items:center;border-radius:12px}
+.authc{width:min(100%,400px);background:var(--card);border:1px solid var(--edge);border-radius:12px;padding:22px;display:flex;flex-direction:column;gap:14px}
+.authc h6{margin:0;font-size:18px;color:var(--strong)}
+.areas{border:1px solid var(--edge);border-radius:10px;overflow:hidden}
+.area{display:flex;flex-direction:column;gap:8px;padding:12px}
+.area+.area{border-top:1px solid var(--edge)}
+.area b{color:var(--strong);font-weight:600;font-size:14px}
+.area small{color:var(--muted);font-size:12.5px}
+.sg3{display:grid;grid-template-columns:repeat(3,1fr);background:var(--hover);border-radius:7px;padding:2px;font-size:12.5px}
+.sg3 span{text-align:center;padding:5px 4px;border-radius:5px;color:var(--muted)}
+.sg3 span.on{background:var(--card);color:var(--strong);box-shadow:0 1px 2px rgb(0 0 0/.12);font-weight:500}
+.presets{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.phones{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(272px,30%),1fr));gap:30px 20px;justify-items:center}
+.fig{width:272px;margin:0}
+.phone{width:272px;height:570px;border-radius:38px;border:8px solid light-dark(#1d1d1f,#3a3a3c);background:var(--bg);overflow:hidden;display:flex;flex-direction:column;font-size:14px;position:relative}
+.phd{display:flex;align-items:center;gap:12px;padding:30px 14px 10px;background:var(--surface);border-bottom:1px solid var(--edge);color:var(--strong)}
+.phd b{flex:1;font-weight:500;font-size:15px}
+.pbody{padding:6px 14px;display:flex;flex-direction:column;overflow:hidden;flex:1}
+.phone .tk{padding:11px 2px}
+.fig figcaption{margin-top:10px;font-size:14px;color:var(--muted);text-align:center}
+.fig figcaption b{color:var(--strong);font-weight:600;display:block}
+.pscrim{position:absolute;inset:0;background:var(--scrim)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:16px 16px 0 0;padding:8px 16px 22px;display:flex;flex-direction:column;gap:10px}
+.handle{width:36px;height:4px;border-radius:2px;background:var(--active);margin:0 auto 2px}
+.shh{display:flex;justify-content:space-between;align-items:center;color:var(--muted)}
+.drawer{position:absolute;inset:0 62px 0 0;background:var(--surface);display:grid;grid-template-columns:46px minmax(0,1fr);border-right:1px solid var(--edge)}
+.drawer .rail{padding-top:30px;border-right:1px solid var(--edge)}
+.dpan{display:flex;flex-direction:column}
+.dpan .dh2{display:flex;justify-content:space-between;align-items:center;padding:30px 12px 10px;font-weight:600;color:var(--strong);font-size:16px}
+.dpan .wsr{padding:8px 12px}
+.dpan .row{padding:9px 10px}
+.lock{background:radial-gradient(120% 70% at 30% 0%,light-dark(#7c90a8,#26364a),light-dark(#2b3a4a,#0d1116));color:#fff}
+.clock{text-align:center;margin:34px 0 18px}
+.clock div:first-child{font-size:13px;opacity:.85}
+.clock div:last-child{font-size:60px;font-weight:600;line-height:1;letter-spacing:-.02em}
+.ntf{margin:0 10px 8px;border-radius:16px;background:rgb(245 245 245/.82);color:#111;padding:10px 12px;display:grid;grid-template-columns:28px minmax(0,1fr);gap:2px 10px;font-size:13px;line-height:1.3}
+.ntf .ico{grid-row:span 3;width:28px;height:28px;border-radius:7px;background:#1a1917;color:#fff;display:grid;place-items:center}
+.ntf .ico.nt{background:#338574}
+.ntf .h{display:flex;justify-content:space-between;font-size:12px;color:#555}
+.ntf b{font-weight:600}
+.home{position:absolute;bottom:26px;left:0;right:0;display:flex;justify-content:center;gap:18px}
+.appi{width:52px;height:52px;border-radius:13px;background:rgb(255 255 255/.22);position:relative}
+.appi.tn{background:#1a1917;display:grid;place-items:center}
+.badge{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;border-radius:11px;background:#ff3b30;color:#fff;font-size:13px;font-weight:600;display:grid;place-items:center;padding:0 6px}
+.fscreen{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column}
+.fh{display:flex;align-items:flex-start;gap:12px;padding:32px 16px 12px;border-bottom:1px solid var(--edge)}
+.fh .tl{flex:1}
+.fh b{display:block;color:var(--strong);font-size:16px}
+.fh small{color:var(--muted);font-size:12.5px}
+.fbody{padding:0 16px}
+.kb{position:absolute;left:0;right:0;bottom:0;height:118px;background:var(--surface);border-top:1px solid var(--edge);padding:8px;display:grid;grid-template-columns:repeat(10,1fr);gap:4px;font-size:11px;color:var(--muted);text-align:center;align-content:start}
+.decl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:0 28px;margin-top:12px;font-size:14px}
+.decl div{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--edge)}
+.decl i{font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums;width:22px;flex:none}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-check" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-bell" viewBox="0 0 16 16"><path d="M4 11V7a4 4 0 018 0v4l1 1.5H3L4 11zM6.5 14h3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+<symbol id="i-folder" viewBox="0 0 16 16"><path d="M2 4.5h4l1.5 1.5H14v6.5H2z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+<symbol id="i-cal" viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3" stroke="currentColor" stroke-width="1.3"/></symbol>
+<symbol id="i-tasks" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5.6 8.1l1.7 1.7 3.2-3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+<symbol id="i-link" viewBox="0 0 16 16"><path d="M7 9a3 3 0 004.2.2l2-2a3 3 0 00-4.2-4.2l-.8.8M9 7a3 3 0 00-4.2-.2l-2 2A3 3 0 007 13l.8-.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+<symbol id="i-trash" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 9h5.8l.6-9M7 7v4M9 7v4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+<symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+<symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+<symbol id="i-down" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+<symbol id="i-left" viewBox="0 0 16 16"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+<symbol id="i-updown" viewBox="0 0 16 16"><path d="M5 6l3-3 3 3M5 10l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+<symbol id="i-hmore" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.2" fill="currentColor"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><circle cx="12.5" cy="8" r="1.2" fill="currentColor"/></symbol>
+<symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+<symbol id="i-side" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6 3v10" stroke="currentColor" stroke-width="1.3"/></symbol>
+<symbol id="i-rside" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10 3v10" stroke="currentColor" stroke-width="1.3"/></symbol>
+<symbol id="i-menu" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+<symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+<symbol id="i-msg" viewBox="0 0 16 16"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+<symbol id="i-mail" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M2.5 4.5L8 9l5.5-4.5" fill="none" stroke="currentColor" stroke-width="1.3"/></symbol>
+<symbol id="i-repeat" viewBox="0 0 16 16"><path d="M3 7V6a2 2 0 012-2h7l-2-2M13 9v1a2 2 0 01-2 2H4l2 2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-flag" viewBox="0 0 16 16"><path d="M3.5 14V2.5M3.5 3h8l-1.5 3 1.5 3h-8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+<symbol id="i-person" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4" fill="none" stroke="currentColor" stroke-width="1.3"/></symbol>
+<symbol id="i-people" viewBox="0 0 16 16"><circle cx="6" cy="6" r="2.2" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="11" cy="6.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M2 13c.5-2.2 2-3.3 4-3.3s3.5 1.1 4 3.3M10 9.8c1.8 0 3.2.9 3.8 3" fill="none" stroke="currentColor" stroke-width="1.3"/></symbol>
+<symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2 9l2-5.5h8L14 9v3.5H2zM2 9h3.5l1 1.5h3l1-1.5H14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+<symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+<symbol id="i-done" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5.6 8.1l1.7 1.7 3.2-3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+<symbol id="i-desk" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6 13.5h4M8 11v2.5" stroke="currentColor" stroke-width="1.3"/></symbol>
+<symbol id="i-phone" viewBox="0 0 16 16"><rect x="4.5" y="1.5" width="7" height="13" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M7 12.5h2" stroke="currentColor" stroke-width="1.3"/></symbol>
+<symbol id="i-ntfy" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5 6.5l2 1.5-2 1.5M8.5 9.5h2.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+<symbol id="i-hook" viewBox="0 0 16 16"><circle cx="5" cy="11" r="2" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="11" cy="11" r="2" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="4.5" r="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M7 6.3L5.6 9M9 6.3l1.4 2.7M7 11h2" stroke="currentColor" stroke-width="1.3"/></symbol>
+<symbol id="i-doc" viewBox="0 0 16 16"><path d="M4 2.5h5l3 3v8H4z M6 8h4M6 10.5h4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+<symbol id="i-globe" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M2.2 8h11.6M8 2.2c1.8 2 1.8 9.6 0 11.6M8 2.2c-1.8 2-1.8 9.6 0 11.6" fill="none" stroke="currentColor" stroke-width="1.2"/></symbol>
+</svg>
+
+<section class="band ground">
+<div class="wrap">
+<div class="top">
+<div>
+<h1>Tasks and reminders</h1>
+<p class="lede">Version 4 of the screens, from your decisions and answers. Tasks is the first section of the rail. Lists work like Todoist. Details open in a right side region that you can resize. Reminders go to the channels that you choose: this browser, your other devices, ntfy, and later more. Natural language input is in the first release.</p>
+</div>
+<div class="seg" role="group" aria-label="Theme of the screens">
+<button type="button" id="th-auto" aria-pressed="true">Auto</button>
+<button type="button" id="th-light" aria-pressed="false">Light</button>
+<button type="button" id="th-dark" aria-pressed="false">Dark</button>
+</div>
+</div>
+
+<div class="win" aria-label="Desktop: Tasks, Today, with task details">
+<div class="hdr"><span class="hib"><svg width="15" height="15"><use href="#i-side"/></svg></span><span class="crumb"><span class="p">Personal</span><span class="p">/</span><b>Today</b></span><span class="sp"></span><span class="srch"><svg width="14" height="14"><use href="#i-search"/></svg><span>Search</span> <span class="kbd">Ctrl</span><span class="kbd">P</span></span><span class="hib on new" title="Show or hide the side region"><svg width="15" height="15"><use href="#i-rside"/></svg></span><span class="ava">B</span></div>
+<div class="frame">
+<div class="rail">
+<span class="ri on"><svg width="17" height="17"><use href="#i-tasks"/></svg><span class="cnt">5</span></span>
+<span class="ri"><svg width="16" height="16"><use href="#i-folder"/></svg></span>
+<span class="ri"><svg width="16" height="16"><use href="#i-cal"/></svg></span>
+<span class="gap"></span>
+<span class="ri"><svg width="16" height="16"><use href="#i-link"/></svg></span>
+<span class="ri"><svg width="16" height="16"><use href="#i-trash"/></svg></span>
+</div>
+<div class="side">
+<div class="wsr"><i>P</i>Personal<span class="sp"></span><svg width="14" height="14" style="color:var(--muted)"><use href="#i-updown"/></svg></div>
+<div class="sbody">
+<div class="row"><svg width="15" height="15"><use href="#i-inbox"/></svg><span class="nm">Inbox</span><span class="ct">3</span></div>
+<div class="row sel"><svg width="15" height="15"><use href="#i-sun"/></svg><span class="nm">Today</span><span class="ct d">5</span></div>
+<div class="row"><svg width="15" height="15"><use href="#i-cal"/></svg><span class="nm">Upcoming</span><span class="ct">8</span></div>
+<div class="row"><svg width="15" height="15"><use href="#i-done"/></svg><span class="nm">Completed</span></div>
+<div class="sgrp">Assigned</div>
+<div class="row"><svg width="15" height="15"><use href="#i-person"/></svg><span class="nm">Assigned to me</span><span class="ct">14</span></div>
+<div class="row"><svg width="15" height="15"><use href="#i-people"/></svg><span class="nm">Assigned to others</span><span class="ct">0</span></div>
+</div>
+<div class="foot"><span class="dot"></span>Everything is saved to the server.</div>
+</div>
+<div class="main"><div class="page">
+<div class="ph1"><h5>Today</h5><span class="n">5</span><span class="sp"></span><span class="btn g"><svg width="13" height="13"><use href="#i-hmore"/></svg></span></div>
+<div class="sub">Monday, 30 November</div>
+<div class="grp d">Overdue<span class="n">2</span><span class="sp"></span><span class="lnk">Move to today</span></div>
+<div class="tk"><span class="ck p2"></span><span class="tb"><span class="tt">Reply to Priya about the roadmap review</span><span class="tm"><span class="late"><svg width="12" height="12"><use href="#i-cal"/></svg>Thu 26 Nov</span><span><svg width="12" height="12"><use href="#i-msg"/></svg>Slack</span></span></span></div>
+<div class="tk hov"><span class="ck"></span><span class="tb"><span class="tt">Renew the domain before it expires</span><span class="tm"><span class="late"><svg width="12" height="12"><use href="#i-cal"/></svg>Yesterday 18:00</span><span><svg width="12" height="12"><use href="#i-bell"/></svg>1</span></span></span><span class="tr"><span class="acts"><span title="Deadline"><svg width="13" height="13"><use href="#i-cal"/></svg></span><span title="Reminders"><svg width="13" height="13"><use href="#i-bell"/></svg></span><span title="More"><svg width="13" height="13"><use href="#i-hmore"/></svg></span></span></span></div>
+<div class="grp">Today<span class="n">3</span></div>
+<div class="tk"><span class="ck p1"></span><span class="tb"><span class="tt">Send the November invoice to Acme</span><span class="td">Ask Lena if the PO number changed.</span><span class="tm"><span class="due"><svg width="12" height="12"><use href="#i-cal"/></svg>10:00</span><span><svg width="12" height="12"><use href="#i-bell"/></svg>2</span><span><svg width="12" height="12"><use href="#i-mail"/></svg>Email</span></span></span></div>
+<div class="tk sel"><span class="ck p2"></span><span class="tb"><span class="tt">Call the dentist to move the appointment</span><span class="tm"><span class="due"><svg width="12" height="12"><use href="#i-cal"/></svg>14:00</span><span><svg width="12" height="12"><use href="#i-bell"/></svg>2</span></span></span></div>
+<div class="tk"><span class="ck"></span><span class="tb"><span class="tt">Water the plants</span><span class="tm"><span class="due"><svg width="12" height="12"><use href="#i-cal"/></svg>Today</span><span><svg width="12" height="12"><use href="#i-repeat"/></svg>Every 3 days</span></span></span></div>
+<div class="add"><span class="plus"><svg width="14" height="14"><use href="#i-plus"/></svg></span>Add task</div>
+</div></div>
+<div class="rp rsz">
+<div class="dh"><span class="ws"><i class="ava w">P</i>Personal</span><span class="sp"></span><span class="hib"><svg width="14" height="14"><use href="#i-hmore"/></svg></span><span class="hib"><svg width="14" height="14"><use href="#i-x"/></svg></span></div>
+<div class="dtitle"><span class="ck p2"></span><b>Call the dentist to move the appointment</b></div>
+<div class="ddesc">Ask for a Thursday morning slot. The number is in <a href="#">the insurance note</a>.</div>
+<div class="flist">
+<div class="fr"><span>Deadline</span><span>Today, 14:00</span></div>
+<div class="fr"><span>Repeat</span><span style="color:var(--muted)">None</span></div>
+<div class="fr"><span>Priority</span><span><svg width="13" height="13" style="color:var(--warn)"><use href="#i-flag"/></svg>P2</span></div>
+<div class="fr"><span>Assignee</span><span><span class="ava">B</span>Bhushan (you)</span></div>
+<div class="fr" style="align-items:flex-start"><span style="padding-top:4px">Reminders</span><span><span class="rem">
+<div><span><svg width="11" height="11"><use href="#i-bell"/></svg> 13:00</span><small>1 hour before</small></div>
+<div><span><svg width="11" height="11"><use href="#i-bell"/></svg> 14:00</span><small>Automatic</small></div>
+<div class="addr"><svg width="11" height="11"><use href="#i-plus"/></svg>Add reminder</div>
+</span></span></div>
+</div>
+<div class="log"><span>Added by you, today 08:12.</span><span>Reminder "1 hour before" added.</span></div>
+</div>
+</div>
+</div>
+<div class="cap">
+<div><b>Tasks first, with a count</b>The red count is overdue plus due today, assigned to you. The app opens here.</div>
+<div><b>Round boxes with priority colour</b>P1 red, P2 orange, P3 blue, P4 grey. A round box also tells a task from a checklist box in a note.</div>
+<div><b>One line of facts</b>Deadline (red when overdue), number of reminders, repeat and source. A description shows as one muted line.</div>
+<div><b>A side region you can resize</b>The blue line is the edge under the pointer. The new header button shows or hides the region.</div>
+</div>
+<p class="small" style="margin-top:12px">All tasks, names and times on this page are sample data. Every screen follows the light, dark or auto choice above.</p>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>Add, Inbox and Upcoming</h2>
+<p>Add task opens an inline editor, like Todoist. Type in plain English: the app finds the deadline, repeat, priority and assignee as you type, highlights them, and shows the result under the field. Chips change any value. Without a deadline, the task goes to Inbox.</p>
+<div class="grid2" style="margin-top:16px">
+<div>
+<p class="label">Natural language in the add editor</p>
+<div class="win"><div class="hdr"><span class="hib"><svg width="15" height="15"><use href="#i-side"/></svg></span><span class="crumb"><span class="p">Personal</span><span class="p">/</span><b>Inbox</b></span><span class="sp"></span><span class="ava">B</span></div>
+<div class="page">
+<div class="ph1"><h5>Inbox</h5><span class="n">3</span></div>
+<div class="qa"><span class="t1">Review the budget <span class="tok">every 2nd Tuesday</span> <span class="tok">at 10am</span> <span class="tok">p2</span><span class="caret"></span></span><span class="t2">Description</span>
+<div class="prev"><b>Review the budget</b><span>Tue 8 Dec, 10:00. Repeats every second Tuesday. Priority 2.</span></div>
+<div class="prev"><span>Keep as text:</span><span class="kp">every 2nd Tuesday<i><svg width="9" height="9"><use href="#i-x"/></svg></i></span><span class="kp f">at 10am<i><svg width="9" height="9"><use href="#i-x"/></svg></i></span><span class="kp">p2<i><svg width="9" height="9"><use href="#i-x"/></svg></i></span></div>
+<div class="chips"><span class="chip set"><svg width="12" height="12"><use href="#i-cal"/></svg>Tue 8 Dec 10:00</span><span class="chip"><svg width="12" height="12"><use href="#i-repeat"/></svg>Every 2nd Tuesday</span><span class="chip" style="color:var(--warn)"><svg width="12" height="12"><use href="#i-flag"/></svg>P2</span><span class="chip"><span class="ava" style="width:16px;height:16px;font-size:9px">B</span>Me</span><span class="chip"><svg width="12" height="12"><use href="#i-bell"/></svg>Reminders</span></div>
+<div class="qaf"><span class="ws"><i class="ava w">P</i>Personal</span><span style="display:flex;gap:6px"><span class="btn q">Cancel</span><span class="btn">Add task</span></span></div></div>
+<div class="tk"><span class="ck p3"></span><span class="tb"><span class="tt">Read the Web Push notes for iOS</span><span class="tm"><span><svg width="12" height="12"><use href="#i-globe"/></svg>webkit.org</span></span></span></div>
+<div class="tk"><span class="ck"></span><span class="tb"><span class="tt">Look at a new desk lamp</span></span></div>
+<div class="tk"><span class="ck"></span><span class="tb"><span class="tt">Plan the 0.28 release notes</span><span class="tm"><span><svg width="12" height="12"><use href="#i-msg"/></svg>Slack</span></span></span></div>
+</div></div>
+</div>
+<div>
+<p class="label">Upcoming, grouped by day. With "all workspaces" on, rows name the workspace</p>
+<div class="win"><div class="hdr"><span class="hib"><svg width="15" height="15"><use href="#i-side"/></svg></span><span class="crumb"><b>Upcoming</b></span><span class="sp"></span><span class="ava">B</span></div>
+<div class="page">
+<div class="ph1"><h5>Upcoming</h5><span class="n">8</span><span class="sp"></span><span class="chip"><svg width="12" height="12"><use href="#i-globe"/></svg>All workspaces</span></div>
+<div class="grp">Tomorrow, Tuesday 1 December<span class="n">2</span></div>
+<div class="tk"><span class="ck p1"></span><span class="tb"><span class="tt">Pay the December rent</span><span class="tm"><span class="soon"><svg width="12" height="12"><use href="#i-cal"/></svg>09:00</span><span><svg width="12" height="12"><use href="#i-repeat"/></svg>Monthly</span><span>Personal</span></span></span></div>
+<div class="tk"><span class="ck p3"></span><span class="tb"><span class="tt">Review the new icons from Sam</span><span class="tm"><span class="soon"><svg width="12" height="12"><use href="#i-cal"/></svg>Tomorrow</span><span>Studio</span></span></span><span class="tr"><span class="ava s">S</span></span></div>
+<div class="grp">Wednesday 2 December<span class="n">1</span></div>
+<div class="tk"><span class="ck"></span><span class="tb"><span class="tt">Back up the homelab before the upgrade</span><span class="tm"><span><svg width="12" height="12"><use href="#i-cal"/></svg>Wed 20:00</span><span><svg width="12" height="12"><use href="#i-bell"/></svg>1</span><span>Personal</span></span></span></div>
+<div class="grp">Monday 7 December<span class="n">1</span></div>
+<div class="tk"><span class="ck"></span><span class="tb"><span class="tt">Write the weekly update</span><span class="tm"><span><svg width="12" height="12"><use href="#i-cal"/></svg>Mon 10:00</span><span><svg width="12" height="12"><use href="#i-repeat"/></svg>Weekly</span><span>Studio</span></span></span><span class="tr"><span class="ava p">P</span></span></div>
+</div></div>
+</div>
+</div>
+<div class="grid3" style="margin-top:22px">
+<div><p class="label">More examples</p><div class="pop" style="max-width:100%;padding:12px;display:flex;flex-direction:column;gap:10px;font-size:13.5px">
+<div><span style="color:var(--strong)">Pay rent <span class="tok">every month on the 1st</span> <span class="tok">9am</span> <span class="tok">p1</span></span><div class="prev">1 Dec, 09:00. Repeats monthly on day 1. Priority 1.</div></div>
+<div><span style="color:var(--strong)">Send slides <span class="tok">+Sam</span> <span class="tok">tomorrow</span></span><div class="prev">Tue 1 Dec. Assigned to Sam.</div></div>
+<div><span style="color:var(--strong)">Stand-up notes <span class="tok">every weekday</span> <span class="tok">until 31 Dec</span></span><div class="prev">Today. Repeats on weekdays until 31 Dec.</div></div>
+<div><span style="color:var(--strong)">Meet Friday team <span class="tok">next week</span></span><div class="prev">"Friday" was clicked, so it stays in the title.</div></div>
+</div></div>
+<div><p class="label">Rules</p><p class="small" style="margin:0">A weekday means the next such day, and today counts. A date without a year means the next one. Number dates follow your locale. A repeat starts on its first day on or after today. "+Sam Lee" picks the full name; two members with one name open a list. To keep a part as text, click its highlight, or use its button under the field: each one is in the tab order, and a screen reader announces each part. Words the app does not know stay in the title. English first; more languages later.</p></div>
+<div><p class="label">Where it works</p><p class="small" style="margin:0">The add editor, the phone add sheet, Add task in the command palette, and the text field at the top of the deadline popover. It works offline, on the device. Agents send exact fields through MCP instead.</p></div>
+</div>
+<p class="small" style="margin-top:14px">Your answer: a task assigned to someone else shows their initial. Your own tasks show no avatar.</p>
+</div>
+</section>
+
+<section class="band ground">
+<div class="wrap">
+<h2>Editors in the details</h2>
+<p>Each field in the details opens a small popover. The same popovers open from the chips of the add editor.</p>
+<div class="grid3" style="margin-top:16px">
+<div>
+<p class="label">Deadline and repeat</p>
+<div class="pop">
+<div class="ph"><span>Deadline</span><span class="lnk">Clear</span></div>
+<div class="inp"><span><span class="tok">next fri 9am</span></span></div>
+<div class="prev" style="padding:0 6px 6px">Fri 4 Dec, 09:00</div>
+<div class="row"><svg width="14" height="14" style="color:var(--success)"><use href="#i-sun"/></svg><span class="nm">Today</span><span class="ct">Mon</span></div>
+<div class="row"><svg width="14" height="14" style="color:var(--warn)"><use href="#i-cal"/></svg><span class="nm">Tomorrow</span><span class="ct">Tue</span></div>
+<div class="row"><svg width="14" height="14" style="color:var(--accent)"><use href="#i-cal"/></svg><span class="nm">Next week</span><span class="ct">Mon 7 Dec</span></div>
+<div class="div"></div>
+<div class="mcal"><b>M</b><b>T</b><b>W</b><b>T</b><b>F</b><b>S</b><b>S</b>
+<span class="t">30</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span>
+<span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span><span>13</span></div>
+<div class="div"></div>
+<div class="inp"><span>14:00</span><span style="color:var(--muted)">No time</span></div>
+<div class="row"><svg width="14" height="14"><use href="#i-repeat"/></svg><span class="nm">Repeat</span><span class="ct">Weekdays</span><svg width="12" height="12"><use href="#i-chev"/></svg></div>
+</div>
+</div>
+<div>
+<p class="label">Repeat</p>
+<div class="pop">
+<div class="ph"><span>Repeat</span></div>
+<div class="row"><span class="nm">None</span></div>
+<div class="row"><span class="nm">Daily</span></div>
+<div class="row sel"><span class="nm">Weekdays</span><svg class="ck2" width="13" height="13"><use href="#i-check"/></svg></div>
+<div class="row"><span class="nm">Weekly</span></div>
+<div class="row"><span class="nm">Monthly, on day 30</span></div>
+<div class="row"><span class="nm">Monthly, on the last Monday</span></div>
+<div class="row"><span class="nm">Yearly, on 30 November</span></div>
+<div class="div"></div>
+<div class="row" style="color:var(--muted)">Custom</div>
+<div class="inp"><span>Every 2</span><span>weeks</span></div>
+<div class="days"><span class="on">M</span><span>T</span><span class="on">W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+<p class="small" style="font-size:12px;margin:6px 6px 2px">The next deadline follows the schedule. Complete it late, and the next one is still on its day.</p>
+</div>
+</div>
+<div>
+<p class="label">Reminders: before the deadline, or at a time</p>
+<div class="pop">
+<div class="ph"><span>Add reminder</span></div>
+<div class="tabs"><span class="on">Before the deadline</span><span>At a time</span></div>
+<div class="row"><span class="nm">At the deadline</span></div>
+<div class="row"><span class="nm">10 minutes before</span></div>
+<div class="row sel"><span class="nm">1 hour before</span><svg class="ck2" width="13" height="13"><use href="#i-check"/></svg></div>
+<div class="row"><span class="nm">1 day before</span></div>
+<div class="inp"><span>2</span><span>hours before</span></div>
+<p class="small" style="font-size:12px;margin:6px 6px 2px">A reminder before the deadline moves with a repeating task. "At a time" is for this deadline only.</p>
+</div>
+</div>
+<div>
+<p class="label">Priority</p>
+<div class="pop" style="max-width:220px">
+<div class="row"><svg width="14" height="14" style="color:var(--danger)"><use href="#i-flag"/></svg><span class="nm">Priority 1</span></div>
+<div class="row sel"><svg width="14" height="14" style="color:var(--warn)"><use href="#i-flag"/></svg><span class="nm">Priority 2</span><svg class="ck2" width="13" height="13"><use href="#i-check"/></svg></div>
+<div class="row"><svg width="14" height="14" style="color:var(--accent)"><use href="#i-flag"/></svg><span class="nm">Priority 3</span></div>
+<div class="row"><svg width="14" height="14" style="color:var(--muted)"><use href="#i-flag"/></svg><span class="nm">No priority</span></div>
+</div>
+</div>
+<div>
+<p class="label">Assignee: members of this workspace</p>
+<div class="pop" style="max-width:240px">
+<div class="inp"><span style="color:var(--muted)">Search members</span></div>
+<div class="row sel"><span class="ava">B</span><span class="nm">Bhushan (you)</span><svg class="ck2" width="13" height="13"><use href="#i-check"/></svg></div>
+<div class="row"><span class="ava s">S</span><span class="nm">Sam</span></div>
+<div class="row"><span class="ava p">P</span><span class="nm">Priya</span></div>
+<div class="div"></div>
+<div class="row" style="color:var(--muted)"><svg width="14" height="14"><use href="#i-person"/></svg><span class="nm">Unassigned</span></div>
+</div>
+</div>
+<div>
+<p class="label">More actions on a task</p>
+<div class="pop" style="max-width:220px">
+<div class="row"><svg width="14" height="14"><use href="#i-link"/></svg><span class="nm">Copy link to task</span></div>
+<div class="row"><svg width="14" height="14"><use href="#i-doc"/></svg><span class="nm">Make a copy</span></div>
+<div class="div"></div>
+<div class="row" style="color:var(--danger)"><svg width="14" height="14"><use href="#i-trash"/></svg><span class="nm">Move to Trash</span></div>
+</div>
+</div>
+</div>
+<p class="small" style="margin-top:14px">Monthly repeats can use a weekday by its place in the month: the first, second, third, fourth or last Tuesday. You can also type it, for example "every 2nd Tuesday".</p>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>Resizing the sidebars</h2>
+<p>I tested the left sidebar in the running app. The edge jumps in 32 px steps, so it does not stay under the pointer. Past 368 px the pointer leaves the edge. A drag to the left does not hide it, and the edge shows nothing on hover. The right side region is fixed at 224 px and shows only from 1280 px wide. The new behavior is the same on both sides.</p>
+<div class="rzd" style="margin-top:18px">
+<figure class="mfig"><div class="mini" style="grid-template-columns:30% 1fr 30%"><div class="a"></div><div class="b"><div class="ln" style="width:70%"></div><div class="ln"></div><div class="ln" style="width:85%"></div></div><div class="c"><span class="edge" style="left:-1px;opacity:.6"></span></div></div><figcaption><b>Hover</b>After 150 ms a 2 px line shows the edge, with a resize pointer.</figcaption></figure>
+<figure class="mfig"><div class="mini" style="grid-template-columns:30% 1fr 40%"><div class="a"></div><div class="b"><div class="ln" style="width:70%"></div><div class="ln"></div></div><div class="c"><span class="edge" style="left:-1px"></span><span class="tip" style="left:8px;top:10px">384 px</span></div></div><figcaption><b>Drag</b>The edge follows the pointer to the pixel, up to 480 px. The width shows next to the edge.</figcaption></figure>
+<figure class="mfig"><div class="mini" style="grid-template-columns:30% 1fr 7%"><div class="a"></div><div class="b"><div class="ln" style="width:70%"></div><div class="ln"></div></div><div class="c"><span class="edge" style="left:-1px;background:var(--danger)"></span><span class="tip" style="right:26px;top:10px;background:var(--danger);color:#fff">Release to hide</span></div></div><figcaption><b>Drag past the minimum</b>48 px past it, the edge turns red. Release hides the region.</figcaption></figure>
+<figure class="mfig"><div class="mini" style="grid-template-columns:30% 1fr 6px"><div class="a"></div><div class="b"><div class="ln" style="width:70%"></div><div class="ln"></div><div class="ln" style="width:85%"></div></div><div class="c" style="background:var(--edge)"></div></div><figcaption><b>Hidden</b>Drag the edge back, or use the header button or the palette. Double click on an edge resets its width.</figcaption></figure>
+</div>
+<div class="grid2" style="margin-top:26px">
+<div>
+<p class="label">A note with a wide side region. Long headings in the outline fit</p>
+<div class="win"><div class="hdr"><span class="hib"><svg width="15" height="15"><use href="#i-side"/></svg></span><span class="crumb"><b>Migration plan</b></span><span class="sp"></span><span class="hib on"><svg width="15" height="15"><use href="#i-rside"/></svg></span><span class="ava">B</span></div>
+<div style="display:grid;grid-template-columns:minmax(0,1fr) 42%;min-height:230px">
+<div class="page" style="font-size:13.5px;color:var(--strong)"><b style="font-size:18px">Migration plan</b><p style="margin-top:10px">We move the backups first, then the database, then the object store.</p></div>
+<div class="rp rsz"><span>412 words</span><span style="display:flex;gap:6px;align-items:center"><svg width="12" height="12"><use href="#i-down"/></svg>Outline</span><span style="padding-left:18px;color:var(--strong)">Move the backups to the new pool</span><span style="padding-left:18px;color:var(--strong)">Check the restore of the database</span><span style="padding-left:18px;color:var(--strong)">Switch the object store endpoint</span></div>
+</div></div>
+</div>
+<div>
+<p class="label">Not enough room: the region covers the content edge</p>
+<div class="win"><div class="hdr"><span class="hib"><svg width="15" height="15"><use href="#i-side"/></svg></span><span class="crumb"><b>Today</b></span><span class="sp"></span><span class="hib on"><svg width="15" height="15"><use href="#i-rside"/></svg></span><span class="ava">B</span></div>
+<div style="position:relative;min-height:230px">
+<div class="page"><div class="tk"><span class="ck p1"></span><span class="tb"><span class="tt">Send the November invoice to Acme</span></span></div><div class="tk"><span class="ck p2"></span><span class="tb"><span class="tt">Call the dentist</span></span></div></div>
+<div class="rp" style="position:absolute;right:0;top:0;bottom:0;width:58%;box-shadow:-14px 0 30px -18px rgb(0 0 0/.4)"><div class="dh"><span>Task</span><span class="sp"></span><span class="hib"><svg width="14" height="14"><use href="#i-x"/></svg></span></div><div class="dtitle"><span class="ck p2"></span><b>Call the dentist</b></div><span class="small" style="font-size:12.5px">The content column keeps at least its 40 rem measure. When the two panels leave less room, the region covers the content and keeps its width. Escape closes it and returns focus to the row.</span></div>
+</div></div>
+</div>
+</div>
+<h3 style="margin-top:28px">Measured defaults</h3>
+<p class="small">Measured in the running app at 1280, 1366, 1440, 1536, 1728 and 1920 px wide.</p>
+<div class="meas">
+<div><b>640 + 2 × 24 px</b>The note text and its gutters need 688 px.</div>
+<div><b>304 px</b>Left default, as today. Rail 48 px and panel 256 px.</div>
+<div><b>288 px</b>Right default. 224 px overflows the details, 256 px wraps the reminders, 288 px wraps nothing.</div>
+<div><b>1280 px</b>304 + 688 + 288. From this window width, both panels and the full note fit.</div>
+</div>
+<p class="small" style="margin-top:12px">Left: 272 to 480 px, so the panel never gets smaller than today's smallest. Right: 256 to 480 px. When the window is too narrow for the left sidebar and the full note, the sidebar becomes the drawer of the phone layout. Keyboard on an edge: arrows move 16 px, Shift and an arrow 64 px, Home and End go to the limits, Enter hides and shows.</p>
+</div>
+</section>
+
+<section class="band ground">
+<div class="wrap">
+<h2>Settings: Tasks and Notifications</h2>
+<p>Two new pages under Preferences. Notifications lists channels. A channel is a place that gets your reminders: a browser with Web Push, or an ntfy topic. Email and webhooks come later as more kinds of channel, with no other change.</p>
+<div class="win" style="margin-top:16px"><div class="hdr"><span class="hib"><svg width="15" height="15"><use href="#i-side"/></svg></span><span class="crumb"><b>Today</b></span><span class="sp"></span><span class="ava">B</span></div>
+<div class="scrimw"><div class="modal">
+<div class="mnav">
+<div class="acct"><span class="ava">B</span><span><b>Bhushan</b><small>owner@example.com</small></span></div>
+<div class="sgrp">Security</div><div class="row">Devices</div><div class="row">API keys</div>
+<div class="sgrp">Preferences</div><div class="row">Appearance and editor</div>
+<div class="row"><span class="nm">Tasks</span><span class="newtag">New</span></div>
+<div class="row sel"><span class="nm">Notifications</span><span class="newtag">New</span></div>
+<div class="row">Offline</div>
+<div class="sgrp">Workspace</div><div class="row">Members</div><div class="row">Daily notes</div><div class="row">Templates</div>
+</div>
+<div class="mbody">
+<div class="mh"><span><b>Notifications</b><small>Where your reminders go. Only reminders send notifications.</small></span><svg width="15" height="15" style="color:var(--muted)"><use href="#i-x"/></svg></div>
+<div class="mc">
+<div class="sec"><span>Channels</span><span class="btn q"><svg width="12" height="12"><use href="#i-plus"/></svg>Add channel</span></div>
+<div class="sr"><span class="ic"><svg width="15" height="15"><use href="#i-desk"/></svg></span><span class="l"><b>This browser</b><small>Chrome on Linux. Web Push.</small></span><span class="v"><span class="lnk">Test</span></span><span class="sw"></span></div>
+<div class="sr"><span class="ic"><svg width="15" height="15"><use href="#i-phone"/></svg></span><span class="l"><b>iPhone</b><small>Home Screen app. Last reminder today at 10:00.</small></span><span class="v"><span class="lnk">Test</span><svg width="13" height="13"><use href="#i-hmore"/></svg></span><span class="sw"></span></div>
+<div class="sr"><span class="ic"><svg width="15" height="15"><use href="#i-ntfy"/></svg></span><span class="l"><b>ntfy: homelab</b><small>ntfy.home.lan, topic tasks-b7k2</small></span><span class="v"><span class="lnk">Test</span><svg width="13" height="13"><use href="#i-hmore"/></svg></span><span class="sw"></span></div>
+<div class="sr"><span class="ic"><svg width="15" height="15"><use href="#i-desk"/></svg></span><span class="l"><b>MacBook</b><small class="bad">Turned off on 28 Nov: the browser removed the subscription. Open the app on that device to turn it on again.</small></span><span class="sw off"></span></div>
+<div class="sec">On the lock screen</div>
+<div class="sr"><span class="l"><b>Show the task name</b><small>Off shows "You have a reminder". Each channel can change this in its menu.</small></span><span class="sw"></span></div>
+</div>
+</div>
+</div></div>
+</div>
+
+<div class="grid3" style="margin-top:24px">
+<div>
+<p class="label">Add channel</p>
+<div class="pop" style="max-width:300px">
+<div class="row"><svg width="14" height="14"><use href="#i-desk"/></svg><span class="nm">This browser (Web Push)</span></div>
+<div class="row"><svg width="14" height="14"><use href="#i-ntfy"/></svg><span class="nm">ntfy</span></div>
+<div class="div"></div>
+<div class="row" style="color:var(--muted)"><svg width="14" height="14"><use href="#i-mail"/></svg><span class="nm">Email</span><span class="later">Later</span></div>
+<div class="row" style="color:var(--muted)"><svg width="14" height="14"><use href="#i-hook"/></svg><span class="nm">Webhook</span><span class="later">Later</span></div>
+</div>
+</div>
+<div>
+<p class="label">Add an ntfy channel</p>
+<div class="dlg">
+<h6>Add ntfy channel</h6>
+<div class="fld"><b>Name</b><span class="in">homelab</span></div>
+<div class="fld"><b>Server</b><span class="in">https://ntfy.home.lan</span><small>The default is https://ntfy.sh. A server on your home network needs the operator setting for private hosts.</small></div>
+<div class="fld"><b>Topic</b><span class="in">tasks-b7k2</span><small>Anyone who knows a public topic can read it. Use a long random name, or a token.</small></div>
+<div class="fld"><b>Access token</b><span class="in" style="color:var(--muted)">Optional</span></div>
+<div class="sr" style="padding:4px 0;border:0"><span class="l"><b>Show the task name</b><small>The ntfy server can read the text of the notification.</small></span><span class="sw"></span></div>
+<div class="dlgf"><span class="btn q">Send a test</span><span class="btn">Add channel</span></div>
+</div>
+</div>
+<div>
+<p class="label">Settings, Tasks</p>
+<div class="dlg" style="gap:0;padding:0 18px">
+<div class="sec">Lists</div>
+<div class="sr"><span class="l"><b>Show tasks from all workspaces</b><small>Today, Upcoming and Assigned also show your other workspaces.</small></span><span class="sw off"></span></div>
+<div class="sec">Reminders</div>
+<div class="sr"><span class="l"><b>Automatic reminder</b><small>For tasks with a deadline time.</small></span><span class="v">At the deadline<svg width="13" height="13"><use href="#i-chev"/></svg></span></div>
+<div class="sr"><span class="l"><b>Set time zone automatically</b><small>Follows the device you use. Now Europe/Berlin.</small></span><span class="sw"></span></div>
+<div class="sr" style="opacity:.55"><span class="l"><b>Time zone</b><small>Used when the switch is off.</small></span><span class="v">Europe/Berlin<svg width="13" height="13"><use href="#i-chev"/></svg></span></div>
+</div>
+</div>
+</div>
+<p class="small" style="margin-top:14px">Time zone follows the standard of iOS, macOS, Android and Windows: set automatically by default, with no question. When you travel, 09:00 stays 09:00 where you are. Turn the switch off to keep one zone.</p>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>Consent for apps and agents</h2>
+<p>The consent screen gets one row for each area. The client asks for areas, and you can lower a row before you allow. A later area adds one row.</p>
+<div class="grid2" style="margin-top:16px">
+<div class="auth">
+<div class="authc">
+<h6>Allow Claude to use tidy notebook?</h6>
+<span class="small" style="font-size:13px">Claude asks for this access to your account. You can change it later in Settings, API keys and apps.</span>
+<div class="presets">Set all:<span class="chip">Read only</span><span class="chip">Everything asked</span></div>
+<div class="areas">
+<div class="area"><b>Notes</b><small>Read, create, change and move notes to Trash.</small><div class="sg3"><span>No access</span><span>Read</span><span class="on">Read and write</span></div></div>
+<div class="area"><b>Tasks</b><small>Read, create, change and complete tasks, and set reminders.</small><div class="sg3"><span>No access</span><span>Read</span><span class="on">Read and write</span></div></div>
+</div>
+<span class="btn full">Allow</span><span class="btn q full">Cancel</span>
+</div>
+</div>
+<div>
+<h3>An existing Claude connection</h3>
+<p class="small">Your current grant has note access only. When an agent first calls a task tool, Claude gets the standard "more access needed" answer and opens this screen again with the Tasks row added. Notes keeps its current choice.</p>
+<h3 style="margin-top:18px">What agents call</h3>
+<p class="small"><code>create_task</code> with a title, a deadline, a priority, reminders and a source: a link and a key such as the Slack message ID. A second run with the same key gets the task that exists. Without a workspace, the task goes to your Personal workspace.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band ground">
+<div class="wrap">
+<h2>On the phone</h2>
+<p>The iPhone layout of the app: the header with menu, title, search and account; the drawer with the rail; sheets with one primary button.</p>
+<div class="phones" style="margin-top:20px">
+
+<figure class="fig"><div class="phone">
+<div class="phd"><svg width="18" height="18"><use href="#i-menu"/></svg><b>Today</b><svg width="16" height="16"><use href="#i-search"/></svg><span class="ava">B</span></div>
+<div class="pbody">
+<div class="grp d">Overdue<span class="n">2</span><span class="sp"></span><span class="lnk">Move to today</span></div>
+<div class="tk"><span class="ck p2"></span><span class="tb"><span class="tt">Reply to Priya about the roadmap review</span><span class="tm"><span class="late">Thu 26 Nov</span><span>Slack</span></span></span></div>
+<div class="tk"><span class="ck"></span><span class="tb"><span class="tt">Renew the domain</span><span class="tm"><span class="late">Yesterday 18:00</span></span></span></div>
+<div class="grp">Today<span class="n">3</span></div>
+<div class="tk"><span class="ck p1"></span><span class="tb"><span class="tt">Send the November invoice to Acme</span><span class="tm"><span class="due">10:00</span><span><svg width="11" height="11"><use href="#i-bell"/></svg>2</span></span></span></div>
+<div class="tk"><span class="ck p2"></span><span class="tb"><span class="tt">Call the dentist</span><span class="tm"><span class="due">14:00</span></span></span></div>
+<div class="add"><span class="plus"><svg width="14" height="14"><use href="#i-plus"/></svg></span>Add task</div>
+</div></div>
+<figcaption><b>Today</b>Rows are at least 44 px. Tap the box to complete.</figcaption></figure>
+
+<figure class="fig"><div class="phone">
+<div class="phd"><svg width="18" height="18"><use href="#i-menu"/></svg><b>Today</b><svg width="16" height="16"><use href="#i-search"/></svg><span class="ava">B</span></div>
+<div class="pscrim"></div>
+<div class="sheet">
+<div class="handle"></div>
+<div class="shh"><span style="font-size:12.5px">Personal</span><svg width="16" height="16"><use href="#i-x"/></svg></div>
+<div class="dtitle"><span class="ck p2"></span><b>Call the dentist to move the appointment</b></div>
+<div class="flist">
+<div class="fr"><span>Deadline</span><span>Today, 14:00</span></div>
+<div class="fr"><span>Priority</span><span>P2</span></div>
+<div class="fr"><span>Assignee</span><span><span class="ava">B</span>You</span></div>
+<div class="fr"><span>Reminders</span><span>13:00, 14:00</span></div>
+</div>
+<span class="btn full">Complete</span>
+</div>
+</div><figcaption><b>Task sheet</b>Each row opens the same editor as on desktop, as a sheet.</figcaption></figure>
+
+<figure class="fig"><div class="phone">
+<div class="phd"><svg width="18" height="18"><use href="#i-menu"/></svg><b>Today</b><span class="ava">B</span></div>
+<div class="drawer">
+<div class="rail">
+<span class="ri on"><svg width="18" height="18"><use href="#i-tasks"/></svg><span class="cnt">5</span></span>
+<span class="ri"><svg width="18" height="18"><use href="#i-folder"/></svg></span>
+<span class="ri"><svg width="18" height="18"><use href="#i-cal"/></svg></span>
+<span class="gap"></span>
+<span class="ri"><svg width="18" height="18"><use href="#i-link"/></svg></span>
+<span class="ri" style="margin-bottom:14px"><svg width="18" height="18"><use href="#i-trash"/></svg></span>
+</div>
+<div class="dpan">
+<div class="dh2">Tasks<svg width="16" height="16" style="color:var(--muted)"><use href="#i-x"/></svg></div>
+<div class="wsr"><i>P</i>Personal<span class="sp"></span><svg width="14" height="14" style="color:var(--muted)"><use href="#i-updown"/></svg></div>
+<div class="sbody">
+<div class="row"><span class="nm">Inbox</span><span class="ct">3</span></div>
+<div class="row sel"><span class="nm">Today</span><span class="ct d">5</span></div>
+<div class="row"><span class="nm">Upcoming</span><span class="ct">8</span></div>
+<div class="row"><span class="nm">Completed</span></div>
+<div class="sgrp">Assigned</div>
+<div class="row"><span class="nm">To me</span><span class="ct">14</span></div>
+<div class="row"><span class="nm">To others</span><span class="ct">0</span></div>
+</div></div></div>
+</div><figcaption><b>Drawer</b>Tasks is first in the rail, with its count.</figcaption></figure>
+
+<figure class="fig"><div class="phone">
+<div class="phd"><svg width="18" height="18"><use href="#i-menu"/></svg><b>Inbox</b><span class="ava">B</span></div>
+<div class="pscrim"></div>
+<div class="sheet" style="bottom:118px;border-radius:16px;margin:0 8px">
+<span style="color:var(--strong);font-weight:500">Pay the parking fine <span class="tok">fri 6pm</span> <span class="tok">p1</span><span class="caret"></span></span>
+<div class="prev">Fri 4 Dec, 18:00. Priority 1.</div>
+<div class="chips"><span class="chip set"><svg width="12" height="12"><use href="#i-cal"/></svg>Fri 18:00</span><span class="chip p1"><svg width="12" height="12"><use href="#i-flag"/></svg>P1</span><span class="chip"><svg width="12" height="12"><use href="#i-bell"/></svg>Reminders</span></div>
+<div class="qaf"><span class="ws" style="font-size:12px">Personal</span><span class="btn" style="padding:6px 10px"><svg width="13" height="13"><use href="#i-check"/></svg></span></div>
+</div>
+<div class="kb"><span>q</span><span>w</span><span>e</span><span>r</span><span>t</span><span>y</span><span>u</span><span>i</span><span>o</span><span>p</span></div>
+</div><figcaption><b>Add task</b>Add task in a list opens this sheet above the keyboard.</figcaption></figure>
+
+<figure class="fig"><div class="phone lock">
+<div class="clock"><div>Monday 30 November</div><div>13:00</div></div>
+<div class="ntf"><span class="ico"><svg width="16" height="16"><use href="#i-tasks"/></svg></span><span class="h"><b>tidy notebook</b><span>now</span></span><b>Call the dentist to move the appointment</b><span>Due 14:00</span></div>
+<div class="ntf"><span class="ico nt"><svg width="16" height="16"><use href="#i-ntfy"/></svg></span><span class="h"><b>ntfy: tasks-b7k2</b><span>now</span></span><b>Call the dentist to move the appointment</b><span>Due 14:00</span></div>
+<div class="home"><span class="appi"></span><span class="appi tn"><svg width="24" height="24" style="color:#fff"><use href="#i-tasks"/></svg><span class="badge">5</span></span><span class="appi"></span></div>
+</div><figcaption><b>One reminder, two channels</b>The Home Screen app and ntfy get the same text at the same time. The badge shows 5.</figcaption></figure>
+
+<figure class="fig"><div class="phone">
+<div class="fscreen">
+<div class="fh"><svg width="16" height="16" style="color:var(--strong);margin-top:3px"><use href="#i-left"/></svg><span class="tl"><b>Notifications</b><small>Where your reminders go.</small></span><svg width="16" height="16" style="color:var(--strong);margin-top:3px"><use href="#i-x"/></svg></div>
+<div class="fbody">
+<div class="sec">Channels</div>
+<div class="sr"><span class="l"><b>This iPhone</b><small>Home Screen app</small></span><span class="sw"></span></div>
+<div class="sr"><span class="l"><b>ntfy: homelab</b><small>ntfy.home.lan</small></span><span class="sw"></span></div>
+<div class="sr"><span class="l"><b>Chrome on Linux</b><small>Web Push</small></span><span class="sw"></span></div>
+<div class="sr"><span class="l" style="color:var(--accent)">Add channel</span></div>
+</div></div>
+</div><figcaption><b>Settings on the phone</b>The same page as a full screen sheet. In Safari, a notice says to add the app to the Home Screen first.</figcaption></figure>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>Search, Trash and empty states</h2>
+<div class="grid3" style="margin-top:14px">
+<div>
+<p class="label">Command palette: tasks next to notes</p>
+<div class="pop" style="max-width:100%">
+<div class="inp"><span>dentist</span></div>
+<div class="sgrp" style="padding:8px 8px 4px">Tasks</div>
+<div class="row sel"><span class="ck p2" style="width:14px;height:14px"></span><span class="nm">Call the dentist to move the appointment</span><span class="ct">Today 14:00</span></div>
+<div class="sgrp" style="padding:8px 8px 4px">Notes</div>
+<div class="row"><svg width="14" height="14"><use href="#i-doc"/></svg><span class="nm">Insurance</span></div>
+<div class="sgrp" style="padding:8px 8px 4px">Actions</div>
+<div class="row"><svg width="14" height="14"><use href="#i-plus"/></svg><span class="nm">Add task "dentist"</span></div>
+</div>
+</div>
+<div>
+<p class="label">Trash holds notes and tasks</p>
+<div class="pop" style="max-width:100%;padding:12px">
+<div class="ph" style="padding:0 0 6px">Trash<span class="lnk" style="color:var(--danger)">Empty Trash</span></div>
+<div class="row"><span class="ck" style="width:14px;height:14px"></span><span class="nm">Look at a new desk lamp</span><span class="lnk">Restore</span><span class="lnk" style="color:var(--danger)">Delete</span></div>
+<div class="row"><svg width="14" height="14"><use href="#i-doc"/></svg><span class="nm">Old meeting notes</span><span class="lnk">Restore</span><span class="lnk" style="color:var(--danger)">Delete</span></div>
+<p class="small" style="font-size:12px;margin:6px 8px 0">The same Restore, Delete and Empty Trash as for notes. A restored task gets back its reminders that are still in the future.</p>
+</div>
+</div>
+<div>
+<p class="label">Today, all done</p>
+<div class="pop" style="max-width:100%">
+<div class="empty"><svg width="22" height="22" style="color:var(--success)"><use href="#i-done"/></svg><b>Nothing left for today</b><span>New tasks with a deadline today show here. Tasks without a deadline wait in Inbox.</span></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band ground">
+<div class="wrap">
+<h2>Your decisions in these screens</h2>
+<div class="decl">
+<div><i>1</i>A task is a separate record. Checklists in notes stay as they are.</div>
+<div><i>2</i>Tasks is first in the rail, with a count. The app opens on Today.</div>
+<div><i>3</i>No deadline means Inbox. Past the deadline means overdue.</div>
+<div><i>4</i>Repeating tasks follow their schedule, like Apple Reminders.</div>
+<div><i>5</i>The workspace is the project. Priority P1 to P4.</div>
+<div><i>6</i>Workspace roles. One assignee, the creator by default.</div>
+<div><i>7</i>Lists follow the open workspace. A setting shows all workspaces.</div>
+<div><i>8</i>Count and badge: overdue and due today, assigned to you.</div>
+<div><i>9</i>Details in the right side region, a sheet on the phone.</div>
+<div><i>10</i>Many reminders per task, at a time or before the deadline.</div>
+<div><i>11</i>Automatic reminder at the deadline, with a setting.</div>
+<div><i>12</i>Floating times in the account time zone.</div>
+<div><i>13</i>Only reminders notify. The task name shows, with a setting.</div>
+<div><i>14</i>Channels: Web Push and ntfy now, more later.</div>
+<div><i>15</i>Deleted tasks go to Trash.</div>
+<div><i>16</i>Task scopes and a consent row for each area.</div>
+<div><i>17</i>Both sidebars resize with the pointer.</div>
+<div><i>18</i>Reminders ship in the first release.</div>
+<div><i>19</i>Natural language input ships in the first release.</div>
+<div><i>20</i>Time zone set automatically by default, like the operating systems.</div>
+<div><i>21</i>Others' tasks show their initial. Your own show none.</div>
+<div><i>22</i>Widths from measurement: 304 px left, 288 px right.</div>
+</div>
+<p class="small" style="margin-top:14px">The architecture is in <code>docs/design/030-tasks-and-reminders.md</code> on the branch <code>docs/tasks-design</code>. Codex reviews it separately.</p>
+</div>
+</section>
+
+<script>
+{
+const root=document.documentElement;
+const ids=['auto','light','dark'];
+const set=v=>{if(v==='auto')root.removeAttribute('data-theme');else root.setAttribute('data-theme',v);ids.forEach(i=>document.getElementById('th-'+i).setAttribute('aria-pressed',String(i===v)));};
+ids.forEach(i=>document.getElementById('th-'+i).addEventListener('click',()=>set(i)));
+}
+</script>
