@@ -7,17 +7,17 @@ import {
   Stack,
   TextField,
   TextAreaField,
-  SelectField,
-  SectionHeading,
   WorkspaceIcon,
   MoreIcon,
   CloseIcon,
   IconButton,
   Menu,
-  fieldClassName,
 } from '@notesapp/ui';
 import { TaskChoices, TaskFieldRow } from './task-choices.tsx';
-import { TaskCheck, repeatLabel } from './task-facts.tsx';
+import { TaskCheck } from './task-facts.tsx';
+import { TaskRepeatChoice } from './repeat-fields.tsx';
+import { TaskReminders } from './reminders.tsx';
+import { useSession } from '../../app.tsx';
 import { TaskDescription } from './description.tsx';
 import { TaskDeadline } from './deadline.tsx';
 import { writableRepeat } from './input.ts';
@@ -52,17 +52,20 @@ export function TaskDetails({
 }) {
   const [editing, setEditing] = useState(false),
     [title, setTitle] = useState(task.title),
-    [description, setDescription] = useState(task.description),
-    [adding, setAdding] = useState(false),
-    [minutes, setMinutes] = useState('60'),
-    [kind, setKind] = useState('relative'),
-    [date, setDate] = useState(task.due?.date ?? ''),
-    [time, setTime] = useState(task.due?.time ?? '09:00');
+    [description, setDescription] = useState(task.description);
+  const { account } = useSession();
+  const minutes = account?.preferences.tasks?.automaticReminderMinutes;
+  const automaticMinutes =
+    task.assigneeId === accountId
+      ? minutes === undefined
+        ? 0
+        : minutes
+      : null;
   const edit = (fields: Edit) =>
     write({
       kind: 'edit',
       fields,
-      ...(fields.due && (task.repeat || fields.repeat)
+      ...(fields.due !== undefined && (task.repeat || fields.repeat)
         ? { nextOccurrenceId: generateUUID() }
         : {}),
     });
@@ -168,9 +171,14 @@ export function TaskDetails({
             />
           </TaskFieldRow>
           <TaskFieldRow label="Repeat">
-            <span className="text-body text-strong">
-              {task.repeat ? repeatLabel(task.repeat) : 'None'}
-            </span>
+            <TaskRepeatChoice
+              date={task.due?.date ?? ''}
+              repeat={task.repeat ? writableRepeat(task.repeat) : null}
+              disabled={readOnly}
+              change={(date, repeat) =>
+                void edit(task.due ? { repeat } : { due: { date }, repeat })
+              }
+            />
           </TaskFieldRow>
           <TaskChoices
             priority={task.priority}
@@ -183,125 +191,15 @@ export function TaskDetails({
           />
         </Stack>
       </fieldset>
-      <Stack gap={2}>
-        <SectionHeading label="Reminders" />
-        {task.reminders.map((r) => (
-          <Inline key={r.id} gap={2} justify="between">
-            <span>
-              {r.kind === 'automatic'
-                ? 'Automatic'
-                : r.kind === 'absolute'
-                  ? r.date + ', ' + r.time
-                  : r.minutes === 0
-                    ? 'At the deadline'
-                    : r.minutes + ' minutes before'}
-            </span>
-            {!readOnly && (
-              <Button
-                variant="ghost"
-                size="compact"
-                onClick={() => void write({ kind: 'removeReminder', id: r.id })}
-              >
-                Remove
-              </Button>
-            )}
-          </Inline>
-        ))}
-        {!readOnly &&
-          task.reminders.length < 10 &&
-          (adding ? (
-            <Stack gap={2}>
-              <SelectField
-                id="reminder-type"
-                label="Reminder type"
-                value={kind}
-                options={[
-                  { value: 'relative', label: 'Before the deadline' },
-                  { value: 'absolute', label: 'At a date and time' },
-                ]}
-                onChange={setKind}
-              />
-              {kind === 'relative' ? (
-                <TextField
-                  id="reminder-minutes"
-                  label="Minutes before"
-                  inputType="number"
-                  value={minutes}
-                  onChange={setMinutes}
-                />
-              ) : (
-                <Inline gap={2}>
-                  <label>
-                    Date
-                    <input
-                      className={fieldClassName()}
-                      type="date"
-                      value={date}
-                      onChange={(e) => setDate(e.currentTarget.value)}
-                    />
-                  </label>
-                  <label>
-                    Time
-                    <input
-                      className={fieldClassName()}
-                      type="time"
-                      value={time}
-                      onChange={(e) => setTime(e.currentTarget.value)}
-                    />
-                  </label>
-                </Inline>
-              )}
-              <Inline gap={2}>
-                <Button variant="secondary" onClick={() => setAdding(false)}>
-                  Cancel
-                </Button>
-                <Button
-                  disabled={
-                    kind === 'relative'
-                      ? !task.due?.time ||
-                        minutes === '' ||
-                        !Number.isInteger(Number(minutes)) ||
-                        Number(minutes) < 0 ||
-                        Number(minutes) > 40320
-                      : !date || !time
-                  }
-                  onClick={() => {
-                    const reminder =
-                      kind === 'relative'
-                        ? {
-                            kind: 'relative' as const,
-                            id: generateUUID(),
-                            minutes: Number(minutes),
-                          }
-                        : {
-                            kind: 'absolute' as const,
-                            id: generateUUID(),
-                            date,
-                            time,
-                            occurrenceId: task.occurrenceId,
-                            spent: false,
-                          };
-                    void write({ kind: 'addReminder', reminder }).then(() =>
-                      setAdding(false),
-                    );
-                  }}
-                >
-                  Add reminder
-                </Button>
-              </Inline>
-            </Stack>
-          ) : (
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setKind(task.due?.time ? 'relative' : 'absolute');
-                setAdding(true);
-              }}
-            >
-              Add reminder
-            </Button>
-          ))}
-      </Stack>
+      <TaskFieldRow label="Reminders">
+        <TaskReminders
+          task={task}
+          zone={zone}
+          automaticMinutes={automaticMinutes}
+          readOnly={readOnly}
+          write={write}
+        />
+      </TaskFieldRow>
       <span className="text-secondary text-muted">
         Added by{' '}
         {task.createdBy === accountId

@@ -1,13 +1,22 @@
-import { useId } from 'react';
-import { parseCalendarDate, weekdayOf, type Weekday } from '@notesapp/core';
+import { useId, useRef, useState } from 'react';
+import {
+  isRepeatRule,
+  parseCalendarDate,
+  weekdayOf,
+  type Weekday,
+} from '@notesapp/core';
 import type { TaskRepeat } from '@notesapp/api-client';
 import {
   Button,
+  FieldPopover,
+  RepeatIcon,
   Inline,
   SelectField,
   Stack,
   fieldClassName,
 } from '@notesapp/ui';
+
+import { repeatLabel } from './task-facts.tsx';
 
 const days = [
   [1, 'Monday'],
@@ -215,5 +224,90 @@ export function RepeatFields({
         </>
       )}
     </Stack>
+  );
+}
+
+export function TaskRepeatChoice({
+  date,
+  repeat,
+  disabled,
+  change,
+}: {
+  date: string;
+  repeat: TaskRepeat | null;
+  disabled: boolean;
+  change: (date: string, repeat: TaskRepeat | null) => void;
+}) {
+  const id = useId(),
+    anchor = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [start, setStart] = useState(date);
+  const [rule, setRule] = useState(repeat);
+  function close() {
+    setOpen(false);
+    anchor.current?.focus();
+  }
+  return (
+    <>
+      <Button
+        ref={anchor}
+        label={'Repeat, ' + (repeat ? repeatLabel(repeat) : 'None')}
+        ariaControls={id}
+        ariaExpanded={open}
+        ariaHasPopup="dialog"
+        disabled={disabled}
+        icon={<RepeatIcon />}
+        size="compact"
+        variant="ghost"
+        onClick={() => {
+          setStart(date);
+          setRule(repeat);
+          setOpen(!open);
+        }}
+      >
+        {repeat ? repeatLabel(repeat) : 'None'}
+      </Button>
+      {open && (
+        <FieldPopover id={id} label="Repeat" anchor={anchor} onClose={close}>
+          <Stack pad={2} gap={2}>
+            {!date && (
+              <label>
+                First deadline
+                <input
+                  className={fieldClassName()}
+                  type="date"
+                  value={start}
+                  onChange={(event) => {
+                    const day = event.currentTarget.value;
+                    setStart(day);
+                    if (rule) setRule({ ...rule, anchor: day });
+                  }}
+                />
+              </label>
+            )}
+            <RepeatFields date={start} rule={rule} change={setRule} />
+            <Inline gap={2} justify="between">
+              <Button variant="ghost" size="compact" onClick={close}>
+                Cancel
+              </Button>
+              <Button
+                size="compact"
+                disabled={
+                  (!date && !rule) ||
+                  (rule !== null &&
+                    (!parseCalendarDate(start) || !isRepeatRule(rule)))
+                }
+                onClick={() => {
+                  change(start, rule);
+                  close();
+                }}
+              >
+                Done
+              </Button>
+            </Inline>
+          </Stack>
+        </FieldPopover>
+      )}
+    </>
   );
 }

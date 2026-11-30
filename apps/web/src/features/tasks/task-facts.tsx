@@ -11,6 +11,7 @@ import {
   taskDueState,
   type RepeatRule,
   type Task,
+  type TaskCompletion,
 } from '@notesapp/core';
 
 const colours = [
@@ -114,14 +115,16 @@ export function TaskFacts({
   now,
   zone,
   workspace,
+  completion,
 }: {
   task: Task;
   now: number;
   zone: string;
   workspace?: string | undefined;
+  completion?: TaskCompletion | undefined;
 }) {
-  const due = task.due;
-  const state = taskDueState(task, now, zone);
+  const due = completion ? completion.due : task.due;
+  const state = completion ? undefined : taskDueState(task, now, zone);
   const source = task.source?.url && URL.parse(task.source.url);
   return (
     <Inline gap={2} wrap className="text-secondary text-muted">

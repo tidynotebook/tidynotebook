@@ -1,5 +1,5 @@
 import { lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router';
+import { createSearchParams, useParams, useSearchParams } from 'react-router';
 import type { UpdateTaskInput } from '@notesapp/api-client';
 import { useTaskDirectory } from './members.tsx';
 import {
@@ -101,7 +101,12 @@ function TaskListPage({
     const opener = document.activeElement;
     if (opener instanceof HTMLElement && !side.drawer) side.open?.(opener);
   }, [requestedTask, requestedAdd, side, view.tasks, workspaceId]);
-  const history = useOlderCompletions(workspaceId, view.completions);
+  const history = useOlderCompletions(
+    list.id === 'completed' ? view.store : null,
+    accountId,
+    workspaceId,
+    view.completions,
+  );
   const knownTasks = new Map(
     scope.tasks.map((task) => [task.workspaceId + task.id, task]),
   );
@@ -238,7 +243,7 @@ function TaskListPage({
   const closeAdd = () => {
     setAdding(false);
     if (query.has('add')) {
-      const next = new URLSearchParams(query);
+      const next = createSearchParams(query);
       next.delete('add');
       setQuery(next, { replace: true });
     }
@@ -259,7 +264,7 @@ function TaskListPage({
   const closeDetails = () => {
     setChosen(null);
     if (requestedTask) {
-      const next = new URLSearchParams(query);
+      const next = createSearchParams(query);
       next.delete('task');
       setQuery(next, { replace: true });
     }
@@ -454,6 +459,7 @@ function TaskListPage({
                       )}
                       <TaskFacts
                         task={task}
+                        completion={completion}
                         now={now}
                         zone={view.zoneOf(task)}
                         workspace={
