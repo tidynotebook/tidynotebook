@@ -95,24 +95,24 @@ notification.
 
 ### Task
 
-| Field                 | Rule                                                                     |
-| --------------------- | ------------------------------------------------------------------------ |
-| `id`                  | UUID from the client, so an offline create can retry.                   |
-| `workspaceId`         | The container. A task never moves between workspaces in this release.   |
-| `title`               | One line, 1 to 500 characters.                                           |
-| `description`         | Plain text up to 10 000 characters. Links are recognized on display.     |
-| `due`                 | None, a local date, or a local date and time.                            |
-| `priority`            | 1, 2, 3 or 4. 4 is the default and means none.                            |
-| `assigneeId`          | An account that is a member, or none. The creator by default.            |
-| `repeat`              | None, or a repeat rule. A repeat rule needs a `due`.                     |
-| `occurrenceId`        | The identity of the current occurrence. See below.                       |
-| `position`            | A fractional key for manual order inside a day or Inbox.                 |
-| `source`              | Optional URL and key, and the OAuth client of the grant.                 |
-| `state`               | `open` or `completed`.                                                   |
-| `trashedAt`           | Set when the task is in Trash.                                           |
-| `trashToken`          | A new UUID for each Move to Trash.                                       |
-| `revision`            | Goes up by one with each accepted change.                                |
-| `createdBy`           | The actor of the create: the account, and the grant for an agent.        |
+| Field          | Rule                                                                  |
+| -------------- | --------------------------------------------------------------------- |
+| `id`           | UUID from the client, so an offline create can retry.                 |
+| `workspaceId`  | The container. A task never moves between workspaces in this release. |
+| `title`        | One line, 1 to 500 characters.                                        |
+| `description`  | Plain text up to 10 000 characters. Links are recognized on display.  |
+| `due`          | None, a local date, or a local date and time.                         |
+| `priority`     | 1, 2, 3 or 4. 4 is the default and means none.                        |
+| `assigneeId`   | An account that is a member, or none. The creator by default.         |
+| `repeat`       | None, or a repeat rule. A repeat rule needs a `due`.                  |
+| `occurrenceId` | The identity of the current occurrence. See below.                    |
+| `position`     | A fractional key for manual order inside a day or Inbox.              |
+| `source`       | Optional URL and key, and the OAuth client of the grant.              |
+| `state`        | `open` or `completed`.                                                |
+| `trashedAt`    | Set when the task is in Trash.                                        |
+| `trashToken`   | A new UUID for each Move to Trash.                                    |
+| `revision`     | Goes up by one with each accepted change.                             |
+| `createdBy`    | The actor of the create: the account, and the grant for an agent.     |
 
 Overdue is not stored. A task is overdue when it is open and its deadline is
 in the past for its assignee. A date without a time is past at the end of
@@ -142,8 +142,8 @@ so every channel and every device agree on each reminder time.
   is already planned, being sent or sent keeps its state, so moving between
   two zones never sends the same reminder twice. A test uses an eastern
   device, then a western one, then the eastern one again, across a due time. An existing account gets
-the zone of the first device that opens the app after the upgrade. Until
-then, the server uses UTC and plans no reminder for that account.
+  the zone of the first device that opens the app after the upgrade. Until
+  then, the server uses UTC and plans no reminder for that account.
 
 A local time that does not exist on a day with a clock change resolves to
 the first valid minute after it. A local time that occurs twice resolves to
@@ -205,11 +205,11 @@ The task stays one record with one identity across occurrences.
 
 A reminder belongs to one task:
 
-| Kind        | Value                                      | Resolves to                                 |
-| ----------- | ------------------------------------------ | ------------------------------------------- |
-| `absolute`  | A local date and time, and the occurrence  | That time, for that occurrence only         |
-| `relative`  | Minutes before the deadline, 0 to 40 320   | The deadline of each occurrence minus the minutes |
-| `automatic` | None. It follows the account setting       | Like `relative`, with the setting's minutes |
+| Kind        | Value                                     | Resolves to                                       |
+| ----------- | ----------------------------------------- | ------------------------------------------------- |
+| `absolute`  | A local date and time, and the occurrence | That time, for that occurrence only               |
+| `relative`  | Minutes before the deadline, 0 to 40 320  | The deadline of each occurrence minus the minutes |
+| `automatic` | None. It follows the account setting      | Like `relative`, with the setting's minutes       |
 
 A task with a deadline time gets the automatic reminder unless the account
 setting is Off. A relative or automatic reminder needs a deadline time. An
@@ -232,13 +232,13 @@ restore it. One message can give two tasks with two keys.
 
 The person types one line, and the app finds the parts of it:
 
-| Part      | Examples                                                                                     |
-| --------- | -------------------------------------------------------------------------------------------- |
-| Date      | today, tonight, tomorrow, Friday, next week, next month, in 3 days, 5 Dec, Dec 5, 2026-12-05 |
-| Time      | 9am, 9:30, 14:00, noon, at 5pm, in 2 hours                                                   |
-| Repeat    | every day, every weekday, every Monday and Thursday, every 2 weeks, every other day, every 2nd Tuesday, every last Friday, every month on the 15th, every year on 3 Mar, every week until 1 Mar |
-| Priority  | p1, p2, p3, p4                                                                               |
-| Assignee  | +Sam, a member of the workspace                                                              |
+| Part     | Examples                                                                                                                                                                                        |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Date     | today, tonight, tomorrow, Friday, next week, next month, in 3 days, 5 Dec, Dec 5, 2026-12-05                                                                                                    |
+| Time     | 9am, 9:30, 14:00, noon, at 5pm, in 2 hours                                                                                                                                                      |
+| Repeat   | every day, every weekday, every Monday and Thursday, every 2 weeks, every other day, every 2nd Tuesday, every last Friday, every month on the 15th, every year on 3 Mar, every week until 1 Mar |
+| Priority | p1, p2, p3, p4                                                                                                                                                                                  |
+| Assignee | +Sam, a member of the workspace                                                                                                                                                                 |
 
 - The parser is a pure function in `packages/core/src/tasks/parse/`. It takes
   the text, a reference instant, the time zone of the assignee, the date order
@@ -298,14 +298,14 @@ The person types one line, and the app finds the parts of it:
 
 ## Lists and counts
 
-| List               | Content                                                     |
-| ------------------ | ----------------------------------------------------------- |
-| Inbox              | Open tasks with no deadline.                                |
-| Today              | Open tasks that are overdue or due today. Overdue first.    |
-| Upcoming           | Open tasks with a deadline after today, grouped by day.     |
-| Completed          | Completions, newest first, grouped by day.                  |
-| Assigned to me     | Open tasks assigned to the person.                          |
-| Assigned to others | Open tasks assigned to another member.                      |
+| List               | Content                                                  |
+| ------------------ | -------------------------------------------------------- |
+| Inbox              | Open tasks with no deadline.                             |
+| Today              | Open tasks that are overdue or due today. Overdue first. |
+| Upcoming           | Open tasks with a deadline after today, grouped by day.  |
+| Completed          | Completions, newest first, grouped by day.               |
+| Assigned to me     | Open tasks assigned to the person.                       |
+| Assigned to others | Open tasks assigned to another member.                   |
 
 Inside a day, the order is time, then priority, then position. Inbox uses
 priority, then position. A person can drag a task to change its position in
@@ -377,16 +377,16 @@ This amends records 0225, 0226 and 0227.
 person or an agent runs in `transact` under the workspace lock, with the actor
 identity, as for notes.
 
-| Table                       | Holds                                                                     |
-| --------------------------- | ------------------------------------------------------------------------- |
-| `tasks`                     | One row for each task.                                                    |
-| `task_reminders`            | The reminders of a task: kind, value, occurrence for an absolute one, spent. |
-| `task_completions`          | One row for each completed occurrence: completion ID, occurrence, date, time, actor. Unique on task and occurrence. |
-| `task_events`               | Append only: actor, grant or device, command, changed fields, time.       |
-| `reminder_schedule`         | One row for each reminder and occurrence: the resolved instant, a generation and a state. Unique on reminder and occurrence. |
-| `schedule_requests`         | Durable requests to compute schedules again, for one account or one task. |
-| `notification_channels`     | One row for each channel of an account. See below.                        |
-| `notification_deliveries`   | One row for each schedule row, schedule generation and channel. Unique on the three. |
+| Table                     | Holds                                                                                                                        |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `tasks`                   | One row for each task.                                                                                                       |
+| `task_reminders`          | The reminders of a task: kind, value, occurrence for an absolute one, spent.                                                 |
+| `task_completions`        | One row for each completed occurrence: completion ID, occurrence, date, time, actor. Unique on task and occurrence.          |
+| `task_events`             | Append only: actor, grant or device, command, changed fields, time.                                                          |
+| `reminder_schedule`       | One row for each reminder and occurrence: the resolved instant, a generation and a state. Unique on reminder and occurrence. |
+| `schedule_requests`       | Durable requests to compute schedules again, for one account or one task.                                                    |
+| `notification_channels`   | One row for each channel of an account. See below.                                                                           |
+| `notification_deliveries` | One row for each schedule row, schedule generation and channel. Unique on the three.                                         |
 
 Indexes:
 
@@ -428,12 +428,12 @@ room of [record 0244](../decisions/0244-live-note-rooms-share-the-sync-websocket
 
 The feed gets these record kinds, each in the transaction of its command:
 
-| Kind              | Carries                                                    |
-| ----------------- | ---------------------------------------------------------- |
-| `task`            | The whole task with its reminders and revision.            |
-| `task_completion` | One completion row.                                        |
-| `task_reopen`     | The task and the occurrence that was reopened.             |
-| `task_purge`      | The task ID, after Delete permanently or Empty Trash.      |
+| Kind              | Carries                                               |
+| ----------------- | ----------------------------------------------------- |
+| `task`            | The whole task with its reminders and revision.       |
+| `task_completion` | One completion row.                                   |
+| `task_reopen`     | The task and the occurrence that was reopened.        |
+| `task_purge`      | The task ID, after Delete permanently or Empty Trash. |
 
 A task is small, so a feed record needs no second read.
 
@@ -477,18 +477,18 @@ it saw, and gets a receipt, as a note save does. A retry replays the receipt.
 Entries for one task go in order, so an offline create comes before its
 edits.
 
-| Command                  | When the revision moved                                                    |
-| ------------------------ | -------------------------------------------------------------------------- |
-| Create                   | Not possible. A repeat of the same ID replays the receipt.                 |
-| Edit fields              | Applies field by field. A field that changed after the seen revision keeps the newer value, and the answer lists it. |
-| Complete                 | Applies when the occurrence matches. Otherwise it changes nothing.         |
-| Reopen                   | Applies when the named completion is still the last one. Otherwise refused. |
-| Reorder                  | Applies with a new position key.                                           |
-| Add or remove reminder   | Applies when the result is a valid task.                                   |
-| Move to Trash, Restore   | Applies.                                                                   |
-| Delete permanently       | Applies to a task in Trash, for an Owner or Admin. A repeat after the purge replays the receipt. |
-| Empty Trash              | A workspace command that lists the pairs of task ID and trash token that the device saw. A task is purged only when it is still in Trash with the same token. A task that was restored and trashed again stays. |
-| Any other command on a task in Trash | Refused.                                                       |
+| Command                              | When the revision moved                                                                                                                                                                                         |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Create                               | Not possible. A repeat of the same ID replays the receipt.                                                                                                                                                      |
+| Edit fields                          | Applies field by field. A field that changed after the seen revision keeps the newer value, and the answer lists it.                                                                                            |
+| Complete                             | Applies when the occurrence matches. Otherwise it changes nothing.                                                                                                                                              |
+| Reopen                               | Applies when the named completion is still the last one. Otherwise refused.                                                                                                                                     |
+| Reorder                              | Applies with a new position key.                                                                                                                                                                                |
+| Add or remove reminder               | Applies when the result is a valid task.                                                                                                                                                                        |
+| Move to Trash, Restore               | Applies.                                                                                                                                                                                                        |
+| Delete permanently                   | Applies to a task in Trash, for an Owner or Admin. A repeat after the purge replays the receipt.                                                                                                                |
+| Empty Trash                          | A workspace command that lists the pairs of task ID and trash token that the device saw. A task is purged only when it is still in Trash with the same token. A task that was restored and trashed again stays. |
+| Any other command on a task in Trash | Refused.                                                                                                                                                                                                        |
 
 After a merge, the domain checks the whole task again: a reminder that needs a
 deadline time, a repeat rule that needs a deadline, the reminder limit. A
@@ -516,10 +516,10 @@ a sealed secret configuration, enabled, "show the task name", a revision, the
 time of the last success, a failure count, and a reason when the app turned
 it off.
 
-| Kind      | Public configuration           | Secret configuration           |
-| --------- | ------------------------------ | ------------------------------ |
-| `webpush` | Device name, browser family    | Endpoint and keys              |
-| `ntfy`    | Server URL, topic              | Access token, when one is set  |
+| Kind      | Public configuration        | Secret configuration          |
+| --------- | --------------------------- | ----------------------------- |
+| `webpush` | Device name, browser family | Endpoint and keys             |
+| `ntfy`    | Server URL, topic           | Access token, when one is set |
 
 `kind` is text that the adapter registry checks, not a database enum, so a new
 kind needs no migration. Each browser with Web Push is one channel row, bound
@@ -616,13 +616,13 @@ Both run as jobs in `apps/server`, in every server process.
 The jobs run with a worker database role that has no table rights. It can
 only call these functions, each of which checks its own rule:
 
-| Function                    | Does                                                                          |
-| --------------------------- | ----------------------------------------------------------------------------- |
-| `plan_due_schedules`        | Claims due schedule rows and inserts their deliveries for the enabled channels. |
-| `claim_deliveries`          | Claims due deliveries with a token and an expiry.                             |
-| `begin_dispatch`            | The dispatch transaction above: the checks under the task row lock, the message, `dispatching`. |
-| `record_delivery_result`    | Writes a result for the current token and channel revision, and turns a channel off on `gone`. |
-| `compute_schedules`         | Takes one `schedule_requests` row and computes one bounded batch in one workspace under its lock. |
+| Function                 | Does                                                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------------------- |
+| `plan_due_schedules`     | Claims due schedule rows and inserts their deliveries for the enabled channels.                   |
+| `claim_deliveries`       | Claims due deliveries with a token and an expiry.                                                 |
+| `begin_dispatch`         | The dispatch transaction above: the checks under the task row lock, the message, `dispatching`.   |
+| `record_delivery_result` | Writes a result for the current token and channel revision, and turns a channel off on `gone`.    |
+| `compute_schedules`      | Takes one `schedule_requests` row and computes one bounded batch in one workspace under its lock. |
 
 The functions read the task, the membership, the account preferences and the
 channel that they need. Integration tests in `tests/integration` call each one
@@ -756,36 +756,36 @@ Tasks pages.
 
 The contract changes first, then `pnpm generate`.
 
-| Operation                                                     | MCP tool        | Scope         |
-| ------------------------------------------------------------- | --------------- | ------------- |
-| `listTasks`, `getTask`, `countTasks`                           | `list_tasks`    | `tasks:read`  |
-| `createTask`                                                   | `create_task`   | `tasks:write` |
-| `updateTask` (fields, reminders, assignee, repeat, position)   | `update_task`   | `tasks:write` |
-| `completeTask`, `reopenTask`                                   | `complete_task` | `tasks:write` |
-| `trashTask`, `restoreTask`, `purgeTask`                        | None            |               |
-| `listCompletions`                                              | None            |               |
-| `listNotificationChannels`, `createNotificationChannel`, `updateNotificationChannel`, `deleteNotificationChannel`, `testNotificationChannel` | None, session only | |
-| `getPushKey`, `registerPushChannel`                            | None, session only |            |
-| Task and notification fields in account preferences           | None            |               |
-| The feed and snapshot reads, with the version parameter       | None            |               |
+| Operation                                                                                                                                    | MCP tool           | Scope         |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------------- |
+| `listTasks`, `getTask`, `countTasks`                                                                                                         | `list_tasks`       | `tasks:read`  |
+| `createTask`                                                                                                                                 | `create_task`      | `tasks:write` |
+| `updateTask` (fields, reminders, assignee, repeat, position)                                                                                 | `update_task`      | `tasks:write` |
+| `completeTask`, `reopenTask`                                                                                                                 | `complete_task`    | `tasks:write` |
+| `trashTask`, `restoreTask`, `purgeTask`                                                                                                      | None               |               |
+| `listCompletions`                                                                                                                            | None               |               |
+| `listNotificationChannels`, `createNotificationChannel`, `updateNotificationChannel`, `deleteNotificationChannel`, `testNotificationChannel` | None, session only |               |
+| `getPushKey`, `registerPushChannel`                                                                                                          | None, session only |               |
+| Task and notification fields in account preferences                                                                                          | None               |               |
+| The feed and snapshot reads, with the version parameter                                                                                      | None               |               |
 
 `create_task` without a workspace uses the Personal workspace of the grant's
 account.
 
 ## Compatibility effects
 
-| Area             | Effect                                                                                       |
-| ---------------- | -------------------------------------------------------------------------------------------- |
-| Stored data      | One migration adds eight tables, account preference fields and feed record kinds. `requiredSchemaVersion` goes up. No existing row changes. |
-| Sync protocol    | Version 2. The server accepts 1 and 2. Version 1 clients get no task records. A client that moves to version 2 takes a new snapshot. |
-| Browser data     | A new Dexie version adds tasks, completions and the typed task queue entry.                 |
-| Operator config  | New secret `NOTESAPP_PUSH_VAPID_PRIVATE_KEY` with its `_FILE` form ([record 0207](../decisions/0207-every-secret-of-the-image-has-an-environment-form.md)). New settings `NOTESAPP_PUSH_VAPID_PUBLIC_KEY`, `NOTESAPP_PUSH_SUBJECT` and `NOTESAPP_NOTIFY_PRIVATE_HOSTS`. `tools/ops/create-secrets.sh` writes the key pair. The three VAPID values are all set or all unset; a partial or mismatched set stops startup with a named error. Without them, Web Push is off and ntfy still works. |
-| Network          | The server makes outbound HTTPS calls to push services and to ntfy servers.                  |
-| MCP and OAuth    | New scopes and tools. The scope rule no longer requires `notes:read`. Existing grants keep note access and ask again to add task access. |
-| Consent screen   | One row for each area. Existing consents stay valid for their scopes.                        |
-| Export archive   | `.tidynotebook/manifest.json` and `.tidynotebook/tasks.json`. Import skips only those entries. |
-| Image commands   | No change. `migrate` applies the tables.                                                     |
-| Device settings  | The stored sidebar step becomes a pixel width.                                               |
+| Area            | Effect                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stored data     | One migration adds eight tables, account preference fields and feed record kinds. `requiredSchemaVersion` goes up. No existing row changes.                                                                                                                                                                                                                                                                                                                                                   |
+| Sync protocol   | Version 2. The server accepts 1 and 2. Version 1 clients get no task records. A client that moves to version 2 takes a new snapshot.                                                                                                                                                                                                                                                                                                                                                          |
+| Browser data    | A new Dexie version adds tasks, completions and the typed task queue entry.                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Operator config | New secret `NOTESAPP_PUSH_VAPID_PRIVATE_KEY` with its `_FILE` form ([record 0207](../decisions/0207-every-secret-of-the-image-has-an-environment-form.md)). New settings `NOTESAPP_PUSH_VAPID_PUBLIC_KEY`, `NOTESAPP_PUSH_SUBJECT` and `NOTESAPP_NOTIFY_PRIVATE_HOSTS`. `tools/ops/create-secrets.sh` writes the key pair. The three VAPID values are all set or all unset; a partial or mismatched set stops startup with a named error. Without them, Web Push is off and ntfy still works. |
+| Network         | The server makes outbound HTTPS calls to push services and to ntfy servers.                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| MCP and OAuth   | New scopes and tools. The scope rule no longer requires `notes:read`. Existing grants keep note access and ask again to add task access.                                                                                                                                                                                                                                                                                                                                                      |
+| Consent screen  | One row for each area. Existing consents stay valid for their scopes.                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Export archive  | `.tidynotebook/manifest.json` and `.tidynotebook/tasks.json`. Import skips only those entries.                                                                                                                                                                                                                                                                                                                                                                                                |
+| Image commands  | No change. `migrate` applies the tables.                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Device settings | The stored sidebar step becomes a pixel width.                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 ## Records
 

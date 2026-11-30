@@ -1,6 +1,6 @@
 # 0035. The sidebar width belongs to the person
 
-- Status: Accepted
+- Status: Superseded by 0254
 - Date: 2026-09-15
 
 ## Context
