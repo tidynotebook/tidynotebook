@@ -29,8 +29,15 @@ export async function showPushMessage(
     typeof payload.tag !== 'string' ||
     !('url' in payload) ||
     !notificationAddress(payload.url, scope.location.origin)
-  )
+  ) {
+    await scope.registration.showNotification('Reminder', {
+      ...images,
+      body: 'Open tidy notebook to check your tasks.',
+      data: '/',
+      requireInteraction: true,
+    });
     return;
+  }
   const badge =
     'badge' in payload &&
     typeof payload.badge === 'number' &&

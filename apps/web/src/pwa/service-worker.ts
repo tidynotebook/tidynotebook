@@ -382,7 +382,7 @@ self.addEventListener('push', (event) => {
   try {
     payload = event.data?.json();
   } catch {
-    return;
+    payload = null;
   }
   event.waitUntil(
     showPushMessage(payload, self, {
