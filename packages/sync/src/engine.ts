@@ -877,7 +877,11 @@ function createOperations(
       const sent = await getChanges({
         headers: extraHeaders(),
         path: { workspaceId },
-        query: { cursor, version: syncProtocolVersion },
+        // Earlier version 1 servers accept only the cursor parameter.
+        query:
+          syncProtocolVersion >= 2
+            ? { cursor, version: syncProtocolVersion }
+            : { cursor },
         signal,
       });
       if (sent.error !== undefined || sent.data === undefined)
