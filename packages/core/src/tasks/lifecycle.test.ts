@@ -1,0 +1,215 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createTask } from './create.ts';
+import { taskDueState } from './model.ts';
+import { completeTask, reopenTask, observedTrashMatches } from './lifecycle.ts';
+import { followingOccurrenceId } from './occurrence.ts';
+import { applyTaskCommand } from './commands.ts';
+
+const original = 'ab9ed97a-8ab9-4c87-823e-007c533772e6';
+const ctx = {
+  workspaceId: 'workspace',
+  role: 'owner' as const,
+  member: (id: string) => id === 'writer',
+  accountId: 'writer',
+  clientId: null,
+  grantId: null,
+  automaticId: 'automatic',
+};
+const commandContext = {
+  ...ctx,
+  at: '2026-11-30T10:00:00Z',
+  fieldRevisions: {},
+};
+function example() {
+  const result = createTask(
+    {
+      id: 'task',
+      occurrenceId: original,
+      title: 'Review budget',
+      position: 'a',
+      due: { date: '2026-11-10', time: '09:00' },
+      repeat: {
+        pattern: { frequency: 'monthly', on: { ordinal: 2, weekday: 2 } },
+        anchor: '2026-11-10',
+        interval: 1,
+      },
+    },
+    ctx,
+  );
+  assert.ok(result.kind === 'created');
+  return result.task;
+}
+await test('advancing an occurrence gives the standard UUID v5 value', async () => {
+  assert.equal(
+    await followingOccurrenceId(original, '2026-12-08'),
+    'b3aa1394-a5a1-5d0e-8707-75795006f2f3',
+  );
+});
+await test('retries of Complete and Reopen cannot undo later work', async () => {
+  const task = example();
+  assert.deepEqual(task.reminders, [{ id: 'automatic', kind: 'automatic' }]);
+  const input = {
+    occurrenceId: original,
+    completionId: 'first',
+    accountId: ctx.accountId,
+    role: ctx.role,
+    at: commandContext.at,
+    today: '2026-11-30',
+  };
+  assert.deepEqual(await completeTask(task, { ...input, role: 'viewer' }), {
+    kind: 'refused',
+    reason: 'permission',
+  });
+  const first = await completeTask(task, input);
+  assert.ok(first.kind === 'completed');
+  assert.equal(first.task.due?.date, '2026-12-08');
+  assert.deepEqual(await completeTask(first.task, input), {
+    kind: 'unchanged',
+  });
+  assert.deepEqual(
+    reopenTask(first.task, first.completion, 'first', 'viewer'),
+    {
+      kind: 'refused',
+      reason: 'permission',
+    },
+  );
+  const reopened = reopenTask(first.task, first.completion, 'first', ctx.role);
+  assert.ok(reopened.kind === 'reopened');
+  assert.equal(reopened.task.occurrenceId, original);
+  const again = await completeTask(reopened.task, {
+    ...input,
+    completionId: 'second',
+  });
+  assert.ok(again.kind === 'completed');
+  assert.deepEqual(
+    reopenTask(again.task, again.completion, 'first', ctx.role),
+    {
+      kind: 'refused',
+      reason: 'later_completion',
+    },
+  );
+});
+await test('a stale field edit merges only fields untouched since the seen revision', () => {
+  const task = { ...example(), revision: 3 };
+  const outcome = applyTaskCommand(
+    task,
+    {
+      kind: 'edit',
+      seenRevision: 1,
+      fields: { title: 'Old title', priority: 1 },
+    },
+    { ...commandContext, fieldRevisions: { title: 2 } },
+  );
+  assert.ok(outcome.kind === 'applied');
+  assert.deepEqual(outcome.conflicts, ['title']);
+  assert.equal(outcome.task.priority, 1);
+  assert.equal(outcome.task.title, task.title);
+});
+await test('empty Trash requires the observed token after a restore and second removal', () => {
+  const one = applyTaskCommand(
+    example(),
+    { kind: 'trash', trashToken: 'one' },
+    commandContext,
+  );
+  assert.ok(one.kind === 'applied');
+  const restored = applyTaskCommand(
+    one.task,
+    { kind: 'restore' },
+    commandContext,
+  );
+  assert.ok(restored.kind === 'applied');
+  const two = applyTaskCommand(
+    restored.task,
+    { kind: 'trash', trashToken: 'two' },
+    commandContext,
+  );
+  assert.ok(two.kind === 'applied');
+  assert.equal(
+    observedTrashMatches(two.task, { taskId: 'task', trashToken: 'one' }),
+    false,
+  );
+  assert.deepEqual(
+    applyTaskCommand(
+      two.task,
+      { kind: 'purge' },
+      { ...commandContext, role: 'editor' },
+    ),
+    { kind: 'refused', reason: 'permission' },
+  );
+});
+
+await test('an edit that removes the time must preserve the reminder rules', () => {
+  const task = example();
+  const due = { date: '2026-11-10' };
+  const edit = {
+    kind: 'edit',
+    seenRevision: 1,
+    fields: { due },
+    nextOccurrenceId: 'ab9ed97a-8ab9-4c87-823e-007c53377211',
+  } as const;
+  assert.deepEqual(applyTaskCommand(task, edit, commandContext), {
+    kind: 'refused',
+    reason: 'invalid',
+  });
+  const removed = applyTaskCommand(
+    task,
+    { kind: 'removeReminder', id: 'automatic' },
+    commandContext,
+  );
+  assert.ok(removed.kind === 'applied');
+  const outcome = applyTaskCommand(removed.task, edit, commandContext);
+  assert.ok(outcome.kind === 'applied');
+  assert.equal(outcome.task.occurrenceId, edit.nextOccurrenceId);
+  assert.deepEqual(outcome.task.due, due);
+  assert.deepEqual(
+    applyTaskCommand(
+      outcome.task,
+      {
+        kind: 'addReminder',
+        reminder: {
+          kind: 'absolute',
+          id: 'abs',
+          date: due.date,
+          time: '09:00',
+          occurrenceId: original,
+          spent: false,
+        },
+      },
+      commandContext,
+    ),
+    { kind: 'refused', reason: 'invalid' },
+  );
+});
+
+await test('a date and time on an Inbox task keeps the occurrence and adds the automatic reminder', () => {
+  const created = createTask(
+    { id: 'one', occurrenceId: original, title: 'Call', position: 'a' },
+    ctx,
+  );
+  assert.ok(created.kind === 'created');
+  assert.equal(created.task.assigneeId, ctx.accountId);
+  const due = { date: '2026-12-01', time: '15:00' };
+  const outcome = applyTaskCommand(
+    created.task,
+    { kind: 'edit', seenRevision: 1, fields: { due } },
+    commandContext,
+  );
+  assert.ok(outcome.kind === 'applied');
+  assert.deepEqual(outcome.task.reminders, [
+    { id: ctx.automaticId, kind: 'automatic' },
+  ]);
+  assert.equal(outcome.task.occurrenceId, created.task.occurrenceId);
+});
+
+await test('a timed deadline is past through the second pass of a repeated hour', () => {
+  const task = { ...example(), due: { date: '2026-11-01', time: '01:30' } };
+  assert.equal(
+    taskDueState(task, Date.parse('2026-11-01T06:10Z'), 'America/New_York'),
+    'overdue',
+  );
+  assert.equal(
+    taskDueState(task, Date.parse('2026-11-01T05:10Z'), 'America/New_York'),
+    'today',
+  );
+});
