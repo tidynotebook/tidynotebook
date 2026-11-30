@@ -1,3 +1,5 @@
+import { deadlineLabel } from '../features/tasks/task-facts.tsx';
+import { useTasks } from '../features/tasks/use-tasks.ts';
 import {
   fixedRegionClasses,
   observeElementScrollEdges,
@@ -16,6 +18,7 @@ import {
   Notice,
   rowClassName,
   SearchIcon,
+  TaskListIcon,
 } from '@notesapp/ui';
 
 /**
@@ -99,6 +102,13 @@ const searchDelayMs = 150;
 
 /** One row of the rendered list. */
 type Row =
+  | {
+      readonly kind: 'task';
+      readonly id: string;
+      readonly taskId: string;
+      readonly due: string;
+      readonly title: string;
+    }
   | { readonly kind: 'note'; readonly id: string; readonly match: NoteMatch }
   | {
       readonly kind: 'action';
@@ -261,6 +271,7 @@ function PaletteDialog({
   // The content frame and its regions share one outer inset.
   const contentInset = useDialogListInset();
   const navigate = useNavigate();
+  const taskView = useTasks(workspaceId);
   const actions = useMemo(() => readActions(), [readActions]);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -306,8 +317,48 @@ function PaletteDialog({
       id: `palette-action-${action.id}`,
       action,
     }));
-    return [...noteRows, ...actionRows];
-  }, [stepChoices, query, notes, content.hits, actions]);
+    const addTask = actions.find((action) => action.id === 'add-task');
+    const title = query.trim();
+    if (
+      title &&
+      addTask &&
+      !actionRows.some((row) => row.id === 'palette-action-add-task')
+    ) {
+      actionRows.push({
+        kind: 'action',
+        id: 'palette-action-add-task',
+        action: addTask,
+      });
+    }
+    const needle = query.trim().toLocaleLowerCase();
+    const taskRows: Row[] = needle
+      ? taskView.tasks
+          .filter(
+            (task) =>
+              !task.trashedAt &&
+              task.title.toLocaleLowerCase().includes(needle),
+          )
+          .slice(0, noteLimit)
+          .map((task) => ({
+            kind: 'task',
+            id: 'palette-task-' + task.id,
+            taskId: task.id,
+            title: task.title,
+            due: task.due
+              ? deadlineLabel(task.due, Date.now(), taskView.zoneOf(task))
+              : '',
+          }))
+      : [];
+    return [...noteRows, ...taskRows, ...actionRows];
+  }, [
+    stepChoices,
+    query,
+    notes,
+    content.hits,
+    actions,
+    taskView.tasks,
+    taskView.zoneOf,
+  ]);
 
   useEffect(() => {
     setSelected(0);
@@ -327,6 +378,17 @@ function PaletteDialog({
 
   const run = (row: Row | undefined): void => {
     if (row === undefined) return;
+    if (row.kind === 'task') {
+      closeThen(() => {
+        void navigate(
+          '/w/' +
+            workspaceId +
+            '/tasks/today/' +
+            encodeURIComponent(row.taskId),
+        );
+      });
+      return;
+    }
     if (row.kind === 'note') {
       const fileId = row.match.fileId;
       closeThen(() => {
@@ -344,6 +406,18 @@ function PaletteDialog({
       return;
     }
     const { action } = row;
+    if (action.id === 'add-task' && query.trim()) {
+      closeThen(
+        () =>
+          void navigate(
+            '/w/' +
+              workspaceId +
+              '/tasks/inbox?add=1&title=' +
+              encodeURIComponent(query.trim()),
+          ),
+      );
+      return;
+    }
     if (action.pick !== undefined) {
       // The palette stays open and lists the choices of the action.
       setStepId(action.id);
@@ -361,6 +435,7 @@ function PaletteDialog({
   // actions read as two groups without leaving the one listbox. The choices
   // of a step carry the name of their action, so a person reads where they
   // are.
+  const firstTask = rows.findIndex((row) => row.kind === 'task');
   const firstNote = rows.findIndex((row) => row.kind === 'note');
   const firstAction = rows.findIndex((row) => row.kind === 'action');
   const firstChoice = rows.findIndex((row) => row.kind === 'choice');
@@ -470,6 +545,17 @@ function PaletteDialog({
         >
           {rows.map((row, index) => (
             <Fragment key={row.id}>
+              {index === firstTask && (
+                <Inset
+                  as="li"
+                  padX={0}
+                  padY={1}
+                  role="presentation"
+                  className="text-group text-muted"
+                >
+                  Tasks
+                </Inset>
+              )}
               {index === firstNote ? (
                 <Inset
                   as="li"
@@ -524,11 +610,22 @@ function PaletteDialog({
                 >
                   {row.kind === 'action' ? (
                     actionIcon(row.action.icon)
+                  ) : row.kind === 'task' ? (
+                    <TaskListIcon />
                   ) : (
                     <FileTextIcon />
                   )}
                 </span>
-                {row.kind === 'choice' ? (
+                {row.kind === 'task' ? (
+                  <>
+                    <span className="min-w-0 flex-1 truncate">{row.title}</span>
+                    {row.due && (
+                      <span className="shrink-0 text-secondary text-muted">
+                        {row.due}
+                      </span>
+                    )}
+                  </>
+                ) : row.kind === 'choice' ? (
                   <>
                     <span className="min-w-0 flex-1 truncate">
                       {row.choice.label}
@@ -571,7 +668,9 @@ function PaletteDialog({
                 ) : (
                   <>
                     <span className="min-w-0 flex-1 truncate">
-                      {row.action.label}
+                      {row.action.id === 'add-task' && query.trim()
+                        ? 'Add task: ' + query.trim()
+                        : row.action.label}
                     </span>
                     {row.action.keys === undefined ? null : (
                       <span className="shrink-0">

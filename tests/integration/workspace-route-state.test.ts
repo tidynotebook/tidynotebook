@@ -934,7 +934,7 @@ await test('workspace membership reload and route lifecycle', async (t) => {
         await act(async () => currentRoot().unmount());
         root = createRoot(container);
         await renderHome(readyState, '/');
-        assert.equal(homeAddress, '/w/personal');
+        assert.equal(homeAddress, '/w/personal/tasks/today');
         assert.equal(homeNavigation, 'REPLACE');
       },
     );

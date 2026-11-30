@@ -6,7 +6,11 @@
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import type { LocalStore, RecoveryRecord } from '@notesapp/sync';
+import type {
+  LocalStore,
+  RecoveryRecord,
+  TaskQueueEntry,
+} from '@notesapp/sync';
 import { rowClassName } from '@notesapp/ui';
 import { parkedSaves, type ParkedSave } from '../../lib/parked-saves.ts';
 
@@ -20,10 +24,16 @@ export function useParkedSaves(
   workspaceId: string | null,
 ): {
   readonly saves: readonly ParkedSave[];
+  readonly tasks: readonly TaskQueueEntry[];
   readonly error: string | null;
   readonly reload: () => void;
 } {
   const [records, setRecords] = useState<readonly RecoveryRecord[]>([]);
+  const [taskRows, setTaskRows] = useState<{
+    accountId: string;
+    workspaceId: string;
+    tasks: readonly TaskQueueEntry[];
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [generation, setGeneration] = useState(0);
 
@@ -40,8 +50,16 @@ export function useParkedSaves(
     let cancelled = false;
     const load = async (): Promise<void> => {
       try {
-        const kept = await activeStore.recover(accountId, workspaceId);
+        const [kept, commands] = await Promise.all([
+          activeStore.recover(accountId, workspaceId),
+          activeStore.tasks.list(accountId, workspaceId),
+        ]);
         if (cancelled) return;
+        setTaskRows({
+          accountId,
+          workspaceId,
+          tasks: commands.filter((task) => task.refusal !== null),
+        });
         setRecords(kept.filter((record) => record.accountId === accountId));
         setError(null);
       } catch {
@@ -67,7 +85,20 @@ export function useParkedSaves(
     };
   }, [store, accountId, workspaceId, generation]);
 
-  return { saves: parkedSaves(records), error, reload };
+  return {
+    saves: parkedSaves(
+      records.filter(
+        (record) =>
+          record.accountId === accountId && record.workspaceId === workspaceId,
+      ),
+    ),
+    tasks:
+      taskRows?.accountId === accountId && taskRows?.workspaceId === workspaceId
+        ? taskRows.tasks
+        : [],
+    error,
+    reload,
+  };
 }
 
 /** How many saves of one workspace wait for attention. */
@@ -76,7 +107,8 @@ export function useAttentionCount(
   accountId: string | null,
   workspaceId: string | null,
 ): number {
-  return useParkedSaves(store, accountId, workspaceId).saves.length;
+  const { saves, tasks } = useParkedSaves(store, accountId, workspaceId);
+  return saves.length + tasks.length;
 }
 
 /** A link to the screen, shown only while a save waits there. */

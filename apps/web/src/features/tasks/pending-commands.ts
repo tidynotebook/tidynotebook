@@ -1,0 +1,117 @@
+import {
+  applyTaskCommand,
+  completeTask,
+  createTask,
+  emptyTaskTrash,
+  floatingTimeAt,
+  reopenTask,
+} from '@notesapp/core';
+import { type Role, type Task, type TaskCompletion } from '@notesapp/core';
+import type { TaskQueueEntry } from '@notesapp/sync';
+
+export function applyPendingTasks(
+  tasks: readonly Task[],
+  completions: readonly TaskCompletion[],
+  entries: readonly TaskQueueEntry[],
+  accountId: string,
+  workspaceId: string,
+  role: Role,
+  zoneOf: (task: Task) => string,
+  instant: number,
+) {
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  const done = new Map(completions.map((item) => [item.id, item]));
+  const at = new Date(instant).toISOString();
+  const member = () => true;
+  const purge = (id: string) => {
+    byId.delete(id);
+    for (const completion of done.values())
+      if (completion.taskId === id) done.delete(completion.id);
+  };
+  for (const { command, refusal } of entries) {
+    if (refusal !== null) continue;
+    if (command.operation === 'createTask') {
+      if (byId.has(command.body.id)) continue;
+      const outcome = createTask(command.body, {
+        accountId,
+        workspaceId,
+        role,
+        member,
+        automaticId: null,
+        grantId: null,
+        clientId: null,
+      });
+      if (outcome.kind === 'created') byId.set(outcome.task.id, outcome.task);
+      continue;
+    }
+    if (command.operation === 'emptyTaskTrash') {
+      const result = emptyTaskTrash(
+        workspaceId,
+        role,
+        [...byId.values()],
+        command.body.entries,
+      );
+      if (result.kind === 'purged') for (const id of result.taskIds) purge(id);
+      continue;
+    }
+    const task = byId.get(command.taskId);
+    if (!task) continue;
+    const resolve = () => {
+      switch (command.operation) {
+        case 'completeTask':
+          return completeTask(task, {
+            ...command.body,
+            accountId,
+            role,
+            at,
+            today: floatingTimeAt(instant, zoneOf(task)).date,
+          });
+        case 'reopenTask': {
+          const last = [...done.values()]
+            .filter((c) => c.taskId === task.id)
+            .sort(
+              (a, b) =>
+                b.completedAt.localeCompare(a.completedAt) ||
+                b.id.localeCompare(a.id),
+            )[0];
+          return reopenTask(
+            task,
+            last ?? null,
+            command.body.completionId,
+            role,
+          );
+        }
+        default: {
+          const edit =
+            command.operation === 'updateTask'
+              ? {
+                  ...command.body.command,
+                  seenRevision: command.body.seenRevision,
+                }
+              : command.operation === 'trashTask'
+                ? {
+                    kind: 'trash' as const,
+                    trashToken: command.body.trashToken,
+                  }
+                : command.operation === 'restoreTask'
+                  ? { kind: 'restore' as const }
+                  : { kind: 'purge' as const };
+          return applyTaskCommand(task, edit, {
+            role,
+            at,
+            automaticId: null,
+            member,
+            fieldRevisions: {},
+          });
+        }
+      }
+    };
+    const result = resolve();
+    if ('task' in result) byId.set(task.id, result.task);
+    if (result.kind === 'completed')
+      done.set(result.completion.id, result.completion);
+    if (result.kind === 'reopened') done.delete(result.completionId);
+    if (result.kind === 'purged') purge(task.id);
+  }
+  return { tasks: [...byId.values()], completions: [...done.values()] };
+}

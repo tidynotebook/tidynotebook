@@ -1,0 +1,36 @@
+# Tasks
+
+Open **Tasks** in the sidebar. **Today** shows tasks that are overdue or due
+today. The count on the Tasks button shows how many of these tasks are assigned
+to you. Select a task to see its details.
+
+## Add a task
+
+1. Select **Add task**. Enter a name, such as `Call the dentist Friday at 2pm p2`.
+2. Read the title and deadline below the field. To keep a word in the name,
+   select its **Keep** button. For example, **Keep Friday in title** puts
+   Friday back in the name. You can use Tab to reach each button.
+3. Select **Add task** to save. A task without a deadline goes to **Inbox**.
+   **Upcoming** groups future deadlines by day.
+
+You can also set the deadline, priority, and assignee with the controls below
+the name. A task belongs to the workspace in which you make it. Use **Assigned
+to me** or **Assigned to others** to find tasks by assignee.
+
+## Complete a task
+
+Select the circle beside the task name. A repeating task moves to its next
+deadline. Open **Completed** to see the occurrences you completed. Select
+the circle on the most recent completion to reopen that occurrence. **Load
+older completions** needs a connection.
+
+## Change a task
+
+Open its details to change the deadline or repeat rule. For a reminder, select
+**Add reminder**. Choose **Before the deadline** for a task that has a deadline
+time, or **At a time** for one occurrence. You can add more than one reminder.
+
+Use **Move to Trash** in the task actions to remove a task from your lists.
+You can restore it from **Trash**. You can add, change, and complete tasks
+in a workspace already on your device while offline. The changes reach the
+server when you connect again.

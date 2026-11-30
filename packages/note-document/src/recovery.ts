@@ -12,7 +12,7 @@
  * keeps the original work and offers Review. Nothing here normalizes a line
  * ending or a Unicode form.
  */
-import { diffArrays } from 'diff';
+import { diffArrays } from 'diff/lib/diff/array.js';
 import { documentBounds, type DocumentBounds } from './bounds.ts';
 
 /** Why a recovery cannot place work by text alone. */

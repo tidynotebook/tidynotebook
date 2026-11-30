@@ -1,0 +1,351 @@
+import { TaskPicker } from './picker.tsx';
+import { useId, useRef, useState } from 'react';
+import {
+  isRepeatRule,
+  parseCalendarDate,
+  weekdayOf,
+  type Weekday,
+} from '@notesapp/core';
+import type { TaskRepeat } from '@notesapp/api-client';
+import {
+  fieldValueClassName,
+  Button,
+  RepeatIcon,
+  CheckIcon,
+  Inline,
+  SelectField,
+  Stack,
+  fieldClassName,
+} from '@notesapp/ui';
+
+import { repeatLabel } from './task-facts.tsx';
+
+const days = [
+  [1, 'Monday'],
+  [2, 'Tuesday'],
+  [3, 'Wednesday'],
+  [4, 'Thursday'],
+  [5, 'Friday'],
+  [6, 'Saturday'],
+  [7, 'Sunday'],
+] as const;
+const ordinals = [1, 2, 3, 4, 'last'] as const;
+
+export function RepeatFields({
+  rule,
+  date,
+  change,
+}: {
+  rule: TaskRepeat | null;
+  date: string;
+  change: (rule: TaskRepeat | null) => void;
+}) {
+  const id = useId();
+  const [custom, setCustom] = useState(false);
+  const anchor = parseCalendarDate(date);
+  if (!anchor) return null;
+  const weekday = weekdayOf(anchor),
+    month = anchor.month,
+    day = anchor.day;
+  const pattern = rule?.pattern;
+  const frequency =
+    pattern?.frequency === 'monthly' && 'ordinal' in pattern.on
+      ? 'monthlyWeekday'
+      : (pattern?.frequency ?? '');
+  function patternOf(value: string): TaskRepeat['pattern'] {
+    switch (value) {
+      case 'daily':
+        return { frequency: 'daily' };
+      case 'weekdays':
+        return { frequency: 'weekdays' };
+      case 'weekly':
+        return { frequency: 'weekly', weekdays: [weekday] };
+      case 'monthlyWeekday':
+        return { frequency: 'monthly', on: { weekday, ordinal: 'last' } };
+      case 'monthly':
+        return { frequency: 'monthly', on: { day } };
+      default:
+        return { frequency: 'yearly', month, day };
+    }
+  }
+  function toggleDay(value: Weekday) {
+    if (!rule || pattern?.frequency !== 'weekly') return;
+    const selected = pattern.weekdays;
+    const weekdays = selected.includes(value)
+      ? selected.filter((n) => n !== value)
+      : [...selected, value].sort((a, b) => a - b);
+    if (weekdays.length)
+      change({ ...rule, pattern: { frequency: 'weekly', weekdays } });
+  }
+  return (
+    <Stack gap={2}>
+      {[
+        { value: '', label: 'None' },
+        { value: 'daily', label: 'Daily' },
+        { value: 'weekdays', label: 'Weekdays' },
+        { value: 'weekly', label: 'Weekly' },
+        { value: 'monthly', label: 'Monthly on day ' + day },
+        {
+          value: 'monthlyWeekday',
+          label:
+            'Monthly on the last ' + days.find(([n]) => n === weekday)?.[1],
+        },
+        { value: 'yearly', label: 'Yearly' },
+      ].map(({ value, label }) => (
+        <Button
+          key={value}
+          variant="ghost"
+          size="compact"
+          className="justify-start! aria-pressed:bg-accent-surface"
+          ariaPressed={!custom && frequency === value}
+          onClick={() => {
+            setCustom(false);
+            change(
+              value
+                ? { anchor: date, interval: 1, pattern: patternOf(value) }
+                : null,
+            );
+          }}
+        >
+          <Inline as="span" gap={2}>
+            {label} {!custom && frequency === value && <CheckIcon />}
+          </Inline>
+        </Button>
+      ))}
+      <Button
+        variant="ghost"
+        size="compact"
+        className="justify-start!"
+        ariaExpanded={custom}
+        onClick={() => {
+          if (!rule)
+            change({ anchor: date, interval: 1, pattern: patternOf('daily') });
+          setCustom(!custom);
+        }}
+      >
+        Custom
+      </Button>
+      {custom && rule && (
+        <>
+          <SelectField
+            id={id + '-period'}
+            label="Repeat each"
+            value={frequency}
+            options={[
+              { value: 'daily', label: 'Days' },
+              { value: 'weekdays', label: 'Weekdays' },
+              { value: 'weekly', label: 'Weeks' },
+              { value: 'monthly', label: 'Months, by date' },
+              { value: 'monthlyWeekday', label: 'Months, by weekday' },
+              { value: 'yearly', label: 'Years' },
+            ]}
+            onChange={(value) => change({ ...rule, pattern: patternOf(value) })}
+          />
+          <label>
+            Interval
+            <input
+              type="number"
+              min={1}
+              max={365}
+              className={fieldClassName()}
+              value={rule.interval || ''}
+              onChange={(e) =>
+                change({ ...rule, interval: Number(e.currentTarget.value) })
+              }
+            />
+          </label>
+          {pattern?.frequency === 'weekly' && (
+            <Inline wrap gap={1}>
+              {days.map(([n, label]) => (
+                <Button
+                  key={n}
+                  size="compact"
+                  variant={pattern.weekdays.includes(n) ? 'secondary' : 'ghost'}
+                  ariaPressed={pattern.weekdays.includes(n)}
+                  label={label}
+                  onClick={() => toggleDay(n)}
+                >
+                  {label.slice(0, 3)}
+                </Button>
+              ))}
+            </Inline>
+          )}
+          {pattern?.frequency === 'monthly' && 'ordinal' in pattern.on && (
+            <>
+              <SelectField
+                id={id + '-ordinal'}
+                label="Week of the month"
+                value={String(pattern.on.ordinal)}
+                options={ordinals.map((n, i) => ({
+                  value: String(n),
+                  label:
+                    ['First', 'Second', 'Third', 'Fourth', 'Last'][i] ??
+                    String(n),
+                }))}
+                onChange={(value) => {
+                  const ordinal = ordinals.find((o) => String(o) === value);
+                  if (ordinal && 'ordinal' in pattern.on)
+                    change({
+                      ...rule,
+                      pattern: {
+                        frequency: 'monthly',
+                        on: { ...pattern.on, ordinal },
+                      },
+                    });
+                }}
+              />
+              <SelectField
+                id={id + '-weekday'}
+                label="Day of the week"
+                value={String(pattern.on.weekday)}
+                options={days.map(([n, label]) => ({
+                  value: String(n),
+                  label,
+                }))}
+                onChange={(value) => {
+                  const chosen = days.find(([n]) => String(n) === value)?.[0];
+                  if (chosen && 'ordinal' in pattern.on)
+                    change({
+                      ...rule,
+                      pattern: {
+                        frequency: 'monthly',
+                        on: { ...pattern.on, weekday: chosen },
+                      },
+                    });
+                }}
+              />
+            </>
+          )}
+          {pattern?.frequency === 'monthly' && 'day' in pattern.on && (
+            <SelectField
+              id={id + '-day'}
+              label="Day of the month"
+              value={String(pattern.on.day)}
+              options={[
+                ...Array.from({ length: 31 }, (_, i) => ({
+                  value: String(i + 1),
+                  label: String(i + 1),
+                })),
+                { value: 'last', label: 'Last day' },
+              ]}
+              onChange={(value) =>
+                change({
+                  ...rule,
+                  pattern: {
+                    frequency: 'monthly',
+                    on: { day: value === 'last' ? 'last' : Number(value) },
+                  },
+                })
+              }
+            />
+          )}
+          <label>
+            End date
+            <input
+              aria-label="End date"
+              type="date"
+              min={date}
+              value={rule.until ?? ''}
+              className={fieldClassName()}
+              onChange={(e) => {
+                const until = e.currentTarget.value;
+                change({
+                  anchor: rule.anchor,
+                  interval: rule.interval,
+                  pattern: rule.pattern,
+                  ...(until ? { until } : {}),
+                });
+              }}
+            />
+          </label>
+        </>
+      )}
+    </Stack>
+  );
+}
+
+export function TaskRepeatChoice({
+  date,
+  repeat,
+  disabled,
+  change,
+}: {
+  date: string;
+  repeat: TaskRepeat | null;
+  disabled: boolean;
+  change: (date: string, repeat: TaskRepeat | null) => void;
+}) {
+  const id = useId(),
+    anchor = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [start, setStart] = useState(date);
+  const [rule, setRule] = useState(repeat);
+  function close() {
+    setOpen(false);
+    anchor.current?.focus();
+  }
+  return (
+    <>
+      <Button
+        className={fieldValueClassName}
+        ref={anchor}
+        label={'Repeat, ' + (repeat ? repeatLabel(repeat) : 'None')}
+        ariaControls={id}
+        ariaExpanded={open}
+        ariaHasPopup="dialog"
+        disabled={disabled}
+        icon={<RepeatIcon />}
+        size="compact"
+        variant="ghost"
+        onClick={() => {
+          setStart(date);
+          setRule(repeat);
+          setOpen(!open);
+        }}
+      >
+        {repeat ? repeatLabel(repeat) : 'None'}
+      </Button>
+      {open && (
+        <TaskPicker id={id} label="Repeat" anchor={anchor} onClose={close}>
+          <Stack pad={2} gap={2}>
+            {!date && (
+              <label>
+                First deadline
+                <input
+                  className={fieldClassName()}
+                  type="date"
+                  value={start}
+                  onChange={(event) => {
+                    const day = event.currentTarget.value;
+                    setStart(day);
+                    if (rule) setRule({ ...rule, anchor: day });
+                  }}
+                />
+              </label>
+            )}
+            <RepeatFields date={start} rule={rule} change={setRule} />
+            <Inline gap={2} justify="between">
+              <Button variant="ghost" size="compact" onClick={close}>
+                Cancel
+              </Button>
+              <Button
+                size="compact"
+                disabled={
+                  (!date && !rule) ||
+                  (rule !== null &&
+                    (!parseCalendarDate(start) || !isRepeatRule(rule)))
+                }
+                onClick={() => {
+                  change(start, rule);
+                  close();
+                }}
+              >
+                Done
+              </Button>
+            </Inline>
+          </Stack>
+        </TaskPicker>
+      )}
+    </>
+  );
+}

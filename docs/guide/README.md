@@ -20,6 +20,7 @@ For the person who writes the notes.
 - [Getting started](getting-started.md) - sign in and write your first note.
 - [Joining an installation](joining.md) - accept an invitation, or leave an
   installation.
+- [Tasks](tasks.md) - set deadlines, repeat tasks, and check what is due.
 - [Notes and folders](notes-and-folders.md) - create, rename, move, and find
   notes.
 - [Workspaces](workspaces.md) - keep personal notes and work notes apart.

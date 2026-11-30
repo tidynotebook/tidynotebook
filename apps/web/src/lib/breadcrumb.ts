@@ -24,6 +24,7 @@
 
 /** Every page of the frame, as a child route names it in its `handle`. */
 export const framePages = [
+  'tasks',
   'notes',
   'note',
   'history',
@@ -103,6 +104,7 @@ export function leafOf(
  * total by its type, so a new page fails the typecheck until it names one.
  */
 export const pageParents: Readonly<Record<FramePage, FramePage | null>> = {
+  tasks: null,
   notes: null,
   note: 'notes',
   history: 'note',

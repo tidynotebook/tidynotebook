@@ -1,3 +1,5 @@
+import { generateUUID } from '@notesapp/core';
+import type { QueuedTaskCommand } from '@notesapp/sync';
 import {
   PreviewBlock,
   Inline,
@@ -177,7 +179,7 @@ export function AttentionRoute(): ReactNode {
   const session = useSession();
   const { store } = useLocalStore();
   const accountId = session.account?.accountId ?? null;
-  const { saves, error, reload } = useParkedSaves(
+  const { saves, tasks, error, reload } = useParkedSaves(
     store,
     accountId,
     workspaceId,
@@ -243,7 +245,7 @@ export function AttentionRoute(): ReactNode {
   return (
     <Page
       emptyState={
-        saves.length === 0 ? (
+        saves.length === 0 && tasks.length === 0 ? (
           <EmptyState
             icon={<CheckIcon size={20} />}
             title="No save needs attention"
@@ -258,6 +260,7 @@ export function AttentionRoute(): ReactNode {
         as="div"
         hidden={
           saves.length === 0 &&
+          tasks.length === 0 &&
           error === null &&
           failure === null &&
           notice === ''
@@ -282,6 +285,79 @@ export function AttentionRoute(): ReactNode {
                   onDiscard={onDiscard}
                 />
               ))}
+            </ul>
+          </section>
+        )}
+        {tasks.length > 0 && (
+          <section aria-label="Task changes">
+            <h2 className={pageGroupLabelClassName()}>Task changes</h2>
+            <ul className={pageListClassName()}>
+              {tasks.map((entry) => {
+                const command = entry.command;
+                const title =
+                  command.operation === 'createTask'
+                    ? command.body.title
+                    : 'Task change';
+                const applyAgain = async () => {
+                  const copy: QueuedTaskCommand = structuredClone(command);
+                  copy.body.mutationId = generateUUID();
+                  if ('taskId' in copy) {
+                    const mirror = await store.tasks.read(
+                      accountId,
+                      workspaceId,
+                    );
+                    const current = mirror.tasks.find(
+                      (t) => t.id === copy.taskId,
+                    );
+                    if (current) copy.body.seenRevision = current.revision;
+                  }
+                  await store.tasks.resolve(
+                    accountId,
+                    workspaceId,
+                    entry.mutationId,
+                    copy,
+                  );
+                  return 'The task change is ready to send.';
+                };
+                return (
+                  <li key={entry.mutationId}>
+                    <Stack gap={2}>
+                      <strong>{title}</strong>
+                      <p>
+                        {entry.conflicts.length
+                          ? 'These fields changed on another device: ' +
+                            entry.conflicts.join(', ') +
+                            '.'
+                          : 'The task could not accept this change.'}
+                      </p>
+                      <Inline gap={2}>
+                        <Button
+                          variant="secondary"
+                          onClick={() => act(applyAgain, 'Apply again')}
+                        >
+                          Apply again
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          onClick={() =>
+                            act(async () => {
+                              await store.tasks.resolve(
+                                accountId,
+                                workspaceId,
+                                entry.mutationId,
+                                null,
+                              );
+                              return 'The task change was discarded.';
+                            }, 'Discard')
+                          }
+                        >
+                          Discard
+                        </Button>
+                      </Inline>
+                    </Stack>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         )}

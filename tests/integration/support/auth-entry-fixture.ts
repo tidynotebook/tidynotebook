@@ -31,6 +31,7 @@ type Reply = {
 export let signInReply: Reply = { data: { ok: true } };
 export const account = {
   accountId: 'auth-entry-account',
+  preferences: {},
   email: 'audit@example.invalid',
   accountPortal: false,
   consentRequired: false,

@@ -105,6 +105,7 @@ export function Dialog({
   onClose,
   title,
   titleId,
+  panelId,
   hideTitle = false,
   width = 'medium',
   align = 'center',
@@ -114,9 +115,11 @@ export function Dialog({
   actions,
   headerActions = false,
   fillSheet = false,
+  narrowSheet = false,
   titleDivider = true,
 }: {
   readonly fillSheet?: boolean;
+  readonly narrowSheet?: boolean;
   readonly titleDivider?: boolean;
   readonly anchor?: HTMLElement | null;
   /** Controls at the end of the title row, such as a link to settings. */
@@ -127,6 +130,7 @@ export function Dialog({
   readonly onClose: () => void;
   readonly title: string;
   readonly titleId: string;
+  readonly panelId?: string;
   /** Keeps the title for assistive technology only. */
   readonly hideTitle?: boolean | undefined;
   readonly width?: DialogWidth | undefined;
@@ -137,19 +141,19 @@ export function Dialog({
   readonly returnFocus?: (() => void) | undefined;
 }): ReactNode {
   const settings = useSettingsSurface();
+  const sheetQuery = narrowSheet
+    ? '(max-width: 1023px)'
+    : '(max-width: 1023px) and (pointer: coarse)';
   const [phone, setPhone] = useState(
     () =>
-      typeof window !== 'undefined' &&
-      window.matchMedia('(max-width: 1023px) and (pointer: coarse)').matches,
+      typeof window !== 'undefined' && window.matchMedia(sheetQuery).matches,
   );
   useEffect(() => {
-    const media = window.matchMedia(
-      '(max-width: 1023px) and (pointer: coarse)',
-    );
+    const media = window.matchMedia(sheetQuery);
     const change = (): void => setPhone(media.matches);
     media.addEventListener('change', change);
     return () => media.removeEventListener('change', change);
-  }, []);
+  }, [sheetQuery]);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [headerTarget, setHeaderTarget] = useState<HTMLDivElement | null>(null);
@@ -212,7 +216,11 @@ export function Dialog({
         root !== null &&
         target.closest('[data-notes-dialog-root]') !== root
       ) {
-        if (event.key !== 'Tab' || (toast === null && target !== document.body))
+        if (
+          (event.key !== 'Tab' &&
+            !(event.key === 'Escape' && target === document.body)) ||
+          (toast === null && target !== document.body)
+        )
           return;
         const foreground = Array.from(
           document.querySelectorAll('[data-notes-dialog-root]'),
@@ -337,7 +345,7 @@ export function Dialog({
       ) : null}
       <div
         ref={panelRef}
-        id={`${titleId}-panel`}
+        id={panelId ?? `${titleId}-panel`}
         className={`${panel} ${transitionRaise}`}
         data-scroll-frame=""
         data-dialog-inset={ownsInset ? '' : undefined}
@@ -358,6 +366,8 @@ export function Dialog({
         ) : null}
         {phone && !hideTitle && !screen ? (
           <PhoneSheetHeader
+            compactLeading={narrowSheet}
+            bodyInset={narrowSheet}
             title={title}
             titleId={titleId}
             onClose={onClose}

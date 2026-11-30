@@ -8,9 +8,9 @@ import {
   sidebarViews,
 } from './sidebar-view.ts';
 
-await test('the tree of notes is the view of a new installation', () => {
-  assert.equal(defaultSidebarView, 'notes');
-  assert.equal(sidebarViews[0], 'notes');
+await test('Tasks is the view of a new installation', () => {
+  assert.equal(defaultSidebarView, 'tasks');
+  assert.equal(sidebarViews[0], 'tasks');
 });
 
 await test('a stored view comes back, and anything else falls back', () => {

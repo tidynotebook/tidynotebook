@@ -40,7 +40,8 @@ import {
   type WorkspaceDeletedFileSummary,
 } from '@notesapp/api-client';
 import type { LocalStore } from '@notesapp/sync';
-import { generateUUID } from '@notesapp/core';
+import { useTasks } from '../tasks/use-tasks.ts';
+import { generateUUID, type Task } from '@notesapp/core';
 
 import { emptyStateIcon } from '../../shell/action-icons.tsx';
 import { deleteTrashLabel, trashPageGlyph } from '../../lib/delete-label.ts';
@@ -68,7 +69,11 @@ const purgeBatchSize = 1000;
 /** The permanent deletion that waits for confirmation. */
 type TrashConfirmation =
   | { readonly kind: 'one'; readonly fileId: string }
-  | { readonly kind: 'all' }
+  | {
+      readonly kind: 'all';
+      readonly entries: { taskId: string; trashToken: string }[];
+    }
+  | { readonly kind: 'task'; readonly task: Task }
   | null;
 
 /** Reads every page of the deleted notes of one workspace. */
@@ -144,6 +149,8 @@ function TrashList({
   readonly workspaceId: string;
 }): ReactNode {
   const role = useWorkspaceRole(workspaceId);
+  const taskView = useTasks(workspaceId);
+  const deletedTasks = taskView.tasks.filter((task) => task.trashedAt !== null);
   const canPurge = role === 'owner' || role === 'admin';
   const canRestore = role !== 'viewer';
 
@@ -336,11 +343,11 @@ function TrashList({
   return (
     <Page
       emptyState={
-        !loading && items.length === 0 ? (
+        !loading && deletedTasks.length === 0 && items.length === 0 ? (
           <EmptyState
             icon={emptyStateIcon(trashPageGlyph)}
             title="The trash is empty"
-            description="Notes you delete stay here until you restore them or delete them for good."
+            description="Notes and tasks stay here until you restore them or delete them for good."
           />
         ) : null
       }
@@ -349,7 +356,8 @@ function TrashList({
         title="Trash"
         actionLayout="inline"
         actions={
-          items.length === 0 || !canPurge ? undefined : (
+          (items.length === 0 && deletedTasks.length === 0) ||
+          !canPurge ? undefined : (
             <Menu
               label="Trash actions"
               icon={<MoreIcon />}
@@ -359,7 +367,15 @@ function TrashList({
                   label: 'Empty Trash',
                   danger: true,
                   disabled: busy || items.some((item) => item.pending),
-                  onSelect: () => setConfirming({ kind: 'all' }),
+                  onSelect: () =>
+                    setConfirming({
+                      kind: 'all',
+                      entries: deletedTasks.flatMap((task) =>
+                        task.trashToken
+                          ? [{ taskId: task.id, trashToken: task.trashToken }]
+                          : [],
+                      ),
+                    }),
                 },
               ]}
             />
@@ -379,8 +395,10 @@ function TrashList({
         <DialogBody>
           <p className="m-0 text-body text-strong">
             {confirming?.kind === 'all'
-              ? `All ${items.length} notes and their versions go for good. You cannot undo this.`
-              : `"${displayNoteName(items.find((item) => item.fileId === (confirming?.kind === 'one' ? confirming.fileId : ''))?.path ?? '')}" and its versions go for good. You cannot undo this.`}
+              ? `This deletes ${items.length} notes with their versions and ${confirming.entries.length} tasks. You cannot undo this.`
+              : confirming?.kind === 'task'
+                ? `This deletes ${confirming.task.title}. You cannot undo this.`
+                : `"${displayNoteName(items.find((item) => item.fileId === (confirming?.kind === 'one' ? confirming.fileId : ''))?.path ?? '')}" and its versions go for good. You cannot undo this.`}
           </p>
         </DialogBody>
         <DialogFooter>
@@ -390,17 +408,39 @@ function TrashList({
           <Button
             variant="danger"
             disabled={busy}
-            onClick={() =>
-              deleteForever(
-                confirming?.kind === 'all'
-                  ? items
-                  : items.filter(
-                      (item) =>
-                        item.fileId ===
-                        (confirming?.kind === 'one' ? confirming.fileId : ''),
-                    ),
-              )
-            }
+            onClick={() => {
+              if (!confirming) return;
+              const target = confirming;
+              if (target.kind === 'one') {
+                deleteForever(
+                  items.filter((item) => item.fileId === target.fileId),
+                );
+                return;
+              }
+              const submit = async () => {
+                if (!store) throw new Error('The local store is unavailable.');
+                const ids = {
+                  deviceId: store.deviceId,
+                  mutationId: generateUUID(),
+                };
+                if (target.kind === 'task')
+                  await store.tasks.enqueue(accountId, workspaceId, {
+                    operation: 'purgeTask',
+                    taskId: target.task.id,
+                    body: { ...ids, seenRevision: target.task.revision },
+                  });
+                else if (target.entries.length)
+                  await store.tasks.enqueue(accountId, workspaceId, {
+                    operation: 'emptyTaskTrash',
+                    body: { ...ids, entries: target.entries },
+                  });
+                setConfirming(null);
+                if (target.kind === 'all' && items.length) deleteForever(items);
+              };
+              void submit().catch(() =>
+                setFailure('Trash could not be emptied. Try again.'),
+              );
+            }}
           >
             {confirming?.kind === 'all' ? 'Empty Trash' : deleteTrashLabel}
           </Button>
@@ -410,7 +450,11 @@ function TrashList({
         gap={4}
         as="div"
         hidden={
-          !loading && items.length === 0 && failure === null && outcome === null
+          !loading &&
+          deletedTasks.length === 0 &&
+          items.length === 0 &&
+          failure === null &&
+          outcome === null
         }
       >
         {outcome === null ? null : (
@@ -495,6 +539,52 @@ function TrashList({
                   </ListRow>
                 );
               })}
+            </ul>
+          </section>
+        )}
+        {deletedTasks.length > 0 && (
+          <section aria-label="Deleted tasks">
+            <h2 className={pageGroupLabelClassName()}>Deleted tasks</h2>
+            <ul className={trashListClassName}>
+              {deletedTasks.map((task) => (
+                <ListRow contentEdge key={task.id}>
+                  <span className="min-w-0 flex-1 truncate">{task.title}</span>
+                  {canRestore && (
+                    <Button
+                      variant="ghost"
+                      size="compact"
+                      onClick={() => {
+                        if (store)
+                          void store.tasks
+                            .enqueue(accountId, workspaceId, {
+                              operation: 'restoreTask',
+                              taskId: task.id,
+                              body: {
+                                deviceId: store.deviceId,
+                                mutationId: generateUUID(),
+                                seenRevision: task.revision,
+                              },
+                            })
+                            .catch(() =>
+                              setFailure('The task could not be restored.'),
+                            );
+                      }}
+                    >
+                      Restore
+                    </Button>
+                  )}
+                  {canPurge && (
+                    <Button
+                      variant="ghost"
+                      tone="danger"
+                      size="compact"
+                      onClick={() => setConfirming({ kind: 'task', task })}
+                    >
+                      {deleteTrashLabel}
+                    </Button>
+                  )}
+                </ListRow>
+              ))}
             </ul>
           </section>
         )}

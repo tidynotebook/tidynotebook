@@ -203,6 +203,8 @@ export {
   ArrowLeftIcon,
   ArrowRightIcon,
   ArrowUpIcon,
+  BellIcon,
+  RepeatIcon,
   BoldIcon,
   BulletListIcon,
   CalendarDayIcon,
@@ -401,3 +403,5 @@ export {
 } from './frame-side.tsx';
 
 export { frameEdgeHover } from './motion.ts';
+
+export { fieldValueClassName } from './control-classes.ts';

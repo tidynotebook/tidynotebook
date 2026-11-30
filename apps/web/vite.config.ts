@@ -462,6 +462,11 @@ export default defineConfig(({ command }) => ({
         // parsers keep their dynamic imports.
         codeSplitting: {
           groups: [
+            {
+              name: 'task-commands',
+              test: /\/packages\/core\/dist\/tasks\/(?:create|commands|lifecycle|occurrence|model)\.js$/,
+              includeDependenciesRecursively: false,
+            },
             { name: 'editor', test: editorEngine },
             // The frame shares these controls with the route. One chunk lets the
             // browser download and decompress their shared code once.

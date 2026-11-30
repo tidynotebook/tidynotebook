@@ -8,19 +8,20 @@
  */
 
 /** Every view of the sidebar, in the order of the bar. */
-export const sidebarViews = ['notes', 'calendar'] as const;
+export const sidebarViews = ['tasks', 'notes', 'calendar'] as const;
 
 /** One view of the sidebar. */
 export type SidebarView = (typeof sidebarViews)[number];
 
 /** The view that a new installation opens with. */
-export const defaultSidebarView: SidebarView = 'notes';
+export const defaultSidebarView: SidebarView = 'tasks';
 
 /** The local settings key of the view. */
 export const sidebarViewStorageKey = 'notesapp.sidebar-view';
 
 /** The name of each view, which its button reads as label and title. */
 export const sidebarViewLabels: Readonly<Record<SidebarView, string>> = {
+  tasks: 'Tasks',
   notes: 'Notes',
   calendar: 'Calendar',
 };

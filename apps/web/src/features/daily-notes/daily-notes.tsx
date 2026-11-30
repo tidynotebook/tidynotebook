@@ -277,7 +277,10 @@ export function DailyNotesProvider({
   // the first page was the note list and the person has not moved since.
   const start = useRef({
     key: location.key,
-    onNoteList: framePageOf(matches.map((match) => match.handle)) === 'notes',
+    onNoteList:
+      framePageOf(matches.map((match) => match.handle)) === 'notes' ||
+      (location.state?.applicationStart === true &&
+        location.pathname.endsWith('/tasks/today')),
     decided: false,
   });
   const waiting = files.loading || store === null;
