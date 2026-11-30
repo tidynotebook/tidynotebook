@@ -1,4 +1,3 @@
-import { fieldValueClassName } from '@notesapp/ui';
 import { TaskPicker } from './picker.tsx';
 import { useId, useRef, useState } from 'react';
 import {
@@ -11,6 +10,7 @@ import {
 } from '@notesapp/core';
 import type { TaskRepeat } from '@notesapp/api-client';
 import {
+  fieldValueClassName,
   Button,
   CalendarIcon,
   Inline,

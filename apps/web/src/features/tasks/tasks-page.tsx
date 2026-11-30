@@ -360,7 +360,13 @@ function TaskListPage({
           });
           void navigate(
             '/w/' + selected.workspaceId + '/tasks/' + list.id + '/' + id,
-            { replace: true, state: location.state },
+            {
+              replace: true,
+              state: {
+                taskDetailsOpenedHere:
+                  location.state?.taskDetailsOpenedHere === true,
+              },
+            },
           );
         } catch {
           setFailure('The copy could not be saved on this device.');

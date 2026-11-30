@@ -1,6 +1,6 @@
-import { fieldValueClassName } from '@notesapp/ui';
 import type { Priority, TaskMember } from '@notesapp/core';
 import {
+  fieldValueClassName,
   FlagIcon,
   Inline,
   Menu,
