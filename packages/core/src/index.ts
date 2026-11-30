@@ -735,3 +735,7 @@ export type {
 export function loadTaskParser() {
   return import('./tasks/parse/parse.ts');
 }
+export {
+  reminderInstant,
+  type AutomaticReminderMinutes,
+} from './tasks/reminder.ts';

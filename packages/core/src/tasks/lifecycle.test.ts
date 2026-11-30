@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createTask } from './create.ts';
 import { taskDueState } from './model.ts';
+import { reminderInstant } from './reminder.ts';
 import { completeTask, reopenTask, observedTrashMatches } from './lifecycle.ts';
 import { followingOccurrenceId } from './occurrence.ts';
 import { applyTaskCommand } from './commands.ts';
@@ -211,5 +212,39 @@ await test('a timed deadline is past through the second pass of a repeated hour'
   assert.equal(
     taskDueState(task, Date.parse('2026-11-01T05:10Z'), 'America/New_York'),
     'today',
+  );
+});
+
+await test('a relative reminder subtracts elapsed minutes across the clock change', () => {
+  const task = { ...example(), due: { date: '2026-03-08', time: '03:15' } };
+  const reminder = { id: 'rel', kind: 'relative', minutes: 60 } as const;
+  assert.equal(
+    reminderInstant(task, reminder, 'America/New_York', null),
+    Date.parse('2026-03-08T06:15Z'),
+  );
+  assert.equal(
+    reminderInstant(task, { kind: 'automatic', id: 'auto' }, 'UTC', null),
+    null,
+  );
+  assert.equal(reminderInstant(task, reminder, null, 0), null);
+  const absolute = {
+    id: 'abs',
+    kind: 'absolute',
+    date: '2026-03-07',
+    time: '17:00',
+    spent: false,
+    occurrenceId: original,
+  } as const;
+  assert.equal(
+    reminderInstant(task, absolute, 'UTC', null),
+    Date.parse('2026-03-07T17:00Z'),
+  );
+  assert.equal(
+    reminderInstant(task, { ...absolute, spent: true }, 'UTC', null),
+    null,
+  );
+  assert.equal(
+    reminderInstant(task, { ...absolute, occurrenceId: 'other' }, 'UTC', null),
+    null,
   );
 });
