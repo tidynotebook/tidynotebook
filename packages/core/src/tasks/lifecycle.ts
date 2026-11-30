@@ -96,13 +96,31 @@ export function reopenTask(
   };
 }
 
-export function observedTrashMatches(
-  task: Task,
-  seen: { readonly taskId: string; readonly trashToken: string },
-): boolean {
-  return (
-    task.trashedAt !== null &&
-    task.id === seen.taskId &&
-    task.trashToken === seen.trashToken
+export type ObservedTaskTrash = {
+  readonly taskId: string;
+  readonly trashToken: string;
+};
+
+export function emptyTaskTrash(
+  workspaceId: string,
+  role: Role,
+  tasks: readonly Task[],
+  observed: readonly ObservedTaskTrash[],
+) {
+  if (!actionsForRole(role).includes('purge'))
+    return { kind: 'refused', reason: 'permission' } as const;
+  const current = new Map(
+    tasks
+      .filter(
+        (task) => task.workspaceId === workspaceId && task.trashedAt !== null,
+      )
+      .map((task) => [task.id, task.trashToken]),
   );
+  const taskIds: string[] = [];
+  for (const { taskId, trashToken } of observed) {
+    if (current.get(taskId) !== trashToken) continue;
+    taskIds.push(taskId);
+    current.delete(taskId);
+  }
+  return { kind: 'purged', taskIds } as const;
 }

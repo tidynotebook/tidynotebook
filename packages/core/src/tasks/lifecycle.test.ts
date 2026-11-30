@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createTask } from './create.ts';
 import { taskDueState } from './model.ts';
 import { reminderInstant } from './reminder.ts';
-import { completeTask, reopenTask, observedTrashMatches } from './lifecycle.ts';
+import { completeTask, reopenTask, emptyTaskTrash } from './lifecycle.ts';
 import { followingOccurrenceId } from './occurrence.ts';
 import { applyTaskCommand } from './commands.ts';
 
@@ -126,9 +126,28 @@ await test('empty Trash requires the observed token after a restore and second r
     commandContext,
   );
   assert.ok(two.kind === 'applied');
-  assert.equal(
-    observedTrashMatches(two.task, { taskId: 'task', trashToken: 'one' }),
-    false,
+  const earlier = { taskId: 'task', trashToken: 'one' };
+  const current = { taskId: 'task', trashToken: 'two' };
+  assert.deepEqual(
+    emptyTaskTrash(ctx.workspaceId, 'owner', [two.task], [earlier]),
+    { kind: 'purged', taskIds: [] },
+  );
+  assert.deepEqual(
+    emptyTaskTrash(
+      ctx.workspaceId,
+      'admin',
+      [two.task],
+      [earlier, current, current],
+    ),
+    { kind: 'purged', taskIds: ['task'] },
+  );
+  assert.deepEqual(emptyTaskTrash('other', 'owner', [two.task], [current]), {
+    kind: 'purged',
+    taskIds: [],
+  });
+  assert.deepEqual(
+    emptyTaskTrash(ctx.workspaceId, 'editor', [two.task], [current]),
+    { kind: 'refused', reason: 'permission' },
   );
   assert.deepEqual(
     applyTaskCommand(

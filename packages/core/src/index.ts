@@ -698,7 +698,8 @@ export {
 } from './tasks/commands.ts';
 export {
   completeTask,
-  observedTrashMatches,
+  emptyTaskTrash,
+  type ObservedTaskTrash,
   reopenTask,
   type CompletionChange,
 } from './tasks/lifecycle.ts';
