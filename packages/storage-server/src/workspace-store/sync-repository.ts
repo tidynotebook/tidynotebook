@@ -42,7 +42,6 @@ import {
   mutationReceipts,
   revisionParents,
   revisions,
-  syncChanges,
   noteDocuments,
 } from '../schema.ts';
 import {
@@ -822,15 +821,19 @@ async function writeChangeset(
 
   await updateAcceptedIndexes(db, workspaceId, heads);
 
-  await db.insert(syncChanges).values(
-    [...heads.values()].map((tip) => ({
+  // A note save uses the same feed columns before and after the task migration.
+  const acceptedHeads = [...heads.values()];
+  await client.query(
+    `insert into sync_changes (workspace_id, cursor, entity_kind, entity_id, revision_id, deleted)
+     select $1, $2::bigint, 'file', head.file_id, head.revision_id, head.deleted
+       from unnest($3::uuid[], $4::uuid[], $5::boolean[]) as head(file_id,revision_id,deleted)`,
+    [
       workspaceId,
-      cursor,
-      entityKind: 'file' as const,
-      entityId: tip.fileId,
-      revisionId: tip.id,
-      deleted: tip.deleted,
-    })),
+      cursor.toString(),
+      acceptedHeads.map((head) => head.fileId),
+      acceptedHeads.map((head) => head.id),
+      acceptedHeads.map((head) => head.deleted),
+    ],
   );
 
   const outcome: AcceptedChangeset = {
