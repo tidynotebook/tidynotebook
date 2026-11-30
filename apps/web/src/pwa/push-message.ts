@@ -72,15 +72,16 @@ export type NotificationClients = {
   >;
   openWindow(url: string): Promise<unknown>;
 };
-export async function openNotification(url: URL, clients: NotificationClients) {
+export async function openNotification(
+  url: string,
+  clients: NotificationClients,
+) {
   const windows = await clients.matchAll({
     type: 'window',
     includeUncontrolled: true,
   });
-  const client = windows.find(
-    (window) => new URL(window.url).origin === url.origin,
-  );
-  if (!client) return clients.openWindow(url.href);
+  const client = windows.at(0);
+  if (!client) return clients.openWindow(url);
   await client.focus();
-  return client.navigate(url.href);
+  return client.navigate(url);
 }
