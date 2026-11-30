@@ -303,7 +303,19 @@ export function NotificationSettings() {
           defaultShowName={showName ?? true}
           returnFocus={() => addButton.current?.focus()}
           onClose={() => setNtfy(null)}
-          onSave={load}
+          onSave={(saved) => {
+            setChannels((previous) =>
+              previous.some((c) => c.id === saved.id)
+                ? previous.map((c) => (c.id === saved.id ? saved : c))
+                : [...previous, saved],
+            );
+            setProblem('');
+            void load().catch(() =>
+              setProblem(
+                'The channel was saved, but the channel list did not reload.',
+              ),
+            );
+          }}
         />
       )}
       {channels.length === 0 && (
