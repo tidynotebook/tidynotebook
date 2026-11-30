@@ -137,7 +137,7 @@ DECLARE scheduled public.reminder_schedule%ROWTYPE; processed integer := 0;
 BEGIN
   FOR scheduled IN SELECT s.* FROM public.reminder_schedule s JOIN public.account_preferences p
     ON p.account_id=s.recipient_id AND p.task_preference_version=s.preference_version
-    WHERE s.state='pending' AND s.instant<=now() ORDER BY s.instant,s.id LIMIT 64 FOR UPDATE OF s SKIP LOCKED
+    WHERE s.state='pending' AND s.instant<=now() ORDER BY s.instant,s.id LIMIT 64 FOR UPDATE OF s SKIP LOCKED FOR SHARE OF p SKIP LOCKED
   LOOP
     IF scheduled.instant < now()-interval '12 hours' THEN
       UPDATE public.reminder_schedule SET state='stale' WHERE workspace_id=scheduled.workspace_id AND id=scheduled.id;
@@ -193,7 +193,7 @@ BEGIN
     WHERE d.claim_token=token AND d.state='claimed' AND d.claim_expiry>now() FOR UPDATE;
   IF NOT FOUND THEN RETURN NULL; END IF;
   SELECT * INTO schedule FROM public.reminder_schedule s WHERE s.workspace_id=delivery.workspace_id AND s.id=delivery.schedule_id;
-  SELECT * INTO pref FROM public.account_preferences p WHERE p.account_id=delivery.recipient_id;
+  SELECT * INTO pref FROM public.account_preferences p WHERE p.account_id=delivery.recipient_id FOR SHARE SKIP LOCKED;
   IF item.state <> 'open' OR item.trashed_at IS NOT NULL OR item.assignee_id IS DISTINCT FROM delivery.recipient_id
     OR item.occurrence_id IS DISTINCT FROM schedule.occurrence_id OR schedule.generation <> delivery.generation
     OR schedule.state <> 'planned' OR schedule.recipient_id <> delivery.recipient_id

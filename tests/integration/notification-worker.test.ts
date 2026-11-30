@@ -123,6 +123,16 @@ await test('a reminder keeps its generation and its deliveries across device zon
     "insert into notification_channels(account_id,id,kind,name,public_config,sealed_config) values($1,gen_random_uuid(),'test','Device','{}','sealed')",
     [owner],
   );
+  await sql.query('begin');
+  try {
+    await sql.query(
+      'select account_id from account_preferences where account_id=$1 for update',
+      [owner],
+    );
+    assert.equal(await jobs.planDueSchedules(), 0);
+  } finally {
+    await sql.query('rollback');
+  }
   assert.equal(await jobs.planDueSchedules(), 1);
   const planned = await schedule();
   assert.equal(planned[0]?.state, 'planned');
