@@ -107,7 +107,9 @@ export function RepeatFields({
             );
           }}
         >
-          {label} {!custom && frequency === value && <CheckIcon />}
+          <Inline as="span" gap={2}>
+            {label} {!custom && frequency === value && <CheckIcon />}
+          </Inline>
         </Button>
       ))}
       <Button

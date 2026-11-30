@@ -141,6 +141,15 @@ assert.ok(index >= 0);
 browser('eval', rows + '[' + index + '].focus()');
 const next = browser('eval', rows + '[' + (index + 1) + '].textContent');
 const count = Number(browser('eval', rows + '.length'));
+browser('press', 'Enter');
+waitFor("location.pathname.split('/').length === 6");
+browser('eval', rows + '[' + index + '].focus()');
 browser('press', 'Space');
 waitFor(rows + '.length === ' + (count - 1));
 assert.equal(browser('eval', 'document.activeElement?.textContent'), next);
+
+waitFor(
+  "Array.from(document.querySelectorAll('[role=status]')).some(node => node.textContent === 'Completed today')",
+);
+browser('find', 'role', 'button', 'click', '--name', 'Reopen', '--exact');
+waitFor(rows + '.length === ' + count);

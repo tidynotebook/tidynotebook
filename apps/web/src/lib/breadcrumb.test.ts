@@ -265,14 +265,15 @@ await test('a page under the note list adds no part of its own', () => {
   assert.equal(parentPartOf(null, context()), null);
 });
 
-await test('every page but All notes names the page above it', () => {
+await test('each page below a top-level view names the page above it', () => {
   // Record 0138. One back control on every page, and none on the top.
   for (const page of framePages)
     assert.equal(
       pageParents[page] === null,
-      ['notes', 'trash', 'published'].includes(page),
+      ['tasks', 'notes', 'trash', 'published'].includes(page),
       page,
     );
+  assert.equal(backTarget('tasks', 'w1', null), null);
   assert.equal(backTarget('notes', 'w1', null), null);
   assert.equal(backTarget(null, 'w1', null), null);
 });

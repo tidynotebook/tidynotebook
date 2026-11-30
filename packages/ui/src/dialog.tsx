@@ -216,7 +216,11 @@ export function Dialog({
         root !== null &&
         target.closest('[data-notes-dialog-root]') !== root
       ) {
-        if (event.key !== 'Tab' || (toast === null && target !== document.body))
+        if (
+          (event.key !== 'Tab' &&
+            !(event.key === 'Escape' && target === document.body)) ||
+          (toast === null && target !== document.body)
+        )
           return;
         const foreground = Array.from(
           document.querySelectorAll('[data-notes-dialog-root]'),

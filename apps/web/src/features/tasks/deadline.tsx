@@ -1,5 +1,5 @@
 import { TaskPicker } from './picker.tsx';
-import { useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import {
   floatingTimeAt,
   parseCalendarDate,
@@ -145,10 +145,23 @@ function DeadlineForm({
     setLine('');
   }
   const [choosingRepeat, setChoosingRepeat] = useState(false);
+  const repeatOpener = useRef<HTMLButtonElement>(null);
+  const repeatPanel = useRef<HTMLDivElement>(null);
+  const previousRepeat = useRef(false);
+  useLayoutEffect(() => {
+    if (choosingRepeat) {
+      (
+        repeatPanel.current?.querySelector<HTMLButtonElement>(
+          'button[aria-pressed="true"]',
+        ) ?? repeatPanel.current?.querySelector('button')
+      )?.focus();
+    } else if (previousRepeat.current) repeatOpener.current?.focus();
+    previousRepeat.current = choosingRepeat;
+  }, [choosingRepeat]);
   const today = parseCalendarDate(floatingTimeAt(now, zone).date);
   if (choosingRepeat)
     return (
-      <Stack gap={2} pad={2}>
+      <Stack ref={repeatPanel} gap={2} pad={2}>
         <h3 className="text-group">Repeat</h3>
         <RepeatFields
           date={date || floatingTimeAt(now, zone).date}
@@ -240,6 +253,7 @@ function DeadlineForm({
         size="compact"
         variant="ghost"
         className="justify-start!"
+        ref={repeatOpener}
         icon={<RepeatIcon />}
         onClick={() => setChoosingRepeat(true)}
       >

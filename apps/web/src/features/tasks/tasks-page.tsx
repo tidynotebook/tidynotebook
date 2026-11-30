@@ -323,6 +323,15 @@ function TaskListPage({
       });
     detailOpener.current?.focus();
   };
+  const selectedCompletion =
+    selected?.state === 'completed'
+      ? Array.from(knownCompletions.values()).find(
+          (entry) =>
+            entry.workspaceId === selected.workspaceId &&
+            entry.taskId === selected.id &&
+            entry.occurrenceId === selected.occurrenceId,
+        )
+      : undefined;
   const details = selected ? (
     <TaskDetails
       key={selected.workspaceId + selected.id}
@@ -330,7 +339,8 @@ function TaskListPage({
       zone={view.zoneOf(selected)}
       workspaceName={scope.names.get(selected.workspaceId) ?? ''}
       accountId={accountId}
-      complete={() => complete(selected)}
+      completion={selectedCompletion}
+      complete={() => complete(selected, selectedCompletion)}
       copy={async () => {
         const occurrenceId = generateUUID(),
           id = generateUUID();
@@ -537,7 +547,7 @@ function TaskListPage({
                   }}
                   gap={2}
                   className={
-                    'border-b border-edge-subtle last:border-b-0 ' +
+                    'border-b border-edge-subtle last:border-b-0 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-focus ' +
                     rowClassName({
                       current:
                         selected?.id === task.id &&
@@ -557,7 +567,7 @@ function TaskListPage({
                   <button
                     type="button"
                     data-task-list-row=""
-                    className="min-w-0 flex-1 rounded-sm text-left focus-visible:outline-focus"
+                    className="min-w-0 flex-1 text-left focus-visible:outline-none"
                     onKeyDown={(event) => {
                       if (
                         event.key === 'ArrowDown' ||

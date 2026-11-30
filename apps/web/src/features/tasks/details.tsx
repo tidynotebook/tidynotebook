@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { generateUUID, type Task, type TaskMember } from '@notesapp/core';
+import {
+  floatingTimeAt,
+  generateUUID,
+  type Task,
+  type TaskCompletion,
+  type TaskMember,
+} from '@notesapp/core';
 import type { UpdateTaskInput } from '@notesapp/api-client';
 import {
   Button,
@@ -16,7 +22,7 @@ import {
   Menu,
 } from '@notesapp/ui';
 import { TaskChoices, TaskFieldRow } from './task-choices.tsx';
-import { TaskCheck } from './task-facts.tsx';
+import { dayLabel, TaskCheck } from './task-facts.tsx';
 import { TaskRepeatChoice } from './repeat-fields.tsx';
 import { TaskReminders } from './reminders.tsx';
 import { copyText } from '../../platform.ts';
@@ -35,6 +41,7 @@ export function TaskDetails({
   zone,
   workspaceName,
   accountId,
+  completion,
   complete,
   copy,
   phone,
@@ -49,6 +56,7 @@ export function TaskDetails({
   zone: string;
   workspaceName: string;
   accountId: string;
+  completion: TaskCompletion | undefined;
   complete: () => Promise<void>;
   copy: () => Promise<void>;
   phone: boolean;
@@ -79,6 +87,15 @@ export function TaskDetails({
     setDescription(task.description);
     setEditing(true);
   };
+  const done = task.state === 'completed';
+  const finished =
+    completion && floatingTimeAt(Date.parse(completion.completedAt), zone).date;
+  const stateLabel = finished
+    ? 'Completed ' +
+      (finished === floatingTimeAt(Date.now(), zone).date
+        ? 'today'
+        : dayLabel(finished))
+    : 'Completed';
   const [copyFailed, setCopyFailed] = useState(false);
   const link =
     window.location.origin +
@@ -165,16 +182,21 @@ export function TaskDetails({
       ) : (
         <Stack gap={1}>
           <Inline gap={2} align="start">
-            {!phone && task.state === 'open' && (
+            {(!phone || done) && (
               <TaskCheck
                 task={task}
-                completed={false}
-                disabled={readOnly}
+                completed={done}
+                disabled={readOnly || (done && !completion)}
                 change={() => void complete()}
               />
             )}
             <h2 className="text-title-header text-strong">{task.title}</h2>
           </Inline>
+          {done && (
+            <span role="status" className="text-secondary text-muted">
+              {stateLabel}
+            </span>
+          )}
           {task.description && <TaskDescription text={task.description} />}
         </Stack>
       )}
@@ -212,15 +234,17 @@ export function TaskDetails({
           />
         </Stack>
       </fieldset>
-      <TaskFieldRow label="Reminders" top>
-        <TaskReminders
-          task={task}
-          zone={zone}
-          automaticMinutes={automaticMinutes}
-          readOnly={readOnly}
-          write={write}
-        />
-      </TaskFieldRow>
+      {!done && (
+        <TaskFieldRow label="Reminders" top>
+          <TaskReminders
+            task={task}
+            zone={zone}
+            automaticMinutes={automaticMinutes}
+            readOnly={readOnly}
+            write={write}
+          />
+        </TaskFieldRow>
+      )}
       <span className="text-secondary text-muted">
         Added by{' '}
         {task.createdBy === accountId
@@ -229,9 +253,9 @@ export function TaskDetails({
             'a former member')}
         .
       </span>
-      {phone && !readOnly && task.state === 'open' && (
+      {(phone || done) && !readOnly && (!done || completion) && (
         <Button full onClick={() => void complete()}>
-          Complete
+          {done ? 'Reopen' : 'Complete'}
         </Button>
       )}
       {task.source?.url && /^https?:\/\//i.test(task.source.url) && (
