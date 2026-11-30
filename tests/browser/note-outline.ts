@@ -152,10 +152,46 @@ try {
           await page
             .getByRole('button', { name: 'Show the side region', exact: true })
             .click();
+          const documentStart = await page.evaluate(
+            () => performance.timeOrigin,
+          );
+          await page
+            .getByRole('link', { name: 'All notes', exact: true })
+            .click();
+          await page
+            .getByRole('heading', { name: 'All notes', level: 1 })
+            .waitFor();
+          await page.locator('[data-frame-right="hidden"]').waitFor();
+          assert.equal(
+            await page.evaluate(() => performance.timeOrigin),
+            documentStart,
+          );
           await page.goto(origin + otherPath);
           await page
             .getByRole('button', { name: 'Show the side region', exact: true })
             .waitFor();
+          await page
+            .getByRole('button', { name: 'Show the side region', exact: true })
+            .click();
+          const edge = page.getByRole('separator', {
+            name: 'Side region width',
+          });
+          const box = await edge.boundingBox();
+          assert.ok(box);
+          const x = box.x + box.width / 2;
+          await page.mouse.move(x, 200);
+          await page.mouse.down();
+          await page.mouse.move(x - 64, 200);
+          await page
+            .locator('[data-frame-edge="right"][data-drag="resize"]')
+            .waitFor();
+          await page.setViewportSize({ width: 390, height: 844 });
+          await edge.waitFor({ state: 'detached' });
+          await page.mouse.up();
+          await page.setViewportSize({ width: 1440, height: 900 });
+          await edge.waitFor();
+          assert.equal(await edge.getAttribute('aria-valuenow'), '288');
+          assert.equal(await edge.getAttribute('data-drag'), null);
           await page.goto(origin + notePath);
           await editor.waitFor();
           await page.setViewportSize({ width, height: 900 });
