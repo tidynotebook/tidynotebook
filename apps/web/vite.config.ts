@@ -460,7 +460,17 @@ export default defineConfig(({ command }) => ({
         // keeps the shared runtime helpers out of the editor chunk, so
         // opening All notes does not load the editor. The optional fence
         // parsers keep their dynamic imports.
-        codeSplitting: { groups: [{ name: 'editor', test: editorEngine }] },
+        codeSplitting: {
+          groups: [
+            { name: 'editor', test: editorEngine },
+            // The frame shares these controls with the route. One chunk lets the
+            // browser download and decompress their shared code once.
+            {
+              name: 'ui-frame',
+              test: /\/packages\/ui\/dist\/(?:controls|control-classes|layout|layout-classes|primitives|frame-classes|frame-side|icons|motion|loading|notice|menu|dialog|application-content|typography|overlay-position)\.js$/,
+            },
+          ],
+        },
       },
     },
   },
