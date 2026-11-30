@@ -97,7 +97,7 @@ import {
 } from './lib/sync-state.ts';
 import { subscribeToSystemTheme, systemPrefersDark } from './platform.ts';
 import { webLogger } from './logging.ts';
-import { describeStorageFailure, signOutKeepingWork } from './pwa/lifecycle.ts';
+import { describeStorageFailure } from './pwa/lifecycle.ts';
 import { createSyncSession, type SyncSession } from './pwa/sync-session.ts';
 import {
   startTabNotices,
@@ -120,11 +120,11 @@ export function problemMessage(error: unknown): string {
   return problemSentence(knownCode, knownStatus, problemLimit(error));
 }
 
-/** Where the session stands. */
 const TaskNotifications = lazy(async () => ({
   default: (await import('./pwa/task-notifications.tsx')).TaskNotifications,
 }));
 
+/** Where the session stands. */
 export type SessionStatus = 'loading' | 'signed-in' | 'signed-out';
 
 /** The signed-in account, or why there is none yet. */
@@ -1762,6 +1762,7 @@ export function AppProviders({
       // A read of the account that runs now must not bring it back.
       invalidateSession();
       rememberAccount(null);
+      const { signOutKeepingWork } = await import('./pwa/sign-out.ts');
       await signOutKeepingWork(signedOutStore);
       refresh();
     }
