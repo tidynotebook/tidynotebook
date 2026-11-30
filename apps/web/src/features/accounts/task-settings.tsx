@@ -16,6 +16,18 @@ const reminders = [
   { value: '30', label: '30 minutes before', minutes: 30 },
   { value: '60', label: '1 hour before', minutes: 60 },
 ] as const;
+function zoneLabel(zone: string) {
+  const offset =
+    new Intl.DateTimeFormat('en', {
+      timeZone: zone,
+      timeZoneName: 'longOffset',
+    })
+      .formatToParts(new Date())
+      .find((part) => part.type === 'timeZoneName')?.value ?? 'GMT';
+  const city = (zone.split('/').at(-1) ?? zone).replaceAll('_', ' ');
+  return city + ' (' + offset + ')';
+}
+
 export function TaskSettings() {
   const session = useSession(),
     prefs = session.account?.preferences.tasks;
@@ -74,7 +86,7 @@ export function TaskSettings() {
         />
         <Switch
           label="Set time zone automatically"
-          hint={`Follows the device you use. Now ${zone}.`}
+          hint={`Follows the device you use. Now ${zoneLabel(zone)}.`}
           checked={automatic}
           disabled={busy}
           onChange={(v) =>
@@ -87,7 +99,7 @@ export function TaskSettings() {
         <SettingChoiceRow
           label="Time zone"
           help="Used when the switch is off."
-          value={zone}
+          value={zoneLabel(zone)}
           disabled={busy || automatic}
           onClick={() => setEdit('zone')}
         />
@@ -104,7 +116,10 @@ export function TaskSettings() {
                   id="task-time-zone"
                   label="Time zone"
                   value={zone}
-                  options={zones.map((value) => ({ value, label: value }))}
+                  options={zones.map((value) => ({
+                    value,
+                    label: zoneLabel(value),
+                  }))}
                   onChange={(timeZone) => void write({ timeZone })}
                 />
               ) : (

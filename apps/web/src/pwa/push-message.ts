@@ -16,6 +16,7 @@ export interface PushScope {
 export async function showPushMessage(
   payload: unknown,
   scope: PushScope,
+  images: { icon: string; badge: string },
 ): Promise<void> {
   if (
     !payload ||
@@ -37,12 +38,21 @@ export async function showPushMessage(
     payload.badge >= 0
       ? payload.badge
       : null;
+  const options = {
+    ...images,
+    body: payload.body,
+    tag: payload.tag,
+    data: payload.url,
+    requireInteraction: true,
+    renotify: false,
+    ...('timestamp' in payload &&
+    typeof payload.timestamp === 'number' &&
+    Number.isSafeInteger(payload.timestamp)
+      ? { timestamp: payload.timestamp }
+      : {}),
+  };
   await Promise.all([
-    scope.registration.showNotification(payload.title, {
-      body: payload.body,
-      tag: payload.tag,
-      data: payload.url,
-    }),
+    scope.registration.showNotification(payload.title, options),
     (badge === null
       ? undefined
       : badge === 0
@@ -50,4 +60,27 @@ export async function showPushMessage(
         : scope.navigator.setAppBadge?.(badge)
     )?.catch(() => undefined) ?? Promise.resolve(),
   ]);
+}
+
+export type NotificationClients = {
+  matchAll(options: { type: 'window'; includeUncontrolled: true }): Promise<
+    readonly {
+      url: string;
+      focus(): Promise<unknown>;
+      navigate(url: string): Promise<unknown>;
+    }[]
+  >;
+  openWindow(url: string): Promise<unknown>;
+};
+export async function openNotification(url: URL, clients: NotificationClients) {
+  const windows = await clients.matchAll({
+    type: 'window',
+    includeUncontrolled: true,
+  });
+  const client = windows.find(
+    (window) => new URL(window.url).origin === url.origin,
+  );
+  if (!client) return clients.openWindow(url.href);
+  await client.focus();
+  return client.navigate(url.href);
 }

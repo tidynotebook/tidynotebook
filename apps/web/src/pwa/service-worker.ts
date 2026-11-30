@@ -30,7 +30,12 @@
  * the page keeps a share of them for its own modules. See
  * [decision 0044](../../../../docs/decisions/0044-the-worker-stays-out-of-the-first-load.md).
  */
-import { showPushMessage, type PushScope } from './push-message.ts';
+import {
+  showPushMessage,
+  openNotification,
+  type NotificationClients,
+  type PushScope,
+} from './push-message.ts';
 import {
   forEachBounded,
   isCacheableAsset,
@@ -54,7 +59,7 @@ type WorkerRegistration = PushScope['registration'] & {
 type WorkerScope = {
   readonly location: { readonly origin: string };
   readonly caches: CacheStorage;
-  readonly clients: { openWindow(url: string): Promise<unknown> };
+  readonly clients: NotificationClients;
   readonly navigator: PushScope['navigator'];
   addEventListener(
     type: 'push',
@@ -111,6 +116,7 @@ declare const self: WorkerScope;
  * stays unwritten, so a worker that reaches a browser always holds them.
  */
 declare const __NOTESAPP_PRECACHE__: readonly string[];
+const precacheUrls = __NOTESAPP_PRECACHE__;
 
 /**
  * The name of the asset cache of this build.
@@ -170,18 +176,14 @@ async function precacheShell(): Promise<void> {
     // so a missing precache must not fail the install.
     return;
   }
-  await forEachBounded(
-    __NOTESAPP_PRECACHE__,
-    precacheConcurrency,
-    async (url) => {
-      try {
-        const response = await fetch(url);
-        if (response.ok) await cache.put(url, response.clone());
-      } catch {
-        // One asset that does not load must not stop the whole precache.
-      }
-    },
-  );
+  await forEachBounded(precacheUrls, precacheConcurrency, async (url) => {
+    try {
+      const response = await fetch(url);
+      if (response.ok) await cache.put(url, response.clone());
+    } catch {
+      // One asset that does not load must not stop the whole precache.
+    }
+  });
 }
 
 /**
@@ -382,7 +384,16 @@ self.addEventListener('push', (event) => {
   } catch {
     return;
   }
-  event.waitUntil(showPushMessage(payload, self));
+  event.waitUntil(
+    showPushMessage(payload, self, {
+      icon:
+        precacheUrls.find((path) => /\/icon-192[-.]/.test(path)) ??
+        '/icon-192.png',
+      badge:
+        precacheUrls.find((path) => /\/badge-96[-.]/.test(path)) ??
+        '/badge-96.png',
+    }),
+  );
 });
 
 self.addEventListener('notificationclick', (event) => {
@@ -391,5 +402,5 @@ self.addEventListener('notificationclick', (event) => {
     event.notification.data,
     self.location.origin,
   );
-  if (url) event.waitUntil(self.clients.openWindow(url.href));
+  if (url) event.waitUntil(openNotification(url, self.clients));
 });
