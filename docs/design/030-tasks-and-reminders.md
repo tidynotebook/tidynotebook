@@ -1,6 +1,6 @@
 # Tasks and reminders
 
-Status: proposed
+Status: approved
 
 A task is a record of its own in a workspace. The Tasks section is the first
 item of the rail. A task can have a deadline, a priority, an assignee, a
@@ -789,23 +789,23 @@ account.
 
 ## Records
 
-New records, written before the code:
+Decisions for this design:
 
-- A task is a workspace record outside notes, with occurrences, completions
+- [Record 0247](../decisions/0247-tasks-belong-to-a-workspace.md). A task is a workspace record outside notes, with occurrences, completions
   and the domain rules above.
-- Tasks is the first sidebar view and the start page. This amends
+- [Record 0248](../decisions/0248-tasks-opens-on-today.md). Tasks is the first sidebar view and the start page. This amends
   [record 0105](../decisions/0105-the-sidebar-shows-one-view-at-a-time.md).
-- Times float in the time zone of the assignee's account.
-- Notifications go through channels and adapters, with at least once delivery
+- [Record 0249](../decisions/0249-task-times-follow-the-assignee.md). Times float in the time zone of the assignee's account.
+- [Record 0250](../decisions/0250-reminder-delivery-uses-account-channels.md). Notifications go through channels and adapters, with at least once delivery
   and the outbound transport rule.
-- Task scopes and a consent row for each area. This amends records 0225, 0226
+- [Record 0251](../decisions/0251-consent-grants-access-to-each-area.md). Task scopes and a consent row for each area. This amends records 0225, 0226
   and 0227.
-- Sync protocol version 2 with task records, under record 0086.
-- Trash holds tasks under record 0026.
-- Sidebars follow the pointer and hide by drag. This supersedes the steps of
+- [Record 0252](../decisions/0252-task-sync-uses-protocol-version-2.md). Sync protocol version 2 with task records, under record 0086.
+- [Record 0253](../decisions/0253-workspace-trash-holds-tasks.md). Trash holds tasks under record 0026.
+- [Record 0254](../decisions/0254-both-sidebars-follow-the-pointer.md). Sidebars follow the pointer and hide by drag. This supersedes the steps of
   record 0035 and the fixed width of record 0137, and adds the frame geometry
   contract to the design system.
-- The export archive holds a manifest and tasks. This extends record 0021.
+- [Record 0255](../decisions/0255-the-workspace-archive-includes-tasks.md). The export archive holds a manifest and tasks. This extends record 0021.
 
 Records 0002, 0022 and 0025 do not change: tasks are outside CodeMirror and
 make no note version.
