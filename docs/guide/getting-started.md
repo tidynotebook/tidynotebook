@@ -49,6 +49,10 @@ command. That person finds the command in
 Your new account has one note, **Welcome to tidy notebook**. It is a normal
 note. You can change it, rename it, or move it to Trash.
 
+The workspace opens on **Tasks**, in the **Today** list. If you set the daily
+note to open at start, that note opens instead. Select **Notes** in the
+sidebar to find your welcome note.
+
 The screen has three parts.
 
 - The **header** is at the top. It shows where you are: your workspace, the
@@ -56,7 +60,8 @@ The screen has three parts.
   end it has the actions of the page, **Search**, and your avatar. The avatar
   opens the account menu, which holds **Theme**, **Settings**, **Keyboard
   shortcuts** and **Sign out**.
-- The **sidebar** is on the left. It holds your workspace, the buttons **New
+- The **sidebar** is on the left. Select **Tasks**, **Notes**, or **Calendar**
+  to change views. In **Notes**, it holds the buttons **New
   note**, **New folder**, **Sort notes** and **Expand all folders**, and the
   tree of your notes under **All notes**. At the bottom it shows a line that
   says where your saves are, and **Trash**.
@@ -67,7 +72,7 @@ open it. Press **Escape**, or tap outside the sidebar, to close it.
 
 ## Write your first note
 
-1. Check **Create in** in the sidebar, then select **New note**. On a computer,
+1. Select **Notes**. Check **Create in** in the sidebar, then select **New note**. On a computer,
    the note opens with the cursor in it. On a touch screen, tap the note to
    open the keyboard.
 2. Start with a heading, for example `# My first note`, and write. Markdown
