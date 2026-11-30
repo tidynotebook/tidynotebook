@@ -6,7 +6,7 @@ import {
   useParams,
   useSearchParams,
 } from 'react-router';
-import { getTask, type UpdateTaskInput } from '@notesapp/api-client';
+import type { UpdateTaskInput } from '@notesapp/api-client';
 import { useTaskDirectory } from './members.tsx';
 import {
   floatingTimeAt,
@@ -139,7 +139,9 @@ function TaskListPage({
     : undefined;
   const fromNotification = query.get('notification') === '1';
   const localTask = fromNotification ? undefined : cachedTask;
+  const [attempt, retry] = useState(0);
   const [linked, setLinked] = useState<{
+    retryable: boolean;
     navigation: string;
     accountId: string;
     task: Task | null;
@@ -147,20 +149,20 @@ function TaskListPage({
   useEffect(() => {
     if (localTask || !requestedTask || view.loading || !view.role) return;
     const controller = new AbortController();
-    function finish(task: Task | null) {
+    function finish(task: Task | null, retryable = false) {
       if (!controller.signal.aborted)
-        setLinked({ navigation: location.key, accountId, task });
+        setLinked({ retryable, navigation: location.key, accountId, task });
     }
-    void getTask({
-      path: { workspaceId, taskId: requestedTask },
-      signal: controller.signal,
-    })
-      .then(({ data }) => finish(data?.task ?? null))
-      .catch(() => finish(null));
+    void import('./verify-task-link.ts')
+      .then(({ verifyTaskLink }) =>
+        verifyTaskLink(workspaceId, requestedTask, controller.signal, finish),
+      )
+      .catch(() => finish(null, true));
     return () => controller.abort();
   }, [
     accountId,
     location.key,
+    attempt,
     localTask,
     requestedTask,
     view.loading,
@@ -464,7 +466,19 @@ function TaskListPage({
         count={view.loading ? undefined : rows.length}
       />
       {requestedTask && !localTask && verified && !selected && (
-        <Notice message="This task is unavailable." />
+        <Notice
+          message={
+            verified.retryable
+              ? 'Connect to check access to this task.'
+              : 'This task is unavailable.'
+          }
+        >
+          {verified.retryable && (
+            <Button variant="secondary" onClick={() => retry((n) => n + 1)}>
+              Try again
+            </Button>
+          )}
+        </Notice>
       )}
       {(view.failed || failure) && (
         <Notice

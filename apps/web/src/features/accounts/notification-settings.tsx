@@ -148,7 +148,10 @@ export function NotificationSettings() {
                 size="row"
                 glyph={<MoreIcon />}
                 label={'Settings for ' + name}
-                onClick={() => setEdit(c.id)}
+                onClick={() => {
+                  setProblem('');
+                  setEdit(c.id);
+                }}
               />
               <Switch
                 hideLabel
@@ -181,6 +184,7 @@ export function NotificationSettings() {
                 Edit ntfy channel
               </Button>
             )}
+            {problem && <Notice tone="problem" message={problem} />}
             <Switch
               label="Show the task name"
               checked={c.showTaskName}
@@ -307,7 +311,9 @@ export function NotificationSettings() {
           {message}
         </Inset>
       )}
-      {!adding && problem && <Notice tone="problem" message={problem} />}
+      {!adding && !edit && problem && (
+        <Notice tone="problem" message={problem} />
+      )}
     </SettingsSection>
   );
 }

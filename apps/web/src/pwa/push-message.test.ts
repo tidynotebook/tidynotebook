@@ -58,13 +58,22 @@ await test('a push keeps the tag and the task address and sets or clears the dev
     images,
   );
   assert.deepEqual(counts, [3, 0]);
-  assert.equal(notifications.length, 3);
+  assert.deepEqual(notifications.at(-1), {
+    title: 'Reminder',
+    options: {
+      ...images,
+      body: 'Open tidy notebook to check your tasks.',
+      data: '/',
+      requireInteraction: true,
+    },
+  });
+  assert.equal(notifications.length, 4);
   await showPushMessage(
     { ...message, badge: 5 },
     { ...scope, navigator: {} },
     images,
   );
-  assert.equal(notifications.length, 4);
+  assert.equal(notifications.length, 5);
 });
 
 await test('notification clicks reuse an app window and open one when none exists', async () => {
