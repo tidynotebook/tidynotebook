@@ -1029,7 +1029,7 @@ export type CreateTaskInput = {
     title: string;
     description?: string;
     due?: TaskDue | null;
-    priority?: number;
+    priority?: 1 | 2 | 3 | 4;
     assigneeId?: Uuid | null;
     repeat?: TaskRepeat | null;
     reminders?: Array<TaskReminder>;
@@ -3740,14 +3740,14 @@ export type TaskRepeat = {
         frequency: 'weekdays';
     } | {
         frequency: 'weekly';
-        weekdays: Array<number>;
+        weekdays: Array<1 | 2 | 3 | 4 | 5 | 6 | 7>;
     } | {
         frequency: 'monthly';
         on: {
             day: number | 'last';
         } | {
-            ordinal: number | 'last';
-            weekday: number;
+            ordinal: 1 | 2 | 3 | 4 | 'last';
+            weekday: 1 | 2 | 3 | 4 | 5 | 6 | 7;
         };
     } | {
         frequency: 'yearly';
@@ -3938,7 +3938,7 @@ export type UpdateTaskInput = {
             title?: string;
             description?: string;
             due?: TaskDue | null;
-            priority?: number;
+            priority?: 1 | 2 | 3 | 4;
             assigneeId?: Uuid | null;
             repeat?: TaskRepeat | null;
         };
@@ -4307,7 +4307,7 @@ export type WorkspaceTask = {
     title: string;
     description: string;
     due: TaskDue | null;
-    priority: number;
+    priority: 1 | 2 | 3 | 4;
     assigneeId: Uuid | null;
     repeat: TaskRepeat | null;
     id: Uuid;

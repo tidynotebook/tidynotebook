@@ -3482,8 +3482,15 @@ export const sharedDefinitions: JsonSchema = {
           "type": "array",
           "items": {
             "type": "integer",
-            "minimum": 1,
-            "maximum": 7
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ]
           },
           "maxItems": 7,
           "minItems": 1,
@@ -3559,8 +3566,12 @@ export const sharedDefinitions: JsonSchema = {
           "oneOf": [
             {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 4
+              "enum": [
+                1,
+                2,
+                3,
+                4
+              ]
             },
             {
               "type": "string",
@@ -3572,8 +3583,15 @@ export const sharedDefinitions: JsonSchema = {
         },
         "weekday": {
           "type": "integer",
-          "minimum": 1,
-          "maximum": 7
+          "enum": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ]
         }
       },
       "required": [
@@ -4806,8 +4824,12 @@ export const sharedDefinitions: JsonSchema = {
         },
         "priority": {
           "type": "integer",
-          "minimum": 1,
-          "maximum": 4
+          "enum": [
+            1,
+            2,
+            3,
+            4
+          ]
         },
         "assigneeId": {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared19"
@@ -7319,8 +7341,12 @@ export const operations: readonly OperationEntry[] = [
           },
           "priority": {
             "type": "integer",
-            "minimum": 1,
-            "maximum": 4
+            "enum": [
+              1,
+              2,
+              3,
+              4
+            ]
           },
           "assigneeId": {
             "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared19"
@@ -26656,8 +26682,12 @@ export const operations: readonly OperationEntry[] = [
                       },
                       "priority": {
                         "type": "integer",
-                        "minimum": 1,
-                        "maximum": 4
+                        "enum": [
+                          1,
+                          2,
+                          3,
+                          4
+                        ]
                       },
                       "assigneeId": {
                         "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared19"

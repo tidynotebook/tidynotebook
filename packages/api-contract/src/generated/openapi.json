@@ -12891,8 +12891,12 @@
           },
           "priority": {
             "type": "integer",
-            "minimum": 1,
-            "maximum": 4
+            "enum": [
+              1,
+              2,
+              3,
+              4
+            ]
           },
           "assigneeId": {
             "oneOf": [
@@ -19311,8 +19315,15 @@
                     "type": "array",
                     "items": {
                       "type": "integer",
-                      "minimum": 1,
-                      "maximum": 7
+                      "enum": [
+                        1,
+                        2,
+                        3,
+                        4,
+                        5,
+                        6,
+                        7
+                      ]
                     },
                     "maxItems": 7,
                     "minItems": 1,
@@ -19371,8 +19382,12 @@
                             "oneOf": [
                               {
                                 "type": "integer",
-                                "minimum": 1,
-                                "maximum": 4
+                                "enum": [
+                                  1,
+                                  2,
+                                  3,
+                                  4
+                                ]
                               },
                               {
                                 "type": "string",
@@ -19384,8 +19399,15 @@
                           },
                           "weekday": {
                             "type": "integer",
-                            "minimum": 1,
-                            "maximum": 7
+                            "enum": [
+                              1,
+                              2,
+                              3,
+                              4,
+                              5,
+                              6,
+                              7
+                            ]
                           }
                         },
                         "required": [
@@ -19899,8 +19921,12 @@
                       },
                       "priority": {
                         "type": "integer",
-                        "minimum": 1,
-                        "maximum": 4
+                        "enum": [
+                          1,
+                          2,
+                          3,
+                          4
+                        ]
                       },
                       "assigneeId": {
                         "oneOf": [
@@ -20778,8 +20804,12 @@
           },
           "priority": {
             "type": "integer",
-            "minimum": 1,
-            "maximum": 4
+            "enum": [
+              1,
+              2,
+              3,
+              4
+            ]
           },
           "assigneeId": {
             "oneOf": [

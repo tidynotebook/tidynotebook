@@ -41,8 +41,7 @@ properties:
                   - type: 'null'
               priority:
                 type: integer
-                minimum: 1
-                maximum: 4
+                enum: [1, 2, 3, 4]
               assigneeId:
                 oneOf:
                   - $ref: ./Uuid.yaml
