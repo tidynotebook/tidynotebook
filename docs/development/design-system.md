@@ -198,3 +198,14 @@ only. Note source cannot set renderer configuration. Older diagrams with inline
 configuration or YAML configuration show source instead of applying that
 configuration. Diagrams that exceed the fixed source, time or size limits also
 show source with a retry action.
+
+## Frame geometry
+
+The frame measures the note column with its current gutters. When both panels
+fit, the content sits between them. When only the left panel fits, the right
+region can open over the content. When the left panel also needs more space,
+navigation opens in a drawer. The device stores each chosen width.
+
+Only the frame size hook sets `--frame-sidebar-width` and `--frame-side-width`.
+The sidebar and side region use these properties. Each separator supports
+pointer and keyboard input. The default widths are 304 px and 288 px.

@@ -295,7 +295,7 @@ export const textRules = {
    * @returns {string | null}
    */
   'colour-token'(text, _path, context) {
-    text = text.replace(/shadow-edge-(?:top|bottom)/g, '');
+    text = text.replace(/shadow-edge-(?:top|bottom|left)/g, '');
     const tokens = context?.colourTokens;
     if (tokens === undefined) return null;
     for (const match of text.matchAll(colourClass)) {
@@ -727,6 +727,26 @@ export function scanFile(path, text, context) {
   walk(parsed.program, (node, parent) => {
     if (scoped) spacingNode(path, text, node, add);
     const type = String(node.type);
+    if (type === 'CallExpression') {
+      const callee = record(node.callee);
+      const args = Array.isArray(node.arguments) ? node.arguments : [];
+      const property = record(args[0]).value;
+      if (
+        record(callee.property).name === 'setProperty' &&
+        typeof property === 'string' &&
+        property.startsWith('--frame-')
+      ) {
+        if (
+          path !== 'apps/web/src/shell/use-frame-size.ts' ||
+          !['--frame-sidebar-width', '--frame-side-width'].includes(property)
+        )
+          report(
+            'frame-geometry',
+            'The frame size hook owns both panel widths.',
+            node.start,
+          );
+      }
+    }
     if (type === 'JSXAttribute') {
       const name = attributeName(node);
       const element = parent === null ? '' : attributeName(parent);

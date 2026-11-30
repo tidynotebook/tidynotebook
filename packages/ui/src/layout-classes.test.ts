@@ -43,12 +43,10 @@ await test('every page column uses the shared centred page measure', () => {
   assert.ok(column.includes('max-w-page'));
 });
 
-await test('the side region has one width and shows from the extra large width', () => {
+await test('the guide reserves its outline column only at extra large widths', () => {
   const side = pageSideClassName().split(' ');
-  assert.ok(side.includes('w-56'));
-  assert.ok(side.includes('shrink-0'));
-  assert.ok(side.includes('hidden'));
-  assert.ok(side.includes('xl:flex'));
+  for (const name of ['w-56', 'shrink-0', 'hidden', 'flex-col', 'xl:flex'])
+    assert.ok(side.includes(name));
 });
 
 await test('the row puts the column and the side region side by side', () => {

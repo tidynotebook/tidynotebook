@@ -1,0 +1,165 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { parseTaskInput, type TaskParseContext } from './parse.ts';
+import { nextOccurrence } from '../repeat.ts';
+const context: TaskParseContext = {
+  instant: Date.parse('2026-11-30T10:00Z'),
+  timeZone: 'UTC',
+  dateOrder: 'dmy',
+  members: [
+    { name: 'Sam', accountId: 'sam' },
+    { name: 'Sam Lee', accountId: 'sam-lee' },
+  ],
+  keep: [],
+};
+const dates = [
+  ['today', '2026-11-30'],
+  ['tonight', '2026-11-30'],
+  ['tomorrow', '2026-12-01'],
+  ['Friday', '2026-12-04'],
+  ['Monday', '2026-11-30'],
+  ['next week', '2026-12-07'],
+  ['next month', '2026-12-01'],
+  ['in 3 days', '2026-12-03'],
+  ['5 Dec', '2026-12-05'],
+  ['Dec 5', '2026-12-05'],
+  ['2026-12-05', '2026-12-05'],
+  ['30 Nov', '2026-11-30'],
+  ['29 Nov', '2027-11-29'],
+  ['03/04', '2027-04-03'],
+] as const;
+for (const [part, value] of dates)
+  await test('date input ' + part, () => {
+    assert.deepEqual(parseTaskInput('Pay rent ' + part, context), {
+      title: 'Pay rent',
+      issues: [],
+      parts: [{ start: 9, end: 9 + part.length, kind: 'date', value }],
+    });
+  });
+for (const [part, value] of [
+  ['9am', '09:00'],
+  ['9:30', '09:30'],
+  ['14:00', '14:00'],
+  ['noon', '12:00'],
+  ['at 5pm', '17:00'],
+] as const)
+  await test('clock input ' + part, () =>
+    assert.deepEqual(parseTaskInput('Call ' + part, context), {
+      title: 'Call',
+      issues: [],
+      parts: [{ start: 5, end: 5 + part.length, kind: 'time', value }],
+    }),
+  );
+const repeats = [
+  ['every day', '2026-11-30', '2026-12-01'],
+  ['every weekday', '2026-11-30', '2026-12-01'],
+  ['every Monday and Thursday', '2026-11-30', '2026-12-03'],
+  ['every 2 weeks', '2026-11-30', '2026-12-14'],
+  ['every other day', '2026-11-30', '2026-12-02'],
+  ['every 2nd Tuesday', '2026-12-08', '2027-01-12'],
+  ['every last Friday', '2026-12-25', '2027-01-29'],
+  ['every month on the 15th', '2026-12-15', '2027-01-15'],
+  ['every year on 3 Mar', '2027-03-03', '2028-03-03'],
+  ['every week until 1 Mar', '2026-11-30', '2026-12-07'],
+] as const;
+for (const [phrase, anchor, second] of repeats)
+  await test('repeat input ' + phrase, () => {
+    const parsed = parseTaskInput('Review ' + phrase, context);
+    assert.equal(parsed.title, 'Review');
+    assert.equal(parsed.parts.length, 1);
+    const part = parsed.parts[0];
+    assert.ok(part?.kind === 'repeat');
+    assert.equal(part.start, 7);
+    assert.equal(part.end, 7 + phrase.length);
+    assert.equal(part.value.anchor, anchor);
+    assert.equal(nextOccurrence(part.value, anchor, anchor), second);
+  });
+await test('kept, ambiguous and unknown names remain in the title', () => {
+  assert.deepEqual(
+    parseTaskInput('Meet Friday team p1', {
+      ...context,
+      keep: [{ start: 5, end: 11 }],
+    }),
+    {
+      title: 'Meet Friday team',
+      parts: [{ start: 17, end: 19, kind: 'priority', value: 1 }],
+      issues: [],
+    },
+  );
+  assert.equal(
+    parseTaskInput('Meet +Sam Lee', context).parts[0]?.value,
+    'sam-lee',
+  );
+  assert.equal(parseTaskInput('Meet +Friday', context).title, 'Meet +Friday');
+  const ambiguous = parseTaskInput('Meet +Sam', {
+    ...context,
+    members: [...context.members, { name: 'Sam', accountId: 'other' }],
+  });
+  assert.equal(ambiguous.title, 'Meet +Sam');
+  assert.deepEqual(ambiguous.issues, [
+    {
+      reason: 'ambiguous_member',
+      start: 5,
+      end: 9,
+      accounts: ['sam', 'other'],
+    },
+  ]);
+});
+await test('a date follows the assignee and account date order', () => {
+  const west = {
+    ...context,
+    instant: Date.parse('2026-12-01T00:15Z'),
+    members: [{ name: 'Kim', accountId: 'k', timeZone: 'America/New_York' }],
+  };
+  assert.equal(
+    parseTaskInput('Call today +Kim', west).parts[0]?.value,
+    '2026-11-30',
+  );
+  assert.equal(
+    parseTaskInput('Call 03/04', { ...context, dateOrder: 'mdy' }).parts[0]
+      ?.value,
+    '2027-03-04',
+  );
+  assert.equal(
+    parseTaskInput('Call Monday at 10am', context).parts[0]?.value,
+    '2026-12-07',
+  );
+});
+await test('elapsed hours cross midnight and both New York clock changes', () => {
+  for (const [now, date, time] of [
+    ['2026-12-02T03:00Z', '2026-12-02', '00:00'],
+    ['2026-03-08T06:30Z', '2026-03-08', '04:30'],
+    ['2026-11-01T04:30Z', '2026-11-01', '01:30'],
+  ] as const) {
+    assert.deepEqual(
+      parseTaskInput('Call in 2 hours', {
+        ...context,
+        timeZone: 'America/New_York',
+        instant: Date.parse(now),
+      }).parts,
+      [{ kind: 'relativeTime', start: 5, end: 15, value: { date, time } }],
+    );
+  }
+});
+await test('invalid parts remain literal and a conflict keeps the second date', () => {
+  for (const text of [
+    'Team Fridayish',
+    'Call 31 Feb',
+    'Call 2026-02-30',
+    'Call 13pm',
+  ])
+    assert.deepEqual(parseTaskInput(text, context), {
+      title: text,
+      parts: [],
+      issues: [],
+    });
+  const phrase = 'Review every 2nd Tuesday until 1 Dec';
+  assert.equal(
+    parseTaskInput(phrase, context).issues[0]?.reason,
+    'invalid_repeat',
+  );
+  assert.equal(parseTaskInput(phrase, context).title, phrase);
+  const conflict = parseTaskInput('Call today tomorrow', context);
+  assert.equal(conflict.title, 'Call tomorrow');
+  assert.equal(conflict.issues[0]?.reason, 'conflict');
+});

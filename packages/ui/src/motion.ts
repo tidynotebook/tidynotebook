@@ -78,3 +78,6 @@ export const transitionScrollEdge =
 /** A scroll cue follows hidden content with the region edge timing. */
 export const transitionScrollCue =
   'transition-opacity duration-120 motion-reduce:transition-none';
+
+export const frameEdgeHover =
+  'hover:after:bg-focus hover:after:transition-colors hover:after:duration-0 hover:after:delay-150';

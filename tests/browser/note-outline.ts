@@ -110,6 +110,93 @@ try {
         await page.goto(origin + notePath);
         const editor = page.locator('.cm-content');
         await editor.waitFor();
+        if (width === 1440) {
+          for (const [frameWidth, placement] of [
+            [1280, 'open'],
+            [1279, 'overlay'],
+          ] as const) {
+            await page.setViewportSize({ width: frameWidth, height: 900 });
+            if (placement === 'overlay') {
+              await page
+                .getByRole('button', {
+                  name: 'Show the side region',
+                  exact: true,
+                })
+                .click();
+            }
+            await page
+              .locator(`[data-frame-right="${placement}"] #frame-side`)
+              .waitFor();
+            assert.deepEqual(
+              await page.evaluate(() => [
+                document
+                  .getElementById('notes-sidebar')
+                  ?.getBoundingClientRect().width,
+                document.getElementById('frame-side')?.getBoundingClientRect()
+                  .width,
+              ]),
+              [304, 288],
+            );
+          }
+          await page
+            .getByRole('button', { name: 'Close the side region', exact: true })
+            .waitFor();
+          await page.keyboard.press('Escape');
+          await page.locator('[data-frame-right="hidden"]').waitFor();
+          assert.equal(
+            await page.evaluate(() =>
+              document.activeElement?.getAttribute('aria-label'),
+            ),
+            'Show the side region',
+          );
+          await page
+            .getByRole('button', { name: 'Show the side region', exact: true })
+            .click();
+          const documentStart = await page.evaluate(
+            () => performance.timeOrigin,
+          );
+          await page
+            .getByRole('link', { name: 'All notes', exact: true })
+            .click();
+          await page
+            .getByRole('heading', { name: 'All notes', level: 1 })
+            .waitFor();
+          await page.locator('[data-frame-right="hidden"]').waitFor();
+          assert.equal(
+            await page.evaluate(() => performance.timeOrigin),
+            documentStart,
+          );
+          await page.goto(origin + otherPath);
+          await page
+            .getByRole('button', { name: 'Show the side region', exact: true })
+            .waitFor();
+          await page
+            .getByRole('button', { name: 'Show the side region', exact: true })
+            .click();
+          const edge = page.getByRole('separator', {
+            name: 'Side region width',
+          });
+          const box = await edge.boundingBox();
+          assert.ok(box);
+          const x = box.x + box.width / 2;
+          await page.mouse.move(x, 200);
+          await page.mouse.down();
+          await page.mouse.move(x - 64, 200);
+          await page
+            .locator('[data-frame-edge="right"][data-drag="resize"]')
+            .waitFor();
+          await page.setViewportSize({ width: 390, height: 844 });
+          await edge.waitFor({ state: 'detached' });
+          await page.mouse.up();
+          await page.setViewportSize({ width: 1440, height: 900 });
+          await edge.waitFor();
+          assert.equal(await edge.getAttribute('aria-valuenow'), '288');
+          assert.equal(await edge.getAttribute('data-drag'), null);
+          await page.goto(origin + notePath);
+          await editor.waitFor();
+          await page.setViewportSize({ width, height: 900 });
+          await page.locator('[data-frame-right="open"] #frame-side').waitFor();
+        }
         const start = performance.now();
         await replaceText(page, source);
         await rows(page, 42);
