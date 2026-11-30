@@ -91,6 +91,11 @@ export type TaskQueueStore = {
     workspaceId: string,
     command: QueuedTaskCommand,
   ): Promise<void>;
+  enqueueBatch(
+    accountId: string,
+    workspaceId: string,
+    commands: readonly QueuedTaskCommand[],
+  ): Promise<void>;
   settle(
     accountId: string,
     workspaceId: string,
