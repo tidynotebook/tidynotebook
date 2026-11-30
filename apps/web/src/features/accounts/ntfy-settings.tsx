@@ -1,0 +1,189 @@
+import { useState } from 'react';
+import {
+  createNotificationChannel,
+  updateNotificationChannel,
+  testNotificationChannel,
+  type NotificationChannel,
+} from '@notesapp/api-client';
+import { Button, Inline, Stack, Switch, TextField, Notice } from '@notesapp/ui';
+import { SettingsDialog } from './settings-dialog.tsx';
+
+export function NtfySettings({
+  channel,
+  defaultShowName,
+  onClose,
+  onSave,
+}: {
+  readonly channel?: NotificationChannel;
+  readonly defaultShowName: boolean;
+  readonly onClose: () => void;
+  readonly onSave: () => Promise<void>;
+}) {
+  const initial =
+    channel && 'topic' in channel.publicConfig
+      ? channel.publicConfig
+      : undefined;
+  const [name, setName] = useState(channel?.name ?? '');
+  const [server, setServer] = useState(initial?.server ?? 'https://ntfy.sh');
+  const [topic, setTopic] = useState(initial?.topic ?? '');
+  const [token, setToken] = useState('');
+  const [clearToken, setClearToken] = useState(false);
+  const [showTaskName, setShowTaskName] = useState(
+    channel?.showTaskName ?? defaultShowName,
+  );
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState(''),
+    [result, setResult] = useState('');
+  async function submit(test: boolean) {
+    setProblem('');
+    setResult('');
+    const url = URL.parse(server.trim());
+    if (!name.trim() || name.trim().length > 120)
+      return setProblem('Enter a channel name of 1 to 120 characters.');
+    if (
+      !url ||
+      url.protocol !== 'https:' ||
+      url.username ||
+      url.password ||
+      url.href !== url.origin + '/'
+    )
+      return setProblem('Enter the root HTTPS address of the ntfy server.');
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(topic.trim()))
+      return setProblem(
+        'Use 1 to 128 letters, numbers, underscores or hyphens for the topic.',
+      );
+    const input = {
+      kind: 'ntfy' as const,
+      name: name.trim(),
+      publicConfig: { server: url.origin, topic: topic.trim() },
+      showTaskName,
+      ...(token ? { accessToken: token } : {}),
+    };
+    setBusy(true);
+    try {
+      if (test) {
+        const reply = await testNotificationChannel({ body: input });
+        if (reply.data?.result !== 'sent')
+          throw new Error(
+            'The test notification did not reach the service. Check the server, topic and token.',
+          );
+        setResult('Test notification sent.');
+      } else {
+        const reply = channel
+          ? await updateNotificationChannel({
+              path: { channelId: channel.id },
+              body: {
+                name: input.name,
+                publicConfig: input.publicConfig,
+                showTaskName,
+                ...(token
+                  ? { accessToken: token }
+                  : clearToken
+                    ? { accessToken: null }
+                    : {}),
+                ...(channel.disabledReason ? { enabled: true } : {}),
+              },
+            })
+          : await createNotificationChannel({ body: input });
+        if (!reply.data)
+          throw new Error(
+            'The channel was not saved. Check the settings and try again.',
+          );
+        await onSave();
+        onClose();
+      }
+    } catch (error) {
+      setProblem(
+        error instanceof Error ? error.message : 'The channel request failed.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <SettingsDialog
+      open
+      title={channel ? 'Edit ntfy channel' : 'Add ntfy channel'}
+      titleId="ntfy-channel-title"
+      onClose={onClose}
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit(false);
+        }}
+      >
+        <Stack gap={3}>
+          <TextField
+            id="ntfy-name"
+            label="Name"
+            value={name}
+            onChange={setName}
+            required
+            autoFocus
+          />
+          <TextField
+            id="ntfy-server"
+            label="Server"
+            value={server}
+            onChange={setServer}
+            required
+            hint="A server on your home network needs the operator setting for private hosts."
+          />
+          <TextField
+            id="ntfy-topic"
+            label="Topic"
+            value={topic}
+            onChange={setTopic}
+            required
+            hint="Anyone who knows a public topic can read it. Use a long random name or protect the topic on the server."
+          />
+          <TextField
+            id="ntfy-token"
+            label="Access token"
+            value={token}
+            onChange={setToken}
+            inputType="password"
+            autoComplete="new-password"
+            placeholder="Optional"
+            hint={
+              channel
+                ? 'Leave this empty to keep the saved token on the same server.'
+                : undefined
+            }
+          />
+          {channel && !token && (
+            <Switch
+              label="Remove the saved token"
+              checked={clearToken}
+              onChange={setClearToken}
+            />
+          )}
+          <Switch
+            label="Show the task name"
+            checked={showTaskName}
+            onChange={setShowTaskName}
+            hint="The ntfy server can read the text of the notification."
+          />
+          {problem && <Notice tone="problem" message={problem} />}
+          {result && <p role="status">{result}</p>}
+          <Inline justify="end" gap={2}>
+            {!channel && (
+              <Button
+                variant="secondary"
+                type="button"
+                disabled={busy}
+                onClick={() => void submit(true)}
+              >
+                Send a test
+              </Button>
+            )}
+            <Button type="submit" disabled={busy}>
+              {channel ? 'Save changes' : 'Add channel'}
+            </Button>
+          </Inline>
+        </Stack>
+      </form>
+    </SettingsDialog>
+  );
+}

@@ -816,7 +816,10 @@ async function composeApp(
   opened: (() => Promise<void>)[],
 ): Promise<FastifyInstance> {
   const identity = openIdentityStore(config.databaseUrl);
-  const notifications = notificationProviders(config.notifications);
+  const notifications = notificationProviders(
+    config.notifications,
+    config.origin,
+  );
   opened.push(() => identity.close());
   // The attempt counters and the job locks that every process shares.
   const coordination = openCoordination(config.databaseUrl);

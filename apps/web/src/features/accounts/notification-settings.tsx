@@ -29,6 +29,7 @@ import {
   syncPushChannel,
 } from '../../pwa/push.ts';
 import { setChannelAttention } from '../../pwa/channel-attention.ts';
+import { NtfySettings } from './ntfy-settings.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { SettingsSection } from './settings-section.tsx';
 
@@ -42,6 +43,7 @@ export function NotificationSettings() {
     [problem, setProblem] = useState('');
   const [edit, setEdit] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [ntfy, setNtfy] = useState<NotificationChannel | 'new' | null>(null);
   const currentId = account && deviceChannelId(account.accountId);
   const showName = account?.preferences.tasks?.showTaskName;
   const load = useCallback(async () => {
@@ -83,7 +85,12 @@ export function NotificationSettings() {
     setMessage('Notifications are on for this browser.');
   }
   function row(c: NotificationChannel) {
-    const name = c.id === currentId ? 'This browser' : c.name;
+    const name =
+      c.id === currentId
+        ? 'This browser'
+        : c.kind === 'ntfy'
+          ? 'ntfy: ' + c.name
+          : c.name;
     const help =
       c.kind === 'webpush' && 'browser' in c.publicConfig
         ? c.publicConfig.browser +
@@ -91,7 +98,11 @@ export function NotificationSettings() {
           (c.lastSuccess
             ? ' Last reminder ' + relativeTime(c.lastSuccess, Date.now()) + '.'
             : '')
-        : c.name;
+        : 'server' in c.publicConfig
+          ? c.publicConfig.server.replace(/^https:\/\//, '') +
+            ', topic ' +
+            c.publicConfig.topic
+          : c.name;
     const channelHelp = c.disabledReason
       ? c.disabledReason +
         (c.kind === 'webpush'
@@ -142,7 +153,10 @@ export function NotificationSettings() {
                 hideLabel
                 label={'Enable ' + name}
                 checked={c.enabled}
-                disabled={busy || (!c.enabled && !!c.disabledReason)}
+                disabled={
+                  busy ||
+                  (c.kind === 'webpush' && !c.enabled && !!c.disabledReason)
+                }
                 onChange={(enabled) => void act(() => change({ enabled }))}
               />
             </Inline>
@@ -155,6 +169,17 @@ export function NotificationSettings() {
             titleId="edit-channel-title"
             onClose={() => setEdit(null)}
           >
+            {c.kind === 'ntfy' && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setEdit(null);
+                  setNtfy(c);
+                }}
+              >
+                Edit ntfy channel
+              </Button>
+            )}
             <Switch
               label="Show the task name"
               checked={c.showTaskName}
@@ -235,9 +260,33 @@ export function NotificationSettings() {
                 </Button>
               }
             />
+            <ListRow
+              leading={<BellIcon />}
+              label="ntfy"
+              help="Send reminders to an ntfy topic."
+              control={
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setAdding(false);
+                    setNtfy('new');
+                  }}
+                >
+                  Set up ntfy
+                </Button>
+              }
+            />
             {problem && <Notice tone="problem" message={problem} />}
           </Stack>
         </SettingsDialog>
+      )}
+      {ntfy && (
+        <NtfySettings
+          {...(ntfy === 'new' ? {} : { channel: ntfy })}
+          defaultShowName={showName ?? true}
+          onClose={() => setNtfy(null)}
+          onSave={load}
+        />
       )}
       {channels.map(row)}
       {message && <p role="status">{message}</p>}
