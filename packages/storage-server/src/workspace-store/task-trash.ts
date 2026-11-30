@@ -53,14 +53,12 @@ export async function purgeObservedTasks(
     })),
   });
   const result = { taskIds };
-  await db
-    .insert(mutationReceipts)
-    .values({
-      workspaceId,
-      actorAccountId: actor.accountId,
-      mutationId,
-      requestDigest: digest,
-      outcome: { emptiedTaskTrash: result },
-    });
+  await db.insert(mutationReceipts).values({
+    workspaceId,
+    actorAccountId: actor.accountId,
+    mutationId,
+    requestDigest: digest,
+    outcome: { emptiedTaskTrash: result },
+  });
   return ok(result);
 }
