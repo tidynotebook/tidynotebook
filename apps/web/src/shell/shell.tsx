@@ -5,6 +5,7 @@ import {
   FrameNotices,
   Panel,
   PanelHeader,
+  PhoneSheetHeader,
   useToolbarOverflow,
   Stack,
   Region,
@@ -1088,12 +1089,19 @@ function ShellFrame({
   const sideOpener = useRef<HTMLElement | null>(null);
   const sideCloseButton = useRef<HTMLButtonElement>(null);
   const focusSideOnOpen = useRef(false);
-  const [drawerDetailsOpen, setDrawerDetailsOpen] = useState(false);
+  const [openOverlayRoute, setOpenOverlayRoute] = useState<string | null>(null);
   const overlay = geometry.overlay;
-  const drawerDetails = overlay && geometry.drawer;
+  const sideControls = sideAvailable && !geometry.drawer;
   const sideVisible =
     sideAvailable &&
-    (drawerDetails ? drawerDetailsOpen : !geometry.right.size.collapsed);
+    (overlay
+      ? sideControls && openOverlayRoute === location.key
+      : !geometry.right.size.collapsed);
+  useLayoutEffect(() => {
+    setOpenOverlayRoute(null);
+    sideOpener.current = null;
+    focusSideOnOpen.current = false;
+  }, [location.key, overlay, geometry.drawer]);
   const toggleRight = geometry.right.toggle;
   const toggleSide = useCallback(
     (opener?: HTMLElement | null) => {
@@ -1105,17 +1113,17 @@ function ShellFrame({
             ? active
             : sideButton.current;
       }
-      if (drawerDetails) setDrawerDetailsOpen((open) => !open);
+      if (overlay) setOpenOverlayRoute(sideVisible ? null : location.key);
       else toggleRight();
     },
-    [drawerDetails, toggleRight, overlay, sideVisible],
+    [location.key, toggleRight, overlay, sideVisible],
   );
   const closeOverlay = useCallback(() => {
-    toggleSide();
+    setOpenOverlayRoute(null);
     const opener = sideOpener.current;
     (opener?.isConnected ? opener : sideButton.current)?.focus();
     sideOpener.current = null;
-  }, [toggleSide]);
+  }, []);
   useEffect(() => {
     if (!overlay || !sideVisible) return;
     if (focusSideOnOpen.current) {
@@ -1416,7 +1424,7 @@ function ShellFrame({
               run: () => daily.open(today()),
             },
           ]),
-      ...(sideAvailable
+      ...(sideControls
         ? [
             {
               id: 'toggle-side-region',
@@ -1644,7 +1652,7 @@ function ShellFrame({
       selectedFolder,
       toggleSidebar,
       toggleSide,
-      sideAvailable,
+      sideControls,
       templates.settings,
       themeIconName,
       workspaceId,
@@ -1784,7 +1792,7 @@ function ShellFrame({
               </Inline>
             </Button>
 
-            {sideAvailable && (
+            {sideControls && (
               <IconButton
                 size="header"
                 buttonRef={sideButton}
@@ -1962,25 +1970,32 @@ function ShellFrame({
             id="frame-side"
             aria-label="Side region"
             hidden={!sideVisible}
-            className={`${frameSideClass} ${sideVisible ? 'flex' : 'hidden'} ${overlay ? 'shadow-overlay' : ''}`}
+            className={`${frameSideClass} ${sideVisible ? 'flex' : 'hidden'} ${overlay ? 'shadow-edge-left' : ''}`}
           >
             {overlay && (
-              <Button
-                buttonRef={sideCloseButton}
-                variant="ghost"
-                size="compact"
-                onClick={closeOverlay}
-              >
-                Close
-              </Button>
+              <PhoneSheetHeader
+                title={framePage === 'note' ? 'Note details' : 'Page details'}
+                closeLabel="Close the side region"
+                closeRef={sideCloseButton}
+                onClose={closeOverlay}
+              />
             )}
             <div ref={setSideTarget} className="flex-1 overflow-y-auto" />
           </aside>
-          {sideAvailable && !drawerDetails && (
+          {sideControls && (!overlay || sideVisible) && (
             <FrameSeparator
               edge="right"
               controls="frame-side"
               {...geometry.right}
+              size={
+                overlay
+                  ? { ...geometry.right.size, collapsed: false }
+                  : geometry.right.size
+              }
+              commit={(next) => {
+                geometry.right.commit(next);
+                if (overlay && next.collapsed) closeOverlay();
+              }}
             />
           )}
 

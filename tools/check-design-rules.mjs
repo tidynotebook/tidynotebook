@@ -295,7 +295,7 @@ export const textRules = {
    * @returns {string | null}
    */
   'colour-token'(text, _path, context) {
-    text = text.replace(/shadow-edge-(?:top|bottom)/g, '');
+    text = text.replace(/shadow-edge-(?:top|bottom|left)/g, '');
     const tokens = context?.colourTokens;
     if (tokens === undefined) return null;
     for (const match of text.matchAll(colourClass)) {
