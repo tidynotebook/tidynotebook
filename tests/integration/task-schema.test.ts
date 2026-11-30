@@ -64,6 +64,32 @@ await test('task rows follow workspace roles through Trash and purge', async (t)
     await outsider.query(clock, [workspaceId, owner, editor]),
     [],
   );
+  await writer.query('update tasks set assignee_id=$2 where id=$1', [
+    taskId,
+    viewer,
+  ]);
+  assert.deepEqual(
+    await admin.query(
+      'select notesapp_change_workspace_member($1,$2,null,false) as outcome',
+      [workspaceId, viewer],
+    ),
+    [{ outcome: 'ok' }],
+  );
+  assert.deepEqual(
+    await writer.query('select assignee_id,revision from tasks where id=$1', [
+      taskId,
+    ]),
+    [{ assignee_id: null, revision: 2 }],
+  );
+  assert.deepEqual(
+    await writer.query(
+      `select c.payload->'task'->>'title' as title from sync_changes c
+    join sync_changes m on m.workspace_id=c.workspace_id and m.cursor=c.cursor
+    where c.entity_kind='task' and not c.visible_to_version_one and c.entity_id=$1 and m.entity_kind='membership' and m.entity_id=$2`,
+      [taskId, viewer],
+    ),
+    [{ title: 'Visit' }],
+  );
   const channelId = randomUUID();
   const channel = `insert into notification_channels(account_id,id,kind,name,public_config,sealed_config)
     values ($1,$2,'webPush','Browser','{}','sealed')`;

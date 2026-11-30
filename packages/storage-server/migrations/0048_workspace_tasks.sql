@@ -230,3 +230,59 @@ $$;
 REVOKE ALL ON FUNCTION public.notesapp_task_clock(uuid, uuid, uuid) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.notesapp_task_clock(uuid, uuid, uuid) TO notesapp_app;
+--> statement-breakpoint
+CREATE FUNCTION public.notesapp_task_value(t public.tasks) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
+  SELECT jsonb_build_object(
+    'workspaceId',t.workspace_id,'id',t.id,'title',t.title,'description',t.description,
+    'due',CASE WHEN t.due_date IS NOT NULL THEN jsonb_strip_nulls(jsonb_build_object('date',t.due_date,'time',t.due_time)) END,
+    'priority',t.priority,'assigneeId',t.assignee_id,'repeat',t.repeat,
+    'occurrenceId',t.occurrence_id,'position',t.position,
+    'source',CASE WHEN t.source_url IS NOT NULL OR t.source_key IS NOT NULL THEN
+      jsonb_build_object('url',t.source_url,'key',t.source_key,'clientId',t.source_client_id) END,
+    'state',t.state,'trashedAt',t.trashed_at,'trashToken',t.trash_token,'revision',t.revision,
+    'createdBy',t.created_by,'createdByGrant',t.created_by_grant,
+    'reminders',coalesce((SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+      'id',r.id,'kind',r.kind,'date',r.local_date,'time',r.local_time,'minutes',r.minutes,
+      'occurrenceId',r.occurrence_id,'spent',CASE WHEN r.kind='absolute' THEN r.spent END
+    )) ORDER BY r.id) FROM public.task_reminders r
+      WHERE r.workspace_id=t.workspace_id AND r.task_id=t.id),'[]'::jsonb)
+  )
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_task_value(public.tasks) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.notesapp_task_value(public.tasks) TO notesapp_app;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.notesapp_membership_changed(p_workspace uuid, p_account uuid, p_removed boolean)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+  next_cursor bigint;
+  changed_task public.tasks;
+BEGIN
+  UPDATE public.workspace_cursors SET last_cursor = last_cursor + 1
+    WHERE workspace_id = p_workspace RETURNING last_cursor INTO STRICT next_cursor;
+  INSERT INTO public.sync_changes (workspace_id, cursor, entity_kind, entity_id, deleted)
+    VALUES (p_workspace, next_cursor, 'membership', p_account, p_removed);
+  IF p_removed THEN
+    FOR changed_task IN
+      UPDATE public.tasks SET assignee_id=NULL, revision=revision+1,
+        field_revisions=field_revisions || jsonb_build_object('assigneeId',revision+1)
+      WHERE workspace_id=p_workspace AND assignee_id=p_account RETURNING *
+    LOOP
+      INSERT INTO public.task_events (workspace_id,task_id,revision,account_id,command,changed_fields)
+        VALUES (p_workspace,changed_task.id,changed_task.revision,
+          coalesce(public.notesapp_current_account(),p_account),'unassign','["assigneeId"]');
+      INSERT INTO public.sync_changes
+        (workspace_id,cursor,entity_kind,entity_id,visible_to_version_one,payload)
+        VALUES (p_workspace,next_cursor,'task',changed_task.id,false,
+          jsonb_build_object('kind','task','task',public.notesapp_task_value(changed_task)));
+    END LOOP;
+    UPDATE public.reminder_schedule SET state='cancelled' WHERE workspace_id=p_workspace
+      AND recipient_id=p_account AND state IN ('pending','planned');
+    UPDATE public.notification_deliveries SET state='cancelled',claim_token=NULL,claim_expiry=NULL
+      WHERE workspace_id=p_workspace AND recipient_id=p_account
+      AND state IN ('pending','claimed','retry');
+  END IF;
+  PERFORM pg_notify('notesapp_sync','a:' || p_account::text);
+END $$;
