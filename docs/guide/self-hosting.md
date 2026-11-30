@@ -169,7 +169,7 @@ The script creates these files.
 To enable browser reminders, set `NOTESAPP_PUSH_VAPID_PUBLIC_KEY` to the
 contents of `push_vapid_public_key` and `NOTESAPP_PUSH_SUBJECT` to a contact
 address such as `mailto:admin@example.org`. Include `-f docker-compose.yml
--f compose.web-push.yaml` in the Compose command. The extra file mounts
+-f docker/compose.web-push.yaml` in the Compose command. The extra file mounts
 the private key. For an existing secret directory, run
 `sudo tools/ops/create-secrets.sh --push-keys DIR` once. The command refuses
 to replace existing keys. Keep the same pair across restarts. New keys cause

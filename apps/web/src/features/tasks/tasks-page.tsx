@@ -134,34 +134,52 @@ function TaskListPage({
     }
   }
   const readOnly = !view.role || view.role === 'viewer';
-  const localTask =
-    !query.has('notification') && requestedTask
-      ? knownTasks.get(workspaceId + requestedTask)
-      : undefined;
+  const cachedTask = requestedTask
+    ? knownTasks.get(workspaceId + requestedTask)
+    : undefined;
+  const fromNotification = query.get('notification') === '1';
+  const localTask = fromNotification ? undefined : cachedTask;
   const [linked, setLinked] = useState<{
-    id: string;
+    navigation: string;
+    accountId: string;
     task: Task | null;
   } | null>(null);
   useEffect(() => {
     if (localTask || !requestedTask || view.loading || !view.role) return;
     const controller = new AbortController();
+    function finish(task: Task | null) {
+      if (!controller.signal.aborted)
+        setLinked({ navigation: location.key, accountId, task });
+    }
     void getTask({
       path: { workspaceId, taskId: requestedTask },
       signal: controller.signal,
     })
-      .then(({ data }) => {
-        if (!controller.signal.aborted)
-          setLinked({ id: requestedTask, task: data?.task ?? null });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setLinked({ id: requestedTask, task: null });
-      });
+      .then(({ data }) => finish(data?.task ?? null))
+      .catch(() => finish(null));
     return () => controller.abort();
-  }, [localTask, requestedTask, view.loading, view.role, workspaceId]);
+  }, [
+    accountId,
+    location.key,
+    localTask,
+    requestedTask,
+    view.loading,
+    view.role,
+    workspaceId,
+  ]);
+  const verified =
+    linked?.navigation === location.key &&
+    linked.accountId === accountId &&
+    view.role
+      ? linked
+      : null;
   const chosenTask =
     localTask ??
-    (linked?.id === requestedTask && view.role ? linked?.task : null);
+    (verified?.task &&
+    cachedTask &&
+    cachedTask.revision > verified.task.revision
+      ? cachedTask
+      : verified?.task);
   const selected = chosenTask?.trashedAt ? undefined : chosenTask;
   useDocumentTitle(selected?.title ?? list.label);
   const detailMembers =
@@ -445,10 +463,9 @@ function TaskListPage({
         description={list.id === 'today' ? dayLabel(today, true) : undefined}
         count={view.loading ? undefined : rows.length}
       />
-      {requestedTask &&
-        !localTask &&
-        linked?.id === requestedTask &&
-        !selected && <Notice message="This task is unavailable." />}
+      {requestedTask && !localTask && verified && !selected && (
+        <Notice message="This task is unavailable." />
+      )}
       {(view.failed || failure) && (
         <Notice
           tone="problem"
