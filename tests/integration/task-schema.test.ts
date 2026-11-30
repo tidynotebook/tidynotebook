@@ -48,6 +48,22 @@ await test('task rows follow workspace roles through Trash and purge', async (t)
     { title: 'Visit' },
   ]);
   assert.deepEqual(await outsider.query(readTask, [taskId]), []);
+  await admin.query(
+    "insert into account_preferences(account_id,time_zone,automatic_reminder_minutes) values ($1,'Asia/Kolkata',null) on conflict(account_id) do update set time_zone=excluded.time_zone,automatic_reminder_minutes=null",
+    [owner],
+  );
+  const clock = 'select * from notesapp_task_clock($1,$2,$3)';
+  assert.deepEqual(await reader.query(clock, [workspaceId, owner, editor]), [
+    { zone: 'Asia/Kolkata', automatic_minutes: null },
+  ]);
+  assert.deepEqual(
+    await reader.query(clock, [workspaceId, null, randomUUID()]),
+    [{ zone: 'Asia/Kolkata', automatic_minutes: null }],
+  );
+  assert.deepEqual(
+    await outsider.query(clock, [workspaceId, owner, editor]),
+    [],
+  );
   const channelId = randomUUID();
   const channel = `insert into notification_channels(account_id,id,kind,name,public_config,sealed_config)
     values ($1,$2,'webPush','Browser','{}','sealed')`;
