@@ -173,8 +173,8 @@ export type AccountTransaction = {
   revokeSession(sessionId: string): Promise<boolean>;
   /** Ends every session of the account but one, and answers how many. */
   revokeOtherSessions(keepSessionId: string): Promise<number>;
-  /** Replaces the stored settings of the account with a checked value. */
-  savePreferences(preferences: Preferences): Promise<void>;
+  /** Stores the settings, or returns false if the database cannot use the time zone. */
+  savePreferences(preferences: Preferences): Promise<boolean>;
   /** The themes that the account imported, oldest first (record 0143). */
   themes(): Promise<readonly ImportedTheme[]>;
   /**

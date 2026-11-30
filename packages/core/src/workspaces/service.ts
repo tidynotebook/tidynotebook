@@ -258,7 +258,8 @@ export function updatePreferences(
       themeFamily,
       spellCheck: change.spellCheck ?? current.spellCheck,
     };
-    await tx.savePreferences(checked);
+    if (!(await tx.savePreferences(checked)))
+      return fail<AccountSettings>('forbidden');
     return ok(await settingsOf(tx));
   });
 }

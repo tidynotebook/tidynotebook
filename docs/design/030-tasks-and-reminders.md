@@ -654,6 +654,11 @@ invalid; each browser subscribes again on its next open, and the old rows
 turn off as `gone`. On iPhone, the permission request runs from a tap in the
 Home Screen app.
 
+A device can report an older IANA name that PostgreSQL does not install,
+such as Asia/Calcutta. Store a name that PostgreSQL accepts and that ICU
+recognizes as the same zone, such as Asia/Kolkata. Migration applies the
+same rule to saved preferences.
+
 The badge is set by the push payload, by the app on each list change, at local
 midnight while the app is open, and when the device comes back online.
 

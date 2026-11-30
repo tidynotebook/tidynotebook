@@ -1,3 +1,4 @@
+import { readTaskTimeZones, storedTaskZone } from './task-time-zones.ts';
 import { collaborationTransaction } from './collaboration-store.ts';
 /**
  * PostgreSQL implementation of the account, workspace and installation ports.
@@ -484,6 +485,7 @@ export function openIdentityStore(
   databaseUrl: string,
   options: IdentityStoreOptions = {},
 ): IdentityStoreHandle {
+  let taskZones: ReadonlyMap<string, string> | undefined;
   const pool = openPool({
     connectionString: databaseUrl,
     max: options.poolSize ?? poolSizes.identity,
@@ -902,7 +904,13 @@ export function openIdentityStore(
         return true;
       },
 
-      async savePreferences(preferences: Preferences): Promise<void> {
+      async savePreferences(preferences: Preferences): Promise<boolean> {
+        let zone = preferences.tasks.timeZone;
+        if (zone !== null) {
+          taskZones ??= await readTaskTimeZones(client);
+          zone = storedTaskZone(taskZones, zone);
+          if (!zone) return false;
+        }
         await client.query(
           `update notification_channels c set show_task_name=$2,revision=revision+1
            where c.account_id=$1 and c.show_task_name<>$2 and exists
@@ -918,13 +926,14 @@ export function openIdentityStore(
             preferences.appearance,
             preferences.themeFamily,
             preferences.spellCheck,
-            preferences.tasks.timeZone,
+            zone,
             preferences.tasks.timeZoneAutomatic,
             preferences.tasks.automaticReminderMinutes,
             preferences.tasks.allWorkspaces,
             preferences.tasks.showTaskName,
           ],
         );
+        return true;
       },
 
       async createWorkspace(input): Promise<void> {

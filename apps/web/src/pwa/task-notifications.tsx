@@ -29,7 +29,10 @@ export function TaskNotifications() {
       const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       if (
         preferences?.timeZoneAutomatic !== false &&
-        preferences?.timeZone !== deviceTimeZone
+        (!preferences?.timeZone ||
+          new Intl.DateTimeFormat('en', {
+            timeZone: preferences.timeZone,
+          }).resolvedOptions().timeZone !== deviceTimeZone)
       ) {
         const answer = await updatePreferences({
           body: {

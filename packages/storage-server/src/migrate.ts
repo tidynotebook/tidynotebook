@@ -17,6 +17,7 @@ import type { DocumentService } from '@notesapp/core';
 import { createDocumentService } from './document-service.ts';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
+import { migrateTaskTimeZones } from './task-time-zones.ts';
 import {
   assertProfileDatabase,
   databaseName,
@@ -51,7 +52,7 @@ export const authRole = 'notesapp_auth';
  * `migrations/meta/_journal.json`. The readiness probe compares its answer
  * with this constant, so one value describes the required set.
  */
-export const requiredSchemaVersion = 51;
+export const requiredSchemaVersion = 52;
 
 /**
  * One PostgreSQL advisory lock serializes every migration run.
@@ -195,6 +196,7 @@ export async function runMigrations(run: MigrationRun): Promise<void> {
       await migratePortableMarkdown(run.databaseUrl, run.documents);
       await migrateNoteDocuments(run.databaseUrl, run.documents);
       await migrateSearchIndex(run.databaseUrl);
+      if (worker.rows[0]?.installed) await migrateTaskTimeZones(client);
     } finally {
       await client.query('select pg_advisory_unlock($1::bigint)', [
         migrationLockKey,

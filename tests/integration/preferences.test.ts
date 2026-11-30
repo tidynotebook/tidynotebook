@@ -52,8 +52,14 @@ import {
   openFileObjectStore,
   openIdentityStore,
   openWorkspaceStore,
+  runMigrations,
 } from '@notesapp/storage-server';
-import { createDisposableDatabase } from './support/database.ts';
+import {
+  createDisposableDatabase,
+  openSession,
+  testPassword,
+  testIdentityPassword,
+} from './support/database.ts';
 import { startTestServer } from './support/server.ts';
 
 function responseOf(response: Response | undefined): Response {
@@ -390,6 +396,37 @@ await test('a browser renews a saved push channel without changing its settings 
   assert.deepEqual((await listNotificationChannels({ headers })).data, {
     channels: [],
   });
+});
+
+await test('device reports and saved aliases use an equivalent time zone recognized by PostgreSQL', async (t) => {
+  const db = await openSession(database.migrationUrl);
+  t.after(() => db.close());
+  const current = (await getAccount({ headers })).data?.preferences.tasks;
+  assert.ok(current);
+  const report = await updatePreferences({
+    headers,
+    body: {
+      tasks: { deviceTimeZone: 'Asia/Calcutta', version: current.version },
+    },
+  });
+  assert.ok(report.data?.tasks?.timeZone);
+  async function checkClock() {
+    const rows = await db.query(
+      "select to_char(timestamptz '2026-03-08 07:00:00+00' at time zone time_zone,'HH24:MI') as local from account_preferences where time_zone is not null",
+    );
+    assert.deepEqual(rows, [{ local: '12:30' }]);
+  }
+  await checkClock();
+  await db.query(
+    "update account_preferences set time_zone='Asia/Calcutta' where time_zone is not null",
+  );
+  await runMigrations({
+    databaseUrl: database.migrationUrl,
+    runtimePassword: testPassword(),
+    authPassword: testIdentityPassword(),
+    documents: createDocumentService(),
+  });
+  await checkClock();
 });
 
 await server.close();
