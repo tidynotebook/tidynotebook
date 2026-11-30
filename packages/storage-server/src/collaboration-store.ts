@@ -178,7 +178,9 @@ export function collaborationTransaction(
     },
     async members(after) {
       const { rows } = await client.query<MemberRow>(
-        `select m.*, clock.zone as task_zone from notesapp_workspace_member_page($1, $2) m cross join lateral notesapp_task_clock($1,m.account_id,m.account_id) clock order by m.account_id`,
+        `select m.*, clock.zone as task_zone from notesapp_workspace_member_page($1, $2) with ordinality m
+         cross join lateral notesapp_task_clock($1, m.account_id, m.account_id) clock
+         order by m.ordinality`,
         [workspaceId, after],
       );
       const members = rows.slice(0, workspaceMemberPageSize).map(memberOf);
@@ -193,7 +195,8 @@ export function collaborationTransaction(
     },
     async member(accountId) {
       const { rows } = await client.query<MemberRow>(
-        `select m.*, clock.zone as task_zone from notesapp_workspace_member_page($1, null, $2) m cross join lateral notesapp_task_clock($1,m.account_id,m.account_id) clock order by m.account_id`,
+        `select m.*, clock.zone as task_zone from notesapp_workspace_member_page($1, null, $2) m
+         cross join lateral notesapp_task_clock($1, m.account_id, m.account_id) clock`,
         [workspaceId, accountId],
       );
       return rows[0] === undefined ? null : memberOf(rows[0]);
