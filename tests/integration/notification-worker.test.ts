@@ -283,7 +283,14 @@ await test('dispatch checks task and channel changes, expires claims, retries an
     await sql.query('select enabled from notification_channels'),
     [{ enabled: true }],
   );
-  await jobs.beginDispatch(replacement);
+  await sql.query(
+    `update tasks t set due_date=(s.instant at time zone 'UTC' - interval '1 minute')::date,
+    due_time=to_char(s.instant at time zone 'UTC' - interval '1 minute','HH24:MI')
+    from reminder_schedule s where s.workspace_id=t.workspace_id and s.task_id=t.id and t.id=$1`,
+    [task],
+  );
+  const afterDeadline = await jobs.beginDispatch(replacement);
+  assert.match(afterDeadline?.message.body ?? '', /^Overdue since /);
   await jobs.recordDeliveryResult(replacement, {
     kind: 'retry',
     afterSeconds: 75,
@@ -647,6 +654,12 @@ await test('notification bodies use the local deadline day and time', async (t) 
       await db.destroy();
     }
   });
+  assert.deepEqual(
+    await sql.query(
+      "select notesapp_deadline_label(date '2026-12-01','04:15','UTC',timestamptz '2026-12-01 04:15:00Z') as label",
+    ),
+    [{ label: 'Due today, 04:15' }],
+  );
   for (const [date, time, label] of [
     ['2026-12-01', '10:30', 'Due today, 10:30'],
     ['2026-12-01', '14:30', 'Due today, 14:30'],
