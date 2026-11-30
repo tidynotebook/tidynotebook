@@ -112,6 +112,10 @@ contact address and the key pair at startup.
 | `NOTESAPP_PUSH_VAPID_PRIVATE_KEY_FILE` | The path to `push_vapid_private_key` in the container. The Compose file sets it. The image also accepts the private key through `NOTESAPP_PUSH_VAPID_PRIVATE_KEY`. |
 | `NOTESAPP_PUSH_SUBJECT`                | A contact address for the operator, such as `mailto:admin@example.org` or an HTTPS contact page.                                                                   |
 
+For a private ntfy server, set `NOTESAPP_NOTIFY_PRIVATE_HOSTS` to its exact
+host name. Separate multiple names with commas. The default is empty.
+Web Push services must use public addresses.
+
 ## Object storage
 
 By default the server keeps the images of the notes, an upload that waits for
