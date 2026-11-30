@@ -34,10 +34,10 @@ export function pageColumnClassName(): string {
 }
 
 /**
- * Contents fill the available height of the shared side region.
+ * The guide reserves a fixed outline column on wide screens.
  */
 export function pageSideClassName(): string {
-  return 'flex h-full overflow-hidden flex-col';
+  return 'hidden w-56 shrink-0 flex-col xl:flex';
 }
 
 /** One section that the side region of a page lists. */

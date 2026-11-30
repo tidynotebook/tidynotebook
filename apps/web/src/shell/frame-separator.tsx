@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Inset, focusOutlineInset, frameEdgeHover } from '@notesapp/ui';
 import {
   panelLimits,
@@ -23,11 +23,22 @@ export function FrameSeparator({
   readonly commit: (size: PanelSize) => void;
 }) {
   const drag = useRef<{
+    element: HTMLDivElement;
     pointerId: number;
     start: number;
     original: PanelSize;
   } | null>(null);
   const [hint, setHint] = useState<'resize' | 'hide' | undefined>();
+  const cancelDrag = useCallback(() => {
+    const active = drag.current;
+    if (!active) return;
+    drag.current = null;
+    if (active.element.hasPointerCapture(active.pointerId))
+      active.element.releasePointerCapture(active.pointerId);
+    cancel();
+    setHint(undefined);
+  }, [cancel]);
+  useLayoutEffect(() => cancelDrag, [cancelDrag]);
   const limits = panelLimits[edge];
   const direction = edge === 'left' ? 1 : -1;
 
@@ -64,6 +75,7 @@ export function FrameSeparator({
         event.currentTarget.focus();
         event.currentTarget.setPointerCapture(event.pointerId);
         drag.current = {
+          element: event.currentTarget,
           pointerId: event.pointerId,
           start: event.clientX,
           original: size,
@@ -92,9 +104,7 @@ export function FrameSeparator({
       }}
       onLostPointerCapture={(event) => {
         if (drag.current?.pointerId !== event.pointerId) return;
-        cancel();
-        drag.current = null;
-        setHint(undefined);
+        cancelDrag();
       }}
       onDoubleClick={() => commit({ width: limits.initial, collapsed: false })}
       onKeyDown={(event) => {
