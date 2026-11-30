@@ -17,7 +17,6 @@
  *   explicit discard, clears private data, and records a marker that
  *   reconnect completes by revoking first and clearing the marker after.
  */
-import { signOut as signOutRequest } from '@notesapp/api-client';
 import {
   blockedUpgradeInstructions,
   isBlockedUpgradeError,
@@ -119,17 +118,6 @@ export function describeStorageFailure(error: unknown): string {
   return 'A local write did not commit. The draft stays in memory for retry.';
 }
 
-/** Why a sign-out cannot continue yet. */
-export class SignOutBlockedError extends Error {
-  readonly code: 'needs-discard';
-
-  constructor(code: 'needs-discard', detail: string) {
-    super(detail);
-    this.name = 'SignOutBlockedError';
-    this.code = code;
-  }
-}
-
 /**
  * Registers the installed worker after the document finishes loading.
  *
@@ -155,104 +143,6 @@ export function registerServiceWorker(): void {
     return;
   }
   window.addEventListener('load', register, { once: true });
-}
-
-/** Revokes the server session through the generated client. */
-export function revokeSessionViaClient(): Promise<void> {
-  return import('./push.ts')
-    .then(({ forgetPushChannel }) => forgetPushChannel())
-    .catch(() => undefined)
-    .then(() => signOutRequest({ body: {} }))
-    .then(() => undefined);
-}
-
-/** Counts the queued mutations of several workspaces. */
-async function pendingCount(
-  store: LocalStore,
-  accountId: string,
-  workspaceIds: readonly string[],
-): Promise<number> {
-  let total = 0;
-  for (const workspaceId of workspaceIds)
-    total += (await store.pending(accountId, workspaceId)).length;
-  return total;
-}
-
-/**
- * Signs out one account.
- *
- * Online sign-out needs settled work or an explicit discard, then revokes
- * the session through the generated client and clears private local data.
- * Offline sign-out needs an explicit discard, clears private local data,
- * and records a sign-out marker because the HttpOnly session cannot be
- * revoked without a connection.
- */
-export async function signOut(
-  store: LocalStore,
-  accountId: string,
-  workspaceIds: readonly string[],
-  online: boolean,
-  discardPending: boolean,
-  revokeSession: () => Promise<void> = revokeSessionViaClient,
-): Promise<void> {
-  const pending = await pendingCount(store, accountId, workspaceIds);
-  if (pending > 0 && !discardPending)
-    throw new SignOutBlockedError(
-      'needs-discard',
-      'Pending changes wait on this device. Settle them online or discard them explicitly.',
-    );
-  if (!online) {
-    await import('./push.ts')
-      .then(({ forgetPushChannel }) => forgetPushChannel())
-      .catch(() => undefined);
-    await store.clearPrivateData(accountId);
-    await store.setSignOutMarker(accountId);
-    return;
-  }
-  await revokeSession();
-  await store.clearPrivateData(accountId);
-  await store.clearSignOutMarker(accountId);
-}
-
-/**
- * Signs out and keeps the work that waits for the server.
- *
- * The session is revoked first. No account is signed in after that, so the
- * private data of every account of this origin that holds no work leaves the
- * device, and a partition with a queued save, kept text or unsaved draft text
- * stays for the next sign-in (record 0113). A reset that fails leaves the data
- * for the next sign-in to delete, and the sign-out itself still counts.
- */
-export async function signOutKeepingWork(
-  store: LocalStore | null,
-  revokeSession: () => Promise<void> = revokeSessionViaClient,
-): Promise<void> {
-  await revokeSession();
-  if (store === null) return;
-  try {
-    await store.clearIdleAccounts(null);
-  } catch {
-    // Stated above.
-  }
-}
-
-/**
- * Completes a pending offline sign-out on reconnect.
- *
- * Revocation runs through the generated client before anything is
- * restored, and the marker is cleared only after revocation succeeds, so a
- * failed revocation retries on the next reconnect. Returns `true` when a
- * marker was processed.
- */
-export async function completePendingSignOut(
-  store: LocalStore,
-  accountId: string,
-  revokeSession: () => Promise<void> = revokeSessionViaClient,
-): Promise<boolean> {
-  if (!(await store.hasSignOutMarker(accountId))) return false;
-  await revokeSession();
-  await store.clearSignOutMarker(accountId);
-  return true;
 }
 
 /**

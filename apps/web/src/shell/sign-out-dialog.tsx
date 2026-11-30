@@ -8,7 +8,7 @@ import { problemMessage, useLocalStore, useSession } from '../app.tsx';
 import {
   signOut as endSession,
   revokeSessionViaClient,
-} from '../pwa/lifecycle.ts';
+} from '../pwa/sign-out.ts';
 
 /** What Sign out found waiting on this device. */
 export type Waiting = 'unsent' | 'unknown';

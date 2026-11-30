@@ -34,16 +34,18 @@ import {
   type LocalStore,
 } from '@notesapp/sync';
 import {
-  completePendingSignOut,
   copyPendingToRecovery,
   describeStorageFailure,
   downloadProgress,
   isReadyOffline,
   isRecoveryVisible as isRecordVisible,
+} from '../../apps/web/src/pwa/lifecycle.ts';
+import {
+  completePendingSignOut,
   signOut,
   SignOutBlockedError,
   signOutKeepingWork,
-} from '../../apps/web/src/pwa/lifecycle.ts';
+} from '../../apps/web/src/pwa/sign-out.ts';
 import {
   closeForUpdate,
   holdTabLock,
