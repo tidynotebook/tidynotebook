@@ -81,6 +81,7 @@ import {
   WorkspaceMemberLimitExceeded,
   accountStates,
   defaultSpellCheck,
+  defaultTaskPreferences,
   importedFamilyOf,
   installationRoles,
   isThemeFamilyId,
@@ -307,6 +308,38 @@ function asRole(value: string): Role {
     );
   }
   return value;
+}
+
+type PreferenceRow = {
+  theme: string | null;
+  theme_family: string | null;
+  spell_check: boolean | null;
+  time_zone: string | null;
+  time_zone_automatic: boolean | null;
+  automatic_reminder_minutes: number | null;
+  task_all_workspaces: boolean | null;
+  task_preference_version: number | null;
+};
+
+const preferenceColumns = `p.theme, p.theme_family, p.spell_check, p.time_zone,
+  p.time_zone_automatic, p.automatic_reminder_minutes, p.task_all_workspaces, p.task_preference_version`;
+
+function storedPreferences(row: PreferenceRow | undefined): Preferences {
+  return {
+    appearance: asAppearance(row?.theme ?? 'system'),
+    themeFamily: asThemeFamily(row?.theme_family ?? defaultThemeFamily),
+    spellCheck: row?.spell_check ?? defaultSpellCheck,
+    tasks:
+      row?.task_preference_version == null
+        ? defaultTaskPreferences
+        : {
+            timeZone: row.time_zone,
+            timeZoneAutomatic: row.time_zone_automatic ?? true,
+            allWorkspaces: row.task_all_workspaces ?? false,
+            automaticReminderMinutes: row.automatic_reminder_minutes,
+            version: row.task_preference_version,
+          },
+  };
 }
 
 /**
@@ -672,21 +705,11 @@ export function openIdentityStore(
       },
 
       async preferences(): Promise<Preferences> {
-        const rows = await client.query<{
-          theme: string;
-          theme_family: string;
-          spell_check: boolean;
-        }>(
-          `select theme, theme_family, spell_check from account_preferences
-             where account_id = $1`,
+        const rows = await client.query<PreferenceRow>(
+          `select ${preferenceColumns} from account_preferences p where p.account_id=$1`,
           [accountId],
         );
-        const row = rows.rows[0];
-        return {
-          appearance: asAppearance(row?.theme ?? 'system'),
-          themeFamily: asThemeFamily(row?.theme_family ?? defaultThemeFamily),
-          spellCheck: row?.spell_check ?? defaultSpellCheck,
-        };
+        return storedPreferences(rows.rows[0]);
       },
 
       async standing(): Promise<AccountOwnStanding> {
@@ -811,13 +834,8 @@ export function openIdentityStore(
       async settings(): Promise<AccountSettings> {
         // One statement reads one snapshot, so a theme that a delete removes
         // during the read is gone from the list and from the family alike.
-        const rows = await client.query<{
-          theme: string | null;
-          theme_family: string | null;
-          spell_check: boolean | null;
-          themes: unknown;
-        }>(
-          `select p.theme, p.theme_family, p.spell_check,
+        const rows = await client.query<PreferenceRow & { themes: unknown }>(
+          `select ${preferenceColumns},
                   coalesce((select json_agg(json_build_object(
                                      'id', t.id, 'name', t.name, 'palettes', t.palettes)
                                    order by t.created_at, t.id)
@@ -830,9 +848,7 @@ export function openIdentityStore(
         const row = rows.rows[0];
         const themes = Array.isArray(row?.themes) ? row.themes : [];
         return {
-          appearance: asAppearance(row?.theme ?? 'system'),
-          themeFamily: asThemeFamily(row?.theme_family ?? defaultThemeFamily),
-          spellCheck: row?.spell_check ?? defaultSpellCheck,
+          ...storedPreferences(row),
           themes: themes.map((entry: unknown) =>
             importedThemeOf(themeRowOf(entry)),
           ),
@@ -884,19 +900,18 @@ export function openIdentityStore(
 
       async savePreferences(preferences: Preferences): Promise<void> {
         await client.query(
-          `insert into account_preferences
-             (account_id, theme, theme_family, spell_check, updated_at)
-             values ($1, $2, $3, $4, now())
-           on conflict (account_id)
-             do update set theme = excluded.theme,
-                           theme_family = excluded.theme_family,
-                           spell_check = excluded.spell_check,
-                           updated_at = now()`,
+          `update account_preferences set theme=$2, theme_family=$3, spell_check=$4,
+            time_zone=$5, time_zone_automatic=$6, automatic_reminder_minutes=$7,
+            task_all_workspaces=$8, updated_at=now() where account_id=$1`,
           [
             accountId,
             preferences.appearance,
             preferences.themeFamily,
             preferences.spellCheck,
+            preferences.tasks.timeZone,
+            preferences.tasks.timeZoneAutomatic,
+            preferences.tasks.automaticReminderMinutes,
+            preferences.tasks.allWorkspaces,
           ],
         );
       },

@@ -752,3 +752,9 @@ export type {
   TaskWriteRequest,
   TaskWriteResult,
 } from './tasks/repository.ts';
+
+export {
+  defaultTaskPreferences,
+  type TaskPreferences,
+  type TaskPreferencesChange,
+} from './tasks/preferences.ts';

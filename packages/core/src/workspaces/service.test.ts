@@ -5,6 +5,7 @@
  * database. The storage integration tests check the same rules again under the
  * runtime database role.
  */
+import { defaultTaskPreferences } from '../tasks/preferences.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { verifyActor, type Actor, type Role } from '../identity/actor.ts';
@@ -171,6 +172,7 @@ function createFakeStore(): FakeStore {
           preferences.get(actor.accountId) ?? {
             appearance: 'system',
             themeFamily: 'tokyo-night',
+            tasks: defaultTaskPreferences,
             spellCheck: defaultSpellCheck,
           },
         ),
@@ -188,6 +190,7 @@ function createFakeStore(): FakeStore {
           ...(preferences.get(actor.accountId) ?? {
             appearance: 'system',
             themeFamily: 'tokyo-night',
+            tasks: defaultTaskPreferences,
             spellCheck: defaultSpellCheck,
           }),
           themes: [...(themes.get(actor.accountId) ?? [])],
@@ -404,6 +407,7 @@ await test('an appearance outside the union is rejected', async () => {
   assert.deepEqual(store.preferences.get(alice), {
     appearance: 'dark',
     themeFamily: 'nord',
+    tasks: defaultTaskPreferences,
     spellCheck: true,
   });
 });
@@ -417,6 +421,7 @@ await test('a change keeps every setting that it does not name', async () => {
   assert.deepEqual(store.preferences.get(alice), {
     appearance: 'system',
     themeFamily: 'tokyo-night',
+    tasks: defaultTaskPreferences,
     spellCheck: false,
   });
   // A theme write that does not know the spell check leaves it off.
@@ -428,6 +433,7 @@ await test('a change keeps every setting that it does not name', async () => {
   assert.deepEqual(store.preferences.get(alice), {
     appearance: 'light',
     themeFamily: 'nord',
+    tasks: defaultTaskPreferences,
     spellCheck: false,
   });
   const on = await updatePreferences(store, actorFor(alice), {
@@ -437,6 +443,7 @@ await test('a change keeps every setting that it does not name', async () => {
   assert.deepEqual(store.preferences.get(alice), {
     appearance: 'light',
     themeFamily: 'nord',
+    tasks: defaultTaskPreferences,
     spellCheck: true,
   });
 });
@@ -674,6 +681,7 @@ await test('a setting names an imported theme only while the account holds it', 
   store.preferences.set(alice, {
     appearance: 'system',
     themeFamily: 'default',
+    tasks: defaultTaskPreferences,
     spellCheck: true,
   });
   const stale = await updatePreferences(store, actorFor(alice), {

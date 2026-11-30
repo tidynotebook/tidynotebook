@@ -19,12 +19,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
+  type PreferencesInput,
   configureClient,
   getAccount,
   signInWithPassword,
   updatePreferences,
 } from '@notesapp/api-client';
-import { defaultSpellCheck } from '@notesapp/core';
+import { defaultSpellCheck, defaultTaskPreferences } from '@notesapp/core';
 import {
   bootstrapOwner,
   createAuth,
@@ -132,6 +133,7 @@ await test('an account that never chose has its spelling checked', async () => {
     themeFamily: 'default',
     spellCheck: true,
     themes: [],
+    tasks: defaultTaskPreferences,
   });
 });
 
@@ -146,6 +148,7 @@ await test('a write keeps every setting that it does not name', async () => {
     themeFamily: 'default',
     spellCheck: false,
     themes: [],
+    tasks: defaultTaskPreferences,
   });
 
   // The theme write of a client that knows no spell check leaves it off.
@@ -159,6 +162,7 @@ await test('a write keeps every setting that it does not name', async () => {
     themeFamily: 'ink',
     spellCheck: false,
     themes: [],
+    tasks: defaultTaskPreferences,
   });
 
   const on = await updatePreferences({ headers, body: { spellCheck: true } });
@@ -168,6 +172,7 @@ await test('a write keeps every setting that it does not name', async () => {
     themeFamily: 'ink',
     spellCheck: true,
     themes: [],
+    tasks: defaultTaskPreferences,
   });
 });
 
@@ -184,7 +189,55 @@ await test('a refused write changes nothing', async () => {
     themeFamily: 'ink',
     spellCheck: true,
     themes: [],
+    tasks: defaultTaskPreferences,
   });
+});
+
+await test('a stale device report cannot replace a manual zone or queue another schedule change', async () => {
+  async function write(tasks: NonNullable<PreferencesInput['tasks']>) {
+    const response = await updatePreferences({ headers, body: { tasks } });
+    assert.equal(response.error, undefined, JSON.stringify(response.error));
+    return response.data?.tasks;
+  }
+  const first = await write({ deviceTimeZone: 'Asia/Tokyo', version: 0 });
+  assert.equal(first?.version, 1);
+  assert.deepEqual(
+    await write({ deviceTimeZone: 'Asia/Tokyo', version: 1 }),
+    first,
+  );
+  const manual = await write({
+    timeZoneAutomatic: false,
+    timeZone: 'America/Los_Angeles',
+    automaticReminderMinutes: null,
+  });
+  assert.equal(manual?.version, 2);
+  assert.equal(manual?.timeZone, 'America/Los_Angeles');
+  assert.equal(manual?.automaticReminderMinutes, null);
+  assert.deepEqual(
+    await write({ deviceTimeZone: 'Asia/Tokyo', version: 1 }),
+    manual,
+  );
+  assert.deepEqual(
+    await write({ deviceTimeZone: 'Asia/Tokyo', version: 2 }),
+    manual,
+  );
+  const lists = await write({ allWorkspaces: true });
+  assert.equal(lists?.allWorkspaces, true);
+  assert.equal(lists?.version, 2);
+  const invalid = await updatePreferences({
+    headers,
+    body: { tasks: { timeZone: 'Invalid/Zone' } },
+  });
+  assert.equal(responseOf(invalid.response).status, 403);
+  const automatic = await write({ timeZoneAutomatic: true });
+  assert.equal(automatic?.version, 3);
+  assert.deepEqual(
+    await write({ deviceTimeZone: 'Asia/Tokyo', version: 1 }),
+    automatic,
+  );
+  const east = await write({ deviceTimeZone: 'Asia/Tokyo', version: 3 });
+  assert.equal(east?.timeZone, 'Asia/Tokyo');
+  assert.equal(east?.version, 4);
 });
 
 await server.close();
