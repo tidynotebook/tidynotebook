@@ -3,6 +3,7 @@ import {
   getPushKey,
   registerPushChannel,
 } from '@notesapp/api-client';
+import { deviceName } from '../lib/sessions.ts';
 
 const key = 'tidy-notebook.push-channel';
 function binding() {
@@ -24,15 +25,6 @@ export function pushSupported() {
     typeof PushManager !== 'undefined' &&
     typeof Notification !== 'undefined'
   );
-}
-
-function browserName() {
-  const agent = navigator.userAgent;
-  if (agent.includes('Edg/')) return 'Edge';
-  if (agent.includes('Firefox/') || agent.includes('FxiOS/')) return 'Firefox';
-  if (agent.includes('Chrome/') || agent.includes('CriOS/')) return 'Chrome';
-  if (agent.includes('Safari/')) return 'Safari';
-  return 'Browser';
 }
 
 export function deviceChannelId(account: string) {
@@ -122,7 +114,7 @@ async function updatePushChannel(account: string, subscribe: boolean) {
     await subscription.unsubscribe();
     subscription = null;
   }
-  const name = browserName();
+  const name = deviceName(navigator.userAgent);
   const id = current?.account === account ? current.id : crypto.randomUUID();
   const register = async (value: PushSubscription) => {
     const keys = value.toJSON().keys;

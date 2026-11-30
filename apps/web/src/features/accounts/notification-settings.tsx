@@ -20,6 +20,7 @@ import {
   Switch,
 } from '@notesapp/ui';
 import { useSession } from '../../app.tsx';
+import { relativeTime } from '../../lib/relative-time.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import {
   deviceChannelId,
@@ -85,7 +86,11 @@ export function NotificationSettings() {
     const name = c.id === currentId ? 'This browser' : c.name;
     const help =
       c.kind === 'webpush' && 'browser' in c.publicConfig
-        ? c.publicConfig.browser + '. Web Push.'
+        ? c.publicConfig.browser +
+          '. Web Push.' +
+          (c.lastSuccess
+            ? ' Last reminder ' + relativeTime(c.lastSuccess, Date.now()) + '.'
+            : '')
         : c.name;
     const channelHelp = c.disabledReason
       ? c.disabledReason +
