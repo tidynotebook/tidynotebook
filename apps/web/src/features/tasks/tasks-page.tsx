@@ -366,34 +366,15 @@ function TaskListPage({
       completion={selectedCompletion}
       complete={() => complete(selected, selectedCompletion)}
       copy={async () => {
-        const occurrenceId = generateUUID(),
-          id = generateUUID();
-        const { writableRepeat } = await import('./input.ts');
         try {
+          const { copyTaskInput } = await import('./input.ts');
+          const body = copyTaskInput(selected, ids());
           await enqueue(selected.workspaceId, {
             operation: 'createTask',
-            body: {
-              ...ids(),
-              id,
-              occurrenceId,
-              position: generateUUID(),
-              title: selected.title,
-              description: selected.description,
-              due: selected.due,
-              priority: selected.priority,
-              assigneeId: selected.assigneeId,
-              repeat: selected.repeat ? writableRepeat(selected.repeat) : null,
-              reminders: selected.reminders
-                .filter((r) => r.kind !== 'absolute' || !r.spent)
-                .map((r) =>
-                  r.kind === 'absolute'
-                    ? { ...r, id: generateUUID(), occurrenceId }
-                    : { ...r, id: generateUUID() },
-                ),
-            },
+            body,
           });
           void navigate(
-            '/w/' + selected.workspaceId + '/tasks/' + list.id + '/' + id,
+            '/w/' + selected.workspaceId + '/tasks/' + list.id + '/' + body.id,
             {
               replace: true,
               state: {
