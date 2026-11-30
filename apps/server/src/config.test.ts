@@ -585,14 +585,15 @@ await test('a build that is not whole names its repair, not the services', () =>
 await test('every optional setting reaches the container of the Compose file', async () => {
   // The Compose file passes a closed list of variables to the application.
   // A setting that the server reads and the list leaves out does nothing in a
-  // container, whatever the operator writes in .env. Three groups come from
+  // container, whatever the operator writes in .env. Some settings come from
   // an override file that ships beside it: the mail transport, whose URL is a
   // secret, the files of the legal documents, which need a mounted directory,
-  // and an S3 compatible store, whose key pair is a secret.
+  // an S3 compatible store, and the private signing key for browser reminders.
   const read = (path: string): Promise<string> =>
     readFile(new URL(`../../../${path}`, import.meta.url), 'utf8');
   const compose = await read('docker-compose.yml');
   const byOverride: Readonly<Record<string, string>> = {
+    NOTESAPP_PUSH_VAPID_PRIVATE_KEY: 'docker/compose.web-push.yaml',
     NOTESAPP_SMTP_URL: 'docker/compose.mail-url.yaml',
     NOTESAPP_SMTP_HOST: 'docker/compose.mail.yaml',
     NOTESAPP_SMTP_PORT: 'docker/compose.mail.yaml',
