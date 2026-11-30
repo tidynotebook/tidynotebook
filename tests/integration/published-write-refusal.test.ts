@@ -260,6 +260,8 @@ const setupWrites = [
 const pathValues: Readonly<Record<string, string>> = {
   workspaceId,
   fileId: noteId,
+  taskId: randomUUID(),
+  channelId: randomUUID(),
   publicationId,
   objectId: randomUUID(),
   accountId: randomUUID(),
