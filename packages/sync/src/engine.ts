@@ -77,6 +77,11 @@ import {
   servedProtocolOfProblem,
   type ProtocolFit,
 } from './protocol.ts';
+import {
+  createTaskSender,
+  pushTaskQueue,
+  type TaskSender,
+} from './task-queue.ts';
 import { toProblem } from './problem.ts';
 
 /** The generated body of one submitted revision. */
@@ -175,7 +180,7 @@ export type ProtocolNetwork = {
 export type EngineOperations = QueueNetwork &
   SnapshotNetwork &
   SessionNetwork &
-  ProtocolNetwork;
+  ProtocolNetwork & { readonly sendTask?: TaskSender };
 
 /**
  * What one session check found.
@@ -592,7 +597,7 @@ export function createSyncEngine(
           };
           const pull = (): Promise<PushOutcome> =>
             pullNew(local, accountId, workspaceId, network, ctx);
-          const pushed = await pushQueue(
+          const notePush = await pushQueue(
             local,
             accountId,
             workspaceId,
@@ -600,6 +605,18 @@ export function createSyncEngine(
             ctx,
             pull,
           );
+          const pushed =
+            notePush === 'done' &&
+            operations.sendTask &&
+            syncProtocolVersion >= 2
+              ? await pushTaskQueue(
+                  local.tasks,
+                  accountId,
+                  workspaceId,
+                  operations.sendTask,
+                  ctx,
+                )
+              : notePush;
           if (pushed === 'paused') {
             noteSession('paused');
             if (!(await rest(interval(), signal))) return;
@@ -711,6 +728,7 @@ function createOperations(
   extraHeaders: () => Record<string, string>,
 ): EngineOperations {
   return {
+    sendTask: createTaskSender(workspaceId, extraHeaders),
     async prepareCommit(input: ChangesetInput): Promise<string> {
       return requestDigest(
         'commitChangeset',
@@ -793,8 +811,7 @@ function createOperations(
           token: sent.data.token,
           cursor: sent.data.cursor,
           items: sent.data.items.map((item) => {
-            if (item.kind === 'task')
-              throw new SyncFailedError('unsupported_version', 400);
+            if (item.kind === 'task') return item;
             return {
               fileId: item.fileId,
               revisionId: item.revisionId,
@@ -855,7 +872,7 @@ function createOperations(
       const sent = await getChanges({
         headers: extraHeaders(),
         path: { workspaceId },
-        query: { cursor },
+        query: { cursor, version: syncProtocolVersion },
         signal,
       });
       if (sent.error !== undefined || sent.data === undefined)
@@ -876,7 +893,7 @@ function createOperations(
             if (change.kind === 'membership')
               return { file: null, purgedFileId: null };
             if (change.kind !== 'document' && change.kind !== 'update')
-              throw new SyncFailedError('unsupported_version', 400);
+              return { file: null, purgedFileId: null, taskRecord: change };
             const document =
               change.kind === 'document'
                 ? {

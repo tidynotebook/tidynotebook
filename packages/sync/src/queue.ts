@@ -138,6 +138,7 @@ export type SyncNotice =
 
 /** What submission and download need from their environment. */
 export type SyncContext = {
+  readonly syncVersion?: number;
   /**
    * The engine that runs this pass, which owns the snapshot it stages, so a
    * staging never removes a plan of another engine (record 0176).

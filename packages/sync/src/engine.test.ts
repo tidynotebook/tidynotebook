@@ -67,6 +67,19 @@ type Staged = {
 
 /** An in-memory `LocalStore` with controllable time. */
 class FakeStore implements LocalStore {
+  readonly tasks: LocalStore['tasks'] = {
+    list: () => Promise.resolve([]),
+    read: () => Promise.resolve({ tasks: [], completions: [] }),
+    enqueue: () => {
+      throw new Error('Unexpected task command');
+    },
+    settle: () => {
+      throw new Error('Unexpected task answer');
+    },
+    resolve: () => {
+      throw new Error('Unexpected task recovery');
+    },
+  };
   readonly serverOrigin = 'https://notes.test';
   readonly deviceId = 'device-test';
   nowMs = 1_000_000;

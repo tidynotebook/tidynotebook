@@ -19,6 +19,8 @@ import type {
   AcceptedChangeset,
   ChangesetInput,
   NoteRefusal,
+  FrozenTaskItem,
+  TaskFeedRecord,
 } from '@notesapp/core';
 import type { LocalSearchFile } from './local-search.ts';
 
@@ -144,6 +146,7 @@ export type LocalChange = {
   readonly fileId: string | null;
   readonly kind:
     | 'draft'
+    | 'task'
     | 'queue'
     | 'file'
     | 'document'
@@ -404,6 +407,7 @@ export type LocalReceipt = {
 
 /** The commit ordered position this device has consumed. */
 export type LocalCursor = {
+  readonly syncVersion?: number;
   readonly serverOrigin: string;
   readonly accountId: string;
   readonly workspaceId: string;
@@ -419,6 +423,8 @@ export type LocalCursor = {
  * is already separated from local drafts.
  */
 export type StagedSnapshot = {
+  readonly syncVersion?: number;
+  readonly taskCount?: number;
   readonly serverOrigin: string;
   readonly accountId: string;
   readonly workspaceId: string;
@@ -558,6 +564,7 @@ export type ServerDocumentWork = {
  * the local cache can forget it.
  */
 export type RemoteChange = {
+  readonly taskRecord?: TaskFeedRecord;
   readonly file: RemoteFileChange | null;
   /** The file that a permanent deletion removed, or `null`. */
   readonly purgedFileId: string | null;
@@ -710,6 +717,7 @@ export type AccessRecoveryCopy = {
 };
 
 export type LocalStore = {
+  readonly tasks: import('./task-queue.ts').TaskQueueStore;
   /** The origin this store belongs to. */
   readonly serverOrigin: string;
 
@@ -1365,6 +1373,8 @@ export type LocalStore = {
     revisionIds: readonly string[],
     cursor: string,
     owner: string,
+    taskItems?: readonly FrozenTaskItem[],
+    syncVersion?: number,
   ): Promise<readonly string[]>;
 
   /**
@@ -1401,7 +1411,11 @@ export type LocalStore = {
   activateSnapshot(token: string): Promise<void>;
 
   /** The commit ordered position this device consumed, or `null`. */
-  readCursor(accountId: string, workspaceId: string): Promise<string | null>;
+  readCursor(
+    accountId: string,
+    workspaceId: string,
+    syncVersion?: number,
+  ): Promise<string | null>;
 
   /**
    * Applies ordered remote changes and advances the cursor.
@@ -1419,6 +1433,7 @@ export type LocalStore = {
     workspaceId: string,
     changes: readonly RemoteChange[],
     nextCursor: string,
+    syncVersion?: number,
   ): Promise<void>;
 
   /**

@@ -148,3 +148,11 @@ export type { LocalSearchFile } from './local-search.ts';
 export { searchLocal } from './local-search.ts';
 
 export { base64, bytesOfBase64 } from './bytes.ts';
+
+export {
+  taskCommandDigest,
+  type QueuedTaskCommand,
+  type TaskQueueEntry,
+  type TaskQueueStore,
+  type TaskAnswer,
+} from './task-queue.ts';

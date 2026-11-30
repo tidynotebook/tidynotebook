@@ -1353,11 +1353,13 @@ export function useWorkspaceSync(
         setState({ kind: 'waiting' });
         return;
       }
-      void activeStore
-        .pending(activeAccount, activeWorkspace)
-        .then((entries) => {
+      void Promise.all([
+        activeStore.pending(activeAccount, activeWorkspace),
+        activeStore.tasks.list(activeAccount, activeWorkspace),
+      ])
+        .then(([entries, tasks]) => {
           if (controller.signal.aborted) return;
-          queue = syncQueueOf(entries);
+          queue = syncQueueOf(entries, tasks);
           const read = queue;
           setState((current) => syncStateOfQueue(current, read));
         })

@@ -38,6 +38,7 @@ import { createFilesSlice } from './files.ts';
 import { createFileActionsSlice } from './file-actions.ts';
 import { createLegacySlice } from './legacy.ts';
 import { createPreferencesSlice } from './preferences.ts';
+import { createTaskQueue } from './tasks.ts';
 import { createQueueSlice } from './queue.ts';
 import { createRecoverySlice } from './recovery.ts';
 import { createReviewsSlice } from './reviews.ts';
@@ -183,6 +184,7 @@ export async function openLocalStore(
     ...createVersionsSlice(ctx),
     ...createFileActionsSlice(ctx),
     ...createQueueSlice(ctx),
+    tasks: createTaskQueue(ctx),
     ...createRecoverySlice(ctx),
     ...createReviewsSlice(ctx),
     ...createPreferencesSlice(ctx),

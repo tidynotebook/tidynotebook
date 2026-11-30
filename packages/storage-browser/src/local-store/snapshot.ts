@@ -7,6 +7,12 @@
  * and content presence. `applyRemoteChanges` folds the change feed into the
  * mirror without overwriting unsubmitted local work.
  */
+import { syncProtocolVersion, type FrozenTaskItem } from '@notesapp/core';
+import {
+  applyTaskRecord,
+  stageTaskItems,
+  replaceTaskMirror,
+} from './task-mirror.ts';
 import { applyServerWork, writeDocumentRow } from './documents.ts';
 import { storeSnapshotRevisions } from './snapshot-content.ts';
 import { validateLegacySave } from '../legacy-records.ts';
@@ -210,11 +216,13 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       revisionIds: readonly string[],
       cursor: string,
       owner: string,
+      taskItems: readonly FrozenTaskItem[] = [],
+      syncVersion: number = syncProtocolVersion,
     ): Promise<readonly string[]> {
       return guard('staging a snapshot', () =>
         db.transaction(
           'rw',
-          [tables.stagedSnapshots, tables.snapshotItems],
+          [tables.stagedSnapshots, tables.snapshotItems, tables.stagedTasks],
           async (): Promise<readonly string[]> => {
             const range = partitionRange(serverOrigin, accountId, workspaceId);
             // A revision is immutable, so a body that an earlier staging of
@@ -247,6 +255,11 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               // goes (record 0176).
               const owned = stagingOwnedBy(plan, owner, now);
               if (owned)
+                await tables.stagedTasks
+                  .where('[serverOrigin+accountId+workspaceId+token]')
+                  .equals(key)
+                  .delete();
+              if (owned)
                 await tables.snapshotItems
                   .where('[serverOrigin+accountId+workspaceId+token]')
                   .equals(key)
@@ -265,7 +278,15 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                   plan.token,
                 ]);
             }
+            await stageTaskItems(
+              tables,
+              { serverOrigin, accountId, workspaceId },
+              token,
+              taskItems,
+            );
             await tables.stagedSnapshots.put({
+              syncVersion,
+              taskCount: taskItems.length,
               serverOrigin,
               accountId,
               workspaceId,
@@ -293,6 +314,9 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
           'rw',
           [
             tables.stagedSnapshots,
+            tables.stagedTasks,
+            tables.tasks,
+            tables.completions,
             tables.snapshotItems,
             tables.contents,
             tables.acceptedFiles,
@@ -506,13 +530,45 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               for (const revision of validateLegacySave(row).revisions)
                 queuedFiles.add(revision.fileId);
             const forgotten: string[] = [];
+            const previousCursor = await tables.cursors.get([
+              serverOrigin,
+              accountId,
+              workspaceId,
+            ]);
+            const upgrade =
+              plan.syncVersion === 2 &&
+              previousCursor !== undefined &&
+              (previousCursor.syncVersion ?? 1) === 1;
+            const retained = new Set(filesWithDrafts);
+            if (upgrade) {
+              for (const copy of await tables.recovery
+                .where('[serverOrigin+accountId+workspaceId+createdAt]')
+                .between(range.lower, range.upper, true, true)
+                .toArray())
+                retained.add(copy.fileId);
+            }
             for (const file of knownFiles.values()) {
               if (byFile.has(file.fileId) || queuedFiles.has(file.fileId))
                 continue;
-              await forgetFile(accountId, workspaceId, file.fileId);
+              if (upgrade && retained.has(file.fileId)) {
+                await tables.acceptedFiles.delete([
+                  serverOrigin,
+                  accountId,
+                  workspaceId,
+                  file.fileId,
+                ]);
+              } else await forgetFile(accountId, workspaceId, file.fileId);
               forgotten.push(file.fileId);
             }
+            if (plan.syncVersion === 2)
+              await replaceTaskMirror(
+                tables,
+                { serverOrigin, accountId, workspaceId },
+                token,
+                plan.taskCount ?? 0,
+              );
             await tables.cursors.put({
+              syncVersion: plan.syncVersion ?? 1,
               serverOrigin,
               accountId,
               workspaceId,
@@ -524,11 +580,19 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               accountId,
               workspaceId,
               fileIds: [...byFile.keys(), ...forgotten],
+              tasks: plan.syncVersion === 2,
             };
           },
         ),
       );
       if (activated === null) return;
+      if (activated.tasks)
+        publish({
+          accountId: activated.accountId,
+          workspaceId: activated.workspaceId,
+          fileId: null,
+          kind: 'task',
+        });
       // One transaction wrote every file of the workspace, so it announces
       // one change of the workspace and not one for each file. A listener
       // reads again once, where a thousand changes made it read a thousand
@@ -639,7 +703,11 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       publish({ accountId, workspaceId, fileId: note.fileId, kind: 'file' });
     },
 
-    readCursor(accountId: string, workspaceId: string): Promise<string | null> {
+    readCursor(
+      accountId: string,
+      workspaceId: string,
+      syncVersion?: number,
+    ): Promise<string | null> {
       return guard('reading the sync cursor', () =>
         db.transaction('r', tables.cursors, async () => {
           const stored: unknown = await tables.cursors.get([
@@ -647,7 +715,12 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
             accountId,
             workspaceId,
           ]);
-          return stored === undefined ? null : validateCursor(stored).cursor;
+          if (stored === undefined) return null;
+          const value = validateCursor(stored);
+          return syncVersion === undefined ||
+            (value.syncVersion ?? 1) === syncVersion
+            ? value.cursor
+            : null;
         }),
       );
     },
@@ -657,11 +730,14 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       workspaceId: string,
       changes: readonly RemoteChange[],
       nextCursor: string,
+      syncVersion: number = syncProtocolVersion,
     ): Promise<void> {
       await guard('applying remote changes', () =>
         db.transaction(
           'rw',
           [
+            tables.tasks,
+            tables.completions,
             tables.contents,
             tables.acceptedFiles,
             tables.drafts,
@@ -675,6 +751,14 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
           ],
           async () => {
             for (const change of changes) {
+              if (change.taskRecord) {
+                await applyTaskRecord(
+                  tables,
+                  { serverOrigin, accountId, workspaceId },
+                  change.taskRecord,
+                );
+                continue;
+              }
               const file = change.file;
               if (file === null) {
                 // A permanent deletion leaves nothing to restore, so the
@@ -794,6 +878,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               }
             }
             await tables.cursors.put({
+              syncVersion,
               serverOrigin,
               accountId,
               workspaceId,
@@ -815,6 +900,8 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
             fileId: change.purgedFileId,
             kind: 'purge',
           });
+      if (changes.some((change) => change.taskRecord !== undefined))
+        publish({ accountId, workspaceId, fileId: null, kind: 'task' });
       const written = changes.flatMap((change) =>
         change.file === null ? [] : [change.file.fileId],
       );

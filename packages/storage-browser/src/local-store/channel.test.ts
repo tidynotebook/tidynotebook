@@ -48,6 +48,7 @@ await test('every kind of the port is accepted', () => {
   for (const kind of [
     'draft',
     'queue',
+    'task',
     'file',
     'document',
     'purge',

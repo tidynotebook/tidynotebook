@@ -6417,3 +6417,186 @@ await test('the upgrade to version 10 states the path the server holds', async (
   assert.equal(await reopened.readCursor(account, workspace), null);
   await reopened.close();
 });
+
+await test('the version 2 snapshot keeps local work and commits task changes with the cursor', async () => {
+  const backend = createBackend('task-upgrade');
+  const local = await openLocalStore(origin, backend.options());
+  const account = 'alice',
+    workspace = 'work';
+  try {
+    await local.stageSnapshot(
+      account,
+      workspace,
+      'old',
+      [],
+      '14',
+      'tab',
+      [],
+      1,
+    );
+    await local.activateSnapshot('old');
+    assert.equal(await local.readCursor(account, workspace, 1), '14');
+    assert.equal(await local.readCursor(account, workspace, 2), null);
+    const draft = draftOf(account, workspace, 'note', 'copy', 'offline draft');
+    await local.saveDraft(draft);
+    await local.addRecovery(account, workspace, {
+      fileId: 'note',
+      path: 'Note.md',
+      text: 'earlier text',
+      reason: 'save_refused',
+    });
+    const body = {
+      id: 'task',
+      mutationId: 'create',
+      deviceId: 'device',
+      occurrenceId: 'occurrence',
+      position: 'a',
+      title: 'Pay rent',
+    };
+    await local.tasks.enqueue(account, workspace, {
+      operation: 'createTask',
+      body,
+    });
+    body.title = 'Local form changed';
+    const [create] = await local.tasks.list(account, workspace);
+    assert.ok(create?.command.operation === 'createTask');
+    assert.equal(create.command.body.title, 'Pay rent');
+    await local.tasks.enqueue(account, workspace, {
+      operation: 'completeTask',
+      taskId: 'task',
+      body: {
+        mutationId: 'complete',
+        deviceId: 'device',
+        seenRevision: 1,
+        occurrenceId: 'occurrence',
+        completionId: 'completion',
+      },
+    });
+    const task = {
+      id: 'task',
+      workspaceId: workspace,
+      revision: 1,
+      state: 'open' as const,
+      occurrenceId: 'occurrence',
+      position: 'a',
+      source: null,
+      createdBy: account,
+      createdByGrant: null,
+      trashedAt: null,
+      trashToken: null,
+      reminders: [],
+      title: 'Pay rent',
+      description: '',
+      due: null,
+      priority: 4 as const,
+      assigneeId: account,
+      repeat: null,
+    };
+    const completion = {
+      id: 'completion',
+      workspaceId: workspace,
+      taskId: task.id,
+      occurrenceId: task.occurrenceId,
+      completedAt: '2026-11-30T08:00:00Z',
+      completedBy: account,
+      due: null,
+    };
+    await local.stageSnapshot(
+      account,
+      workspace,
+      'new',
+      [],
+      '16',
+      'tab',
+      [{ kind: 'task', task, completions: [completion] }],
+      2,
+    );
+    assert.deepEqual(await local.tasks.read(account, workspace), {
+      tasks: [],
+      completions: [],
+    });
+    await local.activateSnapshot('new');
+    assert.equal(await local.readCursor(account, workspace, 2), '16');
+    assert.equal(await local.readCursor(account, workspace, 1), null);
+    assert.deepEqual(await local.tasks.read(account, workspace), {
+      tasks: [task],
+      completions: [completion],
+    });
+    assert.deepEqual(await local.tasks.read('somebody-else', workspace), {
+      tasks: [],
+      completions: [],
+    });
+    assert.deepEqual(
+      (await local.tasks.list(account, workspace)).map((x) => x.mutationId),
+      ['create', 'complete'],
+    );
+    assert.equal(
+      (await local.readDraft(account, workspace, 'copy'))?.text,
+      'offline draft',
+    );
+    assert.equal(
+      (await local.recover(account, workspace))[0]?.text,
+      'earlier text',
+    );
+    await assert.rejects(
+      local.applyRemoteChanges(
+        account,
+        workspace,
+        [
+          {
+            file: null,
+            purgedFileId: null,
+            taskRecord: { kind: 'task_purge', taskId: 'task' },
+          },
+          {
+            file: null,
+            purgedFileId: null,
+            taskRecord: {
+              kind: 'task',
+              task: { ...task, workspaceId: 'another' },
+            },
+          },
+        ],
+        '17',
+        2,
+      ),
+    );
+    assert.equal(await local.readCursor(account, workspace, 2), '16');
+    assert.equal((await local.tasks.read(account, workspace)).tasks.length, 1);
+    await local.applyRemoteChanges(
+      account,
+      workspace,
+      [
+        {
+          file: null,
+          purgedFileId: null,
+          taskRecord: { kind: 'task_purge', taskId: 'task' },
+        },
+      ],
+      '17',
+      2,
+    );
+    assert.deepEqual(await local.tasks.read(account, workspace), {
+      tasks: [],
+      completions: [],
+    });
+    await local.tasks.settle(account, workspace, create, {
+      kind: 'refused',
+      reason: 'invalid',
+    });
+    assert.equal(
+      (await local.tasks.list(account, workspace))[0]?.refusal,
+      'invalid',
+    );
+    await local.tasks.resolve(account, workspace, 'create', {
+      operation: 'createTask',
+      body: { ...body, mutationId: 'new-create' },
+    });
+    assert.deepEqual(
+      (await local.tasks.list(account, workspace)).map((x) => x.mutationId),
+      ['complete', 'new-create'],
+    );
+  } finally {
+    await local.close();
+  }
+});
