@@ -28,7 +28,7 @@ RUN python3 -m venv /opt/native-tools && \
     pip install --no-cache-dir --timeout 30 meson==1.12.1 ninja==1.13.0 && \
     cargo install cargo-c --version 0.10.26 --locked
 
-FROM scratch AS native-source-cache
+FROM base AS native-source-cache
 WORKDIR /native
 # The manifest supplies the required input when the optional cache is absent.
 COPY tools/native-sources.json tools/native-source-cach[e]/native/ ./
