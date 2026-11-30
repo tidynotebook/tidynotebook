@@ -67,6 +67,7 @@ await test('a lost create answer replays the same body before the next occurrenc
         return { ok: true, value: { kind: 'refused', reason: 'invalid' } };
       },
       context,
+      () => Promise.resolve('done'),
     ),
     'done',
   );
@@ -76,4 +77,49 @@ await test('a lost create answer replays the same body before the next occurrenc
     entries[1]?.digest,
   ]);
   assert.deepEqual(settled, ['first', 'second']);
+});
+
+await test('a refused task write goes to Needs attention only while the workspace can be read', async () => {
+  const command: QueuedTaskCommand = {
+    operation: 'purgeTask',
+    taskId: 'task',
+    body: { deviceId: 'device', mutationId: 'purge', seenRevision: 3 },
+  };
+  const entry = {
+    command,
+    mutationId: 'purge',
+    sequence: 1,
+    digest: 'digest',
+    refusal: null,
+    conflicts: [],
+  };
+  for (const access of ['done', 'access-lost', 'deferred', 'paused'] as const) {
+    const refused: string[] = [];
+    const outcome = await pushTaskQueue(
+      {
+        list: () => Promise.resolve([entry]),
+        settle: (_account, _workspace, row) => {
+          refused.push(row.mutationId);
+          return Promise.resolve();
+        },
+      },
+      'account',
+      'workspace',
+      () =>
+        Promise.resolve({
+          ok: false,
+          problem: { status: 403, code: 'forbidden', fileIds: [] },
+        }),
+      {
+        signal: new AbortController().signal,
+        random: () => 0,
+        id: () => 'id',
+        sleep: () => Promise.resolve(),
+        announce: () => {},
+      },
+      () => Promise.resolve(access),
+    );
+    assert.equal(outcome, access);
+    assert.deepEqual(refused, access === 'done' ? ['purge'] : []);
+  }
 });

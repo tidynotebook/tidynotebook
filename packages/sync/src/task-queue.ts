@@ -174,6 +174,7 @@ export async function pushTaskQueue(
   workspaceId: string,
   send: TaskSender,
   ctx: SyncContext,
+  confirmRead: () => Promise<PushOutcome>,
 ): Promise<PushOutcome> {
   const entries = await store.list(accountId, workspaceId);
   for (const entry of entries) {
@@ -188,7 +189,10 @@ export async function pushTaskQueue(
     }
     const { status, code } = outcome.problem;
     if (status === 401) return 'paused';
-    if (status === 403) return 'access-lost';
+    if (status === 403 || status === 404) {
+      const access = await confirmRead();
+      if (access !== 'done') return access;
+    }
     if (status === 423 || code === 'account_locked') {
       ctx.announce({ kind: 'account-locked' });
       return 'done';
