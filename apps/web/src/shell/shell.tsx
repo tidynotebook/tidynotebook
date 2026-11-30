@@ -1085,6 +1085,7 @@ function ShellFrame({
     return () => observer.disconnect();
   }, [sideTarget]);
   const sideButton = useRef<HTMLButtonElement>(null);
+  const sideOpener = useRef<HTMLElement | null>(null);
   const sideCloseButton = useRef<HTMLButtonElement>(null);
   const focusSideOnOpen = useRef(false);
   const [drawerDetailsOpen, setDrawerDetailsOpen] = useState(false);
@@ -1094,14 +1095,26 @@ function ShellFrame({
     sideAvailable &&
     (drawerDetails ? drawerDetailsOpen : !geometry.right.size.collapsed);
   const toggleRight = geometry.right.toggle;
-  const toggleSide = useCallback(() => {
-    focusSideOnOpen.current = overlay && !sideVisible;
-    if (drawerDetails) setDrawerDetailsOpen((open) => !open);
-    else toggleRight();
-  }, [drawerDetails, toggleRight, overlay, sideVisible]);
+  const toggleSide = useCallback(
+    (opener?: HTMLElement | null) => {
+      focusSideOnOpen.current = overlay && !sideVisible;
+      if (focusSideOnOpen.current) {
+        const active = opener ?? document.activeElement;
+        sideOpener.current =
+          active instanceof HTMLElement && active !== document.body
+            ? active
+            : sideButton.current;
+      }
+      if (drawerDetails) setDrawerDetailsOpen((open) => !open);
+      else toggleRight();
+    },
+    [drawerDetails, toggleRight, overlay, sideVisible],
+  );
   const closeOverlay = useCallback(() => {
     toggleSide();
-    sideButton.current?.focus();
+    const opener = sideOpener.current;
+    (opener?.isConnected ? opener : sideButton.current)?.focus();
+    sideOpener.current = null;
   }, [toggleSide]);
   useEffect(() => {
     if (!overlay || !sideVisible) return;
@@ -1782,7 +1795,7 @@ function ShellFrame({
                 }
                 ariaControls="frame-side"
                 ariaExpanded={sideVisible}
-                onClick={toggleSide}
+                onClick={() => toggleSide(sideButton.current)}
               />
             )}
             <Menu
