@@ -18,6 +18,13 @@ function browser(...args: string[]) {
   ).trim();
 }
 function button(name: string) {
+  browser(
+    'wait',
+    '--fn',
+    "Array.from(document.querySelectorAll('button')).some(b => b.getClientRects().length && !b.disabled && (b.getAttribute('aria-label') || b.textContent.trim()) === " +
+      JSON.stringify(name) +
+      ')',
+  );
   browser('find', 'role', 'button', 'click', '--name', name, '--exact');
 }
 function newForm() {
