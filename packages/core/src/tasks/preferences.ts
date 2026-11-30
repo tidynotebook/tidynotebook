@@ -2,6 +2,7 @@ export type TaskPreferences = {
   readonly timeZone: string | null;
   readonly timeZoneAutomatic: boolean;
   readonly automaticReminderMinutes: number | null;
+  readonly showTaskName: boolean;
   readonly allWorkspaces: boolean;
   readonly version: number;
 };
@@ -10,6 +11,7 @@ export const defaultTaskPreferences: TaskPreferences = {
   timeZone: null,
   timeZoneAutomatic: true,
   automaticReminderMinutes: 0,
+  showTaskName: true,
   allWorkspaces: false,
   version: 0,
 };
@@ -20,6 +22,7 @@ export type TaskPreferencesChange =
       readonly timeZone?: string;
       readonly timeZoneAutomatic?: boolean;
       readonly automaticReminderMinutes?: number | null;
+      readonly showTaskName?: boolean;
       readonly allWorkspaces?: boolean;
     };
 
@@ -64,6 +67,7 @@ export function changedTaskPreferences(
     timeZoneAutomatic: automatic,
     automaticReminderMinutes:
       minutes === undefined ? current.automaticReminderMinutes : minutes,
+    showTaskName: change.showTaskName ?? current.showTaskName,
     allWorkspaces: change.allWorkspaces ?? current.allWorkspaces,
   };
 }

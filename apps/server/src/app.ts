@@ -71,6 +71,7 @@ import {
   createNotificationJobs,
   startNotificationJobs,
 } from './jobs/notifications.ts';
+import { notificationProviders } from './notifications/providers.ts';
 import { seedWelcomeNote } from './auth/welcome-note.ts';
 import { readProperty } from './values.ts';
 import { createMcpProtocol } from './mcp/protocol.ts';
@@ -815,6 +816,7 @@ async function composeApp(
   opened: (() => Promise<void>)[],
 ): Promise<FastifyInstance> {
   const identity = openIdentityStore(config.databaseUrl);
+  const notifications = notificationProviders(config.notifications);
   opened.push(() => identity.close());
   // The attempt counters and the job locks that every process shares.
   const coordination = openCoordination(config.databaseUrl);
@@ -1034,6 +1036,7 @@ async function composeApp(
   const app: FastifyInstance = await createAppWithHandlers(config, {
     handlers: {
       ...createHandlers(config, probes, {
+        channelProviders: notifications.providers,
         store: identity,
         settings,
         verifyPassword: (authUserId, password) =>
@@ -1308,7 +1311,7 @@ async function composeApp(
   const stopNotifications = startNotificationJobs(
     createNotificationJobs(
       notificationWork,
-      [],
+      notifications.adapters,
       createNotificationChannelSeal(config.authSecret),
     ),
     (job) => logger.emit('maintenance.failed', { job }),

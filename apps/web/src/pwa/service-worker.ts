@@ -31,8 +31,15 @@
  * [decision 0044](../../../../docs/decisions/0044-the-worker-stays-out-of-the-first-load.md).
  */
 import {
+  showPushMessage,
+  openNotification,
+  type NotificationClients,
+  type PushScope,
+} from './push-message.ts';
+import {
   forEachBounded,
   isCacheableAsset,
+  notificationAddress,
   preloadedResponse,
   servedByWorker,
 } from './routing.ts';
@@ -43,7 +50,7 @@ import {
  * `navigationPreload` is absent in a browser that does not support it, so the
  * property is optional and every caller checks it.
  */
-type WorkerRegistration = {
+type WorkerRegistration = PushScope['registration'] & {
   readonly navigationPreload?: {
     enable(): Promise<void>;
   };
@@ -52,6 +59,16 @@ type WorkerRegistration = {
 type WorkerScope = {
   readonly location: { readonly origin: string };
   readonly caches: CacheStorage;
+  readonly clients: NotificationClients;
+  readonly navigator: PushScope['navigator'];
+  addEventListener(
+    type: 'push',
+    listener: (event: ExtendableEvent & { data?: { json(): unknown } }) => void,
+  ): void;
+  addEventListener(
+    type: 'notificationclick',
+    listener: (event: ExtendableEvent & { notification: Notification }) => void,
+  ): void;
   readonly registration: WorkerRegistration;
   readonly skipWaiting: () => Promise<void>;
   addEventListener(
@@ -99,6 +116,7 @@ declare const self: WorkerScope;
  * stays unwritten, so a worker that reaches a browser always holds them.
  */
 declare const __NOTESAPP_PRECACHE__: readonly string[];
+const precacheUrls = __NOTESAPP_PRECACHE__;
 
 /**
  * The name of the asset cache of this build.
@@ -158,18 +176,14 @@ async function precacheShell(): Promise<void> {
     // so a missing precache must not fail the install.
     return;
   }
-  await forEachBounded(
-    __NOTESAPP_PRECACHE__,
-    precacheConcurrency,
-    async (url) => {
-      try {
-        const response = await fetch(url);
-        if (response.ok) await cache.put(url, response.clone());
-      } catch {
-        // One asset that does not load must not stop the whole precache.
-      }
-    },
-  );
+  await forEachBounded(precacheUrls, precacheConcurrency, async (url) => {
+    try {
+      const response = await fetch(url);
+      if (response.ok) await cache.put(url, response.clone());
+    } catch {
+      // One asset that does not load must not stop the whole precache.
+    }
+  });
 }
 
 /**
@@ -361,4 +375,32 @@ self.addEventListener('message', (event) => {
       pinnedUrls.delete(new URL(message.url, self.location.origin).href);
     })(),
   );
+});
+
+self.addEventListener('push', (event) => {
+  let payload: unknown;
+  try {
+    payload = event.data?.json();
+  } catch {
+    payload = null;
+  }
+  event.waitUntil(
+    showPushMessage(payload, self, {
+      icon:
+        precacheUrls.find((path) => /\/icon-192[-.]/.test(path)) ??
+        '/icon-192.png',
+      badge:
+        precacheUrls.find((path) => /\/badge-96[-.]/.test(path)) ??
+        '/badge-96.png',
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = notificationAddress(
+    event.notification.data,
+    self.location.origin,
+  );
+  if (url) event.waitUntil(openNotification(url.href, self.clients));
 });

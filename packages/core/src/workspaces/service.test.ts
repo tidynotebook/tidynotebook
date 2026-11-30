@@ -181,7 +181,7 @@ function createFakeStore(): FakeStore {
         ),
       savePreferences: (value: Preferences) => {
         preferences.set(actor.accountId, value);
-        return Promise.resolve();
+        return Promise.resolve(true);
       },
       themes: () => {
         reads.push('themes');

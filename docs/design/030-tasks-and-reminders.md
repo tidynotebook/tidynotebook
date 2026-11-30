@@ -529,7 +529,7 @@ it off.
 | `ntfy`    | Server URL, topic           | Access token, when one is set |
 
 `kind` is text that the adapter registry checks, not a database enum, so a new
-kind needs no migration. Each browser with Web Push is one channel row, bound
+kind needs no migration. The lock screen switch sets the name choice for existing and new channels. Each channel can change its own choice. Each browser with Web Push is one channel row, bound
 to the account that was signed in when it subscribed. Sign out or an account
 switch on that browser removes the subscription and the row. The sealed
 configuration uses the existing auth sealing helper with a purpose of its own.
@@ -582,8 +582,8 @@ Both run as jobs in `apps/server`, in every server process.
 - A job cycle runs every 15 seconds. It computes schedules, plans deliveries,
   then starts the sender, which drains the available deliveries.
   A new schedule, a changed instant or recipient, or a restored reminder is
-  stale if its instant is already more than 5 minutes in the past. In a short transaction it claims due
-  `reminder_schedule` rows with `FOR UPDATE SKIP LOCKED`. For each row, it
+  stale if its instant is already more than 5 minutes in the past. The planner claims due
+  `reminder_schedule` rows with `FOR UPDATE SKIP LOCKED` in a short transaction. For each row, it
   writes one delivery for each enabled channel of the recipient, with the
   schedule generation and the channel revision, and marks the row planned. A
   row more than 12 hours late is marked stale. A computation that
@@ -647,12 +647,17 @@ worker password when the migration runs.
 The adapter signs with VAPID (RFC 8292) and encrypts the payload (RFC 8291).
 The push service of the browser sees only size and time. The service worker
 in `apps/web/src/pwa/service-worker.ts` shows the notification with its tag,
-sets the badge where the browser supports it, and opens the task on a click.
+sets the badge where the browser supports it, and asks the browser to keep the notification visible until the person acts. A click opens the task in an existing app window when possible.
 A click checks access again before it shows the task. The app renews the
 subscription each time it opens. A new VAPID key makes every subscription
 invalid; each browser subscribes again on its next open, and the old rows
 turn off as `gone`. On iPhone, the permission request runs from a tap in the
 Home Screen app.
+
+A device can report an older IANA name that PostgreSQL does not install,
+such as Asia/Calcutta. Store a name that PostgreSQL accepts and that ICU
+recognizes as the same zone, such as Asia/Kolkata. Migration applies the
+same rule to saved preferences. If no equivalent exists, migration clears the zone and logs a warning. In automatic mode the device reports its zone again when the app opens.
 
 The badge is set by the push payload, by the app on each list change, at local
 midnight while the app is open, and when the device comes back online.

@@ -14,6 +14,7 @@ import type {
 import { rowClassName } from '@notesapp/ui';
 import { parkedSaves, type ParkedSave } from '../../lib/parked-saves.ts';
 
+import { useChannelAttention } from '../../pwa/channel-attention.ts';
 import { attentionTitle } from '../../lib/save-status-words.ts';
 export { attentionTitle };
 
@@ -108,7 +109,7 @@ export function useAttentionCount(
   workspaceId: string | null,
 ): number {
   const { saves, tasks } = useParkedSaves(store, accountId, workspaceId);
-  return saves.length + tasks.length;
+  return saves.length + tasks.length + useChannelAttention(accountId).length;
 }
 
 /** A link to the screen, shown only while a save waits there. */

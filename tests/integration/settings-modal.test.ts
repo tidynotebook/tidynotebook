@@ -1298,6 +1298,8 @@ await test('the sidebar has the three groups, the workspace name and no Sign out
     'Devices',
     'API keys',
     'Appearance and editor',
+    'Tasks',
+    'Notifications',
     'Offline',
     'Members',
     'Daily notes',

@@ -1,0 +1,306 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  deleteNotificationChannel,
+  getPushKey,
+  listNotificationChannels,
+  testNotificationChannel,
+  updateNotificationChannel,
+  updatePreferences,
+  type NotificationChannel,
+} from '@notesapp/api-client';
+import {
+  BellIcon,
+  Button,
+  IconButton,
+  Inline,
+  Inset,
+  MoreIcon,
+  ListRow,
+  Notice,
+  Stack,
+  Switch,
+} from '@notesapp/ui';
+import { useSession } from '../../app.tsx';
+import { relativeTime } from '../../lib/relative-time.ts';
+import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
+import {
+  deviceChannelId,
+  forgetPushChannel,
+  pushSupported,
+  syncPushChannel,
+} from '../../pwa/push.ts';
+import { setChannelAttention } from '../../pwa/channel-attention.ts';
+import { SettingsDialog } from './settings-dialog.tsx';
+import { SettingsSection } from './settings-section.tsx';
+
+export function NotificationSettings() {
+  const account = useSession().account;
+  const accountId = account?.accountId;
+  const [channels, setChannels] = useState<NotificationChannel[]>([]),
+    [key, setKey] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false),
+    [message, setMessage] = useState(''),
+    [problem, setProblem] = useState('');
+  const [edit, setEdit] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const currentId = account && deviceChannelId(account.accountId);
+  const showName = account?.preferences.tasks?.showTaskName;
+  const load = useCallback(async () => {
+    const [list, push] = await Promise.all([
+      listNotificationChannels(),
+      getPushKey(),
+    ]);
+    if (!list.data || !push.data)
+      throw new Error('The notification channels did not load.');
+    if (accountId) setChannelAttention(accountId, list.data.channels);
+    setChannels(list.data.channels);
+    setKey(push.data.publicKey);
+  }, [accountId]);
+  useEffect(() => {
+    void load().catch(() =>
+      setProblem('The notification channels did not load.'),
+    );
+  }, [load, showName]);
+  async function act(f: () => Promise<void>) {
+    setMessage('');
+    setProblem('');
+    setBusy(true);
+    try {
+      await f();
+      await load();
+    } catch (error) {
+      setProblem(
+        error instanceof Error
+          ? error.message
+          : 'The channel did not change. Try again.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function subscribe() {
+    if (!account) return;
+    await syncPushChannel(account.accountId, true);
+    setMessage('Notifications are on for this browser.');
+  }
+  function row(c: NotificationChannel) {
+    const name = c.id === currentId ? 'This browser' : c.name;
+    const help =
+      c.kind === 'webpush' && 'browser' in c.publicConfig
+        ? c.publicConfig.browser +
+          '. Web Push.' +
+          (c.lastSuccess
+            ? ' Last reminder ' + relativeTime(c.lastSuccess, Date.now()) + '.'
+            : '')
+        : c.name;
+    const channelHelp = c.disabledReason
+      ? c.disabledReason +
+        (c.kind === 'webpush'
+          ? ' Open the app on that device to subscribe again.'
+          : '')
+      : help;
+    async function change(body: { enabled?: boolean; showTaskName?: boolean }) {
+      const updated = await updateNotificationChannel({
+        path: { channelId: c.id },
+        body,
+      });
+      if (!updated.data) throw new Error('The channel did not change.');
+    }
+    return (
+      <Stack key={c.id} gap={2}>
+        <ListRow
+          leading={<BellIcon />}
+          label={name}
+          help={channelHelp}
+          control={
+            <Inline as="span" align="center" gap={2}>
+              <Button
+                variant="ghost"
+                disabled={busy || !c.enabled}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void act(async () => {
+                    const reply = await testNotificationChannel({
+                      body: { channelId: c.id },
+                    });
+                    if (reply.data?.result !== 'sent')
+                      throw new Error(
+                        'The test notification did not reach the service.',
+                      );
+                    setMessage('Test notification sent.');
+                  });
+                }}
+              >
+                Test
+              </Button>
+              <IconButton
+                size="row"
+                glyph={<MoreIcon />}
+                label={'Settings for ' + name}
+                onClick={() => {
+                  setProblem('');
+                  setEdit(c.id);
+                }}
+              />
+              <Switch
+                hideLabel
+                label={'Enable ' + name}
+                checked={c.enabled}
+                disabled={busy || (!c.enabled && !!c.disabledReason)}
+                onChange={(enabled) => void act(() => change({ enabled }))}
+              />
+            </Inline>
+          }
+        />
+        {edit === c.id && (
+          <SettingsDialog
+            open
+            title={name}
+            titleId="edit-channel-title"
+            onClose={() => setEdit(null)}
+          >
+            {problem && <Notice tone="problem" message={problem} />}
+            <Switch
+              label="Show the task name"
+              checked={c.showTaskName}
+              disabled={busy}
+              onChange={(showTaskName) =>
+                void act(() => change({ showTaskName }))
+              }
+            />
+            <Button
+              variant="ghost"
+              disabled={busy}
+              onClick={() =>
+                void act(async () => {
+                  if (c.id === currentId) await forgetPushChannel();
+                  else if (
+                    !(
+                      await deleteNotificationChannel({
+                        path: { channelId: c.id },
+                      })
+                    ).data
+                  )
+                    throw new Error('The channel was not removed.');
+                  setEdit(null);
+                })
+              }
+            >
+              Remove channel
+            </Button>
+          </SettingsDialog>
+        )}
+      </Stack>
+    );
+  }
+  return (
+    <SettingsSection
+      section={sectionOf(settingsSections, 'notification-channels')}
+      heading="Channels"
+      action={
+        <Inline className="grow" justify="end">
+          <Button variant="secondary" onClick={() => setAdding(true)}>
+            Add channel
+          </Button>
+        </Inline>
+      }
+    >
+      {adding && (
+        <SettingsDialog
+          open
+          title="Add channel"
+          titleId="add-channel-title"
+          actions={
+            <Button variant="secondary" onClick={() => setAdding(false)}>
+              Close
+            </Button>
+          }
+          onClose={() => setAdding(false)}
+        >
+          <Inset padY={2}>
+            <Stack gap={2}>
+              <ListRow
+                leading={<BellIcon />}
+                label="This browser (Web Push)"
+                help={
+                  !key
+                    ? 'Web Push is off on this installation.'
+                    : !pushSupported()
+                      ? 'Open the Home Screen app on iPhone, or use a browser with Web Push.'
+                      : currentId
+                        ? 'This browser already receives reminders.'
+                        : 'Receive task reminders on this device.'
+                }
+                control={
+                  <Button
+                    variant="secondary"
+                    disabled={busy || !key || !pushSupported() || !!currentId}
+                    onClick={() =>
+                      void act(async () => {
+                        await subscribe();
+                        setAdding(false);
+                      })
+                    }
+                  >
+                    Subscribe
+                  </Button>
+                }
+              />
+              {problem && <Notice tone="problem" message={problem} />}
+            </Stack>
+          </Inset>
+        </SettingsDialog>
+      )}
+      {channels.length === 0 && (
+        <p className="text-body text-muted">
+          No channels yet. Add this browser to get task reminders.
+        </p>
+      )}
+      {channels.map(row)}
+      {message && (
+        <Inset as="p" padY={2} role="status" className="text-body text-muted">
+          {message}
+        </Inset>
+      )}
+      {!adding && !edit && problem && (
+        <Notice tone="problem" message={problem} />
+      )}
+    </SettingsSection>
+  );
+}
+
+export function NotificationPrivacy() {
+  const { account, adoptPreferences } = useSession();
+  const [busy, setBusy] = useState(false),
+    [problem, setProblem] = useState('');
+  async function change(showTaskName: boolean) {
+    setBusy(true);
+    setProblem('');
+    try {
+      const result = await updatePreferences({
+        body: { tasks: { showTaskName } },
+      });
+      if (!result.data) throw new Error();
+      adoptPreferences(result.data);
+    } catch {
+      setProblem('The lock screen setting did not change.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <SettingsSection
+      section={sectionOf(settingsSections, 'notification-privacy')}
+      heading="On the lock screen"
+    >
+      <Switch
+        label="Show the task name"
+        hint="Set this for all channels. You can change one channel in its settings."
+        checked={account?.preferences.tasks?.showTaskName ?? true}
+        disabled={busy}
+        onChange={(v) => void change(v)}
+      />
+      {problem && <Notice tone="problem" message={problem} />}
+    </SettingsSection>
+  );
+}

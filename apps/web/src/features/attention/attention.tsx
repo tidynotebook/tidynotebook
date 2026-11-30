@@ -1,3 +1,4 @@
+import { useChannelAttention } from '../../pwa/channel-attention.ts';
 import { generateUUID } from '@notesapp/core';
 import type { QueuedTaskCommand } from '@notesapp/sync';
 import {
@@ -179,6 +180,7 @@ export function AttentionRoute(): ReactNode {
   const session = useSession();
   const { store } = useLocalStore();
   const accountId = session.account?.accountId ?? null;
+  const channels = useChannelAttention(accountId);
   const { saves, tasks, error, reload } = useParkedSaves(
     store,
     accountId,
@@ -245,7 +247,7 @@ export function AttentionRoute(): ReactNode {
   return (
     <Page
       emptyState={
-        saves.length === 0 && tasks.length === 0 ? (
+        saves.length === 0 && tasks.length === 0 && channels.length === 0 ? (
           <EmptyState
             icon={<CheckIcon size={20} />}
             title="No save needs attention"
@@ -261,11 +263,22 @@ export function AttentionRoute(): ReactNode {
         hidden={
           saves.length === 0 &&
           tasks.length === 0 &&
+          channels.length === 0 &&
           error === null &&
           failure === null &&
           notice === ''
         }
       >
+        {channels.map((channel) => (
+          <ListRow
+            key={channel.id}
+            href="?settings=notifications"
+            label={channel.name}
+            help={
+              channel.disabledReason ?? 'Review the channel in Notifications.'
+            }
+          />
+        ))}
         {error === null ? null : <Notice tone="problem" message={error} />}
         {failure === null ? null : <Notice tone="problem" message={failure} />}
         {notice === '' ? null : <StatusRegion message={notice} />}

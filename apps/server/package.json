@@ -30,18 +30,21 @@
     "@notesapp/logging": "workspace:*",
     "@notesapp/markdown": "workspace:*",
     "@notesapp/storage-server": "workspace:*",
+    "@notesapp/ui": "workspace:*",
     "better-auth": "1.7.7",
     "better-call": "1.4.0",
     "drizzle-orm": "catalog:",
     "fastify": "catalog:",
+    "ipaddr.js": "2.5.0",
     "nodemailer": "10.3.1",
     "pg": "catalog:",
     "sharp": "catalog:",
-    "@notesapp/ui": "workspace:*"
+    "web-push": "4.0.0"
   },
   "devDependencies": {
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
+    "@types/web-push": "3.6.4",
     "@types/ws": "catalog:",
     "typescript": "catalog:toolchain"
   }

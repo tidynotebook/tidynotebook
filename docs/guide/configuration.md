@@ -100,6 +100,22 @@ The secret directory holds these files:
 - `smtp_url`, with `docker/compose.mail-url.yaml`.
 - `s3_access_key_id` and `s3_secret_access_key`, with `docker/compose.s3.yaml`.
 
+## Browser reminders
+
+Add `docker/compose.web-push.yaml` to `COMPOSE_FILE` to mount the private key.
+The app enables Web Push when all three values are present. It checks the
+contact address and the key pair at startup.
+
+| Setting                                | Value                                                                                                                                                              |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NOTESAPP_PUSH_VAPID_PUBLIC_KEY`       | The public key from `push_vapid_public_key`.                                                                                                                       |
+| `NOTESAPP_PUSH_VAPID_PRIVATE_KEY_FILE` | The path to `push_vapid_private_key` in the container. The Compose file sets it. The image also accepts the private key through `NOTESAPP_PUSH_VAPID_PRIVATE_KEY`. |
+| `NOTESAPP_PUSH_SUBJECT`                | A contact address for the operator, such as `mailto:admin@example.org` or an HTTPS contact page.                                                                   |
+
+For a private ntfy server, set `NOTESAPP_NOTIFY_PRIVATE_HOSTS` to its exact
+host name. Separate multiple names with commas. The default is empty.
+Web Push services must use public addresses.
+
 ## Object storage
 
 By default the server keeps the images of the notes, an upload that waits for

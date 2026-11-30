@@ -37,7 +37,7 @@ export type AppIcon = {
   /** The pixel size, or null for a drawing that states none. */
   readonly sizes: string | null;
   /** How the installed manifest lists it, or null when it lists it not. */
-  readonly purpose: 'any' | 'maskable' | null;
+  readonly purpose: 'any' | 'maskable' | 'monochrome' | null;
   /** The link relation of the shell, or null when the shell links it not. */
   readonly relation: 'icon' | 'apple-touch-icon' | null;
 };
@@ -78,6 +78,13 @@ export const appIcons: readonly AppIcon[] = [
     type: 'image/png',
     sizes: '512x512',
     purpose: 'any',
+    relation: null,
+  },
+  {
+    file: 'badge-96.png',
+    type: 'image/png',
+    sizes: '96x96',
+    purpose: 'monochrome',
     relation: null,
   },
   {

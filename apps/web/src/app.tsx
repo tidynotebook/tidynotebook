@@ -9,6 +9,8 @@ import type { WorkspaceRecoveryNotice } from './lib/workspace-recovery.ts';
  */
 import {
   createContext,
+  lazy,
+  Suspense,
   Fragment,
   useCallback,
   useContext,
@@ -95,7 +97,7 @@ import {
 } from './lib/sync-state.ts';
 import { subscribeToSystemTheme, systemPrefersDark } from './platform.ts';
 import { webLogger } from './logging.ts';
-import { describeStorageFailure, signOutKeepingWork } from './pwa/lifecycle.ts';
+import { describeStorageFailure } from './pwa/lifecycle.ts';
 import { createSyncSession, type SyncSession } from './pwa/sync-session.ts';
 import {
   startTabNotices,
@@ -117,6 +119,10 @@ export function problemMessage(error: unknown): string {
     webLogger.emit('web.problem', { problemCode: knownCode });
   return problemSentence(knownCode, knownStatus, problemLimit(error));
 }
+
+const TaskNotifications = lazy(() =>
+  import('./pwa/task-notifications.tsx').catch(() => ({ default: () => null })),
+);
 
 /** Where the session stands. */
 export type SessionStatus = 'loading' | 'signed-in' | 'signed-out';
@@ -428,6 +434,7 @@ function useSessionLoader(generation: number): {
   readonly recheck: () => void;
   /** Moves the session epoch on, so a read that runs is dropped. */
   readonly invalidate: () => void;
+  readonly reportError: (message: string) => void;
 } {
   const [status, setStatus] = useState<SessionStatus>('loading');
   const [account, setAccount] = useState<Account | null>(null);
@@ -558,6 +565,7 @@ function useSessionLoader(generation: number): {
     adoptPreferences,
     adoptProfileName,
     recheck,
+    reportError: setError,
     invalidate,
   };
 }
@@ -1751,16 +1759,17 @@ export function AppProviders({
 
   const signedOutStore = storeValue.store;
   const invalidateSession = session.invalidate;
+  const reportError = session.reportError;
   const doSignOut = useCallback(() => {
     async function end(): Promise<void> {
-      // A read of the account that runs now must not bring it back.
+      const { signOutKeepingWork } = await import('./pwa/sign-out.ts');
+      await signOutKeepingWork(signedOutStore);
       invalidateSession();
       rememberAccount(null);
-      await signOutKeepingWork(signedOutStore);
       refresh();
     }
-    void end();
-  }, [refresh, signedOutStore, invalidateSession]);
+    void end().catch(() => reportError('Sign-out failed. Try again.'));
+  }, [refresh, signedOutStore, invalidateSession, reportError]);
 
   const sessionValue = useMemo<SessionValue>(
     () => ({
@@ -1809,6 +1818,9 @@ export function AppProviders({
                 <SessionScope
                   accountKey={session.account?.accountId ?? 'signed-out'}
                 >
+                  <Suspense fallback={null}>
+                    <TaskNotifications />
+                  </Suspense>
                   {children}
                 </SessionScope>
               </NoticesContext.Provider>

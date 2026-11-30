@@ -2842,6 +2842,10 @@ export type RegisterPushChannelInput = {
     id: Uuid;
     name: string;
     browser: string;
+    /**
+     * Renew an existing channel. If the account removed it, return 404.
+     */
+    renewOnly?: boolean;
     keys: {
         auth: string;
         p256dh: string;
@@ -3692,6 +3696,10 @@ export type TaskPreferences = {
      */
     readonly version: number;
     /**
+     * Show task names on the lock screen. A change sets this choice for existing and new channels.
+     */
+    showTaskName: boolean;
+    /**
      * Whether task lists include the other workspaces of the account.
      */
     allWorkspaces: boolean;
@@ -3707,6 +3715,10 @@ export type TaskPreferencesChange = {
      */
     timeZone?: string;
     timeZoneAutomatic?: boolean;
+    /**
+     * Show task names on the lock screen. A change sets this choice for existing and new channels.
+     */
+    showTaskName?: boolean;
     allWorkspaces?: boolean;
     automaticReminderMinutes?: null | 0 | 10 | 30 | 60;
 };
@@ -4636,6 +4648,10 @@ export type RegisterPushChannelInputWritable = {
     id: Uuid;
     name: string;
     browser: string;
+    /**
+     * Renew an existing channel. If the account removed it, return 404.
+     */
+    renewOnly?: boolean;
     endpoint: string;
     keys: {
         auth: string;
@@ -4778,6 +4794,10 @@ export type TaskPreferencesWritable = {
      * Whether the account takes the time zone of its device.
      */
     timeZoneAutomatic: boolean;
+    /**
+     * Show task names on the lock screen. A change sets this choice for existing and new channels.
+     */
+    showTaskName: boolean;
     /**
      * Whether task lists include the other workspaces of the account.
      */
@@ -5942,6 +5962,10 @@ export type RegisterPushChannelErrors = {
      * The actor may not perform this operation.
      */
     403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
     /**
      * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
      */

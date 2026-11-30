@@ -5,6 +5,18 @@
     "repository": "https://github.com/better-auth/utils",
     "license": "MIT"
   },
+  "http_ece": {
+    "versions": ["1.2.1"],
+    "file": "http-ece.txt",
+    "repository": "https://github.com/martinthomson/encrypted-content-encoding",
+    "license": "MIT"
+  },
+  "proxy-agent-negotiate": {
+    "versions": ["1.1.0"],
+    "file": "proxy-agent-negotiate.txt",
+    "repository": "https://github.com/TooTallNate/proxy-agents",
+    "license": "MIT"
+  },
   "format": {
     "versions": ["0.2.2"],
     "file": "format.txt",

@@ -6,7 +6,7 @@ import {
   useParams,
   useSearchParams,
 } from 'react-router';
-import { getTask, type UpdateTaskInput } from '@notesapp/api-client';
+import type { UpdateTaskInput } from '@notesapp/api-client';
 import { useTaskDirectory } from './members.tsx';
 import {
   floatingTimeAt,
@@ -134,33 +134,54 @@ function TaskListPage({
     }
   }
   const readOnly = !view.role || view.role === 'viewer';
-  const localTask = requestedTask
+  const cachedTask = requestedTask
     ? knownTasks.get(workspaceId + requestedTask)
     : undefined;
+  const fromNotification = query.get('notification') === '1';
+  const localTask = fromNotification ? undefined : cachedTask;
+  const [attempt, retry] = useState(0);
   const [linked, setLinked] = useState<{
-    id: string;
+    retryable: boolean;
+    navigation: string;
+    accountId: string;
     task: Task | null;
   } | null>(null);
   useEffect(() => {
     if (localTask || !requestedTask || view.loading || !view.role) return;
     const controller = new AbortController();
-    void getTask({
-      path: { workspaceId, taskId: requestedTask },
-      signal: controller.signal,
-    })
-      .then(({ data }) => {
-        if (!controller.signal.aborted)
-          setLinked({ id: requestedTask, task: data?.task ?? null });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setLinked({ id: requestedTask, task: null });
-      });
+    function finish(task: Task | null, retryable = false) {
+      if (!controller.signal.aborted)
+        setLinked({ retryable, navigation: location.key, accountId, task });
+    }
+    void import('./verify-task-link.ts')
+      .then(({ verifyTaskLink }) =>
+        verifyTaskLink(workspaceId, requestedTask, controller.signal, finish),
+      )
+      .catch(() => finish(null, true));
     return () => controller.abort();
-  }, [localTask, requestedTask, view.loading, view.role, workspaceId]);
+  }, [
+    accountId,
+    location.key,
+    attempt,
+    localTask,
+    requestedTask,
+    view.loading,
+    view.role,
+    workspaceId,
+  ]);
+  const verified =
+    linked?.navigation === location.key &&
+    linked.accountId === accountId &&
+    view.role
+      ? linked
+      : null;
   const chosenTask =
     localTask ??
-    (linked?.id === requestedTask && view.role ? linked?.task : null);
+    (verified?.task &&
+    cachedTask &&
+    cachedTask.revision > verified.task.revision
+      ? cachedTask
+      : verified?.task);
   const selected = chosenTask?.trashedAt ? undefined : chosenTask;
   useDocumentTitle(selected?.title ?? list.label);
   const detailMembers =
@@ -345,34 +366,15 @@ function TaskListPage({
       completion={selectedCompletion}
       complete={() => complete(selected, selectedCompletion)}
       copy={async () => {
-        const occurrenceId = generateUUID(),
-          id = generateUUID();
-        const { writableRepeat } = await import('./input.ts');
         try {
+          const { copyTaskInput } = await import('./input.ts');
+          const body = copyTaskInput(selected, ids());
           await enqueue(selected.workspaceId, {
             operation: 'createTask',
-            body: {
-              ...ids(),
-              id,
-              occurrenceId,
-              position: generateUUID(),
-              title: selected.title,
-              description: selected.description,
-              due: selected.due,
-              priority: selected.priority,
-              assigneeId: selected.assigneeId,
-              repeat: selected.repeat ? writableRepeat(selected.repeat) : null,
-              reminders: selected.reminders
-                .filter((r) => r.kind !== 'absolute' || !r.spent)
-                .map((r) =>
-                  r.kind === 'absolute'
-                    ? { ...r, id: generateUUID(), occurrenceId }
-                    : { ...r, id: generateUUID() },
-                ),
-            },
+            body,
           });
           void navigate(
-            '/w/' + selected.workspaceId + '/tasks/' + list.id + '/' + id,
+            '/w/' + selected.workspaceId + '/tasks/' + list.id + '/' + body.id,
             {
               replace: true,
               state: {
@@ -444,10 +446,21 @@ function TaskListPage({
         description={list.id === 'today' ? dayLabel(today, true) : undefined}
         count={view.loading ? undefined : rows.length}
       />
-      {requestedTask &&
-        !localTask &&
-        linked?.id === requestedTask &&
-        !selected && <Notice message="This task is unavailable." />}
+      {requestedTask && !localTask && verified && !selected && (
+        <Notice
+          message={
+            verified.retryable
+              ? 'Connect to check access to this task.'
+              : 'This task is unavailable.'
+          }
+        >
+          {verified.retryable && (
+            <Button variant="secondary" onClick={() => retry((n) => n + 1)}>
+              Try again
+            </Button>
+          )}
+        </Notice>
+      )}
       {(view.failed || failure) && (
         <Notice
           tone="problem"

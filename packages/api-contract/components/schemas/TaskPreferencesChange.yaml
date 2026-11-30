@@ -9,6 +9,9 @@ properties:
     description: The IANA time zone to use when automatic time zones are off.
   timeZoneAutomatic:
     type: boolean
+  showTaskName:
+    type: boolean
+    description: Show task names on the lock screen. A change sets this choice for existing and new channels.
   allWorkspaces:
     type: boolean
   automaticReminderMinutes:

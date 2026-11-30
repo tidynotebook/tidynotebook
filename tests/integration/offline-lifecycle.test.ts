@@ -34,16 +34,18 @@ import {
   type LocalStore,
 } from '@notesapp/sync';
 import {
-  completePendingSignOut,
   copyPendingToRecovery,
   describeStorageFailure,
   downloadProgress,
   isReadyOffline,
   isRecoveryVisible as isRecordVisible,
+} from '../../apps/web/src/pwa/lifecycle.ts';
+import {
+  completePendingSignOut,
   signOut,
   SignOutBlockedError,
   signOutKeepingWork,
-} from '../../apps/web/src/pwa/lifecycle.ts';
+} from '../../apps/web/src/pwa/sign-out.ts';
 import {
   closeForUpdate,
   holdTabLock,
@@ -54,6 +56,8 @@ import {
   type UpdateRegistration,
   type UpdateWorker,
 } from '../../apps/web/src/pwa/update.ts';
+
+import { taskBadgeCount } from '../../apps/web/src/pwa/task-badge.ts';
 
 const origin = 'https://notes.example.test';
 
@@ -754,4 +758,49 @@ await test('without Web Locks an update waits while another tab holds a live lea
   await store.acquireLease('this-tab', now + 30_000);
   assert.equal(await tabs.closeOthers(), true);
   await store.close();
+});
+
+await test('an offline badge needs a version 2 snapshot for every workspace', async (t) => {
+  const backend = createBackend('badge-completeness');
+  const store = await openLocalStore(origin, backend.options());
+  t.after(() => store.close());
+  const owner = 'badge-owner',
+    space = {
+      workspaceId: 'first',
+      name: 'First',
+      role: 'owner',
+      personal: true,
+    } as const;
+  assert.equal(
+    await taskBadgeCount(owner, space.workspaceId, [space], null, 'UTC'),
+    null,
+  );
+  for (const version of [1, 2]) {
+    const token = 'badge-snapshot-' + version;
+    await store.stageSnapshot(
+      owner,
+      space.workspaceId,
+      token,
+      [],
+      '7',
+      'engine',
+      [],
+      version,
+    );
+    await store.activateSnapshot(token);
+    assert.equal(
+      await taskBadgeCount(owner, space.workspaceId, [space], store, 'UTC'),
+      version === 2 ? 0 : null,
+    );
+  }
+  assert.equal(
+    await taskBadgeCount(
+      owner,
+      space.workspaceId,
+      [space, { ...space, workspaceId: 'second' }],
+      store,
+      'UTC',
+    ),
+    null,
+  );
 });

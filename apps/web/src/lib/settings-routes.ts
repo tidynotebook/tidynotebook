@@ -65,6 +65,20 @@ export const settingsPages = [
     scope: 'Follows your account to every device. Changes apply at once.',
   },
   {
+    path: 'tasks',
+    title: 'Tasks',
+    group: 'Preferences',
+    sections: ['task-lists', 'task-reminders'],
+    scope: 'Task lists and reminders for your account.',
+  },
+  {
+    path: 'notifications',
+    title: 'Notifications',
+    group: 'Preferences',
+    sections: ['notification-channels', 'notification-privacy'],
+    scope: 'Choose where to receive task reminders.',
+  },
+  {
     path: 'offline',
     title: 'Offline',
     group: 'Preferences',

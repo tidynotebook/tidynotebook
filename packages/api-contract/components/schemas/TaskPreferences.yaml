@@ -7,6 +7,7 @@ required:
     timeZoneAutomatic,
     version,
     allWorkspaces,
+    showTaskName,
     automaticReminderMinutes,
   ]
 properties:
@@ -21,6 +22,9 @@ properties:
     minimum: 0
     readOnly: true
     description: The version that a device sends with its time zone report.
+  showTaskName:
+    type: boolean
+    description: Show task names on the lock screen. A change sets this choice for existing and new channels.
   allWorkspaces:
     type: boolean
     description: Whether task lists include the other workspaces of the account.

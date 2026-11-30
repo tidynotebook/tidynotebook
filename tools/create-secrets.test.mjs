@@ -1,3 +1,4 @@
+import { createECDH } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
@@ -15,7 +16,7 @@ import { root } from './workspace.mjs';
 
 const script = join(root, 'tools/ops/create-secrets.sh');
 
-/** The nine files of the script, in the order that it writes them. */
+/** The secret files of the script, in the order that it writes them. */
 const names = [
   'postgres_password',
   'migration_database_url',
@@ -26,6 +27,8 @@ const names = [
   'auth_secret',
   'backup_key',
   'installation_id',
+  'push_vapid_private_key',
+  'push_vapid_public_key',
 ];
 
 /** The pattern that `tools/ops/backup.sh` holds an installation ID to. */
@@ -132,6 +135,14 @@ await test('the script writes every secret with mode 0600 and the owner of the i
       assert.match(values.auth_secret ?? '', /^[0-9a-f]{64}$/);
       assert.ok((values.backup_key ?? '').length >= 32);
       assert.match(values.installation_id ?? '', installationId);
+      const vapid = createECDH('prime256v1');
+      vapid.setPrivateKey(
+        Buffer.from(values.push_vapid_private_key ?? '', 'base64url'),
+      );
+      assert.equal(
+        vapid.getPublicKey().toString('base64url'),
+        values.push_vapid_public_key,
+      );
     },
   });
 });
@@ -187,6 +198,28 @@ await test('a run that fails part way leaves no secret behind', () => {
     inspect: ({ status, secrets }) => {
       assert.notEqual(status, 0);
       assert.deepEqual(readdirSync(secrets), []);
+    },
+  });
+});
+
+await test('an existing installation can add only the Web Push pair', () => {
+  createSecrets({
+    args: (secrets) => ['--push-keys', secrets],
+    prepare: (secrets) => {
+      mkdirSync(secrets);
+      writeFileSync(join(secrets, 'auth_secret'), 'existing');
+    },
+    inspect: ({ status, secrets }) => {
+      assert.equal(status, 0);
+      assert.deepEqual(readdirSync(secrets).sort(), [
+        'auth_secret',
+        'push_vapid_private_key',
+        'push_vapid_public_key',
+      ]);
+      assert.equal(
+        readFileSync(join(secrets, 'auth_secret'), 'utf8'),
+        'existing',
+      );
     },
   });
 });

@@ -4,6 +4,7 @@ import test from 'node:test';
 import { resolveTaskTime } from '@notesapp/core';
 import {
   notificationWorkerUrl,
+  openIdentityStore,
   openNotificationWork,
   withCredentials,
 } from '@notesapp/storage-server';
@@ -11,6 +12,7 @@ import {
   createDisposableDatabase,
   openSession,
   seedWorkspace,
+  memberActor,
 } from './support/database.ts';
 
 await test('the notification worker can only use the five job operations', async (t) => {
@@ -281,7 +283,14 @@ await test('dispatch checks task and channel changes, expires claims, retries an
     await sql.query('select enabled from notification_channels'),
     [{ enabled: true }],
   );
-  await jobs.beginDispatch(replacement);
+  await sql.query(
+    `update tasks t set due_date=(s.instant at time zone 'UTC' - interval '1 minute')::date,
+    due_time=to_char(s.instant at time zone 'UTC' - interval '1 minute','HH24:MI')
+    from reminder_schedule s where s.workspace_id=t.workspace_id and s.task_id=t.id and t.id=$1`,
+    [task],
+  );
+  const afterDeadline = await jobs.beginDispatch(replacement);
+  assert.match(afterDeadline?.message.body ?? '', /^Overdue since /);
   await jobs.recordDeliveryResult(replacement, {
     kind: 'retry',
     afterSeconds: 75,
@@ -552,11 +561,41 @@ await test('new and changed instants have five minutes of grace, and a pending s
   assert.equal(await work.planDueSchedules(), 1);
   const token = await work.claimDelivery();
   assert.ok(token);
+  const dispatch = await work.beginDispatch(token);
   assert.equal(
-    (await work.beginDispatch(token))?.message.url,
+    dispatch?.message.url,
     '/w/' + workspace + '/tasks/today/' + ids.get(-1),
   );
-  await work.recordDeliveryResult(token, { kind: 'accepted' });
+  assert.match(dispatch?.message.body ?? '', /^Due today, /);
+  const scheduled = await sql.query<{ instant: Date }>(
+    'select instant from reminder_schedule where task_id=$1',
+    [ids.get(-1)],
+  );
+  assert.equal(dispatch?.message.timestamp, scheduled[0]?.instant.getTime());
+  await work.recordDeliveryResult(token, { kind: 'retry', afterSeconds: 1 });
+  const identity = openIdentityStore(db.runtimeUrl);
+  try {
+    await identity.account(memberActor(owner, workspace), async (tx) => {
+      const preferences = await tx.preferences();
+      await tx.savePreferences({
+        ...preferences,
+        tasks: { ...preferences.tasks, showTaskName: false },
+      });
+    });
+    assert.deepEqual(
+      await sql.query('select state from notification_deliveries'),
+      [{ state: 'retry' }],
+    );
+    await sql.query(
+      "update notification_deliveries set next_attempt=now() where state='retry'",
+    );
+    const retry = await work.claimDelivery();
+    assert.ok(retry);
+    assert.equal((await work.beginDispatch(retry))?.message.title, 'Reminder');
+    await work.recordDeliveryResult(retry, { kind: 'accepted' });
+  } finally {
+    await identity.close();
+  }
   await sql.query(
     'update account_preferences set automatic_reminder_minutes=60 where account_id=$1',
     [owner],
@@ -615,7 +654,14 @@ await test('notification bodies use the local deadline day and time', async (t) 
       await db.destroy();
     }
   });
+  assert.deepEqual(
+    await sql.query(
+      "select notesapp_deadline_label(date '2026-12-01','04:15','UTC',timestamptz '2026-12-01 04:15:00Z') as label",
+    ),
+    [{ label: 'Due today, 04:15' }],
+  );
   for (const [date, time, label] of [
+    ['2026-12-01', '10:30', 'Due today, 10:30'],
     ['2026-12-01', '14:30', 'Due today, 14:30'],
     ['2026-12-02', '10:00', 'Due tomorrow, 10:00'],
     ['2026-12-04', '10:00', 'Due Fri 4 Dec, 10:00'],

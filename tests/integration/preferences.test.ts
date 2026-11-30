@@ -14,6 +14,7 @@
  * ```
  */
 import assert from 'node:assert/strict';
+import { createECDH, randomUUID, randomBytes } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -51,8 +52,14 @@ import {
   openFileObjectStore,
   openIdentityStore,
   openWorkspaceStore,
+  runMigrations,
 } from '@notesapp/storage-server';
-import { createDisposableDatabase } from './support/database.ts';
+import {
+  createDisposableDatabase,
+  openSession,
+  testPassword,
+  testIdentityPassword,
+} from './support/database.ts';
 import { startTestServer } from './support/server.ts';
 
 function responseOf(response: Response | undefined): Response {
@@ -284,7 +291,7 @@ await test('only the account session manages channels, and neither credentials n
     path,
     body: { name: 'Work', showTaskName: false },
   });
-  assert.equal(changed.data?.revision, 2);
+  assert.equal(changed.data?.revision, 1);
   assert.equal(changed.data?.showTaskName, false);
   assert.deepEqual(
     (await testNotificationChannel({ headers, body: path })).data,
@@ -325,6 +332,116 @@ await test('only the account session manages channels, and neither credentials n
   assert.deepEqual((await listNotificationChannels({ headers })).data, {
     channels: [],
   });
+});
+
+await test('a browser renews a saved push channel without changing its settings or recreating a removed channel', async (t) => {
+  const key = createECDH('prime256v1');
+  key.generateKeys();
+  const publicKey = key.getPublicKey().toString('base64url');
+  const pushServer = await startTestServer({
+    environment: environment(),
+    handlers: (value) =>
+      createHandlers(value, undefined, {
+        store: identity,
+        content,
+        attachments,
+        channelProviders: {
+          supports: (kind) => kind === 'webpush',
+          pushKey: publicKey,
+          test: async () => 'unavailable',
+        },
+      }),
+    identity: adapter.resolver,
+  });
+  configureClient(pushServer.baseUrl, undefined);
+  t.after(async () => {
+    configureClient(server.baseUrl, undefined);
+    await pushServer.close();
+  });
+  const id = randomUUID(),
+    path = { channelId: id };
+  const body = {
+    id,
+    browser: 'Browser',
+    name: 'Desk',
+    endpoint: 'https://example.invalid/push/desk',
+    keys: { p256dh: publicKey, auth: randomBytes(16).toString('base64url') },
+  };
+  assert.equal((await getPushKey({ headers })).data?.publicKey, publicKey);
+  const privacy = await updatePreferences({
+    headers,
+    body: { tasks: { showTaskName: false } },
+  });
+  assert.equal(privacy.data?.tasks?.showTaskName, false);
+  const registered = await registerPushChannel({ headers, body });
+  assert.equal(registered.data?.showTaskName, false);
+  assert.equal(registered.data?.enabled, true);
+  const changed = await updateNotificationChannel({
+    headers,
+    path,
+    body: { showTaskName: false, enabled: false },
+  });
+  assert.equal(changed.data?.revision, 2);
+  const renew = () =>
+    registerPushChannel({ headers, body: { ...body, renewOnly: true } });
+  assert.deepEqual((await renew()).data, changed.data);
+  assert.doesNotMatch(
+    JSON.stringify((await listNotificationChannels({ headers })).data),
+    /example.invalid|p256dh|endpoint/,
+  );
+  await updatePreferences({ headers, body: { tasks: { showTaskName: true } } });
+  assert.equal((await renew()).data?.showTaskName, true);
+  assert.ok((await deleteNotificationChannel({ headers, path })).data);
+  assert.equal((await renew()).response?.status, 404);
+  assert.deepEqual((await listNotificationChannels({ headers })).data, {
+    channels: [],
+  });
+});
+
+await test('device reports and saved aliases use an equivalent time zone recognized by PostgreSQL', async (t) => {
+  const db = await openSession(database.migrationUrl);
+  t.after(() => db.close());
+  const current = (await getAccount({ headers })).data?.preferences.tasks;
+  assert.ok(current);
+  const report = await updatePreferences({
+    headers,
+    body: {
+      tasks: { deviceTimeZone: 'Asia/Calcutta', version: current.version },
+    },
+  });
+  assert.ok(report.data?.tasks?.timeZone);
+  async function checkClock() {
+    const rows = await db.query(
+      "select to_char(timestamptz '2026-03-08 07:00:00+00' at time zone time_zone,'HH24:MI') as local from account_preferences where time_zone is not null",
+    );
+    assert.deepEqual(rows, [{ local: '12:30' }]);
+  }
+  await checkClock();
+  await db.query(
+    "update account_preferences set time_zone='Asia/Calcutta' where time_zone is not null",
+  );
+  await runMigrations({
+    databaseUrl: database.migrationUrl,
+    runtimePassword: testPassword(),
+    authPassword: testIdentityPassword(),
+    documents: createDocumentService(),
+  });
+  await checkClock();
+  await db.query(
+    "update account_preferences set time_zone='Unknown/Zone' where time_zone is not null",
+  );
+  await runMigrations({
+    databaseUrl: database.migrationUrl,
+    runtimePassword: testPassword(),
+    authPassword: testIdentityPassword(),
+    documents: createDocumentService(),
+  });
+  assert.deepEqual(
+    await db.query(
+      'select time_zone from account_preferences where time_zone is not null',
+    ),
+    [],
+  );
 });
 
 await server.close();
