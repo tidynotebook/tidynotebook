@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  oauthConsentRoute,
+  oauthSignInRoute,
+  oauthInvalidMessage,
+} from './oauth-entry.ts';
+import {
   oauthAcceptedScope,
   initialOAuthAccess,
   oauthConsentFacts,
-  oauthConsentRoute,
   oauthFailureMessage,
-  oauthInvalidMessage,
   oauthPageStep,
   oauthRequest,
-  oauthSignInRoute,
 } from './oauth-consent.ts';
 import { returnOf } from './sign-in-return.ts';
 
