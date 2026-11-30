@@ -77,8 +77,15 @@ COPY patches ./patches
 # Install all dependencies including build tooling
 RUN pnpm install --frozen-lockfile
 
+COPY docker/build-sharp.mjs ./docker/
+RUN node docker/build-sharp.mjs
+
 # Fetch the reviewed archives once per manifest or optional archive change.
 COPY tools/distribution-target.mjs tools/native-sources.mjs tools/workspace.mjs ./tools/
+COPY tools/native-sources.json ./tools/
+# Bundle the same verified archives that built the native libraries.
+RUN --mount=type=bind,from=native-libraries,source=/sources,target=/native-source-inputs,readonly \
+    node tools/native-sources.mjs /prod/licenses/native-source /native-source-inputs
 COPY tools/base-sources.json tools/runner-sources.json ./tools/
 COPY tools/base-sources.json tools/native-source-cach[e]/base/ /source-inputs/base/
 COPY tools/runner-sources.json tools/native-source-cach[e]/runner/ /source-inputs/runner/
@@ -96,14 +103,11 @@ COPY apps ./apps
 # Build contracts, libraries, web client, and server
 RUN pnpm build
 RUN --mount=type=cache,target=/root/.cache/pnpm,sharing=locked pnpm --filter @notesapp/server deploy --prod /prod/server
-RUN node docker/build-sharp.mjs
+RUN node docker/install-sharp.mjs
 RUN node tools/runtime-dependencies.mjs /prod/server
 RUN node tools/distribution-notices.mjs /prod/server /prod/licenses
 RUN node tools/distribution-notices.mjs /usr/local/lib/node_modules/npm /prod/licenses/base-npm
 RUN node tools/distribution-target.mjs tools/base-packages.json /prod/licenses/base-source-inventory.json /prod/server
-# Bundle the same verified archives that built the native libraries.
-RUN --mount=type=bind,from=native-libraries,source=/sources,target=/native-source-inputs,readonly \
-    node tools/native-sources.mjs /prod/licenses/native-source /native-source-inputs
 RUN mv /prod/licenses/base-source-inventory.json /prod/licenses/base-source/original-binaries.json
 # The archive holds the preferred first-party source and the exact build inputs.
 RUN tar --exclude='node_modules' --exclude='dist' --exclude='*.tsbuildinfo' \
