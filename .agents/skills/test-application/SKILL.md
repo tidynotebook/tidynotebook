@@ -24,9 +24,13 @@ NOTESAPP_DATABASE_DIR=$PWD/.local-app/unused-database
 NOTESAPP_STORAGE_DIR=$PWD/.local-app/unused-storage
 NOTESAPP_BREACH_CHECK=off
 EOF
+docker build --target native-libraries --build-arg BUILDKIT_INLINE_CACHE=1 --cache-from localhost/notesapp-native:local -t localhost/notesapp-native:local .
 docker compose --env-file .local-app/compose.env -p notesapp-local -f docker-compose.yml -f compose.local.yaml down --volumes --remove-orphans
 docker compose --env-file .local-app/compose.env -p notesapp-local -f docker-compose.yml -f compose.local.yaml up --build -d --wait
 ```
+
+The tagged native image keeps the build layers and their cache records between worktrees.
+Build this target before each local deployment so a native input change updates the image.
 
 The local override replaces host data mounts with disposable named volumes.
 The deployment uses the production image, entry point, migrations, and health check.

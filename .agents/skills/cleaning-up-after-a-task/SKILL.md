@@ -22,6 +22,7 @@ Remove its ignored local files, including disposable secrets and screenshots
 that are already attached to the PR.
 Remove remaining core development images, volumes, networks, and build cache.
 Use Docker labels and image references to select core resources.
+Keep the shared `localhost/notesapp-native:local` image for future local builds.
 Keep resources used by another active task or an unrelated project.
 Do not use a machine-wide prune that can remove unrelated resources.
 Never change a remote Docker context, release tag, or published asset.

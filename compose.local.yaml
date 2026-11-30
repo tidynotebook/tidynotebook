@@ -5,6 +5,9 @@ services:
     volumes: !override
       - database:/var/lib/postgresql
   app:
+    build:
+      cache_from:
+        - localhost/notesapp-native:local
     restart: 'no'
     volumes: !override
       - storage:/var/lib/notesapp
