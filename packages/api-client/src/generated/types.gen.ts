@@ -996,6 +996,13 @@ export type CreateFileInput = {
     message?: CheckpointMessage;
 };
 
+export type CreateNotificationChannelInput = {
+    kind: 'ntfy';
+    name: string;
+    publicConfig: NtfyChannelConfig;
+    showTaskName?: boolean;
+};
+
 /**
  * What to publish, and how a reader reaches it.
  */
@@ -2004,6 +2011,32 @@ export type MutationReceipt = {
     readonly accepted: AcceptedChangeset | null;
 };
 
+export type NotificationChannel = {
+    id: Uuid;
+    kind: string;
+    name: string;
+    enabled: boolean;
+    showTaskName: boolean;
+    revision: number;
+    publicConfig: NtfyChannelConfig | PushChannelConfig;
+    lastSuccess: string | null;
+    failureCount: number;
+    disabledReason: string | null;
+};
+
+export type NotificationChannelList = {
+    channels: Array<NotificationChannel>;
+};
+
+export type NotificationTestResult = {
+    result: 'sent' | 'unavailable' | 'failed';
+};
+
+export type NtfyChannelConfig = {
+    server: string;
+    topic: string;
+};
+
 /**
  * Client metadata from the authorization server. Names are client claims.
  */
@@ -2746,6 +2779,14 @@ export type PurgedFiles = {
     reclaimedBytes: number;
 };
 
+export type PushChannelConfig = {
+    browser: string;
+};
+
+export type PushKey = {
+    publicKey: string | null;
+};
+
 /**
  * State of one startup requirement.
  */
@@ -2796,6 +2837,16 @@ export type ReadingTicketGrant = {
  * The value that a reader carries after it gives the password of a link. It is bound to that one link, it lives 12 hours, and a read does not move its expiry. The server keeps only a digest of it.
  */
 export type ReadingTicketValue = string;
+
+export type RegisterPushChannelInput = {
+    id: Uuid;
+    name: string;
+    browser: string;
+    keys: {
+        auth: string;
+        p256dh: string;
+    };
+};
 
 /**
  * Confirmation that the account exists and that its session started.
@@ -3735,6 +3786,10 @@ export type TemplateSettingsInput = {
     folder: string;
 };
 
+export type TestNotificationChannelInput = {
+    channelId: Uuid;
+} | CreateNotificationChannelInput;
+
 /**
  * One colour of an imported theme, as a hash and six hexadecimal digits.
  */
@@ -3855,6 +3910,13 @@ export type UpdateFileInput = {
      * Name of this checkpoint, or null.
      */
     message?: CheckpointMessage;
+};
+
+export type UpdateNotificationChannelInput = {
+    name?: string;
+    enabled?: boolean;
+    showTaskName?: boolean;
+    publicConfig?: NtfyChannelConfig;
 };
 
 /**
@@ -4379,6 +4441,14 @@ export type AuthSignOutWritable = {
     [key: string]: never;
 };
 
+export type CreateNotificationChannelInputWritable = {
+    kind: 'ntfy';
+    name: string;
+    publicConfig: NtfyChannelConfig;
+    accessToken?: string;
+    showTaskName?: boolean;
+};
+
 /**
  * What to publish, and how a reader reaches it.
  */
@@ -4558,6 +4628,17 @@ export type PublishedReportFormInputWritable = {
     note?: string;
 };
 
+export type RegisterPushChannelInputWritable = {
+    id: Uuid;
+    name: string;
+    browser: string;
+    endpoint: string;
+    keys: {
+        auth: string;
+        p256dh: string;
+    };
+};
+
 /**
  * What a person gives to make an account. The address comes from the invitation.
  */
@@ -4703,6 +4784,18 @@ export type TaskPreferencesWritable = {
     automaticReminderMinutes: null | 0 | 10 | 30 | 60;
 };
 
+export type TestNotificationChannelInputWritable = {
+    channelId: Uuid;
+} | CreateNotificationChannelInputWritable;
+
+export type UpdateNotificationChannelInputWritable = {
+    name?: string;
+    enabled?: boolean;
+    showTaskName?: boolean;
+    publicConfig?: NtfyChannelConfig;
+    accessToken?: string | null;
+};
+
 /**
  * Sync protocol to read. The default is version 1.
  */
@@ -4727,6 +4820,11 @@ export type TaskListScope = 'workspace' | 'all';
  * The list to read.
  */
 export type TaskListKind = 'inbox' | 'today' | 'upcoming' | 'assignedToMe' | 'assignedToOthers' | 'trash';
+
+/**
+ * Identifier of the notification channel.
+ */
+export type ChannelId = Uuid;
 
 /**
  * Identifier of the task.
@@ -5705,6 +5803,401 @@ export type RevokeApiKeyResponses = {
 };
 
 export type RevokeApiKeyResponse = RevokeApiKeyResponses[keyof RevokeApiKeyResponses];
+
+export type ListNotificationChannelsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/account/notification-channels';
+};
+
+export type ListNotificationChannelsErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type ListNotificationChannelsError = ListNotificationChannelsErrors[keyof ListNotificationChannelsErrors];
+
+export type ListNotificationChannelsResponses = {
+    /**
+     * List notification channels.
+     */
+    200: NotificationChannelList;
+};
+
+export type ListNotificationChannelsResponse = ListNotificationChannelsResponses[keyof ListNotificationChannelsResponses];
+
+export type CreateNotificationChannelData = {
+    /**
+     * Add an ntfy channel.
+     */
+    body: CreateNotificationChannelInputWritable;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/account/notification-channels';
+};
+
+export type CreateNotificationChannelErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type CreateNotificationChannelError = CreateNotificationChannelErrors[keyof CreateNotificationChannelErrors];
+
+export type CreateNotificationChannelResponses = {
+    /**
+     * Add an ntfy channel.
+     */
+    201: NotificationChannel;
+};
+
+export type CreateNotificationChannelResponse = CreateNotificationChannelResponses[keyof CreateNotificationChannelResponses];
+
+export type RegisterPushChannelData = {
+    /**
+     * Register this browser for Web Push.
+     */
+    body: RegisterPushChannelInputWritable;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/account/notification-channels/push';
+};
+
+export type RegisterPushChannelErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type RegisterPushChannelError = RegisterPushChannelErrors[keyof RegisterPushChannelErrors];
+
+export type RegisterPushChannelResponses = {
+    /**
+     * Register this browser for Web Push.
+     */
+    200: NotificationChannel;
+};
+
+export type RegisterPushChannelResponse = RegisterPushChannelResponses[keyof RegisterPushChannelResponses];
+
+export type GetPushKeyData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/account/notification-channels/push-key';
+};
+
+export type GetPushKeyErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type GetPushKeyError = GetPushKeyErrors[keyof GetPushKeyErrors];
+
+export type GetPushKeyResponses = {
+    /**
+     * Read the public key for Web Push.
+     */
+    200: PushKey;
+};
+
+export type GetPushKeyResponse = GetPushKeyResponses[keyof GetPushKeyResponses];
+
+export type TestNotificationChannelData = {
+    /**
+     * Send a test notification.
+     */
+    body: TestNotificationChannelInputWritable;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/account/notification-channels/test';
+};
+
+export type TestNotificationChannelErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type TestNotificationChannelError = TestNotificationChannelErrors[keyof TestNotificationChannelErrors];
+
+export type TestNotificationChannelResponses = {
+    /**
+     * Send a test notification.
+     */
+    200: NotificationTestResult;
+};
+
+export type TestNotificationChannelResponse = TestNotificationChannelResponses[keyof TestNotificationChannelResponses];
+
+export type DeleteNotificationChannelData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the notification channel.
+         */
+        channelId: Uuid;
+    };
+    query?: never;
+    url: '/api/account/notification-channels/{channelId}';
+};
+
+export type DeleteNotificationChannelErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type DeleteNotificationChannelError = DeleteNotificationChannelErrors[keyof DeleteNotificationChannelErrors];
+
+export type DeleteNotificationChannelResponses = {
+    /**
+     * Remove a notification channel.
+     */
+    200: Removed;
+};
+
+export type DeleteNotificationChannelResponse = DeleteNotificationChannelResponses[keyof DeleteNotificationChannelResponses];
+
+export type UpdateNotificationChannelData = {
+    /**
+     * Change a notification channel.
+     */
+    body: UpdateNotificationChannelInputWritable;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the notification channel.
+         */
+        channelId: Uuid;
+    };
+    query?: never;
+    url: '/api/account/notification-channels/{channelId}';
+};
+
+export type UpdateNotificationChannelErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+};
+
+export type UpdateNotificationChannelError = UpdateNotificationChannelErrors[keyof UpdateNotificationChannelErrors];
+
+export type UpdateNotificationChannelResponses = {
+    /**
+     * Change a notification channel.
+     */
+    200: NotificationChannel;
+};
+
+export type UpdateNotificationChannelResponse = UpdateNotificationChannelResponses[keyof UpdateNotificationChannelResponses];
 
 export type OpenAccountPortalData = {
     /**

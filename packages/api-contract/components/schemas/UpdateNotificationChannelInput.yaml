@@ -1,0 +1,21 @@
+type: object
+additionalProperties: false
+properties:
+  name:
+    type: string
+    minLength: 1
+    maxLength: 120
+  enabled:
+    type: boolean
+  showTaskName:
+    type: boolean
+  publicConfig:
+    $ref: ./NtfyChannelConfig.yaml
+  accessToken:
+    type:
+      - string
+      - 'null'
+    minLength: 1
+    maxLength: 2048
+    writeOnly: true
+minProperties: 1

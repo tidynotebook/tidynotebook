@@ -1,0 +1,10 @@
+type: object
+additionalProperties: false
+properties:
+  publicKey:
+    type:
+      - string
+      - 'null'
+    maxLength: 256
+required:
+  - publicKey

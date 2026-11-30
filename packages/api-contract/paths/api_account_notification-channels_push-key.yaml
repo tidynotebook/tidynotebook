@@ -1,0 +1,27 @@
+get:
+  operationId: getPushKey
+  summary: Read the public key for Web Push.
+  description: Returns null when Web Push is off on this installation.
+  tags:
+    - accounts
+  security:
+    - sessionCookie: []
+  parameters:
+    - $ref: ../components/parameters/RequestId.yaml
+  responses:
+    '200':
+      description: Read the public key for Web Push.
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/PushKey.yaml
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '423':
+      $ref: ../components/responses/AccountLocked.yaml
+    '500':
+      $ref: ../components/responses/ServerError.yaml

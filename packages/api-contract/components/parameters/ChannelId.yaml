@@ -1,0 +1,8 @@
+name: channelId
+in: path
+style: simple
+explode: false
+required: true
+description: Identifier of the notification channel.
+schema:
+  $ref: ../schemas/Uuid.yaml

@@ -1,0 +1,41 @@
+type: object
+additionalProperties: false
+properties:
+  id:
+    $ref: ./Uuid.yaml
+  name:
+    type: string
+    minLength: 1
+    maxLength: 120
+  browser:
+    type: string
+    minLength: 1
+    maxLength: 120
+  endpoint:
+    type: string
+    minLength: 1
+    maxLength: 2048
+    format: uri
+    pattern: ^https://
+    writeOnly: true
+  keys:
+    type: object
+    additionalProperties: false
+    properties:
+      auth:
+        type: string
+        minLength: 1
+        maxLength: 512
+      p256dh:
+        type: string
+        minLength: 1
+        maxLength: 512
+    required:
+      - auth
+      - p256dh
+required:
+  - id
+  - name
+  - browser
+  - endpoint
+  - keys

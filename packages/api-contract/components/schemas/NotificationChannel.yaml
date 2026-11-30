@@ -1,0 +1,48 @@
+type: object
+additionalProperties: false
+properties:
+  id:
+    $ref: ./Uuid.yaml
+  kind:
+    type: string
+  name:
+    type: string
+    minLength: 1
+    maxLength: 120
+  enabled:
+    type: boolean
+  showTaskName:
+    type: boolean
+  revision:
+    type: integer
+    minimum: 1
+    maximum: 2147483647
+  publicConfig:
+    oneOf:
+      - $ref: ./NtfyChannelConfig.yaml
+      - $ref: ./PushChannelConfig.yaml
+  lastSuccess:
+    type:
+      - string
+      - 'null'
+    format: date-time
+  failureCount:
+    type: integer
+    minimum: 0
+    maximum: 2147483647
+  disabledReason:
+    type:
+      - string
+      - 'null'
+    maxLength: 160
+required:
+  - id
+  - kind
+  - name
+  - enabled
+  - showTaskName
+  - revision
+  - publicConfig
+  - lastSuccess
+  - failureCount
+  - disabledReason
