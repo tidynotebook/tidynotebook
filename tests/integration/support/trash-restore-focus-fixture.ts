@@ -34,7 +34,7 @@ export function reset(store: LocalStore, noteId: string, notePath: string) {
 }
 
 export function useSession() {
-  return { account: { accountId } };
+  return { account: { accountId, preferences: {} } };
 }
 export function useWorkspaceRole(): 'owner' {
   return 'owner';
