@@ -347,10 +347,8 @@ await test('ntfy test sends use the saved token only on its own server', async (
           supports: (kind) => kind === 'ntfy',
           pushKey: null,
           async test(channel, secret) {
-            sends.push({
-              config: channel.publicConfig,
-              secret: JSON.parse(secret),
-            });
+            const saved: unknown = JSON.parse(secret);
+            sends.push({ config: channel.publicConfig, secret: saved });
             return 'sent';
           },
         },
