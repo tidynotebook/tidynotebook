@@ -463,11 +463,13 @@ requires the protocol upgrade before the new format.
   completions names, with all its fields. A `task` feed record also carries a
   completed task, so the client always has the title of a completion it shows.
   Older completions and their tasks are an online read.
-- The server pins the version and the included areas in the snapshot header.
-  A file item pins its revision. A task or completion item pins its value at
-  the same cursor, because later edits can change a task or remove a
-  completion. Existing snapshot rows use version 1 and keep their pinned
-  revisions.
+- The server takes the included areas from the caller's verified grant and
+  stores them with the protocol version in the snapshot header. The capture
+  reads only those areas. A file item pins one revision. A task item freezes
+  the task, its reminders and its recent completions in the capture
+  transaction. Each item has exactly one form. Later edits and a Reopen do
+  not change a captured page. Existing snapshot rows use version 1. The
+  same expiry and cleanup remove the task items with their snapshot.
 - The device stores each feed page and its cursor in one IndexedDB
   transaction, so a crash cannot skip a record.
 
@@ -714,8 +716,9 @@ The new rule, for both:
   smallest panel of 224 px next to the 48 px rail, and 256 to 480 px on the
   right.
 - A drag past the minimum by 48 px hides the panel when the pointer is
-  released. The edge shows this before the release.
-- A drag from the edge of a hidden panel opens it.
+  released. During a drag, the edge shows the width in pixels. Past the
+  threshold, it shows "Release to hide".
+- A drag from the edge of a hidden, docked panel opens it.
 - A double click on the edge restores the default width.
 - The edge shows a 2 px line on hover after 150 ms, and while dragging.
 - Each edge is a focusable `separator` (`tabindex="0"`,
@@ -736,13 +739,17 @@ The new rule, for both:
 - The content column keeps at least the note measure plus its gutters, from
   the measured frame width and the computed gutters, not from fixed numbers.
   When the two panels leave less, the right side region covers the content
-  edge, keeps its stored width, and has a Close button. Escape closes it and
+  edge and keeps its stored width. This overlay starts closed on load and
+  navigation. The person opens it with the header button or the palette.
+  Its header has the region title on the left and a close button on the right.
+  Its open edge has a shadow. Escape closes it and
   returns focus to the control that opened it. When the left sidebar alone
   leaves less, it becomes the drawer that the phone layout already has, and
   keeps its stored width for when it fits again. On a phone the content
   shrinks as today. Browser tests check the defaults at 1279 and 1280 px.
 - The header gets a button for the right side region at its right end, the
-  mirror of the sidebar button at its left end. A palette action does the
+  mirror of the sidebar button at its left end. In drawer mode the button
+  stays hidden unless the page offers a sheet. A palette action does the
   same.
 
 A width set by a person is browser geometry, like an overlay position, which

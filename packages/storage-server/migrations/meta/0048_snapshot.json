@@ -1,5 +1,5 @@
 {
-  "id": "015a3d40-ed20-47ea-bbb9-87cfc6526ae5",
+  "id": "412fd1f5-a0b0-4d11-85e0-0e63c938b5be",
   "prevId": "fb96298f-e8ec-4fea-8f9b-f487cbb7caa1",
   "version": "7",
   "dialect": "postgresql",
@@ -5552,7 +5552,7 @@
       "checkConstraints": {
         "snapshot_item_content": {
           "name": "snapshot_item_content",
-          "value": "(\"snapshot_items\".\"kind\" = 'file' and \"snapshot_items\".\"file_id\" is not null and \"snapshot_items\".\"revision_id\" is not null and \"snapshot_items\".\"payload\" is null) or\n      (\"snapshot_items\".\"kind\" in ('task','task_completion') and \"snapshot_items\".\"file_id\" is null and \"snapshot_items\".\"revision_id\" is null and \"snapshot_items\".\"payload\" is not null)"
+          "value": "(\"snapshot_items\".\"kind\" = 'file' and \"snapshot_items\".\"file_id\" is not null and \"snapshot_items\".\"revision_id\" is not null and \"snapshot_items\".\"payload\" is null) or\n      (\"snapshot_items\".\"kind\" = 'task' and \"snapshot_items\".\"file_id\" is null and \"snapshot_items\".\"revision_id\" is null and \"snapshot_items\".\"payload\" is not null)"
         }
       },
       "isRLSEnabled": false

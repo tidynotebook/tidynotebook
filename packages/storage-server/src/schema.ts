@@ -1004,7 +1004,7 @@ export const snapshots = pgTable(
   ],
 );
 
-/** One pinned revision inside a snapshot page. */
+/** One pinned file revision or one frozen task inside a snapshot page. */
 export const snapshotItems = pgTable(
   'snapshot_items',
   {
@@ -1025,7 +1025,7 @@ export const snapshotItems = pgTable(
     check(
       'snapshot_item_content',
       sql`(${table.kind} = 'file' and ${table.fileId} is not null and ${table.revisionId} is not null and ${table.payload} is null) or
-      (${table.kind} in ('task','task_completion') and ${table.fileId} is null and ${table.revisionId} is null and ${table.payload} is not null)`,
+      (${table.kind} = 'task' and ${table.fileId} is null and ${table.revisionId} is null and ${table.payload} is not null)`,
     ),
     foreignKey({
       name: 'snapshot_items_revision_fk',

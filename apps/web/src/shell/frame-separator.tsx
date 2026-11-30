@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { focusOutlineInset, frameEdgeHover } from '@notesapp/ui';
+import { Inset, focusOutlineInset, frameEdgeHover } from '@notesapp/ui';
 import {
   panelLimits,
   panelWidth,
@@ -123,6 +123,18 @@ export function FrameSeparator({
         event.preventDefault();
         commit({ width: panelWidth(edge, width), collapsed: false });
       }}
-    />
+    >
+      {hint && (
+        <Inset
+          as="span"
+          padX={2}
+          padY={1}
+          aria-hidden="true"
+          className={`pointer-events-none absolute top-2 w-max rounded-md text-secondary shadow-overlay ${edge === 'right' ? 'left-full translate-x-2' : 'right-full -translate-x-2'} ${hint === 'hide' ? 'bg-danger-fill text-on-danger' : 'border border-overlay-edge bg-overlay text-strong'}`}
+        >
+          {hint === 'hide' ? 'Release to hide' : `${size.width} px`}
+        </Inset>
+      )}
+    </div>
   );
 }
