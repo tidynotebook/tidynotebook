@@ -4,6 +4,7 @@ import { createCollaborationHandlers } from './routes/collaboration.ts';
 import {
   createMailPasswordSeal,
   createLiveRelaySeal,
+  createNotificationChannelSeal,
   createWorkspaceInvitationSeal,
 } from './auth/seal.ts';
 import { installationFooterColumns } from '@notesapp/ui/public-footer';
@@ -66,7 +67,6 @@ import {
   refuseLocked,
   requestActor,
 } from './auth/actor.ts';
-import { createNotificationChannelSeal } from './auth/seal.ts';
 import {
   createNotificationJobs,
   startNotificationJobs,

@@ -58,7 +58,7 @@ export function startNotificationJobs(
   const operations = [
     { name: 'schedules', run: jobs.compute },
     { name: 'planner', run: jobs.plan },
-    { name: 'sender', run: jobs.send },
+    { name: 'sender', run: () => jobs.send() },
   ] as const;
   const runners = operations.map(({ name, run }) => {
     let active: Promise<void> | undefined;
@@ -79,7 +79,7 @@ export function startNotificationJobs(
     start();
     return () => {
       clearInterval(timer);
-      return active;
+      return active ?? Promise.resolve();
     };
   });
   return async () => {
