@@ -24,7 +24,13 @@ export async function verifyTaskLink(
     if (signal.aborted) return;
     finish(task, retryable);
     if (retryable)
-      window.addEventListener('online', read, { once: true, signal });
+      window.addEventListener(
+        'online',
+        () => {
+          void read();
+        },
+        { once: true, signal },
+      );
   }
   await read();
 }
