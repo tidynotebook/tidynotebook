@@ -52,6 +52,27 @@ await test('task rows follow workspace roles through Trash and purge', async (t)
     "insert into account_preferences(account_id,time_zone,automatic_reminder_minutes) values ($1,'Asia/Kolkata',null) on conflict(account_id) do update set time_zone=excluded.time_zone,automatic_reminder_minutes=null",
     [owner],
   );
+  const migration = await openSession(database.migrationUrl);
+  sessions.push(migration);
+  const requestVersion =
+    'select preference_version from schedule_requests where account_id=$1';
+  assert.deepEqual(await migration.query(requestVersion, [owner]), [
+    { preference_version: 1 },
+  ]);
+  await admin.query(
+    "update account_preferences set theme='dark' where account_id=$1",
+    [owner],
+  );
+  assert.deepEqual(await migration.query(requestVersion, [owner]), [
+    { preference_version: 1 },
+  ]);
+  await admin.query(
+    'update account_preferences set time_zone_automatic=false where account_id=$1',
+    [owner],
+  );
+  assert.deepEqual(await migration.query(requestVersion, [owner]), [
+    { preference_version: 2 },
+  ]);
   const clock = 'select * from notesapp_task_clock($1,$2,$3)';
   assert.deepEqual(await reader.query(clock, [workspaceId, owner, editor]), [
     { zone: 'Asia/Kolkata', automatic_minutes: null },
@@ -103,21 +124,43 @@ await test('task rows follow workspace roles through Trash and purge', async (t)
     { id: channelId },
   ]);
   assert.deepEqual(await writer.query(readChannel, [channelId]), []);
-  const token = randomUUID();
-  await admin.query(
-    `insert into snapshots (token_hash,workspace_id,account_id,cursor,item_count,page_size,expires_at,protocol_version,includes_notes,includes_tasks)
-     values ($1,$2,$3,0,1,20,now()-interval '1 minute',2,false,true)`,
-    [token, workspaceId, owner],
+  const token = randomUUID(),
+    notesOnlyToken = randomUUID();
+  const reminderId = randomUUID(),
+    completionId = randomUUID();
+  await writer.query(
+    "insert into task_reminders (workspace_id,task_id,id,kind,minutes) values ($1,$2,$3,'relative',30)",
+    [workspaceId, taskId, reminderId],
   );
+  await writer.query(
+    'insert into task_completions (workspace_id,task_id,id,occurrence_id,completed_at,completed_by) values ($1,$2,$3,$4,now(),$5)',
+    [workspaceId, taskId, completionId, randomUUID(), editor],
+  );
+  await admin.query('begin');
+  for (const [hash, includeTasks] of [
+    [token, true],
+    [notesOnlyToken, false],
+  ] as const) {
+    await admin.query(
+      `insert into snapshots (token_hash,workspace_id,account_id,cursor,item_count,page_size,expires_at,protocol_version,includes_notes,includes_tasks)
+       values ($1,$2,$3,0,$4,20,now()-interval '1 minute',2,$5,$6)`,
+      [
+        hash,
+        workspaceId,
+        owner,
+        includeTasks ? 1 : 0,
+        !includeTasks,
+        includeTasks,
+      ],
+    );
+    await admin.query(
+      "select notesapp_freeze_snapshot_tasks($1,now()- interval '90 days')",
+      [hash],
+    );
+  }
+  await admin.query('commit');
   const item =
     'insert into snapshot_items (token_hash,ordinal,workspace_id,kind,payload) values ($1,$2,$3,$4,$5)';
-  await admin.query(item, [
-    token,
-    0,
-    workspaceId,
-    'task',
-    { task: { id: taskId, title: 'Visit' }, completions: [] },
-  ]);
   assert.equal(
     (await admin.failure(item, [token, 1, workspaceId, 'file', {}])).code,
     '23514',
@@ -133,10 +176,7 @@ await test('task rows follow workspace roles through Trash and purge', async (t)
   );
   const visibleItems = 'select ordinal from snapshot_items where token_hash=$1';
   assert.deepEqual(await admin.query(visibleItems, [token]), [{ ordinal: 0 }]);
-  await admin.query(
-    "select * from notesapp_cleanup_sync(now(),now()-interval '90 days')",
-  );
-  assert.deepEqual(await admin.query(visibleItems, [token]), []);
+  assert.deepEqual(await admin.query(visibleItems, [notesOnlyToken]), []);
   const purge = 'delete from tasks where id=$1 returning id';
   assert.deepEqual(await admin.query(purge, [taskId]), []);
   assert.deepEqual(
@@ -165,6 +205,17 @@ await test('task rows follow workspace roles through Trash and purge', async (t)
   );
   assert.deepEqual(await writer.query(purge, [taskId]), []);
   assert.deepEqual(await admin.query(purge, [taskId]), [{ id: taskId }]);
+  assert.deepEqual(
+    await admin.query(
+      "select payload->'task'->>'title' as title,payload->'task'->'reminders'->0->>'id' as reminder,payload->'completions'->0->>'id' as completion from snapshot_items where token_hash=$1",
+      [token],
+    ),
+    [{ title: 'Visit', reminder: reminderId, completion: completionId }],
+  );
+  await admin.query(
+    "select * from notesapp_cleanup_sync(now(),now()-interval '90 days')",
+  );
+  assert.deepEqual(await admin.query(visibleItems, [token]), []);
   assert.deepEqual(
     await admin.query('select id from task_completions where task_id=$1', [
       taskId,

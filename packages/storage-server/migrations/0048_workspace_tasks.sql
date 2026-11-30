@@ -210,6 +210,45 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.notification_channels TO notesapp
 CREATE TRIGGER channel_locked_guard BEFORE INSERT OR UPDATE OR DELETE ON public.notification_channels
 FOR EACH ROW EXECUTE FUNCTION public.notesapp_guard_locked_write('account_id','account');
 --> statement-breakpoint
+CREATE FUNCTION public.notesapp_version_task_preferences() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    NEW.task_preference_version := CASE
+      WHEN ROW(NEW.time_zone, NEW.time_zone_automatic, NEW.automatic_reminder_minutes)
+        IS DISTINCT FROM ROW(NULL::text, true, 0) THEN 1 ELSE 0 END;
+  ELSE
+    NEW.task_preference_version := OLD.task_preference_version;
+    IF ROW(NEW.time_zone, NEW.time_zone_automatic, NEW.automatic_reminder_minutes)
+      IS DISTINCT FROM ROW(OLD.time_zone, OLD.time_zone_automatic, OLD.automatic_reminder_minutes) THEN
+      NEW.task_preference_version := OLD.task_preference_version + 1;
+    END IF;
+  END IF;
+  RETURN NEW;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER task_preference_version BEFORE INSERT OR UPDATE ON public.account_preferences
+FOR EACH ROW EXECUTE FUNCTION public.notesapp_version_task_preferences();
+--> statement-breakpoint
+CREATE FUNCTION public.notesapp_request_account_schedules() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF NEW.task_preference_version = 0 THEN RETURN NULL; END IF;
+  IF TG_OP = 'UPDATE' AND NEW.task_preference_version = OLD.task_preference_version THEN RETURN NULL; END IF;
+  INSERT INTO public.schedule_requests (id, account_id, preference_version)
+  VALUES (gen_random_uuid(), NEW.account_id, NEW.task_preference_version)
+  ON CONFLICT (account_id) DO UPDATE SET preference_version = excluded.preference_version,
+    after_workspace = NULL, after_task = NULL;
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_request_account_schedules() FROM PUBLIC;
+--> statement-breakpoint
+CREATE TRIGGER request_account_schedules AFTER INSERT OR UPDATE ON public.account_preferences
+FOR EACH ROW EXECUTE FUNCTION public.notesapp_request_account_schedules();
+--> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_schema_version() RETURNS integer
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$ SELECT 49; $$;
 --> statement-breakpoint
@@ -253,6 +292,42 @@ $$;
 REVOKE ALL ON FUNCTION public.notesapp_task_value(public.tasks) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.notesapp_task_value(public.tasks) TO notesapp_app;
+--> statement-breakpoint
+CREATE FUNCTION public.notesapp_snapshot_tasks(p_workspace uuid, p_cutoff timestamptz)
+RETURNS SETOF public.tasks
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
+  SELECT t.* FROM public.tasks t WHERE t.workspace_id = p_workspace AND
+    (t.state = 'open' OR t.trashed_at IS NOT NULL OR EXISTS (
+      SELECT 1 FROM public.task_completions c WHERE c.workspace_id = t.workspace_id
+        AND c.task_id = t.id AND c.completed_at >= p_cutoff))
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_snapshot_tasks(uuid,timestamptz) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.notesapp_snapshot_tasks(uuid,timestamptz) TO notesapp_app;
+--> statement-breakpoint
+CREATE FUNCTION public.notesapp_freeze_snapshot_tasks(p_token text, p_cutoff timestamptz)
+RETURNS void
+LANGUAGE sql VOLATILE SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
+  INSERT INTO public.snapshot_items (token_hash,ordinal,workspace_id,kind,payload)
+  SELECT s.token_hash,
+    (SELECT coalesce(max(i.ordinal)+1,0) FROM public.snapshot_items i WHERE i.token_hash=s.token_hash)
+      + row_number() OVER (ORDER BY t.id) - 1,
+    s.workspace_id,'task',jsonb_build_object('kind','task','task',public.notesapp_task_value(t),
+      'completions',coalesce((SELECT jsonb_agg(jsonb_build_object(
+        'id',c.id,'workspaceId',c.workspace_id,'taskId',c.task_id,'occurrenceId',c.occurrence_id,
+        'due',CASE WHEN c.due_date IS NOT NULL THEN jsonb_strip_nulls(jsonb_build_object('date',c.due_date,'time',c.due_time)) END,
+        'completedAt',c.completed_at,'completedBy',c.completed_by) ORDER BY c.completed_at,c.id)
+        FROM public.task_completions c WHERE c.workspace_id=t.workspace_id AND c.task_id=t.id
+        AND c.completed_at >= p_cutoff),'[]'::jsonb))
+  FROM public.snapshots s CROSS JOIN LATERAL public.notesapp_snapshot_tasks(s.workspace_id,p_cutoff) t
+  WHERE s.token_hash=p_token AND s.account_id=public.notesapp_current_account()
+    AND s.protocol_version=2 AND s.includes_tasks
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_freeze_snapshot_tasks(text,timestamptz) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.notesapp_freeze_snapshot_tasks(text,timestamptz) TO notesapp_app;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_membership_changed(p_workspace uuid, p_account uuid, p_removed boolean)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
