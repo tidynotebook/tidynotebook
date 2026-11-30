@@ -736,6 +736,26 @@ await test('task commands replay their receipts and version one passes task-only
   const created = await createTask({ headers, path: { workspaceId }, body });
   assert.equal(created.error, undefined, JSON.stringify(created.error));
   assert.equal(created.data?.kind, 'applied');
+  const outsideAccount = randomUUID();
+  const invalidCreate = await createTask({
+    headers,
+    path: { workspaceId },
+    body: { ...body, ...ids(), id: randomUUID(), assigneeId: outsideAccount },
+  });
+  assert.deepEqual(invalidCreate.data, { kind: 'refused', reason: 'invalid' });
+  const invalidAssignment = await updateTask({
+    headers,
+    path,
+    body: {
+      ...ids(),
+      seenRevision: 1,
+      command: { kind: 'edit', fields: { assigneeId: outsideAccount } },
+    },
+  });
+  assert.deepEqual(invalidAssignment.data, {
+    kind: 'refused',
+    reason: 'invalid',
+  });
   const repeated = await createTask({ headers, path: { workspaceId }, body });
   assert.deepEqual(repeated.data, created.data);
   const reused = await createTask({
