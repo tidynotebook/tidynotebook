@@ -120,9 +120,9 @@ export function problemMessage(error: unknown): string {
   return problemSentence(knownCode, knownStatus, problemLimit(error));
 }
 
-const TaskNotifications = lazy(async () => ({
-  default: (await import('./pwa/task-notifications.tsx')).TaskNotifications,
-}));
+const TaskNotifications = lazy(() =>
+  import('./pwa/task-notifications.tsx').catch(() => ({ default: () => null })),
+);
 
 /** Where the session stands. */
 export type SessionStatus = 'loading' | 'signed-in' | 'signed-out';
@@ -434,6 +434,7 @@ function useSessionLoader(generation: number): {
   readonly recheck: () => void;
   /** Moves the session epoch on, so a read that runs is dropped. */
   readonly invalidate: () => void;
+  readonly reportError: (message: string) => void;
 } {
   const [status, setStatus] = useState<SessionStatus>('loading');
   const [account, setAccount] = useState<Account | null>(null);
@@ -564,6 +565,7 @@ function useSessionLoader(generation: number): {
     adoptPreferences,
     adoptProfileName,
     recheck,
+    reportError: setError,
     invalidate,
   };
 }
@@ -1757,17 +1759,17 @@ export function AppProviders({
 
   const signedOutStore = storeValue.store;
   const invalidateSession = session.invalidate;
+  const reportError = session.reportError;
   const doSignOut = useCallback(() => {
     async function end(): Promise<void> {
-      // A read of the account that runs now must not bring it back.
-      invalidateSession();
-      rememberAccount(null);
       const { signOutKeepingWork } = await import('./pwa/sign-out.ts');
       await signOutKeepingWork(signedOutStore);
+      invalidateSession();
+      rememberAccount(null);
       refresh();
     }
-    void end();
-  }, [refresh, signedOutStore, invalidateSession]);
+    void end().catch(() => reportError('Sign-out failed. Try again.'));
+  }, [refresh, signedOutStore, invalidateSession, reportError]);
 
   const sessionValue = useMemo<SessionValue>(
     () => ({

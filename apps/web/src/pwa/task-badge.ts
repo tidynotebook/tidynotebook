@@ -25,9 +25,10 @@ export async function taskBadgeCount(
   const cached = store
     ? await Promise.all(
         workspaces.map(async (w) => {
-          const [mirror, queue] = await Promise.all([
+          const [mirror, queue, cursor] = await Promise.all([
             store.tasks.read(accountId, w.workspaceId),
             store.tasks.list(accountId, w.workspaceId),
+            store.readCursor(accountId, w.workspaceId, 2),
           ]);
           const optimistic = await tasksWithPending(
             mirror.tasks,
@@ -39,9 +40,11 @@ export async function taskBadgeCount(
             () => zone,
             instant,
           );
+          const local = count(optimistic.tasks);
           return {
-            local: count(optimistic.tasks),
-            delta: count(optimistic.tasks) - count(mirror.tasks),
+            complete: cursor !== null,
+            local,
+            delta: local - count(mirror.tasks),
           };
         }),
       )
@@ -57,5 +60,6 @@ export async function taskBadgeCount(
         data.count + cached.reduce((sum, c) => sum + c.delta, 0),
       );
   }
+  if (!store || !cached.length || cached.some((w) => !w.complete)) return null;
   return cached.reduce((sum, c) => sum + c.local, 0);
 }

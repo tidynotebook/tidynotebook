@@ -18,7 +18,10 @@ export function revokeSessionViaClient(): Promise<void> {
   return forgetPushChannel()
     .catch(() => undefined)
     .then(() => signOutRequest({ body: {} }))
-    .then(() => undefined);
+    .then(({ response, error }) => {
+      if (response?.status !== 401 && (error || !response?.ok))
+        throw new Error('Sign-out failed.');
+    });
 }
 
 /** Counts the queued mutations of several workspaces. */
