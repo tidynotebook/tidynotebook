@@ -68,10 +68,10 @@ await test('a push keeps the tag and the task address and sets or clears the dev
 });
 
 await test('notification clicks reuse an app window and open one when none exists', async () => {
-  const url = new URL('https://notes.example/w/example/tasks/today');
+  const url = 'https://notes.example/w/example/tasks/today';
   const calls: string[] = [];
   const window = {
-    url: url.origin,
+    url: url,
     focus: async () => {
       calls.push('focus');
     },
@@ -92,5 +92,5 @@ await test('notification clicks reuse an app window and open one when none exist
   await openNotification(url, clients);
   windows = [];
   await openNotification(url, clients);
-  assert.deepEqual(calls, ['focus', url.href, 'open ' + url.href]);
+  assert.deepEqual(calls, ['focus', url, 'open ' + url]);
 });
