@@ -16,7 +16,11 @@
  * in cursor order. An expired cursor, an expired token, or a revision that
  * vanished mid-download restarts from a fresh snapshot and keeps local work.
  */
-import { snapshotRevisionBatchSize } from '@notesapp/core';
+import {
+  snapshotRevisionBatchSize,
+  syncProtocolVersion,
+  type FrozenTaskItem,
+} from '@notesapp/core';
 import { routeNotFoundCode } from './protocol.ts';
 import { bytesOfBase64 } from './bytes.ts';
 import {
@@ -24,7 +28,6 @@ import {
   type LocalFileKind,
   type LocalStore,
   type RemoteChange,
-  type RemoteFileChange,
 } from './local-port.ts';
 import {
   SnapshotRestartNeeded,
@@ -35,13 +38,15 @@ import {
 } from './queue.ts';
 
 /** One pinned file of a snapshot page, in domain shape. */
-export type SnapshotItemData = {
-  readonly fileId: string;
-  readonly revisionId: string;
-  readonly path: string;
-  readonly fileKind: LocalFileKind;
-  readonly deleted: boolean;
-};
+export type SnapshotItemData =
+  | FrozenTaskItem
+  | {
+      readonly fileId: string;
+      readonly revisionId: string;
+      readonly path: string;
+      readonly fileKind: LocalFileKind;
+      readonly deleted: boolean;
+    };
 
 /** One immutable revision body, in domain shape. */
 export type RevisionData = {
@@ -68,16 +73,7 @@ export type RevisionData = {
  * because the revisions are gone. A record with neither is a membership
  * record, which only advances the cursor.
  */
-export type ChangeRecord = {
-  /**
-   * The accepted change of one file, with the work that a note carries. The
-   * feed states everything a reader needs, so no reader fetches a revision to
-   * learn what changed (record 0081).
-   */
-  readonly file: RemoteFileChange | null;
-  /** The file that a permanent deletion removed, or `null`. */
-  readonly purgedFileId: string | null;
-};
+export type ChangeRecord = RemoteChange;
 
 /** What download needs from the network. */
 export type SnapshotNetwork = {
@@ -206,7 +202,11 @@ async function pullPage(
   ctx: SyncContext,
   saveWaits: () => Promise<boolean> = () => Promise.resolve(false),
 ): Promise<{ readonly outcome: PullOutcome; readonly more: boolean }> {
-  let cursor = await local.readCursor(accountId, workspaceId);
+  let cursor = await local.readCursor(
+    accountId,
+    workspaceId,
+    ctx.syncVersion ?? syncProtocolVersion,
+  );
   for (let round = 0; round < 2; round += 1) {
     try {
       if (cursor === null) {
@@ -270,6 +270,7 @@ async function fullSnapshot(
   }
   const token = started.value.token;
   const revisionIds: string[] = [];
+  const taskItems: FrozenTaskItem[] = [];
   let position = 0;
   for (;;) {
     const page = await sendWithRetry(ctx, (signal) =>
@@ -284,7 +285,10 @@ async function fullSnapshot(
         throw new SnapshotRestartNeeded('page-expired');
       throw new SyncFailedError(page.problem.code, page.problem.status);
     }
-    for (const item of page.value.items) revisionIds.push(item.revisionId);
+    for (const item of page.value.items) {
+      if ('task' in item) taskItems.push(item);
+      else revisionIds.push(item.revisionId);
+    }
     if (page.value.nextPosition === null) break;
     position = page.value.nextPosition;
   }
@@ -295,6 +299,8 @@ async function fullSnapshot(
     revisionIds,
     started.value.cursor,
     ctx.owner ?? '',
+    taskItems,
+    ctx.syncVersion ?? syncProtocolVersion,
   );
   // Reserve a group per reader. If the byte bound returns only part of
   // it, the same reader keeps the rest in order. A save can go first after
@@ -449,7 +455,7 @@ async function fetchAndApply(
       // A purge carries no revision to read: the revisions are gone. The
       // record therefore travels on its own, so the local cache learns to
       // forget the file instead of only moving the cursor past it.
-      files.push({ file: null, purgedFileId: change.purgedFileId });
+      files.push(change);
       continue;
     }
     if (purgedFileIds.has(pointer.fileId)) continue;
@@ -461,6 +467,7 @@ async function fetchAndApply(
       workspaceId,
       files,
       fed.value.nextCursor,
+      ctx.syncVersion ?? syncProtocolVersion,
     );
   } catch (error: unknown) {
     // Accepted work that does not fit the document this device holds cannot

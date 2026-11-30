@@ -261,6 +261,12 @@ export function validateSnapshot(value: unknown): SnapshotRow {
   const row = object(value, 'snapshot');
   return {
     ...partition(row, 'snapshot'),
+    ...(row['syncVersion'] === undefined
+      ? {}
+      : { syncVersion: count(row, 'syncVersion', 'snapshot') }),
+    ...(row['taskCount'] === undefined
+      ? {}
+      : { taskCount: count(row, 'taskCount', 'snapshot') }),
     token: text(row, 'token', 'snapshot'),
     revisionIds: textList(row, 'revisionIds', 'snapshot'),
     cursor: text(row, 'cursor', 'snapshot'),
@@ -311,6 +317,9 @@ export function validateCursor(value: unknown): CursorRow {
   const row = object(value, 'cursor');
   return {
     ...partition(row, 'cursor'),
+    ...(row['syncVersion'] === undefined
+      ? {}
+      : { syncVersion: count(row, 'syncVersion', 'cursor') }),
     cursor: text(row, 'cursor', 'cursor'),
     updatedAt: text(row, 'updatedAt', 'cursor'),
   };
@@ -529,6 +538,7 @@ export const migrationSteps: readonly {
     to: 11,
     run: moveOffRemovedParents,
   },
+  { from: 11, to: 12, run: () => Promise.resolve() },
 ];
 
 /** The text of one field of a stored record, or `null`. */

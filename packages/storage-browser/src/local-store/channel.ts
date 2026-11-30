@@ -15,6 +15,7 @@ import type { LocalChange } from '@notesapp/sync';
 
 /** The kinds of change that one tab announces to the others. */
 const changeKinds = [
+  'task',
   'draft',
   'queue',
   'file',

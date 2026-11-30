@@ -70,6 +70,13 @@ type RecoverySlice = Pick<
 
 /** Every table that holds private rows, which a reset writes in one go. */
 const privateTables = (tables: Tables) => [
+  tables.taskQueue,
+  tables.taskReceipts,
+  tables.taskLists,
+  tables.taskMembers,
+  tables.tasks,
+  tables.completions,
+  tables.stagedTasks,
   tables.drafts,
   tables.checkpoints,
   tables.contents,
@@ -110,6 +117,19 @@ export function createRecoverySlice(ctx: LocalStoreContext): RecoverySlice {
     accountId: string,
     workspaceId: string,
   ): Promise<void> => {
+    for (const table of [
+      tables.tasks,
+      tables.completions,
+      tables.stagedTasks,
+      tables.taskQueue,
+      tables.taskReceipts,
+      tables.taskLists,
+      tables.taskMembers,
+    ])
+      await table
+        .where('[serverOrigin+accountId+workspaceId]')
+        .equals([serverOrigin, accountId, workspaceId])
+        .delete();
     for (const row of await tables.drafts.toArray()) {
       const parsed = validateDraft(row);
       if (matchesPartition(ctx, parsed, accountId, workspaceId))
@@ -258,6 +278,16 @@ export function createRecoverySlice(ctx: LocalStoreContext): RecoverySlice {
     const collect = (row: AccountRow): void => {
       if (matchesAccount(ctx, row, accountId)) workspaces.add(row.workspaceId);
     };
+    for (const table of [
+      tables.tasks,
+      tables.completions,
+      tables.stagedTasks,
+      tables.taskQueue,
+      tables.taskReceipts,
+      tables.taskLists,
+      tables.taskMembers,
+    ])
+      for (const row of await table.toArray()) collect(row);
     for (const row of await tables.drafts.toArray())
       collect(validateDraft(row));
     for (const row of await tables.checkpoints.toArray())
@@ -359,6 +389,7 @@ export function createRecoverySlice(ctx: LocalStoreContext): RecoverySlice {
     const range = partitionRange(serverOrigin, accountId, workspaceId);
     const counted = [
       tables.queue.where('[serverOrigin+accountId+workspaceId+mutationId]'),
+      tables.taskQueue.where('[serverOrigin+accountId+workspaceId+mutationId]'),
       tables.recovery.where('[serverOrigin+accountId+workspaceId+recoveryId]'),
       tables.legacySaves.where(
         '[serverOrigin+accountId+workspaceId+mutationId]',
@@ -485,6 +516,20 @@ export function createRecoverySlice(ctx: LocalStoreContext): RecoverySlice {
       if (!(await matchesAcceptedText(accepted, accepted.path, text)))
         add({ identity: work.fileId, path: accepted.path, text });
     }
+    for (const row of await tables.taskQueue
+      .where('[serverOrigin+accountId+workspaceId]')
+      .equals([serverOrigin, accountId, workspaceId])
+      .toArray()) {
+      const title =
+        row.command.operation === 'createTask'
+          ? row.command.body.title
+          : 'Task change';
+      add({
+        identity: row.mutationId,
+        path: title,
+        text: JSON.stringify(row.command, null, 2),
+      });
+    }
     return copies;
   }
 
@@ -514,6 +559,7 @@ export function createRecoverySlice(ctx: LocalStoreContext): RecoverySlice {
     const partitions = [
       tables.drafts.where('[serverOrigin+accountId+workspaceId+workingCopyId]'),
       tables.queue.where('[serverOrigin+accountId+workspaceId+mutationId]'),
+      tables.taskQueue.where('[serverOrigin+accountId+workspaceId+mutationId]'),
       tables.documents.where('[serverOrigin+accountId+workspaceId+fileId]'),
       tables.documentUpdates.where(
         '[serverOrigin+accountId+workspaceId+fileId+updateId]',

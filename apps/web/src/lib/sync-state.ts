@@ -243,9 +243,12 @@ export type SyncQueue = {
  */
 export function syncQueueOf(
   entries: readonly { readonly state: QueueState }[],
+  tasks: readonly { readonly refusal: string | null }[] = [],
 ): SyncQueue {
-  const parked = entries.filter((entry) => entry.state === 'conflict').length;
-  return { unsent: entries.length - parked, parked };
+  const parked =
+    entries.filter((entry) => entry.state === 'conflict').length +
+    tasks.filter((task) => task.refusal !== null).length;
+  return { unsent: entries.length + tasks.length - parked, parked };
 }
 
 /**

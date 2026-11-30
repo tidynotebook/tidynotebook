@@ -28,10 +28,17 @@ import {
   type LocalReceipt,
   type Preference,
   type QueueState,
+  type TaskQueueEntry,
+  type TaskDirectoryMember,
   type RecoveryRecord,
   type StagedSnapshot,
 } from '@notesapp/sync';
-import type { ChangesetInput } from '@notesapp/core';
+import type {
+  ChangesetInput,
+  Task,
+  TaskCompletion,
+  FrozenTaskItem,
+} from '@notesapp/core';
 
 /**
  * The stored form of one working copy.
@@ -307,7 +314,48 @@ export type MetaRow = {
 export const metaKey = 'database';
 
 /** Every table of the local database. */
+type WorkspacePartition = {
+  readonly serverOrigin: string;
+  readonly accountId: string;
+  readonly workspaceId: string;
+};
+
+export type TaskRow = WorkspacePartition & { readonly task: Task };
+export type CompletionRow = WorkspacePartition & {
+  readonly completion: TaskCompletion;
+};
+export type StagedTaskRow = WorkspacePartition & {
+  readonly token: string;
+  readonly item: FrozenTaskItem;
+};
+
 export type Tables = {
+  readonly taskReceipts: Table<
+    WorkspacePartition & {
+      mutationId: string;
+      digest: string;
+      result: string;
+    },
+    [string, string, string, string]
+  >;
+  readonly taskLists: Table<
+    WorkspacePartition & { list: string; ids: readonly string[] },
+    [string, string, string, string]
+  >;
+  readonly taskMembers: Table<
+    WorkspacePartition & { members: readonly TaskDirectoryMember[] },
+    [string, string, string]
+  >;
+  readonly taskQueue: Table<
+    TaskQueueEntry & WorkspacePartition,
+    [string, string, string, string]
+  >;
+  readonly tasks: Table<TaskRow, [string, string, string, string]>;
+  readonly completions: Table<CompletionRow, [string, string, string, string]>;
+  readonly stagedTasks: Table<
+    StagedTaskRow,
+    [string, string, string, string, string]
+  >;
   readonly drafts: Table<DraftRow, [string, string, string, string]>;
   readonly checkpoints: Table<CheckpointRow, [string, string, string, string]>;
   readonly contents: Table<ContentRow, [string, string, string, string]>;
@@ -506,10 +554,35 @@ export const schemaVersions: readonly {
     version: 11,
     stores: {},
   },
+  {
+    version: 12,
+    stores: {
+      tasks:
+        '[serverOrigin+accountId+workspaceId+task.id], [serverOrigin+accountId+workspaceId]',
+      completions:
+        '[serverOrigin+accountId+workspaceId+completion.id], [serverOrigin+accountId+workspaceId], [serverOrigin+accountId+workspaceId+completion.taskId]',
+      taskLists:
+        '[serverOrigin+accountId+workspaceId+list], [serverOrigin+accountId+workspaceId]',
+      taskMembers: '[serverOrigin+accountId+workspaceId]',
+      taskReceipts:
+        '[serverOrigin+accountId+workspaceId+mutationId], [serverOrigin+accountId+workspaceId]',
+      taskQueue:
+        '[serverOrigin+accountId+workspaceId+mutationId], [serverOrigin+accountId+workspaceId], &[serverOrigin+accountId+workspaceId+sequence]',
+      stagedTasks:
+        '[serverOrigin+accountId+workspaceId+token+item.task.id], [serverOrigin+accountId+workspaceId+token], [serverOrigin+accountId+workspaceId]',
+    },
+  },
 ];
 
 /** The names of every table, in the order a whole database transaction uses. */
 export const tableNames: readonly string[] = [
+  'tasks',
+  'completions',
+  'stagedTasks',
+  'taskQueue',
+  'taskReceipts',
+  'taskMembers',
+  'taskLists',
   'drafts',
   'checkpoints',
   'contents',
@@ -564,6 +637,13 @@ export function createDatabase(
   for (const entry of schemaVersions)
     db.version(entry.version).stores(entry.stores);
   const tables: Tables = {
+    taskLists: db.table('taskLists'),
+    taskMembers: db.table('taskMembers'),
+    taskReceipts: db.table('taskReceipts'),
+    taskQueue: db.table('taskQueue'),
+    tasks: db.table('tasks'),
+    completions: db.table('completions'),
+    stagedTasks: db.table('stagedTasks'),
     documents: db.table<DocumentRow, [string, string, string, string]>(
       'documents',
     ),

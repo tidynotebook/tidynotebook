@@ -119,7 +119,12 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       return guard('reading the queued workspaces', () =>
         db.transaction(
           'r',
-          [tables.queue, tables.legacySaves, tables.legacyDrafts],
+          [
+            tables.queue,
+            tables.taskQueue,
+            tables.legacySaves,
+            tables.legacyDrafts,
+          ],
           async () => {
             // The account wide index of the queue table answers this without a
             // second index and without a scan of the whole store. Record 0050
@@ -131,6 +136,12 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
               .between(range.lower, range.upper, true, true)
               .toArray();
             const found = new Set<string>();
+            for (const key of await tables.taskQueue
+              .where('[serverOrigin+accountId+workspaceId]')
+              .between(range.lower, range.upper, true, true)
+              .uniqueKeys())
+              if (Array.isArray(key) && typeof key[2] === 'string')
+                found.add(key[2]);
             for (const row of rows)
               found.add(validateQueueRow(row).workspaceId);
             // Work of release 0.4 that waits for placement is a save as well,
