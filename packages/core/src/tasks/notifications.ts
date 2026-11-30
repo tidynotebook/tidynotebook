@@ -6,6 +6,7 @@ export interface NotificationMessage {
   readonly url: string;
   readonly tag: string;
   readonly priority: Priority;
+  readonly timestamp?: number;
   readonly badge?: number;
 }
 

@@ -912,7 +912,7 @@ export function openIdentityStore(
           if (!zone) return false;
         }
         await client.query(
-          `update notification_channels c set show_task_name=$2,revision=revision+1
+          `update notification_channels c set show_task_name=$2
            where c.account_id=$1 and c.show_task_name<>$2 and exists
            (select from account_preferences p where p.account_id=c.account_id and p.task_show_name<>$2)`,
           [accountId, preferences.tasks.showTaskName],

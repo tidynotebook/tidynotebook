@@ -205,9 +205,14 @@ export function NotificationSettings() {
           open
           title="Add channel"
           titleId="add-channel-title"
+          actions={
+            <Button variant="secondary" onClick={() => setAdding(false)}>
+              Close
+            </Button>
+          }
           onClose={() => setAdding(false)}
         >
-          <Stack gap={2}>
+          <Stack gap={2} className="py-2">
             <ListRow
               leading={<BellIcon />}
               label="This browser (Web Push)"
@@ -239,8 +244,17 @@ export function NotificationSettings() {
           </Stack>
         </SettingsDialog>
       )}
+      {channels.length === 0 && (
+        <p className="text-body text-muted">
+          No channels yet. Add this browser to get task reminders.
+        </p>
+      )}
       {channels.map(row)}
-      {message && <p role="status">{message}</p>}
+      {message && (
+        <p role="status" className="py-2 text-body text-muted">
+          {message}
+        </p>
+      )}
       {!adding && problem && <Notice tone="problem" message={problem} />}
     </SettingsSection>
   );

@@ -165,6 +165,12 @@ export async function generateIcons(check = false) {
         .png()
         .toBuffer(),
     );
+  outputs.set(
+    'apps/web/icons/badge-96.png',
+    await sharp(Buffer.from(svg(96, group('#ffffff'))))
+      .png()
+      .toBuffer(),
+  );
   const frames = [];
   for (const side of [16, 32, 48])
     frames.push(

@@ -647,7 +647,7 @@ worker password when the migration runs.
 The adapter signs with VAPID (RFC 8292) and encrypts the payload (RFC 8291).
 The push service of the browser sees only size and time. The service worker
 in `apps/web/src/pwa/service-worker.ts` shows the notification with its tag,
-sets the badge where the browser supports it, and opens the task on a click.
+sets the badge where the browser supports it, and asks the browser to keep the notification visible until the person acts. A click opens the task in an existing app window when possible.
 A click checks access again before it shows the task. The app renews the
 subscription each time it opens. A new VAPID key makes every subscription
 invalid; each browser subscribes again on its next open, and the old rows
@@ -657,7 +657,7 @@ Home Screen app.
 A device can report an older IANA name that PostgreSQL does not install,
 such as Asia/Calcutta. Store a name that PostgreSQL accepts and that ICU
 recognizes as the same zone, such as Asia/Kolkata. Migration applies the
-same rule to saved preferences.
+same rule to saved preferences. If no equivalent exists, migration clears the zone and logs a warning. In automatic mode the device reports its zone again when the app opens.
 
 The badge is set by the push payload, by the app on each list change, at local
 midnight while the app is open, and when the device comes back online.

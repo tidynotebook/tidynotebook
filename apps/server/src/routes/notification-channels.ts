@@ -191,6 +191,14 @@ export function createNotificationChannelHandlers(
           throw new ForbiddenError('This channel type is unavailable.');
         const channelEnabled =
           typeof enabled === 'boolean' ? enabled : channel.enabled;
+        const deliveryChanged =
+          channel.enabled !== channelEnabled ||
+          ('topic' in publicConfig &&
+            'topic' in channel.publicConfig &&
+            (changedHost ||
+              publicConfig.topic !== channel.publicConfig.topic)) ||
+          (nextSeal !== sealedConfig &&
+            seal.open(nextSeal) !== seal.open(sealedConfig));
         const next = {
           ...channel,
           name,
@@ -200,7 +208,7 @@ export function createNotificationChannelHandlers(
             typeof showTaskName === 'boolean'
               ? showTaskName
               : channel.showTaskName,
-          revision: channel.revision + 1,
+          revision: channel.revision + Number(deliveryChanged),
           disabledReason: channelEnabled ? null : channel.disabledReason,
         };
         await tx.channels().replace({ channel: next, sealedConfig: nextSeal });
@@ -254,7 +262,13 @@ export function createNotificationChannelHandlers(
               enabled:
                 previous.channel.disabledReason !== null ||
                 previous.channel.enabled,
-              revision: previous.channel.revision + 1,
+              revision:
+                previous.channel.revision +
+                Number(
+                  seal.open(previous.sealedConfig) !== secret ||
+                    (!previous.channel.enabled &&
+                      previous.channel.disabledReason !== null),
+                ),
               disabledReason: null,
               failureCount: 0,
             }

@@ -26,6 +26,7 @@ export function notificationProviders(settings: NotificationSettings) {
             body: 'Notifications work on this device.',
             url: '/',
             tag: 'tidy-notebook-test',
+            timestamp: Date.now(),
             priority: 4,
           },
           { public: channel.publicConfig, secret },

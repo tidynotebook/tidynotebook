@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { showPushMessage, type PushScope } from './push-message.ts';
+import {
+  openNotification,
+  showPushMessage,
+  type PushScope,
+} from './push-message.ts';
 
 await test('a push keeps the tag and the task address and sets or clears the device badge', async () => {
   const notifications: Array<{ title: string; options: NotificationOptions }> =
@@ -23,24 +27,70 @@ await test('a push keeps the tag and the task address and sets or clears the dev
     },
   };
   const id = '67bdf601-59f8-46ea-baaf-4aba4c9298aa';
+  const images = { icon: '/icon.png', badge: '/badge.png' };
   const message = {
+    timestamp: 1796112900000,
     title: 'Review the agenda',
     body: 'Due tomorrow, 10:00',
     tag: id,
     url: '/w/' + id + '/tasks/upcoming/' + id,
   };
-  await showPushMessage({ ...message, badge: 3 }, scope);
+  await showPushMessage({ ...message, badge: 3 }, scope, images);
   assert.deepEqual(notifications, [
     {
       title: message.title,
-      options: { body: message.body, tag: id, data: message.url },
+      options: {
+        ...images,
+        requireInteraction: true,
+        renotify: false,
+        timestamp: message.timestamp,
+        body: message.body,
+        tag: id,
+        data: message.url,
+      },
     },
   ]);
-  await showPushMessage({ ...message, badge: 0 }, scope);
-  await showPushMessage({ ...message, badge: -1 }, scope);
-  await showPushMessage({ ...message, url: 'https://other.example/' }, scope);
+  await showPushMessage({ ...message, badge: 0 }, scope, images);
+  await showPushMessage({ ...message, badge: -1 }, scope, images);
+  await showPushMessage(
+    { ...message, url: 'https://other.example/' },
+    scope,
+    images,
+  );
   assert.deepEqual(counts, [3, 0]);
   assert.equal(notifications.length, 3);
-  await showPushMessage({ ...message, badge: 5 }, { ...scope, navigator: {} });
+  await showPushMessage(
+    { ...message, badge: 5 },
+    { ...scope, navigator: {} },
+    images,
+  );
   assert.equal(notifications.length, 4);
+});
+
+await test('notification clicks reuse an app window and open one when none exists', async () => {
+  const url = new URL('https://notes.example/w/example/tasks/today');
+  const calls: string[] = [];
+  const window = {
+    url: url.origin,
+    focus: async () => {
+      calls.push('focus');
+    },
+    navigate: async (address: string) => {
+      calls.push(address);
+    },
+  };
+  let windows = [window];
+  const clients = {
+    matchAll: async (options: unknown) => {
+      assert.deepEqual(options, { type: 'window', includeUncontrolled: true });
+      return windows;
+    },
+    openWindow: async (address: string) => {
+      calls.push('open ' + address);
+    },
+  };
+  await openNotification(url, clients);
+  windows = [];
+  await openNotification(url, clients);
+  assert.deepEqual(calls, ['focus', url.href, 'open ' + url.href]);
 });
