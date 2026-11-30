@@ -13,8 +13,11 @@ function binding() {
   } catch {
     return null;
   }
-  return parts?.length === 2 && parts[0] && parts[1]
-    ? { account: parts[0], id: parts[1] }
+  return parts &&
+    (parts.length === 2 || (parts.length === 3 && parts[2] === 'remove')) &&
+    parts[0] &&
+    parts[1]
+    ? { account: parts[0], id: parts[1], removing: parts[2] === 'remove' }
     : null;
 }
 
@@ -30,21 +33,24 @@ export function pushSupported() {
 export function deviceChannelId(account: string) {
   if (!pushSupported()) return null;
   const current = binding();
-  return current?.account === account ? current.id : null;
+  return current?.account === account && !current.removing ? current.id : null;
 }
 
 async function removeBinding() {
-  if (!pushSupported()) return;
   const current = binding();
   if (!current) return;
-  const reg = await navigator.serviceWorker.getRegistration();
-  const subscription = await reg?.pushManager.getSubscription();
+  // Keep the removal across an offline sign-out until the server answers.
+  localStorage.setItem(key, current.account + '/' + current.id + '/remove');
+  const reg = await navigator.serviceWorker?.getRegistration();
+  const subscription = await reg?.pushManager?.getSubscription();
   if (subscription) await subscription.unsubscribe();
-  try {
-    await deleteNotificationChannel({ path: { channelId: current.id } });
-  } finally {
-    localStorage.removeItem(key);
-  }
+  const result = await deleteNotificationChannel({
+    path: { channelId: current.id },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!result.data && result.response?.status !== 404)
+    throw new Error('The channel removal will continue when you are online.');
+  localStorage.removeItem(key);
 }
 
 let tail = Promise.resolve();
@@ -79,10 +85,11 @@ export function syncPushChannel(account: string, subscribe: boolean) {
 }
 
 async function updatePushChannel(account: string, subscribe: boolean) {
-  const current = binding();
+  let current = binding();
   if (!subscribe && !current) return;
-  if (current && current.account !== account) {
+  if (current && (current.removing || current.account !== account)) {
     await removeBinding();
+    current = null;
     if (!subscribe) return;
   }
   if (Notification.permission !== 'granted') {
