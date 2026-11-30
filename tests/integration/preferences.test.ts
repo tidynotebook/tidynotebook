@@ -264,6 +264,13 @@ await test('only the account session manages channels, and neither credentials n
   assert.ok(made.data);
   const channel = made.data;
   assert.equal(channel.showTaskName, true);
+  assert.equal(channel.enabled, false);
+  const enable = await updateNotificationChannel({
+    headers,
+    path: { channelId: channel.id },
+    body: { enabled: true },
+  });
+  assert.equal(responseOf(enable.response).status, 403);
   assert.equal(channel.revision, 1);
   const path = { channelId: channel.id };
   const listed = await listNotificationChannels({ headers });

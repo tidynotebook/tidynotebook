@@ -1,5 +1,5 @@
 {
-  "id": "c7088422-cc6d-4387-8d15-0c94ebe5d4c6",
+  "id": "d6f6b1bd-1802-4933-b71b-6336e85aa834",
   "prevId": "4ff024f5-2768-4233-9fbc-caf9a19e0241",
   "version": "7",
   "dialect": "postgresql",
@@ -3114,7 +3114,12 @@
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "notification_deliveries_state_check": {
+          "name": "notification_deliveries_state_check",
+          "value": "\"notification_deliveries\".\"state\" in ('pending','claimed','dispatching','retry','cancelled','stale','accepted','gone','refused')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.auth_oauth_access_token": {

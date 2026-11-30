@@ -16,8 +16,14 @@ export function notificationWorkerPassword(runtimePassword: string): string {
 }
 
 export function notificationWorkerUrl(runtimeUrl: string): string {
-  const password = notificationWorkerPassword(
-    decodeURIComponent(new URL(runtimeUrl).password),
+  const url = new URL(runtimeUrl);
+  const password =
+    url.searchParams.get('password') ?? decodeURIComponent(url.password);
+  url.searchParams.delete('user');
+  url.searchParams.delete('password');
+  return withCredentials(
+    url.href,
+    notificationWorkerRole,
+    notificationWorkerPassword(password),
   );
-  return withCredentials(runtimeUrl, notificationWorkerRole, password);
 }

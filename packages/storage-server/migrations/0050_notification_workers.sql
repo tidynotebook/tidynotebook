@@ -1,5 +1,9 @@
 CREATE UNIQUE INDEX "deliveries_token_idx" ON "notification_deliveries" USING btree ("claim_token") WHERE "notification_deliveries"."claim_token" is not null;
 --> statement-breakpoint
+ALTER TABLE "notification_deliveries" ADD CONSTRAINT "notification_deliveries_state_check" CHECK ("notification_deliveries"."state" in ('pending','claimed','dispatching','retry','cancelled','stale','accepted','gone','refused'));
+--> statement-breakpoint
+UPDATE public.notification_channels SET enabled=false,revision=revision+1,disabled_reason='This channel type is unavailable.' WHERE enabled;
+--> statement-breakpoint
 DO $$
 DECLARE existing pg_catalog.pg_roles%ROWTYPE;
 BEGIN

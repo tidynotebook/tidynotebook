@@ -65,10 +65,7 @@ await test('the sender opens the channel secret after dispatch and returns the a
   });
   selected = { ...dispatch, kind: 'missing' };
   await jobs.send();
-  assert.deepEqual(results.pop(), {
-    kind: 'refused',
-    reason: 'This channel is unavailable.',
-  });
+  assert.deepEqual(results.pop(), { kind: 'retry' });
   selected = dispatch;
   await createNotificationJobs(
     store,
