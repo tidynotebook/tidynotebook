@@ -5,6 +5,7 @@ import {
   contentEdgeRowClassName,
   touchRowPadding,
 } from './control-classes.ts';
+import { PageSections } from './page-sections.tsx';
 import { FrameSide } from './frame-side.tsx';
 import { pageGutter } from './public-layout.ts';
 import { Stack, Inline } from './primitives.tsx';
@@ -102,14 +103,7 @@ export function Page({
       </Stack>
       {sections && pageSectionsShown(sections) ? (
         <FrameSide>
-          <nav aria-label="On this page" className="flex flex-col gap-2 p-4">
-            <h2 className="text-title-header">On this page</h2>
-            {sections.map((section) => (
-              <a key={section.id} href={`#${section.id}`}>
-                {section.title}
-              </a>
-            ))}
-          </nav>
+          <PageSections sections={sections} />
         </FrameSide>
       ) : null}
     </main>
