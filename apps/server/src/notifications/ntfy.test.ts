@@ -58,7 +58,11 @@ await test('ntfy validates the saved destination and credentials before each sen
     priority: 3,
     tag: '1',
   } as const;
+  assert.doesNotThrow(() =>
+    adapter.validate({ publicConfig: { ...valid, topic: 'a'.repeat(64) } }),
+  );
   for (const publicConfig of [
+    { ...valid, topic: 'a'.repeat(65) },
     { ...valid, topic: 'bad/topic' },
     { ...valid, server: 'http://ntfy.example' },
     { ...valid, server: 'https://ntfy.example/path' },

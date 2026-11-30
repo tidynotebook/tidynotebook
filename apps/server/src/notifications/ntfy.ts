@@ -14,7 +14,7 @@ export function ntfyDestination(input: unknown) {
     url.href !== url.origin + '/'
   )
     throw new Error('Enter the root HTTPS address of the ntfy server.');
-  if (typeof topic !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(topic))
+  if (typeof topic !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(topic))
     throw new Error(
       'Use letters, numbers, underscores or hyphens for the topic.',
     );
