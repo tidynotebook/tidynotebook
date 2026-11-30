@@ -700,8 +700,6 @@ components:
     WorkspaceMemberPage:
       $ref: './components/responses/WorkspaceMemberPage.yaml'
   schemas:
-    SnapshotCompletionItem:
-      $ref: './components/schemas/SnapshotCompletionItem.yaml'
     SnapshotTaskItem:
       $ref: './components/schemas/SnapshotTaskItem.yaml'
     SyncTaskPurgeRecord:

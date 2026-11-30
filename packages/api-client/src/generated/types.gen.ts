@@ -3033,14 +3033,6 @@ export type SignUpProof = {
 };
 
 /**
- * A completion at the snapshot cursor.
- */
-export type SnapshotCompletionItem = {
-    kind: 'task_completion';
-    completion: TaskCompletion;
-};
-
-/**
  * One pinned file of a snapshot. The revision identifier is immutable, so a later commit cannot change what a page shows.
  */
 export type SnapshotItem = {
@@ -3086,9 +3078,9 @@ export type SnapshotPage = {
      */
     readonly totalItems: number;
     /**
-     * The captured items of this page, ordered by file.
+     * The captured items of this page, in capture order.
      */
-    readonly items: Array<SnapshotItem | SnapshotTaskItem | SnapshotCompletionItem>;
+    readonly items: Array<SnapshotItem | SnapshotTaskItem>;
 };
 
 /**
@@ -3176,6 +3168,10 @@ export type SnapshotStarted = {
 export type SnapshotTaskItem = {
     kind: 'task';
     task: WorkspaceTask;
+    /**
+     * The completed occurrences captured with this task.
+     */
+    completions: Array<TaskCompletion>;
 };
 
 /**

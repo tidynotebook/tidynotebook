@@ -12515,7 +12515,7 @@ export const operations: readonly OperationEntry[] = [
             "items": {
               "type": "array",
               "readOnly": true,
-              "description": "The captured items of this page, ordered by file.",
+              "description": "The captured items of this page, in capture order.",
               "maxItems": 500,
               "items": {
                 "oneOf": [
@@ -12569,31 +12569,19 @@ export const operations: readonly OperationEntry[] = [
                       },
                       "task": {
                         "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceTask"
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "task"
-                    ]
-                  },
-                  {
-                    "type": "object",
-                    "description": "A completion at the snapshot cursor.",
-                    "additionalProperties": false,
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "enum": [
-                          "task_completion"
-                        ]
                       },
-                      "completion": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskCompletion"
+                      "completions": {
+                        "type": "array",
+                        "description": "The completed occurrences captured with this task.",
+                        "items": {
+                          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskCompletion"
+                        }
                       }
                     },
                     "required": [
                       "kind",
-                      "completion"
+                      "task",
+                      "completions"
                     ]
                   }
                 ]
