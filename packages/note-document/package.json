@@ -22,8 +22,8 @@
   },
   "dependencies": {
     "diff": "catalog:",
-    "lib0": "0.2.117",
-    "y-protocols": "1.0.6",
+    "lib0": "0.2.120",
+    "y-protocols": "1.0.7",
     "yjs": "catalog:"
   },
   "devDependencies": {
