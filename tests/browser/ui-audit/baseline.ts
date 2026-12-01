@@ -7,6 +7,7 @@ export type Entry = {
   rule: string;
   finding: string;
   subject: string;
+  measurement: string;
   count: number;
 };
 
@@ -18,13 +19,21 @@ export async function loadBaseline() {
 
 export function parseBaseline(source: string) {
   const [header, ...lines] = source.trimEnd().split(/\r?\n/);
-  if (header !== 'Mode\tState\tRule\tFinding\tSubject\tCount')
+  if (header !== 'Mode\tState\tRule\tFinding\tSubject\tMeasurement\tCount')
     throw new Error('Invalid UI audit baseline header.');
   const entries: Entry[] = [];
   const keys = new Set<string>();
   for (const line of lines) {
-    const [mode, state, rule, finding, subject, occurrences, ...extra] =
-      line.split('\t');
+    const [
+      mode,
+      state,
+      rule,
+      finding,
+      subject,
+      measurement,
+      occurrences,
+      ...extra
+    ] = line.split('\t');
     const count = Number(occurrences);
     if (
       !mode ||
@@ -33,16 +42,17 @@ export function parseBaseline(source: string) {
       !finding ||
       !/^[AFVW]\d+$/.test(finding) ||
       !subject ||
+      !measurement ||
       !Number.isSafeInteger(count) ||
       count < 1 ||
       extra.length
     )
       throw new Error('Invalid UI audit baseline entry: ' + line);
-    const key = JSON.stringify([mode, state, rule, subject]);
+    const key = JSON.stringify([mode, state, rule, subject, measurement]);
     if (keys.has(key))
       throw new Error('Duplicate UI audit baseline entry: ' + line);
     keys.add(key);
-    entries.push({ mode, state, rule, finding, subject, count });
+    entries.push({ mode, state, rule, finding, subject, measurement, count });
   }
   return entries;
 }
@@ -65,12 +75,11 @@ export function keyOf({ rule, subject, measurement }: Finding) {
     .replace(/\b(?:[0-2]\d):[0-5]\d\b/g, '<time>');
   if (rule === 'C9 type role')
     normalized = normalized.replace(/ \/ \d{1,2}$/, ' / <day number>');
-  const geometry =
-    rule === 'C3 dialog inset' ||
-    (rule === 'C1 rule clearance' && normalized.startsWith('Close /'))
-      ? ' [' + measurement + ']'
-      : '';
-  return JSON.stringify([rule, normalized + geometry]);
+  return JSON.stringify([
+    rule,
+    normalized,
+    /\d/.test(measurement) ? measurement : '-',
+  ]);
 }
 
 export function compare(report: Report, entries: Entry[]) {
@@ -83,7 +92,7 @@ export function compare(report: Report, entries: Entry[]) {
   }
   const failures = [];
   for (const entry of entries) {
-    const key = JSON.stringify([entry.rule, entry.subject]);
+    const key = JSON.stringify([entry.rule, entry.subject, entry.measurement]);
     const observed = actual.get(key);
     const count = observed?.count ?? 0;
     if (count !== entry.count)

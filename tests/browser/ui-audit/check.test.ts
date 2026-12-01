@@ -205,7 +205,7 @@ void test('C10 ignores an unchanged decoration around the focused control', () =
 
 void test('an empty baseline still requires its header', () => {
   assert.deepEqual(
-    parseBaseline('Mode\tState\tRule\tFinding\tSubject\tCount\n'),
+    parseBaseline('Mode\tState\tRule\tFinding\tSubject\tMeasurement\tCount\n'),
     [],
   );
   assert.throws(
@@ -223,12 +223,19 @@ void test('the baseline rejects extra and stale occurrences of a fault', async (
     state: 'test',
     rule: 'C10 touch target',
     subject: 'Close',
+    measurement: '60 x 36 px',
     finding: 'V43',
     count: 1,
   };
   assert.deepEqual(compare(report, [entry]), []);
   assert.equal(compare(report, [])[0]?.kind, 'new');
   assert.equal(compare(report, [{ ...entry, count: 2 }])[0]?.kind, 'stale');
+  assert.deepEqual(
+    compare(report, [{ ...entry, measurement: '60 x 40 px' }]).map(
+      ({ kind }) => kind,
+    ),
+    ['stale', 'new'],
+  );
   assert.equal(
     compare({ ...report, findings: [...report.findings, ...report.findings] }, [
       entry,
@@ -240,8 +247,8 @@ void test('the baseline rejects extra and stale occurrences of a fault', async (
 void test('C1 finds a curved standalone divider', () =>
   cases(
     'C1 curved divider',
-    '<p data-row-divider style="border-bottom:1px solid;border-radius:8px">Item</p>',
-    '<p data-row-divider style="border-bottom:1px solid">Item</p>',
+    '<p data-row-divider style="padding-bottom:4px;border-bottom:1px solid;border-radius:8px">Item</p>',
+    '<p data-row-divider style="padding-bottom:4px;border-bottom:1px solid">Item</p>',
   ));
 
 void test('C1 finds a horizontal toolbar scroller on touch', () =>
@@ -298,12 +305,39 @@ void test('C3 checks that a sheet footer is visible without scrolling', () => {
   return cases('C3 sheet footer', sheet(210), sheet(150), { phone: true });
 });
 
-void test('C4 finds text and filled actions in the same footer', () =>
+void test('C4 compares ghost and filled actions in one row', () =>
   cases(
-    'C4 action recipe',
-    '<div role="dialog"><footer><button style="border:0;background:transparent">Cancel</button><button style="border:0;background:navy">Save</button></footer></div>',
-    '<div role="dialog"><footer><button style="border:1px solid;background:transparent">Cancel</button><button style="border:1px solid;background:navy">Save</button></footer></div>',
+    'C4 control height',
+    '<div role="dialog"><footer style="display:flex;align-items:center"><button style="height:32px;border:0;background:transparent">Cancel</button><button style="height:36px;border:0;background:navy">Save</button></footer></div>',
+    '<div role="dialog"><footer style="display:flex;align-items:center"><button style="height:32px;border:0;background:transparent">Cancel</button><button style="height:32px;border:0;background:navy">Save</button></footer></div>',
   ));
+
+void test('C1 measures the clearance under a title line', () =>
+  cases(
+    'C1 rule clearance',
+    '<h2 style="font:inherit;margin:0;border-bottom:1px solid">New folder</h2>',
+    '<h2 style="font:inherit;margin:0;padding-bottom:4px;border-bottom:1px solid">New folder</h2>',
+  ));
+
+void test('C8 compares a page title, group heading, and leading control', () => {
+  const body = (
+    padding: number,
+  ) => `<main data-page-column><header data-page-header>
+    <h1 style="font:inherit">Tasks</h1></header><section style="padding-left:${padding}px">
+    <h3 style="font:inherit">Today</h3><div data-page-row><button>Start</button></div>
+    </section></main>`;
+  return cases('C8 column alignment', body(10), body(0));
+});
+
+void test('C2 catches a shifted field label and an uneven field gap', () => {
+  const form = (margin: number) => `<div role="dialog" data-dialog-inset>
+    <h2 style="font:inherit;margin:0 0 24px">New folder</h2>
+    <div data-form-column style="display:grid;gap:12px">
+      <div class="ui-field-group" style="display:grid"><label style="margin-top:${margin}px">Name</label></div>
+      <div class="ui-field-group" style="display:grid"><label>Inside</label></div>
+    </div></div>`;
+  return cases('C2 group spacing', form(30), form(0));
+});
 
 void test('C4 compares a key cap with its containing line', () =>
   cases(

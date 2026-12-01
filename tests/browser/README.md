@@ -23,6 +23,11 @@ Use `--reuse-fixture --mode phone-dark --state settings-add-channel` to repeat
 one capture from the same deployment. The fixture and sign-in state stay under
 `.local-app/`. CI uploads the captures and reports.
 
+On the seeded deployment, run `pnpm test:ui-audit --self-test` to check
+the eight CSS faults against the real application. Each case must add
+a finding of the expected rule. CI saves the changed captures and reports
+under `self-test/`. Numeric measurements are part of each baseline key.
+
 After a fresh UI audit, run the existing checks on the same deployment.
 The command uses disposable data and saves the result of each check in
 `.local-app/ui-audit/legacy/results.tsv`. A skipped check names its finding ID.

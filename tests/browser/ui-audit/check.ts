@@ -6,7 +6,6 @@ export type Rule =
   | 'C2 mark spacing'
   | 'C3 duplicate dismiss'
   | 'C3 sheet footer'
-  | 'C4 action recipe'
   | 'C4 key cap'
   | 'C4 section action'
   | 'C5 duplicate icon'
@@ -254,7 +253,7 @@ export function checkLayout(options: CheckOptions) {
   }[] = [];
   for (const owner of elements) {
     const box = bounds(owner);
-    if (box.width < 40 || owner.matches(controlsSelector)) continue;
+    if (box.width < 4 || owner.matches(controlsSelector)) continue;
     const css = getComputedStyle(owner);
     for (const pseudo of ['', '::before', '::after']) {
       const style = pseudo ? getComputedStyle(owner, pseudo) : css;
@@ -296,7 +295,13 @@ export function checkLayout(options: CheckOptions) {
         const color =
           edge === 'top' ? style.borderTopColor : style.borderBottomColor;
         const line = parseFloat(border);
-        if (!line || missingPaint.test(color)) continue;
+        if (
+          !line ||
+          missingPaint.test(color) ||
+          (parseFloat(style.borderLeftWidth) &&
+            parseFloat(style.borderRightWidth))
+        )
+          continue;
         rules.push({
           owner,
           left: ruleLeft,
@@ -404,6 +409,52 @@ export function checkLayout(options: CheckOptions) {
         'C4 control height',
         `${role}: ${items.map(label).sort().join(' / ')}`,
         distinct.join(' / '),
+      );
+    }
+  }
+
+  const actionBands = new Map<Element, Element[][]>();
+  const centerY = (item: Element) => {
+    const rect = bounds(item);
+    return rect.top + rect.height / 2;
+  };
+  for (const item of targets) {
+    if (
+      !item.matches('button') ||
+      item.matches(layoutRow) ||
+      !item.textContent?.trim()
+    )
+      continue;
+    const parent =
+      item.closest('.ui-dialog-footer, footer, [role="group"], header') ??
+      item.parentElement;
+    if (!parent) continue;
+    const bands = actionBands.get(parent) ?? [];
+    const band = bands.find((items) =>
+      items.every(
+        (other) => Math.abs(centerY(item) - centerY(other)) <= tolerance,
+      ),
+    );
+    if (band) band.push(item);
+    else bands.push([item]);
+    actionBands.set(parent, bands);
+  }
+  for (const bands of actionBands.values()) {
+    for (const items of bands) {
+      const hasUnpaintedAction = items.some((item) => {
+        const style = getComputedStyle(item);
+        return (
+          !parseFloat(style.borderTopWidth) &&
+          missingPaint.test(style.backgroundColor)
+        );
+      });
+      if (!hasUnpaintedAction) continue;
+      const heights = items.map((item) => round(bounds(item).height));
+      if (Math.max(...heights) - Math.min(...heights) <= tolerance) continue;
+      add(
+        'C4 control height',
+        `action row: ${items.map(label).join(' / ')}`,
+        [...new Set(heights)].sort((a, b) => a - b).join(' / ') + ' px',
       );
     }
   }
@@ -573,6 +624,67 @@ export function checkLayout(options: CheckOptions) {
     !missingPaint.test(getComputedStyle(element).backgroundColor);
   const hasBorder = (element: Element) =>
     parseFloat(getComputedStyle(element).borderTopWidth) > 0;
+  const indent =
+    '[data-indent], [data-ui-indent], [data-audit-indent], [role="treeitem"]';
+  const active = (item: Element) => visible(item) && inActiveLayer(item);
+  function alignEdge(
+    item: Element,
+    expected: number,
+    edge: 'left' | 'right',
+    group: string,
+  ) {
+    if (!active(item) || item.closest(indent)) return;
+    const offset = round(bounds(item)[edge] - expected);
+    if (Math.abs(offset) > tolerance)
+      add(
+        'C8 column alignment',
+        `${group}: ${label(item)} / ${edge}`,
+        `${offset} px`,
+      );
+  }
+  for (const column of elements.filter((item) =>
+    item.matches('.ui-page-column, [data-page-column]'),
+  )) {
+    const title = column.querySelector(
+      '.ui-page-header h1, [data-page-header] h1',
+    );
+    if (!title) continue;
+    const header = title.closest('.ui-page-header, [data-page-header]');
+    if (!header) continue;
+    const left = bounds(header).left;
+    const buttonList = 'button, a[href], [role="button"]';
+    const headerActions = shown(header, buttonList).filter(
+      (item) => !/^Back\b/.test(label(item)),
+    );
+    if (!shown(header, buttonList).some((item) => /^Back\b/.test(label(item))))
+      alignEdge(title, left, 'left', 'Page title');
+    const right = headerActions.length
+      ? Math.max(...headerActions.map((item) => bounds(item).right))
+      : bounds(column).right;
+    for (const item of shown(
+      column,
+      'section h2, section h3, [data-task-row], [data-page-row], li',
+    )) {
+      if (
+        layer(item) !== layer(column) ||
+        header?.contains(item) ||
+        item.closest('article, nav, li li')
+      )
+        continue;
+      const leading = item.matches('h2, h3')
+        ? item
+        : (shown(item, controlsSelector)[0] ?? item);
+      alignEdge(leading, left, 'left', 'Page content');
+    }
+    for (const item of shown(
+      column,
+      'section h2 ~ button, section h3 ~ button, [data-page-trailing], [data-task-row] > button:last-child',
+    )) {
+      if (layer(item) !== layer(column) || item.matches('[data-task-list-row]'))
+        continue;
+      alignEdge(item, right, 'right', 'Page action');
+    }
+  }
   const visibleFooter = (panel: Element) => [
     ...panel.querySelectorAll(
       '.ui-dialog-footer, [data-phone-sheet-footer], footer',
@@ -672,18 +784,6 @@ export function checkLayout(options: CheckOptions) {
     if (inferredFooter && !footer.some((item) => item.contains(inferredFooter)))
       footer.push(inferredFooter);
     for (const area of footer) {
-      const actions = shown(area, button).filter(
-        (item) => !!item.textContent?.trim(),
-      );
-      if (
-        actions.some(paint) &&
-        actions.some((item) => !paint(item) && !hasBorder(item))
-      )
-        add(
-          'C4 action recipe',
-          label(topDialog),
-          actions.map(label).join(' / '),
-        );
       if (coarse && topDialog.matches('.phone-sheet, [data-sheet]')) {
         const rect = bounds(area);
         let insideScroller = false;
@@ -733,8 +833,8 @@ export function checkLayout(options: CheckOptions) {
       .filter((gap) => gap >= 0);
     const scale = [0, 2, 4, 8, 12, 16, 24, 32, 48];
     if (
-      gaps.length > 1 &&
-      (Math.max(...gaps) - Math.min(...gaps) > tolerance ||
+      gaps.length > 0 &&
+      ((gaps.length > 1 && Math.max(...gaps) - Math.min(...gaps) > tolerance) ||
         gaps.some(
           (gap) => !scale.some((step) => Math.abs(gap - step) <= tolerance),
         ))
@@ -742,20 +842,111 @@ export function checkLayout(options: CheckOptions) {
       add('C2 group spacing', title, gaps.join(' / ') + ' px');
   }
 
-  for (const panel of dialogs) {
-    for (const group of shown(panel, ':scope > [data-ui-layout="stack"]')) {
-      const blocks = [...group.children].filter(
+  const fields =
+    '.ui-field-group, fieldset, [data-audit-group], [role="group"]';
+  const layoutPanel = `${dialog}, [popover], [data-popover], .ui-settings-content section`;
+  for (const panel of elements.filter((item) => item.matches(layoutPanel))) {
+    const parents = [
+      panel,
+      ...shown(panel, 'form, [data-form-column], [data-ui-layout="stack"]'),
+    ];
+    for (const parent of parents) {
+      if (parent !== panel && parent.closest(layoutPanel) !== panel) continue;
+      const groups = [...parent.children].filter(
         (item) =>
-          !item.matches('script,style') &&
-          !['absolute', 'fixed'].includes(getComputedStyle(item).position),
+          active(item) &&
+          (item.matches(`${fields}, section`) ||
+            (item.matches('[data-ui-layout="stack"]') &&
+              !!item.querySelector(':scope > .ui-field-group'))),
       );
-      if (
-        blocks.every((item) =>
-          item.matches('section, [role="group"], [data-audit-group]'),
-        )
-      )
-        compareGaps(label(panel), blocks);
+      if (groups.length) {
+        if (groups.length > 1) compareGaps(label(panel), groups);
+        const left =
+          bounds(parent).left +
+          parseFloat(getComputedStyle(parent).paddingLeft);
+        for (const group of groups)
+          alignEdge(group, left, 'left', 'Overlay content');
+      }
+      for (const group of groups.filter((item) =>
+        item.matches('.ui-field-group'),
+      )) {
+        const title = shown(group, ':scope > label, :scope > legend')[0];
+        if (!title) continue;
+        const offset =
+          bounds(title).top -
+          bounds(group).top -
+          parseFloat(getComputedStyle(group).paddingTop);
+        if (offset > tolerance)
+          add(
+            'C2 group spacing',
+            `Field start: ${label(title)}`,
+            `${round(offset)} px`,
+          );
+        alignEdge(
+          title,
+          bounds(group).left + parseFloat(getComputedStyle(group).paddingLeft),
+          'left',
+          'Field label',
+        );
+      }
     }
+    const title = panel.querySelector(heading);
+    const body = panel.querySelector('[data-form-column]');
+    if (body?.parentElement) {
+      const region = body.parentElement;
+      const css = getComputedStyle(region);
+      alignEdge(
+        body,
+        bounds(region).left +
+          parseFloat(css.borderLeftWidth) +
+          parseFloat(css.paddingLeft),
+        'left',
+        'Overlay body',
+      );
+    }
+    if (
+      !title ||
+      !body ||
+      !active(title) ||
+      !active(body) ||
+      body.contains(title)
+    )
+      continue;
+    let header = title;
+    while (header.parentElement && header.parentElement !== panel)
+      header = header.parentElement;
+    if (header.contains(body)) continue;
+    const expected = panel.matches('[data-dialog-inset]')
+      ? 24
+      : panel.matches('.phone-sheet, [data-sheet]')
+        ? 16
+        : 0;
+    const gap = groupGap(header, body);
+    if (Math.abs(gap - expected) > tolerance)
+      add(
+        'C2 group spacing',
+        `Title to body: ${label(panel)}`,
+        `${gap} px, expected ${expected} px`,
+      );
+  }
+
+  for (const section of elements.filter((item) =>
+    item.matches('.ui-settings-content section[aria-label]'),
+  )) {
+    const title = shown(section, heading)[0];
+    if (!title) continue;
+    let group = title;
+    while (group.parentElement && group.parentElement !== section)
+      group = group.parentElement;
+    const body = group.nextElementSibling;
+    if (!body || !active(body)) continue;
+    const gap = groupGap(group, body);
+    if (Math.abs(gap - 8) > tolerance)
+      add(
+        'C2 group spacing',
+        `Title to body: ${label(section)}`,
+        `${gap} px, expected 8 px`,
+      );
   }
   if (topDialog && label(topDialog) === 'Deadline') {
     const options = shown(topDialog, '[data-ui-row="menu"]');
@@ -1119,6 +1310,41 @@ export function checkLayout(options: CheckOptions) {
       !rect.width
     )
       continue;
+    const lineHeight = parseFloat(style.lineHeight);
+    for (const text of range.getClientRects()) {
+      if (!visible(element, text)) continue;
+      const extra = Number.isFinite(lineHeight)
+        ? Math.max(0, (lineHeight - text.height) / 2)
+        : 0;
+      for (const rule of rules) {
+        if (
+          layer(rule.owner) !== layer(element) ||
+          overlap(rule.left, rule.right, text.left, text.right) < 4
+        )
+          continue;
+        const gap = Math.max(
+          text.top - extra - rule.y,
+          rule.y - text.bottom - extra,
+        );
+        if (gap >= 4) continue;
+        const x =
+          (Math.max(rule.left, text.left) + Math.min(rule.right, text.right)) /
+          2;
+        const top = document.elementFromPoint(x, rule.y);
+        if (
+          !top ||
+          (!top.contains(rule.owner) &&
+            !rule.owner.contains(top) &&
+            !element.contains(top))
+        )
+          continue;
+        add(
+          'C1 rule clearance',
+          `Text: ${value.slice(0, 65)} / ${rule.edge}`,
+          `${round(gap)} px gap`,
+        );
+      }
+    }
     for (let box: Element | null = element; box; box = box.parentElement) {
       const clip = box === element ? style : getComputedStyle(box);
       if (clip.textOverflow === 'ellipsis' || clip.webkitLineClamp !== 'none')

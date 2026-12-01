@@ -17,6 +17,7 @@ import {
   typeRoles,
 } from './check.ts';
 import { data, seed, signIn, type Fixture } from './fixture.ts';
+import { faults } from './faults.ts';
 import { inventory, Screen } from './states.ts';
 
 const { values } = parseArgs({
@@ -24,10 +25,14 @@ const { values } = parseArgs({
     mode: { type: 'string' },
     state: { type: 'string' },
     'reuse-fixture': { type: 'boolean' },
+    'self-test': { type: 'boolean' },
   },
 });
 const origin = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3000';
-const output = process.env.UI_AUDIT_OUTPUT ?? '.local-app/ui-audit';
+const output = join(
+  process.env.UI_AUDIT_OUTPUT ?? '.local-app/ui-audit',
+  values['self-test'] ? 'self-test' : '',
+);
 const fixturePath =
   process.env.UI_AUDIT_FIXTURE ?? '.local-app/ui-audit-fixture.json';
 
@@ -37,10 +42,16 @@ const modes = [
   { name: 'phone-light', phone: true, theme: 'light' },
   { name: 'phone-dark', phone: true, theme: 'dark' },
 ] as const;
-const selected = modes.filter(
-  ({ name }) => !values.mode || name === values.mode,
+const selected = modes.filter(({ name }) =>
+  values['self-test']
+    ? faults.some((fault) => fault.mode === name)
+    : !values.mode || name === values.mode,
 );
 assert.ok(selected.length, 'Unknown mode: ' + values.mode);
+assert.ok(
+  !values['self-test'] || (!values.mode && !values.state),
+  'Self-test runs every fault.',
+);
 
 async function save(path: string, value: unknown) {
   await writeFile(path, JSON.stringify(value, null, 2) + '\n', { mode: 0o600 });
@@ -48,9 +59,10 @@ async function save(path: string, value: unknown) {
 
 await mkdir(output, { recursive: true });
 configureClient(origin, undefined);
-const restore: unknown = values['reuse-fixture']
-  ? JSON.parse(await readFile(fixturePath, 'utf8'))
-  : null;
+const restore: unknown =
+  values['reuse-fixture'] || values['self-test']
+    ? JSON.parse(await readFile(fixturePath, 'utf8'))
+    : null;
 const fixture = restoreFixture(restore) ?? (await seed(origin));
 function restoreFixture(value: unknown): Fixture | null {
   if (value === null) return null;
@@ -113,8 +125,10 @@ function restoreFixture(value: unknown): Fixture | null {
 }
 await mkdir(dirname(fixturePath), { recursive: true });
 await save(fixturePath, fixture);
-const states = inventory(fixture).filter(
-  ({ name }) => !values.state || name.includes(values.state),
+const states = inventory(fixture).filter(({ name }) =>
+  values['self-test']
+    ? faults.some((fault) => fault.state === name)
+    : !values.state || name.includes(values.state),
 );
 assert.ok(states.length, 'No matching state: ' + values.state);
 assert.equal(
@@ -176,6 +190,7 @@ const beforeFiles = await fileHeads();
 const browser = await chromium.launch();
 let errors = 0;
 let total = 0;
+const proved = new Set<string>();
 try {
   await Promise.all(
     selected.map(async ({ name, phone, theme }) => {
@@ -214,6 +229,10 @@ try {
       }
       try {
         for (const state of states) {
+          const injections = faults.filter(
+            (fault) => fault.state === state.name && fault.mode === name,
+          );
+          if (values['self-test'] && !injections.length) continue;
           if ((state.phoneOnly && !phone) || (state.desktopOnly && phone))
             continue;
           const draft = state.draft
@@ -221,6 +240,20 @@ try {
             : null;
           if (draft) {
             await draft.addCookies(ownerCookies);
+            await draft.addInitScript(() => {
+              const send = window.fetch.bind(window);
+              window.fetch = (input, options) => {
+                const request = new Request(input, options);
+                const { pathname } = new URL(request.url);
+                if (
+                  pathname.startsWith('/api/workspaces/') &&
+                  !pathname.endsWith('/sync/snapshots') &&
+                  !['GET', 'HEAD', 'OPTIONS'].includes(request.method)
+                )
+                  return Promise.resolve(new Response(null, { status: 503 }));
+                return send(request);
+              };
+            });
             await draft.route('**/api/workspaces/**', (route) => {
               const request = route.request();
               if (
@@ -295,12 +328,13 @@ try {
               path: target + '.png',
               animations: 'disabled',
             });
-            const report = await page.evaluate(checkLayout, {
+            const layoutOptions = {
               roles: typeRoles,
               state: state.name,
               ...(state.pointerMenu ? { pointerMenu: true } : {}),
               ...(state.alignment ? { alignment: state.alignment } : {}),
-            });
+            };
+            const report = await page.evaluate(checkLayout, layoutOptions);
             if (keyboardTarget && beforeFocus) {
               const focused = keyboardTarget.and(page.locator(':focus'));
               report.findings.push(
@@ -331,12 +365,10 @@ try {
               [report.width, report.height],
               [contextOptions.viewport.width, contextOptions.viewport.height],
             );
-            const failures = compare(
-              report,
-              baseline.filter(
-                (entry) => entry.mode === name && entry.state === state.name,
-              ),
+            const expected = baseline.filter(
+              (entry) => entry.mode === name && entry.state === state.name,
             );
+            const failures = compare(report, expected);
             await save(target + '.json', {
               state: state.name,
               mode: name,
@@ -347,6 +379,44 @@ try {
             process.stdout.write(
               `${name} ${state.name} ${report.findings.length} findings, ${failures.length} baseline differences\n`,
             );
+            if (values['self-test'] && !failures.length) {
+              for (const fault of injections) {
+                const style = await page.addStyleTag({ content: fault.css });
+                try {
+                  const changed = await page.evaluate(
+                    checkLayout,
+                    layoutOptions,
+                  );
+                  const differences = compare(changed, expected);
+                  const detected = differences.some(
+                    (result) =>
+                      result.kind === 'new' &&
+                      ('finding' in result
+                        ? result.finding.rule
+                        : result.entry.rule) === fault.rule,
+                  );
+                  const proof = join(directory, fault.name);
+                  await page.screenshot({
+                    path: proof + '.png',
+                    animations: 'disabled',
+                  });
+                  await save(proof + '.json', {
+                    ...fault,
+                    detected,
+                    differences,
+                  });
+                  if (detected) proved.add(fault.name);
+                  else errors += 1;
+                  process.stdout.write(
+                    `${fault.name}: ${detected ? 'detected' : 'missed'} ${fault.rule}\n`,
+                  );
+                } finally {
+                  await style.evaluate((node) =>
+                    node.parentNode?.removeChild(node),
+                  );
+                }
+              }
+            }
           } catch (error) {
             errors += 1;
             await page
@@ -384,6 +454,14 @@ try {
   await browser.close();
 }
 assert.ok(total > 0, 'No states apply to the selected mode.');
+if (values['self-test'])
+  assert.deepEqual(
+    faults
+      .filter((fault) => !proved.has(fault.name))
+      .map((fault) => fault.name),
+    [],
+    'The audit missed a live CSS fault.',
+  );
 assert.deepEqual(
   await fileHeads(),
   beforeFiles,

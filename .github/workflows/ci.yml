@@ -217,6 +217,8 @@ jobs:
         env:
           UI_AUDIT_OUTPUT: .local-app/ui-audit
         run: timeout 8m pnpm test:ui-audit
+      - name: Test the audit with live CSS faults
+        run: timeout 2m pnpm test:ui-audit --self-test
       - name: Run the existing browser checks
         run: |
           export AGENT_BROWSER_EXECUTABLE_PATH
