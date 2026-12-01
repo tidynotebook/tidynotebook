@@ -130,7 +130,10 @@ async function consentRequest(clientId: string, scope?: string) {
 }
 
 /** Render the built component with the renderer of the web build, with no browser gate. */
-async function markup(facts: OAuthConsentFacts): Promise<string> {
+async function markup(
+  facts: OAuthConsentFacts,
+  access = facts.requested,
+): Promise<string> {
   const { OAuthConsentView } =
     await import('../../apps/web/dist/features/oauth/consent-view.js');
   const renderer: unknown = webRequire('react-dom/server');
@@ -142,7 +145,7 @@ async function markup(facts: OAuthConsentFacts): Promise<string> {
   const html: unknown = render(
     OAuthConsentView({
       facts,
-      access: facts.requested,
+      access,
       busy: false,
       error: '',
       onAccess: () => {},
@@ -248,6 +251,14 @@ try {
     );
     assert.match(html, />Allow</);
     assert.match(html, />Cancel</);
+    const empty = await markup(facts, { notes: 'none', tasks: 'none' });
+    assert.match(empty, /Choose access for at least one area\./);
+    assert.match(empty, /aria-describedby="consent-access-help"/);
+    assert.ok(
+      consentButtons(empty).some(
+        (button) => button.label === 'Allow' && button.disabled,
+      ),
+    );
     const answer = await giveOAuthConsent({
       headers: { cookie, origin: config.origin },
       body: {

@@ -325,6 +325,23 @@ try {
       });
     }
   });
+  await test('an unauthenticated modern client discovers all four area scopes on its first request', async () => {
+    const answer = await app.inject({
+      method: 'POST',
+      url: '/mcp',
+      headers: {
+        host: 'mcp.notes.invalid',
+        'mcp-protocol-version': '2026-07-28',
+        'mcp-method': 'tools/list',
+      },
+      payload: modern(),
+    });
+    assert.equal(answer.statusCode, 401);
+    assert.equal(
+      answer.headers['www-authenticate'],
+      `Bearer resource_metadata="${config.mcpOrigin}/.well-known/oauth-protected-resource/mcp", scope="notes:read notes:write tasks:read tasks:write"`,
+    );
+  });
   await test('a missing token, cookie, key and another resource receive a challenge for every area scope', async () => {
     const key = await createApiKey({
       headers: { cookie, origin: config.origin },
