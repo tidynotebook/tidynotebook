@@ -37,13 +37,19 @@ export function offsetLabel(minutes: number) {
   return count + ' ' + unit + (count === 1 ? '' : 's') + ' before';
 }
 
-function reminderLabel(reminder: TaskReminder, due: TaskDue | null) {
+function reminderLabel(
+  reminder: TaskReminder,
+  due: TaskDue | null,
+  when?: string | null,
+) {
   if (reminder.kind === 'absolute')
     return reminder.date === due?.date
       ? reminder.time
       : dayLabel(reminder.date) + ', ' + reminder.time;
-  if (reminder.kind === 'automatic') return 'Automatic';
-  return offsetLabel(reminder.minutes);
+  if (reminder.kind === 'automatic')
+    return when ? when + ', automatic' : 'Automatic';
+  const offset = offsetLabel(reminder.minutes);
+  return when ? when + ', ' + offset : offset;
 }
 
 type ReminderFields = {
@@ -331,13 +337,11 @@ export function TaskReminders({
           (at.date === task.due?.date
             ? at.time
             : dayLabel(at.date) + ', ' + at.time);
-        const value = reminderLabel(reminder, task.due);
+        const value = reminderLabel(reminder, task.due, when);
         const label =
-          reminder.kind === 'absolute'
-            ? value + (reminder.spent ? ', past occurrence' : '')
-            : when
-              ? when + ', ' + value
-              : value;
+          reminder.kind === 'absolute' && reminder.spent
+            ? value + ', past occurrence'
+            : value;
         return (
           <TaskFieldRow
             key={reminder.id}
