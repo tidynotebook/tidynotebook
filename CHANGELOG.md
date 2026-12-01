@@ -7,6 +7,14 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.28.1 - 2026-12-01
+
+### Fixed
+
+- Center Add task under the empty task list text, and keep the empty list in the same place as other empty pages. ([PR 638](https://github.com/tidynotebook/tidynotebook/pull/638))
+- Stop a Web Push subscription that the browser does not finish after 20 seconds, and show a message to try again. ([PR 638](https://github.com/tidynotebook/tidynotebook/pull/638))
+- Align the empty notification channel text with the other Settings rows. ([PR 638](https://github.com/tidynotebook/tidynotebook/pull/638))
+
 ## 0.28.0 - 2026-12-01
 
 ### Added
