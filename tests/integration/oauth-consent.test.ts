@@ -18,12 +18,14 @@ import {
 } from '@notesapp/api-client';
 import { bootstrapOwner, createApp, loadServerConfig } from '@notesapp/server';
 import {
+  oauthConsentRoute,
+  oauthSignInRoute,
+} from '../../apps/web/src/lib/oauth-entry.ts';
+import {
   oauthAcceptedScope,
   oauthConsentFacts,
-  oauthConsentRoute,
   oauthPageStep,
   oauthRequest,
-  oauthSignInRoute,
   type OAuthConsentFacts,
 } from '../../apps/web/src/lib/oauth-consent.ts';
 import { returnOf } from '../../apps/web/src/lib/sign-in-return.ts';
