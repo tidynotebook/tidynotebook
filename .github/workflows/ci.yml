@@ -193,7 +193,7 @@ jobs:
     needs: scope
     if: needs.scope.outputs.ui == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -208,7 +208,7 @@ jobs:
       - name: Prepare the browser and fixture client
         run: |
           timeout 3m pnpm exec playwright-core install --with-deps --only-shell chromium
-          timeout 3m pnpm --filter @notesapp/api-client --filter @notesapp/note-document... build
+          timeout 3m pnpm build
       - name: Start a disposable deployment
         run: timeout 2m bash tests/browser/ui-audit/deployment.sh up
       - name: Test the browser checker
@@ -217,12 +217,15 @@ jobs:
         env:
           UI_AUDIT_OUTPUT: .local-app/ui-audit
         run: timeout 8m pnpm test:ui-audit
+      - name: Run the existing editor browser checks
+        run: timeout 7m bash tests/browser/ui-audit/legacy.sh
       - name: Upload UI audit captures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ui-audit
           path: .local-app/ui-audit/
+          include-hidden-files: true
           if-no-files-found: error
       - if: always()
         run: timeout 1m bash tests/browser/ui-audit/deployment.sh down

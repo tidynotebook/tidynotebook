@@ -191,6 +191,7 @@ export async function seed(origin: string): Promise<Fixture> {
     (_, index) =>
       `## Section ${index + 1}\n\nThis section has enough text to check the note scroller. It stays visible as the reader moves through the note.\n`,
   ).join('\n');
+  const tableText = '| Item | State |\n| --- | --- |\n| Notebook | Ready |\n';
   const notes = [
     ['Launch plan.md', planText],
     [
@@ -201,10 +202,7 @@ export async function seed(origin: string): Promise<Fixture> {
     ['Projects/Ideas.md', '# Ideas\n\nCollect ideas for the next release.\n'],
     ['Personal/Notebook.md', '# Notebook\n\nPersonal reference.\n'],
     ['Trash sample.md', '# Trash sample\n\nA disposable note.\n'],
-    [
-      'Projects/Tables.md',
-      '| Item | State |\n| --- | --- |\n| Notebook | Ready |\n',
-    ],
+    ['Projects/Tables.md', tableText],
     ['Projects/Picture.md', `# Picture\n\n![Audit sample](../${imagePath})\n`],
   ];
   const files = [];
@@ -372,6 +370,7 @@ export async function seed(origin: string): Promise<Fixture> {
     long: `${home}/notes/${long.fileId}`,
     ideas: `${home}/notes/${ideas.fileId}`,
     table: `${home}/notes/${table.fileId}`,
+    tableText,
     picture: `${home}/notes/${picture.fileId}`,
     reader: '/published/' + publication.token,
     join: pathOf(join.href),
@@ -394,6 +393,7 @@ export type Fixture = {
   long: string;
   ideas: string;
   table: string;
+  tableText: string;
   picture: string;
   reader: string;
   join: string;

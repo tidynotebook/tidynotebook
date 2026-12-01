@@ -1,1 +1,891 @@
 Mode	State	Rule	Finding	Subject	Count
+desktop-dark	accounts	C4 control height	V53	bordered action: Invite a person / Revoke the invitation of <test address>	1
+desktop-dark	note-plan	C8 column alignment	V16	svg / left	1
+desktop-dark	settings-accounts	C4 control height	V53	bordered action: Invite a person / Revoke the invitation of <test address>	1
+desktop-dark	settings-add-channel	C1 rule clearance	V12	Close / ::beforebottom [-0.5 px gap]	1
+desktop-dark	settings-add-channel	C3 dialog inset	V13	Add channel [25 / 25 / 45 / 25]	1
+desktop-dark	settings-add-channel	C4 control height	V14	bordered action: Close / Set up ntfy / Subscribe	1
+desktop-dark	settings-daily-notes	C4 control height	V53	row setting: Folder / Name format / Open today's note when the app opens / Template	1
+desktop-dark	settings-daily-template	C9 type role	V54	body / 13/500 / No template	1
+desktop-dark	settings-edit-ntfy	C4 control height	V53	row setting: Remove the saved token / Show the task name	1
+desktop-dark	settings-notifications	C1 overlap	V48	Enable ntfy: Desk / Settings for ntfy: Desk	1
+desktop-dark	shell-account-menu	C4 control height	V32	row: Keyboard shortcuts Ctrl Control / / Settings Ctrl Control , / Theme System	1
+desktop-dark	shell-shortcuts	C1 rule clearance	V50	Close / ::beforetop [-0.5 px gap]	1
+desktop-dark	tasks-composer-deadline	C3 dialog inset	V11	Deadline [41 / 13 / 13 / 13]	1
+desktop-dark	tasks-composer-deadline	C8 column alignment	V10	Next week / left	1
+desktop-dark	tasks-composer-deadline	C8 column alignment	V10	Today / left	1
+desktop-dark	tasks-composer-deadline	C8 column alignment	V10	Tomorrow / left	1
+desktop-dark	tasks-composer-deadline	C9 type role	V54	body / 13/500 / 1	1
+desktop-dark	tasks-row-hover	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+desktop-dark	tasks-row-hover	C8 column alignment	V8	Change order of Water the plants / right	1
+desktop-dark	tasks-row-menu	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+desktop-dark	tasks-row-menu	C8 column alignment	V8	Change order of Water the plants / right	1
+desktop-dark	tasks-today-composer	C8 column alignment	V5	svg / left	1
+desktop-light	accounts	C4 control height	V53	bordered action: Invite a person / Revoke the invitation of <test address>	1
+desktop-light	note-plan	C8 column alignment	V16	svg / left	1
+desktop-light	settings-accounts	C4 control height	V53	bordered action: Invite a person / Revoke the invitation of <test address>	1
+desktop-light	settings-add-channel	C1 rule clearance	V12	Close / ::beforebottom [-0.5 px gap]	1
+desktop-light	settings-add-channel	C3 dialog inset	V13	Add channel [25 / 25 / 45 / 25]	1
+desktop-light	settings-add-channel	C4 control height	V14	bordered action: Close / Set up ntfy / Subscribe	1
+desktop-light	settings-daily-notes	C4 control height	V53	row setting: Folder / Name format / Open today's note when the app opens / Template	1
+desktop-light	settings-daily-template	C9 type role	V54	body / 13/500 / No template	1
+desktop-light	settings-edit-ntfy	C4 control height	V53	row setting: Remove the saved token / Show the task name	1
+desktop-light	settings-notifications	C1 overlap	V48	Enable ntfy: Desk / Settings for ntfy: Desk	1
+desktop-light	shell-account-menu	C4 control height	V32	row: Keyboard shortcuts Ctrl Control / / Settings Ctrl Control , / Theme System	1
+desktop-light	shell-shortcuts	C1 rule clearance	V50	Close / ::beforetop [-0.5 px gap]	1
+desktop-light	tasks-composer-deadline	C3 dialog inset	V11	Deadline [41 / 13 / 13 / 13]	1
+desktop-light	tasks-composer-deadline	C8 column alignment	V10	Next week / left	1
+desktop-light	tasks-composer-deadline	C8 column alignment	V10	Today / left	1
+desktop-light	tasks-composer-deadline	C8 column alignment	V10	Tomorrow / left	1
+desktop-light	tasks-composer-deadline	C9 type role	V54	body / 13/500 / 1	1
+desktop-light	tasks-row-hover	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+desktop-light	tasks-row-hover	C8 column alignment	V8	Change order of Water the plants / right	1
+desktop-light	tasks-row-menu	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+desktop-light	tasks-row-menu	C8 column alignment	V8	Change order of Water the plants / right	1
+desktop-light	tasks-today-composer	C8 column alignment	V5	svg / left	1
+phone-dark	attention	C1 overlap	V47	Open navigation / Studio	1
+phone-dark	attention	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	attention	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	attention	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	attention	C10 touch target	V55	Studio	1
+phone-dark	note-history	C1 overlap	V47	Launch plan / Open navigation	1
+phone-dark	note-history	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	note-history	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	note-history	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	note-history	C10 touch target	V43	Launch plan	1
+phone-dark	note-image-viewer	C10 touch target	V43	Close	1
+phone-dark	note-image-viewer	C10 touch target	V43	Copy image	1
+phone-dark	note-image-viewer	C10 touch target	V43	Download	1
+phone-dark	note-image-viewer	C10 touch target	V43	Zoom in	1
+phone-dark	note-image-viewer	C10 touch target	V43	Zoom out	1
+phone-dark	note-long	C1 overlap	V47	Note name / Open navigation	1
+phone-dark	note-long	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	note-long	C1 rule clearance	V51	Note actions / ::beforebottom	1
+phone-dark	note-long	C1 rule clearance	V51	Note name / ::beforebottom	1
+phone-dark	note-long	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	note-long	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	note-long	C10 touch target	V43	Bold	1
+phone-dark	note-long	C10 touch target	V43	Heading 1	1
+phone-dark	note-long	C10 touch target	V43	Heading 2	1
+phone-dark	note-long	C10 touch target	V43	Heading 3	1
+phone-dark	note-long	C10 touch target	V43	Italic	1
+phone-dark	note-meeting	C1 overlap	V47	Note name / Open navigation	1
+phone-dark	note-meeting	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	note-meeting	C1 rule clearance	V51	Note actions / ::beforebottom	1
+phone-dark	note-meeting	C1 rule clearance	V51	Note name / ::beforebottom	1
+phone-dark	note-meeting	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	note-meeting	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	note-meeting	C10 touch target	V43	Bold	1
+phone-dark	note-meeting	C10 touch target	V43	Heading 1	1
+phone-dark	note-meeting	C10 touch target	V43	Heading 2	1
+phone-dark	note-meeting	C10 touch target	V43	Heading 3	1
+phone-dark	note-meeting	C10 touch target	V43	Italic	1
+phone-dark	note-more-menu	C1 overlap	V47	Note name / Open navigation	1
+phone-dark	note-more-menu	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	note-more-menu	C1 rule clearance	V51	Note actions / ::beforebottom	1
+phone-dark	note-more-menu	C1 rule clearance	V51	Note name / ::beforebottom	1
+phone-dark	note-more-menu	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	note-more-menu	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	note-more-menu	C10 touch target	V43	Bold	1
+phone-dark	note-more-menu	C10 touch target	V43	Italic	1
+phone-dark	note-plan	C1 overlap	V47	Note name / Open navigation	1
+phone-dark	note-plan	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	note-plan	C1 rule clearance	V51	Note actions / ::beforebottom	1
+phone-dark	note-plan	C1 rule clearance	V51	Note name / ::beforebottom	1
+phone-dark	note-plan	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	note-plan	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	note-plan	C10 touch target	V43	Bold	1
+phone-dark	note-plan	C10 touch target	V43	Heading 1	1
+phone-dark	note-plan	C10 touch target	V43	Heading 2	1
+phone-dark	note-plan	C10 touch target	V43	Heading 3	1
+phone-dark	note-plan	C10 touch target	V43	Italic	1
+phone-dark	note-plan	C8 column alignment	V16	svg / left	1
+phone-dark	note-publish	C10 touch target	V43	No expiry In 1 day In 7 days In 30 days	1
+phone-dark	note-review	C1 overlap	V47	Launch plan / Open navigation	1
+phone-dark	note-review	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	note-review	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	note-review	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	note-review	C10 touch target	V43	Launch plan	1
+phone-dark	note-slash	C1 overlap	V47	Note name / Open navigation	1
+phone-dark	note-slash	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	note-slash	C1 rule clearance	V51	Note actions / ::beforebottom	1
+phone-dark	note-slash	C1 rule clearance	V51	Note name / ::beforebottom	1
+phone-dark	note-slash	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	note-slash	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	note-slash	C10 touch target	V43	Bold	1
+phone-dark	note-slash	C10 touch target	V43	Heading 1	1
+phone-dark	note-slash	C10 touch target	V43	Heading 2	1
+phone-dark	note-slash	C10 touch target	V43	Heading 3	1
+phone-dark	note-slash	C10 touch target	V43	Italic	1
+phone-dark	notes-all	C1 overlap	V47	Open navigation / Studio	1
+phone-dark	notes-all	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	notes-all	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	notes-all	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	notes-all	C10 touch target	V55	Studio	1
+phone-dark	notes-empty	C1 overlap	V47	Open navigation / Personal	1
+phone-dark	notes-empty	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	notes-empty	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	notes-empty	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	notes-empty	C10 touch target	V55	Personal	1
+phone-dark	notes-folder-tree	C1 overlap	V49	Actions for All notes / All notes	1
+phone-dark	notes-folder-tree	C10 touch target	V55	Actions for All notes	1
+phone-dark	notes-folder-tree	C10 touch target	V55	Actions for the folder Personal	1
+phone-dark	notes-folder-tree	C10 touch target	V55	Actions for the folder Projects	1
+phone-dark	notes-folder-tree	C10 touch target	V55	Actions for the note Ideas	1
+phone-dark	notes-folder-tree	C10 touch target	V55	Actions for the note Launch plan	1
+phone-dark	notes-folder-tree	C10 touch target	V55	Actions for the note Long note	1
+phone-dark	notes-folder-tree	C10 touch target	V55	Actions for the note Meeting notes	1
+phone-dark	notes-folder-tree	C10 touch target	V55	Actions for the note New note	1
+phone-dark	notes-folder-tree	C10 touch target	V55	Actions for the note Picture	1
+phone-dark	notes-folder-tree	C10 touch target	V55	Actions for the note Tables	1
+phone-dark	notes-folder-tree	C10 touch target	V55	All notes	1
+phone-dark	notes-folder-tree	C10 touch target	V43	Collapse all folders	1
+phone-dark	notes-folder-tree	C10 touch target	V43	Collapse folder Projects	1
+phone-dark	notes-folder-tree	C10 touch target	V43	Expand folder Personal	1
+phone-dark	notes-folder-tree	C10 touch target	V43	New folder	1
+phone-dark	notes-folder-tree	C10 touch target	V43	New note from template	1
+phone-dark	notes-folder-tree	C10 touch target	V43	New note	1
+phone-dark	notes-folder-tree	C10 touch target	V55	Sort notes	1
+phone-dark	notes-new	C1 overlap	V47	Note name / Open navigation	1
+phone-dark	notes-new	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	notes-new	C1 rule clearance	V51	Note actions / ::beforebottom	1
+phone-dark	notes-new	C1 rule clearance	V51	Note name / ::beforebottom	1
+phone-dark	notes-new	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	notes-new	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	notes-new	C10 touch target	V55	Bold	1
+phone-dark	notes-new	C10 touch target	V55	Heading 1	1
+phone-dark	notes-new	C10 touch target	V55	Heading 2	1
+phone-dark	notes-new	C10 touch target	V55	Heading 3	1
+phone-dark	notes-new	C10 touch target	V55	Italic	1
+phone-dark	notes-sort-menu	C10 touch target	V55	Actions for the note Launch plan	1
+phone-dark	notes-sort-menu	C10 touch target	V55	Actions for the note Meeting notes	1
+phone-dark	notes-sort-menu	C10 touch target	V55	Actions for the note New note	1
+phone-dark	notes-sort-menu	C10 touch target	V55	Actions for the note Tables	1
+phone-dark	notes-sort-menu	C10 touch target	V55	All notes	1
+phone-dark	notes-sort-menu	C10 touch target	V43	Collapse all folders	1
+phone-dark	notes-sort-menu	C10 touch target	V43	Collapse folder Projects	1
+phone-dark	notes-sort-menu	C10 touch target	V43	Expand folder Personal	1
+phone-dark	notes-sort-menu	C10 touch target	V43	New folder	1
+phone-dark	notes-sort-menu	C10 touch target	V43	New note from template	1
+phone-dark	notes-sort-menu	C10 touch target	V43	New note	1
+phone-dark	notes-sort-menu	C10 touch target	V55	Sort notes	1
+phone-dark	phone-drawer-notes	C1 overlap	V49	Actions for All notes / All notes	1
+phone-dark	phone-drawer-notes	C10 touch target	V43	Actions for All notes	1
+phone-dark	phone-drawer-notes	C10 touch target	V43	Actions for the folder Personal	1
+phone-dark	phone-drawer-notes	C10 touch target	V43	Actions for the folder Projects	1
+phone-dark	phone-drawer-notes	C10 touch target	V43	Actions for the note Ideas	1
+phone-dark	phone-drawer-notes	C10 touch target	V43	Actions for the note Launch plan	1
+phone-dark	phone-drawer-notes	C10 touch target	V43	Actions for the note Long note	1
+phone-dark	phone-drawer-notes	C10 touch target	V43	Actions for the note Meeting notes	1
+phone-dark	phone-drawer-notes	C10 touch target	V43	Actions for the note New note 2	1
+phone-dark	phone-drawer-notes	C10 touch target	V43	Actions for the note New note	1
+phone-dark	phone-drawer-notes	C10 touch target	V43	Actions for the note Picture	1
+phone-dark	phone-drawer-notes	C10 touch target	V43	Actions for the note Tables	1
+phone-dark	phone-drawer-notes	C10 touch target	V43	All notes	1
+phone-dark	phone-drawer-notes	C10 touch target	V43	Collapse all folders	1
+phone-dark	phone-drawer-notes	C10 touch target	V43	Collapse folder Projects	1
+phone-dark	phone-drawer-notes	C10 touch target	V43	Expand folder Personal	1
+phone-dark	phone-drawer-notes	C10 touch target	V43	New folder	1
+phone-dark	phone-drawer-notes	C10 touch target	V43	New note from template	1
+phone-dark	phone-drawer-notes	C10 touch target	V43	New note	1
+phone-dark	phone-drawer-notes	C10 touch target	V43	Sort notes	1
+phone-dark	public-reader	C10 touch target	V55	Report this page	1
+phone-dark	published	C1 overlap	V47	Open navigation / Studio	1
+phone-dark	published	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	published	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	published	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	published	C10 touch target	V55	Studio	1
+phone-dark	settings-create-api-key	C10 touch target	V55	30 days 90 days 1 year	1
+phone-dark	settings-daily-notes	C4 control height	V53	row setting: Folder / Name format / Open today's note when the app opens / Template	1
+phone-dark	settings-daily-template	C9 type role	V54	body / 14/500 / No template	1
+phone-dark	settings-edit-ntfy	C4 control height	V53	row setting: Remove the saved token / Show the task name	1
+phone-dark	settings-invite	C10 touch target	V55	Admin Editor Viewer	1
+phone-dark	settings-mail	C10 touch target	V55	STARTTLS TLS None	1
+phone-dark	settings-notifications	C1 overlap	V48	Enable ntfy: Desk / Settings for ntfy: Desk	1
+phone-dark	settings-notifications	C1 overlap	V48	Settings for ntfy: Desk / Test	1
+phone-dark	settings-notifications	C10 touch target	V55	Settings for ntfy: Desk	1
+phone-dark	settings-notifications	C10 touch target	V55	Test	1
+phone-dark	settings-tasks	C4 control height	V53	row setting: Automatic reminder / Set time zone automatically / Time zone	1
+phone-dark	shell-account-menu	C1 overlap	V7	Change order of Read the meeting notes / Read the meeting notes Today	1
+phone-dark	shell-account-menu	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+phone-dark	shell-account-menu	C1 overlap	V47	Open navigation / Studio	1
+phone-dark	shell-account-menu	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	shell-account-menu	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	shell-account-menu	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	shell-account-menu	C10 touch target	V43	Change order of Read the meeting notes	1
+phone-dark	shell-account-menu	C10 touch target	V43	Change order of Water the plants	1
+phone-dark	shell-account-menu	C10 touch target	V55	Pay the parking fine <date>	1
+phone-dark	shell-account-menu	C10 touch target	V55	Read the meeting notes Today	1
+phone-dark	shell-account-menu	C10 touch target	V55	Studio	1
+phone-dark	shell-account-menu	C10 touch target	V55	Water the plants Today	1
+phone-dark	shell-storage-notice	C1 overlap	V47	Note name / Open navigation	1
+phone-dark	shell-storage-notice	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	shell-storage-notice	C1 rule clearance	V51	Note actions / ::beforebottom	1
+phone-dark	shell-storage-notice	C1 rule clearance	V51	Note name / ::beforebottom	1
+phone-dark	shell-storage-notice	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	shell-storage-notice	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	shell-storage-notice	C10 touch target	V55	Bold	1
+phone-dark	shell-storage-notice	C10 touch target	V55	Heading 1	1
+phone-dark	shell-storage-notice	C10 touch target	V55	Heading 2	1
+phone-dark	shell-storage-notice	C10 touch target	V55	Heading 3	1
+phone-dark	shell-storage-notice	C10 touch target	V55	Italic	1
+phone-dark	tasks-added-notice	C1 overlap	V47	Open navigation / Studio	1
+phone-dark	tasks-added-notice	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	tasks-added-notice	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	tasks-added-notice	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	tasks-added-notice	C10 touch target	V43	Description	1
+phone-dark	tasks-added-notice	C10 touch target	V43	Inbox	1
+phone-dark	tasks-added-notice	C10 touch target	V43	Order supplies <date>	1
+phone-dark	tasks-added-notice	C10 touch target	V43	Studio	1
+phone-dark	tasks-added-notice	C10 touch target	V43	Task name	1
+phone-dark	tasks-assigned-me	C1 overlap	V47	Open navigation / Studio	1
+phone-dark	tasks-assigned-me	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	tasks-assigned-me	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	tasks-assigned-me	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	tasks-assigned-me	C10 touch target	V43	Audit example without a date	4
+phone-dark	tasks-assigned-me	C10 touch target	V43	Check the calendar	1
+phone-dark	tasks-assigned-me	C10 touch target	V43	Pay the parking fine <date>	1
+phone-dark	tasks-assigned-me	C10 touch target	V43	Read the meeting notes Today	1
+phone-dark	tasks-assigned-me	C10 touch target	V43	Studio	1
+phone-dark	tasks-assigned-me	C10 touch target	V43	Water the plants Today	1
+phone-dark	tasks-assigned-me	C10 touch target	V43	Write the agenda	1
+phone-dark	tasks-assigned-others	C1 overlap	V47	Open navigation / Studio	1
+phone-dark	tasks-assigned-others	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	tasks-assigned-others	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	tasks-assigned-others	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	tasks-assigned-others	C10 touch target	V43	Order supplies <date>	1
+phone-dark	tasks-assigned-others	C10 touch target	V43	Studio	1
+phone-dark	tasks-completed	C1 overlap	V47	Open navigation / Studio	1
+phone-dark	tasks-completed	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	tasks-completed	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	tasks-completed	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	tasks-completed	C10 touch target	V43	File the receipts Today	1
+phone-dark	tasks-completed	C10 touch target	V43	Studio	1
+phone-dark	tasks-composer-ambiguous	C1 overlap	V7	Change order of Read the meeting notes / Read the meeting notes Today	1
+phone-dark	tasks-composer-ambiguous	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+phone-dark	tasks-composer-ambiguous	C1 overlap	V47	Open navigation / Studio	1
+phone-dark	tasks-composer-ambiguous	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	tasks-composer-ambiguous	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	tasks-composer-ambiguous	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	tasks-composer-ambiguous	C10 touch target	V43	Change order of Read the meeting notes	1
+phone-dark	tasks-composer-ambiguous	C10 touch target	V43	Change order of Water the plants	1
+phone-dark	tasks-composer-ambiguous	C10 touch target	V43	Description	1
+phone-dark	tasks-composer-ambiguous	C10 touch target	V43	Pay the parking fine <date>	1
+phone-dark	tasks-composer-ambiguous	C10 touch target	V43	Read the meeting notes Today	1
+phone-dark	tasks-composer-ambiguous	C10 touch target	V43	Studio	1
+phone-dark	tasks-composer-ambiguous	C10 touch target	V43	Task name	1
+phone-dark	tasks-composer-ambiguous	C10 touch target	V43	Water the plants Today	1
+phone-dark	tasks-composer-assignee	C10 touch target	V43	A Alex Morgan (you)	1
+phone-dark	tasks-composer-assignee	C10 touch target	V43	P Priya Shah	2
+phone-dark	tasks-composer-assignee	C10 touch target	V43	Unassigned	1
+phone-dark	tasks-composer-deadline	C10 touch target	V43	Next week <date>	1
+phone-dark	tasks-composer-deadline	C10 touch target	V43	Today <day>	1
+phone-dark	tasks-composer-deadline	C10 touch target	V43	Tomorrow <day>	1
+phone-dark	tasks-composer-deadline	C8 column alignment	V10	Next week / left	1
+phone-dark	tasks-composer-deadline	C8 column alignment	V10	Today / left	1
+phone-dark	tasks-composer-deadline	C8 column alignment	V10	Tomorrow / left	1
+phone-dark	tasks-composer-deadline	C9 type role	V54	body / 14/500 / 1	1
+phone-dark	tasks-composer-priority	C1 overlap	V7	Change order of Read the meeting notes / Read the meeting notes Today	1
+phone-dark	tasks-composer-priority	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+phone-dark	tasks-composer-priority	C1 overlap	V47	Open navigation / Studio	1
+phone-dark	tasks-composer-priority	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	tasks-composer-priority	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	tasks-composer-priority	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	tasks-composer-priority	C10 touch target	V43	Change order of Read the meeting notes	1
+phone-dark	tasks-composer-priority	C10 touch target	V43	Change order of Water the plants	1
+phone-dark	tasks-composer-priority	C10 touch target	V43	Description	1
+phone-dark	tasks-composer-priority	C10 touch target	V43	Pay the parking fine <date>	1
+phone-dark	tasks-composer-priority	C10 touch target	V43	Read the meeting notes Today	1
+phone-dark	tasks-composer-priority	C10 touch target	V43	Studio	1
+phone-dark	tasks-composer-priority	C10 touch target	V43	Task name	1
+phone-dark	tasks-composer-priority	C10 touch target	V43	Water the plants Today	1
+phone-dark	tasks-composer-typing	C1 overlap	V7	Change order of Read the meeting notes / Read the meeting notes Today	1
+phone-dark	tasks-composer-typing	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+phone-dark	tasks-composer-typing	C1 overlap	V47	Open navigation / Studio	1
+phone-dark	tasks-composer-typing	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	tasks-composer-typing	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	tasks-composer-typing	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	tasks-composer-typing	C10 touch target	V43	Change order of Read the meeting notes	1
+phone-dark	tasks-composer-typing	C10 touch target	V43	Change order of Water the plants	1
+phone-dark	tasks-composer-typing	C10 touch target	V43	Description	1
+phone-dark	tasks-composer-typing	C10 touch target	V43	Pay the parking fine <date>	1
+phone-dark	tasks-composer-typing	C10 touch target	V43	Priority, P1	1
+phone-dark	tasks-composer-typing	C10 touch target	V43	Read the meeting notes Today	1
+phone-dark	tasks-composer-typing	C10 touch target	V43	Studio	1
+phone-dark	tasks-composer-typing	C10 touch target	V43	Task name	1
+phone-dark	tasks-composer-typing	C10 touch target	V43	Water the plants Today	1
+phone-dark	tasks-composer-unmatched	C1 overlap	V7	Change order of Read the meeting notes / Read the meeting notes Today	1
+phone-dark	tasks-composer-unmatched	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+phone-dark	tasks-composer-unmatched	C1 overlap	V47	Open navigation / Studio	1
+phone-dark	tasks-composer-unmatched	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	tasks-composer-unmatched	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	tasks-composer-unmatched	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	tasks-composer-unmatched	C10 touch target	V43	Change order of Read the meeting notes	1
+phone-dark	tasks-composer-unmatched	C10 touch target	V43	Change order of Water the plants	1
+phone-dark	tasks-composer-unmatched	C10 touch target	V43	Description	1
+phone-dark	tasks-composer-unmatched	C10 touch target	V43	Pay the parking fine <date>	1
+phone-dark	tasks-composer-unmatched	C10 touch target	V43	Read the meeting notes Today	1
+phone-dark	tasks-composer-unmatched	C10 touch target	V43	Studio	1
+phone-dark	tasks-composer-unmatched	C10 touch target	V43	Task name	1
+phone-dark	tasks-composer-unmatched	C10 touch target	V43	Water the plants Today	1
+phone-dark	tasks-composer-workspace	C1 overlap	V47	Open navigation / Studio	1
+phone-dark	tasks-composer-workspace	C1 rule clearance	V51	Account: Priya Shah / ::beforebottom	1
+phone-dark	tasks-composer-workspace	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	tasks-composer-workspace	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	tasks-composer-workspace	C10 touch target	V43	Change order of Read the meeting notes	1
+phone-dark	tasks-composer-workspace	C10 touch target	V43	Change order of Water the plants	1
+phone-dark	tasks-composer-workspace	C10 touch target	V43	Description	1
+phone-dark	tasks-composer-workspace	C10 touch target	V43	Pay the parking fine <date> Studio	1
+phone-dark	tasks-composer-workspace	C10 touch target	V43	Read the meeting notes Today Studio	1
+phone-dark	tasks-composer-workspace	C10 touch target	V43	Studio	1
+phone-dark	tasks-composer-workspace	C10 touch target	V43	Task name	1
+phone-dark	tasks-composer-workspace	C10 touch target	V43	Water the plants Today Studio	1
+phone-dark	tasks-details-actions	C10 touch target	V43	Remove reminder, <time>, automatic	1
+phone-dark	tasks-details-edit	C1 rule clearance	V52	Remove reminder, <time>, automatic / bottom	1
+phone-dark	tasks-details-edit	C10 touch target	V43	Remove reminder, <time>, automatic	1
+phone-dark	tasks-details	C10 touch target	V43	Remove reminder, <time>, automatic	1
+phone-dark	tasks-empty-assigned-me	C1 overlap	V47	Open navigation / Personal	1
+phone-dark	tasks-empty-assigned-me	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	tasks-empty-assigned-me	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	tasks-empty-assigned-me	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	tasks-empty-assigned-me	C10 touch target	V43	Personal	1
+phone-dark	tasks-empty-assigned-others	C1 overlap	V47	Open navigation / Personal	1
+phone-dark	tasks-empty-assigned-others	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	tasks-empty-assigned-others	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	tasks-empty-assigned-others	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	tasks-empty-assigned-others	C10 touch target	V43	Personal	1
+phone-dark	tasks-empty-completed	C1 overlap	V47	Open navigation / Personal	1
+phone-dark	tasks-empty-completed	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	tasks-empty-completed	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	tasks-empty-completed	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	tasks-empty-completed	C10 touch target	V43	Personal	1
+phone-dark	tasks-empty-inbox	C1 overlap	V47	Open navigation / Personal	1
+phone-dark	tasks-empty-inbox	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	tasks-empty-inbox	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	tasks-empty-inbox	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	tasks-empty-inbox	C10 touch target	V43	Personal	1
+phone-dark	tasks-empty-today	C1 overlap	V47	Open navigation / Personal	1
+phone-dark	tasks-empty-today	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	tasks-empty-today	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	tasks-empty-today	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	tasks-empty-today	C10 touch target	V43	Personal	1
+phone-dark	tasks-empty-upcoming	C1 overlap	V47	Open navigation / Personal	1
+phone-dark	tasks-empty-upcoming	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	tasks-empty-upcoming	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	tasks-empty-upcoming	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	tasks-empty-upcoming	C10 touch target	V43	Personal	1
+phone-dark	tasks-inbox	C1 overlap	V7	Audit example without a date / Change order of Audit example without a date	4
+phone-dark	tasks-inbox	C1 overlap	V7	Change order of Check the calendar / Check the calendar	1
+phone-dark	tasks-inbox	C1 overlap	V7	Change order of Write the agenda / Write the agenda	1
+phone-dark	tasks-inbox	C1 overlap	V47	Open navigation / Studio	1
+phone-dark	tasks-inbox	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	tasks-inbox	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	tasks-inbox	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	tasks-inbox	C10 touch target	V43	Audit example without a date	4
+phone-dark	tasks-inbox	C10 touch target	V43	Change order of Audit example without a date	4
+phone-dark	tasks-inbox	C10 touch target	V43	Change order of Check the calendar	1
+phone-dark	tasks-inbox	C10 touch target	V43	Change order of Write the agenda	1
+phone-dark	tasks-inbox	C10 touch target	V43	Check the calendar	1
+phone-dark	tasks-inbox	C10 touch target	V43	Studio	1
+phone-dark	tasks-inbox	C10 touch target	V43	Write the agenda	1
+phone-dark	tasks-parser-failed	C1 overlap	V7	Change order of Read the meeting notes / Read the meeting notes Today	1
+phone-dark	tasks-parser-failed	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+phone-dark	tasks-parser-failed	C1 overlap	V47	Open navigation / Studio	1
+phone-dark	tasks-parser-failed	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	tasks-parser-failed	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	tasks-parser-failed	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	tasks-parser-failed	C10 touch target	V43	Change order of Read the meeting notes	1
+phone-dark	tasks-parser-failed	C10 touch target	V43	Change order of Water the plants	1
+phone-dark	tasks-parser-failed	C10 touch target	V43	Description	1
+phone-dark	tasks-parser-failed	C10 touch target	V43	Pay the parking fine <date>	1
+phone-dark	tasks-parser-failed	C10 touch target	V43	Read the meeting notes Today	1
+phone-dark	tasks-parser-failed	C10 touch target	V43	Studio	1
+phone-dark	tasks-parser-failed	C10 touch target	V43	Task name	1
+phone-dark	tasks-parser-failed	C10 touch target	V43	Water the plants Today	1
+phone-dark	tasks-row-focus	C1 overlap	V7	Change order of Read the meeting notes / Read the meeting notes Today	1
+phone-dark	tasks-row-focus	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+phone-dark	tasks-row-focus	C1 overlap	V47	Open navigation / Studio	1
+phone-dark	tasks-row-focus	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	tasks-row-focus	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	tasks-row-focus	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	tasks-row-focus	C10 touch target	V43	Change order of Read the meeting notes	1
+phone-dark	tasks-row-focus	C10 touch target	V43	Change order of Water the plants	1
+phone-dark	tasks-row-focus	C10 touch target	V43	Pay the parking fine <date>	1
+phone-dark	tasks-row-focus	C10 touch target	V43	Read the meeting notes Today	1
+phone-dark	tasks-row-focus	C10 touch target	V43	Studio	1
+phone-dark	tasks-row-focus	C10 touch target	V43	Water the plants Today	1
+phone-dark	tasks-row-menu	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+phone-dark	tasks-row-menu	C1 overlap	V47	Open navigation / Studio	1
+phone-dark	tasks-row-menu	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	tasks-row-menu	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	tasks-row-menu	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	tasks-row-menu	C10 touch target	V43	Change order of Water the plants	1
+phone-dark	tasks-row-menu	C10 touch target	V43	Pay the parking fine <date>	1
+phone-dark	tasks-row-menu	C10 touch target	V43	Read the meeting notes Today	1
+phone-dark	tasks-row-menu	C10 touch target	V43	Studio	1
+phone-dark	tasks-row-menu	C10 touch target	V43	Water the plants Today	1
+phone-dark	tasks-row-menu	C8 column alignment	V8	Change order of Read the meeting notes / right	1
+phone-dark	tasks-row-menu	C8 column alignment	V8	Change order of Water the plants / right	1
+phone-dark	tasks-today-composer	C1 overlap	V7	Change order of Read the meeting notes / Read the meeting notes Today	1
+phone-dark	tasks-today-composer	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+phone-dark	tasks-today-composer	C1 overlap	V47	Open navigation / Studio	1
+phone-dark	tasks-today-composer	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	tasks-today-composer	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	tasks-today-composer	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	tasks-today-composer	C10 touch target	V43	Change order of Read the meeting notes	1
+phone-dark	tasks-today-composer	C10 touch target	V43	Change order of Water the plants	1
+phone-dark	tasks-today-composer	C10 touch target	V43	Description	1
+phone-dark	tasks-today-composer	C10 touch target	V43	Pay the parking fine <date>	1
+phone-dark	tasks-today-composer	C10 touch target	V43	Read the meeting notes Today	1
+phone-dark	tasks-today-composer	C10 touch target	V43	Studio	1
+phone-dark	tasks-today-composer	C10 touch target	V43	Task name	1
+phone-dark	tasks-today-composer	C10 touch target	V43	Water the plants Today	1
+phone-dark	tasks-today-composer	C8 column alignment	V5	svg / left	1
+phone-dark	tasks-today	C1 overlap	V7	Change order of Read the meeting notes / Read the meeting notes Today	1
+phone-dark	tasks-today	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+phone-dark	tasks-today	C1 overlap	V47	Open navigation / Studio	1
+phone-dark	tasks-today	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	tasks-today	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	tasks-today	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	tasks-today	C10 touch target	V43	Change order of Read the meeting notes	1
+phone-dark	tasks-today	C10 touch target	V43	Change order of Water the plants	1
+phone-dark	tasks-today	C10 touch target	V43	Pay the parking fine <date>	1
+phone-dark	tasks-today	C10 touch target	V43	Read the meeting notes Today	1
+phone-dark	tasks-today	C10 touch target	V43	Studio	1
+phone-dark	tasks-today	C10 touch target	V43	Water the plants Today	1
+phone-dark	tasks-today	C8 column alignment	V8	Change order of Read the meeting notes / right	1
+phone-dark	tasks-today	C8 column alignment	V8	Change order of Water the plants / right	1
+phone-dark	tasks-upcoming	C1 overlap	V47	Open navigation / Studio	1
+phone-dark	tasks-upcoming	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	tasks-upcoming	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	tasks-upcoming	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	tasks-upcoming	C10 touch target	V43	Order supplies <date>	1
+phone-dark	tasks-upcoming	C10 touch target	V43	Studio	1
+phone-dark	trash	C1 overlap	V47	Open navigation / Studio	1
+phone-dark	trash	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-dark	trash	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-dark	trash	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-dark	trash	C10 touch target	V55	Studio	1
+phone-light	attention	C1 overlap	V47	Open navigation / Studio	1
+phone-light	attention	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	attention	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	attention	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	attention	C10 touch target	V55	Studio	1
+phone-light	note-history	C1 overlap	V47	Launch plan / Open navigation	1
+phone-light	note-history	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	note-history	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	note-history	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	note-history	C10 touch target	V43	Launch plan	1
+phone-light	note-image-viewer	C10 touch target	V43	Close	1
+phone-light	note-image-viewer	C10 touch target	V43	Copy image	1
+phone-light	note-image-viewer	C10 touch target	V43	Download	1
+phone-light	note-image-viewer	C10 touch target	V43	Zoom in	1
+phone-light	note-image-viewer	C10 touch target	V43	Zoom out	1
+phone-light	note-long	C1 overlap	V47	Note name / Open navigation	1
+phone-light	note-long	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	note-long	C1 rule clearance	V51	Note actions / ::beforebottom	1
+phone-light	note-long	C1 rule clearance	V51	Note name / ::beforebottom	1
+phone-light	note-long	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	note-long	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	note-long	C10 touch target	V43	Bold	1
+phone-light	note-long	C10 touch target	V43	Heading 1	1
+phone-light	note-long	C10 touch target	V43	Heading 2	1
+phone-light	note-long	C10 touch target	V43	Heading 3	1
+phone-light	note-long	C10 touch target	V43	Italic	1
+phone-light	note-meeting	C1 overlap	V47	Note name / Open navigation	1
+phone-light	note-meeting	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	note-meeting	C1 rule clearance	V51	Note actions / ::beforebottom	1
+phone-light	note-meeting	C1 rule clearance	V51	Note name / ::beforebottom	1
+phone-light	note-meeting	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	note-meeting	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	note-meeting	C10 touch target	V43	Bold	1
+phone-light	note-meeting	C10 touch target	V43	Heading 1	1
+phone-light	note-meeting	C10 touch target	V43	Heading 2	1
+phone-light	note-meeting	C10 touch target	V43	Heading 3	1
+phone-light	note-meeting	C10 touch target	V43	Italic	1
+phone-light	note-more-menu	C1 overlap	V47	Note name / Open navigation	1
+phone-light	note-more-menu	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	note-more-menu	C1 rule clearance	V51	Note actions / ::beforebottom	1
+phone-light	note-more-menu	C1 rule clearance	V51	Note name / ::beforebottom	1
+phone-light	note-more-menu	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	note-more-menu	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	note-more-menu	C10 touch target	V43	Bold	1
+phone-light	note-more-menu	C10 touch target	V43	Italic	1
+phone-light	note-plan	C1 overlap	V47	Note name / Open navigation	1
+phone-light	note-plan	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	note-plan	C1 rule clearance	V51	Note actions / ::beforebottom	1
+phone-light	note-plan	C1 rule clearance	V51	Note name / ::beforebottom	1
+phone-light	note-plan	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	note-plan	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	note-plan	C10 touch target	V43	Bold	1
+phone-light	note-plan	C10 touch target	V43	Heading 1	1
+phone-light	note-plan	C10 touch target	V43	Heading 2	1
+phone-light	note-plan	C10 touch target	V43	Heading 3	1
+phone-light	note-plan	C10 touch target	V43	Italic	1
+phone-light	note-plan	C8 column alignment	V16	svg / left	1
+phone-light	note-publish	C10 touch target	V43	No expiry In 1 day In 7 days In 30 days	1
+phone-light	note-review	C1 overlap	V47	Launch plan / Open navigation	1
+phone-light	note-review	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	note-review	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	note-review	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	note-review	C10 touch target	V43	Launch plan	1
+phone-light	note-slash	C1 overlap	V47	Note name / Open navigation	1
+phone-light	note-slash	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	note-slash	C1 rule clearance	V51	Note actions / ::beforebottom	1
+phone-light	note-slash	C1 rule clearance	V51	Note name / ::beforebottom	1
+phone-light	note-slash	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	note-slash	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	note-slash	C10 touch target	V43	Bold	1
+phone-light	note-slash	C10 touch target	V43	Heading 1	1
+phone-light	note-slash	C10 touch target	V43	Heading 2	1
+phone-light	note-slash	C10 touch target	V43	Heading 3	1
+phone-light	note-slash	C10 touch target	V43	Italic	1
+phone-light	notes-all	C1 overlap	V47	Open navigation / Studio	1
+phone-light	notes-all	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	notes-all	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	notes-all	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	notes-all	C10 touch target	V55	Studio	1
+phone-light	notes-empty	C1 overlap	V47	Open navigation / Personal	1
+phone-light	notes-empty	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	notes-empty	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	notes-empty	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	notes-empty	C10 touch target	V55	Personal	1
+phone-light	notes-folder-tree	C1 overlap	V49	Actions for All notes / All notes	1
+phone-light	notes-folder-tree	C10 touch target	V55	Actions for All notes	1
+phone-light	notes-folder-tree	C10 touch target	V55	Actions for the folder Personal	1
+phone-light	notes-folder-tree	C10 touch target	V55	Actions for the folder Projects	1
+phone-light	notes-folder-tree	C10 touch target	V55	Actions for the note Ideas	1
+phone-light	notes-folder-tree	C10 touch target	V55	Actions for the note Launch plan	1
+phone-light	notes-folder-tree	C10 touch target	V55	Actions for the note Long note	1
+phone-light	notes-folder-tree	C10 touch target	V55	Actions for the note Meeting notes	1
+phone-light	notes-folder-tree	C10 touch target	V55	Actions for the note New note	1
+phone-light	notes-folder-tree	C10 touch target	V55	Actions for the note Picture	1
+phone-light	notes-folder-tree	C10 touch target	V55	Actions for the note Tables	1
+phone-light	notes-folder-tree	C10 touch target	V55	All notes	1
+phone-light	notes-folder-tree	C10 touch target	V43	Collapse all folders	1
+phone-light	notes-folder-tree	C10 touch target	V43	Collapse folder Projects	1
+phone-light	notes-folder-tree	C10 touch target	V43	Expand folder Personal	1
+phone-light	notes-folder-tree	C10 touch target	V43	New folder	1
+phone-light	notes-folder-tree	C10 touch target	V43	New note from template	1
+phone-light	notes-folder-tree	C10 touch target	V43	New note	1
+phone-light	notes-folder-tree	C10 touch target	V55	Sort notes	1
+phone-light	notes-new	C1 overlap	V47	Note name / Open navigation	1
+phone-light	notes-new	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	notes-new	C1 rule clearance	V51	Note actions / ::beforebottom	1
+phone-light	notes-new	C1 rule clearance	V51	Note name / ::beforebottom	1
+phone-light	notes-new	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	notes-new	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	notes-new	C10 touch target	V55	Bold	1
+phone-light	notes-new	C10 touch target	V55	Heading 1	1
+phone-light	notes-new	C10 touch target	V55	Heading 2	1
+phone-light	notes-new	C10 touch target	V55	Heading 3	1
+phone-light	notes-new	C10 touch target	V55	Italic	1
+phone-light	notes-sort-menu	C10 touch target	V55	Actions for the note Launch plan	1
+phone-light	notes-sort-menu	C10 touch target	V55	Actions for the note Meeting notes	1
+phone-light	notes-sort-menu	C10 touch target	V55	Actions for the note New note	1
+phone-light	notes-sort-menu	C10 touch target	V55	Actions for the note Tables	1
+phone-light	notes-sort-menu	C10 touch target	V55	All notes	1
+phone-light	notes-sort-menu	C10 touch target	V43	Collapse all folders	1
+phone-light	notes-sort-menu	C10 touch target	V43	Collapse folder Projects	1
+phone-light	notes-sort-menu	C10 touch target	V43	Expand folder Personal	1
+phone-light	notes-sort-menu	C10 touch target	V43	New folder	1
+phone-light	notes-sort-menu	C10 touch target	V43	New note from template	1
+phone-light	notes-sort-menu	C10 touch target	V43	New note	1
+phone-light	notes-sort-menu	C10 touch target	V55	Sort notes	1
+phone-light	phone-drawer-notes	C1 overlap	V49	Actions for All notes / All notes	1
+phone-light	phone-drawer-notes	C10 touch target	V43	Actions for All notes	1
+phone-light	phone-drawer-notes	C10 touch target	V43	Actions for the folder Personal	1
+phone-light	phone-drawer-notes	C10 touch target	V43	Actions for the folder Projects	1
+phone-light	phone-drawer-notes	C10 touch target	V43	Actions for the note Ideas	1
+phone-light	phone-drawer-notes	C10 touch target	V43	Actions for the note Launch plan	1
+phone-light	phone-drawer-notes	C10 touch target	V43	Actions for the note Long note	1
+phone-light	phone-drawer-notes	C10 touch target	V43	Actions for the note Meeting notes	1
+phone-light	phone-drawer-notes	C10 touch target	V43	Actions for the note New note 2	1
+phone-light	phone-drawer-notes	C10 touch target	V43	Actions for the note New note	1
+phone-light	phone-drawer-notes	C10 touch target	V43	Actions for the note Picture	1
+phone-light	phone-drawer-notes	C10 touch target	V43	Actions for the note Tables	1
+phone-light	phone-drawer-notes	C10 touch target	V43	All notes	1
+phone-light	phone-drawer-notes	C10 touch target	V43	Collapse all folders	1
+phone-light	phone-drawer-notes	C10 touch target	V43	Collapse folder Projects	1
+phone-light	phone-drawer-notes	C10 touch target	V43	Expand folder Personal	1
+phone-light	phone-drawer-notes	C10 touch target	V43	New folder	1
+phone-light	phone-drawer-notes	C10 touch target	V43	New note from template	1
+phone-light	phone-drawer-notes	C10 touch target	V43	New note	1
+phone-light	phone-drawer-notes	C10 touch target	V43	Sort notes	1
+phone-light	public-reader	C10 touch target	V55	Report this page	1
+phone-light	published	C1 overlap	V47	Open navigation / Studio	1
+phone-light	published	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	published	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	published	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	published	C10 touch target	V55	Studio	1
+phone-light	settings-create-api-key	C10 touch target	V55	30 days 90 days 1 year	1
+phone-light	settings-daily-notes	C4 control height	V53	row setting: Folder / Name format / Open today's note when the app opens / Template	1
+phone-light	settings-daily-template	C9 type role	V54	body / 14/500 / No template	1
+phone-light	settings-edit-ntfy	C4 control height	V53	row setting: Remove the saved token / Show the task name	1
+phone-light	settings-invite	C10 touch target	V55	Admin Editor Viewer	1
+phone-light	settings-mail	C10 touch target	V55	STARTTLS TLS None	1
+phone-light	settings-notifications	C1 overlap	V48	Enable ntfy: Desk / Settings for ntfy: Desk	1
+phone-light	settings-notifications	C1 overlap	V48	Settings for ntfy: Desk / Test	1
+phone-light	settings-notifications	C10 touch target	V55	Settings for ntfy: Desk	1
+phone-light	settings-notifications	C10 touch target	V55	Test	1
+phone-light	settings-tasks	C4 control height	V53	row setting: Automatic reminder / Set time zone automatically / Time zone	1
+phone-light	shell-account-menu	C1 overlap	V7	Change order of Read the meeting notes / Read the meeting notes Today	1
+phone-light	shell-account-menu	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+phone-light	shell-account-menu	C1 overlap	V47	Open navigation / Studio	1
+phone-light	shell-account-menu	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	shell-account-menu	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	shell-account-menu	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	shell-account-menu	C10 touch target	V43	Change order of Read the meeting notes	1
+phone-light	shell-account-menu	C10 touch target	V43	Change order of Water the plants	1
+phone-light	shell-account-menu	C10 touch target	V55	Pay the parking fine <date>	1
+phone-light	shell-account-menu	C10 touch target	V55	Read the meeting notes Today	1
+phone-light	shell-account-menu	C10 touch target	V55	Studio	1
+phone-light	shell-account-menu	C10 touch target	V55	Water the plants Today	1
+phone-light	shell-storage-notice	C1 overlap	V47	Note name / Open navigation	1
+phone-light	shell-storage-notice	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	shell-storage-notice	C1 rule clearance	V51	Note actions / ::beforebottom	1
+phone-light	shell-storage-notice	C1 rule clearance	V51	Note name / ::beforebottom	1
+phone-light	shell-storage-notice	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	shell-storage-notice	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	shell-storage-notice	C10 touch target	V55	Bold	1
+phone-light	shell-storage-notice	C10 touch target	V55	Heading 1	1
+phone-light	shell-storage-notice	C10 touch target	V55	Heading 2	1
+phone-light	shell-storage-notice	C10 touch target	V55	Heading 3	1
+phone-light	shell-storage-notice	C10 touch target	V55	Italic	1
+phone-light	tasks-added-notice	C1 overlap	V47	Open navigation / Studio	1
+phone-light	tasks-added-notice	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	tasks-added-notice	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	tasks-added-notice	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	tasks-added-notice	C10 touch target	V43	Description	1
+phone-light	tasks-added-notice	C10 touch target	V43	Inbox	1
+phone-light	tasks-added-notice	C10 touch target	V43	Order supplies <date>	1
+phone-light	tasks-added-notice	C10 touch target	V43	Studio	1
+phone-light	tasks-added-notice	C10 touch target	V43	Task name	1
+phone-light	tasks-assigned-me	C1 overlap	V47	Open navigation / Studio	1
+phone-light	tasks-assigned-me	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	tasks-assigned-me	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	tasks-assigned-me	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	tasks-assigned-me	C10 touch target	V43	Audit example without a date	4
+phone-light	tasks-assigned-me	C10 touch target	V43	Check the calendar	1
+phone-light	tasks-assigned-me	C10 touch target	V43	Pay the parking fine <date>	1
+phone-light	tasks-assigned-me	C10 touch target	V43	Read the meeting notes Today	1
+phone-light	tasks-assigned-me	C10 touch target	V43	Studio	1
+phone-light	tasks-assigned-me	C10 touch target	V43	Water the plants Today	1
+phone-light	tasks-assigned-me	C10 touch target	V43	Write the agenda	1
+phone-light	tasks-assigned-others	C1 overlap	V47	Open navigation / Studio	1
+phone-light	tasks-assigned-others	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	tasks-assigned-others	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	tasks-assigned-others	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	tasks-assigned-others	C10 touch target	V43	Order supplies <date>	1
+phone-light	tasks-assigned-others	C10 touch target	V43	Studio	1
+phone-light	tasks-completed	C1 overlap	V47	Open navigation / Studio	1
+phone-light	tasks-completed	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	tasks-completed	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	tasks-completed	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	tasks-completed	C10 touch target	V43	File the receipts Today	1
+phone-light	tasks-completed	C10 touch target	V43	Studio	1
+phone-light	tasks-composer-ambiguous	C1 overlap	V7	Change order of Read the meeting notes / Read the meeting notes Today	1
+phone-light	tasks-composer-ambiguous	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+phone-light	tasks-composer-ambiguous	C1 overlap	V47	Open navigation / Studio	1
+phone-light	tasks-composer-ambiguous	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	tasks-composer-ambiguous	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	tasks-composer-ambiguous	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	tasks-composer-ambiguous	C10 touch target	V43	Change order of Read the meeting notes	1
+phone-light	tasks-composer-ambiguous	C10 touch target	V43	Change order of Water the plants	1
+phone-light	tasks-composer-ambiguous	C10 touch target	V43	Description	1
+phone-light	tasks-composer-ambiguous	C10 touch target	V43	Pay the parking fine <date>	1
+phone-light	tasks-composer-ambiguous	C10 touch target	V43	Read the meeting notes Today	1
+phone-light	tasks-composer-ambiguous	C10 touch target	V43	Studio	1
+phone-light	tasks-composer-ambiguous	C10 touch target	V43	Task name	1
+phone-light	tasks-composer-ambiguous	C10 touch target	V43	Water the plants Today	1
+phone-light	tasks-composer-assignee	C10 touch target	V43	A Alex Morgan (you)	1
+phone-light	tasks-composer-assignee	C10 touch target	V43	P Priya Shah	2
+phone-light	tasks-composer-assignee	C10 touch target	V43	Unassigned	1
+phone-light	tasks-composer-deadline	C10 touch target	V43	Next week <date>	1
+phone-light	tasks-composer-deadline	C10 touch target	V43	Today <day>	1
+phone-light	tasks-composer-deadline	C10 touch target	V43	Tomorrow <day>	1
+phone-light	tasks-composer-deadline	C8 column alignment	V10	Next week / left	1
+phone-light	tasks-composer-deadline	C8 column alignment	V10	Today / left	1
+phone-light	tasks-composer-deadline	C8 column alignment	V10	Tomorrow / left	1
+phone-light	tasks-composer-deadline	C9 type role	V54	body / 14/500 / 1	1
+phone-light	tasks-composer-priority	C1 overlap	V7	Change order of Read the meeting notes / Read the meeting notes Today	1
+phone-light	tasks-composer-priority	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+phone-light	tasks-composer-priority	C1 overlap	V47	Open navigation / Studio	1
+phone-light	tasks-composer-priority	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	tasks-composer-priority	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	tasks-composer-priority	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	tasks-composer-priority	C10 touch target	V43	Change order of Read the meeting notes	1
+phone-light	tasks-composer-priority	C10 touch target	V43	Change order of Water the plants	1
+phone-light	tasks-composer-priority	C10 touch target	V43	Description	1
+phone-light	tasks-composer-priority	C10 touch target	V43	Pay the parking fine <date>	1
+phone-light	tasks-composer-priority	C10 touch target	V43	Read the meeting notes Today	1
+phone-light	tasks-composer-priority	C10 touch target	V43	Studio	1
+phone-light	tasks-composer-priority	C10 touch target	V43	Task name	1
+phone-light	tasks-composer-priority	C10 touch target	V43	Water the plants Today	1
+phone-light	tasks-composer-typing	C1 overlap	V7	Change order of Read the meeting notes / Read the meeting notes Today	1
+phone-light	tasks-composer-typing	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+phone-light	tasks-composer-typing	C1 overlap	V47	Open navigation / Studio	1
+phone-light	tasks-composer-typing	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	tasks-composer-typing	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	tasks-composer-typing	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	tasks-composer-typing	C10 touch target	V43	Change order of Read the meeting notes	1
+phone-light	tasks-composer-typing	C10 touch target	V43	Change order of Water the plants	1
+phone-light	tasks-composer-typing	C10 touch target	V43	Description	1
+phone-light	tasks-composer-typing	C10 touch target	V43	Pay the parking fine <date>	1
+phone-light	tasks-composer-typing	C10 touch target	V43	Priority, P1	1
+phone-light	tasks-composer-typing	C10 touch target	V43	Read the meeting notes Today	1
+phone-light	tasks-composer-typing	C10 touch target	V43	Studio	1
+phone-light	tasks-composer-typing	C10 touch target	V43	Task name	1
+phone-light	tasks-composer-typing	C10 touch target	V43	Water the plants Today	1
+phone-light	tasks-composer-unmatched	C1 overlap	V7	Change order of Read the meeting notes / Read the meeting notes Today	1
+phone-light	tasks-composer-unmatched	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+phone-light	tasks-composer-unmatched	C1 overlap	V47	Open navigation / Studio	1
+phone-light	tasks-composer-unmatched	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	tasks-composer-unmatched	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	tasks-composer-unmatched	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	tasks-composer-unmatched	C10 touch target	V43	Change order of Read the meeting notes	1
+phone-light	tasks-composer-unmatched	C10 touch target	V43	Change order of Water the plants	1
+phone-light	tasks-composer-unmatched	C10 touch target	V43	Description	1
+phone-light	tasks-composer-unmatched	C10 touch target	V43	Pay the parking fine <date>	1
+phone-light	tasks-composer-unmatched	C10 touch target	V43	Read the meeting notes Today	1
+phone-light	tasks-composer-unmatched	C10 touch target	V43	Studio	1
+phone-light	tasks-composer-unmatched	C10 touch target	V43	Task name	1
+phone-light	tasks-composer-unmatched	C10 touch target	V43	Water the plants Today	1
+phone-light	tasks-composer-workspace	C1 overlap	V47	Open navigation / Studio	1
+phone-light	tasks-composer-workspace	C1 rule clearance	V51	Account: Priya Shah / ::beforebottom	1
+phone-light	tasks-composer-workspace	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	tasks-composer-workspace	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	tasks-composer-workspace	C10 touch target	V43	Change order of Read the meeting notes	1
+phone-light	tasks-composer-workspace	C10 touch target	V43	Change order of Water the plants	1
+phone-light	tasks-composer-workspace	C10 touch target	V43	Description	1
+phone-light	tasks-composer-workspace	C10 touch target	V43	Pay the parking fine <date> Studio	1
+phone-light	tasks-composer-workspace	C10 touch target	V43	Read the meeting notes Today Studio	1
+phone-light	tasks-composer-workspace	C10 touch target	V43	Studio	1
+phone-light	tasks-composer-workspace	C10 touch target	V43	Task name	1
+phone-light	tasks-composer-workspace	C10 touch target	V43	Water the plants Today Studio	1
+phone-light	tasks-details-actions	C10 touch target	V43	Remove reminder, <time>, automatic	1
+phone-light	tasks-details-edit	C1 rule clearance	V52	Remove reminder, <time>, automatic / bottom	1
+phone-light	tasks-details-edit	C10 touch target	V43	Remove reminder, <time>, automatic	1
+phone-light	tasks-details	C10 touch target	V43	Remove reminder, <time>, automatic	1
+phone-light	tasks-empty-assigned-me	C1 overlap	V47	Open navigation / Personal	1
+phone-light	tasks-empty-assigned-me	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	tasks-empty-assigned-me	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	tasks-empty-assigned-me	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	tasks-empty-assigned-me	C10 touch target	V43	Personal	1
+phone-light	tasks-empty-assigned-others	C1 overlap	V47	Open navigation / Personal	1
+phone-light	tasks-empty-assigned-others	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	tasks-empty-assigned-others	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	tasks-empty-assigned-others	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	tasks-empty-assigned-others	C10 touch target	V43	Personal	1
+phone-light	tasks-empty-completed	C1 overlap	V47	Open navigation / Personal	1
+phone-light	tasks-empty-completed	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	tasks-empty-completed	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	tasks-empty-completed	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	tasks-empty-completed	C10 touch target	V43	Personal	1
+phone-light	tasks-empty-inbox	C1 overlap	V47	Open navigation / Personal	1
+phone-light	tasks-empty-inbox	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	tasks-empty-inbox	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	tasks-empty-inbox	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	tasks-empty-inbox	C10 touch target	V43	Personal	1
+phone-light	tasks-empty-today	C1 overlap	V47	Open navigation / Personal	1
+phone-light	tasks-empty-today	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	tasks-empty-today	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	tasks-empty-today	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	tasks-empty-today	C10 touch target	V43	Personal	1
+phone-light	tasks-empty-upcoming	C1 overlap	V47	Open navigation / Personal	1
+phone-light	tasks-empty-upcoming	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	tasks-empty-upcoming	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	tasks-empty-upcoming	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	tasks-empty-upcoming	C10 touch target	V43	Personal	1
+phone-light	tasks-inbox	C1 overlap	V7	Audit example without a date / Change order of Audit example without a date	4
+phone-light	tasks-inbox	C1 overlap	V7	Change order of Check the calendar / Check the calendar	1
+phone-light	tasks-inbox	C1 overlap	V7	Change order of Write the agenda / Write the agenda	1
+phone-light	tasks-inbox	C1 overlap	V47	Open navigation / Studio	1
+phone-light	tasks-inbox	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	tasks-inbox	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	tasks-inbox	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	tasks-inbox	C10 touch target	V43	Audit example without a date	4
+phone-light	tasks-inbox	C10 touch target	V43	Change order of Audit example without a date	4
+phone-light	tasks-inbox	C10 touch target	V43	Change order of Check the calendar	1
+phone-light	tasks-inbox	C10 touch target	V43	Change order of Write the agenda	1
+phone-light	tasks-inbox	C10 touch target	V43	Check the calendar	1
+phone-light	tasks-inbox	C10 touch target	V43	Studio	1
+phone-light	tasks-inbox	C10 touch target	V43	Write the agenda	1
+phone-light	tasks-parser-failed	C1 overlap	V7	Change order of Read the meeting notes / Read the meeting notes Today	1
+phone-light	tasks-parser-failed	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+phone-light	tasks-parser-failed	C1 overlap	V47	Open navigation / Studio	1
+phone-light	tasks-parser-failed	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	tasks-parser-failed	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	tasks-parser-failed	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	tasks-parser-failed	C10 touch target	V43	Change order of Read the meeting notes	1
+phone-light	tasks-parser-failed	C10 touch target	V43	Change order of Water the plants	1
+phone-light	tasks-parser-failed	C10 touch target	V43	Description	1
+phone-light	tasks-parser-failed	C10 touch target	V43	Pay the parking fine <date>	1
+phone-light	tasks-parser-failed	C10 touch target	V43	Read the meeting notes Today	1
+phone-light	tasks-parser-failed	C10 touch target	V43	Studio	1
+phone-light	tasks-parser-failed	C10 touch target	V43	Task name	1
+phone-light	tasks-parser-failed	C10 touch target	V43	Water the plants Today	1
+phone-light	tasks-row-focus	C1 overlap	V7	Change order of Read the meeting notes / Read the meeting notes Today	1
+phone-light	tasks-row-focus	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+phone-light	tasks-row-focus	C1 overlap	V47	Open navigation / Studio	1
+phone-light	tasks-row-focus	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	tasks-row-focus	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	tasks-row-focus	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	tasks-row-focus	C10 touch target	V43	Change order of Read the meeting notes	1
+phone-light	tasks-row-focus	C10 touch target	V43	Change order of Water the plants	1
+phone-light	tasks-row-focus	C10 touch target	V43	Pay the parking fine <date>	1
+phone-light	tasks-row-focus	C10 touch target	V43	Read the meeting notes Today	1
+phone-light	tasks-row-focus	C10 touch target	V43	Studio	1
+phone-light	tasks-row-focus	C10 touch target	V43	Water the plants Today	1
+phone-light	tasks-row-menu	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+phone-light	tasks-row-menu	C1 overlap	V47	Open navigation / Studio	1
+phone-light	tasks-row-menu	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	tasks-row-menu	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	tasks-row-menu	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	tasks-row-menu	C10 touch target	V43	Change order of Water the plants	1
+phone-light	tasks-row-menu	C10 touch target	V43	Pay the parking fine <date>	1
+phone-light	tasks-row-menu	C10 touch target	V43	Read the meeting notes Today	1
+phone-light	tasks-row-menu	C10 touch target	V43	Studio	1
+phone-light	tasks-row-menu	C10 touch target	V43	Water the plants Today	1
+phone-light	tasks-row-menu	C8 column alignment	V8	Change order of Read the meeting notes / right	1
+phone-light	tasks-row-menu	C8 column alignment	V8	Change order of Water the plants / right	1
+phone-light	tasks-today-composer	C1 overlap	V7	Change order of Read the meeting notes / Read the meeting notes Today	1
+phone-light	tasks-today-composer	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+phone-light	tasks-today-composer	C1 overlap	V47	Open navigation / Studio	1
+phone-light	tasks-today-composer	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	tasks-today-composer	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	tasks-today-composer	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	tasks-today-composer	C10 touch target	V43	Change order of Read the meeting notes	1
+phone-light	tasks-today-composer	C10 touch target	V43	Change order of Water the plants	1
+phone-light	tasks-today-composer	C10 touch target	V43	Description	1
+phone-light	tasks-today-composer	C10 touch target	V43	Pay the parking fine <date>	1
+phone-light	tasks-today-composer	C10 touch target	V43	Read the meeting notes Today	1
+phone-light	tasks-today-composer	C10 touch target	V43	Studio	1
+phone-light	tasks-today-composer	C10 touch target	V43	Task name	1
+phone-light	tasks-today-composer	C10 touch target	V43	Water the plants Today	1
+phone-light	tasks-today-composer	C8 column alignment	V5	svg / left	1
+phone-light	tasks-today	C1 overlap	V7	Change order of Read the meeting notes / Read the meeting notes Today	1
+phone-light	tasks-today	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
+phone-light	tasks-today	C1 overlap	V47	Open navigation / Studio	1
+phone-light	tasks-today	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	tasks-today	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	tasks-today	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	tasks-today	C10 touch target	V43	Change order of Read the meeting notes	1
+phone-light	tasks-today	C10 touch target	V43	Change order of Water the plants	1
+phone-light	tasks-today	C10 touch target	V43	Pay the parking fine <date>	1
+phone-light	tasks-today	C10 touch target	V43	Read the meeting notes Today	1
+phone-light	tasks-today	C10 touch target	V43	Studio	1
+phone-light	tasks-today	C10 touch target	V43	Water the plants Today	1
+phone-light	tasks-today	C8 column alignment	V8	Change order of Read the meeting notes / right	1
+phone-light	tasks-today	C8 column alignment	V8	Change order of Water the plants / right	1
+phone-light	tasks-upcoming	C1 overlap	V47	Open navigation / Studio	1
+phone-light	tasks-upcoming	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	tasks-upcoming	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	tasks-upcoming	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	tasks-upcoming	C10 touch target	V43	Order supplies <date>	1
+phone-light	tasks-upcoming	C10 touch target	V43	Studio	1
+phone-light	trash	C1 overlap	V47	Open navigation / Studio	1
+phone-light	trash	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
+phone-light	trash	C1 rule clearance	V51	Open navigation / ::beforebottom	1
+phone-light	trash	C1 rule clearance	V51	Search / ::beforebottom	1
+phone-light	trash	C10 touch target	V55	Studio	1

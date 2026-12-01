@@ -310,9 +310,9 @@ export function checkLayout(options: CheckOptions) {
       );
       if (
         above &&
-        !rule.owner.contains(above) &&
-        !above.contains(rule.owner) &&
-        !control.contains(above)
+        !control.contains(above) &&
+        (gap <= 0 ||
+          (!rule.owner.contains(above) && !above.contains(rule.owner)))
       )
         continue;
       add(

@@ -141,7 +141,7 @@ const noteAlignment: Alignment[] = [
   {
     scope: 'main',
     reference: '.cm-content',
-    targets: '[role="toolbar"] button:first-child svg',
+    targets: '[role="toolbar"] button[aria-label="Undo"] svg',
     edge: 'left',
   },
 ];

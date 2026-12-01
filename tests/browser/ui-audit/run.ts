@@ -55,6 +55,7 @@ function restoreFixture(value: unknown): Fixture | null {
   assert.ok('long' in value && typeof value.long === 'string');
   assert.ok('ideas' in value && typeof value.ideas === 'string');
   assert.ok('picture' in value && typeof value.picture === 'string');
+  assert.ok('tableText' in value && typeof value.tableText === 'string');
   assert.ok('table' in value && typeof value.table === 'string');
   assert.ok('reader' in value && typeof value.reader === 'string');
   assert.ok('join' in value && typeof value.join === 'string');
@@ -85,6 +86,7 @@ function restoreFixture(value: unknown): Fixture | null {
     long: value.long,
     ideas: value.ideas,
     table: value.table,
+    tableText: value.tableText,
     picture: value.picture,
     reader: value.reader,
     join: value.join,
@@ -203,6 +205,10 @@ try {
             );
             await state.ready(page).waitFor({ state: 'visible' });
             await state.act?.(new Screen(page, phone));
+            const loading = page.locator(
+              '[role="status"][aria-busy="true"]:visible',
+            );
+            await loading.first().waitFor({ state: 'hidden' });
             const sheet = page
               .locator('.phone-sheet')
               .filter({ visible: true })

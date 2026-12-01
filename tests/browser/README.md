@@ -1,5 +1,30 @@
 # Browser checks
 
+## UI audit
+
+Use the fresh Docker deployment from the test-application skill. Enable Web
+Push, set `NOTESAPP_MCP_ORIGIN` to the app origin and configure the test billing
+portal as in `ui-audit/deployment.sh`. Bootstrap `owner@example.com` with the
+display name Alex Morgan and set `UI_AUDIT_PASSWORD` to the bootstrap password
+if it differs from the CI fixture password.
+
+```sh
+pnpm build
+pnpm exec playwright-core install --only-shell chromium
+pnpm test:ui-audit
+```
+
+The command seeds the workspace with the public API and runs all four modes.
+It writes one PNG and JSON file for each capture under `.local-app/ui-audit/`.
+It fails for a new fault or a baseline entry that no longer occurs. Remove an
+entry when its fault is fixed. Each entry names the finding that justifies it.
+
+Use `--reuse-fixture --mode phone-dark --state settings-add-channel` to repeat
+one capture from the same deployment. The fixture and sign-in state stay under
+`.local-app/`. CI uploads the captures and reports.
+
+## Existing checks
+
 `touch-typography.ts` checks the deployed application at 320 and 390 px, in
 light and dark mode, with `hasTouch` and `isMobile` enabled. It reads every
 visible UI text node and field, checks the shared touch combinations, compares
