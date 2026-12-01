@@ -1034,19 +1034,21 @@ export async function auditContentParity(page: Page) {
       const pad = matchMedia('(pointer:coarse)').matches ? 12 : 8;
       check(row, 'row fill left extent', parseFloat(painted.left), -pad);
       check(row, 'row fill right extent', parseFloat(painted.right), -pad);
-      const hit = document.elementFromPoint(
-        box.left - pad / 2,
-        box.top + box.height / 2,
-      );
-      const center = document.elementFromPoint(
-        box.left + box.width / 2,
-        box.top + box.height / 2,
-      );
+      const menu = row.closest('[role="menu"]');
+      const at = (x: number) =>
+        document
+          .elementsFromPoint(x, box.top + box.height / 2)
+          .find((element) => {
+            const layer = element.closest('[role="menu"]');
+            return !layer || layer === menu;
+          });
+      const hit = at(box.left - pad / 2);
+      const center = at(box.left + box.width / 2);
       if (center && row.contains(center))
         check(
           row,
           'row gutter hit semantics',
-          hit === row || (hit !== null && row.contains(hit)) ? 1 : 0,
+          hit && row.contains(hit) ? 1 : 0,
           1,
         );
     }
