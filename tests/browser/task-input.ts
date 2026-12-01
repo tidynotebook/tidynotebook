@@ -77,7 +77,7 @@ browser('press', 'ArrowUp');
 waitFor("document.activeElement?.textContent.trim() === 'Unassigned'");
 browser('press', 'ArrowDown');
 waitFor(
-  "document.activeElement?.getAttribute('aria-pressed') !== null && document.activeElement?.textContent.trim() !== 'Unassigned'",
+  "document.activeElement?.matches('button[aria-pressed]') && document.activeElement.textContent.trim() !== 'Unassigned'",
 );
 browser('press', 'ArrowUp');
 browser('press', 'Enter');

@@ -209,6 +209,10 @@ export function Button({
   });
 
   const name = buttonName({ label, title, hasText: hasChildren });
+  const labelClassName =
+    [hideTextOnPhone && 'max-md:hidden', truncateLabel && 'truncate']
+      .filter(Boolean)
+      .join(' ') || undefined;
   const content = (
     <>
       {icon !== undefined ? (
@@ -219,18 +223,7 @@ export function Button({
           {icon}
         </span>
       ) : null}
-      {hasChildren ? (
-        <span
-          className={[
-            hideTextOnPhone && 'max-md:hidden',
-            truncateLabel && 'truncate',
-          ]
-            .filter(Boolean)
-            .join(' ')}
-        >
-          {children}
-        </span>
-      ) : null}
+      {hasChildren ? <span className={labelClassName}>{children}</span> : null}
     </>
   );
 
