@@ -421,28 +421,31 @@ function TaskListPage({
     </Button>
   );
   return (
-    <Page>
+    <Page
+      emptyState={
+        !adding && !view.loading && !view.failed && !rows.length ? (
+          <EmptyState
+            icon={<TaskListIcon />}
+            title={
+              list.id === 'today'
+                ? 'Nothing left for today'
+                : 'No tasks in this list'
+            }
+            description={
+              list.id === 'today'
+                ? 'New tasks with a deadline today show here. Tasks without a deadline go to Inbox.'
+                : undefined
+            }
+            action={addButton}
+          />
+        ) : null
+      }
+    >
       <PageHeader
         title={list.label}
         description={list.id === 'today' ? dayLabel(today, true) : undefined}
         count={view.loading ? undefined : rows.length}
       />
-      {!adding && !view.loading && !view.failed && !rows.length && (
-        <EmptyState
-          icon={<TaskListIcon />}
-          title={
-            list.id === 'today'
-              ? 'Nothing left for today'
-              : 'No tasks in this list'
-          }
-          description={
-            list.id === 'today'
-              ? 'New tasks with a deadline today show here. Tasks without a deadline go to Inbox.'
-              : undefined
-          }
-          action={addButton}
-        />
-      )}
       {requestedTask && !localTask && verified && !selected && (
         <Notice
           message={
