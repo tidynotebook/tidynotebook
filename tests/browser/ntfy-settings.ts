@@ -21,18 +21,22 @@ function button(name: string) {
   browser(
     'wait',
     '--fn',
-    "Array.from(document.querySelectorAll('button')).some(b => b.getClientRects().length && !b.disabled && (b.getAttribute('aria-label') || b.textContent.trim()) === " +
-      JSON.stringify(name) +
-      ')',
+    `(() => {
+    const moving = document.getAnimations().some(animation =>
+      animation.playState === 'running' && animation.effect?.getTiming().iterations !== Infinity);
+    if (moving) return false;
+    const button = [...document.querySelectorAll('button')].find(element =>
+      !element.disabled && element.getClientRects().length &&
+      (element.getAttribute('aria-label') || element.textContent.trim()) === ${JSON.stringify(name)});
+    if (!button) return false;
+    const rect = button.getBoundingClientRect();
+    return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+  })()`,
   );
   browser('find', 'role', 'button', 'click', '--name', name, '--exact');
 }
 function newForm() {
-  const opener =
-    "Array.from(document.querySelectorAll('button')).find(b => b.getClientRects().length && b.textContent.trim() === 'Add channel')";
-  browser('wait', '--fn', 'Boolean(' + opener + ')');
-  browser('eval', opener + '.focus()');
-  browser('press', 'Enter');
+  button('Add channel');
   button('Set up ntfy');
   browser('wait', '#ntfy-topic');
   const topic = browser('get', 'value', '#ntfy-topic');
