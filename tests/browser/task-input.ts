@@ -67,6 +67,33 @@ browser('wait', '[aria-label="Task actions"]');
 function waitFor(condition: string) {
   browser('wait', '--fn', condition);
 }
+const assignee = 'button[aria-label^="Assignee, "]';
+const search = 'input[placeholder="Search members"]';
+browser('focus', assignee);
+browser('press', 'Enter');
+browser('wait', search);
+browser('focus', search);
+browser('press', 'ArrowUp');
+waitFor("document.activeElement?.textContent.trim() === 'Unassigned'");
+browser('press', 'ArrowDown');
+waitFor(
+  "document.activeElement?.getAttribute('aria-pressed') !== null && document.activeElement?.textContent.trim() !== 'Unassigned'",
+);
+browser('press', 'ArrowUp');
+browser('press', 'Enter');
+waitFor(
+  `document.activeElement === document.querySelector('${assignee}') && document.activeElement.getAttribute('aria-label') === 'Assignee, Unassigned'`,
+);
+browser('press', 'Enter');
+browser('wait', search);
+browser('fill', search, 'Unassigned');
+browser('press', 'ArrowDown');
+waitFor("document.activeElement?.getAttribute('aria-pressed') === 'true'");
+browser('press', 'Escape');
+waitFor(
+  `!document.querySelector('${search}') && document.activeElement === document.querySelector('${assignee}')`,
+);
+
 const priority = 'button[aria-label="Priority"]';
 browser('click', priority);
 assert.equal(

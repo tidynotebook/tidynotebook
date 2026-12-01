@@ -1,3 +1,4 @@
+import { taskMemberName } from '../../lib/task-member-name.ts';
 import { lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
 import {
   createSearchParams,
@@ -35,6 +36,7 @@ import {
   Stack,
   TaskListIcon,
   rowClassName,
+  avatarClassName,
 } from '@notesapp/ui';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { useNow } from '../../shell/now.ts';
@@ -84,7 +86,13 @@ function TaskListPage({
   const people =
     directory.get(workspaceId) ??
     (view.account
-      ? [{ accountId, name: view.account.name || 'You', timeZone: view.zone }]
+      ? [
+          {
+            accountId,
+            name: view.account.name || view.account.email,
+            timeZone: view.zone,
+          },
+        ]
       : []);
   const navigate = useNavigate();
   const location = useLocation();
@@ -528,6 +536,9 @@ function TaskListPage({
               const assignee = directory
                 .get(task.workspaceId)
                 ?.find((member) => member.accountId === task.assigneeId);
+              const assigneeName = taskMemberName(
+                assignee?.name ?? 'Assigned member',
+              );
               return (
                 <Inline
                   key={task.workspaceId + (completion?.id ?? task.id)}
@@ -644,8 +655,13 @@ function TaskListPage({
                     </Stack>
                   </button>
                   {task.assigneeId && task.assigneeId !== accountId && (
-                    <span aria-label={assignee?.name ?? 'Assigned member'}>
-                      {initialOf(assignee?.name ?? 'Member')}
+                    <span
+                      role="img"
+                      aria-label={assigneeName}
+                      title={assigneeName}
+                      className={avatarClassName('menu')}
+                    >
+                      {initialOf(assigneeName)}
                     </span>
                   )}
                   {!!adjacent && (

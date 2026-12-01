@@ -1,3 +1,4 @@
+import { taskMemberName } from '../../lib/task-member-name.ts';
 import { useState } from 'react';
 import {
   floatingTimeAt,
@@ -204,7 +205,7 @@ export function TaskDetails({
           {task.description && <TaskDescription text={task.description} />}
         </Stack>
       )}
-      <fieldset disabled={readOnly}>
+      <fieldset className="min-w-0" disabled={readOnly}>
         <Stack gap={0}>
           <TaskFieldRow label="Deadline">
             <TaskDeadline
@@ -253,8 +254,10 @@ export function TaskDetails({
         Added by{' '}
         {task.createdBy === accountId
           ? 'you'
-          : (members.find((m) => m.accountId === task.createdBy)?.name ??
-            'a former member')}
+          : taskMemberName(
+              members.find((m) => m.accountId === task.createdBy)?.name ??
+                'a former member',
+            )}
         .
       </span>
       {(phone || done) && !readOnly && (!done || completion) && (

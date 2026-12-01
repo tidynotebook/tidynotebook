@@ -274,8 +274,11 @@ export function compactButtonVisualClassName(options: {
  * than a glyph drawn on the icon grid. `edgeControlClassName` reads that
  * width, so the two facts stay one fact.
  */
-export function avatarClassName(): string {
-  return 'inline-flex size-6 items-center justify-center rounded-full bg-active text-avatar text-strong';
+export function avatarClassName(
+  size: 'account' | 'menu' | 'value' = 'account',
+): string {
+  const dimensions = { account: 'size-6', menu: 'size-5', value: 'size-4' };
+  return `inline-flex shrink-0 ${dimensions[size]} items-center justify-center rounded-full bg-active text-avatar text-strong`;
 }
 
 /** The mark that a control at the edge of a frame draws inside its box. */

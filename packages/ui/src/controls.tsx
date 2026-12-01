@@ -45,7 +45,12 @@ import {
   type ButtonTone,
   type ButtonVariant,
 } from './control-classes.ts';
-import { CheckIcon, ChevronDownIcon, ChevronRightIcon } from './icons.tsx';
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  SearchIcon,
+} from './icons.tsx';
 
 /** The label above a field, and the label beside a checkbox. */
 const fieldLabelClassName = 'block text-label text-strong';
@@ -147,6 +152,7 @@ export function Button({
   compact = false,
   optical = false,
   hideTextOnPhone = false,
+  truncateLabel = false,
   iconSize,
   ref: nativeRef,
   ...nativeProps
@@ -187,6 +193,7 @@ export function Button({
   readonly compact?: boolean | undefined;
   readonly optical?: boolean;
   readonly hideTextOnPhone?: boolean;
+  readonly truncateLabel?: boolean;
 }): ReactNode {
   const settingsRow = useSettingsRowActions();
   const hasChildren = children !== undefined && children !== null;
@@ -213,7 +220,14 @@ export function Button({
         </span>
       ) : null}
       {hasChildren ? (
-        <span className={hideTextOnPhone ? 'max-md:hidden' : undefined}>
+        <span
+          className={[
+            hideTextOnPhone && 'max-md:hidden',
+            truncateLabel && 'truncate',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        >
           {children}
         </span>
       ) : null}
@@ -225,7 +239,7 @@ export function Button({
       {...nativeProps}
       ref={buttonRef ?? nativeRef}
       type={type ?? 'button'}
-      className={`${full ? 'w-full' : ''} ${classes} ${optical ? 'absolute inset-x-1 top-0 coarse:inset-x-0' : ''} ${settingsRow ? 'ds-row-button absolute left-0 top-1/2 -translate-y-1/2 h-7 w-full px-2 coarse:h-touch-target coarse:border-0 coarse:bg-transparent coarse:px-0 ' : ''} ${settingsRow && variant === 'secondary' && tone !== 'danger' ? 'coarse:text-accent' : ''}`}
+      className={`${full ? 'w-full' : ''} ${truncateLabel ? 'max-w-full' : ''} ${classes} ${optical ? 'absolute inset-x-1 top-0 coarse:inset-x-0' : ''} ${settingsRow ? 'ds-row-button absolute left-0 top-1/2 -translate-y-1/2 h-7 w-full px-2 coarse:h-touch-target coarse:border-0 coarse:bg-transparent coarse:px-0 ' : ''} ${settingsRow && variant === 'secondary' && tone !== 'danger' ? 'coarse:text-accent' : ''}`}
       disabled={disabled ?? false}
       onClick={onClick}
       aria-label={name.ariaLabel}
@@ -338,7 +352,8 @@ export function TextField({
   readonly error?: string | undefined;
   /** The rule of the field, stated under it at all times. */
   readonly hint?: string | undefined;
-  readonly inputType?: 'text' | 'email' | 'password' | 'number' | undefined;
+  readonly inputType?:
+    'text' | 'email' | 'password' | 'number' | 'search' | undefined;
   readonly autoComplete?: string | undefined;
   readonly placeholder?: string | undefined;
   readonly required?: boolean | undefined;
@@ -363,6 +378,30 @@ export function TextField({
   ]
     .filter(Boolean)
     .join(' ');
+  const input = (
+    <input
+      ref={inputRef}
+      onKeyDown={onKeyDown}
+      id={id}
+      className={fieldClassName({
+        invalid: hasError,
+        className: inputType === 'search' ? 'ps-8' : undefined,
+      })}
+      type={inputType ?? 'text'}
+      value={value}
+      autoComplete={autoComplete}
+      placeholder={placeholder}
+      required={required ?? false}
+      aria-required={required ?? false}
+      data-list-search={listSearch ? '' : undefined}
+      autoFocus={(autoFocus ?? false) && (!listSearch || !isTouchInput())}
+      aria-invalid={hasError}
+      aria-describedby={described === '' ? undefined : described}
+      onChange={(event): void => {
+        onChange(event.target.value);
+      }}
+    />
+  );
   return (
     <div className="ui-field-group flex flex-col gap-2">
       <label
@@ -372,25 +411,19 @@ export function TextField({
         {label}
       </label>
       <div className="flex flex-col gap-1">
-        <input
-          ref={inputRef}
-          onKeyDown={onKeyDown}
-          id={id}
-          className={fieldClassName({ invalid: hasError })}
-          type={inputType ?? 'text'}
-          value={value}
-          autoComplete={autoComplete}
-          placeholder={placeholder}
-          required={required ?? false}
-          aria-required={required ?? false}
-          data-list-search={listSearch ? '' : undefined}
-          autoFocus={(autoFocus ?? false) && (!listSearch || !isTouchInput())}
-          aria-invalid={hasError}
-          aria-describedby={described === '' ? undefined : described}
-          onChange={(event): void => {
-            onChange(event.target.value);
-          }}
-        />
+        {inputType === 'search' ? (
+          <div className="relative">
+            <span
+              className="pointer-events-none absolute inset-y-0 start-2 inline-flex items-center text-muted"
+              aria-hidden="true"
+            >
+              <SearchIcon />
+            </span>
+            {input}
+          </div>
+        ) : (
+          input
+        )}
         {hasHint ? (
           <p className="m-0 text-secondary text-muted" id={hintId}>
             <WrapText>{hint}</WrapText>
