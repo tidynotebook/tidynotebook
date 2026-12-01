@@ -79,6 +79,11 @@ export class Screen {
 
 const heading = (name: string | RegExp) => (page: Page) =>
   page.getByRole('heading', { name, exact: true }).first();
+const settingsHeading = (name: string) => (page: Page) =>
+  page
+    .getByRole('heading', { name, exact: true })
+    .and(page.locator('.ui-settings-header-title'))
+    .first();
 const selector = (value: string) => (page: Page) => page.locator(value).first();
 const notesReady = heading('All notes');
 const noteReady = selector('.cm-content');
@@ -203,7 +208,7 @@ export function inventory(fixture: Fixture): State[] {
     return {
       name: 'settings-' + name,
       path: settings(topic),
-      ready: heading(title),
+      ready: settingsHeading(title),
       act,
     };
   };
@@ -713,7 +718,7 @@ export function inventory(fixture: Fixture): State[] {
     ...topics.map(([topic, title]) => ({
       name: 'settings-' + topic,
       path: settings(topic),
-      ready: heading(title),
+      ready: settingsHeading(title),
       ...(topic === 'account'
         ? {
             alignment: [

@@ -8,6 +8,7 @@ import {
   syncNoticesAddress,
 } from '@notesapp/api-client';
 import { chromium, type WebSocketRoute } from 'playwright-core';
+import { observeAppRequests } from './app-idle.ts';
 import { compare, loadBaseline } from './baseline.ts';
 import {
   checkCommandRoles,
@@ -35,6 +36,7 @@ const output = join(
 );
 const fixturePath =
   process.env.UI_AUDIT_FIXTURE ?? '.local-app/ui-audit-fixture.json';
+const reuseFixture = values['reuse-fixture'] || values['self-test'];
 
 const modes = [
   { name: 'desktop-light', phone: false, theme: 'light' },
@@ -57,12 +59,21 @@ async function save(path: string, value: unknown) {
   await writeFile(path, JSON.stringify(value, null, 2) + '\n', { mode: 0o600 });
 }
 
+async function savePrivate(path: string, value: unknown) {
+  const file = await open(path, 'w', 0o600);
+  try {
+    await file.chmod(0o600);
+    await file.writeFile(JSON.stringify(value));
+  } finally {
+    await file.close();
+  }
+}
+
 await mkdir(output, { recursive: true });
 configureClient(origin, undefined);
-const restore: unknown =
-  values['reuse-fixture'] || values['self-test']
-    ? JSON.parse(await readFile(fixturePath, 'utf8'))
-    : null;
+const restore: unknown = reuseFixture
+  ? JSON.parse(await readFile(fixturePath, 'utf8'))
+  : null;
 const fixture = restoreFixture(restore) ?? (await seed(origin));
 function restoreFixture(value: unknown): Fixture | null {
   if (value === null) return null;
@@ -168,11 +179,46 @@ function browserCookies(cookie: string) {
     };
   });
 }
-const ownerSession = await signIn(origin);
+async function auditSessions() {
+  const path = fixturePath + '.sessions.json';
+  if (reuseFixture) {
+    try {
+      const saved: unknown = JSON.parse(await readFile(path, 'utf8'));
+      assert.ok(saved && typeof saved === 'object');
+      assert.ok(
+        'workspace' in saved && saved.workspace === fixture.workspaceId,
+      );
+      assert.ok('origin' in saved && saved.origin === origin);
+      assert.ok('owner' in saved && typeof saved.owner === 'string');
+      assert.ok('member' in saved && typeof saved.member === 'string');
+      return {
+        owner: { origin, cookie: saved.owner },
+        member: { origin, cookie: saved.member },
+      };
+    } catch (error) {
+      if (
+        !error ||
+        typeof error !== 'object' ||
+        !('code' in error) ||
+        error.code !== 'ENOENT'
+      )
+        throw error;
+    }
+  }
+  const owner = await signIn(origin);
+  const member = await signIn(origin, fixture.memberEmail);
+  await savePrivate(path, {
+    workspace: fixture.workspaceId,
+    origin,
+    owner: owner.cookie,
+    member: member.cookie,
+  });
+  return { owner, member };
+}
+
+const { owner: ownerSession, member: memberSession } = await auditSessions();
 const ownerCookies = browserCookies(ownerSession.cookie);
-const memberCookies = browserCookies(
-  (await signIn(origin, fixture.memberEmail)).cookie,
-);
+const memberCookies = browserCookies(memberSession.cookie);
 async function fileHeads() {
   const result = data(
     await listFiles({
@@ -215,17 +261,10 @@ try {
       await member.addCookies(memberCookies);
       if (name === selected[0]?.name) {
         const state = await signedIn.storageState();
-        const file = await open(
+        await savePrivate(
           join(dirname(fixturePath), 'ui-audit-session.json'),
-          'w',
-          0o600,
+          state,
         );
-        try {
-          await file.chmod(0o600);
-          await file.writeFile(JSON.stringify(state));
-        } finally {
-          await file.close();
-        }
       }
       try {
         for (const state of states) {
@@ -267,6 +306,7 @@ try {
           const context =
             draft ?? (state.public ? guest : state.member ? member : signedIn);
           const page = await context.newPage();
+          const waitForAppIdle = observeAppRequests(page, origin);
           page.setDefaultTimeout(8000);
           const connections: WebSocketRoute[] = [];
           await page.routeWebSocket(syncNoticesAddress(origin), (socket) => {
@@ -298,6 +338,7 @@ try {
             const loading = page.locator(
               '[role="status"][aria-busy="true"]:visible',
             );
+            await waitForAppIdle();
             await loading.first().waitFor({ state: 'hidden' });
             const sheet = page
               .locator('.phone-sheet')
@@ -324,6 +365,7 @@ try {
                   .map((animation) => animation.finished.catch(() => {})),
               );
             });
+            await waitForAppIdle();
             await page.screenshot({
               path: target + '.png',
               animations: 'disabled',

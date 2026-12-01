@@ -142,22 +142,67 @@ export function checkLayout(options: CheckOptions) {
     return true;
   }
 
-  const dialogs = [...document.querySelectorAll(dialog)].filter((element) =>
-    visible(element),
+  const scrimSelector = '[data-sheet-scrim], [data-drawer-scrim], [data-scrim]';
+  // Painted glyph slots, hairlines, and input highlights remain visible.
+  const hidden =
+    '[inert], [aria-hidden="true"]:not(svg, span, [data-scroll-edge], :has(> mark)), [data-sheet-drag]';
+  const renderedDialogs = [...document.querySelectorAll(dialog)].filter(
+    (panel) => visible(panel) && !panel.closest(hidden),
   );
-  const topDialog = dialogs.at(-1);
-  const modal = dialogs
-    .filter((panel) => panel.matches(':modal, [aria-modal="true"]'))
-    .at(-1);
+  const modals = renderedDialogs.filter(
+    (panel) =>
+      panel.matches(':modal, [aria-modal="true"]') ||
+      [...(panel.parentElement?.children ?? [])].some(
+        (item) =>
+          item.matches(scrimSelector) &&
+          visible(item) &&
+          !missingPaint.test(getComputedStyle(item).backgroundColor),
+      ),
+  );
+  const modal =
+    modals.findLast((panel) => panel.matches(':modal')) ?? modals.at(-1);
+  const ownedLayers = modal ? [modal] : [];
+  for (const scope of ownedLayers) {
+    for (const trigger of scope.querySelectorAll(
+      '[aria-owns], [aria-expanded="true"][aria-controls]',
+    )) {
+      if (trigger.closest(hidden)) continue;
+      const ids = [
+        trigger.getAttribute('aria-owns'),
+        trigger.getAttribute('aria-controls'),
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .split(/\s+/);
+      for (const id of ids) {
+        const target = document.getElementById(id);
+        if (
+          target?.matches(
+            '[role="menu"], [role="listbox"], [popover], [data-popover]',
+          ) &&
+          !ownedLayers.includes(target)
+        )
+          ownedLayers.push(target);
+      }
+    }
+  }
 
   function inActiveLayer(element: Element) {
     return (
-      !element.closest('[inert], [data-sheet-drag]') &&
+      !element.closest(hidden) &&
+      (!modal || ownedLayers.some((scope) => scope.contains(element))) &&
       (!modal ||
-        modal.contains(element) ||
-        !element.closest('#root, [data-notes-dialog-root]'))
+        !modals.some(
+          (panel) =>
+            panel !== modal && modal.contains(panel) && panel.contains(element),
+        ))
     );
   }
+  const active = (item: Element) => inActiveLayer(item) && visible(item);
+  const shown = (root: ParentNode, selector: string) =>
+    [...root.querySelectorAll(selector)].filter(active);
+  const dialogs = renderedDialogs.filter(active);
+  const topDialog = modal ?? dialogs.at(-1);
 
   function label(element: Element) {
     const labelledBy = element
@@ -198,9 +243,7 @@ export function checkLayout(options: CheckOptions) {
     });
   }
 
-  const elements = [...document.querySelectorAll('body *')].filter(
-    (element) => visible(element) && inActiveLayer(element),
-  );
+  const elements = shown(document, 'body *');
   const controls = elements.filter((element) =>
     element.matches(controlsSelector),
   );
@@ -362,11 +405,14 @@ export function checkLayout(options: CheckOptions) {
       );
     }
   }
-  if (document.documentElement.scrollWidth > width + tolerance)
+  const pageOverflow = modal
+    ? Math.max(-bounds(modal).left, bounds(modal).right - width)
+    : document.documentElement.scrollWidth - width;
+  if (pageOverflow > tolerance)
     add(
       'C1 page overflow',
-      'document',
-      `${document.documentElement.scrollWidth - width} px`,
+      modal ? label(modal) : 'document',
+      `${round(pageOverflow)} px`,
     );
 
   const layoutRow =
@@ -478,7 +524,7 @@ export function checkLayout(options: CheckOptions) {
         ),
       ].filter(
         (child) =>
-          visible(child) &&
+          active(child) &&
           !child.closest('[aria-hidden="true"], [data-sheet-drag]') &&
           !['absolute', 'fixed'].includes(getComputedStyle(child).position) &&
           hit(child),
@@ -503,7 +549,7 @@ export function checkLayout(options: CheckOptions) {
     }
     if (fullWidth && panel.matches('.phone-sheet') && !fullHeight) {
       for (const body of panel.querySelectorAll('[data-form-column]')) {
-        if (!visible(body)) continue;
+        if (!active(body)) continue;
         const content = bounds(body);
         const left = content.left - box.left;
         const right = box.right - content.right;
@@ -515,14 +561,11 @@ export function checkLayout(options: CheckOptions) {
           );
       }
     }
-    if (
-      panel.matches(':modal, [aria-modal="true"]') &&
-      !(fullWidth && fullHeight)
-    ) {
+    if (panel === modal && !(fullWidth && fullHeight)) {
       const root =
         panel.closest('[data-notes-dialog-root]') ?? panel.parentElement;
       const candidates = root
-        ? [root, ...root.querySelectorAll('[data-sheet-scrim], [data-scrim]')]
+        ? [root, ...root.querySelectorAll(scrimSelector)]
         : [];
       const scrim = candidates.some((candidate) => {
         const rect = bounds(candidate);
@@ -560,7 +603,7 @@ export function checkLayout(options: CheckOptions) {
     element.matches('[data-form-column]'),
   )) {
     const groups = [...container.children].filter(
-      (child) => visible(child) && child.matches('section, [role="group"]'),
+      (child) => active(child) && child.matches('section, [role="group"]'),
     );
     if (groups.length < 2) continue;
     for (const [index, group] of groups.entries()) {
@@ -587,7 +630,7 @@ export function checkLayout(options: CheckOptions) {
     for (const parent of document.querySelectorAll(scope)) {
       if (!visible(parent) || !inActiveLayer(parent)) continue;
       const anchor = parent.querySelector(reference);
-      if (!anchor || !visible(anchor)) continue;
+      if (!anchor || !active(anchor)) continue;
       for (const target of parent.querySelectorAll(selector)) {
         if (!visible(target) || target === anchor || !inActiveLayer(target))
           continue;
@@ -614,8 +657,6 @@ export function checkLayout(options: CheckOptions) {
   const row = '[data-ui-row], [data-menu-row], [role="option"]';
   const menu = '[role="menu"], [role="listbox"]';
   const heading = 'h1, h2, h3, [role="heading"]';
-  const shown = (root: ParentNode, selector: string) =>
-    [...root.querySelectorAll(selector)].filter((item) => visible(item));
   const byLabel = (root: ParentNode, selector: string, text: string) =>
     shown(root, selector).find((item) => label(item) === text);
   const groupGap = (before: Element, after: Element) =>
@@ -626,7 +667,6 @@ export function checkLayout(options: CheckOptions) {
     parseFloat(getComputedStyle(element).borderTopWidth) > 0;
   const indent =
     '[data-indent], [data-ui-indent], [data-audit-indent], [role="treeitem"]';
-  const active = (item: Element) => visible(item) && inActiveLayer(item);
   function alignEdge(
     item: Element,
     expected: number,
@@ -687,14 +727,16 @@ export function checkLayout(options: CheckOptions) {
       alignEdge(item, right, 'right', 'Page action');
     }
   }
-  const visibleFooter = (panel: Element) => [
-    ...panel.querySelectorAll(
-      '.ui-dialog-footer, [data-phone-sheet-footer], footer',
-    ),
-  ];
+  const visibleFooter = (panel: Element) =>
+    [
+      ...panel.querySelectorAll(
+        '.ui-dialog-footer, [data-phone-sheet-footer], footer',
+      ),
+    ].filter((item) => inActiveLayer(item) && item.checkVisibility());
   const pickerFooter = (panel: Element) => {
     const names = ['Cancel', 'Clear', 'Done', 'Add reminder'];
     const action = [...panel.querySelectorAll(button)]
+      .filter((item) => inActiveLayer(item) && item.checkVisibility())
       .filter((item) => names.includes(label(item)))
       .at(-1);
     return action?.parentElement ?? null;
@@ -819,7 +861,7 @@ export function checkLayout(options: CheckOptions) {
   function compareGaps(title: string, blocks: (Element | null | undefined)[]) {
     const held = blocks.filter(
       (item): item is Element =>
-        item !== null && item !== undefined && visible(item),
+        item !== null && item !== undefined && active(item),
     );
     const gaps = held
       .slice(1)
@@ -978,7 +1020,7 @@ export function checkLayout(options: CheckOptions) {
       document,
       'main [role="heading"], main h2, main h3',
     ).find((item) => label(item).startsWith('Overdue'));
-    if (composer && group && visible(composer)) {
+    if (composer && group && active(composer)) {
       const pad = parseFloat(
         getComputedStyle(group.closest('main') ?? document.body).paddingTop,
       );
@@ -992,7 +1034,7 @@ export function checkLayout(options: CheckOptions) {
     }
   }
   const lists = document.querySelector('nav[aria-label="Task lists"]');
-  if (lists && visible(lists)) {
+  if (lists && active(lists)) {
     const completed = shown(lists, 'a').find((item) =>
       label(item).startsWith('Completed'),
     );
@@ -1053,7 +1095,7 @@ export function checkLayout(options: CheckOptions) {
     if (
       !panel ||
       !panel.matches(`${menu}, [popover], [role="dialog"]`) ||
-      !visible(panel) ||
+      !active(panel) ||
       panel.matches('.phone-sheet')
     )
       continue;
@@ -1068,7 +1110,7 @@ export function checkLayout(options: CheckOptions) {
     }
     if (state === 'tasks-row-menu') {
       const column = document.querySelector('.ui-page-column');
-      if (column) {
+      if (column && inActiveLayer(column)) {
         const outside = bounds(panel).right - bounds(column).right;
         if (outside > tolerance)
           add(
@@ -1085,7 +1127,7 @@ export function checkLayout(options: CheckOptions) {
       const check = item.querySelector(
         'svg:has(polyline[points="20 6 9 17 4 12"]), [data-menu-check]',
       );
-      if (!check || !visible(check)) continue;
+      if (!check || !active(check)) continue;
       const inset = bounds(item).right - bounds(check).right;
       const pad = parseFloat(getComputedStyle(item).paddingRight);
       if (inset - pad > 4)
@@ -1160,7 +1202,12 @@ export function checkLayout(options: CheckOptions) {
     const focused = document.activeElement?.closest(
       '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"]',
     );
-    if (focused && focused.matches(':focus-visible') && focused.closest(menu))
+    if (
+      focused &&
+      active(focused) &&
+      focused.matches(':focus-visible') &&
+      focused.closest(menu)
+    )
       add(
         'C10 pointer focus',
         label(focused),
@@ -1169,9 +1216,11 @@ export function checkLayout(options: CheckOptions) {
   }
 
   if (state.startsWith('public-')) {
-    const footer = document.querySelector('footer');
+    const footer = [...document.querySelectorAll('footer')].find(inActiveLayer);
     if (footer) {
-      const columns = [...footer.querySelectorAll('h2, h3')].map(label);
+      const columns = [...footer.querySelectorAll('h2, h3')]
+        .filter(inActiveLayer)
+        .map(label);
       if (columns.join(' / ') !== 'Product / Resources / Open source')
         add('C6 footer structure', 'Public footer', columns.join(' / '));
     }
@@ -1295,14 +1344,16 @@ export function checkLayout(options: CheckOptions) {
       );
   }
 
-  const walker = document.createTreeWalker(
-    modal ?? document.body,
-    NodeFilter.SHOW_TEXT,
-  );
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const element = node.parentElement;
     const value = node.textContent?.trim();
-    if (!element || !value || element.closest('script, style, title, svg'))
+    if (
+      !element ||
+      !value ||
+      !inActiveLayer(element) ||
+      element.closest('script, style, title, svg')
+    )
       continue;
     const range = document.createRange();
     range.selectNodeContents(node);
@@ -1407,8 +1458,7 @@ export function checkLayout(options: CheckOptions) {
       const target =
         control instanceof HTMLInputElement &&
         /^(checkbox|radio)$/.test(control.type)
-          ? ([...(control.labels ?? [])].find((item) => visible(item)) ??
-            control)
+          ? ([...(control.labels ?? [])].find(active) ?? control)
           : control;
       const rect = bounds(target);
       if (rect.width < touch - tolerance || rect.height < touch - tolerance)

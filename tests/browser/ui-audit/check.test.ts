@@ -163,6 +163,61 @@ void test('C7 checks that the scrim covers each viewport edge', () => {
   return cases('C7 scrim', panel(40), panel(0));
 });
 
+void test('all rules ignore the page behind the top modal', async () => {
+  const under = `<main style="width:660px"><nav aria-label="Task lists" style="display:grid;gap:2px">
+    <a href="#upcoming">Upcoming</a><a href="#completed">Completed</a><h3 style="font:inherit;margin:0">Assigned</h3>
+    </nav><p style="font-size:13px">Faulty page</p><button style="height:24px">Short action</button></main>
+    <footer><h2 style="font:inherit">Faulty footer</h2></footer>`;
+  const scope = { phone: true, state: 'public-login' };
+  const alone = await measure(under, scope);
+  assert.ok(
+    (await measure(under)).findings.some(
+      (finding) => finding.rule === 'C1 page overflow',
+    ),
+  );
+  for (const rule of [
+    'C2 group spacing',
+    'C6 footer structure',
+    'C9 type role',
+    'C10 touch target',
+  ])
+    assert.ok(
+      alone.findings.some((finding) => finding.rule === rule),
+      rule,
+    );
+  const overlay = (
+    aria: string,
+    content = '',
+  ) => `<div style="position:fixed;inset:0;z-index:2">
+    <div data-scrim style="position:absolute;inset:0;background:rgb(0 0 0/40%)"></div>
+    <div role="dialog" ${aria} style="position:absolute;inset:40px 40px auto;background:white;padding:8px;display:grid;gap:8px">
+      <p style="margin:0">Clean modal</p>${content}
+    </div></div>`;
+  for (const aria of ['aria-modal="true"', '']) {
+    assert.deepEqual((await measure(under + overlay(aria))).findings, []);
+    const clean = await measure(under + overlay(aria), scope);
+    assert.deepEqual(clean.findings, []);
+    assert.deepEqual(clean.type['13/400/20px'], undefined);
+    const faulty = await measure(
+      under +
+        overlay(aria, '<button style="height:24px">Modal action</button>'),
+      scope,
+    );
+    assert.deepEqual(
+      faulty.findings.map(({ rule, subject }) => [rule, subject]),
+      [['C10 touch target', 'Modal action']],
+    );
+  }
+});
+
+void test('hidden and inert content is out of scope without a modal', async () => {
+  const report = await measure(
+    '<section inert><button style="height:24px">Inert</button></section><section aria-hidden="true"><button style="height:24px">Hidden</button></section>',
+    { phone: true },
+  );
+  assert.deepEqual(report.findings, []);
+});
+
 void test('C8 measures a control against the content edge', () => {
   const column = (offset: number) =>
     `<main><header>Today</header><button style="margin-left:${offset}px">Add task</button></main>`;

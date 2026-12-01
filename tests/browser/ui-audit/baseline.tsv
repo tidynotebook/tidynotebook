@@ -73,21 +73,15 @@ desktop-dark	settings-add-channel	C3 dialog inset	V13	Add channel	25 / 25 / 45 /
 desktop-dark	settings-add-channel	C4 control height	V14	button action: Close / Set up ntfy / Subscribe	28 / 32	1
 desktop-dark	settings-add-channel	C5 duplicate icon	V15	This browser (Web Push) / ntfy	-	1
 desktop-dark	settings-admin-invitation	C1 rule clearance	V105	Text: Invite a person / ::beforebottom	-0.5 px gap	1
-desktop-dark	settings-appearance	C1 rule clearance	V105	Text: One / top	-3 px gap	1
-desktop-dark	settings-appearance	C1 rule clearance	V105	Text: Rosé Pine / top	-3 px gap	1
-desktop-dark	settings-appearance	C1 rule clearance	V105	Text: Solarized / top	-3 px gap	1
 desktop-dark	settings-channel-actions	C1 rule clearance	V105	Text: ntfy: Desk / ::beforebottom	-0.5 px gap	1
 desktop-dark	settings-create-api-key	C1 rule clearance	V105	Text: Create API key / ::beforebottom	-0.5 px gap	1
 desktop-dark	settings-daily-notes	C4 control height	V53	row setting: Folder / Name format / Open today's note when the app opens / Template	52 / 62	1
-desktop-dark	settings-daily-template	C3 duplicate dismiss	V101	Settings	-	1
 desktop-dark	settings-daily-template	C9 type role	V54	body / 13/500 / No template	13/500/20px	1
-desktop-dark	settings-edit-name	C3 duplicate dismiss	V101	Settings	-	1
 desktop-dark	settings-edit-name	C4 control height	V53	button action: Delete account / Save	28 / 32	1
 desktop-dark	settings-edit-ntfy	C1 rule clearance	V105	Text: Edit ntfy channel / ::beforebottom	-0.5 px gap	1
 desktop-dark	settings-edit-ntfy	C4 control height	V53	row setting: Remove the saved token / Show the task name	52 / 62	1
 desktop-dark	settings-mail	C1 rule clearance	V105	Text: Sending / ::beforetop	-2.5 px gap	1
 desktop-dark	settings-mail	C2 group spacing	V104	Settings	228 px	1
-desktop-dark	settings-mail	C3 duplicate dismiss	V101	Settings	-	1
 desktop-dark	settings-members	C4 section action	V36	Invite people	28 px, filled, no icon	1
 desktop-dark	settings-notifications	C1 overlap	V48	Enable ntfy: Desk / Settings for ntfy: Desk	6 x 28 px	1
 desktop-dark	settings-notifications	C4 section action	V36	Add channel	32 px, bordered, no icon	1
@@ -119,16 +113,10 @@ desktop-dark	shell-collapsed-sidebar	C8 column alignment	V106	Page content: Comp
 desktop-dark	shell-collapsed-sidebar	C8 column alignment	V106	Page content: Complete Read the meeting notes / left	8 px	1
 desktop-dark	shell-collapsed-sidebar	C8 column alignment	V106	Page content: Complete Send the November invoice / left	8 px	1
 desktop-dark	shell-collapsed-sidebar	C8 column alignment	V106	Page content: Complete Water the plants / left	8 px	1
-desktop-dark	shell-command-palette	C2 group spacing	V9	Assigned task lists	2 px group gap	1
 desktop-dark	shell-command-palette	C4 key cap	V33	Esc Escape	26 px outside 20 px line	2
-desktop-dark	shell-leave-workspace	C2 group spacing	V9	Assigned task lists	2 px group gap	1
-desktop-dark	shell-new-workspace	C2 group spacing	V9	Assigned task lists	2 px group gap	1
-desktop-dark	shell-rename-workspace	C2 group spacing	V9	Assigned task lists	2 px group gap	1
-desktop-dark	shell-search	C2 group spacing	V9	Assigned task lists	2 px group gap	1
 desktop-dark	shell-search	C4 key cap	V33	Esc Escape	26 px outside 20 px line	2
 desktop-dark	shell-shortcuts	C1 rule clearance	V50	Close / ::beforetop	-0.5 px gap	1
 desktop-dark	shell-shortcuts	C1 rule clearance	V105	Text: Keyboard shortcuts / ::beforebottom	-0.5 px gap	1
-desktop-dark	shell-shortcuts	C2 group spacing	V9	Assigned task lists	2 px group gap	1
 desktop-dark	shell-shortcuts	C4 key cap	V33	,	26 px outside 20 px line	1
 desktop-dark	shell-shortcuts	C4 key cap	V33	.	26 px outside 20 px line	1
 desktop-dark	shell-shortcuts	C4 key cap	V33	]	26 px outside 20 px line	1
@@ -589,21 +577,15 @@ desktop-light	settings-add-channel	C3 dialog inset	V13	Add channel	25 / 25 / 45 
 desktop-light	settings-add-channel	C4 control height	V14	button action: Close / Set up ntfy / Subscribe	28 / 32	1
 desktop-light	settings-add-channel	C5 duplicate icon	V15	This browser (Web Push) / ntfy	-	1
 desktop-light	settings-admin-invitation	C1 rule clearance	V105	Text: Invite a person / ::beforebottom	-0.5 px gap	1
-desktop-light	settings-appearance	C1 rule clearance	V105	Text: One / top	-3 px gap	1
-desktop-light	settings-appearance	C1 rule clearance	V105	Text: Rosé Pine / top	-3 px gap	1
-desktop-light	settings-appearance	C1 rule clearance	V105	Text: Solarized / top	-3 px gap	1
 desktop-light	settings-channel-actions	C1 rule clearance	V105	Text: ntfy: Desk / ::beforebottom	-0.5 px gap	1
 desktop-light	settings-create-api-key	C1 rule clearance	V105	Text: Create API key / ::beforebottom	-0.5 px gap	1
 desktop-light	settings-daily-notes	C4 control height	V53	row setting: Folder / Name format / Open today's note when the app opens / Template	52 / 62	1
-desktop-light	settings-daily-template	C3 duplicate dismiss	V101	Settings	-	1
 desktop-light	settings-daily-template	C9 type role	V54	body / 13/500 / No template	13/500/20px	1
-desktop-light	settings-edit-name	C3 duplicate dismiss	V101	Settings	-	1
 desktop-light	settings-edit-name	C4 control height	V53	button action: Delete account / Save	28 / 32	1
 desktop-light	settings-edit-ntfy	C1 rule clearance	V105	Text: Edit ntfy channel / ::beforebottom	-0.5 px gap	1
 desktop-light	settings-edit-ntfy	C4 control height	V53	row setting: Remove the saved token / Show the task name	52 / 62	1
 desktop-light	settings-mail	C1 rule clearance	V105	Text: Sending / ::beforetop	-2.5 px gap	1
 desktop-light	settings-mail	C2 group spacing	V104	Settings	228 px	1
-desktop-light	settings-mail	C3 duplicate dismiss	V101	Settings	-	1
 desktop-light	settings-members	C4 section action	V36	Invite people	28 px, filled, no icon	1
 desktop-light	settings-notifications	C1 overlap	V48	Enable ntfy: Desk / Settings for ntfy: Desk	6 x 28 px	1
 desktop-light	settings-notifications	C4 section action	V36	Add channel	32 px, bordered, no icon	1
@@ -635,16 +617,10 @@ desktop-light	shell-collapsed-sidebar	C8 column alignment	V106	Page content: Com
 desktop-light	shell-collapsed-sidebar	C8 column alignment	V106	Page content: Complete Read the meeting notes / left	8 px	1
 desktop-light	shell-collapsed-sidebar	C8 column alignment	V106	Page content: Complete Send the November invoice / left	8 px	1
 desktop-light	shell-collapsed-sidebar	C8 column alignment	V106	Page content: Complete Water the plants / left	8 px	1
-desktop-light	shell-command-palette	C2 group spacing	V9	Assigned task lists	2 px group gap	1
 desktop-light	shell-command-palette	C4 key cap	V33	Esc Escape	26 px outside 20 px line	2
-desktop-light	shell-leave-workspace	C2 group spacing	V9	Assigned task lists	2 px group gap	1
-desktop-light	shell-new-workspace	C2 group spacing	V9	Assigned task lists	2 px group gap	1
-desktop-light	shell-rename-workspace	C2 group spacing	V9	Assigned task lists	2 px group gap	1
-desktop-light	shell-search	C2 group spacing	V9	Assigned task lists	2 px group gap	1
 desktop-light	shell-search	C4 key cap	V33	Esc Escape	26 px outside 20 px line	2
 desktop-light	shell-shortcuts	C1 rule clearance	V50	Close / ::beforetop	-0.5 px gap	1
 desktop-light	shell-shortcuts	C1 rule clearance	V105	Text: Keyboard shortcuts / ::beforebottom	-0.5 px gap	1
-desktop-light	shell-shortcuts	C2 group spacing	V9	Assigned task lists	2 px group gap	1
 desktop-light	shell-shortcuts	C4 key cap	V33	,	26 px outside 20 px line	1
 desktop-light	shell-shortcuts	C4 key cap	V33	.	26 px outside 20 px line	1
 desktop-light	shell-shortcuts	C4 key cap	V33	]	26 px outside 20 px line	1
@@ -1208,7 +1184,6 @@ phone-dark	settings-create-api-key	C10 touch target	V55	30 days 90 days 1 year	3
 phone-dark	settings-daily-notes	C4 control height	V53	row setting: Folder / Name format / Open today's note when the app opens / Template	44 / 62 / 78	1
 phone-dark	settings-daily-template	C2 group spacing	V104	Title to body: Choose template	0 px, expected 8 px	1
 phone-dark	settings-daily-template	C9 type role	V54	body / 14/500 / No template	14/500/20px	1
-phone-dark	settings-edit-ntfy	C3 duplicate dismiss	V101	Settings	-	1
 phone-dark	settings-edit-ntfy	C4 control height	V53	row setting: Remove the saved token / Show the task name	44 / 62	1
 phone-dark	settings-invite	C10 touch target	V55	Admin Editor Viewer	308 x 42 px	1
 phone-dark	settings-mail	C10 touch target	V55	STARTTLS TLS None	308 x 42 px	1
@@ -1217,7 +1192,6 @@ phone-dark	settings-notifications	C1 overlap	V48	Enable ntfy: Desk / Settings fo
 phone-dark	settings-notifications	C1 overlap	V48	Settings for ntfy: Desk / Test	7 x 36 px	1
 phone-dark	settings-notifications	C10 touch target	V55	Settings for ntfy: Desk	40 x 36 px	1
 phone-dark	settings-notifications	C10 touch target	V55	Test	32 x 44 px	1
-phone-dark	settings-ntfy-setup	C3 duplicate dismiss	V101	Settings	-	1
 phone-dark	settings-tasks	C4 control height	V53	row setting: Automatic reminder / Set time zone automatically / Time zone	62 / 78	1
 phone-dark	shell-account-menu	C1 curved divider	V38	Send the November invoice Check the total and send the invoice to the finance team. P	-	1
 phone-dark	shell-account-menu	C1 curved divider	V38	Water the plants Today	-	1
@@ -1237,9 +1211,6 @@ phone-dark	shell-account-menu	C8 column alignment	V106	Page content: Complete Pa
 phone-dark	shell-account-menu	C8 column alignment	V106	Page content: Complete Read the meeting notes / left	12 px	1
 phone-dark	shell-account-menu	C8 column alignment	V106	Page content: Complete Send the November invoice / left	12 px	1
 phone-dark	shell-account-menu	C8 column alignment	V106	Page content: Complete Water the plants / left	12 px	1
-phone-dark	shell-leave-workspace	C2 group spacing	V9	Assigned task lists	2 px group gap	1
-phone-dark	shell-new-workspace	C2 group spacing	V9	Assigned task lists	2 px group gap	1
-phone-dark	shell-rename-workspace	C2 group spacing	V9	Assigned task lists	2 px group gap	1
 phone-dark	shell-shortcuts	C1 rule clearance	V105	Text: Task list / ::beforetop	2 px gap	1
 phone-dark	shell-shortcuts	C4 key cap	V33	,	26 px outside 20 px line	1
 phone-dark	shell-shortcuts	C4 key cap	V33	/	26 px outside 20 px line	1
@@ -1399,10 +1370,8 @@ phone-dark	tasks-composer-priority	C8 column alignment	V106	Page content: Comple
 phone-dark	tasks-composer-priority	C8 column alignment	V106	Page content: Complete Send the November invoice / left	12 px	1
 phone-dark	tasks-composer-priority	C8 column alignment	V106	Page content: Complete Water the plants / left	12 px	1
 phone-dark	tasks-composer-priority	C8 overlay edge	V20	Priority	-166 px from trigger start	1
-phone-dark	tasks-composer-reminder	C3 duplicate dismiss	V101	Add reminder	-	1
 phone-dark	tasks-composer-reminder	C3 sheet footer	V102	Add reminder	-	1
 phone-dark	tasks-composer-reminder	C7 segment track	V22	Reminder mode	-	1
-phone-dark	tasks-composer-repeat	C3 duplicate dismiss	V101	Repeat	-	1
 phone-dark	tasks-composer-repeat	C3 sheet footer	V42	Repeat	-	1
 phone-dark	tasks-composer-repeat	C8 indicator edge	V18	None	268 px from row end	1
 phone-dark	tasks-composer-typing	C1 curved divider	V38	Send the November invoice Check the total and send the invoice to the finance team. P	-	1
@@ -1469,7 +1438,6 @@ phone-dark	tasks-details-actions	C10 touch target	V43	Remove reminder, <time>, a
 phone-dark	tasks-details-actions	C3 sheet footer	V102	Studio	-	1
 phone-dark	tasks-details-edit	C1 rule clearance	V52	Remove reminder, <time>, automatic / bottom	-9 px gap	1
 phone-dark	tasks-details-edit	C10 touch target	V43	Remove reminder, <time>, automatic	40 x 36 px	1
-phone-dark	tasks-details-edit	C3 duplicate dismiss	V101	Studio	-	1
 phone-dark	tasks-details-edit	C3 sheet footer	V102	Studio	-	1
 phone-dark	tasks-details-recurring	C3 sheet footer	V102	Studio	-	1
 phone-dark	tasks-details-recurring	C5 avatar style	V37	P	-	1
@@ -1807,7 +1775,6 @@ phone-light	settings-create-api-key	C10 touch target	V55	30 days 90 days 1 year	
 phone-light	settings-daily-notes	C4 control height	V53	row setting: Folder / Name format / Open today's note when the app opens / Template	44 / 62 / 78	1
 phone-light	settings-daily-template	C2 group spacing	V104	Title to body: Choose template	0 px, expected 8 px	1
 phone-light	settings-daily-template	C9 type role	V54	body / 14/500 / No template	14/500/20px	1
-phone-light	settings-edit-ntfy	C3 duplicate dismiss	V101	Settings	-	1
 phone-light	settings-edit-ntfy	C4 control height	V53	row setting: Remove the saved token / Show the task name	44 / 62	1
 phone-light	settings-invite	C10 touch target	V55	Admin Editor Viewer	308 x 42 px	1
 phone-light	settings-mail	C10 touch target	V55	STARTTLS TLS None	308 x 42 px	1
@@ -1816,7 +1783,6 @@ phone-light	settings-notifications	C1 overlap	V48	Enable ntfy: Desk / Settings f
 phone-light	settings-notifications	C1 overlap	V48	Settings for ntfy: Desk / Test	7 x 36 px	1
 phone-light	settings-notifications	C10 touch target	V55	Settings for ntfy: Desk	40 x 36 px	1
 phone-light	settings-notifications	C10 touch target	V55	Test	32 x 44 px	1
-phone-light	settings-ntfy-setup	C3 duplicate dismiss	V101	Settings	-	1
 phone-light	settings-tasks	C4 control height	V53	row setting: Automatic reminder / Set time zone automatically / Time zone	62 / 78	1
 phone-light	shell-account-menu	C1 curved divider	V38	Send the November invoice Check the total and send the invoice to the finance team. P	-	1
 phone-light	shell-account-menu	C1 curved divider	V38	Water the plants Today	-	1
@@ -1836,9 +1802,6 @@ phone-light	shell-account-menu	C8 column alignment	V106	Page content: Complete P
 phone-light	shell-account-menu	C8 column alignment	V106	Page content: Complete Read the meeting notes / left	12 px	1
 phone-light	shell-account-menu	C8 column alignment	V106	Page content: Complete Send the November invoice / left	12 px	1
 phone-light	shell-account-menu	C8 column alignment	V106	Page content: Complete Water the plants / left	12 px	1
-phone-light	shell-leave-workspace	C2 group spacing	V9	Assigned task lists	2 px group gap	1
-phone-light	shell-new-workspace	C2 group spacing	V9	Assigned task lists	2 px group gap	1
-phone-light	shell-rename-workspace	C2 group spacing	V9	Assigned task lists	2 px group gap	1
 phone-light	shell-shortcuts	C1 rule clearance	V105	Text: Task list / ::beforetop	2 px gap	1
 phone-light	shell-shortcuts	C4 key cap	V33	,	26 px outside 20 px line	1
 phone-light	shell-shortcuts	C4 key cap	V33	/	26 px outside 20 px line	1
@@ -1998,10 +1961,8 @@ phone-light	tasks-composer-priority	C8 column alignment	V106	Page content: Compl
 phone-light	tasks-composer-priority	C8 column alignment	V106	Page content: Complete Send the November invoice / left	12 px	1
 phone-light	tasks-composer-priority	C8 column alignment	V106	Page content: Complete Water the plants / left	12 px	1
 phone-light	tasks-composer-priority	C8 overlay edge	V20	Priority	-166 px from trigger start	1
-phone-light	tasks-composer-reminder	C3 duplicate dismiss	V101	Add reminder	-	1
 phone-light	tasks-composer-reminder	C3 sheet footer	V102	Add reminder	-	1
 phone-light	tasks-composer-reminder	C7 segment track	V22	Reminder mode	-	1
-phone-light	tasks-composer-repeat	C3 duplicate dismiss	V101	Repeat	-	1
 phone-light	tasks-composer-repeat	C3 sheet footer	V42	Repeat	-	1
 phone-light	tasks-composer-repeat	C8 indicator edge	V18	None	268 px from row end	1
 phone-light	tasks-composer-typing	C1 curved divider	V38	Send the November invoice Check the total and send the invoice to the finance team. P	-	1
@@ -2068,7 +2029,6 @@ phone-light	tasks-details-actions	C10 touch target	V43	Remove reminder, <time>, 
 phone-light	tasks-details-actions	C3 sheet footer	V102	Studio	-	1
 phone-light	tasks-details-edit	C1 rule clearance	V52	Remove reminder, <time>, automatic / bottom	-9 px gap	1
 phone-light	tasks-details-edit	C10 touch target	V43	Remove reminder, <time>, automatic	40 x 36 px	1
-phone-light	tasks-details-edit	C3 duplicate dismiss	V101	Studio	-	1
 phone-light	tasks-details-edit	C3 sheet footer	V102	Studio	-	1
 phone-light	tasks-details-recurring	C3 sheet footer	V102	Studio	-	1
 phone-light	tasks-details-recurring	C5 avatar style	V37	P	-	1
