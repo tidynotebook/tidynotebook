@@ -214,7 +214,7 @@ jobs:
       - name: Start a disposable deployment
         run: timeout 2m bash tests/browser/ui-audit/deployment.sh up
       - name: Test the browser checker
-        run: timeout 1m node --test tests/browser/ui-audit/check.test.ts
+        run: timeout 1m node --test tests/browser/ui-audit/{check,legacy-findings}.test.ts
       - name: Run the UI audit
         env:
           UI_AUDIT_OUTPUT: .local-app/ui-audit
@@ -225,7 +225,7 @@ jobs:
         run: |
           export AGENT_BROWSER_EXECUTABLE_PATH
           AGENT_BROWSER_EXECUTABLE_PATH=$(node --input-type=module -e 'import { chromium } from "playwright-core"; process.stdout.write(chromium.executablePath())')
-          timeout 12m pnpm exec bash tests/browser/ui-audit/legacy.sh
+          timeout 24m pnpm exec bash tests/browser/ui-audit/legacy.sh
       - name: Upload UI audit captures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

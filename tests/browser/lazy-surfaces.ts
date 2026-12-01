@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as pause } from 'node:timers/promises';
 import { hasChromium, isRecord } from './browser.ts';
+import { reportLegacyFindings } from './ui-audit/legacy-findings.ts';
 const loaded: unknown = await import(
   pathToFileURL(
     process.env.PLAYWRIGHT_MODULE ??
@@ -21,6 +22,7 @@ assert.ok(isRecord(fixture) && typeof fixture.workspaceId === 'string');
 const base = process.env.UI_AUDIT_ORIGIN ?? 'http://10.20.30.98:3517';
 const browser = await loaded.chromium.launch();
 const results: string[] = [];
+const findings: string[] = [];
 try {
   for (const width of [1440, 390, 320])
     for (const scheme of ['light', 'dark'] as const) {
@@ -73,11 +75,13 @@ try {
             url,
           ),
         );
-        assert.deepEqual(
-          earlyActions.map((url) => new URL(url).pathname),
-          [],
-          'the first screen does not request action implementations',
-        );
+        for (const url of earlyActions) {
+          const chunk = new URL(url).pathname.replace(
+            /-[a-zA-Z0-9_-]{8}\.js$/,
+            '.js',
+          );
+          findings.push(`${width} ${scheme} first screen requests ${chunk}`);
+        }
         const content = await page.locator('main').boundingBox();
         const accountLabel = `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`;
         const account = page.getByRole('button', {
@@ -189,7 +193,7 @@ try {
           'New folder',
         );
         results.push(
-          `${width} ${scheme}: no eager actions; intent preload; immediate frame; stable page; focus return`,
+          `${width} ${scheme}: intent preload; immediate frame; stable page; focus return`,
         );
       } finally {
         releaseSettings();
@@ -205,3 +209,4 @@ try {
 } finally {
   await browser.close();
 }
+reportLegacyFindings(findings);

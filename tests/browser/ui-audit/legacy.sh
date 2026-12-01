@@ -19,18 +19,26 @@ summary="$output/results.tsv"
 failed=0
 printf 'Check\tResult\tFinding\n' > "$summary"
 run() {
-  local name=$1 duration=$2 result=0
-  timeout "$duration" node "tests/browser/$name.ts" 2>&1 | tee "$output/$name.log" || result=$?
-  if (( result != 0 )); then
-    printf '%s\tfailed\t\n' "$name" >> "$summary"
-    failed=1
-    return
+  local name=$1 duration=$2 expectation=${3:-} finding
+  local log="$output/$name.log"
+  local -a status
+  {
+    timeout "$duration" node "tests/browser/$name.ts" 2>&1 | tee "$log"
+    status=("${PIPESTATUS[@]}")
+  } || true
+  if (( status[1] == 0 )); then
+    if [[ $expectation == expected-failure ]]; then
+      if finding=$(timeout 10s node tests/browser/ui-audit/legacy-expected.ts "$name" "${status[0]}" "$log"); then
+        printf '%s\texpected-failure\t%s\n' "$name" "$finding" >> "$summary"
+        return
+      fi
+    elif (( status[0] == 0 )); then
+      printf '%s\tpassed\t\n' "$name" >> "$summary"
+      return
+    fi
   fi
-  printf '%s\tpassed\t\n' "$name" >> "$summary"
-}
-skip() {
-  local name=$1 finding=$2
-  printf '%s\tskipped\t%s\n' "$name" "$finding" | tee -a "$summary"
+  printf '%s\tfailed\t\n' "$name" >> "$summary"
+  failed=1
 }
 
 export SCROLL_NOTE_PATH OUTLINE_NOTE_PATH OUTLINE_OTHER_PATH TABLE_NOTE_PATH TABLE_READER_PATH TABLE_FIXTURE_PATH
@@ -66,12 +74,12 @@ copy_screenshots .local-app/screenshots/remote-caret-*.png
 
 run phone-sheet-drag 90s
 run notice-alignment 90s
-skip core-design-audit V57
-skip lazy-surfaces V58
-skip scroll-edges V59
-skip touch-typography V60
-skip spacing-audit V43,V61
 timeout 30s node tests/browser/ui-audit/legacy-fixture.ts
+UI_AUDIT_SESSION="$UI_AUDIT_STATE" run core-design-audit 90s expected-failure
+run lazy-surfaces 120s expected-failure
+S2_SCREENSHOTS="$output/scroll-edges" run scroll-edges 180s expected-failure
+UI_AUDIT_RESULTS="$output/touch-typography.json" run touch-typography 6m expected-failure
+COLLABORATION_AUDIT_OUTPUT="$output/spacing-audit" run spacing-audit 12m expected-failure
 run phone-sheet-keyboard 130s
 run phone-drawer 110s
 run sidebar-symmetry 110s

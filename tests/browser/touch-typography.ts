@@ -15,6 +15,7 @@ import {
   fineTextRoles,
 } from '../../packages/ui/src/typography.ts';
 import { hasChromium, isRecord } from './browser.ts';
+import { reportLegacyFindings } from './ui-audit/legacy-findings.ts';
 if (process.env.COLLABORATION_AUDIT === '1') {
   await (
     await import('./collaboration-design.ts')
@@ -868,7 +869,7 @@ try {
       await shot('admin-accounts');
       await d
         .getByRole('button', {
-          name: phone ? '+ Invite a person' : 'Invite a person',
+          name: 'Invite a person',
           exact: true,
         })
         .click();
@@ -1100,10 +1101,6 @@ try {
     }
   assert.deepEqual(writes, []);
   assert.deepEqual(errors, []);
-  assert.deepEqual(
-    results.flatMap((r) => r.issues),
-    [],
-  );
   writeFileSync(
     resultsFile,
     JSON.stringify({ results, errors, writes }, null, 2),
@@ -1123,6 +1120,21 @@ try {
   );
   await browser.close();
 }
+
+const findings = results.flatMap(({ variant, screen, issues }) =>
+  issues.map((issue) => {
+    const detail =
+      ['drawer', 'drawer-expanded', 'workspace-menu', 'sort-menu'].includes(
+        screen,
+      ) &&
+      issue.kind === 'text-combination' &&
+      /^\d+$/.test(issue.text)
+        ? { ...issue, text: '<drawer count>' }
+        : issue;
+    return `${variant} ${screen}: ${JSON.stringify(detail)}`;
+  }),
+);
+reportLegacyFindings(findings);
 
 type Result = {
   variant: string;

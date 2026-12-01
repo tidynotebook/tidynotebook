@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { setTimeout as pause } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { hasChromium } from './browser.ts';
+import { reportLegacyFindings } from './ui-audit/legacy-findings.ts';
 const loaded: unknown = await import(
   pathToFileURL(
     process.env.PLAYWRIGHT_MODULE ??
@@ -12,6 +13,7 @@ const loaded: unknown = await import(
 assert.ok(hasChromium(loaded));
 const origin = process.env.UI_AUDIT_ORIGIN ?? 'http://127.0.0.1:4583';
 const browser = await loaded.chromium.launch();
+const findings: string[] = [];
 try {
   for (const colorScheme of ['light', 'dark'] as const)
     for (const width of [390, 1440]) {
@@ -174,27 +176,32 @@ try {
           exact: true,
         });
         await title.waitFor();
-        assert.ok(
-          await title.evaluate((element) => {
-            const glyph = element
-              .closest('.ui-page-header')
-              ?.querySelector('svg');
-            if (!glyph) return false;
-            const titleBox = element.getBoundingClientRect(),
-              glyphBox = glyph.getBoundingClientRect();
-            return (
-              Math.abs(
-                titleBox.top +
-                  titleBox.height / 2 -
-                  glyphBox.top -
-                  glyphBox.height / 2,
-              ) <= 1
-            );
-          }),
-        );
+        const offset = await title.evaluate((element) => {
+          const glyph = element
+            .closest('.ui-page-header')
+            ?.querySelector('svg');
+          if (!glyph) return null;
+          const titleBox = element.getBoundingClientRect(),
+            glyphBox = glyph.getBoundingClientRect();
+          return (
+            titleBox.top +
+            titleBox.height / 2 -
+            glyphBox.top -
+            glyphBox.height / 2
+          );
+        });
+        assert.ok(offset !== null, 'Version history has a header glyph.');
+        if (Math.abs(offset) > 1)
+          findings.push(
+            `${width} ${colorScheme} History glyph vertical offset: ${offset} px`,
+          );
         await context.close();
       }
 } finally {
   await browser.close();
 }
-process.stdout.write('Core design checks passed in both themes and widths.\n');
+reportLegacyFindings(findings);
+if (findings.length === 0)
+  process.stdout.write(
+    'Core design checks passed in both themes and widths.\n',
+  );
