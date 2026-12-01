@@ -153,6 +153,12 @@ export async function openLocalStore(
     throw error;
   }
 
+  // Dexie closes the connection on cached page exit. This store opens it explicitly.
+  const reopen = (event: PageTransitionEvent): void => {
+    if (event.persisted && !db.isOpen()) void db.open().catch(() => {});
+  };
+  globalThis.addEventListener?.('pageshow', reopen);
+
   const ctx: LocalStoreContext = {
     serverOrigin,
     deviceId,
@@ -232,6 +238,7 @@ export async function openLocalStore(
     ...createLegacySlice(ctx),
 
     close(): Promise<void> {
+      globalThis.removeEventListener?.('pageshow', reopen);
       closeMessaging();
       db.close();
       return Promise.resolve();

@@ -20,6 +20,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
   commitChangeset,
   configureClient,
@@ -57,7 +58,12 @@ import {
   saveForHead,
   useDocumentHeaders,
 } from './support/documents.ts';
-import { openStream, openTestStream, waitBoundMs } from './support/notices.ts';
+import {
+  openStream,
+  openTestStream,
+  waitBoundMs,
+  type TestStream,
+} from './support/notices.ts';
 
 function responseOf(response: Response | undefined): Response {
   if (response === undefined)
@@ -197,8 +203,8 @@ async function settled<T>(action: () => Promise<T>): Promise<T> {
   return result;
 }
 
-const one = await instance({ streamsPerAccount: 2, listenerGraceMs: 5_000 });
-const two = await instance({ streamsPerAccount: 2, listenerGraceMs: 5_000 });
+const one = await instance({ listenerGraceMs: 5_000 });
+const two = await instance({ listenerGraceMs: 5_000 });
 configureClient(one.baseUrl, undefined);
 
 const ownerEmail = 'notices-owner@notes.invalid';
@@ -744,43 +750,92 @@ await test('an ended session and a disabled account stop their streams', async (
   }
 });
 
-await test('the stream limit of an account holds across instances', async () => {
-  const left = await openStream(one.baseUrl, owner);
-  const right = await openStream(two.baseUrl, owner);
-  const third = await openTestStream(one.baseUrl, owner);
-  assert.deepEqual(third, { opened: false, status: 503 });
-  left.close();
-  await left.closed;
-  // The release is a write of the other instance, so the next open waits for
-  // it, and a refusal before it lands is expected.
-  const reopening = Date.now();
-  for (;;) {
-    assert.ok(Date.now() - reopening < 20_000, 'no stream opened in 20 s');
-    const again = await openTestStream(two.baseUrl, owner);
-    if (again.opened) {
-      again.stream.close();
-      await again.stream.closed;
-      break;
-    }
-    assert.equal(again.status, 503);
+async function accountReservations(
+  session: Awaited<ReturnType<typeof openSession>>,
+) {
+  return session.query<{ id: string; tab_id: string; expires_at: Date }>(
+    'select id, tab_id, expires_at from stream_reservations where account_id = $1',
+    [accountId],
+  );
+}
+
+async function expectReservationCount(
+  session: Awaited<ReturnType<typeof openSession>>,
+  count: number,
+  deadlineMs = 5_000,
+): Promise<void> {
+  const deadline = Date.now() + deadlineMs;
+  let rows = await accountReservations(session);
+  while (rows.length !== count && Date.now() < deadline) {
+    await delay(20);
+    rows = await accountReservations(session);
   }
-  right.close();
-  await right.closed;
-  // Each close releases its reservation after the socket ends, so the test
-  // waits until no reservation is left before the next one opens a stream.
+  assert.equal(rows.length, count);
+}
+
+await test('a tab replaces its reservation across instances, even at the eight-tab limit', async (t) => {
+  const session = await openSession(database.migrationUrl);
+  t.after(() => session.close());
+  const streams: TestStream[] = [];
+  const open = async (baseUrl: string, tabId: string): Promise<TestStream> => {
+    const stream = await openStream(baseUrl, { ...owner, tabId });
+    streams.push(stream);
+    return stream;
+  };
+  try {
+    await expectReservationCount(session, 0);
+    const tabId = randomUUID();
+    const first = await open(one.baseUrl, tabId);
+    const original = (await accountReservations(session))[0];
+    assert.ok(original);
+    for (const host of [two, one, two, one]) {
+      await open(host.baseUrl, tabId);
+      const rows = await accountReservations(session);
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0]?.tab_id, tabId);
+      assert.notEqual(rows[0]?.id, original.id);
+    }
+    first.close();
+    await first.closed;
+    assert.equal((await accountReservations(session)).length, 1);
+
+    for (let index = 0; index < 7; index += 1)
+      await open(index % 2 === 0 ? one.baseUrl : two.baseUrl, randomUUID());
+    assert.equal((await accountReservations(session)).length, 8);
+    assert.deepEqual(
+      await openTestStream(one.baseUrl, { ...owner, tabId: randomUUID() }),
+      { opened: false, status: 503 },
+    );
+
+    const replacement = await open(two.baseUrl, tabId);
+    assert.equal((await accountReservations(session)).length, 8);
+    replacement.close();
+    await replacement.closed;
+    await expectReservationCount(session, 7);
+  } finally {
+    for (const stream of streams) stream.close();
+    await Promise.all(streams.map((stream) => stream.closed));
+    await expectReservationCount(session, 0);
+  }
+});
+
+await test('a socket without a Pong loses its reservation at the heartbeat deadline', async () => {
+  const heartbeatMs = 250;
+  const silentHost = await instance({ heartbeatMs });
   const session = await openSession(database.migrationUrl);
   try {
-    const started = Date.now();
-    for (;;) {
-      const rows = await session.query<{ held: number }>(
-        'select count(*)::int as held from stream_reservations where expires_at > now()',
-      );
-      if (rows[0]?.held === 0) break;
-      if (Date.now() - started > 20_000)
-        throw new Error('A stream reservation stayed after its stream closed.');
-    }
+    const stream = await openStream(silentHost.baseUrl, {
+      ...owner,
+      tabId: randomUUID(),
+      autoPong: false,
+    });
+    assert.equal((await accountReservations(session)).length, 1);
+    await expectReservationCount(session, 0, heartbeatMs * 2 + 500);
+    assert.equal(await stream.closed, 1006);
+    assert.ok(logLines.some((line) => line.includes('"reason":"heartbeat"')));
   } finally {
     await session.close();
+    await silentHost.app.close();
   }
 });
 

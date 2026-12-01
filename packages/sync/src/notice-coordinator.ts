@@ -135,10 +135,14 @@ export function createNoticeCoordinator(
     const current = socket;
     socket = null;
     ready = false;
-    if (liveReady) ports.liveMessage?.(null);
+    const wasLive = liveReady;
     liveReady = false;
-    setAccepted(null);
-    current?.close();
+    try {
+      setAccepted(null);
+      if (wasLive) ports.liveMessage?.(null);
+    } finally {
+      current?.close();
+    }
   };
 
   const finish = (reason: StreamEnd): void => {

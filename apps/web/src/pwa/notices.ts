@@ -234,6 +234,7 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
 
   const channel = deps.channel(interestChannelName(deps.accountId));
   const post = (): void => {
+    if (stopped) return;
     channel.post({ kind: 'interest', tabId: deps.tabId, workspaceId: own });
   };
   channel.onMessage((value) => {
@@ -294,6 +295,7 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
   return {
     gate: keeper.gate,
     sendLive: (message) => {
+      if (stopped) return;
       const frame = encodeSyncNoticesMessage(message);
       if (keeper.held()) coordinator.sendLive(frame);
       else channel.post({ kind: 'live-input', frame });
@@ -352,10 +354,13 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       cancelResume();
       cancelBeat();
       stopLease();
-      channel.post({ kind: 'bye', tabId: deps.tabId });
-      channel.close();
-      coordinator.stop();
-      await keeper.stop();
+      try {
+        coordinator.stop();
+        channel.post({ kind: 'bye', tabId: deps.tabId });
+      } finally {
+        channel.close();
+        await keeper.stop();
+      }
     },
   };
 }

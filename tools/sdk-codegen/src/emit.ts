@@ -179,7 +179,10 @@ function capitalized(name: string): string {
  */
 export function emitSocketModule(contract: MessageContract): string {
   const imports = contract.channels
-    .flatMap((channel) => channel.messages.map((message) => message.schema))
+    .flatMap((channel) => [
+      `${capitalized(channel.operationId)}Data`,
+      ...channel.messages.map((message) => message.schema),
+    ])
     .sort();
   const sections = contract.channels.map((channel) => {
     const name = capitalized(channel.name);
@@ -214,9 +217,13 @@ const ${channel.name}ServerKinds: readonly string[] = ${JSON.stringify(
  *
  * An https origin gives a wss address and an http origin gives a ws address.
  */
-export function ${channel.name}Address(origin: string): string {
+export function ${channel.name}Address(
+  origin: string,
+  query?: ${capitalized(channel.operationId)}Data['query'],
+): string {
   const address = new URL(${channel.name}Path, origin);
   address.protocol = address.protocol === 'https:' ? 'wss:' : 'ws:';
+  if (query !== undefined) address.search = new URLSearchParams(query).toString();
   return address.toString();
 }
 

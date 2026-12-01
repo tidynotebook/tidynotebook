@@ -110,6 +110,7 @@ function results(source) {
     image: { result: 'skipped' },
     image_main: { result: 'skipped' },
     image_arm64: { result: 'skipped' },
+    notice_browser: { result: source ? 'success' : 'skipped' },
     workflows: { result: 'skipped' },
   };
 }

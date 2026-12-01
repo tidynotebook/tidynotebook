@@ -40,6 +40,7 @@ export type GatewayStores = {
   readonly reserveStream: (
     id: string,
     accountId: string,
+    tabId: string | null,
     ttlMs: number,
     limit: number,
   ) => Promise<boolean>;
@@ -101,6 +102,13 @@ export type GatewayLog = {
   readonly listenerRestored: () => void;
 };
 
+type StreamBinding = {
+  readonly accountId: string;
+  readonly sessionId: string;
+  readonly tabId?: string | null;
+  readonly name?: string;
+};
+
 /** The gateway of one process. */
 export type NoticeGateway = {
   /** Opens the listener and starts the timers. */
@@ -108,11 +116,9 @@ export type NoticeGateway = {
   /** The subprotocols that a client may open now. */
   readonly offered: () => readonly string[];
   /** Admits one upgrade of a verified session, or names the refusal. */
-  readonly admit: (binding: {
-    readonly accountId: string;
-    readonly sessionId: string;
-    readonly name?: string;
-  }) => Promise<
+  readonly admit: (
+    binding: StreamBinding,
+  ) => Promise<
     | { readonly ok: true; readonly open: (socket: StreamSocket) => void }
     | { readonly ok: false; readonly reason: AdmissionRefusal }
   >;
@@ -141,7 +147,8 @@ type Stream = {
   batchQueued: boolean;
   work: Promise<void>;
   sent: number[];
-  alive: boolean;
+  awaitingPong: boolean;
+  renewing: boolean;
   closed: boolean;
 };
 
@@ -337,16 +344,20 @@ export function createNoticeGateway(options: {
     });
   };
 
+  const release = (reservationId: string): void => {
+    void stores.releaseStream(reservationId).catch(() => {
+      // The reservation expires on its own.
+    });
+  };
+
   /** Removes a stream and gives back its reservation. */
   const finish = (stream: Stream, reason: StopReason): void => {
     if (!streams.delete(stream)) return;
     stream.closed = true;
+    release(stream.reservationId);
     options.live?.remove(stream.live);
     for (const id of stream.subscription.workspaceIds)
       byWorkspace.get(id)?.delete(stream);
-    void stores.releaseStream(stream.reservationId).catch(() => {
-      // The reservation expires on its own.
-    });
     log.closed(reason);
   };
 
@@ -392,11 +403,7 @@ export function createNoticeGateway(options: {
   };
 
   const open = (
-    binding: {
-      readonly accountId: string;
-      readonly sessionId: string;
-      readonly name?: string;
-    },
+    binding: StreamBinding,
     reservationId: string,
     socket: StreamSocket,
   ): void => {
@@ -420,7 +427,8 @@ export function createNoticeGateway(options: {
       batchQueued: false,
       work: Promise.resolve(),
       sent: [],
-      alive: true,
+      awaitingPong: false,
+      renewing: false,
       closed: false,
     };
     streams.add(stream);
@@ -428,7 +436,21 @@ export function createNoticeGateway(options: {
       onMessage(stream, text);
     });
     socket.onPong(() => {
-      stream.alive = true;
+      if (stream.closed || !socket.isOpen() || !stream.awaitingPong) return;
+      stream.awaitingPong = false;
+      if (stream.renewing) return;
+      stream.renewing = true;
+      void stores
+        .renewStream(stream.reservationId, bounds.reservationTtlMs)
+        .then(
+          (renewed) => {
+            stream.renewing = false;
+            if (!renewed) stop(stream, 'unavailable');
+          },
+          () => {
+            stop(stream, 'unavailable');
+          },
+        );
     });
     socket.onClose(() => {
       finish(stream, 'client_closed');
@@ -515,13 +537,13 @@ export function createNoticeGateway(options: {
       if (listener !== null) return;
       listener = options.listener({ onHint, onLost, onListening });
       every(bounds.heartbeatMs, () => {
-        for (const stream of [...streams]) {
-          if (!stream.alive) {
+        for (const stream of streams) {
+          if (!stream.socket.isOpen() || stream.awaitingPong) {
+            finish(stream, stream.awaitingPong ? 'heartbeat' : 'client_closed');
             stream.socket.terminate();
-            finish(stream, 'heartbeat');
             continue;
           }
-          stream.alive = false;
+          stream.awaitingPong = true;
           stream.socket.ping();
         }
       });
@@ -532,19 +554,6 @@ export function createNoticeGateway(options: {
             await options.live?.recheck(stream.live);
           });
         }
-      });
-      every(bounds.reservationRenewMs, () => {
-        for (const stream of [...streams])
-          void stores
-            .renewStream(stream.reservationId, bounds.reservationTtlMs)
-            .then(
-              (renewed) => {
-                if (!renewed) stop(stream, 'unavailable');
-              },
-              () => {
-                stop(stream, 'unavailable');
-              },
-            );
       });
     },
 
@@ -569,6 +578,7 @@ export function createNoticeGateway(options: {
         const reserved = await stores.reserveStream(
           reservationId,
           binding.accountId,
+          binding.tabId ?? null,
           bounds.reservationTtlMs,
           bounds.streamsPerAccount,
         );
@@ -579,19 +589,24 @@ export function createNoticeGateway(options: {
           if (settled) return;
           settled = true;
           pending -= 1;
-          void stores.releaseStream(reservationId).catch(() => {});
+          release(reservationId);
         }, bounds.openDeadlineMs);
         deadline.unref();
         return {
           ok: true,
           open: (socket) => {
-            if (settled || draining) {
+            if (settled) {
               socket.close(closeCodes.draining);
               return;
             }
             settled = true;
             pending -= 1;
             clearTimeout(deadline);
+            if (draining || !socket.isOpen()) {
+              release(reservationId);
+              socket.close(closeCodes.draining);
+              return;
+            }
             open(binding, reservationId, socket);
           },
         };

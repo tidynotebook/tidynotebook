@@ -15,6 +15,7 @@ import type {
   LiveNoteSyncOutput,
   LiveWorkspacePresence,
   LiveWorkspacePresenceWatch,
+  OpenSyncNoticesData,
   SyncNoticeAccount,
   SyncNoticeChanged,
   SyncNoticeReady,
@@ -44,9 +45,13 @@ const syncNoticesServerKinds: readonly string[] = ["account","changed","noteAcce
  *
  * An https origin gives a wss address and an http origin gives a ws address.
  */
-export function syncNoticesAddress(origin: string): string {
+export function syncNoticesAddress(
+  origin: string,
+  query?: OpenSyncNoticesData['query'],
+): string {
   const address = new URL(syncNoticesPath, origin);
   address.protocol = address.protocol === 'https:' ? 'wss:' : 'ws:';
+  if (query !== undefined) address.search = new URLSearchParams(query).toString();
   return address.toString();
 }
 

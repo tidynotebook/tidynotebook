@@ -102,6 +102,7 @@ import { createSyncSession, type SyncSession } from './pwa/sync-session.ts';
 import {
   startTabNotices,
   type TabChannel,
+  type TabNoticeDependencies,
   type TabNotices,
 } from './pwa/notices.ts';
 
@@ -358,7 +359,7 @@ function useTabNotices(
     }
     let openSocket:
       typeof import('@notesapp/api-client').connectSyncNotices | undefined;
-    const tab = startTabNotices({
+    const dependencies: TabNoticeDependencies = {
       store,
       accountId,
       tabId: syncSession.ownerId,
@@ -373,12 +374,15 @@ function useTabNotices(
       connect: (handlers) => {
         if (openSocket === undefined)
           throw new Error('The notice transport did not load.');
-        return openSocket(window.location.origin, handlers);
+        return openSocket(window.location.origin, handlers, {
+          query: { tabId: syncSession.ownerId },
+        });
       },
       schedule: timerSchedule,
       clock: Date.now,
       random: Math.random,
-    });
+    };
+    let tab = startTabNotices(dependencies);
     let stopped: Promise<void> | null = null;
     const stop = (): Promise<void> => {
       stopped ??= tab.stop();
@@ -388,23 +392,43 @@ function useTabNotices(
     const finished = new Promise<void>((resolve) => {
       finish = resolve;
     });
+    let active = true;
+    const shutdown = (): void => {
+      active = false;
+      void stop().then(finish, finish);
+    };
     const unregister = syncSession.register({
-      stop: () => {
-        void stop().then(finish, finish);
-      },
+      stop: shutdown,
       finished,
     });
     // A closed tab gives the lease back at once, so another tab takes over
     // without waiting for the lease to expire.
+    let hidden = false;
     const onHide = (): void => {
-      void stop();
+      hidden = true;
+      void stop().catch(() => {});
+    };
+    const onShow = (event: PageTransitionEvent): void => {
+      if (!event.persisted) return;
+      hidden = false;
+      const pending = stopped;
+      if (pending === null) return;
+      const restart = (): void => {
+        if (!active || hidden || stopped !== pending) return;
+        tab = startTabNotices(dependencies);
+        stopped = null;
+        setNotices(tab);
+      };
+      void pending.then(restart, restart);
     };
     window.addEventListener('pagehide', onHide);
+    window.addEventListener('pageshow', onShow);
     setNotices(tab);
     return () => {
       window.removeEventListener('pagehide', onHide);
+      window.removeEventListener('pageshow', onShow);
       unregister();
-      void stop().then(finish, finish);
+      shutdown();
       setNotices(null);
     };
   }, [store, accountId, syncSession]);

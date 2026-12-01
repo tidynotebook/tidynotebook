@@ -44,19 +44,33 @@ export type TestUpgrade =
   | { readonly opened: true; readonly stream: TestStream }
   | { readonly opened: false; readonly status: number };
 
+type StreamHeaders = {
+  readonly cookie?: string;
+  readonly origin?: string;
+  readonly tabId?: string;
+  readonly autoPong?: boolean;
+};
+
 /** Opens one stream with a session cookie and an origin header. */
 export function openTestStream(
   baseUrl: string,
-  headers: { readonly cookie?: string; readonly origin?: string },
+  headers: StreamHeaders,
   protocol: string = syncNoticesProtocol,
 ): Promise<TestUpgrade> {
   return new Promise((resolve, reject) => {
-    const socket = new SocketClient(syncNoticesAddress(baseUrl), [protocol], {
-      headers: {
-        ...(headers.cookie === undefined ? {} : { cookie: headers.cookie }),
-        ...(headers.origin === undefined ? {} : { origin: headers.origin }),
+    const query =
+      headers.tabId === undefined ? undefined : { tabId: headers.tabId };
+    const socket = new SocketClient(
+      syncNoticesAddress(baseUrl, query),
+      [protocol],
+      {
+        autoPong: headers.autoPong ?? true,
+        headers: {
+          ...(headers.cookie === undefined ? {} : { cookie: headers.cookie }),
+          ...(headers.origin === undefined ? {} : { origin: headers.origin }),
+        },
       },
-    });
+    );
     const messages: SyncNoticesServerMessage[] = [];
     const waiters: {
       readonly match: (message: SyncNoticesServerMessage) => boolean;
@@ -138,7 +152,7 @@ export function openTestStream(
 /** Opens a stream that a test expects to open. */
 export async function openStream(
   baseUrl: string,
-  headers: { readonly cookie?: string; readonly origin?: string },
+  headers: StreamHeaders,
 ): Promise<TestStream> {
   const upgrade = await openTestStream(baseUrl, headers);
   if (!upgrade.opened)

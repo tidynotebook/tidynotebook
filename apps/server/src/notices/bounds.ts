@@ -16,14 +16,12 @@ export type NoticeBounds = {
   readonly messageWindowMs: number;
   /** The bytes that may wait to be written before the stream stops. */
   readonly maxBufferedBytes: number;
-  /** The interval of the protocol Ping. A stream without a Pong stops. */
+  /** The Ping interval. A Pong renews the reservation, or the stream stops. */
   readonly heartbeatMs: number;
   /** The interval of the access check of an idle stream. */
   readonly accessCheckMs: number;
   /** The life of a stream reservation, which the gateway renews. */
   readonly reservationTtlMs: number;
-  /** The interval of that renewal. */
-  readonly reservationRenewMs: number;
   /** The time an admitted upgrade has to open its socket. */
   readonly openDeadlineMs: number;
   /** The listener gap that ends with `reconcile` and not with a stop. */
@@ -46,7 +44,6 @@ export const defaultNoticeBounds: NoticeBounds = {
   heartbeatMs: 30_000,
   accessCheckMs: 60_000,
   reservationTtlMs: 90_000,
-  reservationRenewMs: 30_000,
   openDeadlineMs: 10_000,
   listenerGraceMs: 10_000,
   streamsPerAccount: 8,

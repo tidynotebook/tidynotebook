@@ -34,11 +34,13 @@ class FakeSocket {
   terminated = false;
   pings = 0;
   buffered = 0;
+  open = true;
   #message: ((text: string | null) => void) | null = null;
   #pong: (() => void) | null = null;
   #close: (() => void) | null = null;
 
   readonly socket: StreamSocket = {
+    isOpen: () => this.open,
     send: (text) => {
       const parsed: unknown = JSON.parse(text);
       assert.ok(parsed !== null && typeof parsed === 'object');
@@ -91,6 +93,7 @@ class FakeStores {
   accessChecks = 0;
   readonly released: string[] = [];
   readonly reserved: string[] = [];
+  renewals = 0;
 
   readonly stores: GatewayStores = {
     noticeAccess: () => {
@@ -102,7 +105,10 @@ class FakeStores {
       if (this.reserveAnswer) this.reserved.push(id);
       return Promise.resolve(this.reserveAnswer);
     },
-    renewStream: () => Promise.resolve(this.renewAnswer),
+    renewStream: () => {
+      this.renewals += 1;
+      return Promise.resolve(this.renewAnswer);
+    },
     releaseStream: (id) => {
       this.released.push(id);
       return Promise.resolve();
@@ -496,28 +502,35 @@ await test('an admission that never opens gives back its reservation', async () 
 await test('a stream without a Pong ends at the next heartbeat', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] });
   const heartbeatMs = 10;
-  const { gateway: target } = gateway({ heartbeatMs });
+  const { gateway: target, stores } = gateway({ heartbeatMs });
   t.after(() => target.close());
   const socket = await openStream(target);
   t.mock.timers.tick(heartbeatMs);
   assert.equal(socket.pings, 1);
+  assert.equal(stores.renewals, 0);
   socket.pong();
+  assert.equal(stores.renewals, 1);
   t.mock.timers.tick(heartbeatMs);
   assert.equal(socket.terminated, false);
   assert.equal(socket.pings, 2);
   t.mock.timers.tick(heartbeatMs);
   assert.equal(socket.terminated, true);
   assert.equal(target.streamCount(), 0);
+  socket.pong();
+  assert.equal(stores.renewals, 1);
 });
 
-await test('a reservation that cannot be renewed stops the stream', async () => {
-  const { gateway: target, stores } = gateway({ reservationRenewMs: 10 });
-  await settle();
+await test('a reservation that cannot be renewed stops the stream', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const heartbeatMs = 10;
+  const { gateway: target, stores } = gateway({ heartbeatMs });
+  t.after(() => target.close());
   const socket = await openStream(target);
   stores.renewAnswer = false;
-  await settle(25);
+  t.mock.timers.tick(heartbeatMs);
+  socket.pong();
+  await Promise.resolve();
   assert.deepEqual(socket.sent.at(-1), { kind: 'stop', reason: 'unavailable' });
-  await target.close();
 });
 
 await test('a client close releases the stream', async () => {

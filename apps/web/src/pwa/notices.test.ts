@@ -68,8 +68,10 @@ class World {
     const listeners = this.buses.get(name) ?? new Set();
     this.buses.set(name, listeners);
     let mine: ((message: unknown) => void) | null = null;
+    let closed = false;
     return {
       post: (message) => {
+        assert.equal(closed, false, 'the channel is open');
         // A channel does not echo to its own sender.
         for (const listener of [...listeners])
           if (listener !== mine) listener(structuredClone(message));
@@ -80,6 +82,7 @@ class World {
         listeners.add(listener);
       },
       close: () => {
+        closed = true;
         if (mine !== null) listeners.delete(mine);
       },
     };
@@ -132,11 +135,11 @@ class World {
   }
 
   /** Answers ready and accepts the last set of a tab's stream. */
-  accept(tabId: string): unknown {
+  accept(tabId: string, liveNotes = false): unknown {
     const stream = this.streams.get(tabId);
     assert.ok(stream !== undefined, `the stream of ${tabId} is open`);
     stream.handlers.onOpen();
-    stream.handlers.onMessage({ kind: 'ready', accountId: account });
+    stream.handlers.onMessage({ kind: 'ready', accountId: account, liveNotes });
     const last = stream.sent.at(-1);
     assert.ok(last !== null && typeof last === 'object');
     const members: Record<string, unknown> = Object.fromEntries(
@@ -151,6 +154,18 @@ class World {
     return last;
   }
 }
+
+await test('a tab closes its live stream before async lease cleanup', async () => {
+  const world = new World();
+  const tab = world.tab('tab-a');
+  await world.advance(0);
+  world.accept('tab-a', true);
+
+  const stopped = tab.stop();
+  assert.equal(world.streams.size, 0);
+  await stopped;
+  assert.equal(world.owner, null);
+});
 
 await test('the lease tab serves the open workspace of another tab', async () => {
   const world = new World();
