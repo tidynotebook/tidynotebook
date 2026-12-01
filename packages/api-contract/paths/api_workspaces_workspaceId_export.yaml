@@ -1,10 +1,12 @@
 get:
   operationId: exportWorkspace
-  summary: Download every live note and image as a zip archive.
+  summary: Download the notes, images and tasks of a workspace as a zip archive.
   description: >-
     Answers a zip archive that holds every live note of the workspace as a
     Markdown file at its stored path, plus every live image at its stored
-    path. A deleted file is not in the
+    path. The archive also includes a versioned manifest and the tasks, reminders
+    and completion history of the workspace, including tasks in Trash. Content
+    follows the areas granted to the caller. A deleted note or image is not in the
     archive. Nothing in the archive needs this application to be read
     again, so it is also the cheapest disaster recovery. The server plans
     the archive from the live heads before its first byte, so the answer
@@ -49,7 +51,7 @@ head:
   description: >-
     Plans the archive of exportWorkspace and answers its headers with no
     body: the exact length and the download name. It runs no export job,
-    so it costs one read of the live heads. A client checks it before it
+    and includes the sizes of the manifest and task data in the plan. A client checks it before it
     hands the address of exportWorkspace to the browser, so a workspace
     that one archive cannot hold, a missing workspace and a missing
     session reach the person as a sentence (record 0178). A HEAD answer

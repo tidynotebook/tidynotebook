@@ -16,7 +16,7 @@ import {
   startSnapshot,
   supportedSyncVersions,
 } from '@notesapp/core';
-import { requireActor } from '../auth/actor.ts';
+import { readableAreas, requireActor } from '../auth/actor.ts';
 import { readProperty } from '../values.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import {
@@ -25,14 +25,6 @@ import {
   unwrapDomain,
 } from '../plugins/problem.ts';
 import { readOptionalText, readText } from './files.ts';
-
-function syncAreas(request: FastifyRequest) {
-  const { delegatedScopes } = requireActor(request);
-  return {
-    notes: delegatedScopes?.includes('notes:read') ?? true,
-    tasks: delegatedScopes?.includes('tasks:read') ?? true,
-  };
-}
 
 const jsonMediaType = 'application/json';
 
@@ -94,7 +86,7 @@ export function createSyncHandlers(
       const started = unwrapDomain(
         await startSnapshot(store, actor, workspaceId, {
           syncVersion: version,
-          areas: syncAreas(request),
+          areas: readableAreas(request),
           ...(pageSize === undefined ? {} : { pageSize }),
         }),
       );
@@ -124,7 +116,7 @@ export function createSyncHandlers(
       const page = unwrapDomain(
         await getSnapshotPage(store, actor, workspaceId, {
           token,
-          areas: syncAreas(request),
+          areas: readableAreas(request),
           ...(position === undefined ? {} : { position }),
           ...(limit === undefined ? {} : { limit }),
         }),
@@ -150,7 +142,7 @@ export function createSyncHandlers(
     ): Promise<HandlerResult> => {
       const actor = requireActor(request).actor;
       const workspaceId = readText(request.params, 'workspaceId');
-      if (!syncAreas(request).notes)
+      if (!readableAreas(request).notes)
         throw new DomainProblemError({ code: 'forbidden', fileIds: [] });
       const ids = readText(request.query, 'ids').split(',');
       const revisions = unwrapDomain(
@@ -185,7 +177,7 @@ export function createSyncHandlers(
         await getChanges(store, actor, workspaceId, {
           cursor,
           version: readOptionalInteger(request.query, 'version') ?? 1,
-          areas: syncAreas(request),
+          areas: readableAreas(request),
           ...(limit === undefined ? {} : { limit }),
         }),
       );

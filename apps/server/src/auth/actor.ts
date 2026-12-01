@@ -92,6 +92,8 @@ function allowsDelegatedOperation(id: OperationId, scopes: readonly string[]) {
     [
       'listWorkspaces',
       'getSyncProtocol',
+      'inspectWorkspaceExport',
+      'exportWorkspace',
       'startSnapshot',
       'getSnapshotPage',
       'getChanges',
@@ -512,4 +514,12 @@ export function createIdentityAdapter(
   };
 
   return { resolveActor, resolver };
+}
+
+export function readableAreas(request: FastifyRequest) {
+  const { delegatedScopes } = requireActor(request);
+  return {
+    notes: delegatedScopes?.includes('notes:read') ?? true,
+    tasks: delegatedScopes?.includes('tasks:read') ?? true,
+  };
 }

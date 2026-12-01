@@ -49,6 +49,7 @@
  * into a standard link. The check parses each note, and counts its size, as
  * the commit writes it.
  */
+import { manifestEntries, manifestPath } from './archive-manifest.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, statfs, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -486,9 +487,15 @@ async function checkArchive(
   const noteEntries: { entry: ArchiveEntry; path: string }[] = [];
   const imageEntries: { entry: ArchiveEntry; type: string }[] = [];
   const left: string[] = [];
+  const manifest = entries.find((entry) => entry.path === manifestPath);
+  const reserved =
+    manifest && manifest.size <= 4096
+      ? manifestEntries(await readArchiveEntry(source, manifest))
+      : new Set<string>();
   // A note and a picture come in. The settings of a tool and every other
   // kind of file stay out, and the answer names them (record 0172).
   for (const entry of entries) {
+    if (reserved.has(entry.path)) continue;
     const role = entryRole(entry.path);
     if (role === 'skipped') {
       left.push(entry.path);

@@ -1,4 +1,5 @@
 /** A stored zip archive that a test writes byte by byte. */
+import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { crc32 } from 'node:zlib';
 
@@ -43,4 +44,33 @@ export function storedArchive(
   end.writeUInt32LE(central.length, 12);
   end.writeUInt32LE(offset, 16);
   return Buffer.concat([...bodies, central, end]);
+}
+
+/** Every entry of a ZIP archive, read through its central directory. */
+export function readArchive(bytes: Buffer): ReadonlyMap<string, Buffer> {
+  const end = bytes.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  assert.notEqual(end, -1, 'the answer is not a zip archive');
+  const count = bytes.readUInt16LE(end + 10);
+  let at = bytes.readUInt32LE(end + 16);
+  const entries = new Map<string, Buffer>();
+  for (let index = 0; index < count; index += 1) {
+    assert.equal(bytes.readUInt32LE(at), 0x0201_4b50);
+    const checksum = bytes.readUInt32LE(at + 16);
+    const size = bytes.readUInt32LE(at + 24);
+    const nameLength = bytes.readUInt16LE(at + 28);
+    const extraLength = bytes.readUInt16LE(at + 30);
+    const commentLength = bytes.readUInt16LE(at + 32);
+    const offset = bytes.readUInt32LE(at + 42);
+    const path = bytes.toString('utf8', at + 46, at + 46 + nameLength);
+    const start =
+      offset +
+      30 +
+      bytes.readUInt16LE(offset + 26) +
+      bytes.readUInt16LE(offset + 28);
+    const content = bytes.subarray(start, start + size);
+    assert.equal(crc32(content), checksum, `the checksum of ${path} is wrong`);
+    entries.set(path, content);
+    at += 46 + nameLength + extraLength + commentLength;
+  }
+  return entries;
 }

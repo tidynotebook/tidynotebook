@@ -328,6 +328,7 @@ export {
   restoreCandidates,
   restoreFile,
 } from './files/trash.ts';
+export { permitRead } from './files/permit.ts';
 export type { FileWithHead } from './files/read.ts';
 export {
   defaultFileSort,

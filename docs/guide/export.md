@@ -37,15 +37,17 @@ exporting another one.
 
 Your browser downloads one zip file to its downloads folder, as with any other
 download. A large workspace does not need the memory of the device. The zip file
-holds:
+holds these files and folders.
 
-- every note as a `.md` file, at its folder path, so your folders come out as
-  folders;
-- an `attachments` folder with your images.
+- Each note is a `.md` file at its folder path.
+- The `attachments` folder holds your images.
+- The `.tidynotebook` folder holds `manifest.json` and `tasks.json`.
 
-The files are ordinary Markdown. You need no application to read them again.
+You can read the Markdown notes and the JSON task backup with a text editor.
 
 ### What an export holds
+
+The task backup includes tasks in Trash, reminder rules and completion history. Notification channels and account settings stay private.
 
 An export holds the versions that your server accepted. It does not hold:
 
@@ -53,7 +55,7 @@ An export holds the versions that your server accepted. It does not hold:
 - notes in Trash;
 - earlier versions from History.
 
-Save first if you want your newest text included. Restore anything you need from
+Save first if you want your newest text included. Restore any notes you need from
 Trash before you export.
 
 ## Import notes
@@ -70,6 +72,8 @@ When the import is done, the **Import** section counts the notes and the images
 that came in. It also counts the files that it left out and names their kinds.
 
 ### What the import takes and leaves out
+
+Import reads the manifest and leaves the task backup in the zip file. A Markdown note in the `.tidynotebook` folder imports as usual.
 
 The import takes the Markdown files and the images of the zip file. A hidden
 file, such as `.ideas/plan.md`, is a note like any other, so a zip file of an

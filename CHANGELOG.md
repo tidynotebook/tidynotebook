@@ -7,6 +7,18 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Added
+
+- Create tasks offline and enter deadlines, repeats, assignees and priorities in English. Use Today to find due and overdue tasks. Receive reminders through Web Push or ntfy.
+- Choose which connected apps can read or change notes and tasks. Workspace exports include tasks, reminders and completion history.
+- Drag either sidebar to change its width or hide it. Open task details beside the list on a large screen or in a sheet on a phone.
+
+### Operator changes
+
+- Web Push is optional. Use `tools/ops/create-secrets.sh` to generate the VAPID keys and add `docker/compose.web-push.yaml` to the Compose command to enable it. The ntfy channel works without Web Push keys.
+- The database migration sets up the `notesapp_worker` role for reminders. It derives the worker password from the runtime database password. Run the migration after a runtime password change. The worker needs no separate secret file.
+- MCP clients can request `tasks:read` and `tasks:write`. Existing grants keep their note permissions. To give a connected app task access, start a new consent request and select the Tasks permissions.
+
 ## 0.27.0 - 2026-11-29
 
 ### Changed
