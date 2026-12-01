@@ -89,7 +89,7 @@ function TaskListPage({
       ? [
           {
             accountId,
-            name: view.account.name || view.account.email,
+            name: view.account.name || view.account.email || 'You',
             timeZone: view.zone,
           },
         ]
