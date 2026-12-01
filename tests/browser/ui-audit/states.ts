@@ -586,9 +586,25 @@ export function inventory(fixture: Fixture): State[] {
     },
     {
       name: 'shell-sign-out',
-      path: today,
-      ready: taskRow,
+      path: plan,
+      ready: noteReady,
+      draft: true,
+      prepare: async (ui) => {
+        await keepNoteDraftLocal(ui);
+        await ui.page.route('**/api/auth/sign-out', (route) => route.abort());
+      },
       act: async (ui) => {
+        await ui.activate(ui.page.locator('.cm-content'));
+        await ui.page.keyboard.press('Control+End');
+        await ui.page.keyboard.insertText('\nDraft for the sign out check.');
+        await Promise.all([
+          ui.page.waitForRequest(
+            (request) =>
+              request.method() === 'POST' &&
+              new URL(request.url()).pathname.endsWith('/changesets'),
+          ),
+          ui.page.keyboard.press('Control+s'),
+        ]);
         await ui.accountMenu();
         await ui.menu('Sign out');
         await ui.dialog('Sign out?');
