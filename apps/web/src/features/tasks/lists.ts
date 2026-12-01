@@ -10,6 +10,12 @@ export const taskLists = [
 ] as const;
 export type TaskListId = (typeof taskLists)[number]['id'];
 export type TaskRow = { task: Task; completion?: TaskCompletion };
+
+export function taskDeadlineList(task: Task, now: number, zone: string) {
+  const state = taskDueState(task, now, zone);
+  return state === 'overdue' ? 'today' : state;
+}
+
 export function rowsForList(
   list: TaskListId,
   tasks: readonly Task[],
@@ -39,8 +45,7 @@ export function rowsForList(
       if (list === 'assigned-to-me') return task.assigneeId === account;
       if (list === 'assigned-to-others')
         return task.assigneeId !== null && task.assigneeId !== account;
-      const state = taskDueState(task, now, zoneOf(task));
-      return state === list || (list === 'today' && state === 'overdue');
+      return taskDeadlineList(task, now, zoneOf(task)) === list;
     })
     .sort(
       (a, b) =>

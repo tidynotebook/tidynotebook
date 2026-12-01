@@ -56,7 +56,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { searchFiles as searchRemote } from '@notesapp/api-client';
 import type { LocalStore } from '@notesapp/sync';
 
@@ -271,11 +271,14 @@ function PaletteDialog({
   // The content frame and its regions share one outer inset.
   const contentInset = useDialogListInset();
   const navigate = useNavigate();
+  const { list } = useParams();
   const taskView = useTasks(workspaceId);
   const actions = useMemo(() => readActions(), [readActions]);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
   const [query, setQuery] = useState('');
+  const taskTitle =
+    query.trim().toLowerCase() === 'add task' ? '' : query.trim();
   const [selected, setSelected] = useState(0);
   // The action whose choices the palette lists, by its identifier, so the
   // step reads the newest choices of that action at every render: the list
@@ -406,14 +409,16 @@ function PaletteDialog({
       return;
     }
     const { action } = row;
-    if (action.id === 'add-task' && query.trim()) {
+    if (action.id === 'add-task' && taskTitle) {
       closeThen(
         () =>
           void navigate(
             '/w/' +
               workspaceId +
-              '/tasks/inbox?add=1&title=' +
-              encodeURIComponent(query.trim()),
+              '/tasks/' +
+              (list ?? 'inbox') +
+              '?add=1&title=' +
+              encodeURIComponent(taskTitle),
           ),
       );
       return;
@@ -668,8 +673,8 @@ function PaletteDialog({
                 ) : (
                   <>
                     <span className="min-w-0 flex-1 truncate">
-                      {row.action.id === 'add-task' && query.trim()
-                        ? 'Add task: ' + query.trim()
+                      {row.action.id === 'add-task' && taskTitle
+                        ? 'Add task: ' + taskTitle
                         : row.action.label}
                     </span>
                     {row.action.keys === undefined ? null : (

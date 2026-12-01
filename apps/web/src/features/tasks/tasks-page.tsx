@@ -2,14 +2,16 @@ import { taskMemberName } from '../../lib/task-member-name.ts';
 import { lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
 import {
   createSearchParams,
+  Link,
   useLocation,
   useNavigate,
   useParams,
   useSearchParams,
 } from 'react-router';
-import type { UpdateTaskInput } from '@notesapp/api-client';
+import type { CreateTaskInput, UpdateTaskInput } from '@notesapp/api-client';
 import { useTaskDirectory } from './members.tsx';
 import {
+  createTask,
   floatingTimeAt,
   generateUUID,
   taskDueState,
@@ -41,10 +43,20 @@ import {
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { useNow } from '../../shell/now.ts';
 import { initialOf } from '../../lib/initial.ts';
-import { TaskCheck, TaskFacts, dayLabel } from './task-facts.tsx';
+import {
+  TaskCheck,
+  TaskFacts,
+  dayLabel,
+  deadlineLabel,
+} from './task-facts.tsx';
 import { useTaskScope } from './scope.ts';
 import { useTasks } from './use-tasks.ts';
-import { rowsForList, taskLists, type TaskRow } from './lists.ts';
+import {
+  rowsForList,
+  taskDeadlineList,
+  taskLists,
+  type TaskRow,
+} from './lists.ts';
 import { orderNeighbours, reorderTasks, sameOrderGroup } from './order.ts';
 import { useOlderCompletions } from './completed.ts';
 const TaskEditor = lazy(async () => ({
@@ -80,20 +92,20 @@ function TaskListPage({
   const [adding, setAdding] = useState(() => query.has('add')),
     [editorKey, resetEditor] = useState(0),
     [failure, setFailure] = useState('');
+  const [addedTo, setAddedTo] = useState<{
+    taskId: string;
+    path: string;
+    label: string;
+    deadline: string;
+  } | null>(null);
+  useEffect(() => {
+    if (!addedTo) return;
+    const timeout = window.setTimeout(() => setAddedTo(null), 5000);
+    return () => window.clearTimeout(timeout);
+  }, [addedTo]);
   const scope = useTaskScope(workspaceId, list.id, view);
   const accountId = view.account?.accountId ?? '';
   const directory = useTaskDirectory();
-  const people =
-    directory.get(workspaceId) ??
-    (view.account
-      ? [
-          {
-            accountId,
-            name: view.account.name || view.account.email || 'You',
-            timeZone: view.zone,
-          },
-        ]
-      : []);
   const navigate = useNavigate();
   const location = useLocation();
   const requestedTask = useParams().taskId ?? query.get('task');
@@ -101,8 +113,11 @@ function TaskListPage({
   const detailOpener = useRef<HTMLElement | null>(null);
   const opened = useRef<string | null>(null);
   useEffect(() => {
-    if (query.has('add')) setAdding(true);
-  }, [query]);
+    if (query.has('add')) {
+      setAdding(true);
+      document.getElementById('task-title')?.focus();
+    }
+  }, [query, location.key]);
   useEffect(() => {
     if (!requestedTask) {
       opened.current = null;
@@ -230,15 +245,49 @@ function TaskListPage({
     deviceId: view.store?.deviceId ?? '',
   });
   async function enqueue(target: string, command: QueuedTaskCommand) {
-    const targetRole = target && scope.roles.get(target);
-    if (!view.store || !target || !targetRole || targetRole === 'viewer')
+    const role = target && scope.roles.get(target);
+    if (!view.store || !target || !role || role === 'viewer')
       throw new Error('This workspace is read only.');
     await view.store.tasks.enqueue(accountId, target, command);
+    return role;
   }
-  function act(target: string, command: QueuedTaskCommand) {
-    return enqueue(target, command).catch(() => {
-      setFailure('The task change could not be saved on this device.');
+  async function saveNewTask(target: string, body: CreateTaskInput) {
+    const role = await enqueue(target, { operation: 'createTask', body });
+    const result = createTask(body, {
+      accountId,
+      workspaceId: target,
+      role,
+      member: () => true,
+      automaticId: null,
+      grantId: null,
+      clientId: null,
     });
+    setAddedTo(null);
+    if (result.kind !== 'created') return;
+    const { task } = result;
+    const instant = Date.now();
+    const zone = view.zoneOf(task);
+    if (
+      rowsForList(list.id, [task], [], accountId, instant, view.zoneOf).length
+    )
+      return;
+    const destination = taskLists.find(
+      ({ id }) => id === taskDeadlineList(task, instant, zone),
+    );
+    if (destination)
+      setAddedTo({
+        taskId: task.id,
+        path: '/w/' + target + '/tasks/' + destination.id,
+        label: destination.label,
+        deadline: task.due ? deadlineLabel(task.due, instant, zone) : '',
+      });
+  }
+  async function act(target: string, command: QueuedTaskCommand) {
+    try {
+      await enqueue(target, command);
+    } catch {
+      setFailure('The task change could not be saved on this device.');
+    }
   }
   function update(task: Task, command: UpdateTaskInput['command']) {
     return act(task.workspaceId, {
@@ -320,9 +369,11 @@ function TaskListPage({
         setFailure('The new order could not be saved on this device.'),
       );
   }
-  const closeAdd = () => {
+  const closeAdd = (restoreFocus: boolean) => {
     setAdding(false);
-    if (!side.drawer) addButton.current?.focus();
+    setAddedTo(null);
+    resetEditor(0);
+    if (restoreFocus) addButton.current?.focus();
     if (query.has('add')) {
       const next = createSearchParams(query);
       next.delete('add');
@@ -342,19 +393,28 @@ function TaskListPage({
         }
       >
         <TaskEditor
-          key={editorKey + ':' + (query.get('title') ?? '')}
+          key={editorKey}
           initialTitle={editorKey === 0 ? (query.get('title') ?? '') : ''}
-          workspaceName={scope.names.get(workspaceId) ?? 'Workspace'}
+          workspaceId={workspaceId}
+          workspaces={
+            scope.all
+              ? Array.from(scope.names, ([id, name]) => ({ id, name })).filter(
+                  ({ id }) => scope.roles.get(id) !== 'viewer',
+                )
+              : []
+          }
           created={() => resetEditor((k) => k + 1)}
           accountId={accountId}
           deviceId={view.store.deviceId}
-          members={people}
+          self={{
+            accountId,
+            name: view.account?.name || view.account?.email || 'Me',
+            timeZone: view.zone,
+          }}
           zone={view.zone}
           initialDate={list.id === 'today' ? today : ''}
           close={closeAdd}
-          save={(body) =>
-            enqueue(workspaceId, { operation: 'createTask', body })
-          }
+          save={saveNewTask}
         />
       </Suspense>
     ) : null;
@@ -458,6 +518,8 @@ function TaskListPage({
           readOnly ? undefined : (
             <Button
               ref={addButton}
+              ariaControls="task-line"
+              ariaExpanded={adding}
               disabled={!view.store}
               onClick={openAdd}
               icon={<PlusIcon />}
@@ -467,18 +529,26 @@ function TaskListPage({
           )
         }
       />
-      {side.drawer ? (
-        <Dialog
-          open={!!editor}
-          narrowSheet
-          onClose={closeAdd}
-          title="Add task"
-          titleId="task-add-heading"
-        >
-          <DialogBody>{editor}</DialogBody>
-        </Dialog>
-      ) : (
-        editor
+      {editor && (
+        <Stack gap={1}>
+          {editor}
+          <div
+            id="task-add-notice"
+            role="status"
+            aria-live="polite"
+            className="text-secondary text-muted empty:sr-only"
+          >
+            {addedTo && (
+              <span key={addedTo.taskId}>
+                Added to{' '}
+                <Link className="text-accent underline" to={addedTo.path}>
+                  {addedTo.label}
+                </Link>
+                {addedTo.deadline && ', ' + addedTo.deadline}
+              </span>
+            )}
+          </div>
+        </Stack>
       )}
       {requestedTask && !localTask && verified && !selected && (
         <Notice

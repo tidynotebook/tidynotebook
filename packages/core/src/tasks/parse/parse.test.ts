@@ -10,7 +10,6 @@ const context: TaskParseContext = {
     { name: 'Sam', accountId: 'sam' },
     { name: 'Sam Lee', accountId: 'sam-lee' },
   ],
-  keep: [],
 };
 const dates = [
   ['today', '2026-11-30'],
@@ -74,18 +73,7 @@ for (const [phrase, anchor, second] of repeats)
     assert.equal(part.value.anchor, anchor);
     assert.equal(nextOccurrence(part.value, anchor, anchor), second);
   });
-await test('kept, ambiguous and unknown names remain in the title', () => {
-  assert.deepEqual(
-    parseTaskInput('Meet Friday team p1', {
-      ...context,
-      keep: [{ start: 5, end: 11 }],
-    }),
-    {
-      title: 'Meet Friday team',
-      parts: [{ start: 17, end: 19, kind: 'priority', value: 1 }],
-      issues: [],
-    },
-  );
+await test('member names use the longest match and preserve ambiguous or unknown names', () => {
   assert.equal(
     parseTaskInput('Meet +Sam Lee', context).parts[0]?.value,
     'sam-lee',

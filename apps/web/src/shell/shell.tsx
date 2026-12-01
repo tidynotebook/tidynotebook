@@ -1461,7 +1461,13 @@ function ShellFrame({
               keywords: 'create new reminder deadline',
               icon: 'new-note' as const,
               run: () => {
-                void navigate('/w/' + workspaceId + '/tasks/today?add=1');
+                void navigate(
+                  '/w/' +
+                    workspaceId +
+                    '/tasks/' +
+                    (params.list ?? 'today') +
+                    '?add=1',
+                );
               },
             },
             {
@@ -1723,6 +1729,7 @@ function ShellFrame({
       sideControls,
       templates.settings,
       themeIconName,
+      params.list,
       workspaceId,
     ],
   );

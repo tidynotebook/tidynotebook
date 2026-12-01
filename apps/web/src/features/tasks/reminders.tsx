@@ -1,5 +1,5 @@
 import { TaskPicker } from './picker.tsx';
-import { useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import {
   floatingTimeAt,
   generateUUID,
@@ -44,32 +44,63 @@ export function ReminderButton({
   due,
   occurrenceId,
   save,
-  chip,
-  count = 0,
-}: ReminderFields & { chip?: boolean; count?: number }) {
+  draft,
+}: ReminderFields & {
+  draft?: {
+    reminders: readonly TaskReminder[];
+    remove: (id: string) => void;
+  };
+}) {
   const id = useId(),
     anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const picker = useRef<HTMLDivElement>(null);
+  const removedIndex = useRef<number | null>(null);
+  const reminders = draft?.reminders ?? [];
+  useLayoutEffect(() => {
+    if (removedIndex.current === null) return;
+    const controls = picker.current?.querySelectorAll<HTMLElement>(
+      'button:enabled, input:enabled, select:enabled',
+    );
+    const next = controls?.[removedIndex.current] ?? controls?.[0];
+    removedIndex.current = null;
+    next?.focus();
+  }, [reminders.length]);
   function close() {
     setOpen(false);
     anchor.current?.focus();
   }
+  function reminderValue(reminder: TaskReminder) {
+    if (reminder.kind === 'absolute')
+      return reminder.date === due?.date
+        ? reminder.time
+        : dayLabel(reminder.date) + ', ' + reminder.time;
+    if (reminder.kind === 'automatic') return 'Automatic';
+    return offsetLabel(reminder.minutes);
+  }
+  const value =
+    reminders.length === 1 && reminders[0]
+      ? reminderValue(reminders[0])
+      : reminders.length
+        ? reminders.length + ' reminders'
+        : 'Reminder';
   return (
     <>
       <Button
         ref={anchor}
-        variant={chip ? 'secondary' : 'ghost'}
-        size="compact"
-        icon={chip ? <BellIcon /> : <PlusIcon />}
-        className="self-start"
+        variant="ghost"
+        size={draft ? 'property' : 'compact'}
+        icon={draft ? <BellIcon /> : <PlusIcon />}
+        className={
+          draft ? (reminders.length ? undefined : 'text-muted!') : 'self-start'
+        }
+        label={draft && reminders.length ? 'Reminder, ' + value : undefined}
         ariaControls={id}
         ariaExpanded={open}
         ariaHasPopup="dialog"
         onClick={() => setOpen(!open)}
       >
-        {chip
-          ? 'Reminders' + (count ? ' (' + count + ')' : '')
-          : 'Add reminder'}
+        {draft ? value : 'Add reminder'}
       </Button>
       {open && (
         <TaskPicker
@@ -78,12 +109,35 @@ export function ReminderButton({
           anchor={anchor}
           onClose={close}
         >
-          <AddReminder
-            due={due}
-            occurrenceId={occurrenceId}
-            save={save}
-            close={close}
-          />
+          <div ref={picker}>
+            {draft &&
+              reminders.map((reminder, index) => (
+                <Button
+                  key={reminder.id}
+                  size="compact"
+                  variant="ghost"
+                  onClick={() => {
+                    removedIndex.current = index;
+                    draft.remove(reminder.id);
+                  }}
+                >
+                  Remove{' '}
+                  {reminder.kind === 'absolute'
+                    ? dayLabel(reminder.date) + ', ' + reminder.time
+                    : reminder.kind === 'relative'
+                      ? offsetLabel(reminder.minutes)
+                      : 'automatic reminder'}
+                </Button>
+              ))}
+            {reminders.length < 10 && (
+              <AddReminder
+                due={due}
+                occurrenceId={occurrenceId}
+                save={save}
+                close={close}
+              />
+            )}
+          </div>
         </TaskPicker>
       )}
     </>

@@ -267,12 +267,14 @@ export function RepeatFields({
 export function TaskRepeatChoice({
   date,
   repeat,
-  disabled,
+  disabled = false,
+  inLine = false,
   change,
 }: {
   date: string;
   repeat: TaskRepeat | null;
-  disabled: boolean;
+  disabled?: boolean;
+  inLine?: boolean;
   change: (date: string, repeat: TaskRepeat | null) => void;
 }) {
   const id = useId(),
@@ -287,15 +289,17 @@ export function TaskRepeatChoice({
   return (
     <>
       <Button
-        className={fieldValueClassName}
+        className={
+          inLine ? (repeat ? undefined : 'text-muted!') : fieldValueClassName
+        }
         ref={anchor}
-        label={'Repeat, ' + (repeat ? repeatLabel(repeat) : 'None')}
+        label={'Repeat, ' + (repeat ? repeatLabel(repeat, inLine) : 'None')}
         ariaControls={id}
         ariaExpanded={open}
         ariaHasPopup="dialog"
         disabled={disabled}
         icon={<RepeatIcon />}
-        size="compact"
+        size={inLine ? 'property' : 'compact'}
         variant="ghost"
         onClick={() => {
           setStart(date);
@@ -303,7 +307,7 @@ export function TaskRepeatChoice({
           setOpen(!open);
         }}
       >
-        {repeat ? repeatLabel(repeat) : 'None'}
+        {repeat ? repeatLabel(repeat, inLine) : inLine ? 'Repeat' : 'None'}
       </Button>
       {open && (
         <TaskPicker id={id} label="Repeat" anchor={anchor} onClose={close}>

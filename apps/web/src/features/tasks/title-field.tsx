@@ -1,92 +1,122 @@
 import { Fragment, useLayoutEffect, useRef } from 'react';
-import { Inset, Stack } from '@notesapp/ui';
 import type { TaskPart } from '@notesapp/core';
+import { inlineTextAreaClassName } from '@notesapp/ui';
+import { taskTitleMatches } from '../../lib/task-title-matches.ts';
+import { dayLabel, repeatLabel } from './task-facts.tsx';
+
+function matchValue(part: TaskPart, memberName: (id: string) => string) {
+  switch (part.kind) {
+    case 'repeat':
+      return 'Repeat, ' + repeatLabel(part.value, true);
+    case 'date':
+      return 'Deadline, ' + dayLabel(part.value);
+    case 'time':
+      return 'Time, ' + part.value;
+    case 'relativeTime':
+      return 'Deadline, ' + dayLabel(part.value.date) + ', ' + part.value.time;
+    case 'priority':
+      return 'Priority, P' + part.value;
+    case 'assignee':
+      return 'Assignee, ' + memberName(part.value);
+  }
+}
 
 export function TaskTitleField({
   line,
   parts,
   change,
-  keep,
+  memberName,
+  remove,
 }: {
   line: string;
   parts: readonly TaskPart[];
   change: (value: string) => void;
-  keep: (part: TaskPart) => void;
+  memberName: (id: string) => string;
+  remove: (parts: readonly TaskPart[]) => void;
 }) {
-  const field = useRef<HTMLInputElement>(null);
-  const highlights = useRef<HTMLDivElement>(null);
-  function scroll() {
-    if (field.current && highlights.current)
-      highlights.current.scrollLeft = field.current.scrollLeft;
+  const field = useRef<HTMLTextAreaElement>(null);
+  const matches = taskTitleMatches(line, parts);
+  function eraseMatch(input: HTMLTextAreaElement) {
+    if (input.selectionStart !== input.selectionEnd) return false;
+    const match = matches.find((part) => part.end === input.selectionStart);
+    if (!match) return false;
+    input.setRangeText('', match.start, match.end, 'start');
+    change(input.value);
+    remove(match.parts);
+    return true;
   }
-  useLayoutEffect(scroll, [line, parts]);
+  useLayoutEffect(() => {
+    // Phone keyboards can send a deletion without a Backspace key event.
+    const input = field.current;
+    if (!input) return;
+    function beforeInput(event: InputEvent) {
+      if (
+        event.inputType === 'deleteContentBackward' &&
+        !event.isComposing &&
+        event.cancelable &&
+        input &&
+        eraseMatch(input)
+      )
+        event.preventDefault();
+    }
+    input.addEventListener('beforeinput', beforeInput);
+    return () => input.removeEventListener('beforeinput', beforeInput);
+  });
   return (
-    <Stack gap={1} className="order-first">
-      <label htmlFor="task-title" className="sr-only">
-        Task name
-      </label>
-      <Inset
-        className="relative rounded-sm focus-within:outline-2 focus-within:outline-focus"
-        padX={1}
-        padY={0.5}
+    <div className="relative">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap wrap-anywhere text-body text-strong"
       >
-        <input
-          ref={field}
-          id="task-title"
-          autoFocus
-          required
-          autoComplete="off"
-          aria-describedby="task-parse-result"
-          placeholder="Task name, deadline, or repeat"
-          value={line}
-          className="w-full bg-transparent text-body text-strong outline-none"
-          onChange={(e) => change(e.currentTarget.value)}
-          onScroll={scroll}
-          onClick={(event) => {
-            const input = event.currentTarget;
-            if (
-              input.selectionStart !== input.selectionEnd ||
-              event.detail !== 1
-            )
-              return;
-            const marks = highlights.current?.querySelectorAll('mark');
-            if (!marks) return;
-            for (const [index, mark] of marks.entries()) {
-              const rect = mark.getBoundingClientRect();
-              const part = parts[index];
-              if (
-                part &&
-                rect.left <= event.clientX &&
-                event.clientX < rect.right &&
-                rect.top <= event.clientY &&
-                event.clientY <= rect.bottom
-              ) {
-                keep(part);
-                return;
-              }
-            }
-          }}
-        />
-        <Inset
-          padX={1}
-          padY={0.5}
-          ref={highlights}
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 flex items-center overflow-hidden text-body text-transparent"
-        >
-          <span className="whitespace-pre">
-            {parts.map((part, index) => (
-              <Fragment key={part.start}>
-                {line.slice(parts[index - 1]?.end ?? 0, part.start)}
-                <mark className="rounded-sm bg-accent-surface text-accent">
-                  {line.slice(part.start, part.end)}
-                </mark>
-              </Fragment>
-            ))}
-            {line.slice(parts.at(-1)?.end ?? 0)}
+        {matches.map((match, i) => (
+          <Fragment key={match.start}>
+            {line.slice(matches[i - 1]?.end ?? 0, match.start)}
+            <mark className="box-decoration-clone rounded-sm bg-accent-match text-accent-match-text ring-1 ring-accent-match">
+              {line.slice(match.start, match.end)}
+            </mark>
+          </Fragment>
+        ))}
+        {line.slice(matches.at(-1)?.end ?? 0)}
+      </div>
+      <textarea
+        ref={field}
+        id="task-title"
+        autoFocus
+        rows={1}
+        autoComplete="off"
+        enterKeyHint="done"
+        aria-label="Task name"
+        aria-required="true"
+        placeholder="Task name"
+        value={line}
+        className={inlineTextAreaClassName('title')}
+        onChange={(event) =>
+          change(event.currentTarget.value.replace(/[\r\n]+/g, ' '))
+        }
+        onKeyDown={(event) => {
+          if (
+            event.key === 'Backspace' &&
+            !event.nativeEvent.isComposing &&
+            !event.ctrlKey &&
+            !event.altKey &&
+            !event.metaKey &&
+            eraseMatch(event.currentTarget)
+          )
+            event.preventDefault();
+        }}
+      />
+      <div
+        aria-live="polite"
+        aria-relevant="additions text"
+        className="sr-only"
+      >
+        {matches.map((match) => (
+          <span key={match.parts[0]?.kind}>
+            {match.parts.map((part) => matchValue(part, memberName)).join(', ')}
+            .{' '}
           </span>
-        </Inset>
-      </Inset>
-    </Stack>
+        ))}
+      </div>
+    </div>
   );
 }

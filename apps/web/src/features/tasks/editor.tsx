@@ -1,10 +1,10 @@
 import { taskMemberName } from '../../lib/task-member-name.ts';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   floatingTimeAt,
   generateUUID,
   type TaskMember,
-  type InputRange,
+  type TaskPart,
   type Priority,
 } from '@notesapp/core';
 import type {
@@ -12,40 +12,55 @@ import type {
   TaskRepeat,
   TaskReminder,
 } from '@notesapp/api-client';
-import { Button, Inline, Stack, WorkspaceIcon, Notice } from '@notesapp/ui';
-import { offsetLabel, ReminderButton } from './reminders.tsx';
+import {
+  Button,
+  Inline,
+  Stack,
+  WorkspaceIcon,
+  Notice,
+  Menu,
+  kbdClassName,
+  inlineTextAreaClassName,
+  LoadingState,
+  taskBoxClassName,
+  taskCheckTargetClassName,
+  rowClassName,
+} from '@notesapp/ui';
+import { ReminderButton } from './reminders.tsx';
 import { TaskChoices } from './task-choices.tsx';
-import { dayLabel, repeatLabel } from './task-facts.tsx';
+import { TaskRepeatChoice } from './repeat-fields.tsx';
+import { useTaskDirectory } from './members.tsx';
 import { TaskDeadline } from './deadline.tsx';
 import { useTaskParser, localDateOrder } from './parser.ts';
 import { TaskTitleField } from './title-field.tsx';
-import { keepAfterEdit, writableRepeat } from './input.ts';
+import { writableRepeat } from './input.ts';
 
 export function TaskEditor({
   accountId,
   deviceId,
-  members,
+  self,
   zone,
   initialDate,
   initialTitle,
-  workspaceName,
+  workspaceId,
+  workspaces,
   created,
   save,
   close,
 }: {
   accountId: string;
   deviceId: string;
-  members: readonly TaskMember[];
+  self: TaskMember;
   zone: string;
   initialDate: string;
   initialTitle: string;
-  workspaceName: string;
+  workspaceId: string;
+  workspaces: readonly { id: string; name: string }[];
   created: () => void;
-  save: (body: CreateTaskInput) => Promise<void>;
-  close: () => void;
+  save: (workspace: string, body: CreateTaskInput) => Promise<void>;
+  close: (restoreFocus: boolean) => void;
 }) {
   const [line, setLine] = useState(initialTitle),
-    [kept, setKept] = useState<InputRange[]>([]),
     [description, setDescription] = useState('');
   const [date, setDate] = useState<string | null>(null),
     [time, setTime] = useState<string | null>(null),
@@ -58,18 +73,37 @@ export function TaskEditor({
   const [manualRepeat, setRepeat] = useState<TaskRepeat | null | undefined>();
   const [occurrenceId] = useState(generateUUID);
   const [reminders, setReminders] = useState<TaskReminder[]>([]);
+  const [workspace, setWorkspace] = useState(workspaceId);
+  const directory = useTaskDirectory();
+  const members = directory.get(workspace);
+  const people = members?.length ? members : [self];
+  const insidePress = useRef<Event | null>(null);
+  useEffect(() => {
+    if (line || description) return;
+    function outside(event: PointerEvent) {
+      if (
+        event !== insidePress.current &&
+        !(
+          event.target instanceof Element &&
+          event.target.closest('[aria-controls="task-line"], #task-add-notice')
+        )
+      )
+        close(false);
+    }
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [line, description, close]);
   const order = localDateOrder(instant);
   const selectedZone =
-    members.find((member) => member.accountId === assignee)?.timeZone ?? zone;
+    people.find((member) => member.accountId === assignee)?.timeZone ?? zone;
   const parsed = parser?.parseTaskInput(line, {
     instant,
     timeZone: selectedZone,
     dateOrder: order,
     members:
       assignee === null
-        ? members
-        : members.map((member) => ({ ...member, timeZone: selectedZone })),
-    keep: kept,
+        ? people
+        : people.map((member) => ({ ...member, timeZone: selectedZone })),
   });
   const parts = parsed?.parts ?? [];
   const relative = parts.find((part) => part.kind === 'relativeTime'),
@@ -86,7 +120,7 @@ export function TaskEditor({
       (timed
         ? floatingTimeAt(
             instant,
-            members.find(
+            people.find(
               (member) => member.accountId === (assignee ?? word('assignee')),
             )?.timeZone ?? selectedZone,
           ).date
@@ -101,11 +135,21 @@ export function TaskEditor({
     priority ?? parts.find((part) => part.kind === 'priority')?.value ?? 4;
   const person = assignee ?? word('assignee') ?? accountId;
   const name = (id: string) =>
-    taskMemberName(members.find((m) => m.accountId === id)?.name ?? 'You');
-  const keep = (part: InputRange) => setKept((current) => [...current, part]);
-  function changeLine(value: string) {
-    setKept(keepAfterEdit(line, value, kept));
-    setLine(value);
+    taskMemberName(people.find((m) => m.accountId === id)?.name ?? 'You');
+  const due = day ? { date: day, ...(timed ? { time: timed } : {}) } : null;
+  const dueZone =
+    people.find((member) => member.accountId === person)?.timeZone ?? zone;
+  const workspaceName =
+    workspaces.find((item) => item.id === workspace)?.name ?? 'Workspace';
+  function remove(matches: readonly TaskPart[]) {
+    for (const { kind } of matches) {
+      if (kind === 'priority') setPriority(null);
+      if (kind === 'assignee') setAssignee(null);
+      if (kind === 'repeat') setRepeat(undefined);
+      if (kind === 'time' || kind === 'relativeTime') setTime(null);
+      if (kind === 'date' || kind === 'relativeTime' || kind === 'repeat')
+        setDate(null);
+    }
   }
   async function add() {
     if (!parsed?.title.trim() || busy) return;
@@ -122,7 +166,7 @@ export function TaskEditor({
         description,
         priority: level,
         assigneeId: person || null,
-        due: day ? { date: day, ...(timed ? { time: timed } : {}) } : null,
+        due,
         repeat: repeatRule,
       };
       if ((timed || repeatRule) && !day) {
@@ -133,7 +177,7 @@ export function TaskEditor({
         setFailure('Set a deadline time for this reminder.');
         return;
       }
-      await save(body);
+      await save(workspace, body);
       created();
     } catch {
       setFailure('The task could not be saved on this device. Try again.');
@@ -141,179 +185,194 @@ export function TaskEditor({
       setBusy(false);
     }
   }
-  const preview = [
-    day ? [dayLabel(day), timed].filter(Boolean).join(', ') : '',
-    repeatRule ? repeatLabel(repeatRule) : '',
-    parts.some((p) => p.kind === 'priority') || priority !== null
-      ? 'P' + level
-      : '',
-    parts.some((p) => p.kind === 'assignee') || assignee !== null
-      ? person
-        ? 'Assigned to ' + name(person)
-        : 'Unassigned'
-      : '',
-  ]
-    .filter(Boolean)
-    .join('. ');
-  return (
-    <Stack
-      as="form"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.defaultPrevented) {
-          event.stopPropagation();
-          close();
-        }
-      }}
-      gap={2}
-      pad={3}
-      className="rounded-md border border-edge-line"
-      onSubmit={(event) => {
+  const editor = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = editor.current;
+    if (!root) return;
+    // Some virtual keyboards submit a line break without an Enter key event.
+    function beforeInput(event: InputEvent) {
+      if (
+        event.inputType === 'insertLineBreak' &&
+        event.target instanceof HTMLTextAreaElement &&
+        !event.isComposing &&
+        event.cancelable
+      ) {
         event.preventDefault();
         void add();
+      }
+    }
+    root.addEventListener('beforeinput', beforeInput);
+    return () => root.removeEventListener('beforeinput', beforeInput);
+  });
+  if (!parser && !parserFailed)
+    return <LoadingState shape="list" rows={1} label="Loading task editor" />;
+  return (
+    <Stack
+      id="task-line"
+      ref={editor}
+      gap={1}
+      onPointerDownCapture={(event) => {
+        insidePress.current = event.nativeEvent;
+      }}
+      onKeyDown={(event) => {
+        if (
+          event.defaultPrevented ||
+          event.nativeEvent.isComposing ||
+          !(event.target instanceof Node) ||
+          !event.currentTarget.contains(event.target)
+        )
+          return;
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          close(true);
+        }
+        if (
+          event.key === 'Enter' &&
+          event.target instanceof HTMLTextAreaElement
+        ) {
+          event.preventDefault();
+          if (!event.repeat) void add();
+        }
       }}
     >
-      <TaskTitleField
-        line={line}
-        parts={parts}
-        change={changeLine}
-        keep={keep}
-      />
-      <div
-        id="task-parse-result"
-        aria-live="polite"
-        className="text-secondary text-muted empty:hidden"
+      <Inline
+        gap={2}
+        className={rowClassName({
+          interactive: false,
+          className: 'items-start! focus-within:bg-hover',
+        })}
       >
-        {parts.length > 0 && (
-          <Stack gap={0.5}>
-            <strong className="text-body text-strong">{parsed?.title}</strong>
-            <span>{preview}</span>
-          </Stack>
-        )}
-      </div>
-      {parts.length > 0 && (
-        <Stack gap={1}>
-          <Inline gap={1} wrap>
-            <span className="text-secondary text-muted">Keep as text</span>
-            {parts.map((part) => (
-              <Button
-                key={part.start}
-                size="compact"
-                variant="secondary"
-                label={'Keep ' + line.slice(part.start, part.end) + ' in title'}
-                onClick={() => keep(part)}
-              >
-                {line.slice(part.start, part.end)}
-              </Button>
-            ))}
-          </Inline>
-        </Stack>
-      )}
-      <textarea
-        rows={1}
-        aria-label="Description"
-        placeholder="Description"
-        value={description}
-        className="order-first w-full resize-none field-sizing-content rounded-sm bg-transparent text-secondary text-strong focus-visible:outline-focus"
-        onChange={(event) => setDescription(event.currentTarget.value)}
-      />
-      {parsed?.issues.map((issue) =>
-        issue.reason === 'ambiguous_member' ? (
-          <Stack key={issue.start} gap={1}>
-            <span>Choose a member</span>
-            {issue.accounts.map((id) => (
-              <Button
-                key={id}
-                variant="ghost"
-                size="compact"
-                onClick={() => {
-                  setAssignee(id);
-                  changeLine(
-                    line.slice(0, issue.start) + line.slice(issue.end),
-                  );
-                }}
-              >
-                {name(id)}
-              </Button>
-            ))}
-          </Stack>
-        ) : (
-          <p key={issue.start} className="text-secondary text-muted">
-            {issue.reason === 'invalid_repeat'
-              ? 'The repeat rule has no deadline in this period.'
-              : 'One part conflicts with another part.'}
-          </p>
-        ),
-      )}
-      <Inline gap={2} wrap>
-        <TaskDeadline
-          due={day ? { date: day, ...(timed ? { time: timed } : {}) } : null}
-          needsTime={reminders.some((r) => r.kind !== 'absolute')}
-          repeat={repeatRule}
-          zone={members.find((m) => m.accountId === person)?.timeZone ?? zone}
-          change={({ due, repeat }) => {
-            setDate(due?.date ?? '');
-            setTime(due?.time ?? '');
-            setRepeat(repeat);
-          }}
-        />
-        <TaskChoices
-          priority={level}
-          assignee={person}
-          members={members}
-          accountId={accountId}
-          setPriority={setPriority}
-          setAssignee={setAssignee}
-        />
-        {reminders.length < 10 && (
-          <ReminderButton
-            chip
-            count={reminders.length}
-            due={day ? { date: day, ...(timed ? { time: timed } : {}) } : null}
-            occurrenceId={occurrenceId}
-            save={async (reminder) =>
-              setReminders((values) => [...values, reminder])
-            }
-          />
-        )}
-      </Inline>
-      {reminders.map((r) => (
-        <Button
-          key={r.id}
-          className="self-start"
-          variant="ghost"
-          size="compact"
-          onClick={() =>
-            setReminders((values) => values.filter((v) => v.id !== r.id))
-          }
+        <span
+          aria-hidden="true"
+          className={taskCheckTargetClassName() + ' h-lh!'}
         >
-          Remove{' '}
-          {r.kind === 'absolute'
-            ? r.date + ', ' + r.time
-            : r.kind === 'relative'
-              ? offsetLabel(r.minutes)
-              : 'automatic reminder'}
-        </Button>
-      ))}
-      {parserFailed && (
-        <Notice
-          tone="problem"
-          message="Task input could not load. Open the editor again."
-        />
-      )}
-      {failure && <Notice tone="problem" message={failure} />}
-      <Inline gap={2} justify="between" wrap>
-        <Inline gap={1} className="text-secondary text-muted">
-          <WorkspaceIcon />
-          {workspaceName}
-        </Inline>
-        <Inline gap={2}>
-          <Button variant="secondary" onClick={close}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={busy || !parsed?.title.trim()}>
-            Add task
-          </Button>
-        </Inline>
+          <span className={taskBoxClassName()} />
+        </span>
+        <Stack gap={0.5} className="min-w-0 flex-1">
+          <TaskTitleField
+            line={line}
+            parts={parts}
+            change={setLine}
+            remove={remove}
+            memberName={name}
+          />
+          <textarea
+            rows={1}
+            aria-label="Description"
+            placeholder="Description"
+            enterKeyHint="done"
+            value={description}
+            className={inlineTextAreaClassName('description')}
+            onChange={(event) => setDescription(event.currentTarget.value)}
+          />
+          {parsed?.issues.map((issue) =>
+            issue.reason === 'ambiguous_member' ? (
+              <Stack key={issue.start} gap={1}>
+                <span>Choose a member</span>
+                {issue.accounts.map((id) => (
+                  <Button
+                    key={id}
+                    variant="ghost"
+                    size="compact"
+                    onClick={() => {
+                      setAssignee(id);
+                      setLine(
+                        line.slice(0, issue.start) + line.slice(issue.end),
+                      );
+                    }}
+                  >
+                    {name(id)}
+                  </Button>
+                ))}
+              </Stack>
+            ) : (
+              <p key={issue.start} className="text-secondary text-muted">
+                {issue.reason === 'invalid_repeat'
+                  ? 'The repeat rule has no deadline in this period.'
+                  : 'One part conflicts with another part.'}
+              </p>
+            ),
+          )}
+          <Inline gap={1} wrap>
+            <TaskDeadline
+              due={due}
+              needsTime={reminders.some((r) => r.kind !== 'absolute')}
+              repeat={repeatRule}
+              zone={dueZone}
+              change={({ due, repeat }) => {
+                setDate(due?.date ?? '');
+                setTime(due?.time ?? '');
+                setRepeat(repeat);
+              }}
+            />
+            <TaskRepeatChoice
+              inLine
+              date={day}
+              repeat={repeatRule}
+              change={(first, rule) => {
+                if (!day) setDate(first);
+                setRepeat(rule);
+              }}
+            />
+            <TaskChoices
+              priority={level}
+              assignee={person}
+              members={people}
+              accountId={accountId}
+              setPriority={setPriority}
+              setAssignee={setAssignee}
+            />
+            <ReminderButton
+              draft={{
+                reminders,
+                remove: (id) =>
+                  setReminders((values) => values.filter((r) => r.id !== id)),
+              }}
+              due={due}
+              occurrenceId={occurrenceId}
+              save={async (reminder) =>
+                setReminders((values) => [...values, reminder])
+              }
+            />
+            {workspaces.length > 0 && (
+              <Menu
+                trigger="property"
+                label={'Workspace, ' + workspaceName}
+                icon={<WorkspaceIcon />}
+                items={workspaces.map(({ id, name }) => ({
+                  id,
+                  label: name,
+                  selected: workspace === id,
+                  onSelect: () => {
+                    setWorkspace(id);
+                    setAssignee(null);
+                  },
+                }))}
+              >
+                {workspaceName}
+              </Menu>
+            )}
+          </Inline>
+          {parserFailed && (
+            <Notice
+              tone="problem"
+              message="Task input could not load. Open the editor again."
+            />
+          )}
+          {failure && <Notice tone="problem" message={failure} />}
+        </Stack>
+      </Inline>
+      <Inline
+        gap={2}
+        className="text-small text-muted max-md:hidden coarse:hidden"
+      >
+        <span>
+          <kbd className={kbdClassName()}>Enter</kbd> adds
+        </span>
+        <span>
+          <kbd className={kbdClassName()}>Esc</kbd> cancels
+        </span>
       </Inline>
     </Stack>
   );

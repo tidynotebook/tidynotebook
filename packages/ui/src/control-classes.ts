@@ -46,7 +46,7 @@ export const focusOutlineInset =
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 /** How large a button is. */
-export type ButtonSize = 'compact' | 'default' | 'segment';
+export type ButtonSize = 'property' | 'compact' | 'default' | 'segment';
 export type IconSize = 'row' | 'toolbar' | 'header' | 'rail' | 'stack';
 
 /**
@@ -200,7 +200,8 @@ export function buttonClassName(
         options.settingsRow,
       );
 
-  const compactSize = compact || size === 'compact';
+  const property = size === 'property';
+  const compactSize = property || compact || size === 'compact';
   const iconSizes = {
     // The target uses leading row padding; the glyph keeps its original slot.
     row: compact
@@ -213,16 +214,18 @@ export function buttonClassName(
   } as const;
   const textPadding = options.endAligned
     ? 'ps-2 narrow-coarse:ps-4'
-    : size === 'compact' && !compact
-      ? 'px-2 narrow-coarse:px-4'
-      : 'px-3 narrow-coarse:px-4';
+    : property
+      ? 'px-1'
+      : size === 'compact' && !compact
+        ? 'px-2 narrow-coarse:px-4'
+        : 'px-3 narrow-coarse:px-4';
   const sizeClass = options.iconOnly
     ? `ui-icon-button ${iconSizes[options.iconSize ?? 'header']} p-0`
     : size === 'segment'
       ? 'min-w-0 px-1 py-1 coarse:h-touch-target'
       : `${compactSize ? 'h-7' : 'h-8'} ${textPadding} coarse:h-touch-target`;
   return [
-    `ui-button inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md text-label no-underline ${transitionSurface} ${compact ? 'focus-visible:outline-none' : options.iconOnly ? focusOutlineInset : focusOutline} disabled:cursor-not-allowed`,
+    `ui-button inline-flex shrink-0 cursor-pointer items-center justify-center ${property ? 'gap-1 text-secondary' : 'gap-2 text-label'} whitespace-nowrap rounded-md no-underline ${transitionSurface} ${compact ? 'focus-visible:outline-none' : options.iconOnly ? focusOutlineInset : focusOutline} disabled:cursor-not-allowed`,
     variantClass,
     sizeClass,
     options.className ?? '',
@@ -510,6 +513,19 @@ export function tabClassName(options: { readonly selected: boolean }): string {
  */
 export function inlineFieldClassName(): string {
   return `ui-field h-8 px-3 coarse:h-touch-target min-w-0 flex-1 rounded-md border bg-app text-body text-strong outline-none ${transitionField} border-edge-line focus-visible:border-focus`;
+}
+
+/**
+ * The task line shows focus with its focus-within tint and the text caret.
+ * Its text areas have no border or ring. The title uses a separate text
+ * layer for highlights, so its native text stays transparent.
+ */
+export function inlineTextAreaClassName(part: 'title' | 'description'): string {
+  const text =
+    part === 'title'
+      ? 'relative wrap-anywhere text-body text-transparent'
+      : 'text-secondary text-strong';
+  return `block w-full resize-none field-sizing-content border-0 bg-transparent caret-strong outline-none placeholder:text-muted ${text}`;
 }
 
 /** The classes of the parts of one checkbox and its label. */

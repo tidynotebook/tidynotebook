@@ -45,9 +45,15 @@ export function TaskDeadline(props: Props) {
   return (
     <>
       <Button
-        className={props.row ? fieldValueClassName : ''}
-        variant={props.row ? 'ghost' : 'secondary'}
-        size="compact"
+        className={
+          props.row
+            ? fieldValueClassName
+            : props.due
+              ? undefined
+              : 'text-muted!'
+        }
+        variant="ghost"
+        size={props.row ? 'compact' : 'property'}
         label={
           'Deadline, ' +
           (props.due
@@ -102,7 +108,6 @@ function DeadlineForm({
     timeZone: zone,
     dateOrder: localDateOrder(now),
     members: [],
-    keep: [],
   };
   const parsed = parser?.parseTaskInput(line, context);
   const datePart = parsed?.parts.find((p) => p.kind === 'date'),
