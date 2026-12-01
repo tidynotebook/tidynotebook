@@ -75,6 +75,7 @@ async function rows(
 /** Clear the full CodeMirror document, including text outside its DOM viewport. */
 async function replaceText(page: Page, text: string): Promise<void> {
   const editor = page.locator('.cm-content');
+  await page.locator('[data-live-connection="Live"]').waitFor();
   await editor.press('Control+a');
   await editor.press('Backspace');
   if (text !== '') await editor.fill(text);
