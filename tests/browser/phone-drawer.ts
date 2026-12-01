@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as pause } from 'node:timers/promises';
-import { routeAuditAssets, hasChromium, isRecord } from './browser.ts';
+import {
+  screenshotDirectory,
+  routeAuditAssets,
+  hasChromium,
+  isRecord,
+} from './browser.ts';
 const loaded: unknown = await import(
   pathToFileURL(
     process.env.PLAYWRIGHT_MODULE ??
@@ -128,7 +133,7 @@ try {
             1,
           );
           await p.screenshot({
-            path: `.local-app/screenshots/l-drawer-more-${width}-${scheme}.png`,
+            path: `${screenshotDirectory}/l-drawer-more-${width}-${scheme}.png`,
           });
           await p
             .getByRole('menuitem', { name: 'Sort notes', exact: true })
@@ -166,7 +171,7 @@ try {
         }
 
         await p.screenshot({
-          path: `.local-app/screenshots/l-drawer-${width}-${scheme}.png`,
+          path: `${screenshotDirectory}/l-drawer-${width}-${scheme}.png`,
         });
         await cdp.send('Input.dispatchTouchEvent', {
           type: 'touchStart',
@@ -214,7 +219,7 @@ try {
           assert.ok(mid.opacity < 0.99);
           if (!fast && distance === 40 && width === 390)
             await p.screenshot({
-              path: `.local-app/screenshots/k-drawer-drag-390-${scheme}.png`,
+              path: `${screenshotDirectory}/k-drawer-drag-390-${scheme}.png`,
             });
           if (!fast) await pause(130);
           await touch(

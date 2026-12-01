@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-output="${UI_AUDIT_OUTPUT:-.local-app/ui-audit}/legacy"
+legacy="${UI_AUDIT_OUTPUT:-.local-app/ui-audit}/legacy"
 fixture="${UI_AUDIT_FIXTURE:-.local-app/ui-audit-fixture.json}"
 export UI_AUDIT_ORIGIN="${UI_AUDIT_ORIGIN:-http://localhost:3000}"
 export PLAYWRIGHT_MODULE="$PWD/node_modules/playwright-core/index.mjs"
@@ -10,12 +10,12 @@ export UI_AUDIT_FIXTURE="$fixture"
 export UI_AUDIT_DISPLAY_NAME='Alex Morgan' UI_AUDIT_TREE_NOTE='Launch plan'
 export UI_AUDIT_WORKSPACE_NAME=Studio
 export TZ=UTC
-mkdir -p "$output/notes"
-shopt -s nullglob
-copy_screenshots() {
-  if (( $# )); then cp -- "$@" "$output/notes/"; fi
-}
-summary="$output/results.tsv"
+mkdir -p "$legacy"
+output=$(mktemp -d "$legacy/run-XXXXXX")
+export UI_AUDIT_SCREENSHOTS="$output/notes"
+mkdir -p "$UI_AUDIT_SCREENSHOTS"
+printf '%s\n' "${output##*/}" > "$legacy/latest-run.txt"
+summary="$legacy/results.tsv"
 failed=0
 printf 'Check\tResult\tFinding\n' > "$summary"
 run() {
@@ -52,7 +52,6 @@ jq -e '{text: .tableText}' "$fixture" > "$TABLE_FIXTURE_PATH"
 run note-scroll 90s
 run table-layout 90s
 run note-outline 90s
-copy_screenshots .local-app/screenshots/{note-scroll,table-editor,table-reader,note-outline}-*.png
 
 export UI_AUDIT_WORKSPACE TASK_WORKSPACE_ID UI_AUDIT_SESSION UI_AUDIT_NOTE
 UI_AUDIT_WORKSPACE=$(jq -er .workspaceId "$fixture")
@@ -70,7 +69,6 @@ close_session
 trap - EXIT
 run wide-touch-density 90s
 run remote-caret 120s
-copy_screenshots .local-app/screenshots/remote-caret-*.png
 
 run phone-sheet-drag 90s
 run notice-alignment 90s
@@ -87,7 +85,6 @@ export S2_SCREENSHOTS="$output/settings" CONTENT_CAPTURE="$output/content"
 run settings-symmetry 150s
 run content-parity 150s
 run workspace-collaboration 180s
-copy_screenshots .local-app/screenshots/*.png
 
 export UI_AUDIT_ORIGIN=http://127.0.0.1:3019
 export TABLE_VIEWPORT_OUTPUT="$output/table-viewport"

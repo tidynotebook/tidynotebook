@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as pause } from 'node:timers/promises';
-import { routeAuditAssets, hasChromium, isRecord } from './browser.ts';
+import {
+  screenshotDirectory,
+  routeAuditAssets,
+  hasChromium,
+  isRecord,
+} from './browser.ts';
 const loaded: unknown = await import(
   pathToFileURL(
     process.env.PLAYWRIGHT_MODULE ??
@@ -124,7 +129,7 @@ try {
           const middle = await measure();
           if (screenshot && !reduced)
             await p.screenshot({
-              path: `.local-app/screenshots/g-${kind.toLowerCase().replaceAll(' ', '-')}-drag-${scheme}.png`,
+              path: `${screenshotDirectory}/g-${kind.toLowerCase().replaceAll(' ', '-')}-drag-${scheme}.png`,
             });
           if (!fast) await pause(130);
           await touch('touchEnd', x, y + distance);

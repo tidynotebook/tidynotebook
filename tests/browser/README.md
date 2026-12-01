@@ -33,6 +33,8 @@ The command uses disposable data and saves the result of each check in
 `.local-app/ui-audit/legacy/results.tsv`. A check with expected failures
 names its finding IDs. The run fails when it sees a new or changed finding,
 an expected finding is missing, or the check stops before reporting its findings.
+Each run saves its captures and logs in a new directory under `legacy/`.
+`legacy/latest-run.txt` gives its name.
 
 ```sh
 pnpm exec playwright-core install chromium

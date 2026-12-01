@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { resolve, extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { hasChromium, isRecord, type Page } from './browser.ts';
+import {
+  screenshotDirectory,
+  hasChromium,
+  isRecord,
+  type Page,
+} from './browser.ts';
 
 export async function auditSidebar(page: Page) {
   return page.evaluate(() => {
@@ -252,7 +257,7 @@ const browser = await loaded.chromium.launch();
 const results: unknown[] = [],
   errors: string[] = [],
   writes: string[] = [];
-mkdirSync('.local-app/screenshots', { recursive: true });
+mkdirSync(screenshotDirectory, { recursive: true });
 try {
   for (const width of [1440, 390, 320])
     for (const scheme of ['light', 'dark'] as const) {
@@ -360,7 +365,7 @@ try {
         .getByRole('button', { name: 'Expand folder Projects', exact: true })
         .click();
       await p.locator('#notes-sidebar').screenshot({
-        path: `.local-app/screenshots/s2-sidebar-${width}-${scheme}.png`,
+        path: `${screenshotDirectory}/s2-sidebar-${width}-${scheme}.png`,
         animations: 'disabled',
       });
       await p.evaluate(() => {
@@ -414,7 +419,7 @@ try {
         }
       });
       await p.locator('#notes-sidebar').screenshot({
-        path: `.local-app/screenshots/s2-sidebar-${width}-${scheme}-padding.png`,
+        path: `${screenshotDirectory}/s2-sidebar-${width}-${scheme}-padding.png`,
         animations: 'disabled',
       });
       process.stdout.write(

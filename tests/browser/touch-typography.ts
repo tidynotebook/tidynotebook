@@ -14,7 +14,7 @@ import {
   touchTextRoles,
   fineTextRoles,
 } from '../../packages/ui/src/typography.ts';
-import { hasChromium, isRecord } from './browser.ts';
+import { screenshotDirectory, hasChromium, isRecord } from './browser.ts';
 import { reportLegacyFindings } from './ui-audit/legacy-findings.ts';
 if (process.env.COLLABORATION_AUDIT === '1') {
   await (
@@ -38,7 +38,7 @@ const base = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3517',
   ),
   { workspaceId } = fixture,
   home = `${base}/w/${workspaceId}`;
-mkdirSync('.local-app/screenshots', { recursive: true });
+mkdirSync(screenshotDirectory, { recursive: true });
 const spacing = process.env.SPACING_AUDIT === '1';
 const borders = process.env.BORDER_AUDIT === '1';
 const screenshotPrefix = borders
@@ -356,7 +356,7 @@ try {
             process.env.DS1_CAPTURE,
           );
         await p.screenshot({
-          path: `.local-app/screenshots/${screenshotPrefix}-${name}-${variant}.png`,
+          path: `${screenshotDirectory}/${screenshotPrefix}-${name}-${variant}.png`,
           animations: 'disabled',
         });
         process.stdout.write(`${variant} ${name} ${JSON.stringify(issues)}\n`);
@@ -1028,7 +1028,7 @@ try {
             process.env.DS1_CAPTURE,
           );
         await auth.screenshot({
-          path: `.local-app/screenshots/${screenshotPrefix}-${path}-${variant}.png`,
+          path: `${screenshotDirectory}/${screenshotPrefix}-${path}-${variant}.png`,
           animations: 'disabled',
         });
         assert.equal(
@@ -1072,7 +1072,7 @@ try {
           '12px',
         );
       await auth.screenshot({
-        path: `.local-app/screenshots/${screenshotPrefix}-signup-error-${variant}.png`,
+        path: `${screenshotDirectory}/${screenshotPrefix}-signup-error-${variant}.png`,
         animations: 'disabled',
       });
       const typography = await auditText(

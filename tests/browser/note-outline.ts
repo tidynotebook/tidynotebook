@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { hasChromium, type Page } from './browser.ts';
+import { screenshotDirectory, hasChromium, type Page } from './browser.ts';
 
 const loaded: unknown = await import(
   pathToFileURL(
@@ -22,7 +22,7 @@ assert.ok(
   'Set OUTLINE_OTHER_PATH to a second disposable note.',
 );
 const origin = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3000';
-const output = '.local-app/screenshots';
+const output = screenshotDirectory;
 mkdirSync(output, { recursive: true });
 const source = Array.from(
   { length: 42 },
