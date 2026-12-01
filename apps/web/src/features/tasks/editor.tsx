@@ -363,7 +363,10 @@ export function TaskEditor({
           {failure && <Notice tone="problem" message={failure} />}
         </Stack>
       </Inline>
-      <Inline gap={2} className="text-small text-muted">
+      <Inline
+        gap={2}
+        className="text-small text-muted max-md:hidden coarse:hidden"
+      >
         <span>
           <kbd className={kbdClassName()}>Enter</kbd> adds
         </span>

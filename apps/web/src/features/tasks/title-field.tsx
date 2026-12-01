@@ -70,7 +70,7 @@ export function TaskTitleField({
         {matches.map((match, i) => (
           <Fragment key={match.start}>
             {line.slice(matches[i - 1]?.end ?? 0, match.start)}
-            <mark className="rounded-sm bg-accent-surface text-accent">
+            <mark className="box-decoration-clone rounded-sm bg-accent-match text-accent-match-text ring-1 ring-accent-match">
               {line.slice(match.start, match.end)}
             </mark>
           </Fragment>

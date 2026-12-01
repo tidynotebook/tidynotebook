@@ -19,13 +19,16 @@ function browser(...args: string[]) {
   ).trim();
 }
 
-browser('open', new URL('/w/' + workspace + '/tasks/inbox', origin).href);
+const inbox = new URL('/w/' + workspace + '/tasks/inbox', origin).href;
+browser('set', 'viewport', '1440', '900');
+browser('open', inbox);
 const headerAdd = '.ui-page-header button';
 browser('wait', headerAdd);
 assert.equal(browser('get', 'text', headerAdd), 'Add task');
 browser('focus', headerAdd);
 browser('press', 'Enter');
 browser('wait', '#task-title');
+assert.equal(browser('is', 'visible', '#task-line kbd'), 'true');
 browser('fill', '#task-title', title);
 browser('click', headerAdd);
 browser(
@@ -49,6 +52,13 @@ browser(
 );
 browser('wait', '[aria-label="Priority, P2"]');
 assert.deepEqual(marks(), ['every 2nd tuesday', 'at 10am', 'p2']);
+assert.equal(
+  browser(
+    'eval',
+    'Array.from(document.querySelectorAll("#task-line mark")).every(mark => getComputedStyle(mark).color !== getComputedStyle(mark.parentElement).color)',
+  ),
+  'true',
+);
 browser('fill', '#task-title', 'Pay the parking fine fri 6pm p1');
 assert.deepEqual(marks(), ['fri 6pm', 'p1']);
 browser('press', 'Backspace');
@@ -274,3 +284,19 @@ waitFor(
 );
 browser('find', 'role', 'button', 'click', '--name', 'Reopen', '--exact');
 waitFor(rows + '.length === ' + count);
+
+browser('set', 'viewport', '390', '844');
+browser('open', inbox);
+browser('wait', headerAdd);
+browser('click', headerAdd);
+browser('wait', '#task-title');
+assert.equal(browser('is', 'visible', '#task-line kbd'), 'false');
+browser('press', 'Escape');
+
+browser('set', 'device', 'iPhone 12');
+browser('open', inbox);
+browser('wait', headerAdd);
+browser('click', headerAdd);
+browser('wait', '#task-title');
+assert.equal(browser('is', 'visible', '#task-line kbd'), 'false');
+browser('press', 'Escape');

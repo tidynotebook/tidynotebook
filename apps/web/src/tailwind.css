@@ -442,6 +442,16 @@
   --color-accent-fill-hover: var(--notes-accent-fill-hover, #eeeeed);
   --color-on-accent: var(--notes-accent-on-fill, #141414);
   --color-accent-surface: var(--notes-accent-surface, #20242b);
+  --color-accent-match: color-mix(
+    in srgb,
+    var(--color-accent) 18%,
+    var(--color-hover)
+  );
+  --color-accent-match-text: color-mix(
+    in srgb,
+    var(--color-accent) 65%,
+    var(--task-match-contrast-base, #000)
+  );
   --color-success: var(--notes-success-text, #59b871);
   --color-success-surface: var(--notes-success-surface, #1e2620);
   --color-danger: var(--notes-danger-text, #f5817d);
@@ -475,6 +485,7 @@
 /* These tokens follow the active appearance, including imported dark themes. */
 [data-theme='dark'] {
   --color-priority-two: #e8a06a;
+  --task-match-contrast-base: #fff;
   --depth-overlay:
     0 2px 4px color-mix(in srgb, var(--notes-scrim, #000000) 40%, transparent),
     0 12px 32px color-mix(in srgb, var(--notes-scrim, #000000) 55%, transparent);
