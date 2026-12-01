@@ -6,15 +6,12 @@ to you. Select a task to see its details.
 
 ## Add a task
 
-1. Select **Add task** beside the list title. Enter a name, such as `Call the dentist Friday at 2pm p2`.
-2. Read the title and deadline below the field. To keep a word in the name,
-   select its **Keep** button. For example, **Keep Friday in title** puts
-   Friday back in the name. You can use Tab to reach each button.
-3. Select **Add task** to save. A task without a deadline goes to **Inbox**.
-   **Upcoming** groups future deadlines by day.
+1. Select **Add task** beside the list title or in the command palette. A new line opens at the top of the list.
+2. Enter a name, such as `Call the dentist Friday at 2pm p2`. The line highlights each match and shows its value below the description. To remove a match, put the cursor just after it and press Backspace.
+3. Press Tab to enter a description or change a property. **Today** supplies today's date. **Inbox** starts with an empty deadline.
+4. Press Enter in the name or description to save the task and start another line. Press Esc to discard the open line. A click outside the line closes it if both fields are empty.
 
-You can also set the deadline, priority, and assignee with the controls below
-the name. Choose **P1**, **P2**, or **P3** to show a priority beside the task
+Use the properties to set a deadline, repeat rule, priority, assignee, or reminder. Choose **P1**, **P2**, or **P3** to show a priority beside the task
 name. **P4** is the default and leaves the priority off the list.
 
 A task belongs to the workspace in which you make it. Use **Assigned

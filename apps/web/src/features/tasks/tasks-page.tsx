@@ -83,17 +83,6 @@ function TaskListPage({
   const scope = useTaskScope(workspaceId, list.id, view);
   const accountId = view.account?.accountId ?? '';
   const directory = useTaskDirectory();
-  const people =
-    directory.get(workspaceId) ??
-    (view.account
-      ? [
-          {
-            accountId,
-            name: view.account.name || view.account.email || 'You',
-            timeZone: view.zone,
-          },
-        ]
-      : []);
   const navigate = useNavigate();
   const location = useLocation();
   const requestedTask = useParams().taskId ?? query.get('task');
@@ -101,8 +90,11 @@ function TaskListPage({
   const detailOpener = useRef<HTMLElement | null>(null);
   const opened = useRef<string | null>(null);
   useEffect(() => {
-    if (query.has('add')) setAdding(true);
-  }, [query]);
+    if (query.has('add')) {
+      setAdding(true);
+      document.getElementById('task-title')?.focus();
+    }
+  }, [query, location.key]);
   useEffect(() => {
     if (!requestedTask) {
       opened.current = null;
@@ -320,9 +312,9 @@ function TaskListPage({
         setFailure('The new order could not be saved on this device.'),
       );
   }
-  const closeAdd = () => {
+  const closeAdd = (restoreFocus: boolean) => {
     setAdding(false);
-    if (!side.drawer) addButton.current?.focus();
+    if (restoreFocus) addButton.current?.focus();
     if (query.has('add')) {
       const next = createSearchParams(query);
       next.delete('add');
@@ -344,16 +336,27 @@ function TaskListPage({
         <TaskEditor
           key={editorKey + ':' + (query.get('title') ?? '')}
           initialTitle={editorKey === 0 ? (query.get('title') ?? '') : ''}
-          workspaceName={scope.names.get(workspaceId) ?? 'Workspace'}
+          workspaceId={workspaceId}
+          workspaces={
+            scope.all
+              ? Array.from(scope.names, ([id, name]) => ({ id, name })).filter(
+                  ({ id }) => scope.roles.get(id) !== 'viewer',
+                )
+              : []
+          }
           created={() => resetEditor((k) => k + 1)}
           accountId={accountId}
           deviceId={view.store.deviceId}
-          members={people}
+          self={{
+            accountId,
+            name: view.account?.name || view.account?.email || 'Me',
+            timeZone: view.zone,
+          }}
           zone={view.zone}
           initialDate={list.id === 'today' ? today : ''}
           close={closeAdd}
-          save={(body) =>
-            enqueue(workspaceId, { operation: 'createTask', body })
+          save={(target, body) =>
+            enqueue(target, { operation: 'createTask', body })
           }
         />
       </Suspense>
@@ -458,6 +461,8 @@ function TaskListPage({
           readOnly ? undefined : (
             <Button
               ref={addButton}
+              ariaControls="task-line"
+              ariaExpanded={adding}
               disabled={!view.store}
               onClick={openAdd}
               icon={<PlusIcon />}
@@ -467,19 +472,7 @@ function TaskListPage({
           )
         }
       />
-      {side.drawer ? (
-        <Dialog
-          open={!!editor}
-          narrowSheet
-          onClose={closeAdd}
-          title="Add task"
-          titleId="task-add-heading"
-        >
-          <DialogBody>{editor}</DialogBody>
-        </Dialog>
-      ) : (
-        editor
-      )}
+      {editor}
       {requestedTask && !localTask && verified && !selected && (
         <Notice
           message={

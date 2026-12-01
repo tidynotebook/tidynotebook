@@ -10,6 +10,9 @@ import {
   taskCheckTargetClassName,
 } from '@notesapp/ui';
 import {
+  addDays,
+  formatCalendarDate,
+  parseCalendarDate,
   floatingTimeAt,
   taskDueState,
   type RepeatRule,
@@ -64,8 +67,14 @@ export function dayLabel(date: string, full = false) {
   return (full ? fullDay : shortDay).format(new Date(date + 'T12:00:00Z'));
 }
 export function deadlineLabel(due: TaskDue, now: number, zone: string) {
+  const today = floatingTimeAt(now, zone).date;
+  const local = parseCalendarDate(today);
   const day =
-    due.date === floatingTimeAt(now, zone).date ? 'Today' : dayLabel(due.date);
+    due.date === today
+      ? 'Today'
+      : local && due.date === formatCalendarDate(addDays(local, 1))
+        ? 'Tomorrow'
+        : dayLabel(due.date);
   return due.time ? day + ', ' + due.time : day;
 }
 const weekdayNames = [
@@ -79,7 +88,7 @@ const weekdayNames = [
   'Sunday',
 ];
 
-export function repeatLabel(rule: RepeatRule) {
+export function repeatLabel(rule: RepeatRule, compact = false) {
   const { pattern, interval } = rule;
   const period = interval === 1 ? '' : ' every ' + interval + ' ';
   switch (pattern.frequency) {
@@ -94,6 +103,14 @@ export function repeatLabel(rule: RepeatRule) {
       );
     case 'monthly': {
       const on = pattern.on;
+      if (compact && interval === 1 && 'ordinal' in on)
+        return (
+          (on.ordinal === 'last'
+            ? 'Last'
+            : ['', '1st', '2nd', '3rd', '4th'][on.ordinal]) +
+          ' ' +
+          weekdayNames[on.weekday]
+        );
       const day =
         'day' in on
           ? on.day === 'last'

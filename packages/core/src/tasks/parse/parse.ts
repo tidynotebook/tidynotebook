@@ -29,7 +29,6 @@ export interface TaskParseContext {
   readonly timeZone: string;
   readonly dateOrder: DateOrder;
   readonly members: readonly TaskMember[];
-  readonly keep: readonly InputRange[];
 }
 
 type ParsedValue =
@@ -71,7 +70,7 @@ const timeWords =
 export function parseTaskInput(text: string, context: TaskParseContext) {
   const parts: TaskPart[] = [],
     issues: ParseIssue[] = [];
-  const occupied: InputRange[] = [...context.keep];
+  const occupied: InputRange[] = [];
   const free = (range: InputRange) =>
     !occupied.some((other) => overlaps(range, other));
   function accept(range: InputRange, part: ParsedValue) {

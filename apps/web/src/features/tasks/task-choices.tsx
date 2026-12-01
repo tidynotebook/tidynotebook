@@ -54,9 +54,9 @@ export function TaskChoices({
 }) {
   const priorityMenu = (
     <Menu
-      label="Priority"
+      label={row || priority === 4 ? 'Priority' : 'Priority, P' + priority}
       icon={<PriorityMark priority={priority} />}
-      trigger={row ? 'field' : 'chip'}
+      trigger={row ? 'field' : 'property'}
       items={([1, 2, 3, 4] as const).map((p) => ({
         id: String(p),
         label: 'P' + p,
@@ -83,7 +83,11 @@ export function TaskChoices({
   );
   return row ? (
     <>
-      <TaskFieldRow label="Priority">{priorityMenu}</TaskFieldRow>
+      <TaskFieldRow
+        label={row || priority === 4 ? 'Priority' : 'Priority, P' + priority}
+      >
+        {priorityMenu}
+      </TaskFieldRow>
       <TaskFieldRow label="Assignee">{assigneeMenu}</TaskFieldRow>
     </>
   ) : (
@@ -148,7 +152,7 @@ function AssigneePicker({
     <>
       <Button
         ref={anchor}
-        size="compact"
+        size={row ? 'compact' : 'property'}
         variant="ghost"
         truncateLabel
         label={'Assignee, ' + value}

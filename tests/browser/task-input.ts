@@ -6,7 +6,7 @@ const session = process.env.UI_AUDIT_SESSION;
 const workspace = process.env.TASK_WORKSPACE_ID;
 assert.ok(session && workspace, 'Set UI_AUDIT_SESSION and TASK_WORKSPACE_ID.');
 const origin = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3000';
-const title = 'Meet Friday team ' + randomUUID().slice(0, 8);
+const title = 'Meet the team ' + randomUUID().slice(0, 8);
 
 function browser(...args: string[]) {
   return execFileSync(
@@ -33,21 +33,54 @@ browser(
   '--fn',
   `document.activeElement?.id === 'task-title' && document.activeElement.value === ${JSON.stringify(title)}`,
 );
+const description = '[aria-label="Description"]';
+function marks() {
+  return JSON.parse(
+    browser(
+      'eval',
+      'Array.from(document.querySelectorAll("#task-line mark"), node => node.textContent)',
+    ),
+  );
+}
+browser(
+  'fill',
+  '#task-title',
+  'Review the budget every 2nd tuesday at 10am p2',
+);
+browser('wait', '[aria-label="Priority, P2"]');
+assert.deepEqual(marks(), ['every 2nd tuesday', 'at 10am', 'p2']);
+browser('fill', '#task-title', 'Pay the parking fine fri 6pm p1');
+assert.deepEqual(marks(), ['fri 6pm', 'p1']);
+browser('press', 'Backspace');
+assert.deepEqual(marks(), ['fri 6pm']);
+browser('wait', '#task-line [aria-label="Priority"]');
+browser('press', 'Backspace');
+assert.equal(
+  browser('get', 'value', '#task-title'),
+  'Pay the parking fine fri 6pm',
+);
+browser('press', 'Backspace');
+assert.deepEqual(marks(), []);
+browser('wait', '#task-line [aria-label="Deadline, None"]');
+browser('click', 'main h1');
+assert.equal(browser('get', 'value', '#task-title'), 'Pay the parking fine ');
 browser('fill', '#task-title', title + ' p1');
-browser('wait', '[aria-label="Keep Friday in title"]');
 browser('press', 'Tab');
-browser(
-  'wait',
-  '--fn',
-  'document.activeElement?.getAttribute("aria-label") === "Keep Friday in title"',
-);
+waitFor('document.activeElement.matches(' + JSON.stringify(description) + ')');
+for (const name of [
+  'Deadline, None',
+  'Repeat, None',
+  'Priority, P1',
+  'Assignee, Me',
+  'Reminder',
+]) {
+  browser('press', 'Tab');
+  waitFor(
+    `(document.activeElement.getAttribute('aria-label') || document.activeElement.textContent) === ${JSON.stringify(name)}`,
+  );
+}
+browser('focus', description);
 browser('press', 'Enter');
-browser(
-  'wait',
-  '--fn',
-  '!document.querySelector(\'[aria-label="Keep Friday in title"]\') && !!document.querySelector(\'[aria-label="Keep p1 in title"]\')',
-);
-browser('click', 'form button[type=submit]');
 const check = '[aria-label=' + JSON.stringify('Complete ' + title) + ']';
 browser('wait', check);
 assert.equal(
@@ -62,7 +95,13 @@ browser(
   '--fn',
   "document.activeElement?.id === 'task-title' && document.activeElement.value === ''",
 );
+browser('click', 'main h1');
+waitFor("!document.querySelector('#task-title')");
+browser('click', headerAdd);
 browser('press', 'Escape');
+waitFor(
+  "document.activeElement === document.querySelector('.ui-page-header button')",
+);
 browser('focus', '[data-task-row]:has(' + check + ') [data-task-list-row]');
 browser('press', 'Enter');
 browser(
@@ -194,9 +233,6 @@ for (const rowTitle of [
   'Keyboard gamma ',
 ]) {
   browser('fill', '#task-title', rowTitle + title.slice(-8));
-  waitFor(
-    "document.querySelector('form button[type=submit]')?.disabled === false",
-  );
   browser('press', 'Enter');
   waitFor(
     "document.activeElement?.id === 'task-title' && document.activeElement.value === ''",

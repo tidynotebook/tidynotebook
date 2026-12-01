@@ -4,6 +4,7 @@ import {
   floatingTimeAt,
   generateUUID,
   reminderInstant,
+  resolveTaskTime,
   type AutomaticReminderMinutes,
   type Task,
 } from '@notesapp/core';
@@ -44,9 +45,14 @@ export function ReminderButton({
   due,
   occurrenceId,
   save,
-  chip,
-  count = 0,
-}: ReminderFields & { chip?: boolean; count?: number }) {
+  draft,
+}: ReminderFields & {
+  draft?: {
+    reminders: readonly TaskReminder[];
+    zone: string;
+    remove: (id: string) => void;
+  };
+}) {
   const id = useId(),
     anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -54,22 +60,41 @@ export function ReminderButton({
     setOpen(false);
     anchor.current?.focus();
   }
+  function reminderValue(reminder: TaskReminder) {
+    if (reminder.kind === 'absolute') return reminder.time;
+    if (reminder.kind === 'automatic') return 'Automatic';
+    const deadline =
+      draft && due?.time
+        ? resolveTaskTime(due.date, due.time, draft.zone)
+        : null;
+    return deadline !== null && draft
+      ? floatingTimeAt(deadline - reminder.minutes * 60_000, draft.zone).time
+      : offsetLabel(reminder.minutes);
+  }
+  const reminders = draft?.reminders ?? [];
+  const value =
+    reminders.length === 1 && reminders[0]
+      ? reminderValue(reminders[0])
+      : reminders.length
+        ? reminders.length + ' reminders'
+        : 'Reminder';
   return (
     <>
       <Button
         ref={anchor}
-        variant={chip ? 'secondary' : 'ghost'}
-        size="compact"
-        icon={chip ? <BellIcon /> : <PlusIcon />}
-        className="self-start"
+        variant="ghost"
+        size={draft ? 'property' : 'compact'}
+        icon={draft ? <BellIcon /> : <PlusIcon />}
+        className={
+          draft ? (reminders.length ? undefined : 'text-muted!') : 'self-start'
+        }
+        label={draft && reminders.length ? 'Reminder, ' + value : undefined}
         ariaControls={id}
         ariaExpanded={open}
         ariaHasPopup="dialog"
         onClick={() => setOpen(!open)}
       >
-        {chip
-          ? 'Reminders' + (count ? ' (' + count + ')' : '')
-          : 'Add reminder'}
+        {draft ? value : 'Add reminder'}
       </Button>
       {open && (
         <TaskPicker
@@ -78,12 +103,30 @@ export function ReminderButton({
           anchor={anchor}
           onClose={close}
         >
-          <AddReminder
-            due={due}
-            occurrenceId={occurrenceId}
-            save={save}
-            close={close}
-          />
+          {draft &&
+            reminders.map((reminder) => (
+              <Button
+                key={reminder.id}
+                size="compact"
+                variant="ghost"
+                onClick={() => draft.remove(reminder.id)}
+              >
+                Remove{' '}
+                {reminder.kind === 'absolute'
+                  ? dayLabel(reminder.date) + ', ' + reminder.time
+                  : reminder.kind === 'relative'
+                    ? offsetLabel(reminder.minutes)
+                    : 'automatic reminder'}
+              </Button>
+            ))}
+          {reminders.length < 10 && (
+            <AddReminder
+              due={due}
+              occurrenceId={occurrenceId}
+              save={save}
+              close={close}
+            />
+          )}
         </TaskPicker>
       )}
     </>

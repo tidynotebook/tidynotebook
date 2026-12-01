@@ -570,7 +570,7 @@ export function Menu({
     | 'avatar'
     | 'value'
     | 'field'
-    | 'chip'
+    | 'property'
     | 'content-edge'
     | 'default';
   readonly triggerClassName?: string | undefined;
@@ -616,16 +616,17 @@ export function Menu({
 
   const menuId = menuIdOf(label);
 
-  const variant = trigger === 'chip' ? 'secondary' : 'ghost';
   const triggerClasses =
     trigger === 'row'
       ? listRowClasses('tree')
       : buttonClassName({
-          variant,
+          variant: 'ghost',
           size:
-            compact || trigger === 'field' || trigger === 'chip'
-              ? 'compact'
-              : 'default',
+            trigger === 'property'
+              ? 'property'
+              : compact || trigger === 'field'
+                ? 'compact'
+                : 'default',
           iconOnly: children === undefined,
           iconSize:
             trigger === 'toolbar'
@@ -709,7 +710,7 @@ export function Menu({
           {compact ? (
             <span
               className={compactButtonVisualClassName({
-                variant,
+                variant: 'ghost',
                 size: 'compact',
                 iconOnly: children === undefined,
                 endAligned: trigger === 'value',

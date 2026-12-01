@@ -54,6 +54,21 @@ import { defaultIconSize } from './icon-grid.ts';
 import { contrastRatio, textContrastMinimum } from './theme.ts';
 import { themes } from './themes/index.ts';
 
+await test('task properties use the facts type and a full touch target', () => {
+  const classes = buttonClassName({ variant: 'ghost', size: 'property' }).split(
+    ' ',
+  );
+  for (const token of [
+    'text-secondary',
+    'h-7',
+    'coarse:h-touch-target',
+    'px-1',
+    'gap-1',
+  ])
+    assert.ok(classes.includes(token));
+  assert.ok(classes.includes('focus-visible:outline-2'));
+});
+
 /** Every button appearance, with the name a failure message reads. */
 const variants: readonly ButtonVariant[] = [
   'primary',
