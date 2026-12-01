@@ -115,6 +115,13 @@ void test('C1 checks the ancestor that clips inline text', () =>
     '<p style="width:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span>The text is wider.</span></p>',
   ));
 
+void test('C1 finds a short line offset beyond its clipping edge', () =>
+  cases(
+    'C1 clipped text',
+    '<p style="width:100px;white-space:nowrap;overflow:hidden"><span style="margin-left:78px">Short line</span></p>',
+    '<p style="width:100px;white-space:nowrap;overflow:hidden"><span style="margin-left:12px">Short line</span></p>',
+  ));
+
 void test('C1 finds page-wide horizontal scrolling', () =>
   cases(
     'C1 page overflow',
@@ -131,12 +138,20 @@ void test('C2 requires more space between groups than inside them', () => {
   return cases('C2 group spacing', columns(8), columns(16));
 });
 
-void test('C3 finds 25/25/45/25 dialog padding', () => {
+void test('C3 finds 25/25/45/25 dialog padding', async () => {
   const panel = (
     bottom: number,
   ) => `<div role="dialog" aria-label="Channel" style="display:grid;width:226px;padding:24px 24px ${bottom}px;border:1px solid">
     <button>Close</button></div>`;
-  return cases('C3 dialog inset', panel(44), panel(24));
+  const report = await measure(panel(44));
+  assert.deepEqual(report.findings, [
+    {
+      rule: 'C3 dialog inset',
+      subject: 'Channel',
+      measurement: '25 / 25 / 45 / 25',
+    },
+  ]);
+  assert.deepEqual((await measure(panel(24))).findings, []);
 });
 
 void test('C4 finds 28 px and 32 px actions in one region', () =>
@@ -258,6 +273,29 @@ void test('C10 ignores an unchanged decoration around the focused control', () =
     { keyboard: true },
   ));
 
+void test('C10 requires a visible shadow when focus adds a ring', () =>
+  cases(
+    'C10 keyboard focus',
+    '<style>button:focus-visible{outline:none;box-shadow:0 0 0 3px transparent}</style><button>Close</button>',
+    '<style>button:focus-visible{outline:none;box-shadow:0 0 0 3px blue, 0 0 0 5px transparent}</style><button>Close</button>',
+    { keyboard: true },
+  ));
+
+void test('baseline rows use the same key as report findings', async () => {
+  const report = await measure(
+    '<button style="outline:none">Saved at 05:49</button>',
+    { keyboard: true },
+  );
+  const header = 'Mode\tState\tRule\tFinding\tSubject\tMeasurement\tCount\n';
+  const row =
+    'desktop-light\tstate\tC10 keyboard focus\tV43\tSaved at 05:49\tNo visible focus outline or ring\t1\n';
+  assert.deepEqual(compare(report, parseBaseline(header + row)), []);
+  assert.throws(
+    () => parseBaseline(header + row + row.replace('05:49', '<time>')),
+    /Duplicate UI audit baseline entry/,
+  );
+});
+
 void test('an empty baseline still requires its header', () => {
   assert.deepEqual(
     parseBaseline('Mode\tState\tRule\tFinding\tSubject\tMeasurement\tCount\n'),
@@ -367,6 +405,21 @@ void test('C4 compares ghost and filled actions in one row', () =>
     '<div role="dialog"><footer style="display:flex;align-items:center"><button style="height:32px;border:0;background:transparent">Cancel</button><button style="height:32px;border:0;background:navy">Save</button></footer></div>',
   ));
 
+void test('C4 compares top-aligned actions in one row', () =>
+  cases(
+    'C4 control height',
+    '<footer style="display:flex;align-items:start"><button style="height:32px;border:0;background:transparent">Cancel</button><button style="height:36px">Save</button></footer>',
+    '<footer style="display:flex;align-items:start"><button style="height:32px;border:0;background:transparent">Cancel</button><button style="height:32px">Save</button></footer>',
+  ));
+
+void test('C3 ignores hidden sheet footer variants', async () => {
+  const report = await measure(
+    '<div role="dialog" data-sheet style="position:absolute;top:200px;height:200px;width:300px"><footer data-phone-sheet-footer hidden><button>Alternate</button></footer><footer data-phone-sheet-footer><button style="height:44px">Continue</button></footer></div>',
+    { phone: true },
+  );
+  assert.deepEqual(report.findings, []);
+});
+
 void test('C1 measures the clearance under a title line', () =>
   cases(
     'C1 rule clearance',
@@ -392,6 +445,14 @@ void test('C2 catches a shifted field label and an uneven field gap', () => {
       <div class="ui-field-group" style="display:grid"><label>Inside</label></div>
     </div></div>`;
   return cases('C2 group spacing', form(30), form(0));
+});
+
+void test('C2 reports an overlap between stacked groups', () => {
+  const stack = (margin: number) => `<div role="dialog">
+    <div data-ui-layout="stack" style="display:grid;gap:16px">
+      <section>First</section><section>Second</section><section style="margin-top:${margin}px">Third</section>
+    </div></div>`;
+  return cases('C2 group spacing', stack(-24), stack(0));
 });
 
 void test('C4 compares a key cap with its containing line', () =>
@@ -445,6 +506,14 @@ void test('C6 compares the public footer columns', () =>
     { state: 'public-login' },
   ));
 
+void test('C6 requires the footer on public pages', () =>
+  cases(
+    'C6 footer structure',
+    '<main>Sign in</main>',
+    '<footer><h2 style="font:inherit">Product</h2><h2 style="font:inherit">Resources</h2><h2 style="font:inherit">Open source</h2></footer>',
+    { state: 'public-login' },
+  ));
+
 void test('C7 checks the painted track behind the reminder segments', () => {
   const segment = (
     fill: string,
@@ -471,18 +540,20 @@ void test('C5 checks the member avatar fill', () => {
   });
 });
 
-void test('C10 rejects command actions from an unchecked choice group in the accessibility tree', async () => {
+void test('C10 rejects command roles beside a checked choice in the accessibility tree', async () => {
   const page = await browser.newPage();
   try {
     const snapshot = async (role: string) => {
       await page.setContent(`<div role="menu" aria-label="Workspace">
         <button role="menuitemradio" aria-checked="true">Studio</button>
-        <div role="separator"></div><button role="${role}" aria-checked="false">Rename workspace</button></div>`);
+        <button role="${role}" aria-checked="false">Rename workspace</button></div>`);
       return page.getByRole('menu').ariaSnapshot();
     };
-    assert.ok(
-      checkCommandRoles(await snapshot('menuitemradio'), ['Rename workspace'])
-        .length,
+    assert.deepEqual(
+      checkCommandRoles(await snapshot('menuitemradio'), [
+        'Rename workspace',
+      ]).map(({ subject }) => subject),
+      ['Rename workspace'],
     );
     assert.deepEqual(
       checkCommandRoles(await snapshot('menuitem'), ['Rename workspace']),

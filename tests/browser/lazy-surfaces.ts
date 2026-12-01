@@ -79,8 +79,9 @@ try {
           'the first screen does not request action implementations',
         );
         const content = await page.locator('main').boundingBox();
+        const accountLabel = `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`;
         const account = page.getByRole('button', {
-          name: `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
+          name: accountLabel,
           exact: true,
         });
         await account.click();
@@ -150,7 +151,7 @@ try {
           await page.evaluate(() =>
             document.activeElement?.getAttribute('aria-label'),
           ),
-          'Account: UI review',
+          accountLabel,
         );
         if (phone)
           await page

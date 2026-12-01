@@ -460,10 +460,6 @@ export function checkLayout(options: CheckOptions) {
   }
 
   const actionBands = new Map<Element, Element[][]>();
-  const centerY = (item: Element) => {
-    const rect = bounds(item);
-    return rect.top + rect.height / 2;
-  };
   for (const item of targets) {
     if (
       !item.matches('button') ||
@@ -476,10 +472,16 @@ export function checkLayout(options: CheckOptions) {
       item.parentElement;
     if (!parent) continue;
     const bands = actionBands.get(parent) ?? [];
+    const box = bounds(item);
     const band = bands.find((items) =>
-      items.every(
-        (other) => Math.abs(centerY(item) - centerY(other)) <= tolerance,
-      ),
+      items.every((other) => {
+        const peer = bounds(other);
+        return (
+          overlap(box.top, box.bottom, peer.top, peer.bottom) >
+            Math.min(box.height, peer.height) / 2 &&
+          overlap(box.left, box.right, peer.left, peer.right) <= tolerance
+        );
+      }),
     );
     if (band) band.push(item);
     else bands.push([item]);
@@ -863,24 +865,23 @@ export function checkLayout(options: CheckOptions) {
       (item): item is Element =>
         item !== null && item !== undefined && active(item),
     );
-    const gaps = held
-      .slice(1)
-      .flatMap((item, index) => {
-        const before = held[index];
-        return before &&
-          item.parentElement !== before &&
-          !item.contains(before) &&
-          !before.contains(item)
-          ? [groupGap(before, item)]
-          : [];
-      })
-      .filter((gap) => gap >= 0);
+    const gaps = held.slice(1).flatMap((item, index) => {
+      const before = held[index];
+      return before &&
+        item.parentElement !== before &&
+        !item.contains(before) &&
+        !before.contains(item)
+        ? [groupGap(before, item)]
+        : [];
+    });
     const scale = [0, 2, 4, 8, 12, 16, 24, 32, 48];
     if (
       gaps.length > 0 &&
       ((gaps.length > 1 && Math.max(...gaps) - Math.min(...gaps) > tolerance) ||
         gaps.some(
-          (gap) => !scale.some((step) => Math.abs(gap - step) <= tolerance),
+          (gap) =>
+            gap < -tolerance ||
+            !scale.some((step) => Math.abs(gap - step) <= tolerance),
         ))
     )
       add('C2 group spacing', title, gaps.join(' / ') + ' px');
@@ -1215,7 +1216,7 @@ export function checkLayout(options: CheckOptions) {
       );
   }
 
-  if (state.startsWith('public-')) {
+  if (state.startsWith('public-') && !modal) {
     const footer = [...document.querySelectorAll('footer')].find(inActiveLayer);
     if (footer) {
       const columns = [...footer.querySelectorAll('h2, h3')]
@@ -1223,7 +1224,7 @@ export function checkLayout(options: CheckOptions) {
         .map(label);
       if (columns.join(' / ') !== 'Product / Resources / Open source')
         add('C6 footer structure', 'Public footer', columns.join(' / '));
-    }
+    } else add('C6 footer structure', 'Public footer', 'Missing');
   }
   if (topDialog && label(topDialog) === 'Add reminder') {
     const lead = byLabel(
@@ -1407,13 +1408,18 @@ export function checkLayout(options: CheckOptions) {
       const clip = box === element ? style : getComputedStyle(box);
       if (clip.textOverflow === 'ellipsis' || clip.webkitLineClamp !== 'none')
         break;
+      if (clip.display === 'inline' || clip.display === 'contents') continue;
       const size = bounds(box);
+      const left = size.left + box.clientLeft;
+      const top = size.top + box.clientTop;
       const x =
         /^(hidden|clip)$/.test(clip.overflowX) &&
-        rect.width > size.width + tolerance;
+        (rect.left < left - tolerance ||
+          rect.right > left + box.clientWidth + tolerance);
       const y =
         /^(hidden|clip)$/.test(clip.overflowY) &&
-        rect.height > size.height + tolerance;
+        (rect.top < top - tolerance ||
+          rect.bottom > top + box.clientHeight + tolerance);
       if (x || y) {
         add('C1 clipped text', label(element), x ? 'horizontal' : 'vertical');
         break;
@@ -1486,14 +1492,21 @@ export function focusPaint(control: Element) {
     return [null, '::before', '::after'].map((pseudo) => {
       const style = getComputedStyle(element, pseudo);
       const transparent =
-        /^(transparent|rgba\([^)]*,\s*0\)|.*\/\s*0(?:%|\.0+)?\))$/;
+        /^(transparent|rgba\([^)]*,\s*0(?:\.0+)?\)|.*\/\s*0(?:\.0+)?%?\))$/;
       const outline =
         parseFloat(style.outlineWidth) > 0 &&
         style.outlineStyle !== 'none' &&
         !transparent.test(style.outlineColor)
           ? style.outline
           : '';
-      const shadow = style.boxShadow === 'none' ? '' : style.boxShadow;
+      const shadow = (style.boxShadow.match(/(?:[^,(]+|\([^)]*\))+/g) ?? [])
+        .filter((layer) => {
+          const color = layer.match(/\b[a-z]+\([^)]*\)/i)?.[0];
+          return (
+            layer.trim() !== 'none' && (!color || !transparent.test(color))
+          );
+        })
+        .join(',');
       return (pseudo && style.content === 'none') || (!outline && !shadow)
         ? ''
         : outline + '|' + shadow;
@@ -1523,21 +1536,17 @@ export function checkCommandRoles(
   snapshot: string,
   commands: readonly string[],
 ): Finding[] {
-  const checked = /\[checked\]/;
   const roles = /^\s*- (menuitemradio|menuitemcheckbox) "([^"]+)"/;
-  return snapshot.split(/^\s*- separator.*$/m).flatMap((group) => {
-    if (checked.test(group)) return [];
-    return group.split('\n').flatMap((line) => {
-      const match = roles.exec(line);
-      const command = match?.[2];
-      if (!command || !commands.includes(command)) return [];
-      return [
-        {
-          rule: 'C10 choice role',
-          subject: command,
-          measurement: match?.[1] ?? '',
-        },
-      ];
-    });
+  return snapshot.split('\n').flatMap((line) => {
+    const match = roles.exec(line);
+    const command = match?.[2];
+    if (!command || !commands.includes(command)) return [];
+    return [
+      {
+        rule: 'C10 choice role',
+        subject: command,
+        measurement: match?.[1] ?? '',
+      },
+    ];
   });
 }

@@ -48,7 +48,11 @@ export function parseBaseline(source: string) {
       extra.length
     )
       throw new Error('Invalid UI audit baseline entry: ' + line);
-    const key = JSON.stringify([mode, state, rule, subject, measurement]);
+    const key = JSON.stringify([
+      mode,
+      state,
+      keyOf({ rule, subject, measurement }),
+    ]);
     if (keys.has(key))
       throw new Error('Duplicate UI audit baseline entry: ' + line);
     keys.add(key);
@@ -57,7 +61,11 @@ export function parseBaseline(source: string) {
   return entries;
 }
 
-export function keyOf({ rule, subject, measurement }: Finding) {
+export function keyOf({
+  rule,
+  subject,
+  measurement,
+}: Pick<Entry, 'rule' | 'subject' | 'measurement'>) {
   // The measured date and the invitation address change with the fixture.
   let normalized = subject
     .replace(
@@ -92,7 +100,7 @@ export function compare(report: Report, entries: Entry[]) {
   }
   const failures = [];
   for (const entry of entries) {
-    const key = JSON.stringify([entry.rule, entry.subject, entry.measurement]);
+    const key = keyOf(entry);
     const observed = actual.get(key);
     const count = observed?.count ?? 0;
     if (count !== entry.count)
