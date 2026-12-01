@@ -19,8 +19,20 @@ function browser(...args: string[]) {
   ).trim();
 }
 
-browser('open', new URL('/w/' + workspace + '/tasks/inbox?add=1', origin).href);
+browser('open', new URL('/w/' + workspace + '/tasks/inbox', origin).href);
+const headerAdd = '.ui-page-header button';
+browser('wait', headerAdd);
+assert.equal(browser('get', 'text', headerAdd), 'Add task');
+browser('focus', headerAdd);
+browser('press', 'Enter');
 browser('wait', '#task-title');
+browser('fill', '#task-title', title);
+browser('click', headerAdd);
+browser(
+  'wait',
+  '--fn',
+  `document.activeElement?.id === 'task-title' && document.activeElement.value === ${JSON.stringify(title)}`,
+);
 browser('fill', '#task-title', title + ' p1');
 browser('wait', '[aria-label="Keep Friday in title"]');
 browser('press', 'Tab');
@@ -38,6 +50,13 @@ browser(
 browser('click', 'form button[type=submit]');
 const check = '[aria-label=' + JSON.stringify('Complete ' + title) + ']';
 browser('wait', check);
+assert.equal(
+  browser(
+    'eval',
+    "!!(document.querySelector('#task-title').compareDocumentPosition(document.querySelector('[data-task-row]')) & Node.DOCUMENT_POSITION_FOLLOWING)",
+  ),
+  'true',
+);
 browser(
   'wait',
   '--fn',

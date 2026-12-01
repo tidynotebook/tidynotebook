@@ -97,6 +97,7 @@ function TaskListPage({
   const navigate = useNavigate();
   const location = useLocation();
   const requestedTask = useParams().taskId ?? query.get('task');
+  const addButton = useRef<HTMLButtonElement>(null);
   const detailOpener = useRef<HTMLElement | null>(null);
   const opened = useRef<string | null>(null);
   useEffect(() => {
@@ -264,8 +265,7 @@ function TaskListPage({
       buttons[index + direction] ??
       (removing ? buttons[index - direction] : undefined);
     if (next) next.focus();
-    else if (removing)
-      main?.querySelector<HTMLElement>('[data-add-task]')?.focus();
+    else if (removing) addButton.current?.focus();
   }
   function complete(task: Task, completion?: TaskCompletion) {
     return act(
@@ -322,6 +322,7 @@ function TaskListPage({
   }
   const closeAdd = () => {
     setAdding(false);
+    if (!side.drawer) addButton.current?.focus();
     if (query.has('add')) {
       const next = createSearchParams(query);
       next.delete('add');
@@ -329,22 +330,33 @@ function TaskListPage({
       setQuery(next, { replace: true });
     }
   };
-  const add = () => setAdding(true);
+  function openAdd() {
+    if (adding) document.getElementById('task-title')?.focus();
+    else setAdding(true);
+  }
   const editor =
-    adding && view.store ? (
-      <TaskEditor
-        key={editorKey + ':' + (query.get('title') ?? '')}
-        initialTitle={editorKey === 0 ? (query.get('title') ?? '') : ''}
-        workspaceName={scope.names.get(workspaceId) ?? 'Workspace'}
-        created={() => resetEditor((k) => k + 1)}
-        accountId={accountId}
-        deviceId={view.store.deviceId}
-        members={people}
-        zone={view.zone}
-        initialDate={list.id === 'today' ? today : ''}
-        close={closeAdd}
-        save={(body) => enqueue(workspaceId, { operation: 'createTask', body })}
-      />
+    adding && !readOnly && view.store ? (
+      <Suspense
+        fallback={
+          <LoadingState shape="list" rows={2} label="Loading task editor" />
+        }
+      >
+        <TaskEditor
+          key={editorKey + ':' + (query.get('title') ?? '')}
+          initialTitle={editorKey === 0 ? (query.get('title') ?? '') : ''}
+          workspaceName={scope.names.get(workspaceId) ?? 'Workspace'}
+          created={() => resetEditor((k) => k + 1)}
+          accountId={accountId}
+          deviceId={view.store.deviceId}
+          members={people}
+          zone={view.zone}
+          initialDate={list.id === 'today' ? today : ''}
+          close={closeAdd}
+          save={(body) =>
+            enqueue(workspaceId, { operation: 'createTask', body })
+          }
+        />
+      </Suspense>
     ) : null;
   const closeDetails = () => {
     if (location.state?.taskDetailsOpenedHere === true) void navigate(-1);
@@ -417,21 +429,10 @@ function TaskListPage({
       }
     />
   ) : null;
-  const addButton = !readOnly && (
-    <Button
-      className={rows.length ? 'self-start' : undefined}
-      variant="ghost"
-      data-add-task=""
-      onClick={add}
-      icon={<PlusIcon />}
-    >
-      Add task
-    </Button>
-  );
   return (
     <Page
       emptyState={
-        !adding && !view.loading && !view.failed && !rows.length ? (
+        !editor && !view.loading && !view.failed && !rows.length ? (
           <EmptyState
             icon={<TaskListIcon />}
             title={
@@ -444,7 +445,6 @@ function TaskListPage({
                 ? 'New tasks with a deadline today show here. Tasks without a deadline go to Inbox.'
                 : undefined
             }
-            action={addButton}
           />
         ) : null
       }
@@ -453,7 +453,33 @@ function TaskListPage({
         title={list.label}
         description={list.id === 'today' ? dayLabel(today, true) : undefined}
         count={view.loading ? undefined : rows.length}
+        actionLayout="inline"
+        actions={
+          readOnly ? undefined : (
+            <Button
+              ref={addButton}
+              disabled={!view.store}
+              onClick={openAdd}
+              icon={<PlusIcon />}
+            >
+              Add task
+            </Button>
+          )
+        }
       />
+      {side.drawer ? (
+        <Dialog
+          open={!!editor}
+          narrowSheet
+          onClose={closeAdd}
+          title="Add task"
+          titleId="task-add-heading"
+        >
+          <DialogBody>{editor}</DialogBody>
+        </Dialog>
+      ) : (
+        editor
+      )}
       {requestedTask && !localTask && verified && !selected && (
         <Notice
           message={
@@ -709,67 +735,20 @@ function TaskListPage({
           message="Older completions could not be read. Check the connection and try again."
         />
       )}
-      {!adding && rows.length > 0 && addButton}
       {side.drawer ? (
-        <>
-          <Dialog
-            open={adding}
-            narrowSheet
-            onClose={closeAdd}
-            title="Add task"
-            titleId="task-add-heading"
-          >
-            <DialogBody>
-              <Suspense
-                fallback={
-                  <LoadingState
-                    shape="list"
-                    rows={2}
-                    label="Loading task editor"
-                  />
-                }
-              >
-                {editor}
-              </Suspense>
-            </DialogBody>
-          </Dialog>
-          <Dialog
-            open={!!selected}
-            narrowSheet
-            headerActions
-            onClose={closeDetails}
-            title={
-              selected
-                ? (scope.names.get(selected.workspaceId) ?? 'Task details')
-                : 'Task details'
-            }
-            titleId="task-sheet-heading"
-          >
-            <DialogBody>
-              <Suspense
-                fallback={
-                  <LoadingState
-                    shape="list"
-                    rows={2}
-                    label="Loading task details"
-                  />
-                }
-              >
-                {details}
-              </Suspense>
-            </DialogBody>
-          </Dialog>
-        </>
-      ) : (
-        <>
-          <Suspense
-            fallback={
-              <LoadingState shape="list" rows={2} label="Loading task editor" />
-            }
-          >
-            {editor}
-          </Suspense>
-          <FrameSide>
+        <Dialog
+          open={!!selected}
+          narrowSheet
+          headerActions
+          onClose={closeDetails}
+          title={
+            selected
+              ? (scope.names.get(selected.workspaceId) ?? 'Task details')
+              : 'Task details'
+          }
+          titleId="task-sheet-heading"
+        >
+          <DialogBody>
             <Suspense
               fallback={
                 <LoadingState
@@ -781,8 +760,22 @@ function TaskListPage({
             >
               {details}
             </Suspense>
-          </FrameSide>
-        </>
+          </DialogBody>
+        </Dialog>
+      ) : (
+        <FrameSide>
+          <Suspense
+            fallback={
+              <LoadingState
+                shape="list"
+                rows={2}
+                label="Loading task details"
+              />
+            }
+          >
+            {details}
+          </Suspense>
+        </FrameSide>
       )}
     </Page>
   );
