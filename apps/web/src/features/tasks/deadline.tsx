@@ -248,16 +248,30 @@ function DeadlineForm({
           }}
         />
       )}
-      <TextField
-        id={id + '-time'}
-        label="Time"
-        placeholder="HH:MM"
-        value={time}
-        onChange={(next) => {
-          commitText();
-          setTime(next);
-        }}
-      />
+      <Inline gap={2} align="end">
+        <div className="min-w-0 flex-1">
+          <TextField
+            id={id + '-time'}
+            label="Time"
+            placeholder="HH:MM"
+            value={time}
+            onChange={(next) => {
+              commitText();
+              setTime(next);
+            }}
+          />
+        </div>
+        <Button
+          variant="ghost"
+          disabled={!time}
+          onClick={() => {
+            commitText();
+            setTime('');
+          }}
+        >
+          No time
+        </Button>
+      </Inline>
       <Button
         size="compact"
         variant="ghost"
