@@ -9,7 +9,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
-- Create tasks in a workspace and use them offline. Set deadlines, priorities, assignees, repeat rules and reminders. Receive reminders through Web Push or ntfy. Choose which connected apps can read or change tasks. Workspace exports include tasks, reminders and completion history.
+- Create tasks offline and enter deadlines, repeats, assignees and priorities in English. Use Today to find due and overdue tasks. Receive reminders through Web Push or ntfy.
+- Choose which connected apps can read or change notes and tasks. Workspace exports include tasks, reminders and completion history.
+- Drag either sidebar to change its width or hide it. Open task details beside the list on a large screen or in a sheet on a phone.
 
 ## 0.27.0 - 2026-11-29
 
