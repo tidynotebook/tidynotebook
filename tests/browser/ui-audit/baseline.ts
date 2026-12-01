@@ -11,13 +11,18 @@ export type Entry = {
 };
 
 export async function loadBaseline() {
-  const source = await readFile(
-    new URL('./baseline.tsv', import.meta.url),
-    'utf8',
+  return parseBaseline(
+    await readFile(new URL('./baseline.tsv', import.meta.url), 'utf8'),
   );
+}
+
+export function parseBaseline(source: string) {
+  const [header, ...lines] = source.trimEnd().split(/\r?\n/);
+  if (header !== 'Mode\tState\tRule\tFinding\tSubject\tCount')
+    throw new Error('Invalid UI audit baseline header.');
   const entries: Entry[] = [];
   const keys = new Set<string>();
-  for (const line of source.trim().split('\n').slice(1)) {
+  for (const line of lines) {
     const [mode, state, rule, finding, subject, occurrences, ...extra] =
       line.split('\t');
     const count = Number(occurrences);

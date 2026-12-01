@@ -20,7 +20,7 @@ export type State = {
   menuCommands?: readonly string[];
   phoneOnly?: boolean;
   desktopOnly?: boolean;
-  keyboard?: boolean;
+  keyboard?: (page: Page) => Locator;
   alignment?: Alignment[];
 };
 
@@ -372,7 +372,7 @@ export function inventory(fixture: Fixture): State[] {
       name: 'tasks-row-focus',
       path: today,
       ready: taskRow,
-      keyboard: true,
+      keyboard: (page) => page.locator('[data-task-list-row]').nth(1),
       act: async (ui) => {
         await ui.page.locator('[data-task-list-row]').first().focus();
         await ui.page.keyboard.press('ArrowDown');
@@ -472,7 +472,11 @@ export function inventory(fixture: Fixture): State[] {
       ready: noteReady,
       act: async (ui) => {
         await ui.button(/Open image/);
-        await expect(ui.page.getByRole('dialog').getByRole('img'));
+        const image = ui.page.getByRole('dialog').getByRole('img');
+        await expect(image);
+        await image.evaluate(async (element) => {
+          if (element instanceof HTMLImageElement) await element.decode();
+        });
       },
     },
     {

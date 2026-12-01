@@ -3,11 +3,13 @@ import { after, before, test } from 'node:test';
 import { chromium, type Browser } from 'playwright-core';
 import {
   checkCommandRoles,
+  checkKeyboardFocus,
   checkLayout,
+  focusPaint,
   type CheckOptions,
   type Rule,
 } from './check.ts';
-import { compare, type Entry } from './baseline.ts';
+import { compare, parseBaseline, type Entry } from './baseline.ts';
 
 let browser: Browser;
 before(async () => {
@@ -27,7 +29,7 @@ async function measure(
     alignment,
     state,
     pointerMenu,
-  }: Omit<CheckOptions, 'roles'> & { phone?: boolean } = {},
+  }: Omit<CheckOptions, 'roles'> & { phone?: boolean; keyboard?: boolean } = {},
 ) {
   const page = await browser.newPage({
     viewport: phone ? { width: 390, height: 844 } : { width: 600, height: 600 },
@@ -43,15 +45,21 @@ async function measure(
         button { font: inherit; min-width: 60px; border: 1px solid; }
       </style>
       ${markup}`);
+    const control = page.getByRole('button').first();
+    const beforeFocus = keyboard ? await control.evaluate(focusPaint) : null;
     if (keyboard || pointerMenu) await page.keyboard.press('Tab');
     if (pointerMenu) await page.getByRole('button', { name: 'Open' }).click();
-    return await page.evaluate(checkLayout, {
+    const report = await page.evaluate(checkLayout, {
       ...options,
-      keyboard,
       ...(state ? { state } : {}),
       ...(pointerMenu ? { pointerMenu } : {}),
       ...(alignment ? { alignment } : {}),
     });
+    if (beforeFocus)
+      report.findings.push(
+        ...checkKeyboardFocus(beforeFocus, await control.evaluate(focusPaint)),
+      );
+    return report;
   } finally {
     await page.close();
   }
@@ -79,6 +87,13 @@ void test('C1 finds overlapping controls in one layer', () =>
     '<button>One</button><button style="margin-left: 5px">Two</button>',
   ));
 
+void test('C1 finds a control completely covered by another control', () =>
+  cases(
+    'C1 overlap',
+    '<style>button{position:absolute;top:0;left:0}</style><button>Before</button><button>After</button>',
+    '<style>button{position:absolute;top:0;left:0}button + button{left:100px}</style><button>Before</button><button>After</button>',
+  ));
+
 void test('C1 finds a pseudo-element rule through a Close button', () =>
   cases(
     'C1 rule clearance',
@@ -91,6 +106,13 @@ void test('C1 finds text clipped without an ellipsis', () =>
     'C1 clipped text',
     '<p style="width:40px;white-space:nowrap;overflow:hidden">The text is wider.</p>',
     '<p style="width:300px;white-space:nowrap;overflow:hidden">The text is wider.</p>',
+  ));
+
+void test('C1 checks the ancestor that clips inline text', () =>
+  cases(
+    'C1 clipped text',
+    '<p style="width:40px;white-space:nowrap;overflow:hidden"><span>The text is wider.</span></p>',
+    '<p style="width:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span>The text is wider.</span></p>',
   ));
 
 void test('C1 finds page-wide horizontal scrolling', () =>
@@ -133,6 +155,14 @@ void test('C7 finds a modal without a scrim', () => {
   return cases('C7 scrim', panel('transparent'), panel('rgb(0 0 0 / 40%)'));
 });
 
+void test('C7 checks that the scrim covers each viewport edge', () => {
+  const panel = (shift: number) =>
+    `<div style="position:fixed;inset:0;transform:translateX(${shift}px);background:rgb(0 0 0 / 40%)">
+    <div role="dialog" aria-modal="true" aria-label="Channel" style="margin:60px;background:white;width:200px">
+    <button>Close</button></div></div>`;
+  return cases('C7 scrim', panel(40), panel(0));
+});
+
 void test('C8 measures a control against the content edge', () => {
   const column = (offset: number) =>
     `<main><header>Today</header><button style="margin-left:${offset}px">Add task</button></main>`;
@@ -164,6 +194,25 @@ void test('C10 checks the outline after a Tab press', () =>
     '<style>button:focus-visible{outline:2px solid blue}</style><button>Close</button>',
     { keyboard: true },
   ));
+
+void test('C10 ignores an unchanged decoration around the focused control', () =>
+  cases(
+    'C10 keyboard focus',
+    '<style>div{box-shadow:0 0 4px gray}button{outline:none}</style><div><button>Close</button></div>',
+    '<style>div{box-shadow:0 0 4px gray}button{outline:none}div:has(:focus-visible){box-shadow:0 0 0 3px blue}</style><div><button>Close</button></div>',
+    { keyboard: true },
+  ));
+
+void test('an empty baseline still requires its header', () => {
+  assert.deepEqual(
+    parseBaseline('Mode\tState\tRule\tFinding\tSubject\tCount\n'),
+    [],
+  );
+  assert.throws(
+    () => parseBaseline('phone-light\ttest\tC10 touch target\tV43\tClose\t1\n'),
+    /Invalid UI audit baseline header/,
+  );
+});
 
 void test('the baseline rejects extra and stale occurrences of a fault', async () => {
   const report = await measure('<button style="height:36px">Close</button>', {

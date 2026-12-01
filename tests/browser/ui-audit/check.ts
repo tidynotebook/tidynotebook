@@ -64,7 +64,6 @@ export const typeRoles = [
 export type CheckOptions = {
   roles: readonly string[];
   alignment?: readonly Alignment[];
-  keyboard?: boolean;
   state?: string;
   pointerMenu?: boolean;
 };
@@ -207,11 +206,12 @@ export function checkLayout(options: CheckOptions) {
     element.matches(controlsSelector),
   );
   const targets = controls.filter((element) => hit(element));
+  const hittable = new Set(targets);
 
-  for (const [index, a] of targets.entries()) {
+  for (const [index, a] of controls.entries()) {
     if (a.matches(':disabled')) continue;
     const ra = bounds(a);
-    for (const b of targets.slice(index + 1)) {
+    for (const b of controls.slice(index + 1)) {
       if (
         layer(a) !== layer(b) ||
         a.contains(b) ||
@@ -222,12 +222,26 @@ export function checkLayout(options: CheckOptions) {
       const rb = bounds(b);
       const x = overlap(ra.left, ra.right, rb.left, rb.right);
       const y = overlap(ra.top, ra.bottom, rb.top, rb.bottom);
-      if (x > tolerance && y > tolerance)
-        add(
-          'C1 overlap',
-          [label(a), label(b)].sort().join(' / '),
-          `${round(x)} x ${round(y)} px`,
+      if (x <= tolerance || y <= tolerance) continue;
+      if (!hittable.has(a) || !hittable.has(b)) {
+        const at = document.elementsFromPoint(
+          Math.max(0, Math.min(width - 1, Math.max(ra.left, rb.left) + x / 2)),
+          Math.max(0, Math.min(height - 1, Math.max(ra.top, rb.top) + y / 2)),
         );
+        const first = at[0];
+        if (
+          !first ||
+          (!a.contains(first) && !b.contains(first)) ||
+          !at.some((item) => a.contains(item)) ||
+          !at.some((item) => b.contains(item))
+        )
+          continue;
+      }
+      add(
+        'C1 overlap',
+        [label(a), label(b)].sort().join(' / '),
+        `${round(x)} x ${round(y)} px`,
+      );
     }
   }
 
@@ -463,8 +477,10 @@ export function checkLayout(options: CheckOptions) {
         const rect = bounds(candidate);
         const style = getComputedStyle(candidate);
         return (
-          rect.width >= width - tolerance &&
-          rect.height >= height - tolerance &&
+          rect.left <= tolerance &&
+          rect.top <= tolerance &&
+          rect.right >= width - tolerance &&
+          rect.bottom >= height - tolerance &&
           candidate.checkVisibility({
             opacityProperty: true,
             visibilityProperty: true,
@@ -1100,19 +1116,26 @@ export function checkLayout(options: CheckOptions) {
       !visible(element, rect) ||
       !inActiveLayer(element) ||
       element.closest(note) ||
-      style.textOverflow === 'ellipsis' ||
-      style.webkitLineClamp !== 'none'
+      !rect.width
     )
       continue;
-    const box = bounds(element);
-    const x =
-      /^(hidden|clip)$/.test(style.overflowX) &&
-      rect.width > box.width + tolerance;
-    const y =
-      /^(hidden|clip)$/.test(style.overflowY) &&
-      rect.height > box.height + tolerance;
-    if (x || y)
-      add('C1 clipped text', label(element), x ? 'horizontal' : 'vertical');
+    for (let box: Element | null = element; box; box = box.parentElement) {
+      const clip = box === element ? style : getComputedStyle(box);
+      if (clip.textOverflow === 'ellipsis' || clip.webkitLineClamp !== 'none')
+        break;
+      const size = bounds(box);
+      const x =
+        /^(hidden|clip)$/.test(clip.overflowX) &&
+        rect.width > size.width + tolerance;
+      const y =
+        /^(hidden|clip)$/.test(clip.overflowY) &&
+        rect.height > size.height + tolerance;
+      if (x || y) {
+        add('C1 clipped text', label(element), x ? 'horizontal' : 'vertical');
+        break;
+      }
+      if (clip.position === 'fixed') break;
+    }
   }
   for (const field of controls) {
     if (
@@ -1164,39 +1187,53 @@ export function checkLayout(options: CheckOptions) {
     }
   }
 
-  const active = document.activeElement;
-  if (
-    options.keyboard &&
-    active &&
-    active.matches(controlsSelector) &&
-    visible(active)
-  ) {
-    const styles = [
-      active,
-      ...[active.closest('label'), active.parentElement].filter(
-        (element) => element !== null,
-      ),
-    ].flatMap((element) => [
-      getComputedStyle(element),
-      getComputedStyle(element, '::after'),
-      getComputedStyle(element, '::before'),
-    ]);
-    const painted = styles.some(
-      (style) =>
-        (parseFloat(style.outlineWidth) > 0 &&
-          style.outlineStyle !== 'none' &&
-          !missingPaint.test(style.outlineColor)) ||
-        (style.boxShadow !== 'none' && style.boxShadow !== ''),
-    );
-    if (!painted)
-      add(
-        'C10 keyboard focus',
-        label(active),
-        'No visible focus outline or ring',
-      );
-  }
-
   return { width, height, coarse, type, findings };
+}
+
+export function focusPaint(control: Element) {
+  const label =
+    control.getAttribute('aria-label') ?? control.textContent?.trim() ?? '';
+  const elements = new Set([
+    control,
+    control.closest('label'),
+    control.parentElement,
+  ]);
+  const paint = [...elements].flatMap((element) => {
+    if (!element) return [];
+    return [null, '::before', '::after'].map((pseudo) => {
+      const style = getComputedStyle(element, pseudo);
+      const transparent =
+        /^(transparent|rgba\([^)]*,\s*0\)|.*\/\s*0(?:%|\.0+)?\))$/;
+      const outline =
+        parseFloat(style.outlineWidth) > 0 &&
+        style.outlineStyle !== 'none' &&
+        !transparent.test(style.outlineColor)
+          ? style.outline
+          : '';
+      const shadow = style.boxShadow === 'none' ? '' : style.boxShadow;
+      return (pseudo && style.content === 'none') || (!outline && !shadow)
+        ? ''
+        : outline + '|' + shadow;
+    });
+  });
+  return { label, paint };
+}
+
+export function checkKeyboardFocus(
+  before: ReturnType<typeof focusPaint>,
+  after: ReturnType<typeof focusPaint>,
+): Finding[] {
+  if (
+    after.paint.some((paint, index) => paint && paint !== before.paint[index])
+  )
+    return [];
+  return [
+    {
+      rule: 'C10 keyboard focus',
+      subject: after.label,
+      measurement: 'No visible focus outline or ring',
+    },
+  ];
 }
 
 export function checkCommandRoles(

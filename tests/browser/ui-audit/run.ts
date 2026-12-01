@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { configureClient, syncNoticesAddress } from '@notesapp/api-client';
 import { chromium, type WebSocketRoute } from 'playwright-core';
 import { compare, loadBaseline } from './baseline.ts';
-import { checkCommandRoles, checkLayout, typeRoles } from './check.ts';
+import {
+  checkCommandRoles,
+  checkKeyboardFocus,
+  checkLayout,
+  focusPaint,
+  typeRoles,
+} from './check.ts';
 import { seed, signIn, type Fixture } from './fixture.ts';
 import { inventory, Screen } from './states.ts';
 
@@ -173,9 +179,20 @@ try {
       const member = await browser.newContext(contextOptions);
       await signedIn.addCookies(ownerCookies);
       await member.addCookies(memberCookies);
-      await signedIn.storageState({
-        path: join(dirname(fixturePath), 'ui-audit-session.json'),
-      });
+      if (name === selected[0]?.name) {
+        const state = await signedIn.storageState();
+        const file = await open(
+          join(dirname(fixturePath), 'ui-audit-session.json'),
+          'w',
+          0o600,
+        );
+        try {
+          await file.chmod(0o600);
+          await file.writeFile(JSON.stringify(state));
+        } finally {
+          await file.close();
+        }
+      }
       try {
         for (const state of states) {
           if ((state.phoneOnly && !phone) || (state.desktopOnly && phone))
@@ -212,6 +229,8 @@ try {
               'Navigation failed: ' + response?.status(),
             );
             await state.ready(page).waitFor({ state: 'visible' });
+            const keyboardTarget = state.keyboard?.(page);
+            const beforeFocus = await keyboardTarget?.evaluate(focusPaint);
             await state.act?.(new Screen(page, phone));
             const loading = page.locator(
               '[role="status"][aria-busy="true"]:visible',
@@ -250,9 +269,17 @@ try {
               roles: typeRoles,
               state: state.name,
               ...(state.pointerMenu ? { pointerMenu: true } : {}),
-              ...(state.keyboard ? { keyboard: true } : {}),
               ...(state.alignment ? { alignment: state.alignment } : {}),
             });
+            if (keyboardTarget && beforeFocus) {
+              const focused = keyboardTarget.and(page.locator(':focus'));
+              report.findings.push(
+                ...checkKeyboardFocus(
+                  beforeFocus,
+                  await focused.evaluate(focusPaint),
+                ),
+              );
+            }
             if (state.menuCommands) {
               const visibleMenu = page
                 .getByRole('menu')
