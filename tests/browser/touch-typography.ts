@@ -1135,7 +1135,7 @@ const findings = results.flatMap(({ variant, screen, issues }) =>
     return `${variant} ${screen}: ${JSON.stringify(detail)}`;
   }),
 );
-reportLegacyFindings(findings);
+await reportLegacyFindings(findings);
 
 type Result = {
   variant: string;

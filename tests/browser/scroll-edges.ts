@@ -352,7 +352,7 @@ try {
   );
 }
 assert.deepEqual(writes, []);
-reportLegacyFindings(findings);
+await reportLegacyFindings(findings);
 if (findings.length === 0)
   process.stdout.write(
     `PASS ${results.length} scroll edge states; no review writes\n`,

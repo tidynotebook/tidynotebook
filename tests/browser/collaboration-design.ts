@@ -1169,5 +1169,5 @@ export async function runCollaborationAudit(
       }
     }
   }
-  reportLegacyFindings(defects);
+  await reportLegacyFindings(defects);
 }

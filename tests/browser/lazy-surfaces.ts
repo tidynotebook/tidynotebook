@@ -209,4 +209,4 @@ try {
 } finally {
   await browser.close();
 }
-reportLegacyFindings(findings);
+await reportLegacyFindings(findings);

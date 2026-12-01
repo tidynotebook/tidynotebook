@@ -200,7 +200,7 @@ try {
 } finally {
   await browser.close();
 }
-reportLegacyFindings(findings);
+await reportLegacyFindings(findings);
 if (findings.length === 0)
   process.stdout.write(
     'Core design checks passed in both themes and widths.\n',

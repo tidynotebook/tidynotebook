@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { matchLegacyFindings } from './legacy-findings.ts';
 
@@ -42,4 +43,21 @@ void test('legacy findings reject an unexpected pass, timeout, or missing report
       ]),
     /without one complete finding report/,
   );
+});
+
+void test('a large report reaches the pipe before the browser check fails', () => {
+  const reporter = new URL('./legacy-findings.ts', import.meta.url);
+  const findings = new Array<string>(600).fill('finding '.repeat(24));
+  const result = spawnSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '--eval',
+      `import { reportLegacyFindings } from ${JSON.stringify(reporter.href)}; await reportLegacyFindings(${JSON.stringify(findings)}); process.exit(0);`,
+    ],
+    { encoding: 'utf8', timeout: 10_000 },
+  );
+  assert.equal(result.error, undefined);
+  assert.equal(result.status, 1);
+  matchLegacyFindings('check', result.status, result.stderr, findings);
 });
