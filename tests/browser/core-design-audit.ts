@@ -166,7 +166,9 @@ try {
             'The first tile and last row keep their focus outline inside the scroll edge.',
           );
         }
-        await page.goto(`${home}/notes/${note}/history`);
+        await page.goto(`${home}/notes/${note}`);
+        await page.getByRole('button', { name: 'Note actions' }).click();
+        await page.getByRole('menuitem', { name: 'Version history' }).click();
         const title = page.getByRole('heading', {
           name: 'Version history',
           exact: true,

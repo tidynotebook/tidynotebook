@@ -303,9 +303,12 @@ try {
         const box = await drawer.boundingBox();
         assert.equal(box?.x, 0);
         assert.equal(box?.width, Math.min(width - 56, 320));
-        const welcome = drawer.getByText('Welcome to tidy notebook', {
-          exact: true,
-        });
+        const welcome = drawer.getByText(
+          process.env.UI_AUDIT_TREE_NOTE ?? 'Welcome to tidy notebook',
+          {
+            exact: true,
+          },
+        );
         await welcome.waitFor();
         assert.deepEqual(
           await welcome.evaluate((e) => ({
@@ -315,7 +318,7 @@ try {
             whiteSpace: getComputedStyle(e).whiteSpace,
           })),
           {
-            name: 'Welcome to tidy notebook',
+            name: process.env.UI_AUDIT_TREE_NOTE ?? 'Welcome to tidy notebook',
             height: 20,
             overflow: 'ellipsis',
             whiteSpace: 'nowrap',

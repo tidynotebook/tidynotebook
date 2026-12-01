@@ -364,7 +364,10 @@ try {
         go = async (path: string) => {
           await p.goto(path.startsWith('http') ? path : `${home}${path}`);
           await p
-            .getByRole('button', { name: 'Account: UI review', exact: true })
+            .getByRole('button', {
+              name: `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
+              exact: true,
+            })
             .first()
             .waitFor();
         },
@@ -387,7 +390,10 @@ try {
       await p.locator('.ui-list-row').first().waitFor();
       await shot('all-notes');
       await p
-        .getByRole('button', { name: 'Account: UI review', exact: true })
+        .getByRole('button', {
+          name: `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
+          exact: true,
+        })
         .click();
       await p.getByRole('menuitem', { name: 'Settings' }).waitFor();
       await shot('account-menu');
@@ -442,7 +448,10 @@ try {
         await p.keyboard.press('Escape');
       }
       await p
-        .getByRole('button', { name: 'Workspace: Personal', exact: true })
+        .getByRole('button', {
+          name: `Workspace: ${process.env.UI_AUDIT_WORKSPACE_NAME ?? 'Personal'}`,
+          exact: true,
+        })
         .click();
       await checkChoiceMenu('workspace-menu');
       const moreActions = p
@@ -868,7 +877,10 @@ try {
       await closeSettingsAction();
       if (phone) {
         await d
-          .getByRole('button', { name: 'Account: UI review', exact: true })
+          .getByRole('button', {
+            name: `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
+            exact: true,
+          })
           .click();
         await d.getByRole('button', { name: 'Role', exact: true }).waitFor();
         await shot('admin-account-detail');
@@ -885,7 +897,7 @@ try {
       } else {
         await d
           .getByRole('button', {
-            name: 'Change the account of UI review',
+            name: `Change the account of ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
             exact: true,
           })
           .click();
@@ -952,7 +964,10 @@ try {
       await p.locator('.cm-editor').waitFor();
       await shot('note-editor');
       await p
-        .getByRole('button', { name: 'Account: UI review', exact: true })
+        .getByRole('button', {
+          name: `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
+          exact: true,
+        })
         .click();
       await p.getByRole('menuitem', { name: 'Settings' }).waitFor();
       await shot('note-account-menu');

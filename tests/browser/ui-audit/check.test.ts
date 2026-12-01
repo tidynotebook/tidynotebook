@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { chromium, type Browser } from 'playwright-core';
-import { checkLayout, type CheckOptions, type Rule } from './check.ts';
+import {
+  checkCommandRoles,
+  checkLayout,
+  type CheckOptions,
+  type Rule,
+} from './check.ts';
 import { compare, type Entry } from './baseline.ts';
 
 let browser: Browser;
@@ -20,6 +25,8 @@ async function measure(
     phone = false,
     keyboard = false,
     alignment,
+    state,
+    pointerMenu,
   }: Omit<CheckOptions, 'roles'> & { phone?: boolean } = {},
 ) {
   const page = await browser.newPage({
@@ -36,10 +43,13 @@ async function measure(
         button { font: inherit; min-width: 60px; border: 1px solid; }
       </style>
       ${markup}`);
-    if (keyboard) await page.keyboard.press('Tab');
+    if (keyboard || pointerMenu) await page.keyboard.press('Tab');
+    if (pointerMenu) await page.getByRole('button', { name: 'Open' }).click();
     return await page.evaluate(checkLayout, {
       ...options,
       keyboard,
+      ...(state ? { state } : {}),
+      ...(pointerMenu ? { pointerMenu } : {}),
       ...(alignment ? { alignment } : {}),
     });
   } finally {
@@ -176,4 +186,187 @@ void test('the baseline rejects extra and stale occurrences of a fault', async (
     ])[0]?.kind,
     'new',
   );
+});
+
+void test('C1 finds a curved standalone divider', () =>
+  cases(
+    'C1 curved divider',
+    '<p data-row-divider style="border-bottom:1px solid;border-radius:8px">Item</p>',
+    '<p data-row-divider style="border-bottom:1px solid">Item</p>',
+  ));
+
+void test('C1 finds a horizontal toolbar scroller on touch', () =>
+  cases(
+    'C1 toolbar overflow',
+    '<div role="toolbar" aria-label="Format" style="width:250px;overflow:auto"><div style="width:300px">Tools</div></div>',
+    '<div role="toolbar" aria-label="Format" style="width:300px;overflow:auto"><div style="width:300px">Tools</div></div>',
+    { phone: true },
+  ));
+
+void test('C1 checks ellipsis when a detail value has room to wrap', () =>
+  cases(
+    'C1 ellipsis',
+    '<aside style="height:200px"><span data-wrap-value style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100px">Second Tuesday of each month</span></aside>',
+    '<aside style="height:200px"><span data-wrap-value style="display:block;width:100px">Second Tuesday of each month</span></aside>',
+    { state: 'tasks-details-recurring' },
+  ));
+
+void test('C2 checks equal group gaps and the spacing scale', () =>
+  cases(
+    'C2 group spacing',
+    '<div role="dialog"><div data-ui-layout="stack"><section>One</section><section style="margin-top:10px">Two</section><section style="margin-top:20px">Three</section></div></div>',
+    '<div role="dialog"><div data-ui-layout="stack"><section>One</section><section style="margin-top:16px">Two</section><section style="margin-top:16px">Three</section></div></div>',
+  ));
+
+void test('C2 checks the gap before the Assigned group', () =>
+  cases(
+    'C2 group spacing',
+    '<nav aria-label="Task lists" style="display:grid;gap:8px"><a href="#">Upcoming</a><a href="#">Completed</a><h3 style="margin:0;font:inherit">Assigned</h3></nav>',
+    '<nav aria-label="Task lists" style="display:grid;gap:8px"><a href="#">Upcoming</a><a href="#">Completed</a><h3 style="margin:8px 0 0;font:inherit">Assigned</h3></nav>',
+  ));
+
+void test('C2 checks highlight padding and separation', () =>
+  cases(
+    'C2 mark spacing',
+    '<p><mark>Friday</mark> <mark>P1</mark></p>',
+    '<p><mark style="padding-inline:2px;margin-right:4px">Friday</mark> <mark style="padding-inline:2px">P1</mark></p>',
+  ));
+
+void test('C3 finds duplicate Close and Cancel actions', () =>
+  cases(
+    'C3 duplicate dismiss',
+    '<div role="dialog"><button aria-label="Close dialog"><svg width="12" height="12"><path d="M0 0 L12 12"/></svg></button><button>Cancel</button></div>',
+    '<div role="dialog"><button>Cancel</button></div>',
+  ));
+
+void test('C3 checks that a sheet footer is visible without scrolling', () => {
+  const sheet = (
+    top: number,
+  ) => `<div role="dialog" data-sheet style="position:relative;height:200px">
+    <footer data-phone-sheet-footer style="position:absolute;top:${top}px">
+      <button style="height:44px">Done</button>
+    </footer></div>`;
+  return cases('C3 sheet footer', sheet(210), sheet(150), { phone: true });
+});
+
+void test('C4 finds text and filled actions in the same footer', () =>
+  cases(
+    'C4 action recipe',
+    '<div role="dialog"><footer><button style="border:0;background:transparent">Cancel</button><button style="border:0;background:navy">Save</button></footer></div>',
+    '<div role="dialog"><footer><button style="border:1px solid;background:transparent">Cancel</button><button style="border:1px solid;background:navy">Save</button></footer></div>',
+  ));
+
+void test('C4 compares a key cap with its containing line', () =>
+  cases(
+    'C4 key cap',
+    '<span><kbd style="font:inherit;display:inline-flex;height:26px">Esc</kbd> closes</span>',
+    '<span><kbd style="font:inherit;display:inline-flex;height:20px">Esc</kbd> closes</span>',
+  ));
+
+void test('C4 checks the Settings section action recipe and size', () => {
+  const action = (size: number, border: string) =>
+    `<main><button style="height:${size}px;border:${border}"><svg width="12" height="12"><path d="M1 5 H10"/></svg>Add channel</button></main>`;
+  return cases('C4 section action', action(32, '0'), action(28, '1px solid'), {
+    state: 'settings-notifications',
+  });
+});
+
+void test('C8 checks the popover start and the page column end', async () => {
+  const view = (left: number, panelWidth: number) =>
+    `<main class="ui-page-column" style="width:270px"><button style="margin-left:20px" aria-expanded="true" aria-controls="menu">Priority</button></main>
+    <div id="menu" role="menu" style="position:absolute;left:${left}px;top:60px;width:${panelWidth}px">P1</div>`;
+  await cases('C8 overlay edge', view(35, 100), view(20, 100), {
+    state: 'tasks-composer-priority',
+  });
+  await cases('C8 overlay edge', view(20, 270), view(20, 100), {
+    state: 'tasks-row-menu',
+  });
+});
+
+void test('C8 checks the selected indicator edge', () => {
+  const choice = (gap: number) =>
+    `<div role="dialog" aria-label="Repeat"><button aria-pressed="true" style="display:flex;width:200px;gap:${gap}px">None<span data-menu-check>✓</span></button></div>`;
+  return cases('C8 indicator edge', choice(8), choice(145));
+});
+
+void test('C8 checks the same icon column across option rows', () => {
+  const choices = (
+    inset: number,
+  ) => `<div role="dialog" aria-label="Assignee"><div>
+    <button data-ui-row="menu" style="display:flex;padding-left:6px"><span class="ui-settings-copy">Me</span></button>
+    <button data-ui-row="menu" style="display:flex;padding-left:${inset}px"><span class="ui-settings-copy">Unassigned</span></button>
+    </div></div>`;
+  return cases('C8 icon column', choices(12), choices(6));
+});
+
+void test('C6 compares the public footer columns', () =>
+  cases(
+    'C6 footer structure',
+    '<footer style="font:inherit"><h2 style="font:inherit">Resources</h2><h2 style="font:inherit">Open source</h2></footer>',
+    '<footer style="font:inherit"><h2 style="font:inherit">Product</h2><h2 style="font:inherit">Resources</h2><h2 style="font:inherit">Open source</h2></footer>',
+    { state: 'public-login' },
+  ));
+
+void test('C7 checks the painted track behind the reminder segments', () => {
+  const segment = (
+    fill: string,
+  ) => `<div role="dialog" aria-label="Add reminder">
+    <div style="background:${fill}"><button aria-pressed="false">Before the deadline</button>
+    <button aria-pressed="true">At a time</button></div></div>`;
+  return cases('C7 segment track', segment('transparent'), segment('gray'));
+});
+
+void test('C5 checks the glyphs of different channel options', () => {
+  const channels = (
+    path: string,
+  ) => `<div role="dialog" aria-label="Add channel">
+    <div data-ui-row><svg width="12" height="12"><path d="M0 0 H10"/></svg><span>Browser</span></div>
+    <div data-ui-row><svg width="12" height="12"><path d="${path}"/></svg><span>ntfy</span></div></div>`;
+  return cases('C5 duplicate icon', channels('M0 0 H10'), channels('M0 0 V10'));
+});
+
+void test('C5 checks the member avatar fill', () => {
+  const avatar = (fill: string) =>
+    `<div id="task-line"><span class="rounded-full bg-sample" style="display:inline-block;background:${fill}">A</span></div>`;
+  return cases('C5 avatar style', avatar('gray'), avatar('purple'), {
+    state: 'tasks-composer-assignee',
+  });
+});
+
+void test('C10 rejects command actions from an unchecked choice group in the accessibility tree', async () => {
+  const page = await browser.newPage();
+  try {
+    const snapshot = async (role: string) => {
+      await page.setContent(`<div role="menu" aria-label="Workspace">
+        <button role="menuitemradio" aria-checked="true">Studio</button>
+        <div role="separator"></div><button role="${role}" aria-checked="false">Rename workspace</button></div>`);
+      return page.getByRole('menu').ariaSnapshot();
+    };
+    assert.ok(
+      checkCommandRoles(await snapshot('menuitemradio'), ['Rename workspace'])
+        .length,
+    );
+    assert.deepEqual(
+      checkCommandRoles(await snapshot('menuitem'), ['Rename workspace']),
+      [],
+    );
+  } finally {
+    await page.close();
+  }
+});
+
+void test('C10 checks focus-visible after a pointer opens a menu', () => {
+  const open = (
+    focus: string,
+  ) => `<button onmousedown="event.preventDefault()" onclick="menu.hidden=false; ${focus}">Open</button>
+    <div id="menu" role="menu" hidden><button id="item" role="menuitem">Action</button></div>`;
+  return cases('C10 pointer focus', open('item.focus()'), open(''), {
+    pointerMenu: true,
+  });
+});
+
+void test('C1 needs four pixels between a row action and its divider', () => {
+  const row = (padding: number) =>
+    `<div data-task-row style="padding-bottom:${padding}px;border-bottom:1px solid"><button aria-label="Change order of Draft">Order</button></div>`;
+  return cases('C1 rule clearance', row(2), row(5));
 });

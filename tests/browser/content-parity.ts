@@ -25,7 +25,10 @@ const module: unknown = await import(
 );
 assert.ok(hasChromium(module));
 const fixture: unknown = JSON.parse(
-  readFileSync('.local-app/review-fixture.json', 'utf8'),
+  readFileSync(
+    process.env.UI_AUDIT_FIXTURE ?? '.local-app/review-fixture.json',
+    'utf8',
+  ),
 );
 assert.ok(
   isRecord(fixture) &&
@@ -46,7 +49,8 @@ try {
     for (const scheme of ['light', 'dark'] as const) {
       const phone = width < 1024,
         c = await browser.newContext({
-          storageState: '.local-app/review-session.json',
+          storageState:
+            process.env.UI_AUDIT_STATE ?? '.local-app/review-session.json',
           reducedMotion: 'reduce',
           viewport: { width, height: phone ? 844 : 900 },
           hasTouch: phone,
@@ -118,7 +122,10 @@ try {
         .waitFor();
       await p
         .getByRole('link', {
-          name: 'Launch plan, in Projects/Website',
+          name:
+            typeof note.path === 'string' && !note.path.includes('/')
+              ? 'Launch plan'
+              : 'Launch plan, in Projects/Website',
           exact: true,
         })
         .waitFor();

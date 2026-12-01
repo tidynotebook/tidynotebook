@@ -161,8 +161,8 @@ try {
           }
           await page.getByRole('button', { name: 'More find options' }).click();
           const option = page
-            .locator('[role=dialog] button[role=switch]')
-            .filter({ hasText: 'Regular expression' });
+            .getByRole('dialog', { name: 'Find options' })
+            .getByRole('switch', { name: 'Regular expression', exact: true });
           if ((await option.getAttribute('aria-checked')) !== String(on))
             await option.click();
           await page.getByRole('button', { name: 'Done' }).click();

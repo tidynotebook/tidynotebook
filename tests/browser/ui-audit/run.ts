@@ -5,7 +5,7 @@ import { parseArgs } from 'node:util';
 import { configureClient, syncNoticesAddress } from '@notesapp/api-client';
 import { chromium, type WebSocketRoute } from 'playwright-core';
 import { compare, loadBaseline } from './baseline.ts';
-import { checkLayout, typeRoles } from './check.ts';
+import { checkCommandRoles, checkLayout, typeRoles } from './check.ts';
 import { seed, signIn, type Fixture } from './fixture.ts';
 import { inventory, Screen } from './states.ts';
 
@@ -244,9 +244,23 @@ try {
             });
             const report = await page.evaluate(checkLayout, {
               roles: typeRoles,
+              state: state.name,
+              ...(state.pointerMenu ? { pointerMenu: true } : {}),
               ...(state.keyboard ? { keyboard: true } : {}),
               ...(state.alignment ? { alignment: state.alignment } : {}),
             });
+            if (state.menuCommands) {
+              const visibleMenu = page
+                .getByRole('menu')
+                .filter({ visible: true })
+                .last();
+              report.findings.push(
+                ...checkCommandRoles(
+                  await visibleMenu.ariaSnapshot(),
+                  state.menuCommands,
+                ),
+              );
+            }
             assert.equal(
               report.coarse,
               phone,

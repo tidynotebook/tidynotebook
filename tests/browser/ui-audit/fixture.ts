@@ -177,7 +177,7 @@ export async function seed(origin: string): Promise<Fixture> {
   const planText = [
     '# Launch plan',
     '',
-    'Plan the next release with the group.',
+    'Plan the release with the group.',
     '',
     '- [ ] Review the budget',
     '- [x] Write the agenda',
@@ -200,7 +200,7 @@ export async function seed(origin: string): Promise<Fixture> {
     ],
     ['Projects/Long note.md', longText],
     ['Projects/Ideas.md', '# Ideas\n\nCollect ideas for the next release.\n'],
-    ['Personal/Notebook.md', '# Notebook\n\nPersonal reference.\n'],
+    ['Personal/Reading/Notebook.md', '# Notebook\n\nPersonal reference.\n'],
     ['Trash sample.md', '# Trash sample\n\nA disposable note.\n'],
     ['Projects/Tables.md', tableText],
     ['Projects/Picture.md', `# Picture\n\n![Audit sample](../${imagePath})\n`],

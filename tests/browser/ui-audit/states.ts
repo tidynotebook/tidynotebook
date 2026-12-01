@@ -16,6 +16,8 @@ export type State = {
   public?: boolean;
   member?: boolean;
   draft?: boolean;
+  pointerMenu?: boolean;
+  menuCommands?: readonly string[];
   phoneOnly?: boolean;
   desktopOnly?: boolean;
   keyboard?: boolean;
@@ -120,6 +122,7 @@ const taskAlignment: Alignment[] = [
     targets: 'button',
     text: 'Move to today',
     edge: 'right',
+    ink: true,
   },
 ];
 const deadlineAlignment: Alignment[] = [
@@ -316,6 +319,7 @@ export function inventory(fixture: Fixture): State[] {
     },
     {
       name: 'tasks-row-menu',
+      pointerMenu: true,
       path: today,
       ready: taskRow,
       act: async (ui) => {
@@ -421,7 +425,13 @@ export function inventory(fixture: Fixture): State[] {
     },
     { name: 'note-meeting', path: meeting, ready: noteReady },
     { name: 'note-long', path: long, ready: noteReady },
-    { name: 'note-more-menu', path: plan, ready: noteReady, act: noteMenu },
+    {
+      name: 'note-more-menu',
+      path: plan,
+      ready: noteReady,
+      act: noteMenu,
+      pointerMenu: true,
+    },
     {
       name: 'note-slash',
       path: plan,
@@ -434,7 +444,7 @@ export function inventory(fixture: Fixture): State[] {
         await ui.page.keyboard.press('Enter');
         await ui.page.keyboard.type('/');
         await expect(
-          ui.page.locator('.cm-tooltip').filter({ visible: true }).first(),
+          ui.page.locator('.cm-tooltip-autocomplete [role=option]').first(),
         );
       },
     },
@@ -546,12 +556,20 @@ export function inventory(fixture: Fixture): State[] {
     },
     {
       name: 'shell-workspace-menu',
+      pointerMenu: true,
+      menuCommands: [
+        'Members and invites',
+        'Rename workspace',
+        'New workspace',
+        'Leave workspace',
+      ],
       path: today,
       ready: taskRow,
       act: (ui) => ui.workspaceMenu(),
     },
     {
       name: 'shell-account-menu',
+      pointerMenu: true,
       path: today,
       ready: taskRow,
       act: (ui) => ui.accountMenu(),
@@ -586,25 +604,17 @@ export function inventory(fixture: Fixture): State[] {
     },
     {
       name: 'shell-sign-out',
-      path: plan,
-      ready: noteReady,
+      path: home,
+      ready: notesReady,
       draft: true,
       prepare: async (ui) => {
         await keepNoteDraftLocal(ui);
         await ui.page.route('**/api/auth/sign-out', (route) => route.abort());
       },
       act: async (ui) => {
-        await ui.activate(ui.page.locator('.cm-content'));
-        await ui.page.keyboard.press('Control+End');
-        await ui.page.keyboard.insertText('\nDraft for the sign out check.');
-        await Promise.all([
-          ui.page.waitForRequest(
-            (request) =>
-              request.method() === 'POST' &&
-              new URL(request.url()).pathname.endsWith('/changesets'),
-          ),
-          ui.page.keyboard.press('Control+s'),
-        ]);
+        if (ui.phone) await drawer(ui);
+        await ui.button('New note');
+        await expect(ui.page.locator('.cm-content'));
         await ui.accountMenu();
         await ui.menu('Sign out');
         await ui.dialog('Sign out?');
@@ -680,6 +690,13 @@ export function inventory(fixture: Fixture): State[] {
     },
     {
       name: 'phone-workspace-menu',
+      pointerMenu: true,
+      menuCommands: [
+        'Members and invites',
+        'Rename workspace',
+        'New workspace',
+        'Leave workspace',
+      ],
       path: today,
       ready: taskRow,
       phoneOnly: true,
@@ -689,6 +706,18 @@ export function inventory(fixture: Fixture): State[] {
       name: 'settings-' + topic,
       path: settings(topic),
       ready: heading(title),
+      ...(topic === 'account'
+        ? {
+            alignment: [
+              {
+                scope: 'section[aria-label="Profile"]',
+                reference: '[data-setting-control] > .text-value',
+                targets: '[data-setting-control] > span[title]',
+                edge: 'right' as const,
+              },
+            ],
+          }
+        : {}),
     })),
     settingsState(
       'notifications',

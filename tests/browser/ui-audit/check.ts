@@ -1,5 +1,23 @@
 export type Rule =
   | 'C1 overlap'
+  | 'C1 ellipsis'
+  | 'C1 curved divider'
+  | 'C1 toolbar overflow'
+  | 'C2 mark spacing'
+  | 'C3 duplicate dismiss'
+  | 'C3 sheet footer'
+  | 'C4 action recipe'
+  | 'C4 key cap'
+  | 'C4 section action'
+  | 'C5 duplicate icon'
+  | 'C5 avatar style'
+  | 'C6 footer structure'
+  | 'C7 segment track'
+  | 'C8 overlay edge'
+  | 'C8 indicator edge'
+  | 'C8 icon column'
+  | 'C10 pointer focus'
+  | 'C10 choice role'
   | 'C1 rule clearance'
   | 'C1 clipped text'
   | 'C1 page overflow'
@@ -24,6 +42,7 @@ export type Alignment = {
   targets: string;
   edge: 'left' | 'right';
   text?: string;
+  ink?: boolean;
 };
 
 export const typeRoles = [
@@ -46,6 +65,8 @@ export type CheckOptions = {
   roles: readonly string[];
   alignment?: readonly Alignment[];
   keyboard?: boolean;
+  state?: string;
+  pointerMenu?: boolean;
 };
 
 export type Report = ReturnType<typeof checkLayout>;
@@ -294,7 +315,7 @@ export function checkLayout(options: CheckOptions) {
       )
         continue;
       const gap = Math.max(rect.top - rule.y, rule.y - rect.bottom);
-      if (gap >= 3) continue;
+      if (gap >= 4) continue;
       // A sticky header can hide a divider in the scroll region below it.
       const above = document.elementFromPoint(
         Math.max(
@@ -339,15 +360,20 @@ export function checkLayout(options: CheckOptions) {
     const action =
       control.matches('button') &&
       !!control.textContent?.trim() &&
-      parseFloat(css.borderTopWidth) > 0;
+      (parseFloat(css.borderTopWidth) > 0 ||
+        !missingPaint.test(css.backgroundColor));
     if (!row && !action) continue;
     const region =
-      (row ? control.parentElement : control.closest(dialog)) ??
+      (row
+        ? control.parentElement
+        : control.closest(
+            `${dialog}, [popover], [data-settings-scroll], .ui-dialog-footer, footer`,
+          )) ??
       control.parentElement?.closest(controlRegion) ??
       document.body;
     const role = row
       ? `row ${control.getAttribute('data-ui-row') ?? ''}`.trim()
-      : 'bordered action';
+      : 'button action';
     const parent = row ? (control.parentElement ?? region) : region;
     const groups = controlGroups.get(parent) ?? new Map<string, Element[]>();
     controlGroups.set(parent, groups);
@@ -489,6 +515,7 @@ export function checkLayout(options: CheckOptions) {
     targets: selector,
     edge,
     text,
+    ink,
   } of options.alignment ?? []) {
     for (const parent of document.querySelectorAll(scope)) {
       if (!visible(parent) || !inActiveLayer(parent)) continue;
@@ -498,7 +525,13 @@ export function checkLayout(options: CheckOptions) {
         if (!visible(target) || target === anchor || !inActiveLayer(target))
           continue;
         if (text !== undefined && target.textContent?.trim() !== text) continue;
-        const offset = bounds(target)[edge] - bounds(anchor)[edge];
+        const position = (element: Element) => {
+          if (!ink) return bounds(element)[edge];
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return range.getBoundingClientRect()[edge];
+        };
+        const offset = position(target) - position(anchor);
         if (Math.abs(offset) > tolerance)
           add(
             'C8 column alignment',
@@ -507,6 +540,496 @@ export function checkLayout(options: CheckOptions) {
           );
       }
     }
+  }
+
+  const state = options.state ?? '';
+  const button = 'button, [role="button"]';
+  const row = '[data-ui-row], [data-menu-row], [role="option"]';
+  const menu = '[role="menu"], [role="listbox"]';
+  const heading = 'h1, h2, h3, [role="heading"]';
+  const shown = (root: ParentNode, selector: string) =>
+    [...root.querySelectorAll(selector)].filter((item) => visible(item));
+  const byLabel = (root: ParentNode, selector: string, text: string) =>
+    shown(root, selector).find((item) => label(item) === text);
+  const groupGap = (before: Element, after: Element) =>
+    round(bounds(after).top - bounds(before).bottom);
+  const paint = (element: Element) =>
+    !missingPaint.test(getComputedStyle(element).backgroundColor);
+  const hasBorder = (element: Element) =>
+    parseFloat(getComputedStyle(element).borderTopWidth) > 0;
+  const visibleFooter = (panel: Element) => [
+    ...panel.querySelectorAll(
+      '.ui-dialog-footer, [data-phone-sheet-footer], footer',
+    ),
+  ];
+  const pickerFooter = (panel: Element) => {
+    const names = ['Cancel', 'Clear', 'Done', 'Add reminder'];
+    const action = [...panel.querySelectorAll(button)]
+      .filter((item) => names.includes(label(item)))
+      .at(-1);
+    return action?.parentElement ?? null;
+  };
+
+  for (const element of elements) {
+    if (
+      !element.matches(
+        'kbd, [role="toolbar"], [data-task-row], hr, [role="separator"], [data-row-divider]',
+      ) ||
+      !hit(element) ||
+      element.closest('article.text-note, .cm-content')
+    )
+      continue;
+    if (element.matches('kbd')) {
+      const line = parseFloat(
+        getComputedStyle(element.parentElement ?? element).lineHeight,
+      );
+      const outer = bounds(element).height;
+      if (Number.isFinite(line) && outer > line + tolerance)
+        add(
+          'C4 key cap',
+          label(element),
+          `${round(outer)} px outside ${line} px line`,
+        );
+    }
+    if (
+      element.matches('[role="toolbar"]') &&
+      coarse &&
+      element.scrollWidth > element.clientWidth + tolerance
+    )
+      add(
+        'C1 toolbar overflow',
+        label(element),
+        `${element.scrollWidth - element.clientWidth} px hidden`,
+      );
+    if (
+      element.matches(
+        '[data-task-row], hr, [role="separator"], [data-row-divider]',
+      )
+    ) {
+      const css = getComputedStyle(element);
+      if (parseFloat(css.borderLeftWidth) || parseFloat(css.borderRightWidth))
+        continue;
+      const bottom =
+        parseFloat(css.borderBottomWidth) &&
+        (parseFloat(css.borderBottomLeftRadius) ||
+          parseFloat(css.borderBottomRightRadius));
+      const top =
+        parseFloat(css.borderTopWidth) &&
+        (parseFloat(css.borderTopLeftRadius) ||
+          parseFloat(css.borderTopRightRadius));
+      if (bottom || top)
+        add(
+          'C1 curved divider',
+          label(element),
+          bottom ? 'bottom edge' : 'top edge',
+        );
+    }
+  }
+
+  for (const taskRow of shown(document, '[data-task-row]')) {
+    const border = parseFloat(getComputedStyle(taskRow).borderBottomWidth);
+    if (!border) continue;
+    const line = bounds(taskRow).bottom - border / 2;
+    for (const item of shown(taskRow, 'button[aria-label^="Change order"]')) {
+      const gap = line - bounds(item).bottom;
+      if (gap < 4 && gap >= 0 && inActiveLayer(item))
+        add(
+          'C1 rule clearance',
+          `${label(item)} / task row`,
+          `${round(gap)} px gap`,
+        );
+    }
+  }
+
+  const marks = elements.filter(
+    (element) =>
+      element.matches('mark') &&
+      !element.closest('article.text-note, .cm-content'),
+  );
+  for (const [index, mark] of marks.entries()) {
+    const css = getComputedStyle(mark);
+    if (!parseFloat(css.paddingLeft) || !parseFloat(css.paddingRight))
+      add('C2 mark spacing', 'Task match highlight', 'No horizontal padding');
+    const next = marks[index + 1];
+    if (
+      next?.parentElement === mark.parentElement &&
+      Math.abs(bounds(next).top - bounds(mark).top) <= tolerance
+    ) {
+      const gap = bounds(next).left - bounds(mark).right;
+      if (gap < 4)
+        add(
+          'C2 mark spacing',
+          'Adjacent task match highlights',
+          `${round(gap)} px gap`,
+        );
+    }
+  }
+
+  if (topDialog) {
+    const footer = [...visibleFooter(topDialog)];
+    const inferredFooter = pickerFooter(topDialog);
+    if (inferredFooter && !footer.some((item) => item.contains(inferredFooter)))
+      footer.push(inferredFooter);
+    for (const area of footer) {
+      const actions = shown(area, button).filter(
+        (item) => !!item.textContent?.trim(),
+      );
+      if (
+        actions.some(paint) &&
+        actions.some((item) => !paint(item) && !hasBorder(item))
+      )
+        add(
+          'C4 action recipe',
+          label(topDialog),
+          actions.map(label).join(' / '),
+        );
+      if (coarse && topDialog.matches('.phone-sheet, [data-sheet]')) {
+        const rect = bounds(area);
+        let insideScroller = false;
+        for (
+          let parent = area.parentElement;
+          parent && parent !== topDialog;
+          parent = parent.parentElement
+        ) {
+          if (/^(auto|scroll)$/.test(getComputedStyle(parent).overflowY))
+            insideScroller = true;
+        }
+        if (
+          insideScroller ||
+          rect.top < bounds(topDialog).top - tolerance ||
+          rect.bottom > Math.min(height, bounds(topDialog).bottom) + tolerance
+        )
+          add(
+            'C3 sheet footer',
+            label(topDialog),
+            'Actions extend beyond the visible sheet',
+          );
+      }
+    }
+    const closeGlyph = shown(topDialog, 'button[aria-label^="Close"]').some(
+      (item) => !!item.querySelector('svg'),
+    );
+    if (closeGlyph && byLabel(topDialog, button, 'Cancel'))
+      add('C3 duplicate dismiss', label(topDialog), 'Close icon and Cancel');
+  }
+
+  function compareGaps(title: string, blocks: (Element | null | undefined)[]) {
+    const held = blocks.filter(
+      (item): item is Element =>
+        item !== null && item !== undefined && visible(item),
+    );
+    const gaps = held
+      .slice(1)
+      .flatMap((item, index) => {
+        const before = held[index];
+        return before &&
+          item.parentElement !== before &&
+          !item.contains(before) &&
+          !before.contains(item)
+          ? [groupGap(before, item)]
+          : [];
+      })
+      .filter((gap) => gap >= 0);
+    const scale = [0, 2, 4, 8, 12, 16, 24, 32, 48];
+    if (
+      gaps.length > 1 &&
+      (Math.max(...gaps) - Math.min(...gaps) > tolerance ||
+        gaps.some(
+          (gap) => !scale.some((step) => Math.abs(gap - step) <= tolerance),
+        ))
+    )
+      add('C2 group spacing', title, gaps.join(' / ') + ' px');
+  }
+
+  for (const panel of dialogs) {
+    for (const group of shown(panel, ':scope > [data-ui-layout="stack"]')) {
+      const blocks = [...group.children].filter(
+        (item) =>
+          !item.matches('script,style') &&
+          !['absolute', 'fixed'].includes(getComputedStyle(item).position),
+      );
+      if (
+        blocks.every((item) =>
+          item.matches('section, [role="group"], [data-audit-group]'),
+        )
+      )
+        compareGaps(label(panel), blocks);
+    }
+  }
+  if (topDialog && label(topDialog) === 'Deadline') {
+    const options = shown(topDialog, '[data-ui-row="menu"]');
+    const calendar = topDialog.querySelector('[aria-label="Calendar"]');
+    const phrases = topDialog.querySelector('input[id$="-phrase"]');
+    const clock = topDialog.querySelector('input[id$="-time"]');
+    const repeat = shown(topDialog, button).find((item) =>
+      label(item).startsWith('Repeat'),
+    );
+    compareGaps('Deadline groups', [
+      phrases,
+      options[0],
+      options.at(-1),
+      calendar?.querySelector(heading) ?? calendar,
+      clock,
+      repeat,
+    ]);
+  }
+  if (state === 'tasks-today-composer' || state === 'tasks-composer-typing') {
+    const composer = document.querySelector('#task-line');
+    const group = shown(
+      document,
+      'main [role="heading"], main h2, main h3',
+    ).find((item) => label(item).startsWith('Overdue'));
+    if (composer && group && visible(composer)) {
+      const pad = parseFloat(
+        getComputedStyle(group.closest('main') ?? document.body).paddingTop,
+      );
+      const gap = groupGap(composer, group);
+      if (gap + tolerance < pad)
+        add(
+          'C2 group spacing',
+          'After task composer',
+          `${gap} px compared with ${pad} px inset`,
+        );
+    }
+  }
+  const lists = document.querySelector('nav[aria-label="Task lists"]');
+  if (lists && visible(lists)) {
+    const completed = shown(lists, 'a').find((item) =>
+      label(item).startsWith('Completed'),
+    );
+    const upcoming = shown(lists, 'a').find((item) =>
+      label(item).startsWith('Upcoming'),
+    );
+    const assigned = byLabel(lists, heading, 'Assigned');
+    if (
+      completed &&
+      upcoming &&
+      assigned &&
+      groupGap(completed, assigned) <= groupGap(upcoming, completed) + tolerance
+    )
+      add(
+        'C2 group spacing',
+        'Assigned task lists',
+        `${groupGap(completed, assigned)} px group gap`,
+      );
+  }
+
+  const sectionActions = {
+    'settings-notifications': 'Add channel',
+    'settings-api-keys-apps': 'Create API key',
+    'settings-members': 'Invite people',
+  };
+  for (const [topic, name] of Object.entries(sectionActions)) {
+    if (state !== topic) continue;
+    const action = byLabel(topDialog ?? document, button, name);
+    if (!action) continue;
+    const size = bounds(action).height;
+    const recipe = hasBorder(action)
+      ? 'bordered'
+      : paint(action)
+        ? 'filled'
+        : 'text';
+    const hasIcon = !!action.querySelector('svg');
+    if (
+      (!coarse &&
+        (Math.abs(size - 28) > tolerance ||
+          recipe !== 'bordered' ||
+          !hasIcon)) ||
+      (coarse && size < touch - tolerance)
+    )
+      add(
+        'C4 section action',
+        name,
+        `${round(size)} px, ${recipe}, ${hasIcon ? 'icon' : 'no icon'}`,
+      );
+  }
+
+  for (const trigger of shown(
+    document,
+    '[aria-expanded="true"][aria-controls]',
+  )) {
+    const panel = document.getElementById(
+      trigger.getAttribute('aria-controls') ?? '',
+    );
+    if (
+      !panel ||
+      !panel.matches(`${menu}, [popover], [role="dialog"]`) ||
+      !visible(panel) ||
+      panel.matches('.phone-sheet')
+    )
+      continue;
+    if (state === 'tasks-composer-priority') {
+      const shift = bounds(panel).left - bounds(trigger).left;
+      if (Math.abs(shift) > tolerance)
+        add(
+          'C8 overlay edge',
+          label(trigger),
+          `${round(shift)} px from trigger start`,
+        );
+    }
+    if (state === 'tasks-row-menu') {
+      const column = document.querySelector('.ui-page-column');
+      if (column) {
+        const outside = bounds(panel).right - bounds(column).right;
+        if (outside > tolerance)
+          add(
+            'C8 overlay edge',
+            label(trigger),
+            `${round(outside)} px past column end`,
+          );
+      }
+    }
+  }
+
+  if (topDialog && /^(Assignee|Repeat)$/.test(label(topDialog))) {
+    for (const item of shown(topDialog, 'button[aria-pressed="true"]')) {
+      const check = item.querySelector(
+        'svg:has(polyline[points="20 6 9 17 4 12"]), [data-menu-check]',
+      );
+      if (!check || !visible(check)) continue;
+      const inset = bounds(item).right - bounds(check).right;
+      const pad = parseFloat(getComputedStyle(item).paddingRight);
+      if (inset - pad > 4)
+        add(
+          'C8 indicator edge',
+          label(item),
+          `${round(inset)} px from row end`,
+        );
+    }
+    if (label(topDialog) === 'Assignee') {
+      const items = shown(topDialog, '[data-ui-row="menu"]');
+      const first = items[0]?.querySelector('.ui-settings-copy');
+      if (first)
+        for (const item of items.slice(1)) {
+          const text = item.querySelector('.ui-settings-copy');
+          if (
+            text &&
+            Math.abs(bounds(text).left - bounds(first).left) > tolerance
+          )
+            add(
+              'C8 icon column',
+              label(item),
+              `${round(bounds(text).left - bounds(first).left)} px label offset`,
+            );
+        }
+    }
+  }
+
+  if (state === 'note-plan') {
+    const rows = shown(document, '.cm-np-list-line');
+    const bullet = rows.find((line) => !line.querySelector('.cm-np-task'));
+    const anchor = bullet?.querySelector('.cm-np-list-body');
+    if (anchor)
+      for (const line of rows.filter((item) =>
+        item.querySelector('.cm-np-task'),
+      )) {
+        const text = line.querySelector('.cm-np-list-body');
+        if (
+          text &&
+          Math.abs(bounds(text).left - bounds(anchor).left) > tolerance
+        )
+          add(
+            'C8 column alignment',
+            'Markdown task text / left',
+            `${round(bounds(text).left - bounds(anchor).left)} px`,
+          );
+      }
+  }
+
+  if (state === 'tasks-details-recurring') {
+    for (const value of shown(
+      document,
+      'button[aria-label^="Repeat,"] .truncate, [data-wrap-value]',
+    )) {
+      const panel =
+        value.closest(`${dialog}, aside`) ?? value.parentElement?.parentElement;
+      const line = parseFloat(getComputedStyle(value).lineHeight);
+      if (
+        panel &&
+        value.scrollWidth > value.clientWidth + tolerance &&
+        bounds(panel).bottom - bounds(value).bottom >= line - tolerance
+      )
+        add(
+          'C1 ellipsis',
+          label(value),
+          'Text could wrap in the remaining space',
+        );
+    }
+  }
+
+  if (options.pointerMenu) {
+    const focused = document.activeElement?.closest(
+      '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"]',
+    );
+    if (focused && focused.matches(':focus-visible') && focused.closest(menu))
+      add(
+        'C10 pointer focus',
+        label(focused),
+        'Focus-visible after pointer activation',
+      );
+  }
+
+  if (state.startsWith('public-')) {
+    const footer = document.querySelector('footer');
+    if (footer) {
+      const columns = [...footer.querySelectorAll('h2, h3')].map(label);
+      if (columns.join(' / ') !== 'Product / Resources / Open source')
+        add('C6 footer structure', 'Public footer', columns.join(' / '));
+    }
+  }
+  if (topDialog && label(topDialog) === 'Add reminder') {
+    const lead = byLabel(
+      topDialog,
+      'button[aria-pressed]',
+      'Before the deadline',
+    );
+    const bar = lead?.parentElement;
+    if (bar && !paint(bar) && !hasBorder(bar))
+      add('C7 segment track', 'Reminder mode', 'No painted track');
+  }
+
+  if (topDialog && label(topDialog) === 'Add channel') {
+    const glyphs = new Map<string, string>();
+    for (const item of shown(topDialog, row)) {
+      const glyph = item.querySelector('svg');
+      if (!glyph) continue;
+      const path = glyph.innerHTML;
+      const name = label(item.querySelector('[data-setting-label]') ?? item);
+      const previous = glyphs.get(path);
+      if (previous && previous !== name)
+        add(
+          'C5 duplicate icon',
+          `${previous} / ${name}`,
+          'Same glyph in different options',
+        );
+      glyphs.set(path, name);
+    }
+  }
+
+  if (
+    state === 'tasks-composer-assignee' ||
+    state === 'tasks-details-recurring'
+  ) {
+    const canvas = document.createElement('canvas').getContext('2d');
+    if (canvas)
+      for (const avatar of elements.filter(
+        (item) =>
+          item.matches('[class*="rounded-full"][class*="bg-"]') &&
+          /^\p{L}$/u.test(item.textContent?.trim() ?? '') &&
+          (!!item.closest('#task-line') ||
+            !!item.closest('[role="dialog"], aside')),
+      )) {
+        canvas.clearRect(0, 0, 1, 1);
+        canvas.fillStyle = getComputedStyle(avatar).backgroundColor;
+        canvas.fillRect(0, 0, 1, 1);
+        const rgb = [...canvas.getImageData(0, 0, 1, 1).data].slice(0, 3);
+        if (Math.max(...rgb) - Math.min(...rgb) < 8)
+          add(
+            'C5 avatar style',
+            label(avatar),
+            'Neutral fill instead of a member color',
+          );
+      }
   }
 
   const roleStyles = new Map<string, string>();
@@ -538,7 +1061,7 @@ export function checkLayout(options: CheckOptions) {
   probe.remove();
   if (!roleStyles.size) throw new Error('No design type tokens found.');
   const note =
-    'article.text-note, .cm-content, .cm-tooltip-autocomplete, .note-content, [data-note-content]';
+    'article.text-note, .cm-content, .note-content, [data-note-content]';
   function inspectType(
     element: Element,
     value: string,
@@ -689,4 +1212,27 @@ export function checkLayout(options: CheckOptions) {
   }
 
   return { width, height, coarse, type, findings };
+}
+
+export function checkCommandRoles(
+  snapshot: string,
+  commands: readonly string[],
+): Finding[] {
+  const checked = /\[checked\]/;
+  const roles = /^\s*- (menuitemradio|menuitemcheckbox) "([^"]+)"/;
+  return snapshot.split(/^\s*- separator.*$/m).flatMap((group) => {
+    if (checked.test(group)) return [];
+    return group.split('\n').flatMap((line) => {
+      const match = roles.exec(line);
+      const command = match?.[2];
+      if (!command || !commands.includes(command)) return [];
+      return [
+        {
+          rule: 'C10 choice role',
+          subject: command,
+          measurement: match?.[1] ?? '',
+        },
+      ];
+    });
+  });
 }

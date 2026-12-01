@@ -12,7 +12,10 @@ const loaded: unknown = await import(
 );
 assert.ok(hasChromium(loaded));
 const fixture: unknown = JSON.parse(
-  readFileSync('.local-app/review-fixture.json', 'utf8'),
+  readFileSync(
+    process.env.UI_AUDIT_FIXTURE ?? '.local-app/review-fixture.json',
+    'utf8',
+  ),
 );
 assert.ok(isRecord(fixture) && typeof fixture.workspaceId === 'string');
 const home = `${process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3517'}/w/${fixture.workspaceId}`;
@@ -24,7 +27,8 @@ try {
       for (const kind of ['Settings', 'New folder']) {
         process.stdout.write(`CASE ${kind} reduced=${reduced} ${scheme}\n`);
         const c = await browser.newContext({
-          storageState: '.local-app/review-session.json',
+          storageState:
+            process.env.UI_AUDIT_STATE ?? '.local-app/review-session.json',
           viewport: { width: 390, height: 844 },
           hasTouch: true,
           isMobile: true,
@@ -41,12 +45,18 @@ try {
         const cdp = await c.newCDPSession(p);
         await p.goto(home);
         await p
-          .getByRole('button', { name: 'Account: UI review', exact: true })
+          .getByRole('button', {
+            name: `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
+            exact: true,
+          })
           .waitFor();
         const open = async () => {
           if (kind === 'Settings') {
             await p
-              .getByRole('button', { name: 'Account: UI review', exact: true })
+              .getByRole('button', {
+                name: `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
+                exact: true,
+              })
               .click();
             await p.getByRole('menuitem', { name: 'Settings' }).click();
             await p.locator('[role=dialog][data-sheet-ready]').waitFor();

@@ -241,7 +241,10 @@ const loaded: unknown = await import(
 );
 assert.ok(hasChromium(loaded));
 const fixture: unknown = JSON.parse(
-  readFileSync('.local-app/review-fixture.json', 'utf8'),
+  readFileSync(
+    process.env.UI_AUDIT_FIXTURE ?? '.local-app/review-fixture.json',
+    'utf8',
+  ),
 );
 assert.ok(isRecord(fixture) && typeof fixture.workspaceId === 'string');
 const base = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3517';
@@ -255,7 +258,8 @@ try {
     for (const scheme of ['light', 'dark'] as const) {
       const phone = width < 1024,
         c = await browser.newContext({
-          storageState: '.local-app/review-session.json',
+          storageState:
+            process.env.UI_AUDIT_STATE ?? '.local-app/review-session.json',
           viewport: { width, height: 900 },
           hasTouch: phone,
           isMobile: phone,
@@ -308,7 +312,10 @@ try {
       });
       await p.goto(`${base}/w/${fixture.workspaceId}`);
       await p
-        .getByRole('button', { name: 'Account: UI review', exact: true })
+        .getByRole('button', {
+          name: `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
+          exact: true,
+        })
         .waitFor();
       if (phone) {
         await p
@@ -330,7 +337,7 @@ try {
           .click();
       await p
         .getByRole('button', {
-          name: 'Actions for the note Home page',
+          name: `Actions for the note ${process.env.UI_AUDIT_TREE_NOTE ?? 'Home page'}`,
           exact: true,
         })
         .waitFor();
