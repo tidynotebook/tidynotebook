@@ -82,6 +82,10 @@ function restoreFixture(value: unknown): Fixture | null {
     memberEmail: value.memberEmail,
     plan: value.plan,
     planId: value.planId,
+    planWords:
+      'planWords' in value && typeof value.planWords === 'number'
+        ? value.planWords
+        : 24,
     meeting: value.meeting,
     long: value.long,
     ideas: value.ideas,

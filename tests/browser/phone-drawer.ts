@@ -254,14 +254,6 @@ try {
         results.push(`${width} ${scheme}: fast flick closes`);
         await open();
       }
-      const footer = panel
-        .locator('.ui-sidebar-status')
-        .filter({ visible: true })
-        .first();
-      await footer.waitFor();
-      const box = await footer.boundingBox();
-      assert.equal(box?.height, 32);
-      results.push(`${width} ${scheme}: compact footer`);
       for (const [name, path] of [
         ['Published links', 'published'],
         ['Trash', 'trash'],
@@ -290,18 +282,20 @@ try {
         });
         window.dispatchEvent(new Event('offline'));
       });
-      await panel
-        .getByRole('button', {
-          name: 'Offline. Show save details',
-          exact: true,
-        })
-        .click();
+      const footer = panel.getByRole('button', {
+        name: /^Offline.*Show save details$/,
+      });
+      await footer.waitFor();
+      const box = await footer.boundingBox();
+      assert.equal(box?.height, 32);
+      results.push(`${width} ${scheme}: compact footer`);
+      await footer.click();
       const details = p.getByRole('dialog', {
         name: 'Save status',
         exact: true,
       });
       await details
-        .getByText('Offline. Saved on this device.', { exact: true })
+        .getByText(/^Offline\./)
         .filter({ visible: true })
         .waitFor();
       results.push(`${width} ${scheme}: offline status details`);

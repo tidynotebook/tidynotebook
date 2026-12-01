@@ -37,6 +37,8 @@ assert.ok(
 );
 const note: unknown = fixture.files[0];
 assert.ok(isRecord(note) && typeof note.fileId === 'string');
+const planWords =
+  typeof fixture.planWords === 'number' ? fixture.planWords : 24;
 const base = process.env.UI_AUDIT_ORIGIN ?? 'http://10.20.30.98:3517',
   home = base + '/w/' + fixture.workspaceId,
   out = process.env.CONTENT_CAPTURE ?? '/tmp/review517/ds11/after';
@@ -148,7 +150,13 @@ try {
           .click();
       await p.goto(home + '/notes/' + note.fileId);
       await p.locator('.cm-content').waitFor();
-      await p.getByText('23 words', { exact: true }).waitFor();
+      const checkWordCount = async () => {
+        const count = p
+          .locator('[data-note-word-count]:visible')
+          .getByText(`${planWords} words`, { exact: true });
+        await count.waitFor();
+      };
+      if (!phone) await checkWordCount();
       await check('note');
       await p
         .getByRole('button', { name: 'Note actions', exact: true })
@@ -156,6 +164,7 @@ try {
       await p
         .getByRole('menuitem', { name: 'Version history', exact: true })
         .waitFor();
+      if (phone) await checkWordCount();
       await check('note-actions');
       await p
         .getByRole('menuitem', { name: 'Version history', exact: true })

@@ -238,12 +238,7 @@ try {
                         ['Privacy notice', 'privacy'],
                       ]
                     : section === 'accounts'
-                      ? [
-                          [
-                            phone ? '+ Invite a person' : 'Invite a person',
-                            'invite',
-                          ],
-                        ]
+                      ? [['Invite a person', 'invite']]
                       : section === 'api-keys-apps'
                         ? [['Create API key', 'key']]
                         : [];

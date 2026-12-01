@@ -485,7 +485,7 @@ try {
       await runFolderExpansion('Expand all folders');
       await p
         .getByRole('button', {
-          name: 'Actions for the note Home page',
+          name: `Actions for the note ${process.env.UI_AUDIT_TREE_NOTE ?? 'Home page'}`,
           exact: true,
         })
         .waitFor();
@@ -601,12 +601,12 @@ try {
       });
       await move.click();
       await p
-        .getByRole('dialog', { name: 'Move Personal to', exact: true })
+        .getByRole('dialog', { name: 'Move to folder', exact: true })
         .getByRole('treeitem')
         .first()
         .waitFor();
       const rootText = p
-        .getByRole('dialog', { name: 'Move Personal to', exact: true })
+        .getByRole('dialog', { name: 'Move to folder', exact: true })
         .getByRole('treeitem')
         .first()
         .locator('span.min-w-0.flex-1');
@@ -620,7 +620,7 @@ try {
       );
       await shot('move');
       const folderSearch = p
-        .getByRole('dialog', { name: 'Move Personal to', exact: true })
+        .getByRole('dialog', { name: 'Move to folder', exact: true })
         .getByRole('button', { name: 'Search folders', exact: true });
       if (await folderSearch.count()) {
         await folderSearch.click();
@@ -631,7 +631,7 @@ try {
           .waitFor({ state: 'hidden' });
       }
       await p
-        .getByRole('dialog', { name: 'Move Personal to', exact: true })
+        .getByRole('dialog', { name: 'Move to folder', exact: true })
         .getByRole('button', {
           name: phone ? 'Close dialog' : 'Cancel',
           exact: true,

@@ -354,7 +354,7 @@ export async function auditSettings(page: Page) {
         if (parts.length) {
           const first = Math.min(...parts.map((item) => box(item).top));
           const last = Math.max(...parts.map((item) => box(item).bottom));
-          if (h.classList.contains('coarse:h-11')) {
+          if (h.classList.contains('coarse:h-touch-target')) {
             eq('fixed header height', box(h).height, 44);
             eq(
               'fixed header top padding',

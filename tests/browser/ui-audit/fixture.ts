@@ -24,6 +24,7 @@ import {
   uploadAttachment,
   type CreateTaskInput,
 } from '@notesapp/api-client';
+import { markdownWordCount } from '@notesapp/markdown';
 import {
   deletionOf,
   documentOf,
@@ -366,6 +367,7 @@ export async function seed(origin: string): Promise<Fixture> {
     memberEmail,
     plan: `${home}/notes/${plan.fileId}`,
     planId: plan.fileId,
+    planWords: markdownWordCount(planText),
     meeting: `${home}/notes/${meeting.fileId}`,
     long: `${home}/notes/${long.fileId}`,
     ideas: `${home}/notes/${ideas.fileId}`,
@@ -389,6 +391,7 @@ export type Fixture = {
   memberEmail: string;
   plan: string;
   planId: string;
+  planWords: number;
   meeting: string;
   long: string;
   ideas: string;

@@ -338,6 +338,24 @@ export function inventory(fixture: Fixture): State[] {
       alignment: taskAlignment,
     },
     {
+      name: 'tasks-inbox-row-hover',
+      path: home + '/tasks/inbox',
+      ready: taskRow,
+      desktopOnly: true,
+      act: async (ui) => {
+        await ui.page
+          .locator('[data-task-list-row]')
+          .filter({ hasText: 'Write the agenda' })
+          .hover();
+        await expect(
+          ui.page.getByRole('button', {
+            name: 'Change order of Write the agenda',
+            exact: true,
+          }),
+        );
+      },
+    },
+    {
       name: 'tasks-row-hover',
       path: today,
       ready: taskRow,

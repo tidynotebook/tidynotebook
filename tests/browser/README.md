@@ -23,6 +23,17 @@ Use `--reuse-fixture --mode phone-dark --state settings-add-channel` to repeat
 one capture from the same deployment. The fixture and sign-in state stay under
 `.local-app/`. CI uploads the captures and reports.
 
+After a fresh UI audit, run the existing checks on the same deployment.
+The command uses disposable data and saves the result of each check in
+`.local-app/ui-audit/legacy/results.tsv`. A skipped check names its finding ID.
+
+```sh
+pnpm exec playwright-core install chromium
+export AGENT_BROWSER_EXECUTABLE_PATH
+AGENT_BROWSER_EXECUTABLE_PATH=$(node --input-type=module -e 'import { chromium } from "playwright-core"; process.stdout.write(chromium.executablePath())')
+pnpm exec bash tests/browser/ui-audit/legacy.sh
+```
+
 ## Existing checks
 
 `touch-typography.ts` checks the deployed application at 320 and 390 px, in
@@ -220,15 +231,9 @@ node tests/browser/search-vertical-cases.ts
 ## Frame notices
 
 `notice-alignment.ts` compares both edges of the update and storage notices
-with the note text and All notes columns. Use a signed-in agent-browser
-session on a disposable deployment. Set the viewport before each run. The
-service worker must have an update waiting, and the storage notice must
-be visible. For the storage notice, set `notesapp.persistence-asked` to
-`denied` in local storage and reload.
-
-```sh
-node tests/browser/notice-alignment.ts session-name 'http://localhost:3000/w/<workspace>/notes/<note>' 'http://localhost:3000/w/<workspace>'
-```
+with the note text and All notes columns. It uses the audit session,
+workspace and note. It supplies a waiting service worker and a denied
+storage state in the browser.
 
 ## Workspace collaboration
 

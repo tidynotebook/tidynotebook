@@ -124,7 +124,9 @@ browser('press', 'Escape');
 waitFor(
   "document.activeElement === document.querySelector('.ui-page-header button')",
 );
-browser('focus', '[data-task-row]:has(' + check + ') [data-task-list-row]');
+const savedRow = '[data-task-row]:has(' + check + ') [data-task-list-row]';
+browser('wait', savedRow);
+browser('focus', savedRow);
 browser('press', 'Enter');
 browser(
   'wait',

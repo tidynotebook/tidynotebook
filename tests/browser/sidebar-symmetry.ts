@@ -58,7 +58,7 @@ export async function auditSidebar(page: Page) {
       const trailing = row.closest('[aria-disabled="true"]')
         ? null
         : row.querySelector(':scope > .ui-sidebar-slot');
-      const y = coarse ? 8 : 4,
+      const y = coarse ? 12 : 4,
         x = coarse ? 12 : 8;
       eq('row top', parseFloat(s.paddingTop), y);
       eq('row bottom', parseFloat(s.paddingBottom), y);
@@ -68,7 +68,7 @@ export async function auditSidebar(page: Page) {
         const l = box(label);
         eq('content height', r.height, l.height + 2 * y);
         eq('single row line', l.height, 20);
-        eq('one line row', r.height, coarse ? 36 : 28);
+        eq('one line row', r.height, coarse ? 44 : 28);
         eq('text vertical symmetry', l.top - r.top, r.bottom - l.bottom);
       }
       if (leading) {
@@ -162,7 +162,7 @@ export async function auditSidebar(page: Page) {
       const r = box(switcher),
         first = switcher.firstElementChild,
         last = switcher.lastElementChild;
-      eq('switcher height', r.height, coarse ? 36 : 28);
+      eq('switcher height', r.height, coarse ? 44 : 28);
       if (first && last) {
         eq('switcher left', box(first).left - r.left, pad);
         eq('switcher right', r.right - box(last).right, pad);

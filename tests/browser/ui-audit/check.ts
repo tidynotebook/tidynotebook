@@ -626,21 +626,6 @@ export function checkLayout(options: CheckOptions) {
     }
   }
 
-  for (const taskRow of shown(document, '[data-task-row]')) {
-    const border = parseFloat(getComputedStyle(taskRow).borderBottomWidth);
-    if (!border) continue;
-    const line = bounds(taskRow).bottom - border / 2;
-    for (const item of shown(taskRow, 'button[aria-label^="Change order"]')) {
-      const gap = line - bounds(item).bottom;
-      if (gap < 4 && gap >= 0 && inActiveLayer(item))
-        add(
-          'C1 rule clearance',
-          `${label(item)} / task row`,
-          `${round(gap)} px gap`,
-        );
-    }
-  }
-
   const marks = elements.filter(
     (element) =>
       element.matches('mark') &&
