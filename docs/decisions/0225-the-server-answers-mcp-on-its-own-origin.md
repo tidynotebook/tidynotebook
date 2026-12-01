@@ -25,13 +25,13 @@ specification forbids. See [design 026](../design/026-a-remote-mcp-server.md).
 - `@modelcontextprotocol/server` is the one MCP library. Only `apps/server`
   imports it, in `apps/server/src/mcp/`.
 - The contract declares the endpoint with the protocol marker `mcp`, the
-  security scheme `mcpAccessToken` with its two scopes, and the Protected
+  security scheme `mcpAccessToken` with its area scopes, and the Protected
   Resource Metadata operation (RFC 9728) at the well-known path of the
   resource and at the root.
 - A request without a valid token answers `401` with a `WWW-Authenticate`
-  header that names the metadata address and the scope `notes:read`. A write
-  tool called with a read grant answers `403` with `error="insufficient_scope"`,
-  the scope `notes:read notes:write` and the metadata address.
+  header that names the metadata address and all area scopes, as amended by [0251](0251-consent-grants-access-to-each-area.md).
+  A tool called without its required scope answers `403` with `error="insufficient_scope"`,
+  the missing scope and the metadata address.
 - The protocol boundary of `apps/server/src/plugins/register.ts` answers a
   notification with `202` and no body.
 - A request that carries an `Origin` header answers `403` unless that origin

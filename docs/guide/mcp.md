@@ -64,14 +64,15 @@ on 25 October 2026.
 ## Allow access
 
 1. Sign in to tidy notebook in the browser if asked. Use the account whose
-   notes you want to connect.
-2. On **Allow access to your notes**, check the client identity and where your
+   notes or tasks you want to connect.
+2. On **Allow account access**, check the client identity and where your
    answer goes. The client chooses its own name. A name alone does not prove
    its identity. **Not verified** means the client registers itself. The page
    also warns when your answer goes to an app on this computer.
-3. If the app asks to change notes, choose **Read only** or **Read and write**
-   in **Access to give**. If it asks only to read, there is no access choice.
-4. Select **Allow** to give access. Select **Deny** if you do not want to give
+3. Choose **No access**, **Read** or **Read and write** for Notes and Tasks.
+   **Read only** gives read access to each requested area. **Everything
+   asked** selects the full request. Give access to at least one area to continue.
+4. Select **Allow** to give access. Select **Cancel** if you do not want to give
    access.
 5. Return to the terminal when the browser finishes. Keep the client running
    until it confirms the connection.
@@ -87,8 +88,8 @@ check. Ask the assistant: "Use tidy notebook to list my workspaces. Do not
 create or change any notes." The assistant uses
 `list_workspaces`. Check that the names match your account.
 
-To change from read-only access to write access later, revoke the connection
-in tidy notebook, then authenticate again and choose **Read and write**.
+To give an app more access later, start a new authorization request from
+the client. Check the choices for Notes and Tasks before you select **Allow**.
 
 ## Page through workspaces
 
@@ -128,7 +129,7 @@ reports. Report the client version and the failed step instead.
 
 ## Choose the access
 
-**Read only** lets the assistant list your workspaces and notes, read notes
+For Notes, **Read** lets the assistant list your workspaces and notes, read notes
 and earlier versions, search, and read backlinks and History. It cannot
 change a note.
 
@@ -157,6 +158,18 @@ refuses a write if the note changed. Rename, move and Move to Trash also
 keep this version check. Ask the assistant to read the note again before
 it tries a refused change. An edit that starts before a concurrent move to
 Trash can bring the note back. Both versions stay in History.
+
+## Work with tasks
+
+Task access is separate from note access. With **Read**, the assistant can
+use `list_tasks` to read a list, inspect one task or count tasks due today
+or earlier. **Read and write** also allows `create_task`, `update_task` and
+`complete_task`. These tools use structured deadlines, repeats and reminders.
+
+A task created without a workspace goes to your Personal workspace. A client
+can send a source link and a stable source key. A second creation with that key
+from the same client in the same workspace returns the existing task. To reopen
+a task, use the completion ID from the last completion.
 
 ## Revoke a connected app
 

@@ -2,7 +2,12 @@
 import { Buffer } from 'node:buffer';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { findOperation } from '@notesapp/api-contract';
-import { productName } from '@notesapp/core';
+import {
+  oauthAreaScopes,
+  oauthScopeAllowed,
+  productName,
+  type OAuthAreaScope,
+} from '@notesapp/core';
 import type {
   IdentityStoreHandle,
   OAuthTokenIdentity,
@@ -76,14 +81,14 @@ export function mcpProtocolError(status: number): ProtocolResult {
   });
 }
 
-function challenge(resource: string, write: boolean): ProtocolResult {
+function challenge(resource: string, missing?: OAuthAreaScope): ProtocolResult {
   return answer(
-    write ? 403 : 401,
-    { error: write ? 'insufficient_scope' : 'invalid_token' },
+    missing ? 403 : 401,
+    { error: missing ? 'insufficient_scope' : 'invalid_token' },
     [
       [
         'www-authenticate',
-        `Bearer resource_metadata="${new URL('/.well-known/oauth-protected-resource/mcp', resource).href}", scope="${write ? 'notes:read notes:write' : 'notes:read'}"${write ? ', error="insufficient_scope"' : ''}`,
+        `Bearer resource_metadata="${new URL('/.well-known/oauth-protected-resource/mcp', resource).href}", scope="${missing ?? oauthAreaScopes.join(' ')}"${missing ? ', error="insufficient_scope"' : ''}`,
       ],
     ],
   );
@@ -188,7 +193,7 @@ export function createMcpProtocol(
         return answer(200, {
           resource,
           authorization_servers: [`${config.origin}/api/auth`],
-          scopes_supported: ['notes:read', 'notes:write'],
+          scopes_supported: oauthAreaScopes,
           bearer_methods_supported: ['header'],
         });
       if (
@@ -207,8 +212,8 @@ export function createMcpProtocol(
               secretDigest.digest(token),
               resource,
             );
-      if (grant === null || !grant.scopes.includes('notes:read'))
-        return challenge(resource, false);
+      if (grant === null || !oauthScopeAllowed(grant.scopes.join(' ')))
+        return challenge(resource);
       const counted = await Promise.all([
         attempts.count(
           `mcp-grant:${secretDigest.digest(grant.grantId)}`,
@@ -233,11 +238,8 @@ export function createMcpProtocol(
       ) {
         const name = message.params?.name;
         const tool = tools.find((entry) => entry.definition.name === name);
-        if (
-          tool?.scope === 'notes:write' &&
-          !grant.scopes.includes('notes:write')
-        )
-          return challenge(resource, true);
+        if (tool && !grant.scopes.includes(tool.scope))
+          return challenge(resource, tool.scope);
       }
       return serve(
         request,

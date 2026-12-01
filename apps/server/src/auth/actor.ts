@@ -11,7 +11,7 @@
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { OperationId } from '@notesapp/api-contract';
+import { findOperation, type OperationId } from '@notesapp/api-contract';
 import type { FastifyRequest } from 'fastify';
 import type { Actor, ControlStanding } from '@notesapp/core';
 import { lockedAccountKeeps, sessionGrants, verifyActor } from '@notesapp/core';
@@ -85,6 +85,29 @@ const delegations = new AsyncLocalStorage<ToolDelegation>();
 function requireActiveDelegation(delegation: ToolDelegation): void {
   if (!delegation.active)
     throw new UnauthenticatedError('This tool call has ended.');
+}
+
+function allowsDelegatedOperation(id: OperationId, scopes: readonly string[]) {
+  if (
+    [
+      'listWorkspaces',
+      'getSyncProtocol',
+      'startSnapshot',
+      'getSnapshotPage',
+      'getChanges',
+    ].includes(id)
+  )
+    return scopes.includes('notes:read') || scopes.includes('tasks:read');
+  const operation = findOperation(id);
+  if (!operation) return false;
+  const area = operation.path.startsWith('/api/workspaces/{workspaceId}/tasks')
+    ? 'tasks'
+    : 'notes';
+  const write = !['get', 'head'].includes(operation.method);
+  return (
+    scopes.includes(area + ':read') &&
+    (!write || scopes.includes(area + ':write'))
+  );
 }
 
 /** No header, body, cookie or request property can install this capability. */
@@ -435,6 +458,10 @@ export function createIdentityAdapter(
         schemes.includes(operatorScheme)
       )
         throw new UnauthenticatedError('This tool cannot call this operation.');
+      if (!allowsDelegatedOperation(operation.id, delegation.grant.scopes))
+        throw new ForbiddenError(
+          'This grant needs more access for this operation.',
+        );
       const current = await dependencies.identity.sessionStanding(
         delegation.grant.authUserId,
       );

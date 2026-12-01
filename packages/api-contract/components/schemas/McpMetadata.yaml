@@ -25,7 +25,7 @@ properties:
     readOnly: true
     items:
       type: string
-      enum: ['notes:read', 'notes:write']
+      enum: ['notes:read', 'notes:write', 'tasks:read', 'tasks:write']
     description: The access scopes of this resource.
   bearer_methods_supported:
     type: array

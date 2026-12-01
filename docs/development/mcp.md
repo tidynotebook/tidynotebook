@@ -24,7 +24,9 @@ and no session. The modern path has no subscription slot. Neither path opens
 an event stream.
 
 The MCP endpoint answers JSON. An authentication refusal uses the OAuth error
-body and the discovery challenge. Every other refusal uses the JSON-RPC error
+body and the discovery challenge. A 401 challenge asks for
+`notes:read notes:write tasks:read tasks:write`. The person can reduce the request
+on the consent screen. A 403 scope challenge names only the scope the tool needs. Every other refusal uses the JSON-RPC error
 body. Metadata keeps Problem Details.
 `apps/server/src/plugins/register.ts` validates each answer before it sends it.
 A notification gets an empty accepted answer. The library validates the MCP
@@ -42,10 +44,9 @@ through its existing runtime pool.
 ## Tools and delegation
 
 `apps/server/src/mcp/registry.ts` holds the tool definitions, required scopes
-and permitted contract operations. It exposes the note tools of plan 022 and design 027.
+and permitted contract operations. It exposes the note tools of plan 022 and design 027, and the task tools of design 030.
 `apps/server/src/mcp/read-tools.ts` maps each read tool to only those operations.
-A tool list does not filter by scope. The adapter checks write scope before it calls
-a tool, so a read grant receives a challenge for more access.
+A tool list does not filter by scope. The adapter checks the scope of each tool before dispatch. A grant without that scope receives a challenge that names it. A task-only grant can enter MCP and read Personal workspace metadata through its task tools.
 
 `apps/server/src/mcp/read-support.ts` owns the named bounds and schema checks.
 Each answer contains text and structured data. Lists keep whole items. A paged
@@ -113,9 +114,9 @@ validation, locked account rule, usage limits and logs of the pipeline.
 
 ## Proof
 
-`apps/server/src/mcp/registry.test.ts` pins the production note tools and
+`apps/server/src/mcp/registry.test.ts` pins the production note and task tools and
 checks their operations and scopes. `apps/server/src/mcp/protocol.test.ts`
-holds each real registered note tool while its contract call waits. It proves
+holds each real registered tool while its contract call waits. It proves
 that no notification can precede its result.
 `apps/server/src/mcp/read-tools.test.ts` proves read schemas, bounds and paging.
 `apps/server/src/mcp/write-tools.test.ts` proves write schemas, exact matching,

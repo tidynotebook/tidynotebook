@@ -38,3 +38,4 @@ export {
 export type { ValidationIssue } from './schema.ts';
 export { compileSchema, describeIssues } from './schema.ts';
 export type { SchemaObject } from 'ajv';
+export { standaloneContractSchema } from './standalone-schema.ts';

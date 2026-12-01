@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  oauthAcceptedScope,
-  oauthConsentFacts,
   oauthConsentRoute,
-  oauthFailureMessage,
+  oauthSignInRoute,
   oauthInvalidMessage,
+} from './oauth-entry.ts';
+import {
+  oauthAcceptedScope,
+  initialOAuthAccess,
+  oauthConsentFacts,
+  oauthFailureMessage,
   oauthPageStep,
   oauthRequest,
-  oauthSignInRoute,
 } from './oauth-consent.ts';
 import { returnOf } from './sign-in-return.ts';
 
@@ -43,10 +46,7 @@ await test('the claimed brand is text and the CIMD host is the identity', () => 
   assert.equal(facts.clientHost, 'metadata.example');
   assert.equal(facts.redirectHost, 'answers.example');
   assert.equal(facts.localWarning, null);
-  assert.equal(
-    facts.accessSentence,
-    'This client asks to read and change notes in all your workspaces.',
-  );
+  assert.deepEqual(facts.requested, { notes: 'write', tasks: 'none' });
   assert.equal(oauthConsentFacts(request, { client_id: 'other' }), null);
 });
 
@@ -98,20 +98,23 @@ await test('read is the default reduction and never adds background or write sco
   const request = oauthRequest(search());
   assert.ok(request);
   assert.equal(
-    oauthAcceptedScope(request, 'read'),
+    oauthAcceptedScope(request, { notes: 'read', tasks: 'none' }),
     'notes:read offline_access',
   );
   assert.equal(
-    oauthAcceptedScope(request, 'write'),
+    oauthAcceptedScope(request, { notes: 'write', tasks: 'none' }),
     'notes:read notes:write offline_access',
   );
   const read = oauthRequest(search({ scope: 'notes:read' }));
   assert.ok(read);
-  assert.equal(read.writeRequested, false);
-  assert.equal(oauthAcceptedScope(read, 'write'), 'notes:read');
+  assert.deepEqual(read.requested, { notes: 'read', tasks: 'none' });
   assert.equal(
-    oauthConsentFacts(read, { client_id: read.clientId })?.accessSentence,
-    'This client asks to read notes in all your workspaces.',
+    oauthAcceptedScope(read, { notes: 'write', tasks: 'none' }),
+    'notes:read',
+  );
+  assert.deepEqual(
+    oauthConsentFacts(read, { client_id: read.clientId })?.requested,
+    { notes: 'read', tasks: 'none' },
   );
 });
 
@@ -211,5 +214,24 @@ await test('provider errors expose no code or raw description', () => {
   assert.match(
     oauthFailureMessage({ error_description: 'secret' }, 503),
     /connection/,
+  );
+});
+
+await test('consent keeps each previous area choice and limits both rows to the request', () => {
+  const request = oauthRequest(
+    search({ scope: 'notes:read notes:write tasks:read offline_access' }),
+  );
+  assert.ok(request);
+  assert.deepEqual(initialOAuthAccess(request.requested, ['notes:read']), {
+    notes: 'read',
+    tasks: 'read',
+  });
+  assert.equal(
+    oauthAcceptedScope(request, { notes: 'none', tasks: 'write' }),
+    'tasks:read offline_access',
+  );
+  assert.equal(
+    oauthAcceptedScope(request, { notes: 'none', tasks: 'none' }),
+    '',
   );
 });

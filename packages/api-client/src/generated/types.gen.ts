@@ -906,7 +906,7 @@ export type ConnectedApp = {
     /**
      * The access that this account gives to the client.
      */
-    readonly scopes: Array<'notes:read' | 'notes:write'>;
+    readonly scopes: Array<'notes:read' | 'notes:write' | 'tasks:read' | 'tasks:write'>;
     /**
      * Last token issue of this pair, or null when no token is issued yet.
      */
@@ -1981,7 +1981,7 @@ export type McpMetadata = {
     /**
      * The access scopes of this resource.
      */
-    readonly scopes_supported: Array<'notes:read' | 'notes:write'>;
+    readonly scopes_supported: Array<'notes:read' | 'notes:write' | 'tasks:read' | 'tasks:write'>;
     /**
      * A token travels only in the Authorization header.
      */

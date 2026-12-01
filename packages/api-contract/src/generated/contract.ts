@@ -2680,7 +2680,9 @@ export const sharedDefinitions: JsonSchema = {
         "type": "string",
         "enum": [
           "notes:read",
-          "notes:write"
+          "notes:write",
+          "tasks:read",
+          "tasks:write"
         ]
       },
       "description": "The access scopes of this resource."
@@ -15149,12 +15151,14 @@ export const operations: readonly OperationEntry[] = [
                     "type": "array",
                     "readOnly": true,
                     "uniqueItems": true,
-                    "maxItems": 2,
+                    "maxItems": 4,
                     "items": {
                       "type": "string",
                       "enum": [
                         "notes:read",
-                        "notes:write"
+                        "notes:write",
+                        "tasks:read",
+                        "tasks:write"
                       ]
                     },
                     "description": "The access that this account gives to the client."
@@ -17665,6 +17669,11 @@ export const operations: readonly OperationEntry[] = [
       {
         "mcpAccessToken": [
           "notes:read"
+        ]
+      },
+      {
+        "mcpAccessToken": [
+          "tasks:read"
         ]
       }
     ],
@@ -23386,6 +23395,11 @@ export const operations: readonly OperationEntry[] = [
       {
         "mcpAccessToken": [
           "notes:read"
+        ]
+      },
+      {
+        "mcpAccessToken": [
+          "tasks:read"
         ]
       }
     ],

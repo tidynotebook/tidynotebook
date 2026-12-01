@@ -10,3 +10,5 @@ flows:
     scopes:
       notes:read: Read notes in the account.
       notes:write: Change notes in the account.
+      tasks:read: Read tasks in the account.
+      tasks:write: Change tasks in the account.

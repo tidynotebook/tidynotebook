@@ -1,4 +1,4 @@
-import type { ConnectedAppRecord } from '@notesapp/core';
+import { isOAuthAreaScope, type ConnectedAppRecord } from '@notesapp/core';
 
 export type ConnectedAppRow = {
   grant_id: string;
@@ -15,7 +15,7 @@ export function connectedAppOf(row: ConnectedAppRow): ConnectedAppRecord {
     clientId: row.client_id,
     clientName: row.client_name,
     scopes: row.scopes.map((scope) => {
-      if (scope !== 'notes:read' && scope !== 'notes:write')
+      if (!isOAuthAreaScope(scope))
         throw new Error('The connected app has unknown access.');
       return scope;
     }),

@@ -58,7 +58,7 @@ import {
   oauthInvalidMessage,
   oauthResetSentence,
   oauthSignInDescription,
-} from '../../lib/oauth-consent.ts';
+} from '../../lib/oauth-entry.ts';
 import { useOpenPortal } from './open-portal.ts';
 import { useNow } from '../../shell/now.ts';
 import { LegalLinks } from './legal-links.tsx';

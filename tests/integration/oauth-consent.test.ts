@@ -1,4 +1,5 @@
 /** The served OAuth flow and the built consent screen (record 0226). */
+import { Window } from 'happy-dom';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
@@ -17,12 +18,14 @@ import {
 } from '@notesapp/api-client';
 import { bootstrapOwner, createApp, loadServerConfig } from '@notesapp/server';
 import {
+  oauthConsentRoute,
+  oauthSignInRoute,
+} from '../../apps/web/src/lib/oauth-entry.ts';
+import {
   oauthAcceptedScope,
   oauthConsentFacts,
-  oauthConsentRoute,
   oauthPageStep,
   oauthRequest,
-  oauthSignInRoute,
   type OAuthConsentFacts,
 } from '../../apps/web/src/lib/oauth-consent.ts';
 import { returnOf } from '../../apps/web/src/lib/sign-in-return.ts';
@@ -127,7 +130,10 @@ async function consentRequest(clientId: string, scope?: string) {
 }
 
 /** Render the built component with the renderer of the web build, with no browser gate. */
-async function markup(facts: OAuthConsentFacts): Promise<string> {
+async function markup(
+  facts: OAuthConsentFacts,
+  access = facts.requested,
+): Promise<string> {
   const { OAuthConsentView } =
     await import('../../apps/web/dist/features/oauth/consent-view.js');
   const renderer: unknown = webRequire('react-dom/server');
@@ -139,7 +145,7 @@ async function markup(facts: OAuthConsentFacts): Promise<string> {
   const html: unknown = render(
     OAuthConsentView({
       facts,
-      access: 'read',
+      access,
       busy: false,
       error: '',
       onAccess: () => {},
@@ -148,6 +154,21 @@ async function markup(facts: OAuthConsentFacts): Promise<string> {
   );
   assert.ok(typeof html === 'string');
   return html;
+}
+
+function consentButtons(html: string) {
+  const window = new Window({
+    settings: { disableJavaScriptEvaluation: true },
+  });
+  const document = new window.DOMParser().parseFromString(html, 'text/html');
+  return [...document.querySelectorAll('button')].map((button) => ({
+    label: button.textContent.trim(),
+    pressed: button.getAttribute('aria-pressed') === 'true',
+    disabled: button.disabled,
+    area: document.getElementById(
+      button.closest('[role="group"]')?.getAttribute('aria-labelledby') ?? '',
+    )?.textContent,
+  }));
 }
 
 /** The footer adds one trusted local image. Client identity still permits no image. */
@@ -217,15 +238,33 @@ try {
       /<img|openai\.com|oauth-state/,
     );
     assert.match(html, /Your answer goes to an app on this computer\./);
-    assert.match(html, /<option value="read" selected="">Read only/);
+    assert.match(html, /aria-labelledby="consent-area-notes"/);
+    assert.match(html, /aria-labelledby="consent-area-tasks"/);
+    assert.ok(
+      consentButtons(html).some(
+        (button) =>
+          button.area === 'Notes' &&
+          button.label === 'Read and write' &&
+          button.pressed &&
+          !button.disabled,
+      ),
+    );
     assert.match(html, />Allow</);
-    assert.match(html, />Deny</);
+    assert.match(html, />Cancel</);
+    const empty = await markup(facts, { notes: 'none', tasks: 'none' });
+    assert.match(empty, /Choose access for at least one area\./);
+    assert.match(empty, /aria-describedby="consent-access-help"/);
+    assert.ok(
+      consentButtons(empty).some(
+        (button) => button.label === 'Allow' && button.disabled,
+      ),
+    );
     const answer = await giveOAuthConsent({
       headers: { cookie, origin: config.origin },
       body: {
         accept: true,
         oauth_query: request.query,
-        scope: oauthAcceptedScope(request, 'read'),
+        scope: oauthAcceptedScope(request, { notes: 'read', tasks: 'none' }),
       },
     });
     assert.equal(answer.response?.status, 200, JSON.stringify(answer.error));
@@ -290,13 +329,23 @@ try {
     assert.ok(client.data);
     const facts = oauthConsentFacts(request, client.data);
     assert.ok(facts);
-    assert.doesNotMatch(await markup(facts), /<select|Read and write/);
+    const html = await markup(facts);
+    const writeButtons = consentButtons(html).filter(
+      (button) => button.label === 'Read and write',
+    );
+    assert.deepEqual(
+      writeButtons.map((button) => button.area),
+      ['Notes', 'Tasks'],
+    );
+    assert.ok(
+      writeButtons.every((button) => button.disabled && !button.pressed),
+    );
     const write = await consentRequest(id);
     const answer = await giveOAuthConsent({
       body: {
         accept: true,
         oauth_query: write.query,
-        scope: oauthAcceptedScope(write, 'write'),
+        scope: oauthAcceptedScope(write, { notes: 'write', tasks: 'none' }),
       },
       headers: { cookie, origin: config.origin },
     });

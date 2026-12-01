@@ -191,6 +191,7 @@ export function readTool(
     call: ContractCall,
   ) => Promise<Record<string, unknown>>,
   invalidInput?: (input: unknown) => string | undefined,
+  scope: 'notes:read' | 'tasks:read' = 'notes:read',
 ): McpTool {
   const validateInput = compileSchema<Record<string, unknown>>(
     definition.inputSchema,
@@ -210,7 +211,7 @@ export function readTool(
         openWorldHint: false,
       },
     },
-    scope: 'notes:read',
+    scope,
     operations,
     run: async (input, context) => {
       try {
@@ -233,7 +234,9 @@ export function readTool(
               text:
                 error instanceof ToolFailure
                   ? error.message
-                  : 'The server cannot read the notes. Try again later.',
+                  : scope === 'tasks:read'
+                    ? 'The server cannot read the tasks. Try again later.'
+                    : 'The server cannot read the notes. Try again later.',
             },
           ],
         };

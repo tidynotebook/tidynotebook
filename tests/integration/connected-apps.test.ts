@@ -207,7 +207,7 @@ await test('the served list holds account metadata and the Settings decisions', 
   assert.ok(apps[0]);
   assert.equal(
     connectedAppFacts(apps[0], Date.now()),
-    'Read access to all your workspaces. Not used yet.',
+    'Read notes in all your workspaces. Not used yet.',
   );
   assert.equal(connectedAppIdentity(apps[0]), 'Client identity: Not verified.');
   assert.deepEqual(Object.keys(apps[0]).sort(), [
@@ -501,7 +501,7 @@ await test('a locked account lists and revokes its grant, tokens and pending cod
   assert.deepEqual(refused.error, { error: 'invalid_token' });
   assert.equal(
     refused.response?.headers.get('www-authenticate'),
-    `Bearer resource_metadata="${config.mcpOrigin}/.well-known/oauth-protected-resource/mcp", scope="notes:read"`,
+    `Bearer resource_metadata="${config.mcpOrigin}/.well-known/oauth-protected-resource/mcp", scope="notes:read notes:write tasks:read tasks:write"`,
   );
   assert.equal(revoked.response?.headers.get('cache-control'), 'no-store');
   assert.deepEqual(await listed(person), []);

@@ -46,7 +46,7 @@ export const focusOutlineInset =
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 /** How large a button is. */
-export type ButtonSize = 'compact' | 'default';
+export type ButtonSize = 'compact' | 'default' | 'segment';
 export type IconSize = 'row' | 'toolbar' | 'header' | 'rail' | 'stack';
 
 /**
@@ -218,7 +218,9 @@ export function buttonClassName(
       : 'px-3 narrow-coarse:px-4';
   const sizeClass = options.iconOnly
     ? `ui-icon-button ${iconSizes[options.iconSize ?? 'header']} p-0`
-    : `${compactSize ? 'h-7' : 'h-8'} ${textPadding} coarse:h-touch-target`;
+    : size === 'segment'
+      ? 'min-w-0 px-1 py-1 coarse:h-touch-target'
+      : `${compactSize ? 'h-7' : 'h-8'} ${textPadding} coarse:h-touch-target`;
   return [
     `ui-button inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md text-label no-underline ${transitionSurface} ${compact ? 'focus-visible:outline-none' : options.iconOnly ? focusOutlineInset : focusOutline} disabled:cursor-not-allowed`,
     variantClass,
