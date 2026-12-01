@@ -205,9 +205,11 @@ jobs:
         env:
           CACHE_WRITE: 'false'
         run: timeout 25m node tools/ci-cache.mjs native --load --platform linux/amd64 --tag notesapp-ui:ci .
-      - name: Prepare the browser and fixture client
+      - name: Install Chromium dependencies
+        run: timeout 8m pnpm exec playwright-core install-deps chromium
+      - name: Install Chromium and build the fixture client
         run: |
-          timeout 3m pnpm exec playwright-core install --with-deps chromium
+          timeout 4m pnpm exec playwright-core install chromium
           timeout 3m pnpm build
       - name: Start a disposable deployment
         run: timeout 2m bash tests/browser/ui-audit/deployment.sh up
