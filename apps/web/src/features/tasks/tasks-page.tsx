@@ -593,7 +593,7 @@ function TaskListPage({
                 action={
                   group === 'Overdue' && !readOnly ? (
                     <Button
-                      variant="ghost"
+                      variant="link"
                       size="compact"
                       onClick={() => {
                         void Promise.all(

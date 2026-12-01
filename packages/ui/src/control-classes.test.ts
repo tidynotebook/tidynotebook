@@ -89,6 +89,7 @@ const variants: readonly ButtonVariant[] = [
   'primary',
   'secondary',
   'ghost',
+  'link',
   'danger',
 ];
 
@@ -299,6 +300,11 @@ await test('every button variant states its own fill and label', () => {
   assert.ok(
     buttonClassName({ variant: 'ghost' }).includes(
       'bg-transparent text-strong hover:bg-hover',
+    ),
+  );
+  assert.ok(
+    buttonClassName({ variant: 'link' }).includes(
+      'bg-transparent text-accent hover:underline',
     ),
   );
   assert.ok(
@@ -762,19 +768,25 @@ await test('today takes the resting edge and a selected day the chosen fill', ()
   }).split(' ');
   assert.ok(selected.includes('bg-active'));
   assert.ok(selected.includes('border-transparent'));
-  // No state paints the accent, which carries a link and a focus ring only.
-  for (const [, classes] of recipes)
-    assert.ok(
-      !classes
-        .split(' ')
-        .some((part) => /(?:^|:)(?:bg|text)-accent$/.test(part)),
-    );
   const outside = calendarDayClassName({
     selected: false,
     today: false,
     inMonth: false,
   }).split(' ');
   assert.ok(outside.includes('text-muted'));
+});
+
+await test('only the link button uses the accent for its text', () => {
+  for (const [name, classes] of recipes) {
+    const accent = classes
+      .split(' ')
+      .filter((part) => /(?:^|:)(?:bg|text)-accent$/.test(part));
+    assert.deepEqual(
+      accent,
+      name === 'link button' ? ['text-accent'] : [],
+      name,
+    );
+  }
 });
 
 await test('the mark of a day with a note is a muted dot that takes no pointer', () => {
