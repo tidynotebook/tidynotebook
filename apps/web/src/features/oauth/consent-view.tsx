@@ -1,4 +1,12 @@
-import { Stack, Inline, Button, Notice, SectionHeading } from '@notesapp/ui';
+import {
+  Stack,
+  Inline,
+  Grid,
+  Inset,
+  Button,
+  Notice,
+  SectionHeading,
+} from '@notesapp/ui';
 /** The consent screen uses client facts as text, never as markup or a link. */
 import { oauthAreas } from '@notesapp/core';
 import type { ReactNode } from 'react';
@@ -84,39 +92,47 @@ export function OAuthConsentView({
           Everything asked
         </Button>
       </Inline>
-      {oauthAreas.map((area) => (
-        <Stack key={area} gap={2}>
-          <SectionHeading label={area === 'notes' ? 'Notes' : 'Tasks'} />
-          <p className="text-body text-muted">
-            {area === 'notes'
-              ? 'Read, create, change and move notes to Trash.'
-              : 'Read, create, change and complete tasks, and set reminders.'}
-          </p>
-          <div
-            role="group"
-            aria-label={area === 'notes' ? 'Notes access' : 'Tasks access'}
-          >
-            <Inline gap={1} wrap>
-              {oauthAccessChoices.map(({ value, label }) => (
-                <Button
-                  key={value}
-                  size="compact"
-                  variant={access[area] === value ? 'primary' : 'secondary'}
-                  ariaPressed={access[area] === value}
-                  disabled={
-                    busy ||
-                    (value !== 'none' && facts.requested[area] === 'none') ||
-                    (value === 'write' && facts.requested[area] !== 'write')
-                  }
-                  onClick={() => onAccess({ ...access, [area]: value })}
-                >
-                  {label}
-                </Button>
-              ))}
-            </Inline>
-          </div>
-        </Stack>
-      ))}
+      <Stack
+        gap={0}
+        className="divide-y divide-edge-line rounded-md border border-edge-line"
+      >
+        {oauthAreas.map((area) => (
+          <Inset key={area} padX={3} padY={3}>
+            <Stack gap={2}>
+              <SectionHeading label={area === 'notes' ? 'Notes' : 'Tasks'} />
+              <p className="text-body text-muted">
+                {area === 'notes'
+                  ? 'Read, create, change and move notes to Trash.'
+                  : 'Read, create, change and complete tasks, and set reminders.'}
+              </p>
+              <div
+                role="group"
+                aria-label={area === 'notes' ? 'Notes access' : 'Tasks access'}
+              >
+                <Grid gap={0} className="grid-cols-3 rounded-md bg-hover">
+                  {oauthAccessChoices.map(({ value, label }) => (
+                    <Button
+                      key={value}
+                      size="compact"
+                      variant={access[area] === value ? 'primary' : 'ghost'}
+                      ariaPressed={access[area] === value}
+                      disabled={
+                        busy ||
+                        (value !== 'none' &&
+                          facts.requested[area] === 'none') ||
+                        (value === 'write' && facts.requested[area] !== 'write')
+                      }
+                      onClick={() => onAccess({ ...access, [area]: value })}
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                </Grid>
+              </div>
+            </Stack>
+          </Inset>
+        ))}
+      </Stack>
       {error === '' ? null : <Notice tone="problem" message={error} />}
       <Stack gap={2}>
         <Button
