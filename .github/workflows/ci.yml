@@ -207,7 +207,7 @@ jobs:
         run: timeout 25m node tools/ci-cache.mjs native --load --platform linux/amd64 --tag notesapp-ui:ci .
       - name: Prepare the browser and fixture client
         run: |
-          timeout 3m pnpm exec playwright-core install --with-deps --only-shell chromium
+          timeout 3m pnpm exec playwright-core install --with-deps chromium
           timeout 3m pnpm build
       - name: Start a disposable deployment
         run: timeout 2m bash tests/browser/ui-audit/deployment.sh up
@@ -218,7 +218,10 @@ jobs:
           UI_AUDIT_OUTPUT: .local-app/ui-audit
         run: timeout 8m pnpm test:ui-audit
       - name: Run the existing editor browser checks
-        run: timeout 7m bash tests/browser/ui-audit/legacy.sh
+        run: |
+          export AGENT_BROWSER_EXECUTABLE_PATH
+          AGENT_BROWSER_EXECUTABLE_PATH=$(node --input-type=module -e 'import { chromium } from "playwright-core"; process.stdout.write(chromium.executablePath())')
+          timeout 7m pnpm exec bash tests/browser/ui-audit/legacy.sh
       - name: Upload UI audit captures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

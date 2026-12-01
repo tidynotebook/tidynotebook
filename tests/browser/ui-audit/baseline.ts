@@ -44,7 +44,7 @@ export async function loadBaseline() {
 
 export function keyOf({ rule, subject, measurement }: Finding) {
   // The measured date and the invitation address change with the fixture.
-  const normalized = subject
+  let normalized = subject
     .replace(
       /\b(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d{1,2} [A-Z][a-z]{2}\b/g,
       '<date>',
@@ -58,6 +58,8 @@ export function keyOf({ rule, subject, measurement }: Finding) {
       '<test address>',
     )
     .replace(/\b(?:[0-2]\d):[0-5]\d\b/g, '<time>');
+  if (rule === 'C9 type role')
+    normalized = normalized.replace(/ \/ \d{1,2}$/, ' / <day number>');
   const geometry =
     rule === 'C3 dialog inset' ||
     (rule === 'C1 rule clearance' && normalized.startsWith('Close /'))

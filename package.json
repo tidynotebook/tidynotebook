@@ -72,6 +72,7 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@types/ws": "catalog:",
+    "agent-browser": "0.45.0",
     "fake-indexeddb": "6.2.7",
     "fastify": "catalog:",
     "happy-dom": "21.0.4",

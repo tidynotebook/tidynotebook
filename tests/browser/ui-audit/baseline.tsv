@@ -15,7 +15,7 @@ desktop-dark	tasks-composer-deadline	C3 dialog inset	V11	Deadline [41 / 13 / 13 
 desktop-dark	tasks-composer-deadline	C8 column alignment	V10	Next week / left	1
 desktop-dark	tasks-composer-deadline	C8 column alignment	V10	Today / left	1
 desktop-dark	tasks-composer-deadline	C8 column alignment	V10	Tomorrow / left	1
-desktop-dark	tasks-composer-deadline	C9 type role	V54	body / 13/500 / 1	1
+desktop-dark	tasks-composer-deadline	C9 type role	V54	body / 13/500 / <day number>	1
 desktop-dark	tasks-row-hover	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
 desktop-dark	tasks-row-hover	C8 column alignment	V8	Change order of Water the plants / right	1
 desktop-dark	tasks-row-menu	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
@@ -37,7 +37,7 @@ desktop-light	tasks-composer-deadline	C3 dialog inset	V11	Deadline [41 / 13 / 13
 desktop-light	tasks-composer-deadline	C8 column alignment	V10	Next week / left	1
 desktop-light	tasks-composer-deadline	C8 column alignment	V10	Today / left	1
 desktop-light	tasks-composer-deadline	C8 column alignment	V10	Tomorrow / left	1
-desktop-light	tasks-composer-deadline	C9 type role	V54	body / 13/500 / 1	1
+desktop-light	tasks-composer-deadline	C9 type role	V54	body / 13/500 / <day number>	1
 desktop-light	tasks-row-hover	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
 desktop-light	tasks-row-hover	C8 column alignment	V8	Change order of Water the plants / right	1
 desktop-light	tasks-row-menu	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
@@ -284,7 +284,7 @@ phone-dark	tasks-composer-deadline	C10 touch target	V43	Tomorrow <day>	1
 phone-dark	tasks-composer-deadline	C8 column alignment	V10	Next week / left	1
 phone-dark	tasks-composer-deadline	C8 column alignment	V10	Today / left	1
 phone-dark	tasks-composer-deadline	C8 column alignment	V10	Tomorrow / left	1
-phone-dark	tasks-composer-deadline	C9 type role	V54	body / 14/500 / 1	1
+phone-dark	tasks-composer-deadline	C9 type role	V54	body / 14/500 / <day number>	1
 phone-dark	tasks-composer-priority	C1 overlap	V7	Change order of Read the meeting notes / Read the meeting notes Today	1
 phone-dark	tasks-composer-priority	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
 phone-dark	tasks-composer-priority	C1 overlap	V47	Open navigation / Studio	1
@@ -707,7 +707,7 @@ phone-light	tasks-composer-deadline	C10 touch target	V43	Tomorrow <day>	1
 phone-light	tasks-composer-deadline	C8 column alignment	V10	Next week / left	1
 phone-light	tasks-composer-deadline	C8 column alignment	V10	Today / left	1
 phone-light	tasks-composer-deadline	C8 column alignment	V10	Tomorrow / left	1
-phone-light	tasks-composer-deadline	C9 type role	V54	body / 14/500 / 1	1
+phone-light	tasks-composer-deadline	C9 type role	V54	body / 14/500 / <day number>	1
 phone-light	tasks-composer-priority	C1 overlap	V7	Change order of Read the meeting notes / Read the meeting notes Today	1
 phone-light	tasks-composer-priority	C1 overlap	V7	Change order of Water the plants / Water the plants Today	1
 phone-light	tasks-composer-priority	C1 overlap	V47	Open navigation / Studio	1

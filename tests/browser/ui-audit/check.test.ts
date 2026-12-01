@@ -62,35 +62,35 @@ async function cases(
   assert.deepEqual(clean.findings, []);
 }
 
-test('C1 finds overlapping controls in one layer', () =>
+void test('C1 finds overlapping controls in one layer', () =>
   cases(
     'C1 overlap',
     '<button>One</button><button style="margin-left: -5px">Two</button>',
     '<button>One</button><button style="margin-left: 5px">Two</button>',
   ));
 
-test('C1 finds a pseudo-element rule through a Close button', () =>
+void test('C1 finds a pseudo-element rule through a Close button', () =>
   cases(
     'C1 rule clearance',
     '<style>header{position:relative}header::before{content:"";position:absolute;inset:0 0 0;height:20px;border-bottom:1px solid;pointer-events:none}</style><header><button>Close</button></header>',
     '<style>header{position:relative;padding-bottom:8px}header::before{content:"";position:absolute;inset:auto 0 0;height:1px;border-bottom:1px solid;pointer-events:none}</style><header><button>Close</button></header>',
   ));
 
-test('C1 finds text clipped without an ellipsis', () =>
+void test('C1 finds text clipped without an ellipsis', () =>
   cases(
     'C1 clipped text',
     '<p style="width:40px;white-space:nowrap;overflow:hidden">The text is wider.</p>',
     '<p style="width:300px;white-space:nowrap;overflow:hidden">The text is wider.</p>',
   ));
 
-test('C1 finds page-wide horizontal scrolling', () =>
+void test('C1 finds page-wide horizontal scrolling', () =>
   cases(
     'C1 page overflow',
     '<p style="width:610px">A note</p>',
     '<p style="width:590px">A note</p>',
   ));
 
-test('C2 requires more space between groups than inside them', () => {
+void test('C2 requires more space between groups than inside them', () => {
   const columns = (
     space: number,
   ) => `<div data-form-column style="display:grid;gap:${space}px">
@@ -99,7 +99,7 @@ test('C2 requires more space between groups than inside them', () => {
   return cases('C2 group spacing', columns(8), columns(16));
 });
 
-test('C3 finds 25/25/45/25 dialog padding', () => {
+void test('C3 finds 25/25/45/25 dialog padding', () => {
   const panel = (
     bottom: number,
   ) => `<div role="dialog" aria-label="Channel" style="display:grid;width:226px;padding:24px 24px ${bottom}px;border:1px solid">
@@ -107,14 +107,14 @@ test('C3 finds 25/25/45/25 dialog padding', () => {
   return cases('C3 dialog inset', panel(44), panel(24));
 });
 
-test('C4 finds 28 px and 32 px actions in one region', () =>
+void test('C4 finds 28 px and 32 px actions in one region', () =>
   cases(
     'C4 control height',
     '<main><button style="height:28px">Cancel</button><button style="height:32px">Save</button></main>',
     '<main><button style="height:32px">Cancel</button><button style="height:32px">Save</button></main>',
   ));
 
-test('C7 finds a modal without a scrim', () => {
+void test('C7 finds a modal without a scrim', () => {
   const panel = (
     fill: string,
   ) => `<div style="position:fixed;inset:0;background:${fill}">
@@ -123,7 +123,7 @@ test('C7 finds a modal without a scrim', () => {
   return cases('C7 scrim', panel('transparent'), panel('rgb(0 0 0 / 40%)'));
 });
 
-test('C8 measures a control against the content edge', () => {
+void test('C8 measures a control against the content edge', () => {
   const column = (offset: number) =>
     `<main><header>Today</header><button style="margin-left:${offset}px">Add task</button></main>`;
   return cases('C8 column alignment', column(8), column(0), {
@@ -133,21 +133,21 @@ test('C8 measures a control against the content edge', () => {
   });
 });
 
-test('C9 finds the wrong size or weight for a type role', async () => {
+void test('C9 finds the wrong size or weight for a type role', async () => {
   const text = (size: number, weight: number) =>
     `<p data-type-role="body" style="font-size:${size}px;font-weight:${weight}">A note</p>`;
   await cases('C9 type role', text(13, 400), text(14, 400));
   await cases('C9 type role', text(14, 500), text(14, 400));
 });
 
-test('C10 checks targets on a coarse pointer', async () => {
+void test('C10 checks targets on a coarse pointer', async () => {
   const button = (height: number) =>
     `<button style="height:${height}px">Close</button>`;
   await cases('C10 touch target', button(36), button(44), { phone: true });
   assert.deepEqual((await measure(button(36))).findings, []);
 });
 
-test('C10 checks the outline after a Tab press', () =>
+void test('C10 checks the outline after a Tab press', () =>
   cases(
     'C10 keyboard focus',
     '<button style="outline:none">Close</button>',
@@ -155,7 +155,7 @@ test('C10 checks the outline after a Tab press', () =>
     { keyboard: true },
   ));
 
-test('the baseline rejects extra and stale occurrences of a fault', async () => {
+void test('the baseline rejects extra and stale occurrences of a fault', async () => {
   const report = await measure('<button style="height:36px">Close</button>', {
     phone: true,
   });

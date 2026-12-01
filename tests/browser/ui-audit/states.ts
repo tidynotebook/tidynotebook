@@ -140,7 +140,7 @@ const composerAlignment: Alignment[] = [
 const noteAlignment: Alignment[] = [
   {
     scope: 'main',
-    reference: '.cm-content',
+    reference: '.cm-content > .cm-line',
     targets: '[role="toolbar"] button[aria-label="Undo"] svg',
     edge: 'left',
   },
