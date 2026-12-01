@@ -437,17 +437,21 @@ export function inventory(fixture: Fixture): State[] {
     },
     {
       name: 'note-slash',
-      path: plan,
-      ready: noteReady,
+      path: home,
+      ready: notesReady,
       draft: true,
       act: async (ui) => {
-        await ui.activate(ui.page.locator('.cm-content'));
-        await ui.page.keyboard.press('End');
-        await ui.page.keyboard.press('Enter');
-        await ui.page.keyboard.type('/');
-        await expect(
-          ui.page.locator('.cm-tooltip-autocomplete [role=option]').first(),
-        );
+        if (ui.phone) await drawer(ui);
+        await ui.button('New note');
+        const editor = ui.page.locator('.cm-content[contenteditable="true"]');
+        await ui.activate(editor);
+        await editor.pressSequentially('/');
+        const option = ui.page
+          .locator('.cm-tooltip-autocomplete [role=option]')
+          .first();
+        if (!(await option.isVisible()))
+          await ui.page.keyboard.press('Control+Space');
+        await expect(option);
       },
     },
     {

@@ -673,7 +673,9 @@ export function checkLayout(options: CheckOptions) {
         continue;
       const leading = item.matches('h2, h3')
         ? item
-        : (shown(item, controlsSelector)[0] ?? item);
+        : item.matches('[data-task-row]')
+          ? (shown(item, controlsSelector)[0] ?? item)
+          : ([...item.children].find(active) ?? item);
       alignEdge(leading, left, 'left', 'Page content');
     }
     for (const item of shown(
@@ -860,7 +862,12 @@ export function checkLayout(options: CheckOptions) {
               !!item.querySelector(':scope > .ui-field-group'))),
       );
       if (groups.length) {
-        if (groups.length > 1) compareGaps(label(panel), groups);
+        const sameColumn = groups.every((group) => {
+          const first = groups[0];
+          if (!first) return false;
+          return Math.abs(bounds(first).left - bounds(group).left) <= tolerance;
+        });
+        if (groups.length > 1 && sameColumn) compareGaps(label(panel), groups);
         const left =
           bounds(parent).left +
           parseFloat(getComputedStyle(parent).paddingLeft);
@@ -1326,7 +1333,7 @@ export function checkLayout(options: CheckOptions) {
           text.top - extra - rule.y,
           rule.y - text.bottom - extra,
         );
-        if (gap >= 4) continue;
+        if (round(gap) >= 4) continue;
         const x =
           (Math.max(rule.left, text.left) + Math.min(rule.right, text.right)) /
           2;

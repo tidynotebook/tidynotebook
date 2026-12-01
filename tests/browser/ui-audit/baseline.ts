@@ -61,7 +61,7 @@ export function keyOf({ rule, subject, measurement }: Finding) {
   // The measured date and the invitation address change with the fixture.
   let normalized = subject
     .replace(
-      /\b(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d{1,2} [A-Z][a-z]{2}\b/g,
+      /\b(?:Sun(?:day)?|Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?) \d{1,2} [A-Z][a-z]{2,8}\b/g,
       '<date>',
     )
     .replace(
