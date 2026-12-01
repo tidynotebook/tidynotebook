@@ -334,6 +334,77 @@ await test('only the account session manages channels, and neither credentials n
   });
 });
 
+await test('ntfy test sends use the saved token only on its own server', async (t) => {
+  const sends: unknown[] = [];
+  const app = await startTestServer({
+    environment: environment(),
+    handlers: (value) =>
+      createHandlers(value, undefined, {
+        store: identity,
+        content,
+        attachments,
+        channelProviders: {
+          supports: (kind) => kind === 'ntfy',
+          pushKey: null,
+          async test(channel, secret) {
+            const saved: unknown = JSON.parse(secret);
+            sends.push({ config: channel.publicConfig, secret: saved });
+            return 'sent';
+          },
+        },
+      }),
+    identity: adapter.resolver,
+  });
+  configureClient(app.baseUrl, undefined);
+  t.after(async () => {
+    configureClient(server.baseUrl, undefined);
+    await app.close();
+  });
+  const first = { server: 'https://one.example', topic: 'tasks' };
+  const other = { ...first, server: 'https://two.example' };
+  const input = {
+    kind: 'ntfy' as const,
+    name: 'Home',
+    publicConfig: first,
+    accessToken: 'example-token',
+  };
+  assert.equal(
+    (await testNotificationChannel({ headers, body: input })).data?.result,
+    'sent',
+  );
+  assert.deepEqual(
+    (await listNotificationChannels({ headers })).data?.channels,
+    [],
+  );
+  const made = await createNotificationChannel({ headers, body: input });
+  assert.ok(made.data?.enabled);
+  const path = { channelId: made.data.id };
+  assert.doesNotMatch(JSON.stringify(made.data), /example-token|accessToken/);
+  await updateNotificationChannel({ headers, path, body: { name: 'Desk' } });
+  assert.equal(
+    (await testNotificationChannel({ headers, body: path })).data?.result,
+    'sent',
+  );
+  await updateNotificationChannel({
+    headers,
+    path,
+    body: { publicConfig: other },
+  });
+  assert.equal(
+    (await testNotificationChannel({ headers, body: path })).data?.result,
+    'sent',
+  );
+  assert.deepEqual(sends, [
+    { config: first, secret: { accessToken: 'example-token' } },
+    { config: first, secret: { accessToken: 'example-token' } },
+    { config: other, secret: { accessToken: null } },
+  ]);
+  assert.equal(
+    (await deleteNotificationChannel({ headers, path })).data?.removed,
+    true,
+  );
+});
+
 await test('a browser renews a saved push channel without changing its settings or recreating a removed channel', async (t) => {
   const key = createECDH('prime256v1');
   key.generateKeys();

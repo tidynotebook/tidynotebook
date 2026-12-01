@@ -11,6 +11,7 @@ import { requireSessionActor } from '../auth/actor.ts';
 import type { Seal } from '../auth/seal.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import { ForbiddenError, NotFoundError } from '../plugins/problem.ts';
+import { ntfyDestination, ntfyToken } from '../notifications/ntfy.ts';
 import { readProperty } from '../values.ts';
 import { readText } from './files.ts';
 
@@ -49,11 +50,24 @@ function httpsUrl(text: string): URL {
   return url;
 }
 function ntfyConfig(body: unknown) {
-  const config = readProperty(body, 'publicConfig');
-  const url = httpsUrl(readText(config, 'server'));
-  if (url.search || url.pathname !== '/')
-    throw new ForbiddenError('Enter the root address of the ntfy server.');
-  return { server: url.origin, topic: readText(config, 'topic') };
+  try {
+    return ntfyDestination(readProperty(body, 'publicConfig'));
+  } catch (error) {
+    throw new ForbiddenError(
+      error instanceof Error
+        ? error.message
+        : 'Check the ntfy channel settings.',
+    );
+  }
+}
+function accessToken(body: unknown) {
+  const value = readProperty(body, 'accessToken');
+  if (value === undefined) return undefined;
+  try {
+    return ntfyToken(value);
+  } catch {
+    throw new ForbiddenError('Enter a valid access token.');
+  }
 }
 
 function newChannel(
@@ -78,7 +92,7 @@ function newChannel(
 }
 
 function ntfyInput(body: unknown, defaultShowName = true) {
-  const token = readProperty(body, 'accessToken');
+  const token = accessToken(body);
   return {
     channel: newChannel(
       randomUUID(),
@@ -163,7 +177,7 @@ export function createNotificationChannelHandlers(
             ? channel.name
             : cleanName(body);
         const newConfig = readProperty(body, 'publicConfig');
-        const token = readProperty(body, 'accessToken');
+        const token = accessToken(body);
         if (
           channel.kind !== 'ntfy' &&
           (newConfig !== undefined || token !== undefined)

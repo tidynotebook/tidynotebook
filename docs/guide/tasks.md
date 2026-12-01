@@ -34,3 +34,21 @@ Use **Move to Trash** in the task actions to remove a task from your lists.
 You can restore it from **Trash**. You can add, change, and complete tasks
 in a workspace already on your device while offline. The changes reach the
 server when you connect again.
+
+## Send reminders to ntfy
+
+In **Settings**, open **Notifications**, select **Add channel**, then **Set up ntfy**.
+Enter a name. The form suggests a random topic and uses `https://ntfy.sh`
+as the default server. You can change either value. Subscribe to the same
+topic in your ntfy client. For a protected topic, enter its access token.
+
+For a server on a private network, ask the administrator to add its host name
+to `NOTESAPP_NOTIFY_PRIVATE_HOSTS`. The installation must trust the TLS
+certificate of the ntfy server.
+
+The ntfy server can read the notification. Turn off **Show the task name** to
+send the deadline with the title **Reminder**. Select **Send a test** and
+check your ntfy client. Select **Add channel** to save the channel.
+
+Use the channel menu to edit or remove it. If you change servers, enter a
+token for the new server if it needs one.
