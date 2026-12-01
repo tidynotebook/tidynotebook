@@ -61,7 +61,7 @@ export function SidebarCalendar({
   readonly daysWithNotes: (month: CalendarMonth) => ReadonlySet<number>;
   readonly onOpen: (date: CalendarDate) => void;
 }): ReactNode {
-  const firstDay = useMemo(() => firstDayOfLocale(undefined), []);
+  const firstDay = firstDayOfLocale(navigator.language);
   const [selected, setSelected] = useState<CalendarDate>(openNoteDate ?? today);
   const month = monthOf(selected);
   const { year, month: monthNumber } = month;

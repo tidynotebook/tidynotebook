@@ -33,11 +33,8 @@ export function TrialNotice(): ReactNode {
   if (active)
     return (
       <Inline
-        padX={4}
-        padY={2}
+        gap={2}
         wrap
-        align="center"
-        as="div"
         className="text-secondary text-muted"
         aria-label="Trial status"
       >

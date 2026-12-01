@@ -43,7 +43,8 @@ export const focusOutlineInset =
   'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus';
 
 /** How a button looks. */
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonVariant =
+  'primary' | 'secondary' | 'ghost' | 'link' | 'danger';
 
 /** How large a button is. */
 export type ButtonSize =
@@ -99,6 +100,7 @@ const buttonColours: Readonly<
       'border border-edge-line bg-card text-danger shadow-raised hover:bg-danger-surface disabled:bg-card disabled:hover:bg-card disabled:text-muted',
     ghost:
       'bg-transparent text-strong hover:bg-hover disabled:bg-transparent disabled:hover:bg-transparent disabled:text-muted',
+    link: 'bg-transparent text-accent hover:underline disabled:bg-transparent disabled:hover:bg-transparent disabled:text-muted disabled:hover:no-underline',
     'ghost-danger':
       'bg-transparent text-danger hover:bg-danger-surface disabled:bg-transparent disabled:hover:bg-transparent disabled:text-muted',
   },
@@ -113,6 +115,7 @@ const buttonColours: Readonly<
       'border border-edge-line bg-card text-danger shadow-raised group-hover:bg-danger-surface group-disabled:bg-card group-disabled:group-hover:bg-card group-disabled:text-muted',
     ghost:
       'bg-transparent text-strong group-hover:bg-hover group-disabled:bg-transparent group-disabled:group-hover:bg-transparent group-disabled:text-muted',
+    link: 'bg-transparent text-accent group-hover:underline group-disabled:bg-transparent group-disabled:group-hover:bg-transparent group-disabled:text-muted group-disabled:group-hover:no-underline',
     'ghost-danger':
       'bg-transparent text-danger group-hover:bg-danger-surface group-disabled:bg-transparent group-disabled:group-hover:bg-transparent group-disabled:text-muted',
   },
@@ -153,6 +156,7 @@ export const disabledButtonSurface: Readonly<
   danger: 'bg-hover',
   secondary: 'bg-card',
   ghost: 'bg-transparent',
+  link: 'bg-transparent',
 };
 
 /**

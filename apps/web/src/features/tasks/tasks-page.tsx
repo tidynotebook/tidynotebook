@@ -593,7 +593,7 @@ function TaskListPage({
                 action={
                   group === 'Overdue' && !readOnly ? (
                     <Button
-                      variant="ghost"
+                      variant="link"
                       size="compact"
                       onClick={() => {
                         void Promise.all(
@@ -669,7 +669,7 @@ function TaskListPage({
                   }}
                   gap={2}
                   className={
-                    'border-b border-edge-subtle last:border-b-0 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-focus ' +
+                    'group/item border-b border-edge-subtle last:border-b-0 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-focus ' +
                     rowClassName({
                       current:
                         selected?.id === task.id &&
