@@ -515,6 +515,19 @@ export function inlineFieldClassName(): string {
   return `ui-field h-8 px-3 coarse:h-touch-target min-w-0 flex-1 rounded-md border bg-app text-body text-strong outline-none ${transitionField} border-edge-line focus-visible:border-focus`;
 }
 
+/**
+ * The task line shows focus with its focus-within tint and the text caret.
+ * Its text areas have no border or ring. The title uses a separate text
+ * layer for highlights, so its native text stays transparent.
+ */
+export function inlineTextAreaClassName(part: 'title' | 'description'): string {
+  const text =
+    part === 'title'
+      ? 'relative wrap-anywhere text-body text-transparent'
+      : 'text-secondary text-strong';
+  return `block w-full resize-none field-sizing-content border-0 bg-transparent caret-strong outline-none placeholder:text-muted ${text}`;
+}
+
 /** The classes of the parts of one checkbox and its label. */
 export type CheckboxClassNames = {
   /** The label around the box and its words. */

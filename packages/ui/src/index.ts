@@ -94,6 +94,7 @@ export {
   edgeControlClassName,
   fieldClassName,
   inlineFieldClassName,
+  inlineTextAreaClassName,
   selectClassName,
   sidebarViewClassName,
   tabClassName,

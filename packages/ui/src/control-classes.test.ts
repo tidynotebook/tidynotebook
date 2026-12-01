@@ -40,6 +40,7 @@ import {
   switchClassNames,
   selectClassName,
   inlineFieldClassName,
+  inlineTextAreaClassName,
   sidebarViewClassName,
   tabClassName,
   taskBoxClassName,
@@ -549,6 +550,17 @@ await test('a text area is a field of several lines in the code face', () => {
   assert.ok(area.includes('min-h-64'), 'the height of a document');
   assert.ok(!area.includes('md:min-h-8'), 'no height of one line');
   assert.ok(textAreaClassName({ invalid: true }).includes('border-danger'));
+});
+
+await test('inline task fields leave the focus tint to the row', () => {
+  for (const part of ['title', 'description'] as const) {
+    const classes = inlineTextAreaClassName(part).split(' ');
+    for (const token of ['border-0', 'outline-none', 'caret-strong'])
+      assert.ok(classes.includes(token), token);
+    assert.ok(!classes.some((token) => token.includes('ring-')));
+  }
+  assert.ok(inlineTextAreaClassName('title').includes('text-transparent'));
+  assert.ok(inlineTextAreaClassName('description').includes('text-strong'));
 });
 
 await test('an invalid field states the error on its edge alone', () => {

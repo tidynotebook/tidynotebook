@@ -1,5 +1,6 @@
 import { Fragment, useLayoutEffect, useRef } from 'react';
 import type { TaskPart } from '@notesapp/core';
+import { inlineTextAreaClassName } from '@notesapp/ui';
 import { taskTitleMatches } from '../../lib/task-title-matches.ts';
 import { dayLabel, repeatLabel } from './task-facts.tsx';
 
@@ -85,9 +86,10 @@ export function TaskTitleField({
         autoComplete="off"
         enterKeyHint="done"
         aria-label="Task name"
+        aria-required="true"
         placeholder="Task name"
         value={line}
-        className="relative block w-full resize-none field-sizing-content wrap-anywhere bg-transparent text-body text-transparent caret-strong outline-none placeholder:text-muted"
+        className={inlineTextAreaClassName('title')}
         onChange={(event) =>
           change(event.currentTarget.value.replace(/[\r\n]+/g, ' '))
         }

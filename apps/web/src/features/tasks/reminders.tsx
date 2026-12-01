@@ -1,10 +1,9 @@
 import { TaskPicker } from './picker.tsx';
-import { useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import {
   floatingTimeAt,
   generateUUID,
   reminderInstant,
-  resolveTaskTime,
   type AutomaticReminderMinutes,
   type Task,
 } from '@notesapp/core';
@@ -49,29 +48,36 @@ export function ReminderButton({
 }: ReminderFields & {
   draft?: {
     reminders: readonly TaskReminder[];
-    zone: string;
     remove: (id: string) => void;
   };
 }) {
   const id = useId(),
     anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const picker = useRef<HTMLDivElement>(null);
+  const removedIndex = useRef<number | null>(null);
+  const reminders = draft?.reminders ?? [];
+  useLayoutEffect(() => {
+    if (removedIndex.current === null) return;
+    const controls = picker.current?.querySelectorAll<HTMLElement>(
+      'button:enabled, input:enabled, select:enabled',
+    );
+    const next = controls?.[removedIndex.current] ?? controls?.[0];
+    removedIndex.current = null;
+    next?.focus();
+  }, [reminders.length]);
   function close() {
     setOpen(false);
     anchor.current?.focus();
   }
   function reminderValue(reminder: TaskReminder) {
-    if (reminder.kind === 'absolute') return reminder.time;
+    if (reminder.kind === 'absolute')
+      return reminder.date === due?.date
+        ? reminder.time
+        : dayLabel(reminder.date) + ', ' + reminder.time;
     if (reminder.kind === 'automatic') return 'Automatic';
-    const deadline =
-      draft && due?.time
-        ? resolveTaskTime(due.date, due.time, draft.zone)
-        : null;
-    return deadline !== null && draft
-      ? floatingTimeAt(deadline - reminder.minutes * 60_000, draft.zone).time
-      : offsetLabel(reminder.minutes);
+    return offsetLabel(reminder.minutes);
   }
-  const reminders = draft?.reminders ?? [];
   const value =
     reminders.length === 1 && reminders[0]
       ? reminderValue(reminders[0])
@@ -103,30 +109,35 @@ export function ReminderButton({
           anchor={anchor}
           onClose={close}
         >
-          {draft &&
-            reminders.map((reminder) => (
-              <Button
-                key={reminder.id}
-                size="compact"
-                variant="ghost"
-                onClick={() => draft.remove(reminder.id)}
-              >
-                Remove{' '}
-                {reminder.kind === 'absolute'
-                  ? dayLabel(reminder.date) + ', ' + reminder.time
-                  : reminder.kind === 'relative'
-                    ? offsetLabel(reminder.minutes)
-                    : 'automatic reminder'}
-              </Button>
-            ))}
-          {reminders.length < 10 && (
-            <AddReminder
-              due={due}
-              occurrenceId={occurrenceId}
-              save={save}
-              close={close}
-            />
-          )}
+          <div ref={picker}>
+            {draft &&
+              reminders.map((reminder, index) => (
+                <Button
+                  key={reminder.id}
+                  size="compact"
+                  variant="ghost"
+                  onClick={() => {
+                    removedIndex.current = index;
+                    draft.remove(reminder.id);
+                  }}
+                >
+                  Remove{' '}
+                  {reminder.kind === 'absolute'
+                    ? dayLabel(reminder.date) + ', ' + reminder.time
+                    : reminder.kind === 'relative'
+                      ? offsetLabel(reminder.minutes)
+                      : 'automatic reminder'}
+                </Button>
+              ))}
+            {reminders.length < 10 && (
+              <AddReminder
+                due={due}
+                occurrenceId={occurrenceId}
+                save={save}
+                close={close}
+              />
+            )}
+          </div>
         </TaskPicker>
       )}
     </>

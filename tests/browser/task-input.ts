@@ -29,6 +29,14 @@ browser('focus', headerAdd);
 browser('press', 'Enter');
 browser('wait', '#task-title');
 assert.equal(browser('is', 'visible', '#task-line kbd'), 'true');
+assert.equal(browser('get', 'attr', '#task-title', 'aria-required'), 'true');
+const taskRowFill =
+  'getComputedStyle(document.querySelector("#task-title").closest(".ui-tree-row")).backgroundColor';
+waitFor(taskRowFill + ' !== "rgba(0, 0, 0, 0)"');
+browser('fill', '#task-title', 'p1');
+browser('wait', '#task-line [aria-label="Priority, P1"]');
+browser('press', 'Enter');
+assert.equal(browser('get', 'value', '#task-title'), 'p1');
 browser('fill', '#task-title', title);
 browser('click', headerAdd);
 browser(
@@ -76,9 +84,11 @@ browser('click', 'main h1');
 waitFor(
   "document.querySelector('#task-title').value === 'Pay the parking fine '",
 );
+waitFor(taskRowFill + ' === "rgba(0, 0, 0, 0)"');
 browser('fill', '#task-title', title + ' p1');
 browser('press', 'Tab');
 waitFor('document.activeElement.matches(' + JSON.stringify(description) + ')');
+waitFor(taskRowFill + ' !== "rgba(0, 0, 0, 0)"');
 for (const name of [
   'Deadline, None',
   'Repeat, None',
@@ -282,6 +292,9 @@ assert.equal(browser('eval', 'document.activeElement?.textContent'), next);
 waitFor(
   "Array.from(document.querySelectorAll('[role=status]')).some(node => node.textContent === 'Completed today')",
 );
+waitFor(
+  "Array.from(document.querySelectorAll('button')).some(button => button.textContent.trim() === 'Reopen' && button.getClientRects().length)",
+);
 browser('find', 'role', 'button', 'click', '--name', 'Reopen', '--exact');
 waitFor(rows + '.length === ' + count);
 
@@ -361,6 +374,59 @@ assert.equal(
   ),
   'false',
 );
+
+browser('open', inbox + '?add=1');
+browser('wait', '#task-title');
+browser(
+  'fill',
+  '#task-title',
+  'Review reminder labels ' + futureDate + ' 09:00',
+);
+browser('wait', '#task-line mark');
+const reminderButton = (label: string) =>
+  '#task-line [aria-label=' + JSON.stringify('Reminder, ' + label) + ']';
+function reminderChoice(name: string) {
+  browser('find', 'role', 'button', 'click', '--name', name, '--exact');
+}
+reminderChoice('Reminder');
+reminderChoice('1 day before');
+reminderChoice('Add reminder');
+browser('wait', reminderButton('1 day before'));
+browser('click', reminderButton('1 day before'));
+reminderChoice('At the deadline');
+reminderChoice('Add reminder');
+browser('wait', reminderButton('2 reminders'));
+browser('click', reminderButton('2 reminders'));
+browser(
+  'eval',
+  'Array.from(document.querySelectorAll("[role=dialog] button")).find(button => button.textContent.trim() === "Remove 1 day before").focus()',
+);
+browser('press', 'Enter');
+waitFor(
+  "document.activeElement?.textContent.trim() === 'Remove At the deadline'",
+);
+browser('wait', reminderButton('At the deadline'));
+browser('press', 'Enter');
+waitFor("document.activeElement?.textContent.trim() === 'Before the deadline'");
+
+reminderChoice('At a time');
+reminderChoice('Add reminder');
+browser('wait', reminderButton('09:00'));
+browser('click', reminderButton('09:00'));
+reminderChoice('Remove ' + futureLabel + ', 09:00');
+reminderChoice('At a time');
+const otherDate = new Date(future.getTime() - 86_400_000);
+browser('fill', 'input[type="date"]', otherDate.toISOString().slice(0, 10));
+reminderChoice('Add reminder');
+const otherLabel = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+}).format(otherDate);
+browser('wait', reminderButton(otherLabel + ', 09:00'));
+browser('focus', '#task-title');
+browser('press', 'Escape');
 
 browser('set', 'viewport', '390', '844');
 browser('open', inbox);

@@ -20,6 +20,7 @@ import {
   Notice,
   Menu,
   kbdClassName,
+  inlineTextAreaClassName,
   LoadingState,
   taskBoxClassName,
   taskCheckTargetClassName,
@@ -239,7 +240,7 @@ export function TaskEditor({
         gap={2}
         className={rowClassName({
           interactive: false,
-          className: 'items-start! bg-hover',
+          className: 'items-start! focus-within:bg-hover',
         })}
       >
         <span
@@ -262,7 +263,7 @@ export function TaskEditor({
             placeholder="Description"
             enterKeyHint="done"
             value={description}
-            className="block w-full resize-none field-sizing-content bg-transparent text-secondary text-strong outline-none placeholder:text-muted"
+            className={inlineTextAreaClassName('description')}
             onChange={(event) => setDescription(event.currentTarget.value)}
           />
           {parsed?.issues.map((issue) =>
@@ -325,7 +326,6 @@ export function TaskEditor({
             <ReminderButton
               draft={{
                 reminders,
-                zone: dueZone,
                 remove: (id) =>
                   setReminders((values) => values.filter((r) => r.id !== id)),
               }}
