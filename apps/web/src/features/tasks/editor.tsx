@@ -20,6 +20,7 @@ import {
   Notice,
   Menu,
   kbdClassName,
+  LoadingState,
   taskBoxClassName,
   taskCheckTargetClassName,
   rowClassName,
@@ -183,9 +184,31 @@ export function TaskEditor({
       setBusy(false);
     }
   }
+  const editor = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = editor.current;
+    if (!root) return;
+    // Some virtual keyboards submit a line break without an Enter key event.
+    function beforeInput(event: InputEvent) {
+      if (
+        event.inputType === 'insertLineBreak' &&
+        event.target instanceof HTMLTextAreaElement &&
+        !event.isComposing &&
+        event.cancelable
+      ) {
+        event.preventDefault();
+        void add();
+      }
+    }
+    root.addEventListener('beforeinput', beforeInput);
+    return () => root.removeEventListener('beforeinput', beforeInput);
+  });
+  if (!parser && !parserFailed)
+    return <LoadingState shape="list" rows={1} label="Loading task editor" />;
   return (
     <Stack
       id="task-line"
+      ref={editor}
       gap={1}
       onPointerDownCapture={(event) => {
         insidePress.current = event.nativeEvent;
@@ -219,7 +242,10 @@ export function TaskEditor({
           className: 'items-start! bg-hover',
         })}
       >
-        <span aria-hidden="true" className={taskCheckTargetClassName()}>
+        <span
+          aria-hidden="true"
+          className={taskCheckTargetClassName() + ' h-lh!'}
+        >
           <span className={taskBoxClassName()} />
         </span>
         <Stack gap={0.5} className="min-w-0 flex-1">

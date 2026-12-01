@@ -314,6 +314,7 @@ function TaskListPage({
   }
   const closeAdd = (restoreFocus: boolean) => {
     setAdding(false);
+    resetEditor(0);
     if (restoreFocus) addButton.current?.focus();
     if (query.has('add')) {
       const next = createSearchParams(query);
@@ -334,7 +335,7 @@ function TaskListPage({
         }
       >
         <TaskEditor
-          key={editorKey + ':' + (query.get('title') ?? '')}
+          key={editorKey}
           initialTitle={editorKey === 0 ? (query.get('title') ?? '') : ''}
           workspaceId={workspaceId}
           workspaces={

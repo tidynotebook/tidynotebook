@@ -3,13 +3,20 @@ import { loadTaskParser } from '@notesapp/core';
 
 type Parser = Awaited<ReturnType<typeof loadTaskParser>>;
 
+let loadedParser: Parser | null = null;
+
 export function useTaskParser(): { parser: Parser | null; failed: boolean } {
-  const [parser, setParser] = useState<Parser | null>(null);
+  const [parser, setParser] = useState<Parser | null>(loadedParser);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
+    if (loadedParser) {
+      setParser(loadedParser);
+      return;
+    }
     let live = true;
     void loadTaskParser()
       .then((module) => {
+        loadedParser = module;
         if (live) setParser(module);
       })
       .catch(() => {
