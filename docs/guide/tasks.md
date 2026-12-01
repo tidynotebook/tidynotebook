@@ -6,7 +6,7 @@ to you. Select a task to see its details.
 
 ## Add a task
 
-1. Select **Add task**. Enter a name, such as `Call the dentist Friday at 2pm p2`.
+1. Select **Add task** beside the list title. Enter a name, such as `Call the dentist Friday at 2pm p2`.
 2. Read the title and deadline below the field. To keep a word in the name,
    select its **Keep** button. For example, **Keep Friday in title** puts
    Friday back in the name. You can use Tab to reach each button.
