@@ -7,15 +7,18 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.28.0 - 2026-12-01
+
 ### Added
 
-- Create tasks offline and enter deadlines, repeats, assignees and priorities in English. Use Today to find due and overdue tasks. Receive reminders through Web Push or ntfy.
-- Choose which connected apps can read or change notes and tasks. Workspace exports include tasks, reminders and completion history.
-- Drag either sidebar to change its width or hide it. Open task details beside the list on a large screen or in a sheet on a phone.
+- Create tasks offline and enter deadlines, repeats, assignees and priorities in English. Use Today to find due and overdue tasks. Receive reminders through Web Push or ntfy. ([PR 626](https://github.com/tidynotebook/tidynotebook/pull/626), [PR 628](https://github.com/tidynotebook/tidynotebook/pull/628), [PR 629](https://github.com/tidynotebook/tidynotebook/pull/629), [PR 630](https://github.com/tidynotebook/tidynotebook/pull/630), [PR 631](https://github.com/tidynotebook/tidynotebook/pull/631), [PR 632](https://github.com/tidynotebook/tidynotebook/pull/632), [PR 633](https://github.com/tidynotebook/tidynotebook/pull/633))
+- Choose which connected apps can read or change notes and tasks. Workspace exports include tasks, reminders and completion history. ([PR 634](https://github.com/tidynotebook/tidynotebook/pull/634), [PR 635](https://github.com/tidynotebook/tidynotebook/pull/635))
+- Drag either sidebar to change its width or hide it. Open task details beside the list on a large screen or in a sheet on a phone. ([PR 625](https://github.com/tidynotebook/tidynotebook/pull/625))
 
 ### Operator changes
 
-- Web Push is optional. Use `tools/ops/create-secrets.sh` to generate the VAPID keys and add `docker/compose.web-push.yaml` to the Compose command to enable it. The ntfy channel works without Web Push keys.
+- Web Push is optional. Use `tools/ops/create-secrets.sh` to generate the VAPID keys, set `NOTESAPP_PUSH_VAPID_PUBLIC_KEY` and `NOTESAPP_PUSH_SUBJECT`, and add `docker/compose.web-push.yaml` to the Compose command. The override gives the private key to the server as `NOTESAPP_PUSH_VAPID_PRIVATE_KEY_FILE`. Set the public key, the private key and the subject together, or none of them. The ntfy channel works without Web Push keys.
+- A private ntfy server on your network needs its host name in `NOTESAPP_NOTIFY_PRIVATE_HOSTS`. Reminders use HTTPS only.
 - The database migration sets up the `notesapp_worker` role for reminders. It derives the worker password from the runtime database password. Run the migration after a runtime password change. The worker needs no separate secret file.
 - MCP clients can request `tasks:read` and `tasks:write`. Existing grants keep their note permissions. To give a connected app task access, start a new consent request and select the Tasks permissions.
 
