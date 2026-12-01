@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { mkdir, open, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { configureClient, syncNoticesAddress } from '@notesapp/api-client';
+import {
+  configureClient,
+  listFiles,
+  syncNoticesAddress,
+} from '@notesapp/api-client';
 import { chromium, type WebSocketRoute } from 'playwright-core';
 import { compare, loadBaseline } from './baseline.ts';
 import {
@@ -12,7 +16,7 @@ import {
   focusPaint,
   typeRoles,
 } from './check.ts';
-import { seed, signIn, type Fixture } from './fixture.ts';
+import { data, seed, signIn, type Fixture } from './fixture.ts';
 import { inventory, Screen } from './states.ts';
 
 const { values } = parseArgs({
@@ -150,10 +154,25 @@ function browserCookies(cookie: string) {
     };
   });
 }
-const ownerCookies = browserCookies((await signIn(origin)).cookie);
+const ownerSession = await signIn(origin);
+const ownerCookies = browserCookies(ownerSession.cookie);
 const memberCookies = browserCookies(
   (await signIn(origin, fixture.memberEmail)).cookie,
 );
+async function fileHeads() {
+  const result = data(
+    await listFiles({
+      headers: ownerSession,
+      path: { workspaceId: fixture.workspaceId },
+      query: { limit: 500 },
+    }),
+  );
+  return result.files
+    .map(({ fileId, headRevisionId }) => `${fileId}:${headRevisionId}`)
+    .sort();
+}
+
+const beforeFiles = await fileHeads();
 const browser = await chromium.launch();
 let errors = 0;
 let total = 0;
@@ -200,7 +219,18 @@ try {
           const draft = state.draft
             ? await browser.newContext(contextOptions)
             : null;
-          if (draft) await draft.addCookies(ownerCookies);
+          if (draft) {
+            await draft.addCookies(ownerCookies);
+            await draft.route('**/api/workspaces/**', (route) => {
+              const request = route.request();
+              if (
+                ['GET', 'HEAD', 'OPTIONS'].includes(request.method()) ||
+                new URL(request.url()).pathname.endsWith('/sync/snapshots')
+              )
+                return route.continue();
+              return route.fulfill({ status: 503 });
+            });
+          }
           const context =
             draft ?? (state.public ? guest : state.member ? member : signedIn);
           const page = await context.newPage();
@@ -354,6 +384,11 @@ try {
   await browser.close();
 }
 assert.ok(total > 0, 'No states apply to the selected mode.');
+assert.deepEqual(
+  await fileHeads(),
+  beforeFiles,
+  'The browser audit changed the seeded notes.',
+);
 assert.equal(
   errors,
   0,

@@ -164,14 +164,6 @@ function taskPicker(name: RegExp, open: RegExp): Action {
   };
 }
 
-async function keepNoteDraftLocal(ui: Screen) {
-  await ui.page.route(
-    /\/api\/workspaces\/[^/]+\/(?:changesets|files)$/,
-    (route) =>
-      route.request().method() === 'POST' ? route.abort() : route.continue(),
-  );
-}
-
 function settingsAction(
   label: string | RegExp,
   title: string | RegExp,
@@ -417,13 +409,6 @@ export function inventory(fixture: Fixture): State[] {
       path: upcoming,
       ready: taskRow,
       draft: true,
-      prepare: async (ui) => {
-        await ui.page.route('**/api/workspaces/*/tasks', (route) =>
-          route.request().method() === 'POST'
-            ? route.abort()
-            : route.continue(),
-        );
-      },
       act: async (ui) => {
         await ui.composer();
         await ui.page
@@ -455,7 +440,6 @@ export function inventory(fixture: Fixture): State[] {
       path: plan,
       ready: noteReady,
       draft: true,
-      prepare: keepNoteDraftLocal,
       act: async (ui) => {
         await ui.activate(ui.page.locator('.cm-content'));
         await ui.page.keyboard.press('End');
@@ -553,7 +537,6 @@ export function inventory(fixture: Fixture): State[] {
       path: home,
       ready: notesReady,
       draft: true,
-      prepare: keepNoteDraftLocal,
       act: async (ui) => {
         if (ui.phone) await drawer(ui);
         await ui.button('New note');
@@ -630,7 +613,6 @@ export function inventory(fixture: Fixture): State[] {
       ready: notesReady,
       draft: true,
       prepare: async (ui) => {
-        await keepNoteDraftLocal(ui);
         await ui.page.route('**/api/auth/sign-out', (route) => route.abort());
       },
       act: async (ui) => {
