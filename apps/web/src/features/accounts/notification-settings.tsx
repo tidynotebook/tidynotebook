@@ -319,13 +319,24 @@ export function NotificationSettings() {
         />
       )}
       {channels.length === 0 && (
-        <p className="text-body text-muted">
+        <Inset
+          as="p"
+          padY={{ fine: 3, coarse: 4 }}
+          padX={{ fine: 0, coarse: 4 }}
+          className="text-secondary text-muted"
+        >
           No channels yet. Add this browser to get task reminders.
-        </p>
+        </Inset>
       )}
       {channels.map(row)}
       {message && (
-        <Inset as="p" padY={2} role="status" className="text-body text-muted">
+        <Inset
+          as="p"
+          padY={2}
+          padX={{ fine: 0, coarse: 4 }}
+          role="status"
+          className="text-body text-muted"
+        >
           {message}
         </Inset>
       )}
