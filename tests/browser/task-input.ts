@@ -76,6 +76,14 @@ assert.equal(
   ),
   '"P1 P2 P3 P4"',
 );
+const p2Mark = '[role=menuitemradio][data-menu-row="2"] [aria-hidden] > span';
+assert.notEqual(
+  browser(
+    'eval',
+    `getComputedStyle(document.querySelector('${p2Mark}')).backgroundColor`,
+  ),
+  '"rgba(0, 0, 0, 0)"',
+);
 browser('click', '[role=menuitemradio][data-menu-row="4"]');
 waitFor(`document.querySelector('${priority}')?.textContent.trim() === 'P4'`);
 const taskRow = '[data-task-row]:has(' + check + ') [data-task-list-row]';

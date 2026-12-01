@@ -448,7 +448,6 @@
   --color-danger-fill: var(--notes-danger-fill, #e0524f);
   --color-danger-fill-hover: var(--notes-danger-fill-hover, #e46764);
   --color-danger-surface: var(--notes-danger-surface, #2b2121);
-  --color-priority-two: light-dark(#aa541b, #e8a06a);
   --color-on-danger: var(--notes-on-danger, #0a0a0a);
   --color-edge: var(--notes-border, #807e79);
   --color-edge-line: var(--notes-border-line, #4d4c49);
@@ -469,8 +468,13 @@
   --color-syntax-punctuation: var(--notes-syntax-punctuation, #b8b6b1);
 }
 
-/* Overlay depth follows appearance, including imported dark themes. */
+@theme static {
+  --color-priority-two: #aa541b;
+}
+
+/* These tokens follow the active appearance, including imported dark themes. */
 [data-theme='dark'] {
+  --color-priority-two: #e8a06a;
   --depth-overlay:
     0 2px 4px color-mix(in srgb, var(--notes-scrim, #000000) 40%, transparent),
     0 12px 32px color-mix(in srgb, var(--notes-scrim, #000000) 55%, transparent);
