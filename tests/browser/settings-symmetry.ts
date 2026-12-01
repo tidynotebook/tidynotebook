@@ -1,10 +1,7 @@
 /** Settings component symmetry and scroll edges. The audit makes no review writes. */
 import assert from 'node:assert/strict';
 import { auditText } from './text-audit.ts';
-import {
-  touchTextRoles,
-  fineTextRoles,
-} from '../../packages/ui/src/typography.ts';
+import { uiTypeRoles } from '../../tools/ui-type-roles.ts';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { resolve, extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -156,10 +153,7 @@ try {
       const check = async (name: string, shot = false) => {
         await pause(250);
         const measured = await auditSettings(p);
-        const typography = await auditText(
-          p,
-          phone ? touchTextRoles : fineTextRoles,
-        );
+        const typography = await auditText(p, uiTypeRoles);
         errors.push(
           ...typography.problems.map(
             (issue) => `${width} ${scheme} ${name}: ${JSON.stringify(issue)}`,

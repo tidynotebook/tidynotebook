@@ -272,8 +272,8 @@ function MailSettingsForm({
             message="The server can no longer read the saved password. Enter it again and save."
           />
         ) : null}
-        <Stack gap={3}>
-          <SectionHeading label="Connection" />
+        <Stack as="section" aria-labelledby="mail-connection" gap={3}>
+          <SectionHeading id="mail-connection" label="Connection" />
           <Inline gap={3} align="start" className="w-full" data-field-pair="">
             <div className="min-w-0 flex-1">
               <TextField
@@ -318,8 +318,8 @@ function MailSettingsForm({
             }}
           />
         </Stack>
-        <Stack gap={3}>
-          <SectionHeading label="Sign-in" />
+        <Stack as="section" aria-labelledby="mail-sign-in" gap={3}>
+          <SectionHeading id="mail-sign-in" label="Sign-in" />
           <Stack gap={1} pad={0} as="fieldset" className="min-w-0 border-0">
             <Stack gap={3}>
               <TextField
@@ -355,8 +355,8 @@ function MailSettingsForm({
             </p>
           </Stack>
         </Stack>
-        <Stack gap={3}>
-          <SectionHeading label="Sending" />
+        <Stack as="section" aria-labelledby="mail-sending" gap={3}>
+          <SectionHeading id="mail-sending" label="Sending" />
           <TextField
             id="mail-sender"
             label="Sender"

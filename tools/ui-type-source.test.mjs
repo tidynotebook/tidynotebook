@@ -33,7 +33,7 @@ await test('named roles and the original excluded paths pass', () => {
   assert.equal(
     rawTypeRole(
       'apps/web/src/screen.tsx',
-      'text-body text-control font-size-adjust: 1',
+      'text-body text-label font-size-adjust: 1',
     ),
     false,
   );
@@ -42,7 +42,6 @@ await test('named roles and the original excluded paths pass', () => {
     'apps/docs/src/page.ts',
     'packages/editor/src/widgets.ts',
     'apps/server/src/routes/legal-document.ts',
-    'apps/web/index.html',
   ])
     assert.equal(rawTypeRole(path, 'text-sm'), false, path);
 });

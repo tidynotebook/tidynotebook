@@ -50,10 +50,14 @@ export async function auditText(
       return true;
     };
     const colors: Record<string, string> = {};
-    for (const role of ['strong', 'muted', 'danger']) {
+    for (const [role, token] of Object.entries({
+      strong: '--notes-text-strong',
+      muted: '--notes-text-muted',
+      danger: '--notes-danger-text',
+      'on-danger': '--notes-on-danger',
+    })) {
       const probe = document.createElement('span');
-      probe.style.color = `var(--notes-text-${role === 'danger' ? 'strong' : role})`;
-      if (role === 'danger') probe.style.color = 'var(--notes-danger-text)';
+      probe.style.color = `var(${token})`;
       document.body.append(probe);
       colors[role] = getComputedStyle(probe).color;
       probe.remove();
@@ -67,8 +71,6 @@ export async function auditText(
       (combinations[key] ??= []).push(text.slice(0, 70));
       if (!allowed.has(key))
         problems.push({ kind: 'text-combination', text, key });
-      if (e.classList.contains('text-value') && s.color !== colors.muted)
-        problems.push({ kind: 'value-colour', text, colour: s.color });
       if (
         (e.classList.contains('text-title-header') ||
           e.classList.contains('text-title-page')) &&
@@ -78,11 +80,15 @@ export async function auditText(
       if (
         (e.classList.contains('text-secondary') ||
           e.classList.contains('text-group')) &&
-        ![colors.muted, colors.danger].includes(s.color)
+        !(
+          e.closest('.text-on-danger')
+            ? [colors['on-danger']]
+            : [colors.muted, colors.danger]
+        ).includes(s.color)
       )
         problems.push({ kind: 'secondary-colour', text, colour: s.color });
 
-      if (size === 11 && !e.closest('kbd,.text-small,.text-avatar'))
+      if (size === 11 && !e.closest('kbd,.text-key-cap,.text-avatar'))
         problems.push({ kind: 'small-role', text, key });
     };
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);

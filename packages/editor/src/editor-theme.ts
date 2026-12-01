@@ -43,10 +43,14 @@ export const editorThemeVariables: readonly string[] = [
   '--radius-sm',
   '--radius-md',
   '--radius-lg',
-  '--text-ui',
-  '--text-ui--line-height',
-  '--text-control',
-  '--text-help',
+  '--text-body',
+  '--text-body--line-height',
+  '--text-body--font-weight',
+  '--text-secondary',
+  '--text-secondary--line-height',
+  '--text-secondary--font-weight',
+  '--spacing-compact-control',
+  '--spacing-touch-target',
   '--text-note-reference',
   '--text-note-definition',
   '--text-note',
@@ -76,7 +80,7 @@ export const editorThemeVariables: readonly string[] = [
   '--tracking-display',
   '--shadow-raised',
   '--shadow-overlay',
-  '--font-weight-medium',
+  '--text-label--font-weight',
 ];
 
 /**
@@ -279,7 +283,6 @@ export function panelRules(): Record<
   string,
   Record<string, string | Record<string, string>>
 > {
-  const rowHeight = 'calc(var(--spacing) * 7)';
   return {
     // CodeMirror keeps the panel lifecycle and key scope. The zero-height
     // layer leaves all note content in its original position.
@@ -323,7 +326,7 @@ export function panelRules(): Record<
     '.cm-tooltip.cm-tooltip-autocomplete > ul': {
       minHeight: '0',
       fontFamily: 'var(--font-sans)',
-      fontSize: 'var(--text-control)',
+      fontSize: 'var(--text-body)',
       maxHeight: 'calc(var(--spacing) * 72)',
       minWidth: 'calc(var(--spacing) * 56)',
     },
@@ -331,12 +334,13 @@ export function panelRules(): Record<
       display: 'flex',
       alignItems: 'center',
       gap: 'calc(var(--spacing) * 2)',
-      minHeight: rowHeight,
+      minHeight: 'var(--spacing-compact-control)',
       paddingBlock: '0',
       paddingInline: 'calc(var(--spacing) * 2)',
       borderRadius: 'var(--radius-md)',
       color: 'var(--notes-text)',
-      lineHeight: 'var(--text-ui--line-height)',
+      lineHeight: 'var(--text-body--line-height)',
+      fontWeight: 'var(--text-body--font-weight)',
     },
     '.cm-tooltip.cm-tooltip-autocomplete > ul > li:hover': {
       backgroundColor: 'var(--notes-surface-hover)',
@@ -345,18 +349,19 @@ export function panelRules(): Record<
     '.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]': {
       backgroundColor: 'var(--notes-surface-active)',
       color: 'var(--notes-text-strong)',
-      fontWeight: 'var(--font-weight-medium)',
+      fontWeight: 'var(--text-label--font-weight)',
     },
     '.cm-completionLabel': { color: 'inherit' },
     '.cm-completionMatchedText': {
       textDecoration: 'none',
-      fontWeight: 'var(--font-weight-note-heading)',
+      fontWeight: 'var(--text-label--font-weight)',
     },
     '.cm-completionDetail': {
       color: 'var(--notes-text-muted)',
-      fontSize: 'var(--text-help)',
+      fontSize: 'var(--text-secondary)',
       fontStyle: 'normal',
-      fontWeight: 'normal',
+      fontWeight: 'var(--text-secondary--font-weight)',
+      lineHeight: 'var(--text-secondary--line-height)',
       marginInlineStart: 'auto',
     },
     '.cm-completionIcon': { display: 'none' },
@@ -396,6 +401,7 @@ export function editorTheme(theme: 'light' | 'dark'): Extension {
  */
 export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
   return {
+    ...panelRules(),
     // The note is the product, so its body reads in the strong text color
     // and not in the quieter interface body color.
     // The note screen gives the editor a bounded height, so the CodeMirror
@@ -585,7 +591,9 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     '.cm-np-code-bar button': { pointerEvents: 'auto' },
     '.cm-np-code-label': {
       fontFamily: 'var(--font-mono)',
-      fontSize: 'var(--text-help)',
+      fontSize: 'var(--text-secondary)',
+      lineHeight: 'var(--text-secondary--line-height)',
+      fontWeight: 'var(--text-secondary--font-weight)',
       color: 'var(--notes-text-muted)',
     },
     '.cm-np-code-block-close': {
@@ -1036,9 +1044,8 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // little way into the cell, so a tap on the text of a short header cell
     // still reaches the text.
     '@media (pointer: coarse)': {
-      // A finger takes the 44 px of a row in the completion list.
       '.cm-tooltip.cm-tooltip-autocomplete > ul > li': {
-        minHeight: 'calc(var(--spacing) * 11)',
+        minHeight: 'var(--spacing-touch-target)',
       },
       // A finger takes the 44 px target of a control, so the bar and the room
       // that the card keeps for it grow to that.
@@ -1198,7 +1205,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     '.cm-np-widget-action': {
       font: 'inherit',
       marginBlockStart: 'calc(var(--spacing) * 2)',
-      fontSize: 'var(--text-control)',
+      fontSize: 'var(--text-body)',
       marginInlineStart: 'calc(var(--spacing) * 2)',
       paddingInline: 'calc(var(--spacing) * 2)',
       minHeight: 'calc(var(--spacing) * 7)',
@@ -1215,6 +1222,5 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       borderRadius: 'var(--radius-lg)',
     },
     '.cm-np-math-inline': { display: 'inline' },
-    ...panelRules(),
   };
 }

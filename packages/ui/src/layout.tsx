@@ -3,7 +3,7 @@ import {
   rowClassName,
   buttonClassName,
   contentEdgeRowClassName,
-  touchRowPadding,
+  rowPadding,
 } from './control-classes.ts';
 import { pageGutter } from './public-layout.ts';
 import { Stack, Inline } from './primitives.tsx';
@@ -155,7 +155,7 @@ export function PageHeader({
                 {title}
               </h1>
               {count === undefined ? null : (
-                <span className="text-value text-muted">{count}</span>
+                <span className="text-body text-muted">{count}</span>
               )}
             </Inline>
             {description === undefined || description === '' ? null : (
@@ -290,10 +290,11 @@ export type RowTrailing =
 export function listRowClasses(
   density: RowDensity,
   contentEdge = false,
+  ownsTouchTarget = false,
 ): string {
   return density === 'setting'
     ? 'ui-settings-row ui-setting-fill fine:isolate fine:before:pointer-events-auto fine:before:absolute fine:before:inset-y-0 fine:before:-inset-x-2 fine:before:-z-10 fine:before:rounded-md fine:before:bg-inherit text-left relative flex min-w-0 w-full items-center gap-4 py-3 px-0 coarse:px-4 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:border-b after:border-edge-subtle coarse:after:left-4 last:after:hidden'
-    : `flex min-w-0 w-full items-center gap-2 rounded-md text-left py-1 coarse:rounded-lg ${density === 'menu' ? 'narrow-coarse:py-2 wide-coarse:py-touch-row' : touchRowPadding} ${contentEdge ? 'px-0 ' + contentEdgeRowClassName : 'px-2 narrow-coarse:px-3'}`;
+    : `flex min-w-0 w-full items-center gap-2 rounded-md text-left coarse:rounded-lg ${ownsTouchTarget ? 'py-menu-row coarse:py-0' : rowPadding[density === 'menu' ? 'menu' : 'compact']} ${contentEdge ? 'px-0 ' + contentEdgeRowClassName : 'px-2 narrow-coarse:px-3'}`;
 }
 export function ListRow({
   children,
@@ -314,6 +315,7 @@ export function ListRow({
   density,
   indent = 0,
   contentEdge = false,
+  ownsTouchTarget = false,
   as,
   buttonRef,
   ...nativeProps
@@ -336,6 +338,7 @@ export function ListRow({
   readonly labelTone?: 'accent' | 'danger';
   readonly indent?: number;
   readonly contentEdge?: boolean;
+  readonly ownsTouchTarget?: boolean | undefined;
   readonly as?: 'li' | 'div' | 'button' | 'a';
   readonly buttonRef?: Ref<HTMLButtonElement> | undefined;
   readonly disabled?: boolean | undefined;
@@ -404,7 +407,7 @@ export function ListRow({
       {value !== undefined || control ? (
         <span
           data-setting-control={rowDensity === 'setting' ? '' : undefined}
-          className={`ui-settings-control inline-flex shrink-0 items-center justify-end gap-2 text-value text-muted ${rowDensity === 'setting' ? 'h-7 coarse:h-5' : ''} ${trailing?.kind === 'value' ? 'max-w-1/2' : ''}`}
+          className={`ui-settings-control inline-flex shrink-0 items-center justify-end gap-2 text-body text-muted ${rowDensity === 'setting' ? 'h-7 coarse:h-5' : ''} ${trailing?.kind === 'value' ? 'max-w-1/2' : ''}`}
         >
           {trailing?.kind === 'value' ? (
             <span
@@ -434,12 +437,14 @@ export function ListRow({
     ) : (
       body
     );
-  const classes = `${listRowClasses(rowDensity, contentEdge)} ${rowClassName({
-    layout: false,
-    selected,
-    current,
-    interactive: href !== undefined || onClick !== undefined,
-  })
+  const classes = `${listRowClasses(rowDensity, contentEdge, ownsTouchTarget)} ${rowClassName(
+    {
+      layout: false,
+      selected,
+      current,
+      interactive: href !== undefined || onClick !== undefined,
+    },
+  )
     .replace('ui-tree-row', '')
     .replace('px-2', '')
     .replace(
@@ -449,6 +454,7 @@ export function ListRow({
   const rowProps = {
     ...nativeProps,
     'data-ui-row': rowDensity,
+    'data-ui-owned-target': ownsTouchTarget ? '' : undefined,
     'data-ui-layout': structured && details ? 'grid' : undefined,
     className: classes,
   };

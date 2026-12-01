@@ -98,8 +98,8 @@ await test('the header reads the page gutter and uses the shared header icon slo
   assert.match(css, /--spacing:\s*0.25rem/);
 });
 await test('the icon slot stays on the content edge at each density', () => {
-  assert.ok(toggleSlot.classList.contains('w-4'));
-  assert.ok(toggleSlot.classList.contains('h-4'));
+  assert.ok(toggleSlot.classList.contains('size-icon-inline'));
+  assert.ok(toggleSlot.classList.contains('coarse:w-touch-target'));
   assert.equal(defaultIconSize, 16);
   for (const token of [
     'absolute',
@@ -109,10 +109,10 @@ await test('the icon slot stays on the content edge at each density', () => {
     '-translate-y-1/2',
   ])
     assert.ok(toggle.classList.contains(token), token);
-  assert.ok(css.includes('width: calc(var(--spacing) * 4)'));
-  for (const name of ['w-7', 'h-7', 'coarse:size-touch-target'])
+  assert.ok(css.includes('width: var(--spacing-icon-inline)'));
+  for (const name of ['size-compact-control', 'coarse:size-touch-target'])
     assert.ok(toggle.classList.contains(name), name);
-  assert.ok(css.includes('width: calc(var(--spacing) * 7)'));
+  assert.ok(css.includes('width: var(--spacing-compact-control)'));
   assert.match(css, /--spacing-touch-target:\s*2\.75rem/);
   assert.match(
     css,

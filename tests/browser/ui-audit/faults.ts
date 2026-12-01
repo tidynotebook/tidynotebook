@@ -15,10 +15,10 @@ export const faults: readonly {
     rule: 'C3 dialog inset',
   },
   {
-    name: 'dialog-title-type',
+    name: 'dialog-title-line-height',
     state: 'notes-new-folder',
     mode: 'desktop-light',
-    css: '[role=dialog] h2 { font-size: 15px }',
+    css: '[role=dialog] h2 { line-height: 19px }',
     rule: 'C9 type role',
   },
   {

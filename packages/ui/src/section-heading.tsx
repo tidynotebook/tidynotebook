@@ -30,11 +30,7 @@ export function SectionHeading({
         )}
         {action}
       </Inline>
-      {divider ? (
-        <div className="coarse:hidden">
-          <Divider />
-        </div>
-      ) : null}
+      {divider ? <Divider /> : null}
     </Stack>
   );
 }
@@ -64,7 +60,7 @@ export function Pill({
 }): ReactNode {
   return (
     <span
-      className={`inline-flex ${shrink ? 'min-w-0' : 'shrink-0'} items-center gap-1 rounded-sm px-2 py-0.5 text-small ${pillTones[tone]} ${className}`}
+      className={`inline-flex ${shrink ? 'min-w-0' : 'shrink-0'} items-center gap-1 rounded-sm px-2 py-0.5 text-secondary ${pillTones[tone]} ${className}`}
     >
       {tone === 'neutral' ? null : (
         <span

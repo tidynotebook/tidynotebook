@@ -37,7 +37,7 @@ export function IconButton({
   const position =
     size === 'toolbar' || size === 'rail'
       ? ''
-      : `absolute top-1/2 -translate-y-1/2 ${disclosure ? '-left-2 coarse:-left-3' : 'left-1/2 -translate-x-1/2'}`;
+      : `absolute top-1/2 -translate-y-1/2 ${disclosure ? 'fine:-left-2 coarse:left-1/2 coarse:-translate-x-1/2' : 'left-1/2 -translate-x-1/2'}`;
   const control = render ? (
     render({
       className: `${
@@ -68,7 +68,9 @@ export function IconButton({
     />
   );
   return position ? (
-    <IconSlot className={slotClassName}>
+    <IconSlot
+      className={`${size === 'row' || size === 'header' ? 'coarse:w-touch-target' : ''} ${slotClassName}`}
+    >
       {slotContent}
       {control}
     </IconSlot>

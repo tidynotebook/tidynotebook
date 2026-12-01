@@ -8,6 +8,7 @@ import {
   syncNoticesAddress,
 } from '@notesapp/api-client';
 import { chromium, type WebSocketRoute } from 'playwright-core';
+import { uiTypeRoles } from '../../../tools/ui-type-roles.ts';
 import { observeAppRequests } from './app-idle.ts';
 import { compare, loadBaseline } from './baseline.ts';
 import {
@@ -15,7 +16,6 @@ import {
   checkKeyboardFocus,
   checkLayout,
   focusPaint,
-  typeRoles,
 } from './check.ts';
 import { data, seed, signIn, type Fixture } from './fixture.ts';
 import { faults } from './faults.ts';
@@ -371,7 +371,7 @@ try {
               animations: 'disabled',
             });
             const layoutOptions = {
-              roles: typeRoles,
+              roles: uiTypeRoles,
               state: state.name,
               ...(state.pointerMenu ? { pointerMenu: true } : {}),
               ...(state.alignment ? { alignment: state.alignment } : {}),

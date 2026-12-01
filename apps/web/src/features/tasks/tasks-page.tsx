@@ -536,12 +536,15 @@ function TaskListPage({
             id="task-add-notice"
             role="status"
             aria-live="polite"
-            className="text-secondary text-muted empty:sr-only"
+            className="text-secondary text-muted"
           >
             {addedTo && (
               <span key={addedTo.taskId}>
                 Added to{' '}
-                <Link className="text-accent underline" to={addedTo.path}>
+                <Link
+                  className="inline-flex items-center coarse:h-touch-target coarse:min-w-touch-target text-accent underline"
+                  to={addedTo.path}
+                >
                   {addedTo.label}
                 </Link>
                 {addedTo.deadline && ', ' + addedTo.deadline}
@@ -580,6 +583,7 @@ function TaskListPage({
           <Stack as="section" gap={1} key={group}>
             {group && (
               <SectionHeading
+                divider
                 label={
                   <Inline as="span" gap={2}>
                     {/^\d{4}-\d{2}-\d{2}$/.test(group)
@@ -671,6 +675,8 @@ function TaskListPage({
                   className={
                     'group/item border-b border-edge-subtle last:border-b-0 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-focus ' +
                     rowClassName({
+                      density: 'list',
+                      contentEdge: true,
                       current:
                         selected?.id === task.id &&
                         selected.workspaceId === task.workspaceId,
@@ -689,7 +695,7 @@ function TaskListPage({
                   <button
                     type="button"
                     data-task-list-row=""
-                    className="min-w-0 flex-1 text-left focus-visible:outline-none"
+                    className="flex min-w-0 flex-1 self-stretch items-center text-left focus-visible:outline-none"
                     onKeyDown={(event) => {
                       if (
                         event.key === 'ArrowDown' ||
@@ -728,7 +734,7 @@ function TaskListPage({
                         );
                     }}
                   >
-                    <Stack gap={0.5}>
+                    <Stack gap={0.5} className="min-w-0">
                       <span className="text-body text-strong">
                         {task.title}
                       </span>

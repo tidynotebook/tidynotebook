@@ -662,7 +662,7 @@ function ProfileSettings({
         />
       ) : (
         <SettingRow label="Name">
-          <span className="min-w-0 truncate text-value text-muted">
+          <span className="min-w-0 truncate text-body text-muted">
             {name ?? ''}
           </span>
           <Button

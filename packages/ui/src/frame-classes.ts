@@ -37,7 +37,7 @@ export function formatToolbarColumnClassName(): string {
   return 'flex min-w-0 w-full max-w-note';
 }
 export function formatToolbarClassName(): string {
-  return `${controlStripClassName()} min-w-0 flex-1 gap-1`;
+  return `${controlStripClassName()} min-w-0 flex-1 gap-1 narrow-coarse:gap-0 narrow-coarse:pe-1 narrow-coarse:py-field-block`;
 }
 /** Passive cues have their own space and never cover a tool. */
 export function formatToolbarCueClassName(visible: boolean): string {
@@ -46,7 +46,7 @@ export function formatToolbarCueClassName(visible: boolean): string {
   return visible ? base : `${base} invisible`;
 }
 export function formatToolGroupClassName(): string {
-  return 'flex shrink-0 items-center gap-1';
+  return 'flex shrink-0 items-center gap-1 narrow-coarse:gap-0';
 }
 export function noteNameFieldClassName(): string {
   return `absolute inset-0 w-full min-w-0 max-w-full truncate rounded-md border border-transparent focus:border-focus bg-transparent ${noteNameFieldText} text-strong outline-none ${transitionSurface} hover:bg-hover ${focusOutline}`;

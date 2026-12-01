@@ -25,6 +25,7 @@ export function SettingEditRow({
       gap={3}
       aria-label={label}
       data-dialog-escape="local"
+      data-settings-inline-edit=""
       className={listRowClasses('setting')
         .replace('items-center', 'items-stretch')
         .replace('gap-4', '')}

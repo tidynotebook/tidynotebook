@@ -44,24 +44,10 @@ export type Alignment = {
   ink?: boolean;
 };
 
-export const typeRoles = [
-  'title-page',
-  'title-header',
-  'body',
-  'label',
-  'value',
-  'secondary',
-  'group',
-  'small',
-  'avatar',
-  'preview-body',
-  'preview-first',
-  'preview-heading',
-  'code',
-] as const;
-
 export type CheckOptions = {
-  roles: readonly string[];
+  roles: Readonly<
+    Record<string, { size: number; line: number; weight: number }>
+  >;
   alignment?: readonly Alignment[];
   state?: string;
   pointerMenu?: boolean;
@@ -113,6 +99,53 @@ export function checkLayout(options: CheckOptions) {
     axis === 'x'
       ? overlap(rect.left, rect.right, container.left, container.right) <= 0
       : overlap(rect.top, rect.bottom, container.top, container.bottom) <= 0;
+
+  function clipToScrollport(
+    rect: DOMRect,
+    element: Element,
+    style: CSSStyleDeclaration,
+  ) {
+    const box = bounds(element);
+    const scrollX =
+      /^(auto|scroll)$/.test(style.overflowX) &&
+      element.scrollWidth > element.clientWidth + tolerance;
+    const scrollY =
+      /^(auto|scroll)$/.test(style.overflowY) &&
+      element.scrollHeight > element.clientHeight + tolerance;
+    const left = scrollX
+      ? Math.max(rect.left, box.left + element.clientLeft)
+      : rect.left;
+    const right = scrollX
+      ? Math.min(
+          rect.right,
+          box.left + element.clientLeft + element.clientWidth,
+        )
+      : rect.right;
+    const top = scrollY
+      ? Math.max(rect.top, box.top + element.clientTop)
+      : rect.top;
+    const bottom = scrollY
+      ? Math.min(
+          rect.bottom,
+          box.top + element.clientTop + element.clientHeight,
+        )
+      : rect.bottom;
+    return new DOMRect(
+      left,
+      top,
+      Math.max(0, right - left),
+      Math.max(0, bottom - top),
+    );
+  }
+
+  function scrollportPaint(element: Element, rect: DOMRect) {
+    for (let node = element.parentElement; node; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      rect = clipToScrollport(rect, node, style);
+      if (style.position === 'fixed') break;
+    }
+    return rect;
+  }
 
   function visible(element: Element, rect = bounds(element)) {
     if (
@@ -249,19 +282,26 @@ export function checkLayout(options: CheckOptions) {
   );
   const targets = controls.filter((element) => hit(element));
   const hittable = new Set(targets);
+  const painted = controls.map((control) =>
+    scrollportPaint(control, bounds(control)),
+  );
 
   for (const [index, a] of controls.entries()) {
     if (a.matches(':disabled')) continue;
-    const ra = bounds(a);
-    for (const b of controls.slice(index + 1)) {
+    const ra = painted[index];
+    if (!ra) continue;
+    for (let next = index + 1; next < controls.length; next++) {
+      const b = controls[next];
+      const rb = painted[next];
       if (
+        !b ||
+        !rb ||
         layer(a) !== layer(b) ||
         a.contains(b) ||
         b.contains(a) ||
         b.matches(':disabled')
       )
         continue;
-      const rb = bounds(b);
       const x = overlap(ra.left, ra.right, rb.left, rb.right);
       const y = overlap(ra.top, ra.bottom, rb.top, rb.bottom);
       if (x <= tolerance || y <= tolerance) continue;
@@ -439,15 +479,27 @@ export function checkLayout(options: CheckOptions) {
     const role = row
       ? `row ${control.getAttribute('data-ui-row') ?? ''}`.trim()
       : 'button action';
+    const copy = row ? control.querySelector('.ui-settings-copy') : null;
+    const controlBox = row
+      ? control.querySelector('.ui-settings-control')
+      : null;
+    const contentHeight = Math.round(
+      Math.max(
+        copy ? bounds(copy).height : 0,
+        controlBox ? bounds(controlBox).height : 0,
+      ),
+    );
+    const category = contentHeight ? `${role}|${contentHeight}` : role;
     const parent = row ? (control.parentElement ?? region) : region;
     const groups = controlGroups.get(parent) ?? new Map<string, Element[]>();
     controlGroups.set(parent, groups);
-    const items = groups.get(role) ?? [];
-    groups.set(role, items);
+    const items = groups.get(category) ?? [];
+    groups.set(category, items);
     items.push(control);
   }
   for (const groups of controlGroups.values()) {
-    for (const [role, items] of groups) {
+    for (const [category, items] of groups) {
+      const role = category.split('|')[0];
       const heights = items.map((item) => Math.round(bounds(item).height));
       if (Math.max(...heights) - Math.min(...heights) <= tolerance) continue;
       const distinct = [...new Set(heights)].sort((a, b) => a - b);
@@ -999,7 +1051,7 @@ export function checkLayout(options: CheckOptions) {
       );
   }
   if (topDialog && label(topDialog) === 'Deadline') {
-    const options = shown(topDialog, '[data-ui-row="menu"]');
+    const presets = topDialog.querySelector('[aria-label="Quick dates"]');
     const calendar = topDialog.querySelector('[aria-label="Calendar"]');
     const phrases = topDialog.querySelector('input[id$="-phrase"]');
     const clock = topDialog.querySelector('input[id$="-time"]');
@@ -1007,11 +1059,10 @@ export function checkLayout(options: CheckOptions) {
       label(item).startsWith('Repeat'),
     );
     compareGaps('Deadline groups', [
-      phrases,
-      options[0],
-      options.at(-1),
-      calendar?.querySelector(heading) ?? calendar,
-      clock,
+      phrases?.closest('.ui-field-group'),
+      presets,
+      calendar,
+      clock?.closest('[data-ui-layout="inline"]'),
       repeat,
     ]);
   }
@@ -1281,34 +1332,13 @@ export function checkLayout(options: CheckOptions) {
       }
   }
 
-  const roleStyles = new Map<string, string>();
-  const rootStyle = getComputedStyle(document.documentElement);
-  const rootSize = parseFloat(rootStyle.fontSize);
-  const probe = document.createElement('span');
-  probe.style.cssText = 'position: fixed; visibility: hidden; contain: layout';
-  document.body.append(probe);
-  for (const role of options.roles) {
-    probe.className = 'text-' + role;
-    const token = rootStyle.getPropertyValue(`--text-${role}`).trim();
-    const weight = rootStyle
-      .getPropertyValue(`--text-${role}--font-weight`)
-      .trim();
-    const style = getComputedStyle(probe);
-    if (token && weight && /^[\d.]+(px|rem)$/.test(token)) {
-      const size = parseFloat(token) * (token.endsWith('rem') ? rootSize : 1);
-      roleStyles.set(role, `${round(size)}/${weight}`);
-    } else if (
-      style.fontSize !== rootStyle.fontSize ||
-      style.fontWeight !== rootStyle.fontWeight
-    ) {
-      roleStyles.set(
-        role,
-        `${round(parseFloat(style.fontSize))}/${style.fontWeight}`,
-      );
-    }
-  }
-  probe.remove();
-  if (!roleStyles.size) throw new Error('No design type tokens found.');
+  const roleStyles = new Map(
+    Object.entries(options.roles).map(([role, { size, line, weight }]) => [
+      role,
+      `${size}/${weight}/${line}px`,
+    ]),
+  );
+  const roleCombinations = new Set(roleStyles.values());
   const note =
     'article.text-note, .cm-content, .note-content, [data-note-content]';
   function inspectType(
@@ -1316,6 +1346,7 @@ export function checkLayout(options: CheckOptions) {
     value: string,
     rect: DOMRect,
     style: CSSStyleDeclaration,
+    lineHeight = style.lineHeight,
   ) {
     if (
       element.closest(note) ||
@@ -1326,17 +1357,22 @@ export function checkLayout(options: CheckOptions) {
     const sample = value.replace(/\s+/g, ' ').trim().slice(0, 45);
     if (!sample) return;
     const size = parseFloat(style.fontSize);
-    const pair = `${round(size)}/${style.fontWeight}`;
-    const combination = `${pair}/${style.lineHeight}`;
+    const pair = `${size}/${style.fontWeight}`;
+    const combination = `${pair}/${lineHeight}`;
     const samples = (type[combination] ??= []);
     if (samples.length < 4 && !samples.includes(sample)) samples.push(sample);
     const declared =
       element.getAttribute('data-type-role') ??
-      options.roles.find((role) => element.classList.contains('text-' + role));
+      [...element.classList]
+        .map((name) => name.slice('text-'.length))
+        .find(
+          (role) =>
+            element.classList.contains('text-' + role) && roleStyles.has(role),
+        );
     if (
       declared
-        ? roleStyles.get(declared) !== pair
-        : ![...roleStyles.values()].includes(pair)
+        ? roleStyles.get(declared) !== combination
+        : !roleCombinations.has(combination)
     )
       add(
         'C9 type role',
@@ -1372,6 +1408,8 @@ export function checkLayout(options: CheckOptions) {
     const lineHeight = parseFloat(style.lineHeight);
     for (const text of range.getClientRects()) {
       if (!visible(element, text)) continue;
+      const scrollPaint = scrollportPaint(element, text);
+      if (scrollPaint.height < text.height - tolerance) continue;
       const extra = Number.isFinite(lineHeight)
         ? Math.max(0, (lineHeight - text.height) / 2)
         : 0;
@@ -1404,6 +1442,7 @@ export function checkLayout(options: CheckOptions) {
         );
       }
     }
+    let paint = rect;
     for (let box: Element | null = element; box; box = box.parentElement) {
       const clip = box === element ? style : getComputedStyle(box);
       if (clip.textOverflow === 'ellipsis' || clip.webkitLineClamp !== 'none')
@@ -1414,16 +1453,17 @@ export function checkLayout(options: CheckOptions) {
       const top = size.top + box.clientTop;
       const x =
         /^(hidden|clip)$/.test(clip.overflowX) &&
-        (rect.left < left - tolerance ||
-          rect.right > left + box.clientWidth + tolerance);
+        (paint.left < left - tolerance ||
+          paint.right > left + box.clientWidth + tolerance);
       const y =
         /^(hidden|clip)$/.test(clip.overflowY) &&
-        (rect.top < top - tolerance ||
-          rect.bottom > top + box.clientHeight + tolerance);
+        (paint.top < top - tolerance ||
+          paint.bottom > top + box.clientHeight + tolerance);
       if (x || y) {
         add('C1 clipped text', label(element), x ? 'horizontal' : 'vertical');
         break;
       }
+      paint = clipToScrollport(paint, box, clip);
       if (clip.position === 'fixed') break;
     }
   }
@@ -1450,6 +1490,7 @@ export function checkLayout(options: CheckOptions) {
           value || placeholder,
           bounds(field),
           getComputedStyle(field, value ? null : '::placeholder'),
+          getComputedStyle(field).lineHeight,
         );
     }
   }

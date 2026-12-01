@@ -52,6 +52,7 @@ import {
 import { createPortal } from 'react-dom';
 import {
   buttonClassName,
+  buttonIconClassName,
   compactButtonVisualClassName,
   menuSurfaceClassName,
   rowClassName,
@@ -129,6 +130,7 @@ function MenuRow({
       data-menu-input={showFocus ? 'keyboard' : 'pointer'}
       className={rowClassName({
         danger: item.danger,
+        density: 'menu',
         className: `w-full text-left ${showFocus ? '' : 'focus-visible:outline-none'}`,
       }).replace(showFocus ? 'hover:bg-hover' : '', '')}
       disabled={item.disabled}
@@ -601,8 +603,7 @@ export function Menu({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const contentEdge = trigger === 'content-edge';
   const textEdge = contentEdge && children !== undefined;
-  const positioned =
-    contentEdge || trigger === 'avatar' || trigger === 'row-action';
+  const positioned = contentEdge || trigger === 'avatar';
 
   const close = useCallback((restoreFocus: boolean): void => {
     setOpening(null);
@@ -622,26 +623,28 @@ export function Menu({
 
   const menuId = menuIdOf(label);
 
+  const size =
+    trigger === 'property'
+      ? 'property'
+      : trigger === 'field'
+        ? 'field'
+        : compact
+          ? 'compact'
+          : 'default';
+  const iconSize =
+    trigger === 'toolbar'
+      ? 'toolbar'
+      : trigger === 'row-action'
+        ? 'row'
+        : 'header';
   const triggerClasses =
     trigger === 'row'
       ? listRowClasses('tree')
       : buttonClassName({
           variant: 'ghost',
-          size:
-            trigger === 'property'
-              ? 'property'
-              : trigger === 'field'
-                ? 'field'
-                : compact
-                  ? 'compact'
-                  : 'default',
+          size,
           iconOnly: children === undefined,
-          iconSize:
-            trigger === 'toolbar'
-              ? 'toolbar'
-              : trigger === 'row-action'
-                ? 'row'
-                : 'header',
+          iconSize,
           compact,
           endAligned: trigger === 'value',
         });
@@ -653,7 +656,7 @@ export function Menu({
       <>
         {icon === undefined ? null : (
           <span
-            className="inline-flex items-center justify-center"
+            className={buttonIconClassName(size, iconSize)}
             aria-hidden="true"
           >
             {icon}

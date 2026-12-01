@@ -45,7 +45,12 @@ const checker = fileURLToPath(
  * needs one. These are the names of the real stylesheet and no value, because
  * the rule reads names alone.
  */
-const fixtureStylesheet = `@theme inline {
+const fixtureStylesheet = `@theme static {
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.25rem;
+  --text-body--font-weight: 400;
+}
+@theme inline {
   --color-app: var(--notes-bg);
   --color-surface: var(--notes-surface);
   --color-card: var(--notes-surface-card);
@@ -976,6 +981,42 @@ await test('spacing and type roles keep their source scopes', () => {
   ]) {
     assert.equal(check({ [path]: 'const x="p-5 text-base";' }).status, 0, path);
   }
+});
+
+await test('type utilities cannot override a role', () => {
+  const variations = [
+    'hover:text-[13px]',
+    'text-(length:--size)',
+    'text-13',
+    'md:text-sm',
+    'leading-tight!',
+    'focus:leading-[21px]',
+    'font-medium',
+    'coarse:text-body/5',
+    'coarse:font-[550]',
+    '[line-height:21px]',
+    '[font-weight:550]',
+  ];
+  for (const utility of variations) {
+    const result = check({
+      'apps/web/src/screen.tsx': `export const row = <p className="${utility}">Example</p>;`,
+      'packages/ui/src/recipe.ts': `export const recipe = \`fine:${utility}\`;`,
+      'apps/web/index.html': `<body class="${utility}"></body>`,
+    });
+    assert.equal(result.status, 1, utility);
+    assert.equal(
+      result.output.match(/raw-type-role/g)?.length,
+      3,
+      result.output,
+    );
+  }
+  const allowed = check({
+    'apps/web/src/screen.tsx':
+      'export const row = <p className="text-title-header text-strong text-left font-sans">Example</p>;',
+    'packages/ui/src/recipe.ts':
+      'export const recipe = "coarse:text-body text-strong font-mono";',
+  });
+  assert.equal(allowed.status, 0, allowed.output);
 });
 
 await test('general exceptions cannot permit spacing or raw type roles', () => {

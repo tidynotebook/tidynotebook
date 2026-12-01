@@ -3,10 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as pause } from 'node:timers/promises';
-import {
-  fineTextRoles,
-  touchTextRoles,
-} from '../../packages/ui/src/typography.ts';
+import { uiTypeRoles } from '../../tools/ui-type-roles.ts';
 import {
   hasChromium,
   routeAuditAssets,
@@ -183,10 +180,7 @@ export async function runCollaborationAudit(
                 break;
               }
               case 'touch-typography': {
-                const measured = await auditText(
-                  page,
-                  phone ? touchTextRoles : fineTextRoles,
-                );
+                const measured = await auditText(page, uiTypeRoles);
                 report = measured;
                 issues = measured.problems;
                 break;

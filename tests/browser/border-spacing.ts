@@ -103,13 +103,18 @@ export async function auditBorderSpacing(page: Page) {
         }
         if (control && !inside) continue;
         // A descendant border is not a divider above its parent's text.
-        if (!inside && e.contains(border.e)) continue;
+        if (
+          !inside &&
+          (e.contains(border.e) || border.e.matches('.text-avatar'))
+        )
+          continue;
         const gap = inside
           ? border.side === 'bottom'
             ? border.y - rect.bottom
             : rect.top - border.y
           : rect.top - border.y;
-        if (gap < -0.6 || gap >= 3.5) continue;
+        const expected = inside && border.e.matches('kbd.text-key-cap') ? 1 : 4;
+        if (gap < -0.6 || gap >= expected - 0.5) continue;
         // Ignore a covered page behind an open modal or menu.
         const x = Math.max(
           0,
@@ -128,7 +133,7 @@ export async function auditBorderSpacing(page: Page) {
             200,
           ),
           actual: gap,
-          expected: 4,
+          expected,
         });
       }
     };

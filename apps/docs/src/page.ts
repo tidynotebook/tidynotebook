@@ -123,7 +123,7 @@ export type PageView = {
 
 /** The frame of the document. It matches the shell of the application. */
 export const bodyClasses =
-  'm-0 flex h-dvh flex-col overflow-hidden bg-app font-sans text-ui leading-relaxed text-ink antialiased';
+  'm-0 flex h-dvh flex-col overflow-hidden bg-app font-sans text-body text-ink antialiased';
 
 /** The header: the chrome plane, the height of the frame header. */
 export const headerClasses =
@@ -131,7 +131,7 @@ export const headerClasses =
 
 /** The product mark and the name of the site, the link to the home page. */
 export const homeLinkClasses =
-  'flex min-w-0 items-center gap-2 rounded-md px-1 text-ui font-semibold text-strong no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+  'flex min-w-0 items-center gap-2 rounded-md px-1 text-title-header text-strong no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
 /** The row under the header that holds the contents and the page. */
 export const frameClasses = 'relative flex min-h-0 flex-1';
@@ -154,7 +154,7 @@ export const toolbarClasses =
   'mb-2 flex min-h-8 flex-wrap items-center justify-between gap-2';
 
 /** The group of the page above its title. */
-export const groupClasses = 'm-0 text-help font-medium text-muted';
+export const groupClasses = 'm-0 text-group text-muted';
 
 /**
  * The typography of the text of a page.
@@ -191,7 +191,7 @@ export const articleClasses = [
   codeFigureClassName,
   '[&_:not(pre)>code]:rounded-sm [&_:not(pre)>code]:bg-surface [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:text-strong',
   '[&_hr]:my-8 [&_hr]:border-edge-line',
-  'content-table-scroll:my-4 content-table-scroll:w-fit content-table-scroll:max-w-full content-table-scroll:overflow-x-auto content-table-focus:outline-2 content-table-focus:-outline-offset-2 content-table-focus:outline-focus [&_table]:w-full content-table-cell:max-w-table-cell content-table-cell:min-w-table-cell-min content-table-cell:wrap-break-word [&_table]:border-collapse [&_table]:text-ui',
+  'content-table-scroll:my-4 content-table-scroll:w-fit content-table-scroll:max-w-full content-table-scroll:overflow-x-auto content-table-focus:outline-2 content-table-focus:-outline-offset-2 content-table-focus:outline-focus [&_table]:w-full content-table-cell:max-w-table-cell content-table-cell:min-w-table-cell-min content-table-cell:wrap-break-word [&_table]:border-collapse [&_table]:text-body',
   '[&_th]:border [&_th]:border-edge-line [&_th]:bg-surface [&_th]:p-2 [&_th]:text-left [&_th]:align-top [&_th]:font-medium [&_th]:text-strong',
   '[&_td]:border [&_td]:border-edge-line [&_td]:p-2 [&_td]:align-top',
 ].join(' ');
@@ -206,11 +206,11 @@ const pagerLinkClasses = rowClassName({
 });
 
 /** The second line of a pager link, which names the direction. */
-export const pagerHintClasses = 'text-control text-muted';
+export const pagerHintClasses = 'text-body text-muted';
 
 /** The foot of a page, which names the source and the licence. */
 export const footClasses =
-  'mt-8 flex flex-wrap gap-x-3 gap-y-1 pb-10 text-control text-muted';
+  'mt-8 flex flex-wrap gap-x-3 gap-y-1 pb-10 text-body text-muted';
 
 /** A link of the foot. */
 export const footLinkClasses =
@@ -233,7 +233,7 @@ export const searchFieldRowClasses =
 
 /** The field of the search, as the command palette of the application draws it. */
 export const searchFieldClasses =
-  'min-w-0 flex-1 border-0 bg-transparent py-3 text-ui text-strong outline-none placeholder:text-muted';
+  'min-w-0 flex-1 border-0 bg-transparent py-3 text-body text-strong outline-none placeholder:text-muted';
 
 /** The list of the results. */
 export const searchResultsClasses =
@@ -246,10 +246,10 @@ export const searchResultClasses = rowClassName({
 
 /** The excerpt of a result, with the matched words marked. */
 export const searchExcerptClasses =
-  'line-clamp-2 text-control text-muted [&_mark]:bg-transparent [&_mark]:font-medium [&_mark]:text-strong';
+  'line-clamp-2 text-body text-muted [&_mark]:bg-transparent [&_mark]:font-medium [&_mark]:text-strong';
 
 /** The sentence that states the number of results, or that none match. */
-export const searchStatusClasses = 'm-0 px-4 pb-3 pt-1 text-control text-muted';
+export const searchStatusClasses = 'm-0 px-4 pb-3 pt-1 text-body text-muted';
 
 /** The layer that holds one code block and its copy button. */
 export const codeBlockClasses = 'relative';
@@ -423,7 +423,7 @@ function outline(page: GuidePage, depth: 2 | 3 = 3): string {
 /** The previous and the next page. */
 function pager(view: PageView): string {
   const link = (target: PageLink, hint: string, end: boolean): string =>
-    `<a class="${pagerLinkClasses}${end ? ' sm:col-start-2 sm:items-end sm:text-right' : ''}" href="${escapeAttribute(target.href)}"><span class="${pagerHintClasses} flex items-center gap-1">${end ? '' : icon(ChevronLeftIcon)}${hint}${end ? icon(ChevronRightIcon) : ''}</span><span class="text-ui font-medium text-strong">${escapeText(target.title)}</span></a>`;
+    `<a class="${pagerLinkClasses}${end ? ' sm:col-start-2 sm:items-end sm:text-right' : ''}" href="${escapeAttribute(target.href)}"><span class="${pagerHintClasses} flex items-center gap-1">${end ? '' : icon(ChevronLeftIcon)}${hint}${end ? icon(ChevronRightIcon) : ''}</span><span class="text-label text-strong">${escapeText(target.title)}</span></a>`;
   const parts = [
     ...(view.previous === null
       ? []
@@ -456,7 +456,7 @@ function searchDialog(): string {
       </div>
     </dialog>
     <template data-docs-search-result>
-      <li><a class="${searchResultClasses}" href=""><span class="text-ui font-medium text-strong" data-docs-result-title></span><span class="${searchExcerptClasses}" data-docs-result-excerpt></span></a></li>
+      <li><a class="${searchResultClasses}" href=""><span class="text-label text-strong" data-docs-result-title></span><span class="${searchExcerptClasses}" data-docs-result-excerpt></span></a></li>
     </template>
     <template data-docs-code-copy>
       <div class="${codeBlockClasses}"><button type="button" class="${codeCopyClasses}" data-docs-copy-code data-docs-copied="${words.copied}">${icon(CopyIcon)}<span data-docs-copy-label>${words.copyCode}</span></button></div>
@@ -495,7 +495,7 @@ ${head(
 )}
   </head>
   <body class="${bodyClasses}" data-docs-base="${escapeAttribute(settings.base)}">
-    <a class="sr-only rounded-md bg-card px-3 py-2 text-control text-strong focus-visible:not-sr-only focus-visible:absolute focus-visible:left-2 focus-visible:top-2 focus-visible:z-40 focus-visible:outline-2 focus-visible:outline-focus" href="#docs-text">${words.skip}</a>
+    <a class="sr-only rounded-md bg-card px-3 py-2 text-body text-strong focus-visible:not-sr-only focus-visible:absolute focus-visible:left-2 focus-visible:top-2 focus-visible:z-40 focus-visible:outline-2 focus-visible:outline-focus" href="#docs-text">${words.skip}</a>
     ${header(settings)}
     <div class="${frameClasses}">
       ${contents(settings, view.groups, page.file)}
@@ -549,8 +549,8 @@ ${head(settings, assets, `${words.missingTitle} | ${siteName}`, words.missingTex
       <main id="docs-text" class="${mainClasses}" tabindex="-1">
         <div class="${emptyStateClasses}">
           <span class="flex text-muted" aria-hidden="true">${renderToStaticMarkup(createElement(SearchIcon, { size: 20 }))}</span>
-          <h1 class="m-0 text-ui font-semibold text-strong">${words.missingTitle}</h1>
-          <p class="m-0 text-control text-muted">${words.missingText}</p>
+          <h1 class="m-0 text-title-header text-strong">${words.missingTitle}</h1>
+          <p class="m-0 text-body text-muted">${words.missingText}</p>
           <a class="${action} mt-2" href="${escapeAttribute(settings.base)}">${words.missingAction}</a>
         </div>
       </main>
