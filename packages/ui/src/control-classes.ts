@@ -277,8 +277,12 @@ export function compactButtonVisualClassName(options: {
 export function avatarClassName(
   size: 'account' | 'menu' | 'value' = 'account',
 ): string {
-  const dimensions = { account: 'size-6', menu: 'size-5', value: 'size-4' };
-  return `inline-flex shrink-0 ${dimensions[size]} items-center justify-center rounded-full bg-active text-avatar text-strong`;
+  const mark = {
+    account: 'size-6 bg-active',
+    menu: 'size-5 border border-edge-line bg-card',
+    value: 'size-4 border border-edge-line bg-card',
+  };
+  return `inline-flex shrink-0 ${mark[size]} items-center justify-center rounded-full text-avatar text-strong`;
 }
 
 /** The mark that a control at the edge of a frame draws inside its box. */
