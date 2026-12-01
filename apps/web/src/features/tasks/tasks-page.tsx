@@ -477,7 +477,11 @@ function TaskListPage({
             {group && (
               <SectionHeading
                 label={
-                  <Inline as="span" gap={2}>
+                  <Inline
+                    as="span"
+                    gap={2}
+                    className={group === 'Overdue' ? 'text-strong' : undefined}
+                  >
                     {/^\d{4}-\d{2}-\d{2}$/.test(group)
                       ? dayLabel(group, true)
                       : group}
@@ -486,7 +490,6 @@ function TaskListPage({
                     </span>
                   </Inline>
                 }
-                danger={group === 'Overdue'}
                 action={
                   group === 'Overdue' && !readOnly ? (
                     <Button

@@ -457,8 +457,11 @@ export function sidebarViewClassName(options: {
  * its theme. This is the one place of the web that names the task box edge,
  * so the `stateful-edge` rule reads it here and needs no exception.
  */
-export function taskBoxClassName(): string {
-  return 'size-4 appearance-none rounded-sm border border-edge bg-app align-middle';
+export function taskBoxClassName(completed = false): string {
+  const state = completed
+    ? 'border-accent-fill bg-accent-fill text-on-accent'
+    : 'border-edge bg-app';
+  return `size-4 appearance-none rounded-sm border align-middle ${state}`;
 }
 
 /**

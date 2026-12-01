@@ -341,6 +341,7 @@ export {
   type DensityValue,
 } from './primitives.tsx';
 export { IconButton, type IconButtonSize } from './icon-button.tsx';
+export { PriorityMark } from './priority-mark.tsx';
 export { IconSlot, Rail, StatusLine } from './primitives.tsx';
 export {
   listRowClasses,

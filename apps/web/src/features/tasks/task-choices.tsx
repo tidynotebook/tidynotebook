@@ -1,7 +1,7 @@
 import type { Priority, TaskMember } from '@notesapp/core';
 import {
   fieldValueClassName,
-  FlagIcon,
+  PriorityMark,
   Inline,
   Menu,
   PersonIcon,
@@ -53,20 +53,21 @@ export function TaskChoices({
   const priorityMenu = (
     <Menu
       label="Priority"
-      icon={<FlagIcon />}
-      trigger="value"
-      triggerClassName={
-        row ? fieldValueClassName : 'rounded-md border border-edge-line'
-      }
+      icon={<PriorityMark priority={priority} />}
+      trigger={row ? 'field' : 'chip'}
       items={([1, 2, 3, 4] as const).map((p) => ({
         id: String(p),
-        label: p === 4 ? 'No priority' : 'Priority ' + p,
-        icon: <FlagIcon />,
+        label: 'P' + p,
+        icon: <PriorityMark priority={p} />,
         selected: p === priority,
         onSelect: () => setPriority(p),
       }))}
     >
-      P{priority}
+      {!row && priority === 4 ? (
+        <span className="text-muted">Priority</span>
+      ) : (
+        'P' + priority
+      )}
     </Menu>
   );
   const people = [{ accountId: '', name: 'Unassigned' }, ...members];

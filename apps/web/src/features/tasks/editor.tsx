@@ -144,7 +144,7 @@ export function TaskEditor({
     day ? [dayLabel(day), timed].filter(Boolean).join(', ') : '',
     repeatRule ? repeatLabel(repeatRule) : '',
     parts.some((p) => p.kind === 'priority') || priority !== null
-      ? 'Priority ' + level
+      ? 'P' + level
       : '',
     parts.some((p) => p.kind === 'assignee') || assignee !== null
       ? person
