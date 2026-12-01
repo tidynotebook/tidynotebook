@@ -1,3 +1,4 @@
+import { taskMemberName } from '../../lib/task-member-name.ts';
 import { useState } from 'react';
 import {
   floatingTimeAt,
@@ -100,7 +101,7 @@ export function TaskEditor({
     priority ?? parts.find((part) => part.kind === 'priority')?.value ?? 4;
   const person = assignee ?? word('assignee') ?? accountId;
   const name = (id: string) =>
-    members.find((m) => m.accountId === id)?.name ?? 'You';
+    taskMemberName(members.find((m) => m.accountId === id)?.name ?? 'You');
   const keep = (part: InputRange) => setKept((current) => [...current, part]);
   function changeLine(value: string) {
     setKept(keepAfterEdit(line, value, kept));
