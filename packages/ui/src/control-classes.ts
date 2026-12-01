@@ -46,7 +46,8 @@ export const focusOutlineInset =
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 /** How large a button is. */
-export type ButtonSize = 'property' | 'compact' | 'default' | 'segment';
+export type ButtonSize =
+  'property' | 'field' | 'compact' | 'default' | 'segment';
 export type IconSize = 'row' | 'toolbar' | 'header' | 'rail' | 'stack';
 
 /**
@@ -201,7 +202,8 @@ export function buttonClassName(
       );
 
   const property = size === 'property';
-  const compactSize = property || compact || size === 'compact';
+  const field = size === 'field';
+  const compactSize = property || field || compact || size === 'compact';
   const iconSizes = {
     // The target uses leading row padding; the glyph keeps its original slot.
     row: compact
@@ -216,16 +218,18 @@ export function buttonClassName(
     ? 'ps-2 narrow-coarse:ps-4'
     : property
       ? 'px-1'
-      : size === 'compact' && !compact
-        ? 'px-2 narrow-coarse:px-4'
-        : 'px-3 narrow-coarse:px-4';
+      : field
+        ? 'px-2'
+        : size === 'compact' && !compact
+          ? 'px-2 narrow-coarse:px-4'
+          : 'px-3 narrow-coarse:px-4';
   const sizeClass = options.iconOnly
     ? `ui-icon-button ${iconSizes[options.iconSize ?? 'header']} p-0`
     : size === 'segment'
       ? 'min-w-0 px-1 py-1 coarse:h-touch-target'
       : `${compactSize ? 'h-7' : 'h-8'} ${textPadding} coarse:h-touch-target`;
   return [
-    `ui-button inline-flex shrink-0 cursor-pointer items-center justify-center ${property ? 'gap-1 text-secondary' : 'gap-2 text-label'} whitespace-nowrap rounded-md no-underline ${transitionSurface} ${compact ? 'focus-visible:outline-none' : options.iconOnly ? focusOutlineInset : focusOutline} disabled:cursor-not-allowed`,
+    `ui-button inline-flex shrink-0 cursor-pointer items-center ${field ? 'min-w-0 max-w-full justify-start' : 'justify-center'} ${property ? 'gap-1 text-secondary' : 'gap-2 text-label'} whitespace-nowrap rounded-md no-underline ${transitionSurface} ${compact ? 'focus-visible:outline-none' : field || options.iconOnly ? focusOutlineInset : focusOutline} disabled:cursor-not-allowed`,
     variantClass,
     sizeClass,
     options.className ?? '',
@@ -924,5 +928,3 @@ export function switchClassNames(checked: boolean): {
 export function requiredFieldMessage(label: string): string {
   return `Enter the ${label.replace(/^[A-Z](?![A-Z])/, (initial) => initial.toLowerCase())}.`;
 }
-
-export const fieldValueClassName = 'ps-0 narrow-coarse:ps-0';

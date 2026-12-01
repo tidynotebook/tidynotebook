@@ -1,6 +1,5 @@
 import type { Priority, TaskMember } from '@notesapp/core';
 import {
-  fieldValueClassName,
   PriorityMark,
   Inline,
   Menu,
@@ -21,14 +20,16 @@ import { TaskPicker } from './picker.tsx';
 export function TaskFieldRow({
   label,
   children,
-  top = false,
 }: {
-  label: string;
+  label?: string | undefined;
   children: ReactNode;
-  top?: boolean;
 }) {
   return (
-    <Inline gap={2} align={top ? 'start' : 'center'} padY={1}>
+    <Inline
+      gap={1}
+      padY={1}
+      className="border-b border-edge-subtle last:border-b-0"
+    >
       <span className="w-20 shrink-0 text-secondary text-muted">{label}</span>
       <div className="min-w-0 flex-1">{children}</div>
     </Inline>
@@ -57,6 +58,7 @@ export function TaskChoices({
       label={row || priority === 4 ? 'Priority' : 'Priority, P' + priority}
       icon={<PriorityMark priority={priority} />}
       trigger={row ? 'field' : 'property'}
+      align={row ? 'start' : 'end'}
       items={([1, 2, 3, 4] as const).map((p) => ({
         id: String(p),
         label: 'P' + p,
@@ -83,11 +85,7 @@ export function TaskChoices({
   );
   return row ? (
     <>
-      <TaskFieldRow
-        label={row || priority === 4 ? 'Priority' : 'Priority, P' + priority}
-      >
-        {priorityMenu}
-      </TaskFieldRow>
+      <TaskFieldRow label="Priority">{priorityMenu}</TaskFieldRow>
       <TaskFieldRow label="Assignee">{assigneeMenu}</TaskFieldRow>
     </>
   ) : (
@@ -152,11 +150,11 @@ function AssigneePicker({
     <>
       <Button
         ref={anchor}
-        size={row ? 'compact' : 'property'}
+        size={row ? 'field' : 'property'}
         variant="ghost"
         truncateLabel
         label={'Assignee, ' + value}
-        className={row ? fieldValueClassName : undefined}
+        title={row ? value : undefined}
         icon={
           name ? (
             <span className={avatarClassName('value')}>{initialOf(name)}</span>

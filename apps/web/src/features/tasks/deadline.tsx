@@ -10,7 +10,6 @@ import {
 } from '@notesapp/core';
 import type { TaskRepeat } from '@notesapp/api-client';
 import {
-  fieldValueClassName,
   Button,
   CalendarIcon,
   Inline,
@@ -45,15 +44,9 @@ export function TaskDeadline(props: Props) {
   return (
     <>
       <Button
-        className={
-          props.row
-            ? fieldValueClassName
-            : props.due
-              ? undefined
-              : 'text-muted!'
-        }
+        className={!props.row && !props.due ? 'text-muted!' : undefined}
         variant="ghost"
-        size={props.row ? 'compact' : 'property'}
+        size={props.row ? 'field' : 'property'}
         label={
           'Deadline, ' +
           (props.due

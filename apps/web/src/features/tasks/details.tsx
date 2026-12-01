@@ -135,7 +135,12 @@ export function TaskDetails({
     />
   );
   return (
-    <Stack gap={3} padX={phone ? 0 : 6} padY={phone ? 0 : 3}>
+    <Stack
+      gap={3}
+      padX={phone ? 0 : 4}
+      padY={phone ? 0 : 3}
+      className="overflow-x-clip"
+    >
       {!phone && (
         <Inline gap={2} justify="between">
           <Inline gap={1} className="min-w-0 text-secondary text-muted">
@@ -195,7 +200,9 @@ export function TaskDetails({
                 change={() => void complete()}
               />
             )}
-            <h2 className="text-title-header text-strong">{task.title}</h2>
+            <h2 className="wrap-anywhere text-title-header text-strong">
+              {task.title}
+            </h2>
           </Inline>
           {done && (
             <span role="status" className="text-secondary text-muted">
@@ -237,19 +244,17 @@ export function TaskDetails({
             setPriority={(priority) => void edit({ priority })}
             setAssignee={(value) => void edit({ assigneeId: value || null })}
           />
+          {!done && (
+            <TaskReminders
+              task={task}
+              zone={zone}
+              automaticMinutes={automaticMinutes}
+              readOnly={readOnly}
+              write={write}
+            />
+          )}
         </Stack>
       </fieldset>
-      {!done && (
-        <TaskFieldRow label="Reminders" top>
-          <TaskReminders
-            task={task}
-            zone={zone}
-            automaticMinutes={automaticMinutes}
-            readOnly={readOnly}
-            write={write}
-          />
-        </TaskFieldRow>
-      )}
       <span className="text-secondary text-muted">
         Added by{' '}
         {task.createdBy === accountId

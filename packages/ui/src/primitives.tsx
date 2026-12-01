@@ -319,6 +319,24 @@ export function IconSlot({
     </span>
   );
 }
+export function FieldValue({
+  icon,
+  children,
+}: {
+  readonly icon?: ReactNode;
+  readonly children?: ReactNode;
+}): ReactNode {
+  return (
+    <>
+      <span aria-hidden="true" className="inline-flex shrink-0 text-muted">
+        <IconSlot>{icon}</IconSlot>
+      </span>
+      <span data-field-value="" className="min-w-0 truncate text-value">
+        {children}
+      </span>
+    </>
+  );
+}
 export function Rail<T extends Tag = 'nav'>({
   as,
   children,

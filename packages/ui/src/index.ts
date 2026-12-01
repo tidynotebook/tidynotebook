@@ -344,7 +344,7 @@ export {
 } from './primitives.tsx';
 export { IconButton, type IconButtonSize } from './icon-button.tsx';
 export { PriorityMark } from './priority-mark.tsx';
-export { IconSlot, Rail, StatusLine } from './primitives.tsx';
+export { FieldValue, IconSlot, Rail, StatusLine } from './primitives.tsx';
 export {
   listRowClasses,
   type RowDensity,
@@ -406,5 +406,3 @@ export {
 } from './frame-side.tsx';
 
 export { frameEdgeHover } from './motion.ts';
-
-export { fieldValueClassName } from './control-classes.ts';

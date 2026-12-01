@@ -8,7 +8,6 @@ import {
 } from '@notesapp/core';
 import type { TaskRepeat } from '@notesapp/api-client';
 import {
-  fieldValueClassName,
   Button,
   RepeatIcon,
   CheckIcon,
@@ -289,9 +288,7 @@ export function TaskRepeatChoice({
   return (
     <>
       <Button
-        className={
-          inLine ? (repeat ? undefined : 'text-muted!') : fieldValueClassName
-        }
+        className={inLine && !repeat ? 'text-muted!' : undefined}
         ref={anchor}
         label={'Repeat, ' + (repeat ? repeatLabel(repeat, inLine) : 'None')}
         ariaControls={id}
@@ -299,7 +296,7 @@ export function TaskRepeatChoice({
         ariaHasPopup="dialog"
         disabled={disabled}
         icon={<RepeatIcon />}
-        size={inLine ? 'property' : 'compact'}
+        size={inLine ? 'property' : 'field'}
         variant="ghost"
         onClick={() => {
           setStart(date);

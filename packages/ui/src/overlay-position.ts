@@ -8,8 +8,7 @@
  * leaves the box and takes a place in the coordinates of the screen.
  *
  * A place on the screen is two numbers that only the browser can measure, so
- * it cannot be a utility class. This module is the one place that decides
- * those numbers, and `./menu.tsx` is the one place that writes them. Every
+ * it cannot be a utility class. This module decides those numbers. Every
  * other decision of an overlay, its colour, its edge, its radius, its padding
  * and its depth, stays in the named scales. See
  * [decision 0058](../../../docs/decisions/0058-an-overlay-is-placed-on-the-screen.md).
@@ -61,6 +60,18 @@ export const overlayMargin = 8;
  * row in half and never on a row boundary.
  */
 export const overlayMaxHeight = 320;
+
+export function readOverlayAnchor(trigger: HTMLElement): OverlayRect {
+  const { top, left, right, height } = trigger.getBoundingClientRect();
+  const value = trigger.querySelector('[data-field-value]');
+  const start = value?.getBoundingClientRect().left ?? left;
+  return {
+    top,
+    left: start,
+    width: right - start,
+    height,
+  };
+}
 
 /** Holds `value` between `low` and `high`, and prefers `low` when they cross. */
 function clamp(value: number, low: number, high: number): number {
