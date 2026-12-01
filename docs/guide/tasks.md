@@ -14,14 +14,17 @@ to you. Select a task to see its details.
    **Upcoming** groups future deadlines by day.
 
 You can also set the deadline, priority, and assignee with the controls below
-the name. A task belongs to the workspace in which you make it. Use **Assigned
+the name. Choose **P1**, **P2**, or **P3** to show a priority beside the task
+name. **P4** is the default and leaves the priority off the list.
+
+A task belongs to the workspace in which you make it. Use **Assigned
 to me** or **Assigned to others** to find tasks by assignee.
 
 ## Complete a task
 
-Select the circle beside the task name. A repeating task moves to its next
+Select the check box beside the task name. A repeating task moves to its next
 deadline. Open **Completed** to see the occurrences you completed. Select
-the circle on the most recent completion to reopen that occurrence. **Load
+the check box on the most recent completion to reopen that occurrence. **Load
 older completions** needs a connection.
 
 ## Change a task

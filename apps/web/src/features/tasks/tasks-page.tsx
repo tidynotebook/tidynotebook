@@ -486,7 +486,6 @@ function TaskListPage({
                     </span>
                   </Inline>
                 }
-                danger={group === 'Overdue'}
                 action={
                   group === 'Overdue' && !readOnly ? (
                     <Button

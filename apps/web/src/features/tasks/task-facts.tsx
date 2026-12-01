@@ -5,6 +5,9 @@ import {
   Inline,
   LinkIcon,
   RepeatIcon,
+  PriorityMark,
+  taskBoxClassName,
+  taskCheckTargetClassName,
 } from '@notesapp/ui';
 import {
   floatingTimeAt,
@@ -14,14 +17,6 @@ import {
   type TaskCompletion,
   type TaskDue,
 } from '@notesapp/core';
-
-const colours = [
-  '',
-  'border-danger',
-  'border-priority-two',
-  'border-accent',
-  'border-edge-line',
-];
 
 export function TaskCheck({
   task,
@@ -40,12 +35,12 @@ export function TaskCheck({
       disabled={disabled}
       onClick={change}
       aria-label={(completed ? 'Reopen ' : 'Complete ') + task.title}
-      className="inline-flex size-6 coarse:size-touch-target shrink-0 items-center justify-center rounded-full focus-visible:outline-focus"
+      className={taskCheckTargetClassName()}
     >
       <span
         className={
-          'inline-flex size-5 items-center justify-center rounded-full border-2 ' +
-          colours[task.priority]
+          'inline-flex items-center justify-center ' +
+          taskBoxClassName(completed)
         }
       >
         {completed && <CheckIcon />}
@@ -134,6 +129,11 @@ export function TaskFacts({
   const source = task.source?.url && URL.parse(task.source.url);
   return (
     <Inline gap={2} wrap className="text-secondary text-muted">
+      {task.priority !== 4 && (
+        <Inline as="span" gap={1}>
+          <PriorityMark priority={task.priority} />P{task.priority}
+        </Inline>
+      )}
       {due && (
         <Inline
           as="span"

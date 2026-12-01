@@ -457,8 +457,20 @@ export function sidebarViewClassName(options: {
  * its theme. This is the one place of the web that names the task box edge,
  * so the `stateful-edge` rule reads it here and needs no exception.
  */
-export function taskBoxClassName(): string {
-  return 'size-4 appearance-none rounded-sm border border-edge bg-app align-middle';
+export function taskBoxClassName(completed = false): string {
+  const state = completed
+    ? 'border-accent-fill bg-accent-fill text-on-accent'
+    : 'border-edge bg-app';
+  return `size-4 appearance-none rounded-sm border align-middle ${state}`;
+}
+
+/**
+ * The target around a task box that completes or reopens a task, as classes.
+ * It grows to the touch target on coarse pointers and takes the box shape for
+ * its focus ring.
+ */
+export function taskCheckTargetClassName(): string {
+  return 'inline-flex size-6 coarse:size-touch-target shrink-0 items-center justify-center rounded-sm focus-visible:outline-focus';
 }
 
 /**

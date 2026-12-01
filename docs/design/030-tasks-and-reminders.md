@@ -58,7 +58,7 @@ notification.
 4. A repeating task follows its schedule, like Apple Reminders. To complete
    it schedules the next deadline.
 5. The workspace is the project. There are no projects in a workspace.
-6. Priority is P1 to P4. P4 means no priority and is the default.
+6. Priority is P1 to P4. P4 is the default.
 7. Tasks follow the roles of their workspace, like notes. One assignee. The
    default assignee is the creator.
 8. Lists show the open workspace. An account setting shows open tasks from
@@ -274,7 +274,7 @@ The person types one line, and the app finds the parts of it:
   as text". Text that the person kept stays literal across later edits of
   other words. The chips under the field still change any value. A browser
   test types "Meet Friday team p1", keeps Friday with the keyboard, and saves
-  with priority 1.
+  with P1.
 - A weekday name means the next such day. Today counts when no time is given
   or the time is still ahead. A date without a year means the next such date.
   A number date follows the date order of the locale. Words that the grammar

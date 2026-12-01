@@ -67,6 +67,34 @@ browser('wait', '[aria-label="Task actions"]');
 function waitFor(condition: string) {
   browser('wait', '--fn', condition);
 }
+const priority = 'button[aria-label="Priority"]';
+browser('click', priority);
+assert.equal(
+  browser(
+    'eval',
+    `Array.from(document.querySelectorAll('[role=menuitemradio]'), item => item.textContent.trim()).join(' ')`,
+  ),
+  '"P1 P2 P3 P4"',
+);
+const p2Mark = '[role=menuitemradio][data-menu-row="2"] [aria-hidden] > span';
+assert.notEqual(
+  browser(
+    'eval',
+    `getComputedStyle(document.querySelector('${p2Mark}')).backgroundColor`,
+  ),
+  '"rgba(0, 0, 0, 0)"',
+);
+browser('click', '[role=menuitemradio][data-menu-row="4"]');
+waitFor(`document.querySelector('${priority}')?.textContent.trim() === 'P4'`);
+const taskRow = '[data-task-row]:has(' + check + ') [data-task-list-row]';
+waitFor(
+  `document.querySelector(${JSON.stringify(taskRow)})?.textContent === ${JSON.stringify(title)}`,
+);
+browser('click', priority);
+browser('click', '[role=menuitemradio][data-menu-row="1"]');
+waitFor(
+  `document.querySelector(${JSON.stringify(taskRow)})?.textContent === ${JSON.stringify(title + 'P1')}`,
+);
 for (const selector of [
   'button[aria-label^="Deadline, "]',
   'button[aria-label^="Repeat, "]',

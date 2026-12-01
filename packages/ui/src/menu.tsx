@@ -46,6 +46,7 @@ import { createPortal } from 'react-dom';
 import {
   buttonClassName,
   compactButtonVisualClassName,
+  fieldValueClassName,
   menuSurfaceClassName,
   rowClassName,
 } from './control-classes.ts';
@@ -568,6 +569,8 @@ export function Menu({
     | 'toolbar'
     | 'avatar'
     | 'value'
+    | 'field'
+    | 'chip'
     | 'content-edge'
     | 'default';
   readonly triggerClassName?: string | undefined;
@@ -613,6 +616,28 @@ export function Menu({
 
   const menuId = menuIdOf(label);
 
+  const variant = trigger === 'chip' ? 'secondary' : 'ghost';
+  const triggerClasses =
+    trigger === 'row'
+      ? listRowClasses('tree')
+      : buttonClassName({
+          variant,
+          size:
+            compact || trigger === 'field' || trigger === 'chip'
+              ? 'compact'
+              : 'default',
+          iconOnly: children === undefined,
+          iconSize:
+            trigger === 'toolbar'
+              ? 'toolbar'
+              : trigger === 'row-action'
+                ? 'row'
+                : 'header',
+          compact,
+          endAligned: trigger === 'value',
+          className: trigger === 'field' ? fieldValueClassName : undefined,
+        });
+
   const triggerContent = (
     <>
       {icon === undefined ? null : (
@@ -620,7 +645,7 @@ export function Menu({
           className="inline-flex items-center justify-center"
           aria-hidden="true"
         >
-          {icon}
+          {trigger === 'field' ? <IconSlot>{icon}</IconSlot> : icon}
         </span>
       )}
       {children === undefined ? null : (
@@ -657,7 +682,7 @@ export function Menu({
         <button
           ref={triggerRef}
           type="button"
-          className={`${trigger === 'row' ? listRowClasses('tree') : buttonClassName({ variant: 'ghost', size: compact ? 'compact' : 'default', iconOnly: children === undefined, iconSize: trigger === 'toolbar' ? 'toolbar' : trigger === 'row-action' ? 'row' : 'header', compact, endAligned: trigger === 'value' })} ${positioned ? `absolute top-1/2 -translate-y-1/2 ${textEdge ? '-end-5' : 'left-1/2 -translate-x-1/2'}` : ''} ${trigger === 'row-action' ? rowActionVisibility : ''} ${triggerClassName ?? ''}`}
+          className={`${triggerClasses} ${positioned ? `absolute top-1/2 -translate-y-1/2 ${textEdge ? '-end-5' : 'left-1/2 -translate-x-1/2'}` : ''} ${trigger === 'row-action' ? rowActionVisibility : ''} ${triggerClassName ?? ''}`}
 
           aria-haspopup="menu"
           aria-expanded={open}
@@ -684,7 +709,7 @@ export function Menu({
           {compact ? (
             <span
               className={compactButtonVisualClassName({
-                variant: 'ghost',
+                variant,
                 size: 'compact',
                 iconOnly: children === undefined,
                 endAligned: trigger === 'value',

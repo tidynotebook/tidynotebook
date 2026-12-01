@@ -43,6 +43,7 @@ import {
   sidebarViewClassName,
   tabClassName,
   taskBoxClassName,
+  taskCheckTargetClassName,
   textAreaClassName,
   type ButtonSize,
   type ButtonVariant,
@@ -794,6 +795,16 @@ await test('a task box takes the component edge, a task radius and the page fill
   assert.ok(box.includes('rounded-sm'));
   assert.ok(box.includes('bg-app'));
   assert.ok(box.includes('size-4'));
+
+  const completed = taskBoxClassName(true).split(' ');
+  assert.ok(completed.includes('bg-accent-fill'));
+  assert.ok(completed.includes('text-on-accent'));
+  assert.ok(completed.includes('border-accent-fill'));
+
+  const target = taskCheckTargetClassName().split(' ');
+  assert.ok(target.includes('rounded-sm'));
+  assert.ok(target.includes('coarse:size-touch-target'));
+  assert.ok(target.includes('focus-visible:outline-focus'));
 });
 
 await test('a checkbox draws its box from the theme and its mark from its state', () => {
