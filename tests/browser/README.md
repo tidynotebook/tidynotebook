@@ -156,10 +156,10 @@ Build the packages from the repository root before starting the fixture:
 pnpm build
 ```
 
-Serve the fixture with the existing web Vite configuration from the repository:
+Serve the fixture with the browser Vite configuration from the repository:
 
 ```sh
-pnpm --filter @notesapp/web exec vite ../.. --config vite.config.ts --host 127.0.0.1 --port 3019
+pnpm --filter @notesapp/web exec vite ../.. --config vite.browser.config.ts --host 127.0.0.1 --port 3019
 ```
 
 Then run with the existing Playwright installation:

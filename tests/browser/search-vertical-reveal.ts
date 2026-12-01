@@ -160,12 +160,15 @@ try {
             return;
           }
           await page.getByRole('button', { name: 'More find options' }).click();
-          const option = page
-            .locator('[role=dialog] button[role=switch]')
-            .filter({ hasText: 'Regular expression' });
+          const options = page.getByRole('dialog', { name: 'Find options' });
+          const option = options.getByRole('switch', {
+            name: 'Regular expression',
+            exact: true,
+          });
           if ((await option.getAttribute('aria-checked')) !== String(on))
             await option.click();
-          await page.getByRole('button', { name: 'Done' }).click();
+          assert.equal(await option.getAttribute('aria-checked'), String(on));
+          await options.getByRole('button', { name: 'Done' }).click();
         };
         const wide = viewport.width >= 1024;
 

@@ -86,7 +86,7 @@ export TABLE_VIEWPORT_OUTPUT="$output/table-viewport"
 export SEARCH_TABLE_OUTPUT="$output/search-table"
 export SEARCH_CASES_OUTPUT="$output/search-cases"
 export SEARCH_VERTICAL_OUTPUT="$output/search-vertical"
-timeout 7m pnpm --filter @notesapp/web exec vite ../.. --config vite.config.ts --host 127.0.0.1 --port 3019 > "$output/vite.log" 2>&1 &
+timeout 7m pnpm --filter @notesapp/web exec vite ../.. --config vite.browser.config.ts --host 127.0.0.1 --port 3019 > "$output/vite.log" 2>&1 &
 vite_pid=$!
 trap 'kill "$vite_pid" 2>/dev/null || true' EXIT
 curl --silent --show-error --fail --output /dev/null --max-time 20 --retry 8 --retry-connrefused \
