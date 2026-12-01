@@ -33,6 +33,7 @@ export function OAuthConsentView({
   readonly onAccess: (access: OAuthAccess) => void;
   readonly onAnswer: (accept: boolean) => void;
 }): ReactNode {
+  const noAccess = access.notes === 'none' && access.tasks === 'none';
   return (
     <AuthFrame title="Allow account access">
       <Stack gap={4} as="dl" className="text-body">
@@ -99,21 +100,21 @@ export function OAuthConsentView({
         {oauthAreas.map((area) => (
           <Inset key={area} padX={3} padY={3}>
             <Stack gap={2}>
-              <SectionHeading label={area === 'notes' ? 'Notes' : 'Tasks'} />
+              <SectionHeading
+                id={'consent-area-' + area}
+                label={area === 'notes' ? 'Notes' : 'Tasks'}
+              />
               <p className="text-body text-muted">
                 {area === 'notes'
                   ? 'Read, create, change and move notes to Trash.'
                   : 'Read, create, change and complete tasks, and set reminders.'}
               </p>
-              <div
-                role="group"
-                aria-label={area === 'notes' ? 'Notes access' : 'Tasks access'}
-              >
+              <div role="group" aria-labelledby={'consent-area-' + area}>
                 <Grid gap={0} className="grid-cols-3 rounded-md bg-hover">
                   {oauthAccessChoices.map(({ value, label }) => (
                     <Button
                       key={value}
-                      size="compact"
+                      size="segment"
                       variant={access[area] === value ? 'primary' : 'ghost'}
                       ariaPressed={access[area] === value}
                       disabled={
@@ -124,7 +125,7 @@ export function OAuthConsentView({
                       }
                       onClick={() => onAccess({ ...access, [area]: value })}
                     >
-                      {label}
+                      <span className="whitespace-normal">{label}</span>
                     </Button>
                   ))}
                 </Grid>
@@ -135,11 +136,15 @@ export function OAuthConsentView({
       </Stack>
       {error === '' ? null : <Notice tone="problem" message={error} />}
       <Stack gap={2}>
+        {noAccess ? (
+          <p id="consent-access-help" className="text-body text-muted">
+            Choose access for at least one area.
+          </p>
+        ) : null}
         <Button
           full
-          disabled={
-            busy || (access.notes === 'none' && access.tasks === 'none')
-          }
+          aria-describedby={noAccess ? 'consent-access-help' : undefined}
+          disabled={busy || noAccess}
           onClick={() => {
             onAnswer(true);
           }}

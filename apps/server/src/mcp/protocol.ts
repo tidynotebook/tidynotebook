@@ -88,7 +88,7 @@ function challenge(resource: string, missing?: OAuthAreaScope): ProtocolResult {
     [
       [
         'www-authenticate',
-        `Bearer resource_metadata="${new URL('/.well-known/oauth-protected-resource/mcp', resource).href}", scope="${missing ?? 'notes:read'}"${missing ? ', error="insufficient_scope"' : ''}`,
+        `Bearer resource_metadata="${new URL('/.well-known/oauth-protected-resource/mcp', resource).href}", scope="${missing ?? oauthAreaScopes.join(' ')}"${missing ? ', error="insufficient_scope"' : ''}`,
       ],
     ],
   );
