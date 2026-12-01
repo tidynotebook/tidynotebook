@@ -465,6 +465,15 @@ export function taskBoxClassName(completed = false): string {
 }
 
 /**
+ * The target around a task box that completes or reopens a task, as classes.
+ * It grows to the touch target on coarse pointers and takes the box shape for
+ * its focus ring.
+ */
+export function taskCheckTargetClassName(): string {
+  return 'inline-flex size-6 coarse:size-touch-target shrink-0 items-center justify-center rounded-sm focus-visible:outline-focus';
+}
+
+/**
  * The appearance of one tab of a set of views, as classes.
  *
  * A tab chooses which view of one thing a panel shows, such as the changes

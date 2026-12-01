@@ -98,6 +98,7 @@ export {
   sidebarViewClassName,
   tabClassName,
   taskBoxClassName,
+  taskCheckTargetClassName,
   textAreaClassName,
   focusOutline,
   focusOutlineInset,

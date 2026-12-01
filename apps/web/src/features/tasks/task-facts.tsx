@@ -7,6 +7,7 @@ import {
   RepeatIcon,
   PriorityMark,
   taskBoxClassName,
+  taskCheckTargetClassName,
 } from '@notesapp/ui';
 import {
   floatingTimeAt,
@@ -34,7 +35,7 @@ export function TaskCheck({
       disabled={disabled}
       onClick={change}
       aria-label={(completed ? 'Reopen ' : 'Complete ') + task.title}
-      className="inline-flex size-6 coarse:size-touch-target shrink-0 items-center justify-center rounded-sm focus-visible:outline-focus"
+      className={taskCheckTargetClassName()}
     >
       <span
         className={
