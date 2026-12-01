@@ -63,7 +63,9 @@ browser('press', 'Backspace');
 assert.deepEqual(marks(), []);
 browser('wait', '#task-line [aria-label="Deadline, None"]');
 browser('click', 'main h1');
-assert.equal(browser('get', 'value', '#task-title'), 'Pay the parking fine ');
+waitFor(
+  "document.querySelector('#task-title').value === 'Pay the parking fine '",
+);
 browser('fill', '#task-title', title + ' p1');
 browser('press', 'Tab');
 waitFor('document.activeElement.matches(' + JSON.stringify(description) + ')');
