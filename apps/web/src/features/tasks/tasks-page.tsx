@@ -411,7 +411,7 @@ function TaskListPage({
   ) : null;
   const addButton = !readOnly && (
     <Button
-      className="self-start"
+      className={rows.length ? 'self-start' : undefined}
       variant="ghost"
       data-add-task=""
       onClick={add}
