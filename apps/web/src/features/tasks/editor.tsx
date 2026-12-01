@@ -84,7 +84,7 @@ export function TaskEditor({
         event !== insidePress.current &&
         !(
           event.target instanceof Element &&
-          event.target.closest('[aria-controls="task-line"]')
+          event.target.closest('[aria-controls="task-line"], #task-add-notice')
         )
       )
         close(false);

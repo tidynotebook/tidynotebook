@@ -285,6 +285,83 @@ waitFor(
 browser('find', 'role', 'button', 'click', '--name', 'Reopen', '--exact');
 waitFor(rows + '.length === ' + count);
 
+const today = new URL('/w/' + workspace + '/tasks/today', origin).href;
+const upcoming = new URL('/w/' + workspace + '/tasks/upcoming', origin).href;
+const future = new Date(Date.now() + 14 * 86_400_000);
+const futureDate = future.toISOString().slice(0, 10);
+const futureLabel = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+}).format(future);
+const notice = '#task-add-notice[role="status"][aria-live="polite"]';
+const emptyTitleFocused =
+  "document.activeElement?.id === 'task-title' && document.activeElement.value === ''";
+
+browser('open', today + '?add=1');
+browser('wait', '#task-title');
+browser('fill', '#task-title', title + ' later ' + futureDate);
+browser('press', 'Enter');
+browser('wait', notice + ' a');
+waitFor(emptyTitleFocused);
+assert.equal(
+  browser('get', 'text', notice),
+  'Added to Upcoming, ' + futureLabel,
+);
+browser('click', notice + ' a');
+waitFor('location.href === ' + JSON.stringify(upcoming));
+browser(
+  'wait',
+  '[aria-label=' + JSON.stringify('Complete ' + title + ' later') + ']',
+);
+
+browser('open', today + '?add=1');
+browser('wait', '#task-title');
+browser('fill', '#task-title', title + ' with no deadline');
+browser(
+  'find',
+  'role',
+  'button',
+  'click',
+  '--name',
+  'Deadline, Today',
+  '--exact',
+);
+browser('find', 'role', 'button', 'click', '--name', 'Clear', '--exact');
+browser('focus', '#task-title');
+browser('press', 'Enter');
+browser('wait', notice + ' a');
+waitFor(emptyTitleFocused);
+assert.equal(browser('get', 'text', notice), 'Added to Inbox');
+
+browser('open', inbox + '?add=1');
+browser('wait', '#task-title');
+browser('fill', '#task-title', title + ' due today');
+browser('press', 'Enter');
+browser('wait', notice + ' a');
+waitFor(emptyTitleFocused);
+assert.equal(browser('get', 'text', notice), 'Added to Today, Today');
+assert.equal(
+  browser('get', 'attr', notice + ' a', 'href'),
+  new URL(today).pathname,
+);
+waitFor('!document.querySelector(' + JSON.stringify(notice + ' a') + ')');
+waitFor(emptyTitleFocused);
+browser('fill', '#task-title', title + ' next');
+browser('press', 'Enter');
+browser(
+  'wait',
+  '[aria-label=' + JSON.stringify('Complete ' + title + ' next') + ']',
+);
+assert.equal(
+  browser(
+    'eval',
+    '!!document.querySelector(' + JSON.stringify(notice + ' a') + ')',
+  ),
+  'false',
+);
+
 browser('set', 'viewport', '390', '844');
 browser('open', inbox);
 browser('wait', headerAdd);
