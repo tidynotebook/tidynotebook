@@ -176,9 +176,13 @@ try {
         for (const state of states) {
           if ((state.phoneOnly && !phone) || (state.desktopOnly && phone))
             continue;
-          const page = await (
-            state.public ? guest : state.member ? member : signedIn
-          ).newPage();
+          const draft = state.draft
+            ? await browser.newContext(contextOptions)
+            : null;
+          if (draft) await draft.addCookies(ownerCookies);
+          const context =
+            draft ?? (state.public ? guest : state.member ? member : signedIn);
+          const page = await context.newPage();
           page.setDefaultTimeout(8000);
           const connections: WebSocketRoute[] = [];
           await page.routeWebSocket(syncNoticesAddress(origin), (socket) => {
@@ -268,11 +272,6 @@ try {
             process.stdout.write(
               `${name} ${state.name} ${report.findings.length} findings, ${failures.length} baseline differences\n`,
             );
-            if (state.name === 'note-slash') {
-              await page.keyboard.press('Escape');
-              await page.keyboard.press('Control+z');
-              await page.keyboard.press('Control+z');
-            }
           } catch (error) {
             errors += 1;
             await page
@@ -298,6 +297,7 @@ try {
             process.stderr.write(`${name} ${state.name}: ${message}\n`);
           } finally {
             await page.close();
+            await draft?.close();
           }
         }
       } finally {

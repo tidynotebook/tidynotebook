@@ -135,7 +135,6 @@ phone-dark	notes-folder-tree	C10 touch target	V55	Actions for the note Ideas	1
 phone-dark	notes-folder-tree	C10 touch target	V55	Actions for the note Launch plan	1
 phone-dark	notes-folder-tree	C10 touch target	V55	Actions for the note Long note	1
 phone-dark	notes-folder-tree	C10 touch target	V55	Actions for the note Meeting notes	1
-phone-dark	notes-folder-tree	C10 touch target	V55	Actions for the note New note	1
 phone-dark	notes-folder-tree	C10 touch target	V55	Actions for the note Picture	1
 phone-dark	notes-folder-tree	C10 touch target	V55	Actions for the note Tables	1
 phone-dark	notes-folder-tree	C10 touch target	V55	All notes	1
@@ -159,7 +158,6 @@ phone-dark	notes-new	C10 touch target	V55	Heading 3	1
 phone-dark	notes-new	C10 touch target	V55	Italic	1
 phone-dark	notes-sort-menu	C10 touch target	V55	Actions for the note Launch plan	1
 phone-dark	notes-sort-menu	C10 touch target	V55	Actions for the note Meeting notes	1
-phone-dark	notes-sort-menu	C10 touch target	V55	Actions for the note New note	1
 phone-dark	notes-sort-menu	C10 touch target	V55	Actions for the note Tables	1
 phone-dark	notes-sort-menu	C10 touch target	V55	All notes	1
 phone-dark	notes-sort-menu	C10 touch target	V43	Collapse all folders	1
@@ -177,8 +175,6 @@ phone-dark	phone-drawer-notes	C10 touch target	V43	Actions for the note Ideas	1
 phone-dark	phone-drawer-notes	C10 touch target	V43	Actions for the note Launch plan	1
 phone-dark	phone-drawer-notes	C10 touch target	V43	Actions for the note Long note	1
 phone-dark	phone-drawer-notes	C10 touch target	V43	Actions for the note Meeting notes	1
-phone-dark	phone-drawer-notes	C10 touch target	V43	Actions for the note New note 2	1
-phone-dark	phone-drawer-notes	C10 touch target	V43	Actions for the note New note	1
 phone-dark	phone-drawer-notes	C10 touch target	V43	Actions for the note Picture	1
 phone-dark	phone-drawer-notes	C10 touch target	V43	Actions for the note Tables	1
 phone-dark	phone-drawer-notes	C10 touch target	V43	All notes	1
@@ -242,7 +238,6 @@ phone-dark	tasks-assigned-me	C1 overlap	V47	Open navigation / Studio	1
 phone-dark	tasks-assigned-me	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
 phone-dark	tasks-assigned-me	C1 rule clearance	V51	Open navigation / ::beforebottom	1
 phone-dark	tasks-assigned-me	C1 rule clearance	V51	Search / ::beforebottom	1
-phone-dark	tasks-assigned-me	C10 touch target	V43	Audit example without a date	4
 phone-dark	tasks-assigned-me	C10 touch target	V43	Check the calendar	1
 phone-dark	tasks-assigned-me	C10 touch target	V43	Pay the parking fine <date>	1
 phone-dark	tasks-assigned-me	C10 touch target	V43	Read the meeting notes Today	1
@@ -374,15 +369,12 @@ phone-dark	tasks-empty-upcoming	C1 rule clearance	V51	Account: Alex Morgan / ::b
 phone-dark	tasks-empty-upcoming	C1 rule clearance	V51	Open navigation / ::beforebottom	1
 phone-dark	tasks-empty-upcoming	C1 rule clearance	V51	Search / ::beforebottom	1
 phone-dark	tasks-empty-upcoming	C10 touch target	V43	Personal	1
-phone-dark	tasks-inbox	C1 overlap	V7	Audit example without a date / Change order of Audit example without a date	4
 phone-dark	tasks-inbox	C1 overlap	V7	Change order of Check the calendar / Check the calendar	1
 phone-dark	tasks-inbox	C1 overlap	V7	Change order of Write the agenda / Write the agenda	1
 phone-dark	tasks-inbox	C1 overlap	V47	Open navigation / Studio	1
 phone-dark	tasks-inbox	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
 phone-dark	tasks-inbox	C1 rule clearance	V51	Open navigation / ::beforebottom	1
 phone-dark	tasks-inbox	C1 rule clearance	V51	Search / ::beforebottom	1
-phone-dark	tasks-inbox	C10 touch target	V43	Audit example without a date	4
-phone-dark	tasks-inbox	C10 touch target	V43	Change order of Audit example without a date	4
 phone-dark	tasks-inbox	C10 touch target	V43	Change order of Check the calendar	1
 phone-dark	tasks-inbox	C10 touch target	V43	Change order of Write the agenda	1
 phone-dark	tasks-inbox	C10 touch target	V43	Check the calendar	1
@@ -558,7 +550,6 @@ phone-light	notes-folder-tree	C10 touch target	V55	Actions for the note Ideas	1
 phone-light	notes-folder-tree	C10 touch target	V55	Actions for the note Launch plan	1
 phone-light	notes-folder-tree	C10 touch target	V55	Actions for the note Long note	1
 phone-light	notes-folder-tree	C10 touch target	V55	Actions for the note Meeting notes	1
-phone-light	notes-folder-tree	C10 touch target	V55	Actions for the note New note	1
 phone-light	notes-folder-tree	C10 touch target	V55	Actions for the note Picture	1
 phone-light	notes-folder-tree	C10 touch target	V55	Actions for the note Tables	1
 phone-light	notes-folder-tree	C10 touch target	V55	All notes	1
@@ -582,7 +573,6 @@ phone-light	notes-new	C10 touch target	V55	Heading 3	1
 phone-light	notes-new	C10 touch target	V55	Italic	1
 phone-light	notes-sort-menu	C10 touch target	V55	Actions for the note Launch plan	1
 phone-light	notes-sort-menu	C10 touch target	V55	Actions for the note Meeting notes	1
-phone-light	notes-sort-menu	C10 touch target	V55	Actions for the note New note	1
 phone-light	notes-sort-menu	C10 touch target	V55	Actions for the note Tables	1
 phone-light	notes-sort-menu	C10 touch target	V55	All notes	1
 phone-light	notes-sort-menu	C10 touch target	V43	Collapse all folders	1
@@ -600,8 +590,6 @@ phone-light	phone-drawer-notes	C10 touch target	V43	Actions for the note Ideas	1
 phone-light	phone-drawer-notes	C10 touch target	V43	Actions for the note Launch plan	1
 phone-light	phone-drawer-notes	C10 touch target	V43	Actions for the note Long note	1
 phone-light	phone-drawer-notes	C10 touch target	V43	Actions for the note Meeting notes	1
-phone-light	phone-drawer-notes	C10 touch target	V43	Actions for the note New note 2	1
-phone-light	phone-drawer-notes	C10 touch target	V43	Actions for the note New note	1
 phone-light	phone-drawer-notes	C10 touch target	V43	Actions for the note Picture	1
 phone-light	phone-drawer-notes	C10 touch target	V43	Actions for the note Tables	1
 phone-light	phone-drawer-notes	C10 touch target	V43	All notes	1
@@ -665,7 +653,6 @@ phone-light	tasks-assigned-me	C1 overlap	V47	Open navigation / Studio	1
 phone-light	tasks-assigned-me	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
 phone-light	tasks-assigned-me	C1 rule clearance	V51	Open navigation / ::beforebottom	1
 phone-light	tasks-assigned-me	C1 rule clearance	V51	Search / ::beforebottom	1
-phone-light	tasks-assigned-me	C10 touch target	V43	Audit example without a date	4
 phone-light	tasks-assigned-me	C10 touch target	V43	Check the calendar	1
 phone-light	tasks-assigned-me	C10 touch target	V43	Pay the parking fine <date>	1
 phone-light	tasks-assigned-me	C10 touch target	V43	Read the meeting notes Today	1
@@ -797,15 +784,12 @@ phone-light	tasks-empty-upcoming	C1 rule clearance	V51	Account: Alex Morgan / ::
 phone-light	tasks-empty-upcoming	C1 rule clearance	V51	Open navigation / ::beforebottom	1
 phone-light	tasks-empty-upcoming	C1 rule clearance	V51	Search / ::beforebottom	1
 phone-light	tasks-empty-upcoming	C10 touch target	V43	Personal	1
-phone-light	tasks-inbox	C1 overlap	V7	Audit example without a date / Change order of Audit example without a date	4
 phone-light	tasks-inbox	C1 overlap	V7	Change order of Check the calendar / Check the calendar	1
 phone-light	tasks-inbox	C1 overlap	V7	Change order of Write the agenda / Write the agenda	1
 phone-light	tasks-inbox	C1 overlap	V47	Open navigation / Studio	1
 phone-light	tasks-inbox	C1 rule clearance	V51	Account: Alex Morgan / ::beforebottom	1
 phone-light	tasks-inbox	C1 rule clearance	V51	Open navigation / ::beforebottom	1
 phone-light	tasks-inbox	C1 rule clearance	V51	Search / ::beforebottom	1
-phone-light	tasks-inbox	C10 touch target	V43	Audit example without a date	4
-phone-light	tasks-inbox	C10 touch target	V43	Change order of Audit example without a date	4
 phone-light	tasks-inbox	C10 touch target	V43	Change order of Check the calendar	1
 phone-light	tasks-inbox	C10 touch target	V43	Change order of Write the agenda	1
 phone-light	tasks-inbox	C10 touch target	V43	Check the calendar	1

@@ -15,6 +15,7 @@ export type State = {
   act?: Action;
   public?: boolean;
   member?: boolean;
+  draft?: boolean;
   phoneOnly?: boolean;
   desktopOnly?: boolean;
   keyboard?: boolean;
@@ -158,6 +159,14 @@ function taskPicker(name: RegExp, open: RegExp): Action {
         .last(),
     );
   };
+}
+
+async function keepNoteDraftLocal(ui: Screen) {
+  await ui.page.route(
+    /\/api\/workspaces\/[^/]+\/(?:changesets|files)$/,
+    (route) =>
+      route.request().method() === 'POST' ? route.abort() : route.continue(),
+  );
 }
 
 function settingsAction(
@@ -385,6 +394,7 @@ export function inventory(fixture: Fixture): State[] {
       name: 'tasks-added-notice',
       path: upcoming,
       ready: taskRow,
+      draft: true,
       prepare: async (ui) => {
         await ui.page.route('**/api/workspaces/*/tasks', (route) =>
           route.request().method() === 'POST'
@@ -416,6 +426,8 @@ export function inventory(fixture: Fixture): State[] {
       name: 'note-slash',
       path: plan,
       ready: noteReady,
+      draft: true,
+      prepare: keepNoteDraftLocal,
       act: async (ui) => {
         await ui.activate(ui.page.locator('.cm-content'));
         await ui.page.keyboard.press('End');
@@ -508,6 +520,8 @@ export function inventory(fixture: Fixture): State[] {
       name: 'notes-new',
       path: home,
       ready: notesReady,
+      draft: true,
+      prepare: keepNoteDraftLocal,
       act: async (ui) => {
         if (ui.phone) await drawer(ui);
         await ui.button('New note');
