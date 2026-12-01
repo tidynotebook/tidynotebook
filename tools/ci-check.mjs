@@ -3,7 +3,7 @@
  * @param {boolean} main */
 export function checkResults(jobs, main = false) {
   const scope = jobs.scope?.outputs;
-  for (const key of ['source', 'image', 'workflows']) {
+  for (const key of ['source', 'image', 'ui', 'workflows']) {
     if (!['true', 'false'].includes(scope?.[key] ?? ''))
       throw new Error(`Change scope has no valid ${key} output.`);
   }
@@ -15,6 +15,7 @@ export function checkResults(jobs, main = false) {
     image: scope?.image === 'true' && !main,
     image_main: scope?.image === 'true' && main,
     image_arm64: scope?.image === 'true',
+    ui: scope?.ui === 'true',
     workflows: scope?.workflows === 'true',
   };
   for (const [name, required] of Object.entries(selected)) {

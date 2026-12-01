@@ -50,6 +50,11 @@ export function classifyImpact(paths) {
           path,
         ),
     ),
+    ui: paths.some((path) =>
+      /^(?:apps\/(?:web|server)\/|packages\/|tests\/(?:browser|integration\/support)\/|docker\/|\.github\/(?:workflows\/ci\.yml|actions\/(?:setup|cache-runtime)\/)|tools\/(?:ci-(?:scope|cache|check)\.mjs|ops\/create-secrets\.sh)|docs\/development\/design-system\.md$|Dockerfile$|\.dockerignore$|(?:docker-)?compose[^/]*\.ya?ml$|package\.json$|pnpm-(?:lock|workspace)\.yaml$|\.node-version$)/.test(
+        path,
+      ),
+    ),
     workflows: paths.some((path) => path.startsWith('.github/')),
   };
 }
@@ -122,7 +127,7 @@ export function hasPassingCheck(payload, base, workflows) {
 export function checkedImpact(paths, basePassed) {
   return paths !== null && basePassed
     ? classifyImpact(paths)
-    : { documentsOnly: false, image: true, workflows: true };
+    : { documentsOnly: false, image: true, ui: true, workflows: true };
 }
 
 /** API errors, missing access and timeouts all select the full scope.
@@ -245,6 +250,6 @@ if (import.meta.main) {
   const impact = checkedImpact(paths, basePassed);
   appendFileSync(
     outputPath,
-    `base=${baseSha ?? ''}\nsource=${!impact.documentsOnly}\nimage=${impact.image}\nworkflows=${impact.workflows}\n`,
+    `base=${baseSha ?? ''}\nsource=${!impact.documentsOnly}\nimage=${impact.image}\nui=${impact.ui}\nworkflows=${impact.workflows}\n`,
   );
 }

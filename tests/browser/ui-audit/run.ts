@@ -1,0 +1,310 @@
+import assert from 'node:assert/strict';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { configureClient, syncNoticesAddress } from '@notesapp/api-client';
+import { chromium, type WebSocketRoute } from 'playwright-core';
+import { compare, loadBaseline } from './baseline.ts';
+import { checkLayout, typeRoles } from './check.ts';
+import { seed, signIn, type Fixture } from './fixture.ts';
+import { inventory, Screen } from './states.ts';
+
+const { values } = parseArgs({
+  options: {
+    mode: { type: 'string' },
+    state: { type: 'string' },
+    'reuse-fixture': { type: 'boolean' },
+  },
+});
+const origin = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3000';
+const output = process.env.UI_AUDIT_OUTPUT ?? '.local-app/ui-audit';
+const fixturePath =
+  process.env.UI_AUDIT_FIXTURE ?? '.local-app/ui-audit-fixture.json';
+
+const modes = [
+  { name: 'desktop-light', phone: false, theme: 'light' },
+  { name: 'desktop-dark', phone: false, theme: 'dark' },
+  { name: 'phone-light', phone: true, theme: 'light' },
+  { name: 'phone-dark', phone: true, theme: 'dark' },
+] as const;
+const selected = modes.filter(
+  ({ name }) => !values.mode || name === values.mode,
+);
+assert.ok(selected.length, 'Unknown mode: ' + values.mode);
+
+async function save(path: string, value: unknown) {
+  await writeFile(path, JSON.stringify(value, null, 2) + '\n', { mode: 0o600 });
+}
+
+await mkdir(output, { recursive: true });
+configureClient(origin, undefined);
+const restore: unknown = values['reuse-fixture']
+  ? JSON.parse(await readFile(fixturePath, 'utf8'))
+  : null;
+const fixture = restoreFixture(restore) ?? (await seed(origin));
+function restoreFixture(value: unknown): Fixture | null {
+  if (value === null) return null;
+  assert.ok(typeof value === 'object');
+  assert.ok('home' in value && typeof value.home === 'string');
+  assert.ok('personal' in value && typeof value.personal === 'string');
+  assert.ok('workspaceId' in value && typeof value.workspaceId === 'string');
+  assert.ok('memberEmail' in value && typeof value.memberEmail === 'string');
+  assert.ok('plan' in value && typeof value.plan === 'string');
+  assert.ok('planId' in value && typeof value.planId === 'string');
+  assert.ok('meeting' in value && typeof value.meeting === 'string');
+  assert.ok('long' in value && typeof value.long === 'string');
+  assert.ok('ideas' in value && typeof value.ideas === 'string');
+  assert.ok('picture' in value && typeof value.picture === 'string');
+  assert.ok('table' in value && typeof value.table === 'string');
+  assert.ok('reader' in value && typeof value.reader === 'string');
+  assert.ok('join' in value && typeof value.join === 'string');
+  assert.ok('invitation' in value && typeof value.invitation === 'string');
+  assert.ok('oauth' in value && typeof value.oauth === 'string');
+  assert.ok('invoiceId' in value && typeof value.invoiceId === 'string');
+  assert.ok('recurringId' in value && typeof value.recurringId === 'string');
+  assert.ok('files' in value && Array.isArray(value.files));
+  const files = value.files.map((file: unknown) => {
+    assert.ok(
+      file &&
+        typeof file === 'object' &&
+        'fileId' in file &&
+        typeof file.fileId === 'string' &&
+        'path' in file &&
+        typeof file.path === 'string',
+    );
+    return { fileId: file.fileId, path: file.path };
+  });
+  return {
+    home: value.home,
+    personal: value.personal,
+    workspaceId: value.workspaceId,
+    memberEmail: value.memberEmail,
+    plan: value.plan,
+    planId: value.planId,
+    meeting: value.meeting,
+    long: value.long,
+    ideas: value.ideas,
+    table: value.table,
+    picture: value.picture,
+    reader: value.reader,
+    join: value.join,
+    invitation: value.invitation,
+    oauth: value.oauth,
+    invoiceId: value.invoiceId,
+    recurringId: value.recurringId,
+    files,
+  };
+}
+await mkdir(dirname(fixturePath), { recursive: true });
+await save(fixturePath, fixture);
+const states = inventory(fixture).filter(
+  ({ name }) => !values.state || name.includes(values.state),
+);
+assert.ok(states.length, 'No matching state: ' + values.state);
+assert.equal(
+  new Set(states.map(({ name }) => name)).size,
+  states.length,
+  'Duplicate audit state',
+);
+const baseline = await loadBaseline();
+const unknown = baseline.filter(
+  (entry) =>
+    !modes.some(({ name }) => name === entry.mode) ||
+    !inventory(fixture).some(
+      ({ name, phoneOnly, desktopOnly }) =>
+        name === entry.state &&
+        modes.some(
+          (mode) =>
+            mode.name === entry.mode &&
+            (!phoneOnly || mode.phone) &&
+            (!desktopOnly || !mode.phone),
+        ),
+    ),
+);
+assert.deepEqual(
+  unknown,
+  [],
+  'The baseline has entries for unknown states or modes.',
+);
+
+function browserCookies(cookie: string) {
+  return cookie.split('; ').map((pair) => {
+    const split = pair.indexOf('=');
+    assert.ok(split > 0);
+    return {
+      name: pair.slice(0, split),
+      value: pair.slice(split + 1),
+      url: origin,
+    };
+  });
+}
+const ownerCookies = browserCookies((await signIn(origin)).cookie);
+const memberCookies = browserCookies(
+  (await signIn(origin, fixture.memberEmail)).cookie,
+);
+const browser = await chromium.launch();
+let errors = 0;
+let total = 0;
+try {
+  await Promise.all(
+    selected.map(async ({ name, phone, theme }) => {
+      const directory = join(output, name);
+      await mkdir(directory, { recursive: true });
+      const contextOptions = {
+        viewport: phone
+          ? { width: 390, height: 844 }
+          : { width: 1440, height: 900 },
+        hasTouch: phone,
+        isMobile: phone,
+        colorScheme: theme,
+        reducedMotion: 'reduce',
+        timezoneId: 'UTC',
+        locale: 'en-US',
+        serviceWorkers: 'block',
+      } as const;
+      const signedIn = await browser.newContext(contextOptions);
+      const guest = await browser.newContext(contextOptions);
+      const member = await browser.newContext(contextOptions);
+      await signedIn.addCookies(ownerCookies);
+      await member.addCookies(memberCookies);
+      await signedIn.storageState({
+        path: join(dirname(fixturePath), 'ui-audit-session.json'),
+      });
+      try {
+        for (const state of states) {
+          if ((state.phoneOnly && !phone) || (state.desktopOnly && phone))
+            continue;
+          const page = await (
+            state.public ? guest : state.member ? member : signedIn
+          ).newPage();
+          page.setDefaultTimeout(8000);
+          const connections: WebSocketRoute[] = [];
+          await page.routeWebSocket(syncNoticesAddress(origin), (socket) => {
+            connections.push(socket.connectToServer());
+          });
+          await page.addInitScript((showNotice) => {
+            localStorage.setItem(
+              'notesapp.persistence-asked',
+              showNotice ? 'denied' : 'granted',
+            );
+            if (showNotice)
+              localStorage.removeItem('notesapp.persistence-notice-closed');
+          }, state.name === 'shell-storage-notice');
+          const target = join(directory, state.name);
+          total += 1;
+          try {
+            await state.prepare?.(new Screen(page, phone));
+            const response = await page.goto(new URL(state.path, origin).href, {
+              waitUntil: 'domcontentloaded',
+            });
+            assert.ok(
+              response?.ok(),
+              'Navigation failed: ' + response?.status(),
+            );
+            await state.ready(page).waitFor({ state: 'visible' });
+            await state.act?.(new Screen(page, phone));
+            const sheet = page
+              .locator('.phone-sheet')
+              .filter({ visible: true })
+              .last();
+            if (await sheet.count())
+              await sheet
+                .and(page.locator('[data-sheet-ready]'))
+                .waitFor({ state: 'visible' });
+            await page.evaluate(async () => {
+              await document.fonts.ready;
+              await new Promise<void>((done) =>
+                requestAnimationFrame(() =>
+                  requestAnimationFrame(() => done()),
+                ),
+              );
+              await Promise.all(
+                document
+                  .getAnimations()
+                  .filter(
+                    (animation) =>
+                      animation.effect?.getTiming().iterations !== Infinity,
+                  )
+                  .map((animation) => animation.finished.catch(() => {})),
+              );
+            });
+            await page.screenshot({
+              path: target + '.png',
+              animations: 'disabled',
+            });
+            const report = await page.evaluate(checkLayout, {
+              roles: typeRoles,
+              ...(state.keyboard ? { keyboard: true } : {}),
+              ...(state.alignment ? { alignment: state.alignment } : {}),
+            });
+            assert.equal(
+              report.coarse,
+              phone,
+              'Pointer mode did not match the scenario.',
+            );
+            assert.deepEqual(
+              [report.width, report.height],
+              [contextOptions.viewport.width, contextOptions.viewport.height],
+            );
+            const failures = compare(
+              report,
+              baseline.filter(
+                (entry) => entry.mode === name && entry.state === state.name,
+              ),
+            );
+            await save(target + '.json', {
+              state: state.name,
+              mode: name,
+              ...report,
+              failures,
+            });
+            if (failures.length) errors += 1;
+            process.stdout.write(
+              `${name} ${state.name} ${report.findings.length} findings, ${failures.length} baseline differences\n`,
+            );
+            if (state.name === 'note-slash') {
+              await page.keyboard.press('Escape');
+              await page.keyboard.press('Control+z');
+              await page.keyboard.press('Control+z');
+            }
+          } catch (error) {
+            errors += 1;
+            await page
+              .screenshot({
+                path: target + '.png',
+                animations: 'disabled',
+                timeout: 2000,
+              })
+              .catch(() => {});
+            const headings = await page
+              .getByRole('heading')
+              .allTextContents()
+              .catch(() => []);
+            const message = (
+              error instanceof Error ? error.message : String(error)
+            ).replaceAll(state.path, '<fixture route>');
+            await save(target + '.json', {
+              state: state.name,
+              mode: name,
+              error: message,
+              headings,
+            });
+            process.stderr.write(`${name} ${state.name}: ${message}\n`);
+          } finally {
+            await page.close();
+          }
+        }
+      } finally {
+        await Promise.all([signedIn.close(), guest.close(), member.close()]);
+      }
+    }),
+  );
+} finally {
+  await browser.close();
+}
+assert.ok(total > 0, 'No states apply to the selected mode.');
+assert.equal(
+  errors,
+  0,
+  `${errors} of ${total} captures failed. See ${output}.`,
+);

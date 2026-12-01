@@ -172,6 +172,9 @@ verb or value-edit label. Focus stays in the modal and returns to its trigger.
 
 ## Checks
 
+Before opening a PR for a UI change, run `pnpm test:ui-audit` against the local
+Docker deployment and include the audit screenshots of changed states in the PR.
+
 `tools/check-design-rules.mjs` runs in `pnpm lint`. It refuses feature
 margins except `m-0`, child space utilities, padding and gap utilities,
 minimum heights, arbitrary values and inline spacing. Shared UI code can use

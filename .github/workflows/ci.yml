@@ -32,6 +32,7 @@ jobs:
       source: ${{ steps.scope.outputs.source }}
       image: ${{ steps.scope.outputs.image }}
       workflows: ${{ steps.scope.outputs.workflows }}
+      ui: ${{ steps.scope.outputs.ui }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -187,9 +188,48 @@ jobs:
       - name: Check arm64 sources and notices
         run: node --test tests/image/distribution-notices.test.ts
 
+  ui:
+    name: UI audit
+    needs: scope
+    if: needs.scope.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup # zizmor: ignore[self-repository]
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: ./.github/actions/cache-runtime # zizmor: ignore[self-repository]
+      - name: Build the audit image
+        env:
+          CACHE_WRITE: 'false'
+        run: timeout 25m node tools/ci-cache.mjs native --load --platform linux/amd64 --tag notesapp-ui:ci .
+      - name: Prepare the browser and fixture client
+        run: |
+          timeout 3m pnpm exec playwright-core install --with-deps --only-shell chromium
+          timeout 3m pnpm --filter @notesapp/api-client --filter @notesapp/note-document... build
+      - name: Start a disposable deployment
+        run: timeout 2m bash tests/browser/ui-audit/deployment.sh up
+      - name: Test the browser checker
+        run: timeout 1m node --test tests/browser/ui-audit/check.test.ts
+      - name: Run the UI audit
+        env:
+          UI_AUDIT_OUTPUT: .local-app/ui-audit
+        run: timeout 8m pnpm test:ui-audit
+      - name: Upload UI audit captures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ui-audit
+          path: .local-app/ui-audit/
+          if-no-files-found: error
+      - if: always()
+        run: timeout 1m bash tests/browser/ui-audit/deployment.sh down
+
   workflows:
     name: Workflow lint
-    # Static finishes before this job starts, leaving at most ten active jobs.
+    # Static finishes before this job starts.
     needs: [scope, static]
     if: ${{ !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.workflows == 'true' }}
     runs-on: ubuntu-latest
@@ -224,6 +264,7 @@ jobs:
         image,
         image_main,
         image_arm64,
+        ui,
         workflows,
       ]
     runs-on: ubuntu-latest

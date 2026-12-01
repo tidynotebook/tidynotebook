@@ -97,12 +97,30 @@ await test('only image infrastructure selects image smoke', () => {
   );
 });
 
+await test('UI changes require the audit, including with a passing push base', () => {
+  for (const path of [
+    'apps/web/src/app.tsx',
+    'apps/server/src/config.ts',
+    'packages/ui/src/dialog.tsx',
+    'packages/editor/src/widgets.ts',
+    'docs/development/design-system.md',
+    'tests/browser/ui-audit/baseline.tsv',
+  ])
+    assert.equal(checkedImpact([path], true).ui, true, path);
+  assert.equal(checkedImpact(['docs/plans/example.md'], true).ui, false);
+});
+
 /** @param {boolean} source */
 function results(source) {
   return {
     scope: {
       result: 'success',
-      outputs: { source: String(source), image: 'false', workflows: 'false' },
+      outputs: {
+        source: String(source),
+        image: 'false',
+        ui: 'false',
+        workflows: 'false',
+      },
     },
     static: { result: 'success' },
     unit: { result: source ? 'success' : 'skipped' },
@@ -110,6 +128,7 @@ function results(source) {
     image: { result: 'skipped' },
     image_main: { result: 'skipped' },
     image_arm64: { result: 'skipped' },
+    ui: { result: 'skipped' },
     workflows: { result: 'skipped' },
   };
 }
@@ -175,6 +194,7 @@ await test('only a successful Check from CI push or manual proof permits a short
     assert.deepEqual(checkedImpact(['docs/design/note.md'], passed), {
       documentsOnly: false,
       image: true,
+      ui: true,
       workflows: true,
     });
   }
@@ -266,6 +286,7 @@ await test('push proof is bounded and fails closed on missing or failed access',
   assert.deepEqual(checkedImpact(null, false), {
     documentsOnly: false,
     image: true,
+    ui: true,
     workflows: true,
   });
 });
@@ -422,7 +443,7 @@ await test('the scope command ignores event.before and emits an empty base witho
     });
     assert.equal(
       readFileSync(output, 'utf8'),
-      'base=\nsource=true\nimage=true\nworkflows=true\n',
+      'base=\nsource=true\nimage=true\nui=true\nworkflows=true\n',
     );
   }
 });
