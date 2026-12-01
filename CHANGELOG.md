@@ -17,7 +17,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Operator changes
 
-- Web Push is optional. Use `tools/ops/create-secrets.sh` to generate the VAPID keys, set `NOTESAPP_PUSH_VAPID_PUBLIC_KEY` and `NOTESAPP_PUSH_SUBJECT`, and add `docker/compose.web-push.yaml` to the Compose command to enable it. Set all three values or none. The ntfy channel works without Web Push keys.
+- Web Push is optional. Use `tools/ops/create-secrets.sh` to generate the VAPID keys, set `NOTESAPP_PUSH_VAPID_PUBLIC_KEY` and `NOTESAPP_PUSH_SUBJECT`, and add `docker/compose.web-push.yaml` to the Compose command. The override gives the private key to the server as `NOTESAPP_PUSH_VAPID_PRIVATE_KEY_FILE`. Set the public key, the private key and the subject together, or none of them. The ntfy channel works without Web Push keys.
 - A private ntfy server on your network needs its host name in `NOTESAPP_NOTIFY_PRIVATE_HOSTS`. Reminders use HTTPS only.
 - The database migration sets up the `notesapp_worker` role for reminders. It derives the worker password from the runtime database password. Run the migration after a runtime password change. The worker needs no separate secret file.
 - MCP clients can request `tasks:read` and `tasks:write`. Existing grants keep their note permissions. To give a connected app task access, start a new consent request and select the Tasks permissions.
