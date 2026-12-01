@@ -13,6 +13,7 @@ import {
   Button,
   CalendarIcon,
   Inline,
+  ListRow,
   Notice,
   Stack,
   TextField,
@@ -20,11 +21,15 @@ import {
 } from '@notesapp/ui';
 import { writableRepeat } from './input.ts';
 import { localDateOrder, useTaskParser } from './parser.ts';
-import { deadlineLabel, repeatLabel } from './task-facts.tsx';
+import { dayLabel, deadlineLabel, repeatLabel } from './task-facts.tsx';
 import { SidebarCalendar } from '../daily-notes/calendar.tsx';
 import { RepeatFields } from './repeat-fields.tsx';
 
 type Deadline = { due: TaskDue | null; repeat: TaskRepeat | null };
+const shortWeekday = new Intl.DateTimeFormat(undefined, {
+  weekday: 'short',
+  timeZone: 'UTC',
+});
 type Props = Deadline & {
   zone: string;
   needsTime?: boolean;
@@ -204,26 +209,32 @@ function DeadlineForm({
         <Notice message="Task input could not load. Use the date and time fields." />
       )}
       <Stack gap={0}>
-        {['Today', 'Tomorrow', 'Next week'].map((day) => (
-          <Button
-            key={day}
-            size="compact"
-            variant="ghost"
-            className="justify-start!"
-            disabled={!parser}
-            onClick={() => {
-              const candidate = parser
-                ?.parseTaskInput(day, context)
-                .parts.find((p) => p.kind === 'date');
-              if (candidate?.kind === 'date') {
+        {['Today', 'Tomorrow', 'Next week'].map((day) => {
+          const candidate = parser
+            ?.parseTaskInput(day, context)
+            .parts.find((part) => part.kind === 'date');
+          const quickDate = candidate?.kind === 'date' ? candidate.value : null;
+          const hint =
+            quickDate === null
+              ? undefined
+              : day === 'Next week'
+                ? dayLabel(quickDate)
+                : shortWeekday.format(new Date(quickDate + 'T12:00:00Z'));
+          return (
+            <ListRow
+              key={day}
+              density="menu"
+              label={<span>{day}</span>}
+              value={hint}
+              disabled={!quickDate}
+              onClick={() => {
+                if (!quickDate) return;
                 commitText();
-                setDate(candidate.value);
-              }
-            }}
-          >
-            {day}
-          </Button>
-        ))}
+                setDate(quickDate);
+              }}
+            />
+          );
+        })}
       </Stack>
       {today && (
         <SidebarCalendar
