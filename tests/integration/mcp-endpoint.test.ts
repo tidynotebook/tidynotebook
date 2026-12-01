@@ -1,8 +1,5 @@
 /** The served MCP boundary and the capability of one tool call (0225, 0227). */
-import {
-  bufferSource,
-  readArchiveDirectory,
-} from '../../apps/server/src/routes/unzip.ts';
+import { readArchive } from './support/zip.ts';
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import { createHash, randomUUID } from 'node:crypto';
@@ -1061,22 +1058,14 @@ try {
             Number(head.headers['content-length']),
             result.rawPayload.length,
           );
-          const directory = await readArchiveDirectory(
-            bufferSource(result.rawPayload),
-          );
-          assert.ok(
-            directory.some(
-              (entry) => entry.path === '.tidynotebook/manifest.json',
-            ),
-          );
+          const entries = readArchive(result.rawPayload);
+          assert.ok(entries.has('.tidynotebook/manifest.json'));
           assert.equal(
-            directory.some(
-              (entry) => entry.path === '.tidynotebook/tasks.json',
-            ),
+            entries.has('.tidynotebook/tasks.json'),
             scopes.includes('tasks:read'),
           );
           assert.equal(
-            directory.some((entry) => entry.path.endsWith('.md')),
+            [...entries.keys()].some((path) => path.endsWith('.md')),
             scopes.includes('notes:read'),
           );
         },
