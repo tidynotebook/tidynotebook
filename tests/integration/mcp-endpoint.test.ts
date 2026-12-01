@@ -325,7 +325,7 @@ try {
       });
     }
   });
-  await test('a missing token, cookie, key and another resource receive the read challenge', async () => {
+  await test('a missing token, cookie, key and another resource receive a challenge for every area scope', async () => {
     const key = await createApiKey({
       headers: { cookie, origin: config.origin },
       body: { name: 'MCP refusal', expiresInDays: 1 },
@@ -355,7 +355,7 @@ try {
         assert.deepEqual(json(answer), { error: 'invalid_token' });
         assert.match(
           String(answer.headers['www-authenticate']),
-          /scope="notes:read"/,
+          /scope="notes:read notes:write tasks:read tasks:write"/,
         );
         assert.match(
           String(answer.headers['www-authenticate']),

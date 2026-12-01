@@ -162,7 +162,9 @@ function consentButtons(html: string) {
     label: button.textContent.trim(),
     pressed: button.getAttribute('aria-pressed') === 'true',
     disabled: button.disabled,
-    area: button.closest('[role="group"]')?.getAttribute('aria-label'),
+    area: document.getElementById(
+      button.closest('[role="group"]')?.getAttribute('aria-labelledby') ?? '',
+    )?.textContent,
   }));
 }
 
@@ -233,12 +235,12 @@ try {
       /<img|openai\.com|oauth-state/,
     );
     assert.match(html, /Your answer goes to an app on this computer\./);
-    assert.match(html, /aria-label="Notes access"/);
-    assert.match(html, /aria-label="Tasks access"/);
+    assert.match(html, /aria-labelledby="consent-area-notes"/);
+    assert.match(html, /aria-labelledby="consent-area-tasks"/);
     assert.ok(
       consentButtons(html).some(
         (button) =>
-          button.area === 'Notes access' &&
+          button.area === 'Notes' &&
           button.label === 'Read and write' &&
           button.pressed &&
           !button.disabled,
@@ -322,7 +324,7 @@ try {
     );
     assert.deepEqual(
       writeButtons.map((button) => button.area),
-      ['Notes access', 'Tasks access'],
+      ['Notes', 'Tasks'],
     );
     assert.ok(
       writeButtons.every((button) => button.disabled && !button.pressed),

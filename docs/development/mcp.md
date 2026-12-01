@@ -24,7 +24,9 @@ and no session. The modern path has no subscription slot. Neither path opens
 an event stream.
 
 The MCP endpoint answers JSON. An authentication refusal uses the OAuth error
-body and the discovery challenge. Every other refusal uses the JSON-RPC error
+body and the discovery challenge. A 401 challenge asks for
+`notes:read notes:write tasks:read tasks:write`. The person can reduce the request
+on the consent screen. A 403 scope challenge names only the scope the tool needs. Every other refusal uses the JSON-RPC error
 body. Metadata keeps Problem Details.
 `apps/server/src/plugins/register.ts` validates each answer before it sends it.
 A notification gets an empty accepted answer. The library validates the MCP
