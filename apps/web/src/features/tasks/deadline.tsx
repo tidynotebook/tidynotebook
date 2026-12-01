@@ -134,13 +134,14 @@ function DeadlineForm({
           }
         : null,
   };
+  const validPhrase =
+    !line || (!!parsed?.parts.length && !parsed.title && !parsed.issues.length);
   const valid =
     (!needsTime || !!time) &&
     (!time || !!date) &&
     (!value.due || isTaskDue(value.due)) &&
     (!value.repeat || isRepeatRule(value.repeat)) &&
-    (!line ||
-      (!!parsed?.parts.length && !parsed.title && !parsed.issues.length));
+    validPhrase;
   function commitText() {
     setDate(date);
     setTime(time);
@@ -197,14 +198,12 @@ function DeadlineForm({
         placeholder="Friday at 9am"
         value={line}
         onChange={setLine}
+        error={
+          parser && !validPhrase
+            ? 'Enter a date, time, or repeat rule.'
+            : undefined
+        }
       />
-      {line && (
-        <span aria-live="polite" className="text-secondary text-muted">
-          {valid
-            ? [date, time].filter(Boolean).join(', ')
-            : 'Enter a date, time, or repeat rule.'}
-        </span>
-      )}
       {failed && (
         <Notice message="Task input could not load. Use the date and time fields." />
       )}
