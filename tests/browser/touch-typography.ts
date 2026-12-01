@@ -1128,6 +1128,7 @@ const findings = results.flatMap(({ variant, screen, issues }) =>
         screen,
       ) &&
       issue.kind === 'text-combination' &&
+      typeof issue.text === 'string' &&
       /^\d+$/.test(issue.text)
         ? { ...issue, text: '<drawer count>' }
         : issue;
