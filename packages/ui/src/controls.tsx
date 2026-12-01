@@ -9,7 +9,7 @@ import {
   type MouseEventHandler,
 } from 'react';
 import { FormSubmittedContext } from './form-context.ts';
-import { Stack, Inline, Inset } from './primitives.tsx';
+import { Stack, Inline, Inset, FieldValue } from './primitives.tsx';
 import { ListRow } from './layout.tsx';
 import { Pill } from './section-heading.tsx';
 import {
@@ -213,19 +213,24 @@ export function Button({
     [hideTextOnPhone && 'max-md:hidden', truncateLabel && 'truncate']
       .filter(Boolean)
       .join(' ') || undefined;
-  const content = (
-    <>
-      {icon !== undefined ? (
-        <span
-          className="inline-flex items-center justify-center"
-          aria-hidden="true"
-        >
-          {icon}
-        </span>
-      ) : null}
-      {hasChildren ? <span className={labelClassName}>{children}</span> : null}
-    </>
-  );
+  const content =
+    size === 'field' ? (
+      <FieldValue icon={icon}>{children}</FieldValue>
+    ) : (
+      <>
+        {icon !== undefined ? (
+          <span
+            className="inline-flex items-center justify-center"
+            aria-hidden="true"
+          >
+            {icon}
+          </span>
+        ) : null}
+        {hasChildren ? (
+          <span className={labelClassName}>{children}</span>
+        ) : null}
+      </>
+    );
 
   const button = (
     <button

@@ -15,6 +15,8 @@ import type {
 import {
   BellIcon,
   Button,
+  CloseIcon,
+  FieldValue,
   Inline,
   PlusIcon,
   Stack,
@@ -23,6 +25,7 @@ import {
   fieldClassName,
 } from '@notesapp/ui';
 import { dayLabel } from './task-facts.tsx';
+import { TaskFieldRow } from './task-choices.tsx';
 
 type Write = (command: UpdateTaskInput['command']) => Promise<void>;
 
@@ -32,6 +35,15 @@ export function offsetLabel(minutes: number) {
     minutes % 1440 === 0 ? 'day' : minutes % 60 === 0 ? 'hour' : 'minute';
   const count = minutes / (unit === 'day' ? 1440 : unit === 'hour' ? 60 : 1);
   return count + ' ' + unit + (count === 1 ? '' : 's') + ' before';
+}
+
+function reminderLabel(reminder: TaskReminder, due: TaskDue | null) {
+  if (reminder.kind === 'absolute')
+    return reminder.date === due?.date
+      ? reminder.time
+      : dayLabel(reminder.date) + ', ' + reminder.time;
+  if (reminder.kind === 'automatic') return 'Automatic';
+  return offsetLabel(reminder.minutes);
 }
 
 type ReminderFields = {
@@ -70,17 +82,9 @@ export function ReminderButton({
     setOpen(false);
     anchor.current?.focus();
   }
-  function reminderValue(reminder: TaskReminder) {
-    if (reminder.kind === 'absolute')
-      return reminder.date === due?.date
-        ? reminder.time
-        : dayLabel(reminder.date) + ', ' + reminder.time;
-    if (reminder.kind === 'automatic') return 'Automatic';
-    return offsetLabel(reminder.minutes);
-  }
   const value =
     reminders.length === 1 && reminders[0]
-      ? reminderValue(reminders[0])
+      ? reminderLabel(reminders[0], due)
       : reminders.length
         ? reminders.length + ' reminders'
         : 'Reminder';
@@ -89,11 +93,9 @@ export function ReminderButton({
       <Button
         ref={anchor}
         variant="ghost"
-        size={draft ? 'property' : 'compact'}
+        size={draft ? 'property' : 'field'}
         icon={draft ? <BellIcon /> : <PlusIcon />}
-        className={
-          draft ? (reminders.length ? undefined : 'text-muted!') : 'self-start'
-        }
+        className={draft && !reminders.length ? 'text-muted!' : undefined}
         label={draft && reminders.length ? 'Reminder, ' + value : undefined}
         ariaControls={id}
         ariaExpanded={open}
@@ -313,9 +315,15 @@ export function TaskReminders({
   write: Write;
 }) {
   return (
-    <Stack gap={1}>
-      {readOnly && task.reminders.length === 0 && <span>None</span>}
-      {task.reminders.map((reminder) => {
+    <>
+      {readOnly && task.reminders.length === 0 && (
+        <TaskFieldRow label="Reminders">
+          <Inline gap={2} padX={2}>
+            <FieldValue icon={<BellIcon />}>None</FieldValue>
+          </Inline>
+        </TaskFieldRow>
+      )}
+      {task.reminders.map((reminder, index) => {
         const instant = reminderInstant(task, reminder, zone, automaticMinutes);
         const at = instant === null ? null : floatingTimeAt(instant, zone);
         const when =
@@ -323,50 +331,48 @@ export function TaskReminders({
           (at.date === task.due?.date
             ? at.time
             : dayLabel(at.date) + ', ' + at.time);
+        const value = reminderLabel(reminder, task.due);
         const label =
-          reminder.kind === 'automatic'
-            ? 'Automatic'
-            : reminder.kind === 'absolute'
-              ? dayLabel(reminder.date) + ', ' + reminder.time
-              : offsetLabel(reminder.minutes);
+          reminder.kind === 'absolute'
+            ? value + (reminder.spent ? ', past occurrence' : '')
+            : when
+              ? when + ', ' + value
+              : value;
         return (
-          <Inline key={reminder.id} gap={2} justify="between">
-            <Stack gap={0}>
-              <Inline gap={1}>
-                <BellIcon />
-                {reminder.kind === 'absolute' ? label : (when ?? label)}
+          <TaskFieldRow
+            key={reminder.id}
+            label={index === 0 ? 'Reminders' : undefined}
+          >
+            <Inline gap={0} justify="between">
+              <Inline gap={2} padX={2} className="min-w-0" title={label}>
+                <FieldValue icon={<BellIcon />}>{label}</FieldValue>
               </Inline>
-              {when && reminder.kind !== 'absolute' && (
-                <span className="text-secondary text-muted">{label}</span>
+              {!readOnly && (
+                <Button
+                  variant="ghost"
+                  iconSize="row"
+                  icon={<CloseIcon />}
+                  label={'Remove reminder, ' + label}
+                  onClick={() =>
+                    void write({ kind: 'removeReminder', id: reminder.id })
+                  }
+                />
               )}
-              {reminder.kind === 'absolute' && reminder.spent && (
-                <span className="text-secondary text-muted">
-                  Past occurrence
-                </span>
-              )}
-            </Stack>
-            {!readOnly && (
-              <Button
-                variant="ghost"
-                size="compact"
-                label={'Remove reminder, ' + label}
-                onClick={() =>
-                  void write({ kind: 'removeReminder', id: reminder.id })
-                }
-              >
-                Remove
-              </Button>
-            )}
-          </Inline>
+            </Inline>
+          </TaskFieldRow>
         );
       })}
       {!readOnly && task.reminders.length < 10 && (
-        <ReminderButton
-          due={task.due}
-          occurrenceId={task.occurrenceId}
-          save={(reminder) => write({ kind: 'addReminder', reminder })}
-        />
+        <TaskFieldRow
+          label={task.reminders.length === 0 ? 'Reminders' : undefined}
+        >
+          <ReminderButton
+            due={task.due}
+            occurrenceId={task.occurrenceId}
+            save={(reminder) => write({ kind: 'addReminder', reminder })}
+          />
+        </TaskFieldRow>
       )}
-    </Stack>
+    </>
   );
 }

@@ -1,5 +1,12 @@
 import { rowActionVisibility } from './icon-button.tsx';
-import { Stack, Inline, Inset, Divider, IconSlot } from './primitives.tsx';
+import {
+  Stack,
+  Inline,
+  Inset,
+  Divider,
+  FieldValue,
+  IconSlot,
+} from './primitives.tsx';
 import { listRowClasses } from './layout.tsx';
 import { Region, fixedRegionClasses } from './scroll-region.tsx';
 /**
@@ -46,13 +53,12 @@ import { createPortal } from 'react-dom';
 import {
   buttonClassName,
   compactButtonVisualClassName,
-  fieldValueClassName,
   menuSurfaceClassName,
   rowClassName,
 } from './control-classes.ts';
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from './icons.tsx';
 import { startsGroup } from './menu-groups.ts';
-import { placeOverlay } from './overlay-position.ts';
+import { placeOverlay, readOverlayAnchor } from './overlay-position.ts';
 import { followVisibleArea, readVisibleArea } from './visible-area.ts';
 
 /** One row of a menu. */
@@ -604,7 +610,7 @@ export function Menu({
   }, []);
   const anchor = useCallback(
     (): MenuAnchor | null =>
-      triggerRef.current?.getBoundingClientRect() ?? null,
+      triggerRef.current ? readOverlayAnchor(triggerRef.current) : null,
     [],
   );
   // The list is not a child of the trigger in the document, so a press on the
@@ -624,9 +630,11 @@ export function Menu({
           size:
             trigger === 'property'
               ? 'property'
-              : compact || trigger === 'field'
-                ? 'compact'
-                : 'default',
+              : trigger === 'field'
+                ? 'field'
+                : compact
+                  ? 'compact'
+                  : 'default',
           iconOnly: children === undefined,
           iconSize:
             trigger === 'toolbar'
@@ -636,30 +644,32 @@ export function Menu({
                 : 'header',
           compact,
           endAligned: trigger === 'value',
-          className: trigger === 'field' ? fieldValueClassName : undefined,
         });
 
-  const triggerContent = (
-    <>
-      {icon === undefined ? null : (
-        <span
-          className="inline-flex items-center justify-center"
-          aria-hidden="true"
-        >
-          {trigger === 'field' ? <IconSlot>{icon}</IconSlot> : icon}
-        </span>
-      )}
-      {children === undefined ? null : (
-        // A flex box and not a plain span, because a trigger that shows text
-        // often shows more than text: an icon, a label that has to take the
-        // free width, and a chevron at the far edge. A plain span made those
-        // three one inline box, so the parts could not be laid out at all.
-        <span className="flex min-w-0 flex-1 items-center gap-2">
-          {children}
-        </span>
-      )}
-    </>
-  );
+  const triggerContent =
+    trigger === 'field' ? (
+      <FieldValue icon={icon}>{children}</FieldValue>
+    ) : (
+      <>
+        {icon === undefined ? null : (
+          <span
+            className="inline-flex items-center justify-center"
+            aria-hidden="true"
+          >
+            {icon}
+          </span>
+        )}
+        {children === undefined ? null : (
+          // A flex box and not a plain span, because a trigger that shows text
+          // often shows more than text: an icon, a label that has to take the
+          // free width, and a chevron at the far edge. A plain span made those
+          // three one inline box, so the parts could not be laid out at all.
+          <span className="flex min-w-0 flex-1 items-center gap-2">
+            {children}
+          </span>
+        )}
+      </>
+    );
 
   return (
     <div

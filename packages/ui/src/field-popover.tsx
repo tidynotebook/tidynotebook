@@ -9,7 +9,12 @@ import {
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { placeOverlay } from './overlay-position.ts';
+import { menuSurfaceClassName } from './control-classes.ts';
+import {
+  overlayMargin,
+  placeOverlay,
+  readOverlayAnchor,
+} from './overlay-position.ts';
 import { followVisibleArea, readVisibleArea } from './visible-area.ts';
 
 /** Keeps a field choice in its dialog and outside its scrolling content. */
@@ -44,16 +49,21 @@ export function FieldPopover({
   }, []);
   useLayoutEffect(() => {
     if (!wide) return;
+    const panel = surface.current;
+    if (panel === null) return;
+    const topLayer = typeof panel.showPopover === 'function';
+    if (topLayer) panel.showPopover();
     const position = (): void => {
       const field = anchor.current;
-      const panel = surface.current;
-      if (field === null || panel === null) return;
-      const rect = field.getBoundingClientRect();
+      if (field === null) return;
+      const rect = readOverlayAnchor(field);
       const room = readVisibleArea();
-      panel.style.width = `${String(Math.min(Math.max(rect.width, roomy ? 304 : 240), room.right - room.left - 16))}px`;
+      panel.style.width = `${String(Math.min(Math.max(rect.width, roomy ? 304 : 240), room.right - room.left - 2 * overlayMargin))}px`;
+      panel.style.maxHeight = '';
+      const size = panel.getBoundingClientRect();
       const placement = placeOverlay({
         anchor: rect,
-        overlay: { width: panel.offsetWidth, height: panel.scrollHeight },
+        overlay: size,
         screen: room,
         align,
         ...(roomy ? { heightLimit: room.bottom - room.top } : {}),
@@ -64,13 +74,19 @@ export function FieldPopover({
     };
     position();
     const observer = new window.ResizeObserver(position);
-    if (surface.current !== null) observer.observe(surface.current);
+    observer.observe(panel);
+    if (anchor.current !== null) observer.observe(anchor.current);
     const stop = followVisibleArea(position);
-    window.addEventListener('scroll', position, true);
+    const followAnchor = (event: Event): void => {
+      if (!(event.target instanceof Node) || !panel.contains(event.target))
+        position();
+    };
+    window.addEventListener('scroll', followAnchor, true);
     return () => {
       observer.disconnect();
       stop();
-      window.removeEventListener('scroll', position, true);
+      window.removeEventListener('scroll', followAnchor, true);
+      if (topLayer) panel.hidePopover();
     };
   }, [wide, anchor, align, roomy]);
   const close = useEffectEvent(() => onClose());
@@ -78,7 +94,7 @@ export function FieldPopover({
     const panel = surface.current;
     if (!panel || label === undefined) return;
     if (!roomy) {
-      panel.focus();
+      panel.focus({ preventScroll: true });
       return;
     }
     const controls = () =>
@@ -97,7 +113,7 @@ export function FieldPopover({
         ) ??
         all[0] ??
         panel
-      )?.focus();
+      )?.focus({ preventScroll: true });
     }
     start();
     function keys(event: KeyboardEvent) {
@@ -152,12 +168,9 @@ export function FieldPopover({
       role={label === undefined ? undefined : 'dialog'}
       aria-label={label}
       tabIndex={label === undefined ? undefined : -1}
+      popover={wide ? 'manual' : undefined}
       data-dialog-escape="local"
-      className={
-        wide
-          ? `fixed z-50 overflow-y-auto rounded-lg border border-overlay-edge bg-overlay p-1 shadow-overlay state-overlay outline-none`
-          : `rounded-lg border border-overlay-edge bg-overlay p-1 shadow-overlay state-overlay outline-none`
-      }
+      className={`${menuSurfaceClassName()} text-strong outline-none ${wide ? 'fixed inset-auto z-50 m-0 max-h-none max-w-none overflow-x-hidden overflow-y-auto' : ''}`}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();

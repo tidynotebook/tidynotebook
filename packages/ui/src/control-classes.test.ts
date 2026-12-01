@@ -70,6 +70,20 @@ await test('task properties use the facts type and a full touch target', () => {
   assert.ok(classes.includes('focus-visible:outline-2'));
 });
 
+await test('a field value fits its column and keeps its focus outline inside', () => {
+  const recipe = buttonClassName({ variant: 'ghost', size: 'field' });
+  const classes = recipe.split(' ');
+  for (const token of [
+    'min-w-0',
+    'max-w-full',
+    'justify-start',
+    'px-2',
+    'coarse:h-touch-target',
+  ])
+    assert.ok(classes.includes(token), token);
+  assert.ok(recipe.includes(focusOutlineInset));
+});
+
 /** Every button appearance, with the name a failure message reads. */
 const variants: readonly ButtonVariant[] = [
   'primary',
