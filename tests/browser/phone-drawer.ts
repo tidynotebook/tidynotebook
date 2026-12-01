@@ -283,7 +283,8 @@ try {
         window.dispatchEvent(new Event('offline'));
       });
       const footer = panel.getByRole('button', {
-        name: /^Offline.*Show save details$/,
+        name: 'Offline. Show save details',
+        exact: true,
       });
       await footer.waitFor();
       const box = await footer.boundingBox();
@@ -295,7 +296,7 @@ try {
         exact: true,
       });
       await details
-        .getByText(/^Offline\./)
+        .getByText('Offline. Saved on this device.', { exact: true })
         .filter({ visible: true })
         .waitFor();
       results.push(`${width} ${scheme}: offline status details`);
