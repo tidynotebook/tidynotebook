@@ -140,11 +140,27 @@ async function updatePushChannel(account: string, subscribe: boolean) {
       },
     });
   };
-  const newSubscription = () =>
-    reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: publicKey,
-    });
+  const newSubscription = async () => {
+    const timeout = Promise.withResolvers<never>();
+    const timer = setTimeout(
+      () =>
+        timeout.reject(
+          new Error('The browser did not finish the subscription. Try again.'),
+        ),
+      20_000,
+    );
+    try {
+      return await Promise.race([
+        reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: publicKey,
+        }),
+        timeout.promise,
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
   subscription ??= await newSubscription();
   let saved = await register(subscription);
   if (saved.data?.disabledReason) {
