@@ -97,31 +97,6 @@ try {
         (s) => localStorage.setItem('notesapp.theme', s),
         scheme,
       );
-      await c.route('**/api/account/sessions', async (route) => {
-        const response = await route.fetch();
-        const body: unknown = await response.json();
-        assert.ok(isRecord(body) && Array.isArray(body.sessions));
-        const current: unknown = body.sessions.find(
-          (session: unknown) => isRecord(session) && session.current === true,
-        );
-        const other: unknown = body.sessions.find(
-          (session: unknown) => isRecord(session) && session.current === false,
-        );
-        assert.ok(
-          current && isRecord(other),
-          'The scroll fixture has two devices.',
-        );
-        await route.fulfill({
-          response,
-          json: {
-            sessions: [
-              current,
-              other,
-              { ...other, sessionId: '00000000-0000-4000-8000-000000000001' },
-            ],
-          },
-        });
-      });
       if (process.env.UI_AUDIT_ASSETS)
         await c.route(base + '/**', async (route) => {
           try {
@@ -153,6 +128,31 @@ try {
               throw e;
           }
         });
+      await c.route('**/api/account/sessions', async (route) => {
+        const response = await route.fetch();
+        const body: unknown = await response.json();
+        assert.ok(isRecord(body) && Array.isArray(body.sessions));
+        const current: unknown = body.sessions.find(
+          (session: unknown) => isRecord(session) && session.current === true,
+        );
+        const other: unknown = body.sessions.find(
+          (session: unknown) => isRecord(session) && session.current === false,
+        );
+        assert.ok(
+          current && isRecord(other),
+          'The scroll fixture has two devices.',
+        );
+        await route.fulfill({
+          response,
+          json: {
+            sessions: [
+              current,
+              other,
+              { ...other, sessionId: '00000000-0000-4000-8000-000000000001' },
+            ],
+          },
+        });
+      });
       const p = await c.newPage();
       p.on('request', (r) => {
         if (

@@ -1,9 +1,11 @@
+import { writeFileSync } from 'node:fs';
+
 const prefix = 'UI audit findings: ';
 
 export function reportLegacyFindings(findings: readonly string[]): void {
   if (findings.length === 0) return;
-  process.stderr.write(prefix + JSON.stringify(findings) + '\n');
-  process.exitCode = 1;
+  writeFileSync(process.stderr.fd, prefix + JSON.stringify(findings) + '\n');
+  throw new Error(`Browser check reported ${findings.length} findings.`);
 }
 
 export function matchLegacyFindings(
