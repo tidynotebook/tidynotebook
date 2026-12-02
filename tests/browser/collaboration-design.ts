@@ -853,14 +853,15 @@ export async function runCollaborationAudit(
         if (phone) {
           const back = viewer
             .getByRole('dialog', { name: fixture.viewerSwitcherName })
-            .locator('[data-dialog-footer]')
+            .locator('[data-dialog-footer][data-phone-sheet-footer]')
             .getByRole('button', { name: 'Back', exact: true });
           assert.ok(await back.isVisible());
-          assert.equal(
+          assert.ok(
             await back.evaluate(
-              (button) => getComputedStyle(button).borderTopWidth,
+              (button) =>
+                button.classList.contains('w-full') &&
+                button.classList.contains('bg-accent-fill'),
             ),
-            '1px',
           );
         } else {
           assert.equal(
