@@ -5,10 +5,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { LeaseStore, NoticeHandlers, Schedule } from '@notesapp/sync';
-import { interestTtlMs } from '@notesapp/sync';
+import {
+  createNoticeCoordinator,
+  interestTtlMs,
+  offerRetryMs,
+} from '@notesapp/sync';
 import {
   interestChannelName,
   leaseTtlMs,
+  pollIntervalMs,
   readTabMessage,
   startTabNotices,
   suspendMs,
@@ -31,6 +36,8 @@ class World {
   readonly timers: { at: number; run: () => void; live: boolean }[] = [];
   owner: string | null = null;
   expiresAt = 0;
+  failStreamLoad = false;
+  streamLoadFailures = 0;
   readonly buses = new Map<string, Set<(message: unknown) => void>>();
   readonly streams = new Map<
     string,
@@ -94,19 +101,31 @@ class World {
       accountId,
       tabId,
       channel: (name) => this.channel(name, () => {}),
-      offered: () => Promise.resolve(true),
-      connect: (handlers) => {
-        const sent: unknown[] = [];
-        const stream = { handlers, sent };
-        this.streams.set(tabId, stream);
-        return {
-          send: (text) => {
-            stream.sent.push(JSON.parse(text));
-          },
-          close: () => {
-            this.streams.delete(tabId);
-          },
-        };
+      loadStream: async () => {
+        if (this.failStreamLoad)
+          throw new Error('The stream module did not load.');
+        return (accountId, tabId, listeners) =>
+          createNoticeCoordinator(accountId, {
+            ...listeners,
+            offered: () => Promise.resolve(true),
+            encode: (generation, workspaceIds) =>
+              JSON.stringify({ kind: 'subscribe', generation, workspaceIds }),
+            open: (handlers) => {
+              const sent: unknown[] = [];
+              this.streams.set(tabId, { handlers, sent });
+              return {
+                send: (text) => {
+                  sent.push(JSON.parse(text));
+                },
+                close: () => {
+                  this.streams.delete(tabId);
+                },
+              };
+            },
+          });
+      },
+      streamLoadFailed: () => {
+        this.streamLoadFailures += 1;
       },
       // A frozen tab runs no timer, as a tab that the browser froze.
       schedule: (ms, run) =>
@@ -154,6 +173,27 @@ class World {
     return last;
   }
 }
+
+await test('a failed stream load leaves HTTP polling active and retries later', async () => {
+  const world = new World();
+  world.failStreamLoad = true;
+  const tab = world.tab('tab-a');
+  tab.open(w1);
+  await world.advance(0);
+  assert.equal(world.streamLoadFailures, 1);
+  assert.equal(world.streams.size, 0);
+  assert.equal(await tab.gate.hold(), true);
+  assert.equal(tab.interval(), pollIntervalMs);
+
+  world.failStreamLoad = false;
+  await world.advance(offerRetryMs);
+  assert.deepEqual(world.accept('tab-a'), {
+    kind: 'subscribe',
+    generation: 1,
+    workspaceIds: [w1],
+  });
+  await tab.stop();
+});
 
 await test('a tab closes its live stream before async lease cleanup', async () => {
   const world = new World();

@@ -95,10 +95,11 @@ import { subscribeToSystemTheme, systemPrefersDark } from './platform.ts';
 import { webLogger } from './logging.ts';
 import { describeStorageFailure } from './pwa/lifecycle.ts';
 import { createSyncSession, type SyncSession } from './pwa/sync-session.ts';
-import type {
-  TabChannel,
-  TabNoticeDependencies,
-  TabNotices,
+import {
+  startTabNotices,
+  type TabChannel,
+  type TabNoticeDependencies,
+  type TabNotices,
 } from './pwa/notices.ts';
 
 /**
@@ -334,33 +335,21 @@ function useTabNotices(
   currentTabId: () => Promise<string>,
 ): TabNotices | null {
   const [notices, setNotices] = useState<TabNotices | null>(null);
-  const [failure, setFailure] = useState<{ error: unknown } | null>(null);
   useEffect(() => {
     if (store === null || accountId === null) {
       setNotices(null);
       return;
     }
-    let openSocket:
-      typeof import('@notesapp/api-client').connectSyncNotices | undefined;
     const dependencies: TabNoticeDependencies = {
       store,
       accountId,
       tabId: syncSession.ownerId,
       channel: browserChannel,
-      offered: async () => {
-        const transport = await import('./lib/notice-transport.ts');
-        if (!(await transport.noticesOffered())) return false;
-        openSocket ??= (await transport.loadSyncNoticesTransport())
-          .connectSyncNotices;
-        return true;
-      },
-      connect: (handlers) => {
-        if (openSocket === undefined)
-          throw new Error('The notice transport did not load.');
-        return openSocket(window.location.origin, handlers, {
-          query: { tabId: syncSession.ownerId },
-        });
-      },
+      loadStream: () =>
+        import('./pwa/notice-stream.ts').then(
+          (module) => module.createTabNoticeStream,
+        ),
+      streamLoadFailed: () => webLogger.emit('web.notices_unavailable', {}),
       schedule: timerSchedule,
       clock: Date.now,
       random: Math.random,
@@ -369,6 +358,10 @@ function useTabNotices(
     let stopped = Promise.resolve();
     let generation = 0;
     let active = true;
+    const open = (): void => {
+      tab = startTabNotices(dependencies);
+      setNotices(tab);
+    };
     const stop = (): Promise<void> => {
       generation += 1;
       if (tab !== null) {
@@ -376,20 +369,6 @@ function useTabNotices(
         tab = null;
       }
       return stopped;
-    };
-    const start = (): void => {
-      if (!active || tab !== null) return;
-      const showing = ++generation;
-      // Notices need an account and an open store, so the first screen can load without them.
-      void Promise.all([import('./pwa/notices.ts'), currentTabId(), stopped])
-        .then(([{ startTabNotices }, id]) => {
-          if (showing !== generation || id !== syncSession.ownerId) return;
-          tab = startTabNotices(dependencies);
-          setNotices(tab);
-        })
-        .catch((error: unknown) => {
-          if (showing === generation) setFailure({ error });
-        });
     };
     let finish: () => void = () => {};
     const finished = new Promise<void>((resolve) => {
@@ -409,11 +388,17 @@ function useTabNotices(
       void stop();
     };
     const onShow = (event: PageTransitionEvent): void => {
-      if (event.persisted) start();
+      if (!event.persisted || !active || tab !== null) return;
+      const showing = ++generation;
+      void Promise.all([currentTabId(), stopped])
+        .then(([id]) => {
+          if (showing === generation && id === syncSession.ownerId) open();
+        })
+        .catch(dependencies.streamLoadFailed);
     };
     window.addEventListener('pagehide', onHide);
     window.addEventListener('pageshow', onShow);
-    start();
+    if (active) open();
     return () => {
       window.removeEventListener('pagehide', onHide);
       window.removeEventListener('pageshow', onShow);
@@ -422,7 +407,6 @@ function useTabNotices(
       setNotices(null);
     };
   }, [store, accountId, syncSession, currentTabId]);
-  if (failure !== null) throw failure.error;
   return notices;
 }
 

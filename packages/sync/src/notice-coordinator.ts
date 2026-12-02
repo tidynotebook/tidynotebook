@@ -30,15 +30,15 @@
  */
 import type { SyncNoticesServerMessage } from '@notesapp/api-client';
 import type { LeaseKeeper, Schedule } from './lease-keeper.ts';
-
-/** How often the coordinator asks again whether the server offers notices. */
-export const offerRetryMs = 5 * 60_000;
+import { maxSubscribedWorkspaces, offerRetryMs } from './notice-policy.ts';
+export {
+  engineInterval,
+  maxSubscribedWorkspaces,
+  offerRetryMs,
+} from './notice-policy.ts';
 
 /** The longest wait of the wake that a closed stream gives the engines. */
 export const closeWakeSpreadMs = 5_000;
-
-/** The most workspaces of one set, the bound of the contract. */
-export const maxSubscribedWorkspaces = 1000;
 
 /** One open transport. It reconnects by itself until it is closed. */
 export type NoticeSocket = {
@@ -320,22 +320,4 @@ export function createNoticeCoordinator(
     },
     ended: () => end,
   };
-}
-
-/**
- * The rest of an engine between two passes.
- *
- * While a set is accepted, a notice asks for each pass that matters, so the
- * engine reads only as a safety check, at a long interval with a random part
- * that keeps many tabs apart. Without one, the engine reads on its poll
- * interval, as a device with no stream always did.
- */
-export function engineInterval(
-  healthy: boolean,
-  pollMs: number,
-  random: () => number,
-): number {
-  if (!healthy) return pollMs;
-  const safetyMs = 5 * 60_000;
-  return Math.round(safetyMs * (0.8 + 0.4 * random()));
 }

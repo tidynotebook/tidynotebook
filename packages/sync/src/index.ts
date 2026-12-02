@@ -110,16 +110,19 @@ export {
   type TabInterest,
 } from './interests.ts';
 export {
-  createNoticeCoordinator,
   engineInterval,
   maxSubscribedWorkspaces,
   offerRetryMs,
+} from './notice-policy.ts';
+export {
+  createNoticeCoordinator,
   type CoordinatorPorts,
   type NoticeCoordinator,
   type NoticeHandlers,
   type NoticeSocket,
   type StreamEnd,
 } from './notice-coordinator.ts';
+
 export {
   acquireWorkerLease,
   isLeaseExpired,

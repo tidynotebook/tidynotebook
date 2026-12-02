@@ -20,17 +20,19 @@ import {
 import {
   createInterestTable,
   createLeaseKeeper,
-  createNoticeCoordinator,
   engineInterval,
   interestHeartbeatMs,
   maxSubscribedWorkspaces,
+  offerRetryMs,
   subscriptionSet,
   type LeaseGate,
   type LeaseStore,
-  type NoticeHandlers,
-  type NoticeSocket,
+  type NoticeCoordinator,
   type Schedule,
 } from '@notesapp/sync';
+
+type CreateTabNoticeStream =
+  typeof import('./notice-stream.ts').createTabNoticeStream;
 
 /** The poll interval of an engine without an accepted set. */
 export const pollIntervalMs = 15_000;
@@ -59,10 +61,8 @@ export type TabNoticeDependencies = {
   /** The owner of the lease, which every engine of the tab shares. */
   readonly tabId: string;
   readonly channel: (name: string) => TabChannel;
-  /** Whether the server offers the stream now. */
-  readonly offered: () => Promise<boolean>;
-  /** Opens the stream. */
-  readonly connect: (handlers: NoticeHandlers) => NoticeSocket;
+  readonly loadStream: () => Promise<CreateTabNoticeStream>;
+  readonly streamLoadFailed: () => void;
   readonly schedule: Schedule;
   readonly clock: () => number;
   readonly random: () => number;
@@ -168,36 +168,63 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
     schedule: deps.schedule,
   });
 
-  const coordinator = createNoticeCoordinator(deps.accountId, {
-    offered: deps.offered,
-    open: deps.connect,
-    encode: (generation, workspaceIds) =>
-      encodeSyncNoticesMessage({
-        kind: 'subscribe',
-        generation,
-        workspaceIds: [...workspaceIds],
-      }),
-    wake: (workspaceId) => {
-      for (const wake of [...(wakes.get(workspaceId) ?? [])]) wake();
-    },
-    wakeAll,
-    // Each engine checks the session before its next pass.
-    sessionEnded: wakeAll,
-    accountChanged: () => {
-      accountChanged();
-      if (keeper.held()) channel.post({ kind: 'account', tabId: deps.tabId });
-    },
-    liveMessage: (message) => {
-      deliverLive(message);
-      if (message?.kind === 'ready') watchPresence();
-    },
-    schedule: deps.schedule,
-  });
+  const createStream = (create: CreateTabNoticeStream) =>
+    create(deps.accountId, deps.tabId, {
+      wake: (workspaceId) => {
+        for (const wake of [...(wakes.get(workspaceId) ?? [])]) wake();
+      },
+      wakeAll,
+      // Each engine checks the session before its next pass.
+      sessionEnded: wakeAll,
+      accountChanged: () => {
+        accountChanged();
+        if (keeper.held()) channel.post({ kind: 'account', tabId: deps.tabId });
+      },
+      liveMessage: (message) => {
+        deliverLive(message);
+        if (message?.kind === 'ready') watchPresence();
+      },
+      schedule: deps.schedule,
+    });
+
+  let coordinator: NoticeCoordinator | undefined;
+  let loading = false;
+  let wantsStream = false;
+  let cancelStreamRetry: (() => void) | undefined;
+  const startStream = (): void => {
+    wantsStream = true;
+    if (coordinator !== undefined) {
+      coordinator.start();
+      return;
+    }
+    if (loading) return;
+    loading = true;
+    void deps.loadStream().then(
+      (create) => {
+        loading = false;
+        if (!wantsStream) return;
+        coordinator = createStream(create);
+        recompute();
+        coordinator.start();
+      },
+      () => {
+        loading = false;
+        if (!wantsStream) return;
+        deps.streamLoadFailed();
+        cancelStreamRetry = deps.schedule(offerRetryMs, startStream);
+      },
+    );
+  };
+  const stopStream = (): void => {
+    wantsStream = false;
+    cancelStreamRetry?.();
+    coordinator?.stop();
+  };
 
   let presenceGeneration = 0;
   function watchPresence(): void {
     presenceGeneration += 1;
-    coordinator.sendLive(
+    coordinator?.sendLive(
       encodeSyncNoticesMessage({
         kind: 'watchWorkspacePresence',
         generation: presenceGeneration,
@@ -215,7 +242,7 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       served = next;
       for (const listener of [...servedListeners]) listener();
     }
-    coordinator.want(
+    coordinator?.want(
       subscriptionSet(own, served, queuedIds, maxSubscribedWorkspaces),
     );
     watchPresence();
@@ -230,7 +257,7 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
     const message = readTabMessage(value);
     if (message === null || message.tabId === deps.tabId) return;
     if (message.kind === 'account') {
-      if (!coordinator.healthy()) accountChanged();
+      if (!coordinator?.healthy()) accountChanged();
       return;
     }
     const now = deps.clock();
@@ -257,14 +284,14 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
   });
 
   keeper.start();
-  coordinator.start();
+  startStream();
   beat();
 
   return {
     gate: keeper.gate,
     sendLive: (message) => {
       if (stopped) return;
-      coordinator.sendLive(encodeSyncNoticesMessage(message));
+      coordinator?.sendLive(encodeSyncNoticesMessage(message));
     },
     onLive: (listener) => {
       liveListeners.add(listener);
@@ -273,7 +300,11 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       };
     },
     interval: () =>
-      engineInterval(coordinator.healthy(), pollIntervalMs, deps.random),
+      engineInterval(
+        coordinator?.healthy() === true,
+        pollIntervalMs,
+        deps.random,
+      ),
     register: (workspaceId, wake) => {
       const set = wakes.get(workspaceId) ?? new Set<() => void>();
       set.add(wake);
@@ -309,12 +340,12 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
     suspend: async () => {
       if (stopped) return;
       cancelResume();
-      coordinator.stop();
+      stopStream();
       await keeper.stop();
       cancelResume = deps.schedule(suspendMs, () => {
         if (stopped) return;
         keeper.start();
-        coordinator.start();
+        startStream();
       });
     },
     stop: async () => {
@@ -324,7 +355,7 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       cancelBeat();
       stopLease();
       try {
-        coordinator.stop();
+        stopStream();
         channel.post({ kind: 'bye', tabId: deps.tabId });
       } finally {
         channel.close();

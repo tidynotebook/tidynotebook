@@ -5,6 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import {
   configureClient,
   createFile,
+  getFile,
   listWorkspaces,
   purgeFiles,
   readSyncNoticesMessage,
@@ -169,6 +170,53 @@ assert.ok(personal);
 const { workspaceId } = personal;
 const fileId = randomUUID();
 const path = { workspaceId };
+
+async function expectHttpSyncWithoutStream(browser: Browser, note: string) {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  try {
+    const page = await context.newPage();
+    await page.route(/\/assets\/notice-stream-[^/]+\.js$/, (route) =>
+      route.abort(),
+    );
+    const diagnostic = page.waitForEvent('console', {
+      predicate: (message) =>
+        message.type() === 'warning' &&
+        message.text().includes('web.notices_unavailable'),
+    });
+    await signIn(page);
+    await page.goto(note);
+    await diagnostic;
+    const editor = page.getByRole('textbox', { name: 'Note text' });
+    await editor.press('Control+End');
+    await editor.press('Enter');
+    const mark = `HTTP edit ${randomUUID()}`;
+    await page.keyboard.insertText(mark);
+    await editor.getByText(mark).waitFor();
+
+    const read = async () =>
+      data(
+        await getFile({
+          headers,
+          path: { workspaceId, fileId },
+          query: { content: 'text' },
+        }),
+      ).head?.text;
+    const deadline = Date.now() + 10_000;
+    let saved = await read();
+    while (!saved?.includes(mark) && Date.now() < deadline) {
+      await delay(100);
+      saved = await read();
+    }
+    assert.ok(saved?.includes(mark), 'HTTP saved the edit without notices.');
+    assert.equal(reservationCount(), 0);
+  } finally {
+    await context.close();
+  }
+  process.stdout.write(
+    'A failed notice load logged a warning and HTTP saved the edit.\n',
+  );
+}
+
 let browser: Browser | undefined;
 try {
   data(
@@ -192,6 +240,7 @@ try {
     ignoreDefaultArgs: ['--disable-back-forward-cache'],
   });
   const note = new URL(`/w/${workspaceId}/notes/${fileId}`, origin);
+  await expectHttpSyncWithoutStream(browser, note.href);
   await expectUnclaimedTabIsNotCopied(browser, note.href);
   const context = await browser.newContext();
   await context.addInitScript(
