@@ -83,6 +83,9 @@ export function TaskMembersProvider({
                 name: person.displayName ?? person.email,
                 timeZone: person.taskTimeZone ?? 'UTC',
                 owner: person.role === 'owner',
+                ...(person.colorSlot === null
+                  ? {}
+                  : { colorSlot: person.colorSlot }),
               })),
             );
             after = reply.data.nextAfterAccountId;

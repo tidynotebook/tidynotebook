@@ -22,7 +22,6 @@ import type { QueuedTaskCommand } from '@notesapp/sync';
 import {
   Button,
   Dialog,
-  DialogBody,
   EmptyState,
   FrameSide,
   FrameSideTarget,
@@ -38,11 +37,10 @@ import {
   Stack,
   TaskListIcon,
   rowClassName,
-  avatarClassName,
 } from '@notesapp/ui';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { useNow } from '../../shell/now.ts';
-import { initialOf } from '../../lib/initial.ts';
+import { TaskAvatar } from './task-avatar.tsx';
 import {
   TaskCheck,
   TaskFacts,
@@ -598,7 +596,7 @@ function TaskListPage({
                   group === 'Overdue' && !readOnly ? (
                     <Button
                       variant="link"
-                      size="compact"
+                      size="default"
                       onClick={() => {
                         void Promise.all(
                           items
@@ -673,10 +671,11 @@ function TaskListPage({
                   }}
                   gap={2}
                   className={
-                    'group/item border-b border-edge-subtle last:border-b-0 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-focus ' +
+                    'group/item has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-focus ' +
                     rowClassName({
                       density: 'list',
                       contentEdge: true,
+                      divider: true,
                       current:
                         selected?.id === task.id &&
                         selected.workspaceId === task.workspaceId,
@@ -761,9 +760,11 @@ function TaskListPage({
                       role="img"
                       aria-label={assigneeName}
                       title={assigneeName}
-                      className={avatarClassName('menu')}
                     >
-                      {initialOf(assigneeName)}
+                      <TaskAvatar
+                        name={assigneeName}
+                        slot={assignee?.colorSlot}
+                      />
                     </span>
                   )}
                   {!!adjacent && (
@@ -824,19 +825,17 @@ function TaskListPage({
           }
           titleId="task-sheet-heading"
         >
-          <DialogBody>
-            <Suspense
-              fallback={
-                <LoadingState
-                  shape="list"
-                  rows={2}
-                  label="Loading task details"
-                />
-              }
-            >
-              {details}
-            </Suspense>
-          </DialogBody>
+          <Suspense
+            fallback={
+              <LoadingState
+                shape="list"
+                rows={2}
+                label="Loading task details"
+              />
+            }
+          >
+            {details}
+          </Suspense>
         </Dialog>
       ) : (
         <FrameSide>

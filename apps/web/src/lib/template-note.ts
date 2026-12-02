@@ -7,7 +7,7 @@
  * states them without a browser.
  */
 import { fillTemplate, formatCalendarDate } from '@notesapp/core';
-import { dateOfInstant } from './calendar-month.ts';
+import { dateOfInstant } from './daily-note.ts';
 import { freeNamedPath } from './new-note-draft.ts';
 import {
   baseNameOf,

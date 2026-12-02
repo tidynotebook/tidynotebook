@@ -528,26 +528,50 @@ function record(value) {
 
 /**
  * @param {unknown} value
- * @param {(node: Record<string, unknown>, parent: Record<string, unknown> | null) => void} visit
+ * @param {(node: Record<string, unknown>, parent: Record<string, unknown> | null, inDialog: boolean) => void} visit
  * @param {Record<string, unknown> | null} [parent]
+ * @param {boolean} [inDialog]
  */
-function walk(value, visit, parent = null) {
+function walk(value, visit, parent = null, inDialog = false) {
   if (Array.isArray(value)) {
-    for (const child of value) walk(child, visit, parent);
+    for (const child of value) walk(child, visit, parent, inDialog);
     return;
   }
   if (value === null || typeof value !== 'object') return;
   const node = record(value);
   const type = typeof node.type === 'string' ? node.type : '';
-  if (type) visit(node, parent);
+  if (type) visit(node, parent, inDialog);
   const next = type ? node : parent;
-  for (const child of Object.values(node)) walk(child, visit, next);
+  const inside = inDialog || (type === 'JSXElement' && isDialogElement(node));
+  for (const child of Object.values(node)) walk(child, visit, next, inside);
 }
 
 /** @param {Record<string, unknown>} node @returns {string} */
 function attributeName(node) {
   const name = record(node.name);
   return typeof name.name === 'string' ? name.name : '';
+}
+
+/** @param {Record<string, unknown>} node */
+function isDialogElement(node) {
+  const opening = record(node.openingElement);
+  const tag = attributeName(opening);
+  if (
+    /^(?:dialog|Dialog|Sheet|SettingsDialog|FixedDialogLayout|FieldPopover)$/.test(
+      tag,
+    )
+  )
+    return true;
+  return (
+    Array.isArray(opening.attributes) &&
+    opening.attributes.map(record).some((attr) => {
+      const role = record(attr.value).value;
+      return (
+        attributeName(attr) === 'role' &&
+        (role === 'dialog' || role === 'alertdialog')
+      );
+    })
+  );
 }
 
 const steps = new Set(['0', '0.5', '1', '2', '3', '4', '6', '8', '12']);
@@ -672,7 +696,17 @@ function spacingNode(path, source, node, add) {
         if (app) add('feature-margin', token);
         else {
           const step = token.replace(/^-?m[xytrblse]?-/, '');
-          if (step !== 'auto' && !steps.has(step)) add('spacing-scale', token);
+          if (
+            step !== 'auto' &&
+            ![
+              'ms-note-toolbar-edge',
+              'ms-note-toolbar-touch-edge',
+              '-me-sheet-close-offset',
+              '-me-touch-sheet-close-offset',
+            ].includes(token) &&
+            !steps.has(step)
+          )
+            add('spacing-scale', token);
         }
       }
       if (/^space-[xy]-/.test(token)) add('child-spacing', token);
@@ -743,7 +777,7 @@ export function scanFile(path, text, context) {
   for (const error of parsed.errors)
     report('parse', String(error.message ?? error), 0);
 
-  walk(parsed.program, (node, parent) => {
+  walk(parsed.program, (node, parent, inDialog) => {
     if (scoped) spacingNode(path, text, node, add);
     const type = String(node.type);
     if (type === 'CallExpression') {
@@ -766,6 +800,29 @@ export function scanFile(path, text, context) {
           );
       }
     }
+    if (
+      type === 'JSXElement' &&
+      inDialog &&
+      path !== 'packages/ui/src/dialog.tsx'
+    ) {
+      const opening = record(node.openingElement);
+      const attributes = Array.isArray(opening.attributes)
+        ? opening.attributes.map(record)
+        : [];
+      const footer =
+        attributeName(opening) === 'footer' ||
+        attributes.some(
+          (attr) =>
+            attributeName(attr) === 'as' &&
+            record(attr.value).value === 'footer',
+        );
+      if (footer)
+        report(
+          'dialog-footer',
+          'Use DialogFooter for dialog actions.',
+          node.start,
+        );
+    }
     if (type === 'JSXAttribute') {
       const name = attributeName(node);
       const element = parent === null ? '' : attributeName(parent);
@@ -773,6 +830,20 @@ export function scanFile(path, text, context) {
         report(
           'hidden-control',
           `A ${element} hidden from assistive software is a control that a screen reader on a touch screen cannot reach. Take it out of the tab order with tabIndex -1 and keep its name.`,
+          node.start,
+        );
+      if (
+        path !== 'packages/ui/src/dialog.tsx' &&
+        (name === 'data-dialog-footer' ||
+          name === 'data-phone-sheet-footer' ||
+          (name === 'className' &&
+            /\bui-dialog-footer\b/.test(
+              text.slice(Number(node.start), Number(node.end)),
+            )))
+      )
+        report(
+          'dialog-footer',
+          'Use DialogFooter for dialog actions.',
           node.start,
         );
       if (name === 'style')

@@ -16,6 +16,7 @@ import {
   ReadOnlyField,
   SelectField,
   TextField,
+  SectionAddAction,
 } from '@notesapp/ui';
 
 import { SettingsDialog } from './settings-dialog.tsx';
@@ -103,17 +104,14 @@ export function ApiKeySettings(): ReactNode {
               label="Keys"
               divider
               action={
-                <Button
-                  variant="secondary"
-                  size="compact"
+                <SectionAddAction
                   label="Create API key"
-                  icon={<PlusIcon />}
                   buttonRef={createButton}
                   disabled={keys.length >= maxApiKeys}
                   onClick={() => setCreating(true)}
                 >
                   Create API key
-                </Button>
+                </SectionAddAction>
               }
             />
           )}

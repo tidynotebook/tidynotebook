@@ -1,6 +1,7 @@
 import {
   IconButton,
   ContentHeader,
+  DialogClose,
   Form,
   Grid,
   Inset,
@@ -262,6 +263,11 @@ export default function TemplateChoices({
     onClose();
     openSettings('templates');
   };
+  const empty =
+    settings.status !== 'loading' &&
+    settings.status !== 'unavailable' &&
+    !files.loading &&
+    choices.length === 0;
   return (
     <Form
       column={false}
@@ -339,297 +345,324 @@ export default function TemplateChoices({
           </button>
         </span>
         <span className={details ? 'inline-flex' : 'hidden lg:inline-flex'}>
-          <IconButton
-            variant="ghost"
-            glyph={<CloseIcon />}
-            label="Close template dialog"
-            onClick={onClose}
-          />
+          <DialogClose label="Close template dialog" onClose={onClose} />
         </span>
       </ContentHeader>
-      <Inset
-        pad={{ fine: 0, coarse: 4 }}
-        className="ui-dialog-body flex-1 overflow-hidden"
-      >
-        <Grid gap={4} as="div" className="h-full min-w-0 lg:grid-cols-3">
-          <Region
-            gap={3}
-            className={
-              details
-                ? 'hidden overflow-hidden min-w-0 flex-col lg:flex'
-                : 'flex overflow-hidden min-w-0 flex-col'
-            }
-          >
-            {settings.status === 'loading' || files.loading ? (
-              <LoadingState shape="list" rows={3} label="Loading templates" />
-            ) : settings.status === 'unavailable' ? (
-              <>
-                <Notice
-                  tone="problem"
-                  message="Templates did not load. Try again."
-                />
-                <Button variant="secondary" onClick={templates.retry}>
-                  Try again
+      {empty ? (
+        <Stack
+          fill
+          align="center"
+          className="justify-center"
+          pad={{ fine: 0, coarse: 4 }}
+        >
+          {files.limitNotice !== null ? (
+            <Notice tone="info" message="Some templates may be missing." />
+          ) : (
+            <EmptyState
+              title="No templates yet"
+              description={`A template is a note in the "${templateFolder}" folder.`}
+              action={
+                <Button onClick={() => onChoose({ folder: templateFolder })}>
+                  Create a template
                 </Button>
-              </>
-            ) : (
-              <>
-                {files.limitNotice === null ? null : (
-                  <Notice
-                    tone="info"
-                    message="Some templates may be missing."
-                  />
-                )}
-                {choices.length > 0 ? (
-                  <TextField
-                    id="search-templates"
-                    listSearch
-                    label="Search templates"
-                    value={search}
-                    onChange={setSearch}
-                    inputRef={searchRef}
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === 'Enter' &&
-                        !window.matchMedia('(min-width: 1024px)').matches &&
-                        selected !== null
-                      ) {
-                        event.preventDefault();
-                        setDetails(true);
-                        return;
-                      }
-                      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')
-                        return;
-                      event.preventDefault();
-                      if (matching.length === 0) return;
-                      const index = matching.findIndex(
-                        (choice) => choice.id === selected,
-                      );
-                      const next =
-                        matching[
-                          ((index < 0
-                            ? event.key === 'ArrowDown'
-                              ? -1
-                              : 0
-                            : index) +
-                            (event.key === 'ArrowDown' ? 1 : -1) +
-                            matching.length) %
-                            matching.length
-                        ];
-                      if (next !== undefined) choose(next.id, false);
-                    }}
-                  />
-                ) : null}
-                {choices.length === 0 ? (
-                  files.limitNotice !== null ? null : (
-                    <EmptyState
-                      title="No templates yet"
-                      description={`A template is a note in the "${templateFolder}" folder.`}
-                      action={
-                        <Button
-                          onClick={() => onChoose({ folder: templateFolder })}
-                        >
-                          Create a template
-                        </Button>
-                      }
-                    />
-                  )
-                ) : matching.length === 0 ? (
-                  <p className="text-secondary text-muted">
-                    No template matches "{search}".
-                  </p>
-                ) : (
-                  <Inset
-                    ref={listRef}
-                    as="div"
-                    className="flex flex-1 flex-col overflow-auto"
-                    role="group"
-                    aria-label="Templates"
-                    onKeyDown={(event) => {
-                      if (
-                        !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(
-                          event.key,
-                        )
-                      )
-                        return;
-                      const rows = Array.from(
-                        listRef.current?.querySelectorAll('button') ?? [],
-                      );
-                      const index = rows.findIndex(
-                        (row) => row === event.target,
-                      );
-                      if (index < 0) return;
-                      event.preventDefault();
-                      const next =
-                        event.key === 'Home'
-                          ? 0
-                          : event.key === 'End'
-                            ? rows.length - 1
-                            : (index +
-                                (event.key === 'ArrowDown' ? 1 : -1) +
-                                rows.length) %
-                              rows.length;
-                      const choice = matching[next];
-                      if (choice !== undefined) choose(choice.id, false);
-                      rows[next]?.focus();
-                    }}
-                  >
-                    {matching.map((choice) => (
-                      <button
-                        key={choice.id}
-                        type="button"
-                        className={rowClassName({
-                          selected: desktop && selected === choice.id,
-                          className: 'ui-list-row w-full text-left',
-                        })}
-                        data-template-id={choice.id}
-                        aria-pressed={
-                          desktop ? selected === choice.id : undefined
-                        }
-                        onClick={() => choose(choice.id, true)}
-                      >
-                        <TemplateIcon />
-                        <span className="min-w-0 flex-1 truncate">
-                          {choice.label}
-                        </span>
-                        {/* Two templates with one name differ by subfolder. */}
-                        {(repeated.get(choice.label) ?? 0) > 1 &&
-                        choice.detail !== null ? (
-                          <span className="shrink-0 text-secondary text-muted">
-                            {choice.detail}
-                          </span>
-                        ) : null}
-                        <span
-                          className="inline-flex text-muted lg:hidden"
-                          aria-hidden="true"
-                        >
-                          <ChevronRightIcon />
-                        </span>
-                      </button>
-                    ))}
-                  </Inset>
-                )}
-              </>
-            )}
-          </Region>
-          <Region
-            gap={{ fine: 6, coarse: 4 }}
-            className={
-              details
-                ? 'flex overflow-hidden min-w-0 flex-col overflow-y-auto lg:col-span-2'
-                : 'hidden overflow-hidden min-w-0 flex-col overflow-y-auto lg:col-span-2 lg:flex'
-            }
+              }
+            />
+          )}
+        </Stack>
+      ) : (
+        <>
+          <Inset
+            pad={{ fine: 0, coarse: 4 }}
+            className="ui-dialog-body flex-1 overflow-hidden"
           >
-            {selected === null ? (
-              <p className="text-secondary text-muted">Choose a template</p>
-            ) : (
-              <>
-                <Grid gap={3} className="min-w-0 shrink-0 sm:grid-cols-2">
-                  <TextField
-                    id="template-note-name"
-                    label="Name"
-                    value={name}
-                    error={
-                      showProblem || (nameTouched && problem !== null)
-                        ? (problem ?? undefined)
-                        : undefined
-                    }
-                    onChange={(value) => {
-                      setNameTouched(true);
-                      setName(value);
-                    }}
+            <Grid gap={4} as="div" className="h-full min-w-0 lg:grid-cols-3">
+              <Region
+                gap={3}
+                className={
+                  details
+                    ? 'hidden overflow-hidden min-w-0 flex-col lg:flex'
+                    : 'flex overflow-hidden min-w-0 flex-col'
+                }
+              >
+                {settings.status === 'loading' || files.loading ? (
+                  <LoadingState
+                    shape="list"
+                    rows={3}
+                    label="Loading templates"
                   />
-                  <FolderField
-                    id="template-note-folder"
-                    label="Save in"
-                    value={destination}
-                    folders={folders}
-                    onChange={setDestination}
-                  />
-                </Grid>
-                {readyPreview === null ? (
-                  <LoadingState shape="note" label="Loading preview" />
-                ) : readyPreview.text === null ? (
+                ) : settings.status === 'unavailable' ? (
                   <>
                     <Notice
                       tone="problem"
-                      message="Can't load this template. It is not on this device."
+                      message="Templates did not load. Try again."
                     />
-                    <Button
-                      variant="secondary"
-                      onClick={() => {
-                        setPreview(null);
-                        setPreviewAttempt((attempt) => attempt + 1);
-                      }}
-                    >
+                    <Button variant="secondary" onClick={templates.retry}>
                       Try again
                     </Button>
                   </>
                 ) : (
-                  <Stack
-                    gap={2}
-                    as="section"
-                    className="ui-form-following-group flex flex-1 flex-col"
-                    aria-label={`Preview of ${selectedLabel ?? ''}`}
-                  >
-                    <p className="ui-group-heading text-group text-muted">
-                      Preview
-                    </p>
-                    {store === null || accountId === null ? null : (
-                      <Suspense
-                        fallback={
-                          <LoadingState shape="note" label="Loading preview" />
-                        }
-                      >
-                        <NotePreview
-                          store={store}
-                          accountId={accountId}
-                          workspaceId={workspaceId}
-                          path={joinNotePath(
-                            destination,
-                            storageNotePath(name),
-                          )}
-                          text={filled ?? ''}
-                          highlights={highlights}
-                          label="The new note"
-                          fill
-                        />
-                      </Suspense>
+                  <>
+                    {files.limitNotice === null ? null : (
+                      <Notice
+                        tone="info"
+                        message="Some templates may be missing."
+                      />
                     )}
-                  </Stack>
+                    {choices.length > 0 ? (
+                      <TextField
+                        id="search-templates"
+                        listSearch
+                        label="Search templates"
+                        value={search}
+                        onChange={setSearch}
+                        inputRef={searchRef}
+                        onKeyDown={(event) => {
+                          if (
+                            event.key === 'Enter' &&
+                            !window.matchMedia('(min-width: 1024px)').matches &&
+                            selected !== null
+                          ) {
+                            event.preventDefault();
+                            setDetails(true);
+                            return;
+                          }
+                          if (
+                            event.key !== 'ArrowDown' &&
+                            event.key !== 'ArrowUp'
+                          )
+                            return;
+                          event.preventDefault();
+                          if (matching.length === 0) return;
+                          const index = matching.findIndex(
+                            (choice) => choice.id === selected,
+                          );
+                          const next =
+                            matching[
+                              ((index < 0
+                                ? event.key === 'ArrowDown'
+                                  ? -1
+                                  : 0
+                                : index) +
+                                (event.key === 'ArrowDown' ? 1 : -1) +
+                                matching.length) %
+                                matching.length
+                            ];
+                          if (next !== undefined) choose(next.id, false);
+                        }}
+                      />
+                    ) : null}
+                    {choices.length === 0 ? (
+                      files.limitNotice !== null ? null : (
+                        <EmptyState
+                          title="No templates yet"
+                          description={`A template is a note in the "${templateFolder}" folder.`}
+                          action={
+                            <Button
+                              onClick={() =>
+                                onChoose({ folder: templateFolder })
+                              }
+                            >
+                              Create a template
+                            </Button>
+                          }
+                        />
+                      )
+                    ) : matching.length === 0 ? (
+                      <p className="text-secondary text-muted">
+                        No template matches "{search}".
+                      </p>
+                    ) : (
+                      <Inset
+                        ref={listRef}
+                        as="div"
+                        className="flex flex-1 flex-col overflow-auto"
+                        role="group"
+                        aria-label="Templates"
+                        onKeyDown={(event) => {
+                          if (
+                            !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(
+                              event.key,
+                            )
+                          )
+                            return;
+                          const rows = Array.from(
+                            listRef.current?.querySelectorAll('button') ?? [],
+                          );
+                          const index = rows.findIndex(
+                            (row) => row === event.target,
+                          );
+                          if (index < 0) return;
+                          event.preventDefault();
+                          const next =
+                            event.key === 'Home'
+                              ? 0
+                              : event.key === 'End'
+                                ? rows.length - 1
+                                : (index +
+                                    (event.key === 'ArrowDown' ? 1 : -1) +
+                                    rows.length) %
+                                  rows.length;
+                          const choice = matching[next];
+                          if (choice !== undefined) choose(choice.id, false);
+                          rows[next]?.focus();
+                        }}
+                      >
+                        {matching.map((choice) => (
+                          <button
+                            key={choice.id}
+                            type="button"
+                            className={rowClassName({
+                              selected: desktop && selected === choice.id,
+                              className: 'ui-list-row w-full text-left',
+                            })}
+                            data-template-id={choice.id}
+                            aria-pressed={
+                              desktop ? selected === choice.id : undefined
+                            }
+                            onClick={() => choose(choice.id, true)}
+                          >
+                            <TemplateIcon />
+                            <span className="min-w-0 flex-1 truncate">
+                              {choice.label}
+                            </span>
+                            {/* Two templates with one name differ by subfolder. */}
+                            {(repeated.get(choice.label) ?? 0) > 1 &&
+                            choice.detail !== null ? (
+                              <span className="shrink-0 text-secondary text-muted">
+                                {choice.detail}
+                              </span>
+                            ) : null}
+                            <span
+                              className="inline-flex text-muted lg:hidden"
+                              aria-hidden="true"
+                            >
+                              <ChevronRightIcon />
+                            </span>
+                          </button>
+                        ))}
+                      </Inset>
+                    )}
+                  </>
                 )}
-              </>
-            )}
-          </Region>
-        </Grid>
-      </Inset>
-      <div className={details ? 'shrink-0' : 'hidden shrink-0 lg:block'}>
-        {/* The actions share the preview's full width. */}
-        <DialogFooter column={false}>
-          {selected === null ? null : (
-            <Inset
-              as="p"
-              className="hidden self-center text-secondary text-muted lg:block"
-            >
-              Date and time are set when you create the note.
-            </Inset>
-          )}
-          <span className="hidden lg:inline-flex">
-            <Button variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
-          </span>
-          {selected === null ? null : (
-            <Button
-              className="max-lg:w-full"
-              type="submit"
-              disabled={!canCreate}
-            >
-              Create note
-            </Button>
-          )}
-        </DialogFooter>
-      </div>
+              </Region>
+              <Region
+                gap={{ fine: 6, coarse: 4 }}
+                className={
+                  details
+                    ? 'flex overflow-hidden min-w-0 flex-col overflow-y-auto lg:col-span-2'
+                    : 'hidden overflow-hidden min-w-0 flex-col overflow-y-auto lg:col-span-2 lg:flex'
+                }
+              >
+                {selected === null ? (
+                  <p className="text-secondary text-muted">Choose a template</p>
+                ) : (
+                  <>
+                    <Grid gap={3} className="min-w-0 shrink-0 sm:grid-cols-2">
+                      <TextField
+                        id="template-note-name"
+                        label="Name"
+                        value={name}
+                        error={
+                          showProblem || (nameTouched && problem !== null)
+                            ? (problem ?? undefined)
+                            : undefined
+                        }
+                        onChange={(value) => {
+                          setNameTouched(true);
+                          setName(value);
+                        }}
+                      />
+                      <FolderField
+                        id="template-note-folder"
+                        label="Save in"
+                        value={destination}
+                        folders={folders}
+                        onChange={setDestination}
+                      />
+                    </Grid>
+                    {readyPreview === null ? (
+                      <LoadingState shape="note" label="Loading preview" />
+                    ) : readyPreview.text === null ? (
+                      <>
+                        <Notice
+                          tone="problem"
+                          message="Can't load this template. It is not on this device."
+                        />
+                        <Button
+                          variant="secondary"
+                          onClick={() => {
+                            setPreview(null);
+                            setPreviewAttempt((attempt) => attempt + 1);
+                          }}
+                        >
+                          Try again
+                        </Button>
+                      </>
+                    ) : (
+                      <Stack
+                        gap={2}
+                        as="section"
+                        className="ui-form-following-group flex flex-1 flex-col"
+                        aria-label={`Preview of ${selectedLabel ?? ''}`}
+                      >
+                        <p className="ui-group-heading text-group text-muted">
+                          Preview
+                        </p>
+                        {store === null || accountId === null ? null : (
+                          <Suspense
+                            fallback={
+                              <LoadingState
+                                shape="note"
+                                label="Loading preview"
+                              />
+                            }
+                          >
+                            <NotePreview
+                              store={store}
+                              accountId={accountId}
+                              workspaceId={workspaceId}
+                              path={joinNotePath(
+                                destination,
+                                storageNotePath(name),
+                              )}
+                              text={filled ?? ''}
+                              highlights={highlights}
+                              label="The new note"
+                              fill
+                            />
+                          </Suspense>
+                        )}
+                      </Stack>
+                    )}
+                  </>
+                )}
+              </Region>
+            </Grid>
+          </Inset>
+          <div className={details ? 'shrink-0' : 'hidden shrink-0 lg:block'}>
+            {/* The actions share the preview's full width. */}
+            <DialogFooter column={false}>
+              {selected === null ? null : (
+                <Inset
+                  as="p"
+                  className="hidden self-center text-secondary text-muted lg:block"
+                >
+                  Date and time are set when you create the note.
+                </Inset>
+              )}
+              {selected === null ? null : (
+                <Button
+                  className="max-lg:w-full"
+                  type="submit"
+                  disabled={!canCreate}
+                >
+                  Create note
+                </Button>
+              )}
+            </DialogFooter>
+          </div>
+        </>
+      )}
     </Form>
   );
 }

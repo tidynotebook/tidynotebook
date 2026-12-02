@@ -47,6 +47,7 @@ import {
   Toast,
   buttonClassName,
   type MenuItem,
+  SectionAddAction,
 } from '@notesapp/ui';
 import { problemMessage, useSession, useWorkspace } from '../../app.tsx';
 import { normalizeEmail, workspacePresenceColor } from '@notesapp/core';
@@ -234,14 +235,12 @@ export function WorkspaceMembers({
             Owners and admins can invite people and change roles.
           </p>
           <div className="hidden lg:block">
-            <Button
-              variant="primary"
-              size="compact"
+            <SectionAddAction
               disabled={inviteDisabled}
               onClick={() => setInviteOpen(true)}
             >
               Invite people
-            </Button>
+            </SectionAddAction>
           </div>
         </Inline>
       ) : null}
@@ -434,7 +433,6 @@ export function WorkspaceMembers({
             <FixedDialogLayout phone>
               <DialogFooter column={false}>
                 <Button
-                  variant="primary"
                   disabled={inviteDisabled}
                   onClick={() => setInviteOpen(true)}
                 >

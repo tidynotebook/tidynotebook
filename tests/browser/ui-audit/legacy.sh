@@ -73,11 +73,11 @@ run remote-caret 120s
 run phone-sheet-drag 90s
 run notice-alignment 90s
 timeout 30s node tests/browser/ui-audit/legacy-fixture.ts
-UI_AUDIT_SESSION="$UI_AUDIT_STATE" run core-design-audit 90s expected-failure
-run lazy-surfaces 120s expected-failure
-S2_SCREENSHOTS="$output/scroll-edges" run scroll-edges 180s expected-failure
-UI_AUDIT_RESULTS="$output/touch-typography.json" run touch-typography 6m expected-failure
-COLLABORATION_AUDIT_OUTPUT="$output/spacing-audit" run spacing-audit 12m expected-failure
+UI_AUDIT_SESSION="$UI_AUDIT_STATE" run core-design-audit 90s
+run lazy-surfaces 120s
+S2_SCREENSHOTS="$output/scroll-edges" run scroll-edges 180s
+UI_AUDIT_RESULTS="$output/touch-typography.json" run touch-typography 6m
+COLLABORATION_AUDIT_OUTPUT="$output/spacing-audit" run spacing-audit 12m
 run phone-sheet-keyboard 130s
 run phone-drawer 110s
 run sidebar-symmetry 110s
