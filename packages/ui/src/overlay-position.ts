@@ -77,6 +77,18 @@ export function readOverlayColumn(trigger: HTMLElement) {
   return trigger.closest('.ui-page-column')?.getBoundingClientRect();
 }
 
+export function overlaySpace(
+  screen: ScreenArea,
+  column?: Pick<DOMRect, 'left' | 'right'>,
+): ScreenArea {
+  return {
+    top: screen.top + overlayMargin,
+    left: Math.max(screen.left + overlayMargin, column?.left ?? -Infinity),
+    bottom: screen.bottom - overlayMargin,
+    right: Math.min(screen.right - overlayMargin, column?.right ?? Infinity),
+  };
+}
+
 /** Holds `value` between `low` and `high`, and prefers `low` when they cross. */
 function clamp(value: number, low: number, high: number): number {
   return high < low ? low : Math.min(Math.max(value, low), high);
@@ -112,13 +124,14 @@ export function placeOverlay(input: {
     column,
   } = input;
 
-  const bottom = screen.bottom - bottomInset;
+  const space = overlaySpace(screen, column);
+  const bottom = space.bottom - bottomInset;
   const below = anchor.top + anchor.height + overlayGap;
-  const roomBelow = Math.max(bottom - below - overlayMargin, 0);
+  const roomBelow = Math.max(bottom - below, 0);
   // An overlay above its anchor ends at the anchor, or at the foot of the
   // visible area when the anchor stands under it, as under a keyboard.
-  const aboveEnd = Math.min(anchor.top - overlayGap, bottom - overlayMargin);
-  const roomAbove = Math.max(aboveEnd - overlayMargin - screen.top, 0);
+  const aboveEnd = Math.min(anchor.top - overlayGap, bottom);
+  const roomAbove = Math.max(aboveEnd - space.top, 0);
   const fitsBelow = overlay.height <= roomBelow;
   const above = !fitsBelow && roomAbove > roomBelow;
   const room = Math.min(above ? roomAbove : roomBelow, heightLimit);
@@ -127,12 +140,7 @@ export function placeOverlay(input: {
 
   const wanted =
     align === 'end' ? anchor.left + anchor.width - overlay.width : anchor.left;
-  const left = clamp(
-    wanted,
-    Math.max(screen.left + overlayMargin, column?.left ?? -Infinity),
-    Math.min(screen.right - overlayMargin, column?.right ?? Infinity) -
-      overlay.width,
-  );
+  const left = clamp(wanted, space.left, space.right - overlay.width);
 
   return { top, left, maxHeight: room, above };
 }

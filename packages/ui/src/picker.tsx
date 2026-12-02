@@ -1,22 +1,7 @@
-import { useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { Dialog, DialogBody, DialogFooter } from './dialog.tsx';
 import { FieldPopover } from './field-popover.tsx';
-
-const query = '(max-width: 767px) and (pointer: coarse)';
-
-function subscribe(update: () => void): () => void {
-  const media = window.matchMedia(query);
-  media.addEventListener('change', update);
-  return () => media.removeEventListener('change', update);
-}
-
-export function usePhonePicker(): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(query).matches,
-    () => false,
-  );
-}
+import { usePhonePicker } from './use-phone-picker.ts';
 
 export function Picker({
   id,

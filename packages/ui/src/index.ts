@@ -183,14 +183,17 @@ export {
   DialogHeaderActionsContext,
   DialogHeaderAction,
 } from './dialog.tsx';
-export type { MenuAlign, MenuAnchor, MenuItem } from './menu.tsx';
+export type { MenuAlign, MenuAnchor } from './menu.tsx';
+export type { MenuItem } from './menu-row.tsx';
+export { overlaySpace, readOverlayColumn } from './overlay-position.ts';
 export type { ScreenArea, VisualViewportBox } from './visible-area.ts';
 export {
   followVisibleArea,
   readVisibleArea,
   visibleArea,
 } from './visible-area.ts';
-export { AnchoredMenu, ChoiceRow, Menu, MenuInformation } from './menu.tsx';
+export { AnchoredMenu, Menu } from './menu.tsx';
+export { ChoiceRow, MenuInformation } from './menu-row.tsx';
 export type { NoticeTone } from './notice.tsx';
 export { Notice } from './notice.tsx';
 export { Toast, ToastStack } from './toast.tsx';

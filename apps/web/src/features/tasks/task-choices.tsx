@@ -1,8 +1,4 @@
-import {
-  workspacePresenceColor,
-  type Priority,
-  type TaskMember,
-} from '@notesapp/core';
+import type { Priority, TaskMember } from '@notesapp/core';
 import type { TaskDirectoryMember } from '@notesapp/sync';
 import {
   PriorityMark,
@@ -12,13 +8,12 @@ import {
   Button,
   Stack,
   Divider,
-  PresenceAvatar,
   TextField,
   ChoiceRow,
   Picker,
 } from '@notesapp/ui';
 import { useId, useRef, useState, type ReactNode } from 'react';
-import { initialOf } from '../../lib/initial.ts';
+import { TaskAvatar } from './task-avatar.tsx';
 import { taskMemberName } from '../../lib/task-member-name.ts';
 
 export function TaskFieldRow({
@@ -229,25 +224,5 @@ function AssigneePicker({
         </Picker>
       )}
     </>
-  );
-}
-
-export function TaskAvatar({
-  name,
-  slot = 0,
-  compact = false,
-}: {
-  readonly name: string;
-  readonly slot?: number | undefined;
-  readonly compact?: boolean;
-}) {
-  return (
-    <PresenceAvatar
-      slot={slot}
-      color={workspacePresenceColor(slot)}
-      compact={compact}
-    >
-      {initialOf(name)}
-    </PresenceAvatar>
   );
 }

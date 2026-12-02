@@ -427,12 +427,19 @@ try {
                   fault.css === undefined
                     ? null
                     : await page.addStyleTag({ content: fault.css });
-                const footer = fault.removeFooterMarker
-                  ? page.locator('[role=dialog] [data-dialog-footer]').last()
+                const mutation = fault.removeAttribute;
+                const mutated = mutation
+                  ? page.locator(mutation.selector).last()
                   : null;
-                await footer?.evaluate((element) =>
-                  element.removeAttribute('data-dialog-footer'),
-                );
+                const removed =
+                  mutation && mutated
+                    ? await mutated.evaluate((element, name) => {
+                        const value = element.getAttribute(name);
+                        element.removeAttribute(name);
+                        return value;
+                      }, mutation.name)
+                    : null;
+                if (mutation) assert.notEqual(removed, null);
                 try {
                   const changed = await page.evaluate(
                     checkLayout,
@@ -465,13 +472,12 @@ try {
                   await style?.evaluate((node) =>
                     node.parentNode?.removeChild(node),
                   );
-                  if (footer)
-                    await page
-                      .locator('[role=dialog] .ui-dialog-footer')
-                      .last()
-                      .evaluate((element) =>
-                        element.setAttribute('data-dialog-footer', ''),
-                      );
+                  if (mutation && mutated && removed !== null)
+                    await mutated.evaluate(
+                      (element, { name, value }) =>
+                        element.setAttribute(name, value),
+                      { name: mutation.name, value: removed },
+                    );
                 }
               }
             }

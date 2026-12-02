@@ -5,7 +5,7 @@ export const faults: readonly {
   state: string;
   mode: 'desktop-light' | 'phone-light';
   css?: string;
-  removeFooterMarker?: true;
+  removeAttribute?: { selector: string; name: string };
   rule: Rule;
 }[] = [
   {
@@ -20,6 +20,13 @@ export const faults: readonly {
     state: 'tasks-composer-priority',
     mode: 'desktop-light',
     css: '[role=menu][data-overlay-align] { transform: translateX(12px) }',
+    rule: 'C8 overlay edge',
+  },
+  {
+    name: 'missing-overlay-recipe',
+    state: 'tasks-composer-priority',
+    mode: 'desktop-light',
+    removeAttribute: { selector: '[role=menu]', name: 'data-overlay-align' },
     rule: 'C8 overlay edge',
   },
   {
@@ -40,7 +47,10 @@ export const faults: readonly {
     name: 'missing-shared-footer',
     state: 'notes-new-folder',
     mode: 'desktop-light',
-    removeFooterMarker: true,
+    removeAttribute: {
+      selector: '[role=dialog] .ui-dialog-footer',
+      name: 'data-dialog-footer',
+    },
     rule: 'C3 shared footer',
   },
   {

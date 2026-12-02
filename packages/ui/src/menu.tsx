@@ -1,9 +1,7 @@
 import { rowActionVisibility } from './icon-button.tsx';
-import { Stack, Inline, Inset, Divider, FieldValue } from './primitives.tsx';
+import { Stack, Inset, Divider, FieldValue } from './primitives.tsx';
 import { listRowClasses } from './layout.tsx';
-import { Button } from './controls.tsx';
-import { Dialog, DialogBody, DialogFooter } from './dialog.tsx';
-import { usePhonePicker } from './picker.tsx';
+import { usePhonePicker } from './use-phone-picker.ts';
 import { Region, fixedRegionClasses } from './scroll-region.tsx';
 /**
  * A menu button with full keyboard support.
@@ -38,6 +36,9 @@ import { Region, fixedRegionClasses } from './scroll-region.tsx';
  */
 import {
   Fragment,
+  lazy,
+  Suspense,
+  type ComponentProps,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -51,9 +52,9 @@ import {
   buttonIconClassName,
   compactButtonVisualClassName,
   menuSurfaceClassName,
-  rowClassName,
 } from './control-classes.ts';
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from './icons.tsx';
+import { ChevronLeftIcon } from './icons.tsx';
+import { menuButtons, MenuRow, type MenuItem } from './menu-row.tsx';
 import { resolveMenuPath, startsGroup } from './menu-groups.ts';
 import {
   overlayMargin,
@@ -63,38 +64,6 @@ import {
 } from './overlay-position.ts';
 import { followVisibleArea, readVisibleArea } from './visible-area.ts';
 
-/** One row of a menu. */
-export type MenuItem = {
-  /** A value that is unique inside one menu. */
-  readonly id: string;
-  readonly label: string;
-  readonly detail?: string | undefined;
-  /** A short value shown on the right, such as the current theme. */
-  readonly hint?: ReactNode | undefined;
-  readonly icon?: ReactNode | undefined;
-  readonly disabled?: boolean | undefined;
-  /** Draws the row with the danger token. */
-  readonly danger?: boolean | undefined;
-  /**
-   * Marks the row as the one in force, for a menu that chooses between
-   * alternatives rather than running actions.
-   *
-   * A menu that sets this on any row states the choice to assistive software:
-   * the marked row carries `menuitemradio` and `aria-checked`, so a person
-   * hears which one is open before they move off it.
-   */
-  readonly selected?: boolean | undefined;
-  /**
-   * The set this row belongs to. Rows of one group sit together, and a
-   * hairline separates one group from the next.
-   */
-  readonly group?: string | undefined;
-  readonly onSelect?: () => void;
-  readonly submenu?: readonly MenuItem[];
-  /** Load an action when a pointer or keyboard shows intent. */
-  readonly onIntent?: () => void;
-};
-
 /**
  * The one hairline inside a menu: between two groups of rows, and above the
  * pinned rows. It is the subtle edge of a raised surface (decision 0063).
@@ -103,112 +72,13 @@ export type MenuItem = {
 /** Where the menu opens relative to its trigger. */
 export type MenuAlign = 'start' | 'end';
 
-const menuLeadingSlot = 'w-5 shrink-0';
+const LazyMenuSheet = lazy(() => import('./menu-sheet.tsx'));
 
-/** One row of an open menu, in either region. */
-function MenuRow({
-  item,
-  onRun,
-  leadingSlot,
-  showFocus = true,
-  tabIndex = -1,
-}: {
-  readonly item: MenuItem;
-  readonly showFocus?: boolean;
-  readonly leadingSlot?: boolean;
-  readonly tabIndex?: number;
-  readonly onRun: (item: MenuItem) => void;
-}): ReactNode {
-  const choice = item.selected !== undefined;
+function MenuSheet(props: ComponentProps<typeof LazyMenuSheet>): ReactNode {
   return (
-    <button
-      type="button"
-      role={choice ? 'menuitemradio' : 'menuitem'}
-      aria-checked={item.selected}
-      aria-haspopup={item.submenu ? 'menu' : undefined}
-      aria-label={item.detail === undefined ? undefined : item.label}
-      aria-description={item.detail}
-      tabIndex={tabIndex}
-      data-menu-row={item.id}
-      data-menu-input={showFocus ? 'keyboard' : 'pointer'}
-      className={rowClassName({
-        danger: item.danger,
-        density: 'menu',
-        className: `w-full text-left ${showFocus ? '' : 'focus-visible:outline-none'}`,
-      })}
-      disabled={item.disabled}
-      onPointerEnter={item.onIntent}
-      onFocus={item.onIntent}
-      onClick={() => onRun(item)}
-    >
-      {item.icon === undefined && !leadingSlot ? null : (
-        <span
-          className={`inline-flex items-center justify-center ${leadingSlot ? menuLeadingSlot : 'shrink-0'}`}
-          aria-hidden="true"
-        >
-          {item.icon}
-        </span>
-      )}
-      <span data-menu-label="" className="min-w-0 flex-1">
-        <span
-          className={item.submenu ? 'block wrap-anywhere' : 'block truncate'}
-        >
-          {item.label}
-        </span>
-        {item.detail === undefined ? null : (
-          <span className="block text-secondary text-muted">{item.detail}</span>
-        )}
-      </span>
-      {item.hint === undefined ? null : (
-        <span className="shrink-0 text-secondary text-muted">{item.hint}</span>
-      )}
-      {choice || item.submenu ? (
-        <span
-          data-menu-check
-          className="inline-flex size-4 shrink-0"
-          aria-hidden="true"
-        >
-          {item.submenu ? (
-            <ChevronRightIcon />
-          ) : item.selected ? (
-            <CheckIcon />
-          ) : null}
-        </span>
-      ) : null}
-    </button>
-  );
-}
-
-export function ChoiceRow({
-  item,
-}: {
-  readonly item: MenuItem & { readonly selected: boolean };
-}): ReactNode {
-  return (
-    <MenuRow
-      item={item}
-      leadingSlot={item.icon !== undefined}
-      tabIndex={0}
-      onRun={(choice) => choice.onSelect?.()}
-    />
-  );
-}
-
-export function MenuInformation({
-  children,
-  className,
-}: {
-  readonly children: ReactNode;
-  readonly className?: string;
-}): ReactNode {
-  return (
-    <Stack gap={1} className={className} role="presentation">
-      <Divider />
-      <Inline gap={2} padX={{ fine: 2, coarse: 3 }} padY={1}>
-        <span aria-hidden="true" className={menuLeadingSlot} />
-        {children}
-      </Inline>
-    </Stack>
+    <Suspense>
+      <LazyMenuSheet {...props} />
+    </Suspense>
   );
 }
 
@@ -537,14 +407,6 @@ function MenuList({
   );
 }
 
-function menuButtons(list: HTMLElement): HTMLButtonElement[] {
-  return [
-    ...list.querySelectorAll<HTMLButtonElement>(
-      '[data-menu-row]:not([disabled])',
-    ),
-  ];
-}
-
 /** The id of the list of one menu, from its name. */
 function menuIdOf(label: string): string {
   return `${label.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-')}-menu`;
@@ -792,115 +654,6 @@ export function Menu({
         />
       )}
     </div>
-  );
-}
-
-function MenuSheet({
-  id,
-  label,
-  items,
-  pinned,
-  header,
-  onClose,
-}: {
-  readonly id: string;
-  readonly label: string;
-  readonly items: readonly MenuItem[];
-  readonly pinned: readonly MenuItem[];
-  readonly header?: ReactNode;
-  readonly onClose: (restoreFocus: boolean) => void;
-}): ReactNode {
-  const [path, setPath] = useState<readonly string[]>([]);
-  const current = resolveMenuPath([...items, ...pinned], path);
-  if (!current) setPath([]);
-  const submenu = current?.submenu;
-  const choices = submenu?.submenu ?? items;
-  const leadingSlot = [...choices, ...pinned].some(
-    (item) => item.icon !== undefined,
-  );
-  const back = () => setPath(path.slice(0, -1));
-  const run = (item: MenuItem) => {
-    if (item.submenu) {
-      setPath([...path, item.id]);
-      return;
-    }
-    onClose(true);
-    item.onSelect?.();
-  };
-  return (
-    <Dialog
-      open
-      narrowSheet
-      title={submenu?.label ?? label}
-      titleId={id + '-title'}
-      panelId={id}
-      onClose={() => onClose(true)}
-    >
-      <DialogBody>
-        {submenu === undefined ? header : null}
-        <Stack
-          role="menu"
-          aria-label={submenu?.label ?? label}
-          gap={0}
-          onKeyDown={(event) => {
-            const buttons = menuButtons(event.currentTarget);
-            const index = buttons.findIndex(
-              (button) => button === event.target,
-            );
-            const delta =
-              event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
-            const next =
-              event.key === 'Home'
-                ? 0
-                : event.key === 'End'
-                  ? buttons.length - 1
-                  : delta
-                    ? (index + delta + buttons.length) % buttons.length
-                    : -1;
-            if (next < 0) return;
-            event.preventDefault();
-            buttons[next]?.focus();
-          }}
-        >
-          {choices.map((item, index) => (
-            <Fragment key={item.id}>
-              {startsGroup(choices, index) ? (
-                <Inset padY={1}>
-                  <Divider />
-                </Inset>
-              ) : null}
-              <MenuRow
-                item={item}
-                leadingSlot={leadingSlot}
-                tabIndex={0}
-                onRun={run}
-              />
-            </Fragment>
-          ))}
-        </Stack>
-      </DialogBody>
-      {submenu ? (
-        <DialogFooter>
-          <Button variant="secondary" onClick={back}>
-            Back
-          </Button>
-        </DialogFooter>
-      ) : pinned.length > 0 ? (
-        <DialogFooter>
-          <Stack gap={0} role="menu" aria-label={label + ' actions'}>
-            {pinned.map((item) => (
-              <MenuRow
-                key={item.id}
-                item={item}
-                leadingSlot={leadingSlot}
-                tabIndex={0}
-                onRun={run}
-              />
-            ))}
-          </Stack>
-        </DialogFooter>
-      ) : null}
-    </Dialog>
   );
 }
 

@@ -21,7 +21,7 @@ import { pasteURLAsLink } from '@codemirror/lang-markdown';
 import { search } from '@codemirror/search';
 import { EditorState, Prec, type Extension } from '@codemirror/state';
 import { EditorView, keymap, tooltips } from '@codemirror/view';
-import { readVisibleArea } from '@notesapp/ui';
+import { overlaySpace, readOverlayColumn, readVisibleArea } from '@notesapp/ui';
 import {
   noteLinkCompartment,
   noteLinkCompletion,
@@ -76,7 +76,15 @@ export function editorCommands(): Extension {
     // A list at the caret, such as the slash menu, opens in the part of the
     // screen that a person sees, so it stands above the keyboard of a phone
     // and not under it (record 0058).
-    tooltips({ tooltipSpace: readVisibleArea }),
+    tooltips({
+      tooltipSpace(view) {
+        const list = view.dom.querySelector(
+          '.cm-tooltip-autocomplete > [role="listbox"]',
+        );
+        list?.setAttribute('data-overlay-align', 'start');
+        return overlaySpace(readVisibleArea(), readOverlayColumn(view.dom));
+      },
+    }),
     // The keyboard of a phone that opens over the text keeps the caret in
     // view.
     caretInView(),

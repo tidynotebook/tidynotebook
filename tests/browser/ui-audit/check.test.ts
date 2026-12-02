@@ -526,6 +526,50 @@ void test('C8 checks the popover start and the page column end', async () => {
   });
 });
 
+void test('C8 requires shared placement for visible overlay panels', async () => {
+  const view = (kind: string, marker: string, trigger: boolean) =>
+    `${trigger ? '<button style="margin-left:20px" aria-controls="overlay">Choose</button>' : ''}
+    <div id="overlay" ${kind} ${marker} style="position:absolute;left:20px;top:60px;width:100px;margin:0">Options</div>
+    ${kind === 'popover' ? '<script>document.getElementById("overlay").showPopover()</script>' : ''}`;
+  for (const kind of [
+    'role="menu"',
+    'role="listbox"',
+    'popover',
+    'role="dialog"',
+  ]) {
+    const anchored = kind === 'role="dialog"';
+    const faulty = await measure(view(kind, '', anchored));
+    assert.deepEqual(faulty.findings, [
+      {
+        rule: 'C8 overlay edge',
+        subject: anchored ? 'Choose' : 'Options',
+        measurement: 'Overlay does not use the shared recipe',
+      },
+    ]);
+    assert.deepEqual(
+      (await measure(view(kind, 'data-overlay-align="start"', anchored)))
+        .findings,
+      [],
+    );
+  }
+});
+
+void test('C8 checks positioned menus inside a dialog', async () => {
+  const result = await measure(
+    '<section role="dialog"><div role="menu">Inline choices</div><div role="menu" style="position:absolute;left:32px;top:40px">Popup choices</div></section>',
+  );
+  assert.deepEqual(
+    result.findings.filter(({ rule }) => rule === 'C8 overlay edge'),
+    [
+      {
+        rule: 'C8 overlay edge',
+        subject: 'Popup choices',
+        measurement: 'Overlay does not use the shared recipe',
+      },
+    ],
+  );
+});
+
 void test('C8 checks the selected indicator edge', () => {
   const choice = (gap: number) =>
     `<div role="dialog" aria-label="Repeat"><button aria-pressed="true" style="display:flex;width:200px;padding:0;border:0;justify-content:${gap === 8 ? 'start' : 'space-between'};gap:8px">None<span data-menu-check>✓</span></button></div>`;
@@ -612,7 +656,7 @@ void test('C10 checks focus-visible after a pointer opens a menu', () => {
   const open = (
     focus: string,
   ) => `<button onmousedown="event.preventDefault()" onclick="menu.hidden=false; ${focus}">Open</button>
-    <div id="menu" role="menu" hidden><button id="item" role="menuitem">Action</button></div>`;
+    <div id="menu" role="menu" data-overlay-align="start" hidden><button id="item" role="menuitem">Action</button></div>`;
   return cases('C10 pointer focus', open('item.focus()'), open(''), {
     pointerMenu: true,
   });

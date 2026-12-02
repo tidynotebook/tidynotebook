@@ -40,7 +40,7 @@ import {
 } from '@notesapp/ui';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { useNow } from '../../shell/now.ts';
-import { TaskAvatar } from './task-choices.tsx';
+import { TaskAvatar } from './task-avatar.tsx';
 import {
   TaskCheck,
   TaskFacts,

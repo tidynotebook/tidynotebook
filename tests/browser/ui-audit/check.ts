@@ -1162,22 +1162,38 @@ export function checkLayout(options: CheckOptions) {
       );
   }
 
-  for (const trigger of shown(
-    document,
-    '[aria-expanded="true"][aria-controls]',
-  )) {
+  const overlayPanels = `${menu}, [popover]`;
+  const anchoredPanels = new Set<Element>();
+  const modalPanels = '.phone-sheet, [aria-modal="true"], :modal';
+  const inlineOptions = (panel: Element) =>
+    !panel.matches('[popover]') &&
+    panel.matches(menu) &&
+    !!panel.parentElement?.closest(`${dialog}, [popover]`) &&
+    !['absolute', 'fixed'].includes(getComputedStyle(panel).position);
+  const overlayAlignment = (panel: Element, subject: string) => {
+    const alignment = panel.getAttribute('data-overlay-align');
+    if (alignment === 'start' || alignment === 'end') return alignment;
+    add('C8 overlay edge', subject, 'Overlay does not use the shared recipe');
+    return null;
+  };
+  for (const trigger of shown(document, '[aria-controls], [popovertarget]')) {
     const panel = document.getElementById(
-      trigger.getAttribute('aria-controls') ?? '',
+      trigger.getAttribute('aria-controls') ??
+        trigger.getAttribute('popovertarget') ??
+        '',
     );
     if (
       !panel ||
-      !panel.matches(`${menu}, [popover], [role="dialog"]`) ||
+      !panel.matches(`${overlayPanels}, dialog, [role="dialog"]`) ||
       !active(panel) ||
-      panel.matches('.phone-sheet')
+      panel.matches(modalPanels) ||
+      inlineOptions(panel)
     )
       continue;
-    const alignment = panel.getAttribute('data-overlay-align');
-    if (alignment !== 'start' && alignment !== 'end') continue;
+    anchoredPanels.add(panel);
+    const alignment = overlayAlignment(panel, label(trigger));
+    if (!alignment) continue;
+    if (trigger.matches('.cm-content[aria-autocomplete="list"]')) continue;
     const column = trigger.closest('.ui-page-column');
     const anchor = bounds(trigger);
     const panelBox = bounds(panel);
@@ -1195,6 +1211,11 @@ export function checkLayout(options: CheckOptions) {
         label(trigger),
         `${round(shift)} px from the anchored position`,
       );
+  }
+
+  for (const panel of shown(document, overlayPanels)) {
+    if (anchoredPanels.has(panel) || inlineOptions(panel)) continue;
+    overlayAlignment(panel, label(panel));
   }
 
   for (const item of shown(
