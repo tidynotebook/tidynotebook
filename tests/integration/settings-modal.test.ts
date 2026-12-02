@@ -528,11 +528,22 @@ await test('a missing Settings placeholder keeps the note open and shows a close
 await test('pending Settings keeps the note and route controls through loading and completion', async () => {
   await show('/w/one/notes/n1');
   const note = container.querySelector('textarea');
-  await act(async () => button('Manage templates', container).click());
+  const open = button('Manage templates', container);
+  await act(async () => {
+    open.focus();
+    open.click();
+  });
   const status = dialog()?.querySelector('[role="status"]');
   assert.equal(status?.textContent, 'Loading settings');
+  assert.equal(status?.getAttribute('aria-busy'), 'true');
   assert.ok(!status?.closest('.sr-only'));
-  button('Close dialog');
+  assert.ok(dialog()?.classList.contains('lg:h-settings'));
+  await act(async () => button('Close dialog').click());
+  await settle();
+  assertElement(document.activeElement, open);
+  assert.equal(address, '/w/one/notes/n1');
+  assertElement(container.querySelector('textarea'), note);
+  await act(async () => open.click());
   await act(async () => {
     finishSettingsPlaceholderLoad();
     await import('./support/settings-placeholder-fixture.ts');

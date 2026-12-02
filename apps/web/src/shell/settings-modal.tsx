@@ -17,7 +17,7 @@
  * workspace in this tab that this host records.
  */
 import { lazy, Suspense, useCallback, useEffect, type ReactNode } from 'react';
-import { Dialog, DialogBody } from '@notesapp/ui';
+import { Dialog, DialogBody, DialogClose, Inline } from '@notesapp/ui';
 import { useLocation, useNavigate } from 'react-router';
 import {
   isSettingsRoute,
@@ -60,13 +60,23 @@ function SettingsLoadStatus({
       open
       title="Settings"
       titleId="settings-load-title"
+      hideTitle={!failed}
+      width={failed ? 'medium' : 'settings'}
       onClose={onClose}
+      returnFocus={failed ? undefined : () => {}}
     >
-      <DialogBody>
-        <p role={failed ? 'alert' : 'status'}>
-          {failed ? 'Could not load settings.' : 'Loading settings'}
-        </p>
-      </DialogBody>
+      {failed ? (
+        <DialogBody>
+          <p role="alert">Could not load settings.</p>
+        </DialogBody>
+      ) : (
+        <Inline pad={{ fine: 6, coarse: 4 }} justify="between">
+          <p role="status" aria-busy="true">
+            Loading settings
+          </p>
+          <DialogClose onClose={onClose} />
+        </Inline>
+      )}
     </Dialog>
   );
 }
@@ -199,7 +209,16 @@ export function SettingsModalHost({
   return (
     <Suspense
       fallback={
-        <Suspense fallback={<SettingsLoadStatus onClose={close} />}>
+        <Suspense
+          fallback={
+            <SettingsLoadStatus
+              onClose={() => {
+                close();
+                window.requestAnimationFrame(returnFocus);
+              }}
+            />
+          }
+        >
           <SettingsLoading
             listLevel={value === ''}
             onBack={() => show('')}
