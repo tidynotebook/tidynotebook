@@ -163,7 +163,7 @@ export function TaskFacts({
                 : ''
           }
         >
-          <CalendarIcon />
+          <CalendarIcon className="size-icon-property shrink-0" />
           {deadlineLabel(due, now, zone)}
         </Inline>
       )}
@@ -177,19 +177,19 @@ export function TaskFacts({
               : String(task.reminders.length) + ' reminders'
           }
         >
-          <BellIcon />
+          <BellIcon className="size-icon-property shrink-0" />
           {task.reminders.length}
         </Inline>
       )}
       {task.repeat && (
         <Inline as="span" gap={1}>
-          <RepeatIcon />
+          <RepeatIcon className="size-icon-property shrink-0" />
           {repeatLabel(task.repeat)}
         </Inline>
       )}
       {source && (
         <Inline as="span" gap={1}>
-          <LinkIcon />
+          <LinkIcon className="size-icon-property shrink-0" />
           {source.hostname}
         </Inline>
       )}

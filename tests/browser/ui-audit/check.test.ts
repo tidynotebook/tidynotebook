@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { chromium, type Browser } from 'playwright-core';
+import { uiTypeRoles } from '../../../tools/ui-type-roles.ts';
 import {
   checkCommandRoles,
   checkKeyboardFocus,
@@ -19,7 +20,9 @@ after(async () => {
   await browser.close();
 });
 
-const options: CheckOptions = { roles: ['body'] };
+const body = uiTypeRoles.body;
+assert.ok(body);
+const options = { roles: { body } } satisfies CheckOptions;
 
 async function measure(
   markup: string,
@@ -37,11 +40,11 @@ async function measure(
     isMobile: phone,
   });
   try {
+    const { body } = options.roles;
     await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
       <style>
-        :root { --text-body: 14px; --text-body--font-weight: 400; }
         * { box-sizing: border-box; }
-        body { margin: 0; font: 400 14px/20px sans-serif; }
+        body { margin: 0; font: ${body.weight} ${body.size}px/${body.line}px sans-serif; }
         button { font: inherit; min-width: 60px; border: 1px solid; }
       </style>
       ${markup}`);
@@ -107,6 +110,14 @@ void test('C1 finds text clipped without an ellipsis', () =>
     '<p style="width:40px;white-space:nowrap;overflow:hidden">The text is wider.</p>',
     '<p style="width:300px;white-space:nowrap;overflow:hidden">The text is wider.</p>',
   ));
+
+void test('C1 permits text to cross the edge of a scrollport', () => {
+  const content = (overflow: string) =>
+    `<div style="height:32px;overflow:hidden"><div style="height:32px;overflow:${overflow}">
+      <p style="margin:0">One line<br>Second line</p>
+    </div></div>`;
+  return cases('C1 clipped text', content('visible'), content('auto'));
+});
 
 void test('C1 checks the ancestor that clips inline text', () =>
   cases(
@@ -243,11 +254,30 @@ void test('C8 measures a control against the content edge', () => {
   });
 });
 
-void test('C9 finds the wrong size or weight for a type role', async () => {
-  const text = (size: number, weight: number) =>
-    `<p data-type-role="body" style="font-size:${size}px;font-weight:${weight}">A note</p>`;
-  await cases('C9 type role', text(13, 400), text(14, 400));
-  await cases('C9 type role', text(14, 500), text(14, 400));
+void test('C9 checks size, line height and weight for declared and inherited roles', async () => {
+  const text = (size: number, line: number, weight: number, role = 'body') =>
+    `<p ${role ? `data-type-role="${role}"` : ''} style="font-size:${size}px;line-height:${line}px;font-weight:${weight}">A note</p>`;
+  const good = text(body.size, body.line, body.weight);
+  await cases(
+    'C9 type role',
+    text(body.size - 1, body.line, body.weight),
+    good,
+  );
+  await cases(
+    'C9 type role',
+    text(body.size, body.line, body.weight + 100),
+    good,
+  );
+  await cases(
+    'C9 type role',
+    text(body.size, body.line + 4, body.weight),
+    good,
+  );
+  await cases(
+    'C9 type role',
+    text(body.size, body.line + 4, body.weight, ''),
+    good,
+  );
 });
 
 void test('C10 checks targets on a coarse pointer', async () => {

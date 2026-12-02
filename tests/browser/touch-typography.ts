@@ -10,10 +10,7 @@ import { resolve, extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { auditSpacing } from './spacing-audit.ts';
 import { auditBorderSpacing } from './border-spacing.ts';
-import {
-  touchTextRoles,
-  fineTextRoles,
-} from '../../packages/ui/src/typography.ts';
+import { uiTypeRoles } from '../../tools/ui-type-roles.ts';
 import { screenshotDirectory, hasChromium, isRecord } from './browser.ts';
 import { reportLegacyFindings } from './ui-audit/legacy-findings.ts';
 if (process.env.COLLABORATION_AUDIT === '1') {
@@ -233,10 +230,7 @@ try {
         if (await p.locator('.phone-sheet').count())
           await p.locator('.phone-sheet[data-sheet-ready]').waitFor();
         await settle();
-        const typography = await auditText(
-          p,
-          phone ? touchTextRoles : fineTextRoles,
-        );
+        const typography = await auditText(p, uiTypeRoles);
         const measured = spacing ? await auditSpacing(p) : null;
         const issues = await p.evaluate((phone) => {
           const visible = (e: Element) =>
@@ -1037,10 +1031,7 @@ try {
           ),
           false,
         );
-        const typography = await auditText(
-          auth,
-          phone ? touchTextRoles : fineTextRoles,
-        );
+        const typography = await auditText(auth, uiTypeRoles);
         const measured = spacing ? await auditSpacing(auth) : null;
         results.push({
           variant,
@@ -1064,21 +1055,21 @@ try {
         .getByRole('button', { name: 'Create account', exact: true })
         .click();
       await auth.locator('[aria-invalid=true]').waitFor();
-      if (phone)
+      if (phone) {
+        const secondary = uiTypeRoles.secondary;
+        assert.ok(secondary);
         assert.equal(
           await auth
             .locator('[role=alert]')
             .evaluate((e) => getComputedStyle(e).fontSize),
-          '12px',
+          `${secondary.size}px`,
         );
+      }
       await auth.screenshot({
         path: `${screenshotDirectory}/${screenshotPrefix}-signup-error-${variant}.png`,
         animations: 'disabled',
       });
-      const typography = await auditText(
-        auth,
-        phone ? touchTextRoles : fineTextRoles,
-      );
+      const typography = await auditText(auth, uiTypeRoles);
       const measured = spacing ? await auditSpacing(auth) : null;
       results.push({
         variant,

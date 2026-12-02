@@ -15,8 +15,17 @@ export function followPhoneSheetViewport(
         active instanceof HTMLElement &&
         active.matches('input, textarea, select, [contenteditable="true"]') &&
         panel.contains(active)
-      )
-        active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      ) {
+        const edit = active.closest('[data-settings-inline-edit]');
+        const scroller = edit?.closest('.ui-scroll-region');
+        const target =
+          edit &&
+          scroller &&
+          edit.getBoundingClientRect().height <= scroller.clientHeight
+            ? edit
+            : active;
+        target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
     });
   };
   const place = (): void => {

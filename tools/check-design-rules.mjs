@@ -126,9 +126,9 @@ const arbitraryValue = /(?:^|\s|:)-?[a-z][a-zA-Z0-9-]*-\[/;
  * generated page rather than a decision somebody made (decision 0065).
  */
 export const bannedClasses = {
-  'text-xs': 'text-kbd is the smallest step.',
-  'text-sm': 'text-control is a control and a label. text-ui is body text.',
-  'text-lg': 'text-base titles a card. text-xl titles a page.',
+  'text-xs': 'Use text-secondary for help and metadata.',
+  'text-sm': 'Use text-body or text-label.',
+  'text-lg': 'Use text-title-header or text-title-page.',
   'text-2xl': 'text-xl titles a page. text-3xl names a note.',
   'text-4xl': 'text-3xl is the largest step.',
   'text-5xl': 'text-3xl is the largest step.',
@@ -139,9 +139,9 @@ export const bannedClasses = {
   'tracking-wide': 'Large type tightens with tracking-heading.',
   'tracking-wider': 'Large type tightens with tracking-heading.',
   'tracking-widest': 'Large type tightens with tracking-heading.',
-  'font-bold': 'The chrome has two weights: font-medium and font-semibold.',
-  'font-extrabold': 'The chrome has two weights.',
-  'font-black': 'The chrome has two weights.',
+  'font-bold': 'Use a shared type role.',
+  'font-extrabold': 'Use a shared type role.',
+  'font-black': 'Use a shared type role.',
   'border-dashed': 'An empty state has no box at all.',
   rounded: 'Name the step: rounded-sm, md, lg or xl.',
   'rounded-none': 'A square corner is not on the radius scale.',
@@ -576,14 +576,18 @@ export function spacingScope(path) {
     !path.endsWith('.test.ts')
   );
 }
-/** @param {string} path @param {string} source */
-export function rawTypeRole(path, source) {
-  return (
-    spacingScope(path) &&
-    path !== stylesheet &&
-    /\btext-(?:xs|sm|base|lg|xl|[2-9]xl)\b|\btext-\[[^\]]+\]|\bfontSize\s*[:=]|font-size\s*:/.test(
-      source,
-    )
+const rawType =
+  /\b(?:text-(?:xs|sm|base|lg|xl|[2-9]xl|\d+(?:\.\d+)?)(?![\w-])|text-[[(]|leading-(?=[\w[(])|font-(?!(?:sans|mono|src|size-adjust)(?![\w-]))(?=[\w[(]))|\b(?:fontSize|fontWeight|lineHeight)\s*[:=]|\b(?:font-size|font-weight|line-height)\s*:/;
+/** @param {string} path @param {string} source @param {Set<string>} [typeNames] */
+export function rawTypeRole(path, source, typeNames = new Set()) {
+  if (
+    path === stylesheet ||
+    !(spacingScope(path) || /^(?:apps\/web|packages\/ui)\/.*\.html$/.test(path))
+  )
+    return false;
+  if (rawType.test(source)) return true;
+  return [...source.matchAll(/\btext-([a-z][a-z0-9-]*)\//g)].some(
+    ([, name]) => name !== undefined && typeNames.has(name),
   );
 }
 /** @param {string} source
@@ -651,7 +655,16 @@ function spacingNode(path, source, node, add) {
         if (app) add('feature-spacing', token);
         else {
           const step = token.replace(/^-?(?:p[xytrblse]?|gap(?:-[xy])?)-/, '');
-          if (!steps.has(step) && token !== 'py-touch-row')
+          if (
+            !steps.has(step) &&
+            ![
+              'py-menu-row',
+              'py-list-row',
+              'py-touch-row',
+              'py-field-block',
+              'pe-select-edge',
+            ].includes(token)
+          )
             add('spacing-scale', token);
         }
       }
@@ -666,7 +679,13 @@ function spacingNode(path, source, node, add) {
       if (
         /^min-h-/.test(token) &&
         (app ||
-          !['min-h-0', 'min-h-full', 'min-h-dvh', 'min-h-64'].includes(token))
+          ![
+            'min-h-0',
+            'min-h-full',
+            'min-h-dvh',
+            'min-h-64',
+            'min-h-touch-target',
+          ].includes(token))
       )
         add('minimum-height', token);
       if (/^[\w-]+-\[[^\]]+\]$/.test(token)) add('arbitrary-value', token);
@@ -911,6 +930,11 @@ export async function main(directory, prune = false) {
     return 1;
   }
   const context = { colourTokens: colourTokens(css) };
+  const typeNames = new Set(
+    [...css.matchAll(/--text-([a-z][a-z0-9-]*)\s*:/g)].map(
+      ([, name]) => name ?? '',
+    ),
+  );
   const named = await Promise.all(
     scannedFiles.map(async (file) => {
       const full = resolve(directory, file);
@@ -942,12 +966,12 @@ export async function main(directory, prune = false) {
       ? { rules: scanDocument(path, text, context), spacing: [] }
       : scanFile(path, text, context);
     spacing.push(...result.spacing);
-    if (rawTypeRole(path, text))
+    if (rawTypeRole(path, text, typeNames))
       failures.push({
         path,
         line: 1,
         rule: 'raw-type-role',
-        message: 'Use shared type roles instead of raw sizes.',
+        message: 'Use a shared type role for size, line height and weight.',
       });
     for (const issue of /\.test\.tsx$/.test(path) ? [] : result.rules) {
       if (

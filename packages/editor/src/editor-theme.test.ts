@@ -524,7 +524,7 @@ await test('the completion list is a menu of the design and its rows are rows', 
   assert.equal(list.border, '1px solid var(--notes-border-overlay)');
   const row = rule('.cm-tooltip.cm-tooltip-autocomplete > ul > li');
   assert.equal(row.borderRadius, 'var(--radius-md)');
-  assert.equal(row.minHeight, 'calc(var(--spacing) * 7)');
+  assert.equal(row.minHeight, 'var(--spacing-compact-control)');
   const chosen = rule(
     '.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]',
   );
@@ -556,7 +556,15 @@ await test('the rules of the panels keep the rules of the surface', () => {
   const coarse = rule('@media (pointer: coarse)');
   assert.ok('.cm-np-table-handle-row' in coarse);
   assert.ok('.cm-np-code-bar' in coarse);
-  assert.ok('.cm-tooltip.cm-tooltip-autocomplete > ul > li' in coarse);
+  assert.deepEqual(coarse['.cm-tooltip.cm-tooltip-autocomplete > ul > li'], {
+    minHeight: 'var(--spacing-touch-target)',
+  });
+  const selectors = Object.keys(noteSurfaceStyle());
+  assert.ok(
+    selectors.indexOf('.cm-tooltip.cm-tooltip-autocomplete > ul > li') <
+      selectors.indexOf('@media (pointer: coarse)'),
+    'touch sizes follow the default sizes',
+  );
 });
 
 await test('a match of the find panel takes the tint of a selection', () => {

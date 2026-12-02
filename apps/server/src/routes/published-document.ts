@@ -375,6 +375,7 @@ const reasonClasses = 'flex items-center gap-2 text-body text-strong';
 
 /** The classes of the foot of a page, which holds the report link. */
 export const footClasses = 'mt-12 text-secondary text-muted';
+const reportLinkClasses = `${linkClasses} inline-flex items-center coarse:h-touch-target`;
 
 /** Static controls read the same React-free recipes as the application. */
 export const publishedButtonClasses = staticButtonClasses;
@@ -405,6 +406,7 @@ export const publishedDocumentClasses: readonly string[] = [
   reasonGroupClasses,
   reasonClasses,
   footClasses,
+  reportLinkClasses,
   publishedButtonClasses,
   publishedFieldClasses,
   publishedTextAreaClasses,
@@ -523,7 +525,7 @@ function footOf(input: PublishedDocumentInput): string {
   const shows = input.view.kind === 'note' || input.view.kind === 'list';
   if (!shows || input.reportHref === undefined || input.reportHref === null)
     return '';
-  return `\n<div class="${footClasses}"><a class="${linkClasses}" href="${escapeAttribute(input.reportHref)}">${escapeText(reportLinkWords)}</a></div>`;
+  return `\n<div class="${footClasses}"><a class="${reportLinkClasses}" href="${escapeAttribute(input.reportHref)}">${escapeText(reportLinkWords)}</a></div>`;
 }
 
 /** Builds the whole document of one state of a published link. */

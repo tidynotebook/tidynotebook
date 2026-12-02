@@ -207,7 +207,7 @@ function DeadlineForm({
       {failed && (
         <Notice message="Task input could not load. Use the date and time fields." />
       )}
-      <Stack gap={0}>
+      <Stack as="section" aria-label="Quick dates" gap={0}>
         {['Today', 'Tomorrow', 'Next week'].map((day) => {
           const candidate = parser
             ?.parseTaskInput(day, context)

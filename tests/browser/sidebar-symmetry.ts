@@ -63,7 +63,11 @@ export async function auditSidebar(page: Page) {
       const trailing = row.closest('[aria-disabled="true"]')
         ? null
         : row.querySelector(':scope > .ui-sidebar-slot');
-      const y = coarse ? 12 : 4,
+      const y = coarse
+          ? row.hasAttribute('data-ui-owned-target')
+            ? 0
+            : 12
+          : 4,
         x = coarse ? 12 : 8;
       eq('row top', parseFloat(s.paddingTop), y);
       eq('row bottom', parseFloat(s.paddingBottom), y);
@@ -71,7 +75,7 @@ export async function auditSidebar(page: Page) {
       eq('row right', parseFloat(s.paddingRight), x);
       if (label) {
         const l = box(label);
-        eq('content height', r.height, l.height + 2 * y);
+        eq('content height', r.height, l.height + 2 * (coarse ? 12 : 4));
         eq('single row line', l.height, 20);
         eq('one line row', r.height, coarse ? 44 : 28);
         eq('text vertical symmetry', l.top - r.top, r.bottom - l.bottom);
@@ -90,7 +94,11 @@ export async function auditSidebar(page: Page) {
       if (leading) {
         const glyph = leading.querySelector('svg');
         if (glyph) {
-          eq('disclosure glyph x', box(glyph).left, box(leading).left);
+          eq(
+            'disclosure glyph x',
+            box(glyph).left,
+            box(leading).left + (box(leading).width - box(glyph).width) / 2,
+          );
           eq('disclosure glyph y', box(glyph).top, box(leading).top);
         }
         const action = leading.querySelector('button');
@@ -117,7 +125,11 @@ export async function auditSidebar(page: Page) {
       if (trailing) {
         const glyph = trailing.querySelector('svg');
         if (glyph) {
-          eq('menu glyph x', box(glyph).left, box(trailing).left);
+          eq(
+            'menu glyph x',
+            box(glyph).left,
+            box(trailing).left + (box(trailing).width - box(glyph).width) / 2,
+          );
           eq('menu glyph y', box(glyph).top, box(trailing).top);
         }
         const t = box(trailing);
@@ -125,8 +137,8 @@ export async function auditSidebar(page: Page) {
         eq('trailing vertical symmetry', t.top - r.top, r.bottom - t.bottom);
         const action = trailing.querySelector('button');
         if (action) {
-          eq('row action width', box(action).width, coarse ? 40 : 28);
-          eq('row action height', box(action).height, coarse ? 36 : 28);
+          eq('row action width', box(action).width, coarse ? 44 : 28);
+          eq('row action height', box(action).height, coarse ? 44 : 28);
         }
       }
       measurements.push({
@@ -150,15 +162,11 @@ export async function auditSidebar(page: Page) {
       const g = box(svg);
       eq('button horizontal symmetry', g.left - r.left, r.right - g.right);
       eq('button vertical symmetry', g.top - r.top, r.bottom - g.bottom);
-      const size = button.classList.contains('ui-sidebar-rail-button')
-        ? coarse
+      const size = button.classList.contains('ui-sidebar-header-close')
+        ? 44
+        : coarse
           ? 44
-          : 28
-        : button.classList.contains('ui-sidebar-header-close')
-          ? 44
-          : coarse
-            ? 40
-            : 28;
+          : 28;
       eq('button width', r.width, size);
       eq('button height', r.height, size);
     }

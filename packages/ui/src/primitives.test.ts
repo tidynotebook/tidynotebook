@@ -15,12 +15,10 @@ await test('spacing pairs use the larger inset and gap only on narrow touch scre
   assert.equal(spaceClasses('gy', 2), 'gap-y-2');
 });
 
-await test('menu and tree rows share the wide touch row padding', () => {
-  const menu = listRowClasses('menu').split(' ');
-  assert.ok(menu.includes('py-1'));
-  assert.ok(menu.includes('narrow-coarse:py-2'));
-  assert.ok(menu.includes('wide-coarse:py-touch-row'));
-  const tree = listRowClasses('tree').split(' ');
-  assert.ok(tree.includes('py-1'));
-  assert.ok(tree.includes('coarse:py-touch-row'));
+await test('menu and tree rows share the fine and touch row padding', () => {
+  for (const density of ['menu', 'tree'] as const) {
+    const classes = listRowClasses(density).split(' ');
+    assert.ok(classes.includes('py-menu-row'));
+    assert.ok(classes.includes('coarse:py-touch-row'));
+  }
 });

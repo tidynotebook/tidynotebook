@@ -365,7 +365,7 @@ export function TaskEditor({
       </Inline>
       <Inline
         gap={2}
-        className="text-small text-muted max-md:hidden coarse:hidden"
+        className="text-secondary text-muted max-md:hidden coarse:hidden"
       >
         <span>
           <kbd className={kbdClassName()}>Enter</kbd> adds

@@ -34,6 +34,7 @@ import { rowClassName } from '@notesapp/ui';
 export type TreeRowState = {
   /** A phone drawer lets each name determine the row height. */
   readonly wrapOnPhone?: boolean | undefined;
+  readonly ownsTouchTarget?: boolean | undefined;
   /** The row is the note that the screen next to the tree shows. */
   readonly open?: boolean | undefined;
   /** The row is the folder that a create action uses as its parent. */
@@ -68,6 +69,7 @@ export function treeRowClassName(state: TreeRowState = {}): string {
       : '';
   const drop = state.dropTarget === true ? 'ring-2 ring-inset ring-focus' : '';
   return rowClassName({
+    layout: state.ownsTouchTarget !== true,
     selected: filled,
     className: [
       'group ui-sidebar-row',
@@ -166,4 +168,4 @@ export function treeMessageClassName(tone: 'status' | 'problem'): string {
 export const rowActionClassName = 'ui-sidebar-row-action';
 
 /** The column that a row with no chevron keeps for one, so names line up. */
-export const rowSpacerClassName = 'ui-sidebar-slot';
+export const rowSpacerClassName = 'ui-sidebar-slot coarse:w-touch-target';

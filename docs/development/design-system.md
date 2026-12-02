@@ -7,9 +7,9 @@ This page owns the UI composition, spacing, density and depth contract for every
 Use Tailwind in `packages/ui` components. Features compose them without spacing, size or depth rules.
 Use one spacing scale and the named size roles. `apps/web/src/tailwind.css` owns all tokens in `@theme`. Width selects layout. Pointer type selects input behavior. Width and pointer type together select density. A component defines its densities with one rule set.
 
-- Fine uses the default sizes, spacing and UI text.
-- Narrow coarse uses the larger phone sizes, spacing and UI text below the `md` breakpoint.
-- Wide coarse starts at `md`, where the sidebar becomes persistent. It uses fine spacing and UI text with a shared 40 px touch target. Note text stays at 16 px.
+- Fine uses the default sizes.
+- Narrow coarse applies below the 768 px breakpoint. Its touch targets are 44 px.
+- Wide coarse starts at 768 px. It uses fine type and 40 px touch targets.
 
 The 40 px target meets the 24 px minimum in WCAG 2.5.8. The design uses 40 px
 on wide touch screens, below the 44 px size in WCAG 2.5.5 at level AAA.
@@ -47,14 +47,6 @@ Overlay and raised-card state tokens keep at least 1.2:1 surface contrast.
 
 Typed spacing steps are `0`, `0.5`, `1`, `2`, `3`, `4`, `6`, `8` and `12`,
 or a `fine` and `coarse` pair. Wide coarse takes the `fine` spacing in a pair.
-Shared size roles distinguish glyphs, controls,
-row actions, toolbars, headers and rails. Code owns their values.
-
-Use `text-title-page`, `text-title-header`, `text-body`, `text-label`,
-`text-value`, `text-secondary`, `text-group` and `text-small`.
-Each role sets size, line height and weight. Note text keeps its own rendering scale.
-`PreviewBlock` uses `text-code` with the mono font and secondary size.
-
 Use the page, panel, card, raised card and overlay surfaces. Menus and popovers
 use the overlay surface, edge and shadow. Scroll edges use
 `shadow-edge-top` and `shadow-edge-bottom`. Theme overrides keep these roles
@@ -65,6 +57,42 @@ Named content variants style markup that React does not render, such as rendered
 CSS can hold only theme tokens, named content and pointer variants, the base reset and
 the iOS viewport rule. Do not add layout utilities, screen selectors,
 doubled-class selectors or inline spacing styles. Runtime overlay and viewport coordinates and virtual list offsets are browser geometry, not spacing choices.
+
+## Type scale
+
+Use one role per text element. The stylesheet sets size, line height and weight together. Note content has its own 16 px body scale.
+
+| Role                              | Utility             | Fine size / line / weight | Narrow coarse size / line / weight | Use                                                                        |
+| --------------------------------- | ------------------- | ------------------------- | ---------------------------------- | -------------------------------------------------------------------------- |
+| Page title                        | `text-title-page`   | 20 px / 28 px / 600       | 20 px / 28 px / 600                | Gives each page a distinct title.                                          |
+| Header title                      | `text-title-header` | 16 px / 24 px / 600       | 16 px / 24 px / 600                | Fits dialog and panel headers. Also marks the first preview heading.       |
+| Body and value                    | `text-body`         | 14 px / 20 px / 400       | 14 px / 20 px / 400                | Keeps body, values, input text and preview text at the same readable size. |
+| Label                             | `text-label`        | 14 px / 20 px / 500       | 14 px / 20 px / 500                | Marks controls and other preview headings with weight.                     |
+| Secondary, small UI text and code | `text-secondary`    | 13 px / 20 px / 400       | 13 px / 20 px / 400                | Keeps help, descriptions, task facts and code readable.                    |
+| Group heading                     | `text-group`        | 12 px / 16 px / 600       | 12 px / 16 px / 600                | Marks the start of a group in a compact line.                              |
+| Key cap                           | `text-key-cap`      | 11 px / 16 px / 400       | 11 px / 16 px / 400                | Fits a short key name inside a text line.                                  |
+| Avatar initials                   | `text-avatar`       | 11 px / 16 px / 600       | 11 px / 16 px / 600                | Keeps initials distinct inside small avatars.                              |
+
+## Component anatomy
+
+One-line rows get their height from the line box and equal vertical padding. Extra lines increase the row height. Use monospace for code previews and key caps.
+
+| Part                                  | Fine                                                          | Narrow coarse                                                                                                         |
+| ------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Dialog                                | 24 px inset and section gap, 12 px radius, 24 px title line   | Uses the sheet                                                                                                        |
+| Popover                               | 8 px radius, 4 px inset and group gap, 1 px edge              | 8 px radius, 4 px inset and group gap, 1 px edge                                                                      |
+| Sheet                                 | Uses the dialog                                               | 16 px body inset, 12 px top radius, 24 px title line                                                                  |
+| App header                            | 44 px height                                                  | 56 px height around 44 px targets                                                                                     |
+| Page header                           | 28 px title line, 4 px title to description, 16 px action gap | 28 px title line, 4 px title to description, 16 px action gap                                                         |
+| List row                              | 20 px line, 9 px vertical padding. Compact tree rows use 4 px | 44 px target, 12 px per side for a one-line tree row. Rows with a separate touch control use 4 px around that control |
+| Group heading                         | 16 px line, 8 px to the rule when shown                       | 16 px line, 8 px to the rule when shown                                                                               |
+| Property button                       | 28 px height, 4 px side padding and gap, 12 px glyph          | 44 px height, 4 px side padding and gap, 12 px glyph                                                                  |
+| Menu row                              | 20 px line, 4 px vertical and 8 px side padding               | 20 px line, 12 px vertical and side padding                                                                           |
+| Key cap                               | 16 px height and line, 4 px side padding, 1 px edge           | 16 px height and line, 4 px side padding, 1 px edge                                                                   |
+| Footer actions                        | 32 px controls, 8 px action gap, 24 px dialog inset           | 44 px primary control, 16 px side inset, 12 px vertical inset plus safe area                                          |
+| Button and input                      | 32 px height. Compact button uses 28 px                       | 44 px height                                                                                                          |
+| Inline, row action and toolbar glyphs | 16 px                                                         | 16 px                                                                                                                 |
+| Row action and toolbar target         | 28 px by 28 px                                                | 44 px by 44 px                                                                                                        |
 
 ## Components
 
@@ -103,11 +131,11 @@ doubled-class selectors or inline spacing styles. Runtime overlay and viewport c
   glyphs align with the body inset. Its footer has one full-width primary
   button and adds the safe area at the bottom.
 - `Dialog` owns equal desktop padding and title, body and footer gaps. The command frame owns block insets and gaps; regions own equal side insets (desktop 6, phone 4) for row fills.
-  The bare query field owns its target height and equal inner block padding. Its height is 32 px for fine, 44 px for narrow coarse and 40 px for wide coarse. A row divider stays outside layout at the field edge. Frame gaps after the divider do not replace inner field padding.
+  The query field owns equal block padding. Its divider stays outside layout.
   The phone handle and safe area are sheet chrome outside the content inset. Footers align inline actions to the end.
 - `Menu` and `Popover` own equal padding, the overlay surface and menu rows.
 
-Command result rows keep their content at the dialog inset. Their optical fills extend into the gutter, to 4 px from the phone sheet edge. One-line touch list rows use equal padding around the 20 px line box. They have 44 px targets in narrow coarse and 40 px targets in wide coarse.
+Command result rows keep their content at the dialog inset. Their optical fills extend to 4 px from the phone sheet edge.
 
 ## Sidebar
 

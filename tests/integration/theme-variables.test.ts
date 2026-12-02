@@ -46,20 +46,17 @@ import {
   themeFileText,
   themeProperties,
   textRoleClasses,
-  touchTextRoles,
 } from '@notesapp/ui';
 import {
   importedPaletteStorageKey,
   inlineImportedFamily,
   themeRegistryData,
 } from '../../apps/web/src/lib/first-paint.ts';
+import { uiTypeRoles } from '../../tools/ui-type-roles.ts';
 import { loadCompiler, webRequire } from './support/tailwind.ts';
 
 const root = resolve(fileURLToPath(import.meta.url), '../../..');
 const stylesheet = resolve(root, 'apps/web/src/tailwind.css');
-const narrowTouchText =
-  /@media \(pointer: coarse\)\s*\{\s*(?:@media \(width >= 48rem\)\s*\{\s*:root\s*\{[^}]*\}\s*\}\s*)?@media \(width < 48rem\)\s*\{\s*:root\s*\{(?=[^}]*--text-control:)([^}]+)\}/;
-
 /** Compiles the application stylesheet, with these classes, to plain CSS. */
 async function buildCss(candidates: readonly string[] = []): Promise<string> {
   const compile = loadCompiler();
@@ -171,8 +168,8 @@ await test('the named steps of the interface reach the stylesheet', () => {
   // Decision 0065 adds the keyboard step, the dialog radius, the 44 px header
   // and the note measure to the central theme. A utility that reads a step
   // the stylesheet never declares renders nothing at all.
-  assert.match(css, /--text-kbd:\s*0\.6875rem/);
-  assert.match(css, /--text-kbd--line-height:\s*1rem/);
+  assert.match(css, /--text-key-cap:\s*0\.6875rem/);
+  assert.match(css, /--text-key-cap--line-height:\s*1rem/);
   assert.match(css, /--radius-xl:\s*0\.75rem/);
   assert.match(css, /--spacing-header:\s*2\.75rem/);
 });
@@ -194,15 +191,7 @@ await test('touch form labels and fields share the computed body size', async ()
       const style = document.createElement('style');
       // This style engine does not support Tailwind's layers and preflight.
       // Give the font fixture the compiled token and font rules unchanged.
-      const variables = [
-        '',
-        [...built.matchAll(/:root, :host\s*\{([^}]+)\}/g)]
-          .map((match) => match[1] ?? '')
-          .join('\n'),
-      ] as const;
-      const scale = narrowTouchText.exec(built);
-      assert.ok(variables?.[1]);
-      assert.ok(scale?.[1]);
+      const variables = built.split('@layer base {')[0] ?? '';
       const fontRules = ['text-label', 'text-body', 'text-secondary'].map(
         (name) => {
           const rule = new RegExp(`\\.${name}\\s*\\{([^}]+)\\}`).exec(built);
@@ -215,12 +204,12 @@ await test('touch form labels and fields share the computed body size', async ()
           );
         },
       );
-      const fontVariables = variables[1].match(
-        /--text-(?:control|ui|help|base)(?:--line-height)?:[^;]+;/g,
+      const fontVariables = variables.match(
+        /--text-(?:label|body|secondary)(?:--line-height|--font-weight)?:[^;]+;/g,
       );
       assert.ok(fontVariables);
       style.textContent = `:root { ${fontVariables.join(' ')} } ${fontRules.join(' ')}
-        @media (pointer: coarse) { :root { ${scale[1]} } }`;
+        `;
       document.head.append(style);
       const form = document.createElement('form');
       const label = document.createElement('label');
@@ -237,8 +226,8 @@ await test('touch form labels and fields share the computed body size', async ()
       document.body.append(form);
       const labelStyle = browser.getComputedStyle(label);
       const fieldStyle = browser.getComputedStyle(field);
-      assert.equal(labelStyle.fontSize, touch ? '14px' : '13px');
-      assert.equal(fieldStyle.fontSize, touch ? '14px' : '13px');
+      assert.equal(labelStyle.fontSize, '14px');
+      assert.equal(fieldStyle.fontSize, '14px');
       if (touch) {
         assert.equal(labelStyle.fontSize, fieldStyle.fontSize);
         assert.equal(labelStyle.lineHeight, '20px');
@@ -250,8 +239,8 @@ await test('touch form labels and fields share the computed body size', async ()
           20,
         );
       }
-      assert.equal(browser.getComputedStyle(help).fontSize, '12px');
-      assert.equal(browser.getComputedStyle(help).lineHeight, '16px');
+      assert.equal(browser.getComputedStyle(help).fontSize, '13px');
+      assert.equal(browser.getComputedStyle(help).lineHeight, '20px');
     } finally {
       await browser.happyDOM.close();
     }
@@ -262,51 +251,35 @@ await test('shared touch roles set the full size, line height, and weight', asyn
   const built = await buildCss(
     Object.values(textRoleClasses).flatMap((value) => value.split(' ')),
   );
-  const variables = [
-    '',
-    [...built.matchAll(/:root, :host\s*\{([^}]+)\}/g)]
-      .map((match) => match[1] ?? '')
-      .join('\n'),
-  ] as const;
-  const scale = narrowTouchText.exec(built);
-  assert.ok(variables?.[1]);
-  assert.ok(scale?.[1]);
+  const variables = built.split('@layer base {')[0] ?? '';
   const browser = new Window({
     width: 390,
     settings: { navigator: { maxTouchPoints: 1 } },
   });
   try {
     const style = browser.document.createElement('style');
-    const rules = Object.entries(textRoleClasses)
-      .filter(([name]) => name !== 'previewBody')
-      .map(([, classes]) => {
-        const name = classes.split(' ')[0];
-        const rule = new RegExp(`\\.${name}\\s*\\{([^}]+)\\}`).exec(built);
-        assert.ok(rule?.[0], `${name} reaches the compiled stylesheet`);
-        // Happy DOM cannot resolve Tailwind's nested fallback for unset overrides.
-        // These override properties are not set in this isolated fixture.
-        return rule[0].replace(
-          /var\(--tw-(?:leading|font-weight),\s*(var\(--[a-z-]+\))\)/g,
-          '$1',
-        );
-      });
-    const fontVariables = [
-      ...(variables[1].match(/--text-[a-z-]+:[^;]+;/g) ?? []),
-      ...[...built.matchAll(/--text-[a-z-]+--font-weight:\s*\d+;/g)].map(
-        (match) => match[0],
-      ),
-    ];
+    const rules = Object.entries(textRoleClasses).map(([, classes]) => {
+      const name = classes.split(' ')[0];
+      const rule = new RegExp(`\\.${name}\\s*\\{([^}]+)\\}`).exec(built);
+      assert.ok(rule?.[0], `${name} reaches the compiled stylesheet`);
+      // Happy DOM cannot resolve Tailwind's nested fallback for unset overrides.
+      // These override properties are not set in this isolated fixture.
+      return rule[0].replace(
+        /var\(--tw-(?:leading|font-weight),\s*(var\(--[a-z-]+\))\)/g,
+        '$1',
+      );
+    });
+    const fontVariables = variables.match(
+      /--text-[a-z-]+(?:--line-height|--font-weight)?:[^;]+;/g,
+    );
     assert.ok(fontVariables);
-    style.textContent = `:root { ${fontVariables.join(' ')} } ${rules.join(' ')} @media (pointer: coarse) { :root { ${scale[1]} } }`;
+    style.textContent = `:root { ${fontVariables.join(' ')} } ${rules.join(' ')}`;
     browser.document.head.append(style);
     for (const [role, classes] of Object.entries(textRoleClasses)) {
-      if (role === 'previewBody') continue; // The browser audit checks its nested media rule.
       const element = browser.document.createElement('span');
       element.className = classes;
       browser.document.body.append(element);
-      const expected = Object.entries(touchTextRoles).find(
-        ([name]) => name === role,
-      )?.[1];
+      const expected = uiTypeRoles[classes.split(' ')[0]?.slice(5) ?? ''];
       assert.ok(expected);
       const computed = browser.getComputedStyle(element);
       assert.equal(Number.parseFloat(computed.fontSize), expected.size, role);
@@ -315,6 +288,27 @@ await test('shared touch roles set the full size, line height, and weight', asyn
     }
   } finally {
     await browser.happyDOM.close();
+  }
+});
+
+await test('the design system lists each UI type role', async () => {
+  const guide = await readFile(
+    resolve(root, 'docs/development/design-system.md'),
+    'utf8',
+  );
+  const sizes = new Set(Object.values(uiTypeRoles).map(({ size }) => size));
+  assert.ok(sizes.size <= 6);
+  for (const [role, { size, line, weight }] of Object.entries(uiTypeRoles)) {
+    assert.equal(line % 4, 0, role);
+    const name = `\`text-${role}\``;
+    const row = guide.split('\n').find((line) => line.includes(`| ${name}`));
+    assert.ok(row, role);
+    const [, , utility, fine, narrowCoarse] = row
+      .split('|')
+      .map((cell) => cell.trim());
+    assert.equal(utility, name);
+    assert.equal(fine, `${size} px / ${line} px / ${weight}`);
+    assert.equal(narrowCoarse, fine);
   }
 });
 

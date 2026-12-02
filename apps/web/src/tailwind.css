@@ -159,9 +159,27 @@
   --spacing: 0.25rem;
   --spacing-header: 2.75rem;
   --spacing-touch-target: 2.75rem;
-  --spacing-touch-row: calc(
-    (var(--spacing-touch-target) - var(--text-ui--line-height)) / 2
+  --spacing-touch-header: calc(
+    var(--spacing-touch-target) + 3 * var(--spacing)
   );
+  --spacing-menu-row: var(--spacing);
+  --spacing-list-row: 0.5625rem;
+  --spacing-touch-row: calc(
+    (var(--spacing-touch-target) - var(--text-body--line-height)) / 2
+  );
+  --spacing-compact-control: calc(
+    var(--text-body--line-height) + 2 * var(--spacing-menu-row)
+  );
+  --spacing-control: calc(var(--text-body--line-height) + 3 * var(--spacing));
+  --spacing-key-cap: var(--text-key-cap--line-height);
+  --spacing-field-block: calc(
+    (var(--spacing-control) - var(--text-body--line-height)) / 2
+  );
+  --spacing-icon-inline: var(--text-group--line-height);
+  --spacing-icon-property: calc(var(--spacing-icon-inline) - var(--spacing));
+  --spacing-select-edge: calc(var(--spacing-icon-inline) + 5 * var(--spacing));
+  --spacing-icon-row-action: var(--spacing-icon-inline);
+  --spacing-icon-toolbar: var(--spacing-icon-inline);
   /*
    * The height of the frame: the visible part of the screen, which
    * `shell/viewport-fit.ts` writes while the iOS keyboard is open, and the
@@ -169,30 +187,6 @@
    */
   --spacing-viewport: var(--viewport-height, 100dvh);
 
-  --text-page: 1.125rem;
-  --text-page--line-height: 1.625rem;
-  --text-header: 0.875rem;
-  --text-header--line-height: 1.25rem;
-  --text-preview-first: 0.875rem;
-  --text-preview-first--line-height: 1.25rem;
-  --text-kbd: 0.6875rem;
-  --text-kbd--line-height: 1rem;
-  --text-control: 0.8125rem;
-  --text-control--line-height: 1.25rem;
-  --text-ui: 0.8125rem;
-  --text-ui--line-height: 1.25rem;
-  --text-group: 0.75rem;
-  --text-group--line-height: 1rem;
-  --text-help: 0.75rem;
-  --text-help--line-height: 1rem;
-  /* Titles and note annotations keep their size under either pointer. */
-  --text-title: 0.875rem;
-  --text-title--line-height: 1.375rem;
-  --text-code: 0.8125rem;
-  --text-code--line-height: 1.25rem;
-  --text-code--font-weight: 400;
-  --text-preview: 0.8125rem;
-  --text-preview--line-height: 1.25rem;
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
   --radius-lg: 0.5rem;
@@ -298,97 +292,40 @@
   --text-note-h6: 1em;
   --text-note-h6--line-height: 1.4;
   --font-weight-note-heading: 600;
-  /* The weight of a chosen row, which the completion list of the editor reads. */
-  --font-weight-medium: 500;
 }
 
-/* Fields share the body role. The iOS viewport rule prevents focus zoom. */
+/* UI type roles. Each role gives a size, line height and weight. */
+@theme static {
+  --text-title-page: 1.25rem;
+  --text-title-page--line-height: 1.75rem;
+  --text-title-page--font-weight: 600;
+  --text-title-header: 1rem;
+  --text-title-header--line-height: 1.5rem;
+  --text-title-header--font-weight: 600;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.25rem;
+  --text-body--font-weight: 400;
+  --text-label: 0.875rem;
+  --text-label--line-height: 1.25rem;
+  --text-label--font-weight: 500;
+  --text-secondary: 0.8125rem;
+  --text-secondary--line-height: 1.25rem;
+  --text-secondary--font-weight: 400;
+  --text-group: 0.75rem;
+  --text-group--line-height: 1rem;
+  --text-group--font-weight: 600;
+  --text-key-cap: 0.6875rem;
+  --text-key-cap--line-height: 1rem;
+  --text-key-cap--font-weight: 400;
+  --text-avatar: 0.6875rem;
+  --text-avatar--line-height: 1rem;
+  --text-avatar--font-weight: 600;
+}
+
 @variant wide-coarse {
   :root {
     --spacing-touch-target: 2.5rem;
   }
-}
-
-@variant narrow-coarse {
-  :root {
-    --text-page: 1.25rem;
-    --text-page--line-height: 1.75rem;
-    --text-header: 1.0625rem;
-    --text-header--line-height: 1.5rem;
-    --text-preview-first: 0.9375rem;
-    --text-preview-first--line-height: 1.375rem;
-    --text-code: 0.8125rem;
-    --text-code--line-height: 1.25rem;
-    --text-code--font-weight: 400;
-    --text-preview: 0.8125rem;
-    --text-preview--line-height: 1.125rem;
-    --text-control: 0.875rem;
-    --text-control--line-height: 1.25rem;
-    --text-ui: 0.875rem;
-    --text-ui--line-height: 1.25rem;
-    --text-help: 0.75rem;
-    --text-help--line-height: 1rem;
-    --text-group: 0.8125rem;
-    --text-group--line-height: 1.125rem;
-  }
-}
-
-/* Shared UI text roles. packages/ui/src/typography.ts names the contract. */
-@theme inline {
-  --text-title-page: var(--text-page);
-  --text-title-page--line-height: var(--text-page--line-height);
-  --text-title-page--font-weight: 600;
-}
-@theme inline {
-  --text-title-header: var(--text-header);
-  --text-title-header--line-height: var(--text-header--line-height);
-  --text-title-header--font-weight: 600;
-}
-@theme inline {
-  --text-body: var(--text-ui);
-  --text-body--line-height: var(--text-ui--line-height);
-  --text-body--font-weight: 400;
-}
-@theme inline {
-  --text-label: var(--text-control);
-  --text-label--line-height: var(--text-control--line-height);
-  --text-label--font-weight: 500;
-}
-@theme inline {
-  --text-value: var(--text-ui);
-  --text-value--line-height: var(--text-ui--line-height);
-  --text-value--font-weight: 400;
-}
-@theme inline {
-  --text-secondary: var(--text-help);
-  --text-secondary--line-height: var(--text-help--line-height);
-  --text-secondary--font-weight: 400;
-}
-@theme static {
-  --text-group--font-weight: 600;
-}
-@theme inline {
-  --text-small: var(--text-kbd);
-  --text-small--line-height: var(--text-kbd--line-height);
-  --text-small--font-weight: 400;
-}
-@theme inline {
-  --text-avatar: var(--text-kbd);
-  --text-avatar--line-height: var(--text-kbd--line-height);
-  --text-avatar--font-weight: 600;
-}
-@theme inline {
-  --text-preview-body: var(--text-preview);
-  --text-preview-body--line-height: var(--text-preview--line-height);
-  --text-preview-body--font-weight: 400;
-}
-@theme static {
-  --text-preview-first--font-weight: 600;
-}
-@theme inline {
-  --text-preview-heading: var(--text-preview);
-  --text-preview-heading--line-height: var(--text-preview--line-height);
-  --text-preview-heading--font-weight: 600;
 }
 
 /*
@@ -545,6 +482,7 @@
   --shadow-edge-bottom: var(--depth-edge-bottom);
 }
 
+@custom-variant glyph (& > svg);
 @custom-variant content-tree (& [role=tree]);
 @custom-variant content-figure-notes-code (& figure.notes-code);
 @custom-variant content-notes-code-label (& .notes-code-label);

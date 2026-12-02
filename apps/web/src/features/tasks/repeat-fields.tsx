@@ -12,6 +12,7 @@ import {
   RepeatIcon,
   CheckIcon,
   Inline,
+  ListRow,
   SelectField,
   Stack,
   fieldClassName,
@@ -91,12 +92,14 @@ export function RepeatFields({
         },
         { value: 'yearly', label: 'Yearly' },
       ].map(({ value, label }) => (
-        <Button
+        <ListRow
+          as="button"
+          density="menu"
           key={value}
-          variant="ghost"
-          size="compact"
-          className="justify-start! aria-pressed:bg-accent-surface"
-          ariaPressed={!custom && frequency === value}
+          label={label}
+          control={!custom && frequency === value && <CheckIcon />}
+          selected={!custom && frequency === value}
+          aria-pressed={!custom && frequency === value}
           onClick={() => {
             setCustom(false);
             change(
@@ -105,11 +108,7 @@ export function RepeatFields({
                 : null,
             );
           }}
-        >
-          <Inline as="span" gap={2}>
-            {label} {!custom && frequency === value && <CheckIcon />}
-          </Inline>
-        </Button>
+        />
       ))}
       <Button
         variant="ghost"

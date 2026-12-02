@@ -61,7 +61,7 @@ await test('task properties use the facts type and a full touch target', () => {
   );
   for (const token of [
     'text-secondary',
-    'h-7',
+    'h-compact-control',
     'coarse:h-touch-target',
     'px-1',
     'gap-1',
@@ -105,7 +105,7 @@ for (const value of [0, 0.24, 1, 4, 5, 50, 89, 90, 99, 100, 125])
     );
     assert.equal(
       classes.settingsValue,
-      `text-value ${value >= 100 ? 'text-danger' : 'text-muted'}`,
+      `text-body ${value >= 100 ? 'text-danger' : 'text-muted'}`,
     );
     assert.ok(classes.track.includes('overflow-hidden'));
   });
@@ -417,7 +417,9 @@ await test('a button names one appearance and one size', () => {
 await test('text buttons use the default and compact size roles', () => {
   for (const size of ['default', 'compact'] as const) {
     const parts = buttonClassName({ size }).split(' ');
-    assert.ok(parts.includes(size === 'default' ? 'h-8' : 'h-7'));
+    assert.ok(
+      parts.includes(size === 'default' ? 'h-control' : 'h-compact-control'),
+    );
     assert.ok(parts.includes(size === 'default' ? 'px-3' : 'px-2'));
     assert.ok(parts.includes('coarse:h-touch-target'));
     assert.ok(parts.includes('narrow-coarse:px-4'));
@@ -434,32 +436,22 @@ await test('icon targets have one focus outline and no text inset', () => {
       iconSize: size,
     }).split(' ');
     assert.ok(parts.includes('p-0'));
-    assert.ok(parts.includes('h-7'));
-    assert.ok(
-      parts.includes(
-        size === 'row'
-          ? 'narrow-coarse:h-9'
-          : size === 'toolbar'
-            ? 'narrow-coarse:size-10'
-            : 'coarse:size-touch-target',
-      ),
-    );
-    if (size === 'row' || size === 'toolbar')
-      assert.ok(parts.includes('wide-coarse:size-touch-target'));
+    assert.ok(parts.includes('size-compact-control'));
+    assert.ok(parts.includes('coarse:size-touch-target'));
     assert.ok(parts.includes('focus-visible:-outline-offset-2'));
     assert.ok(!parts.includes('focus-visible:outline-none'));
   }
 });
 
-await test('a disclosure keeps a narrow target clear of the folder glyph', () => {
+await test('a disclosure uses the full touch target around its glyph', () => {
   const parts = buttonClassName({
     compact: true,
     iconOnly: true,
     iconSize: 'row',
   }).split(' ');
-  assert.ok(parts.includes('coarse:w-8'));
-  assert.ok(parts.includes('narrow-coarse:h-9'));
-  assert.ok(parts.includes('wide-coarse:h-touch-target'));
+  assert.ok(parts.includes('size-compact-control'));
+  assert.ok(parts.includes('coarse:size-touch-target'));
+  assert.ok(parts.includes('p-0'));
 });
 
 await test('compact secondary actions keep their surface and padding', () => {
@@ -468,7 +460,7 @@ await test('compact secondary actions keep their surface and padding', () => {
     size: 'compact',
   }).split(' ');
   for (const part of [
-    'h-7',
+    'h-compact-control',
     'px-2',
     'coarse:h-touch-target',
     'narrow-coarse:px-4',
@@ -481,7 +473,7 @@ await test('compact secondary actions keep their surface and padding', () => {
 await test('a row has the line height plus equal padding', () => {
   const parts = rowClassName().split(' ');
   assert.ok(parts.includes('ui-tree-row'), 'the shared tree row role');
-  assert.ok(parts.includes('py-1'));
+  assert.ok(parts.includes('py-menu-row'));
   assert.ok(parts.includes('coarse:py-touch-row'));
   assert.equal(spacingSpec.fine.tree, 28);
   assert.equal(spacingSpec.coarse.tree, 36);
@@ -505,7 +497,9 @@ await test('a marked row states one mark for a choice and for a route', () => {
   const selected = rowClassName({ selected: true });
   const current = rowClassName({ current: true });
   assert.equal(selected, current);
-  assert.ok(selected.includes('bg-active text-strong text-label'));
+  assert.ok(selected.split(' ').includes('bg-active'));
+  assert.ok(selected.split(' ').includes('text-label'));
+  assert.ok(!selected.split(' ').includes('text-body'));
   // A marked row has nothing left to say on hover, so it states no hover.
   assert.ok(!selected.includes('hover:'), 'a marked row repeats its own mark');
   assert.ok(rowClassName().includes('hover:bg-hover hover:text-strong'));
@@ -551,7 +545,12 @@ await test('a bare field is a field with no box of its own', () => {
   for (const part of ['border-0', 'bg-transparent', 'outline-none'])
     assert.ok(parts.includes(part), part);
   assert.ok(parts.includes('text-body'), 'the body step of the chrome');
-  for (const part of ['h-8', 'coarse:h-touch-target', 'py-1', 'coarse:py-2'])
+  for (const part of [
+    'h-control',
+    'coarse:h-touch-target',
+    'py-field-block',
+    'coarse:py-touch-row',
+  ])
     assert.ok(parts.includes(part), `inner field space: ${part}`);
   assert.ok(!parts.some((part) => part.startsWith('rounded')), 'no radius');
 });
@@ -592,7 +591,7 @@ await test('an invalid field states the error on its edge alone', () => {
 
 await test('a key cap is the quietest step in the code face', () => {
   const cap = kbdClassName();
-  assert.ok(cap.includes('text-small'), 'the keyboard step');
+  assert.ok(cap.includes('text-key-cap'), 'the keyboard step');
   assert.ok(cap.includes('font-mono'), 'the code face');
   assert.ok(cap.includes('border-edge-line'), 'the resting edge');
   assert.ok(cap.includes('rounded-sm'), 'the smallest radius');
@@ -740,7 +739,7 @@ await test('a day of the calendar keeps one size in every state', () => {
     // neighbour.
     assert.ok(parts.includes('w-full'));
     assert.ok(parts.includes('ui-calendar-day'));
-    assert.ok(parts.includes('h-7'));
+    assert.ok(parts.includes('h-compact-control'));
     assert.ok(parts.includes('coarse:h-touch-target'));
     assert.equal(spacingSpec.fine.compact, 28);
     assert.ok(parts.includes('border'));

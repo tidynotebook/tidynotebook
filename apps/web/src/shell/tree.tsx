@@ -97,6 +97,7 @@ import {
   type RenameTarget,
 } from '../lib/tree-rename.ts';
 import {
+  rowSpacerClassName,
   treeIndentClassName,
   treeItemClassName,
   treeItemsClassName,
@@ -965,7 +966,7 @@ export function NoteTree({
                 indent={row.level - 1}
                 className={treeRowClassName({ wrapOnPhone: true })}
               >
-                <IconSlot className="ui-sidebar-slot" aria-hidden="true" />
+                <IconSlot className={rowSpacerClassName} aria-hidden="true" />
                 <span className="min-w-0 truncate text-muted">
                   This folder is empty.
                 </span>
@@ -1314,7 +1315,7 @@ function TreeRow({
               }
             ></IconButton>
           ) : (
-            <IconSlot className="ui-sidebar-slot" aria-hidden="true" />
+            <IconSlot className={rowSpacerClassName} aria-hidden="true" />
           )}
           <Inline gap={2} className="ui-sidebar-name min-w-0 flex-1">
             {icon}

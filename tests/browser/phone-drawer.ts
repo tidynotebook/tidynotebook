@@ -112,13 +112,13 @@ try {
         const actions = await controls();
         assert.equal(actions.length, width === 320 ? 4 : 5);
         for (const a of actions) {
-          assert.ok(a.width === 40 && a.height === 40);
+          assert.ok(a.width === 44 && a.height === 44);
           assert.ok(
             Math.abs(a.y - (actions[0]?.y ?? NaN)) < 0.5,
             'Actions stay on one line',
           );
         }
-        results.push(`${width} ${scheme}: one action line with 40 px targets`);
+        results.push(`${width} ${scheme}: one action line with 44 px targets`);
         if (width === 320) {
           const more = panel.getByRole('button', {
             name: 'More drawer actions',
@@ -293,7 +293,7 @@ try {
       });
       await footer.waitFor();
       const box = await footer.boundingBox();
-      assert.equal(box?.height, 32);
+      assert.equal(box?.height, phone ? 44 : 36);
       results.push(`${width} ${scheme}: compact footer`);
       await footer.click();
       const details = p.getByRole('dialog', {

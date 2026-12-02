@@ -57,7 +57,7 @@ export function KeyHint({
         (part, index) => (
           <Fragment key={`${String(index)}:${part.kind}`}>
             {part.kind === 'or' ? (
-              <span className="text-small text-muted">or</span>
+              <span className="text-secondary text-muted">or</span>
             ) : (
               <KeyCapHint cap={part.cap} />
             )}

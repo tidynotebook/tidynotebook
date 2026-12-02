@@ -15,6 +15,6 @@ export function PreviewBlock<T extends ElementType = 'pre'>({
 >): ReactNode {
   return createElement(as ?? 'pre', {
     ...props,
-    className: `${insetClasses({ pad: 3 })} m-0 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-edge-subtle bg-app font-mono text-code text-strong ${className}`,
+    className: `${insetClasses({ pad: 3 })} m-0 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-edge-subtle bg-app font-mono text-secondary text-strong ${className}`,
   });
 }
