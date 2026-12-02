@@ -418,8 +418,22 @@ try {
           const current = menu.querySelector('[aria-checked="true"]');
           if (!current)
             throw new Error('Choice menu must state the current item');
-          const style = getComputedStyle(menu);
+          const sheet = menu.closest('.phone-sheet');
+          const style = getComputedStyle(sheet ?? menu);
+          const probe = document.createElement('span');
+          probe.className = 'bg-card border-edge-subtle shadow-modal';
+          menu.append(probe);
+          const sheetPaint = getComputedStyle(probe);
+          const expectedSheet = {
+            surface: sheetPaint.backgroundColor,
+            border: sheetPaint.borderBottomColor,
+            shadow: sheetPaint.boxShadow,
+          };
+          probe.remove();
           return {
+            sheet: sheet !== null,
+            close: sheet?.querySelector('[aria-label="Close dialog"]') !== null,
+            expectedSheet,
             checked: menu.querySelectorAll('[aria-checked="true"]').length,
             check: current.querySelector('[data-menu-check] svg') !== null,
             filled: current.classList.contains('bg-active'),
@@ -431,7 +445,18 @@ try {
         assert.equal(state.checked, 1);
         assert.equal(state.check, true);
         assert.equal(state.filled, false);
-        if (scheme === 'dark') {
+        assert.equal(state.sheet, phone);
+        if (phone) {
+          assert.equal(state.close, true);
+          assert.deepEqual(
+            {
+              surface: state.surface,
+              border: state.border,
+              shadow: state.shadow,
+            },
+            state.expectedSheet,
+          );
+        } else if (scheme === 'dark') {
           assert.equal(state.surface, 'rgb(42, 42, 42)');
           assert.equal(state.border, 'rgb(58, 58, 57)');
           assert.ok(

@@ -159,7 +159,7 @@ browser('press', 'ArrowUp');
 waitFor("document.activeElement?.textContent.trim() === 'Unassigned'");
 browser('press', 'ArrowDown');
 waitFor(
-  "document.activeElement?.matches('button[aria-pressed]') && document.activeElement.textContent.trim() !== 'Unassigned'",
+  "document.activeElement?.matches('button[aria-checked]') && document.activeElement.textContent.trim() !== 'Unassigned'",
 );
 browser('press', 'ArrowUp');
 browser('press', 'Enter');
@@ -170,7 +170,7 @@ browser('press', 'Enter');
 browser('wait', search);
 browser('fill', search, 'Unassigned');
 browser('press', 'ArrowDown');
-waitFor("document.activeElement?.getAttribute('aria-pressed') === 'true'");
+waitFor("document.activeElement?.getAttribute('aria-checked') === 'true'");
 browser('press', 'Escape');
 waitFor(
   `!document.querySelector('${search}') && document.activeElement === document.querySelector('${assignee}')`,
