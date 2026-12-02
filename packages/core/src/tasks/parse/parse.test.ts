@@ -100,6 +100,7 @@ await test('member input accepts unique names and prefixes, including accents', 
     members: [
       { name: 'Priya Shah', accountId: 'priya' },
       { name: 'José Núñez', accountId: 'jose' },
+      { name: 'ΚΩΣΤΑΣ', accountId: 'kostas' },
     ],
   };
   for (const [name, accountId] of [
@@ -108,6 +109,8 @@ await test('member input accepts unique names and prefixes, including accents', 
     ['Priya Sh', 'priya'],
     ['JOSÉ', 'jose'],
     ['Jose\u0301 Nu\u0301', 'jose'],
+    ['ΚΩΣ', 'kostas'],
+    ['κως', 'kostas'],
   ] as const) {
     assert.deepEqual(parseTaskInput(`Meet +${name}`, people), {
       title: 'Meet',

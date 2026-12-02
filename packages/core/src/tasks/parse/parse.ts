@@ -66,7 +66,8 @@ function matches(text: string, grammar: string) {
 const timeWords =
   '(?:at )?(?:noon|[0-9]{1,2}:[0-9]{2}(?: ?(?:am|pm))?|[0-9]{1,2} ?(?:am|pm))';
 
-const memberName = (text: string) => text.normalize('NFC').toLowerCase();
+const memberName = (text: string) =>
+  text.normalize('NFC').toLowerCase().replaceAll('ς', 'σ');
 
 function memberMatches(text: string, members: readonly TaskMember[]) {
   const names = members.map((member) => ({
