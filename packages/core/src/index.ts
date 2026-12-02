@@ -722,6 +722,7 @@ export {
 } from './tasks/model.ts';
 export {
   isRepeatRule,
+  monthlyWeekdayOf,
   nextOccurrence,
   occurrenceOnOrAfter,
   type MonthlyDay,

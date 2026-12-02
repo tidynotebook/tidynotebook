@@ -1,10 +1,36 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { parseCalendarDate } from '../dates/calendar.ts';
 import {
+  monthlyWeekdayOf,
   nextOccurrence,
   occurrenceOnOrAfter,
   type RepeatRule,
 } from './repeat.ts';
+
+await test('the monthly weekday preset matches the selected date', () => {
+  for (const [date, weekday, ordinal] of [
+    ['2026-12-01', 2, 1],
+    ['2026-12-08', 2, 2],
+    ['2026-12-15', 2, 3],
+    ['2026-12-22', 2, 4],
+    ['2026-12-29', 2, 'last'],
+    ['2027-01-26', 2, 'last'],
+    ['2027-01-31', 7, 'last'],
+  ] as const) {
+    const anchor = parseCalendarDate(date);
+    assert.ok(anchor);
+    const on = monthlyWeekdayOf(anchor);
+    assert.deepEqual(on, { weekday, ordinal }, date);
+    assert.equal(
+      occurrenceOnOrAfter(
+        { pattern: { frequency: 'monthly', on }, anchor: date, interval: 1 },
+        date,
+      ),
+      date,
+    );
+  }
+});
 
 await test('a second Tuesday advances from the calendar anchor and skips missed months', () => {
   const rule: RepeatRule = {
