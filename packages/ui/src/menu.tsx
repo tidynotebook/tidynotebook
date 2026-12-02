@@ -563,7 +563,7 @@ export function Menu({
 
   return (
     <div
-      className={`relative flex min-w-0 max-w-full items-center ${trigger === 'avatar' ? 'coarse:max-md:-me-2' : ''}`}
+      className={`relative flex items-center ${trigger === 'avatar' ? 'coarse:max-md:-me-2' : ''} ${trigger === 'field' || trigger === 'property' ? 'min-w-0 max-w-full' : ''}`}
       ref={rootRef}
     >
       <span

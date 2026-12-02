@@ -28,7 +28,10 @@ assert.equal(browser('get', 'text', headerAdd), 'Add task');
 browser('focus', headerAdd);
 browser('press', 'Enter');
 browser('wait', '#task-title');
-assert.equal(browser('is', 'visible', '#task-line kbd'), 'false');
+assert.equal(
+  browser('eval', 'document.querySelector("#task-line kbd") === null'),
+  'true',
+);
 assert.equal(browser('get', 'attr', '#task-title', 'aria-required'), 'true');
 const taskRowFill =
   'getComputedStyle(document.querySelector("#task-title").closest(".ui-tree-row")).backgroundColor';
@@ -468,7 +471,10 @@ browser('open', inbox);
 browser('wait', headerAdd);
 browser('click', headerAdd);
 browser('wait', '#task-title');
-assert.equal(browser('is', 'visible', '#task-line kbd'), 'false');
+assert.equal(
+  browser('eval', 'document.querySelector("#task-line kbd") === null'),
+  'true',
+);
 browser('press', 'Escape');
 
 browser('set', 'viewport', '1440', '900');
@@ -500,7 +506,13 @@ browser('click', updatedTitle);
 browser('fill', titleField, 'Discard this');
 browser('press', 'Escape');
 browser('wait', updatedTitle);
-assert.equal(browser('is', 'visible', titleField), 'false');
+assert.equal(
+  browser(
+    'eval',
+    `document.querySelector(${JSON.stringify(titleField)}) === null`,
+  ),
+  'true',
+);
 browser('reload');
 browser('wait', updatedTitle);
 browser('wait', '--text', 'Ask for a Thursday morning slot.');
@@ -510,7 +522,10 @@ browser('open', inbox);
 browser('wait', headerAdd);
 browser('click', headerAdd);
 browser('wait', '#task-title');
-assert.equal(browser('is', 'visible', '#task-line kbd'), 'false');
+assert.equal(
+  browser('eval', 'document.querySelector("#task-line kbd") === null'),
+  'true',
+);
 browser('press', 'Escape');
 browser('open', address);
 browser('wait', updatedTitle);
@@ -518,4 +533,10 @@ browser('click', updatedTitle);
 browser('fill', titleField, 'Discard on phone');
 browser('press', 'Escape');
 browser('wait', '[role="dialog"] ' + updatedTitle);
-assert.equal(browser('is', 'visible', titleField), 'false');
+assert.equal(
+  browser(
+    'eval',
+    `document.querySelector(${JSON.stringify(titleField)}) === null`,
+  ),
+  'true',
+);
