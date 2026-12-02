@@ -233,6 +233,22 @@ try {
   await owner.getByText('Already a member.').waitFor();
   await inviteResults.getByRole('button', { name: 'Copy link' }).waitFor();
   await owner.getByRole('button', { name: 'Done', exact: true }).click();
+  const newInviteEmail = `new-${randomUUID()}@example.com`;
+  await owner
+    .getByRole('button', { name: 'Invite people', exact: true })
+    .click();
+  await owner.getByLabel('Email addresses').fill(newInviteEmail);
+  await owner.getByRole('button', { name: 'Send invite', exact: true }).click();
+  const createdInvite = owner.getByRole('dialog', { name: '1 invite created' });
+  await createdInvite.waitFor();
+  await owner
+    .locator('[data-member-row]')
+    .getByText(newInviteEmail, { exact: true })
+    .waitFor();
+  await screenshot(owner, 'invite-created-pending-desktop-light');
+  await createdInvite
+    .getByRole('button', { name: 'Done', exact: true })
+    .click();
   await Promise.all(
     [owner, editor].map((page) => page.goto(`${origin}${note}`)),
   );

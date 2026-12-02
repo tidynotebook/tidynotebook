@@ -450,10 +450,8 @@ export function WorkspaceMembers({
           workspaceId={workspaceId}
           workspaceName={workspaceName}
           seats={seats}
-          close={() => {
-            setInviteOpen(false);
-            refresh();
-          }}
+          close={() => setInviteOpen(false)}
+          onCreated={refresh}
         />
       ) : null}
       {rolePicker === null ? null : (
@@ -705,11 +703,13 @@ function InvitePeople({
   workspaceName,
   seats,
   close,
+  onCreated,
 }: {
   readonly workspaceId: string;
   readonly workspaceName: string;
   readonly seats: WorkspaceSeats | null;
   readonly close: () => void;
+  readonly onCreated: () => void;
 }): ReactNode {
   const [input, setInput] = useState('');
   const [role, setRole] = useState<WorkspaceInviteRole>('editor');
@@ -804,7 +804,11 @@ function InvitePeople({
             ? result.error.title
             : problemMessage(result.error),
         );
-      else setResults(result.data.results);
+      else {
+        setResults(result.data.results);
+        if (result.data.results.some((invite) => invite.outcome === 'created'))
+          onCreated();
+      }
     } catch {
       setProblem('Invitations could not be sent.');
     } finally {
