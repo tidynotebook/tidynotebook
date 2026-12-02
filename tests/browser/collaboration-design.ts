@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as pause } from 'node:timers/promises';
+import { syncNoticesPath } from '@notesapp/api-client';
 import { uiTypeRoles } from '../../tools/ui-type-roles.ts';
 import { narrowCoarseWidth } from '../../packages/ui/src/spacing.ts';
 import {
@@ -906,8 +907,9 @@ export async function runCollaborationAudit(
         await check(owner, 'presence');
 
         const reconnectContext = await newContext();
-        await reconnectContext.routeWebSocket('**/api/sync/notices', (socket) =>
-          socket.close(),
+        await reconnectContext.routeWebSocket(
+          (url) => url.pathname === syncNoticesPath,
+          (socket) => socket.close(),
         );
         const reconnect = await reconnectContext.newPage();
         await signIn(reconnect, fixture.editor);

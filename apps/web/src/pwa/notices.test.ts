@@ -1,14 +1,19 @@
 /**
  * Checks of the notices of two tabs of one account, over one fake channel,
- * one lease row, one fake stream and one driven clock.
+ * one lease row, fake streams and one driven clock.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { LeaseStore, NoticeHandlers, Schedule } from '@notesapp/sync';
-import { interestTtlMs } from '@notesapp/sync';
+import {
+  createNoticeCoordinator,
+  interestTtlMs,
+  offerRetryMs,
+} from '@notesapp/sync';
 import {
   interestChannelName,
   leaseTtlMs,
+  pollIntervalMs,
   readTabMessage,
   startTabNotices,
   suspendMs,
@@ -31,6 +36,8 @@ class World {
   readonly timers: { at: number; run: () => void; live: boolean }[] = [];
   owner: string | null = null;
   expiresAt = 0;
+  failStreamLoad = false;
+  streamLoadFailures = 0;
   readonly buses = new Map<string, Set<(message: unknown) => void>>();
   readonly streams = new Map<
     string,
@@ -68,8 +75,10 @@ class World {
     const listeners = this.buses.get(name) ?? new Set();
     this.buses.set(name, listeners);
     let mine: ((message: unknown) => void) | null = null;
+    let closed = false;
     return {
       post: (message) => {
+        assert.equal(closed, false, 'the channel is open');
         // A channel does not echo to its own sender.
         for (const listener of [...listeners])
           if (listener !== mine) listener(structuredClone(message));
@@ -80,6 +89,7 @@ class World {
         listeners.add(listener);
       },
       close: () => {
+        closed = true;
         if (mine !== null) listeners.delete(mine);
       },
     };
@@ -91,19 +101,31 @@ class World {
       accountId,
       tabId,
       channel: (name) => this.channel(name, () => {}),
-      offered: () => Promise.resolve(true),
-      connect: (handlers) => {
-        const sent: unknown[] = [];
-        const stream = { handlers, sent };
-        this.streams.set(tabId, stream);
-        return {
-          send: (text) => {
-            stream.sent.push(JSON.parse(text));
-          },
-          close: () => {
-            this.streams.delete(tabId);
-          },
-        };
+      loadStream: async () => {
+        if (this.failStreamLoad)
+          throw new Error('The stream module did not load.');
+        return (accountId, tabId, listeners) =>
+          createNoticeCoordinator(accountId, {
+            ...listeners,
+            offered: () => Promise.resolve(true),
+            encode: (generation, workspaceIds) =>
+              JSON.stringify({ kind: 'subscribe', generation, workspaceIds }),
+            open: (handlers) => {
+              const sent: unknown[] = [];
+              this.streams.set(tabId, { handlers, sent });
+              return {
+                send: (text) => {
+                  sent.push(JSON.parse(text));
+                },
+                close: () => {
+                  this.streams.delete(tabId);
+                },
+              };
+            },
+          });
+      },
+      streamLoadFailed: () => {
+        this.streamLoadFailures += 1;
       },
       // A frozen tab runs no timer, as a tab that the browser froze.
       schedule: (ms, run) =>
@@ -132,11 +154,11 @@ class World {
   }
 
   /** Answers ready and accepts the last set of a tab's stream. */
-  accept(tabId: string): unknown {
+  accept(tabId: string, liveNotes = false): unknown {
     const stream = this.streams.get(tabId);
     assert.ok(stream !== undefined, `the stream of ${tabId} is open`);
     stream.handlers.onOpen();
-    stream.handlers.onMessage({ kind: 'ready', accountId: account });
+    stream.handlers.onMessage({ kind: 'ready', accountId: account, liveNotes });
     const last = stream.sent.at(-1);
     assert.ok(last !== null && typeof last === 'object');
     const members: Record<string, unknown> = Object.fromEntries(
@@ -151,6 +173,39 @@ class World {
     return last;
   }
 }
+
+await test('a failed stream load leaves HTTP polling active and retries later', async () => {
+  const world = new World();
+  world.failStreamLoad = true;
+  const tab = world.tab('tab-a');
+  tab.open(w1);
+  await world.advance(0);
+  assert.equal(world.streamLoadFailures, 1);
+  assert.equal(world.streams.size, 0);
+  assert.equal(await tab.gate.hold(), true);
+  assert.equal(tab.interval(), pollIntervalMs);
+
+  world.failStreamLoad = false;
+  await world.advance(offerRetryMs);
+  assert.deepEqual(world.accept('tab-a'), {
+    kind: 'subscribe',
+    generation: 1,
+    workspaceIds: [w1],
+  });
+  await tab.stop();
+});
+
+await test('a tab closes its live stream before async lease cleanup', async () => {
+  const world = new World();
+  const tab = world.tab('tab-a');
+  await world.advance(0);
+  world.accept('tab-a', true);
+
+  const stopped = tab.stop();
+  assert.equal(world.streams.size, 0);
+  await stopped;
+  assert.equal(world.owner, null);
+});
 
 await test('the lease tab serves the open workspace of another tab', async () => {
   const world = new World();
@@ -169,7 +224,11 @@ await test('the lease tab serves the open workspace of another tab', async () =>
     generation: 1,
     workspaceIds: [w1, w2],
   });
-  assert.equal(world.streams.has('tab-b'), false);
+  assert.deepEqual(world.accept('tab-b'), {
+    kind: 'subscribe',
+    generation: 1,
+    workspaceIds: [w2],
+  });
   await a.stop();
   await b.stop();
 });
@@ -193,8 +252,7 @@ await test('a notice wakes the engine of its workspace in the lease tab', async 
 });
 
 await test('a change of the account reaches every tab of the account', async () => {
-  // Only the lease tab holds the stream, and each tab shows the account, so
-  // a lock or an unlock reaches them all (record 0201).
+  // A tab without an accepted subscription also hears the account change.
   const world = new World();
   const a = world.tab('tab-a');
   await world.advance(0);
@@ -238,7 +296,7 @@ await test('a tab that leaves or goes silent leaves the set', async () => {
   await c.stop();
 });
 
-await test('a second tab takes the lease and the stream when the first stops', async () => {
+await test('a second tab keeps its own stream and takes the lease when the first stops', async () => {
   const world = new World();
   const a = world.tab('tab-a');
   await world.advance(0);
@@ -246,12 +304,14 @@ await test('a second tab takes the lease and the stream when the first stops', a
   b.open(w2);
   await world.advance(0);
   assert.equal(world.streams.has('tab-a'), true);
+  const followerStream = world.streams.get('tab-b');
+  assert.ok(followerStream);
   await a.stop();
   assert.equal(world.owner, null);
   assert.equal(world.streams.has('tab-a'), false);
   await world.advance(Math.floor(leaseTtlMs / 3));
   assert.equal(await b.gate.hold(), true);
-  assert.equal(world.streams.has('tab-b'), true);
+  assert.equal(world.streams.get('tab-b'), followerStream);
   await b.stop();
 });
 

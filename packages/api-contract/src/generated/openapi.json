@@ -4363,6 +4363,17 @@
           },
           {
             "$ref": "#/components/parameters/SyncNoticeProtocolHeader"
+          },
+          {
+            "name": "tabId",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "description": "The browser tab identifier. A new stream replaces the previous reservation for this tab and account.",
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            }
           }
         ],
         "responses": {

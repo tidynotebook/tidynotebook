@@ -1,8 +1,8 @@
 /**
- * The notice coordinator of one account in the lease tab (records 0124, 0130).
+ * The notice coordinator of one account in a tab (records 0124, 0130).
  *
- * The coordinator holds the one notice stream of the tab while the tab holds
- * the sender lease and the server offers the stream. It sends the whole
+ * The coordinator holds the notice stream while the server offers it.
+ * A caller can limit the stream to the tab that holds the lease. It sends the whole
  * subscription set with a newer generation each time the set changes, and it
  * turns what the server sends into wakes of the engines:
  *
@@ -30,15 +30,15 @@
  */
 import type { SyncNoticesServerMessage } from '@notesapp/api-client';
 import type { LeaseKeeper, Schedule } from './lease-keeper.ts';
-
-/** How often the coordinator asks again whether the server offers notices. */
-export const offerRetryMs = 5 * 60_000;
+import { maxSubscribedWorkspaces, offerRetryMs } from './notice-policy.ts';
+export {
+  engineInterval,
+  maxSubscribedWorkspaces,
+  offerRetryMs,
+} from './notice-policy.ts';
 
 /** The longest wait of the wake that a closed stream gives the engines. */
 export const closeWakeSpreadMs = 5_000;
-
-/** The most workspaces of one set, the bound of the contract. */
-export const maxSubscribedWorkspaces = 1000;
 
 /** One open transport. It reconnects by itself until it is closed. */
 export type NoticeSocket = {
@@ -58,7 +58,7 @@ export type NoticeHandlers = {
 
 /** What the coordinator needs from the tab. */
 export type CoordinatorPorts = {
-  readonly keeper: LeaseKeeper;
+  readonly keeper?: LeaseKeeper;
   /** Whether the server offers the subprotocol of the stream now. */
   readonly offered: () => Promise<boolean>;
   /** Opens the transport. */
@@ -123,6 +123,7 @@ export function createNoticeCoordinator(
   const random = ports.random ?? Math.random;
   let checking = false;
   let stopLease: (() => void) | null = null;
+  const canConnect = (): boolean => ports.keeper?.held() ?? true;
 
   const setAccepted = (next: number | null): void => {
     const before = accepted !== null;
@@ -135,10 +136,14 @@ export function createNoticeCoordinator(
     const current = socket;
     socket = null;
     ready = false;
-    if (liveReady) ports.liveMessage?.(null);
+    const wasLive = liveReady;
     liveReady = false;
-    setAccepted(null);
-    current?.close();
+    try {
+      setAccepted(null);
+      if (wasLive) ports.liveMessage?.(null);
+    } finally {
+      current?.close();
+    }
   };
 
   const finish = (reason: StreamEnd): void => {
@@ -228,7 +233,7 @@ export function createNoticeCoordinator(
 
   const connect = async (): Promise<void> => {
     if (!running || socket !== null || end !== null || checking) return;
-    if (!ports.keeper.held()) return;
+    if (!canConnect()) return;
     checking = true;
     let offered = false;
     try {
@@ -239,7 +244,7 @@ export function createNoticeCoordinator(
       checking = false;
     }
     if (!running || socket !== null || end !== null) return;
-    if (!offered || !ports.keeper.held()) {
+    if (!offered || !canConnect()) {
       later();
       return;
     }
@@ -281,10 +286,11 @@ export function createNoticeCoordinator(
     start: () => {
       if (running) return;
       running = true;
-      stopLease = ports.keeper.onChange((held) => {
-        if (held) void connect();
-        else close();
-      });
+      stopLease =
+        ports.keeper?.onChange((held) => {
+          if (held) void connect();
+          else close();
+        }) ?? null;
       void connect();
     },
     stop: () => {
@@ -314,22 +320,4 @@ export function createNoticeCoordinator(
     },
     ended: () => end,
   };
-}
-
-/**
- * The rest of an engine between two passes.
- *
- * While a set is accepted, a notice asks for each pass that matters, so the
- * engine reads only as a safety check, at a long interval with a random part
- * that keeps many tabs apart. Without one, the engine reads on its poll
- * interval, as a device with no stream always did.
- */
-export function engineInterval(
-  healthy: boolean,
-  pollMs: number,
-  random: () => number,
-): number {
-  if (!healthy) return pollMs;
-  const safetyMs = 5 * 60_000;
-  return Math.round(safetyMs * (0.8 + 0.4 * random()));
 }

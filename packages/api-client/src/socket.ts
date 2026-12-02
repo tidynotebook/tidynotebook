@@ -19,6 +19,7 @@ import {
   syncNoticesProtocol,
   type SyncNoticesServerMessage,
 } from './generated/socket.gen.ts';
+import type { OpenSyncNoticesData } from './generated/types.gen.ts';
 
 /** The reconnect settings of one transport. */
 export type ReconnectSettings = {
@@ -73,13 +74,14 @@ export function connectSyncNotices(
   handlers: SyncNoticesHandlers,
   options: {
     readonly random?: () => number;
+    readonly query?: OpenSyncNoticesData['query'];
     /** The socket class, which a test replaces with a fake. */
     readonly socketClass?: unknown;
   } = {},
 ): SyncNoticesTransport {
   const settings = reconnectSettings(options.random ?? Math.random);
   const socket = new ReconnectingWebSocket(
-    syncNoticesAddress(origin),
+    syncNoticesAddress(origin, options.query),
     [syncNoticesProtocol],
     {
       ...settings,

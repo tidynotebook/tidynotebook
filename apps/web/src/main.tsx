@@ -12,6 +12,7 @@ import { configureClient } from '@notesapp/api-client';
 import { AppProviders } from './app.tsx';
 import { AppRouter } from './router.tsx';
 import { registerServiceWorker } from './pwa/lifecycle.ts';
+import { startSyncTab } from './pwa/sync-tab.ts';
 import './tailwind.css';
 import { removeRetiredWritingTips } from './lib/retired-writing-tips.ts';
 
@@ -22,10 +23,13 @@ registerServiceWorker();
 const root = document.getElementById('root');
 if (root === null) throw new Error('The application root is missing.');
 
-createRoot(root).render(
-  <StrictMode>
-    <AppProviders>
-      <AppRouter />
-    </AppProviders>
-  </StrictMode>,
-);
+const app = createRoot(root);
+startSyncTab((tabId, currentTabId) => {
+  app.render(
+    <StrictMode>
+      <AppProviders tabId={tabId} currentTabId={currentTabId}>
+        <AppRouter />
+      </AppProviders>
+    </StrictMode>,
+  );
+});
