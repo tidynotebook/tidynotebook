@@ -71,6 +71,7 @@ export type LogEventFields = {
   readonly 'welcome_note.failed': { readonly code: string };
   readonly 'welcome_note.refused': { readonly code: string };
   readonly 'web.problem': { readonly problemCode: string };
+  readonly 'web.notices_unavailable': Record<string, never>;
   /**
    * A route boundary of the web application held a render failure
    * (record 0161). The record names the boundary and the name of the error
@@ -115,6 +116,7 @@ export const logEventCatalog = {
   'welcome_note.failed': { level: 'error', fields: ['code'] },
   'welcome_note.refused': { level: 'warn', fields: ['code'] },
   'web.problem': { level: 'warn', fields: ['problemCode'] },
+  'web.notices_unavailable': { level: 'warn', fields: [] },
   'web.render_failed': {
     level: 'error',
     fields: ['scope', 'cause', 'errorName'],

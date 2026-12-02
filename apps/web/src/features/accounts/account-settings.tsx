@@ -25,12 +25,12 @@ import {
   CalendarIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  CloseIcon,
   ComputerIcon,
   BellIcon,
   TaskListIcon,
   Dialog,
   DialogBody,
+  DialogClose,
   DialogFooter,
   DialogHeaderActionsContext,
   DownloadIcon,
@@ -668,6 +668,7 @@ function ProfileSettings({
             variant="secondary"
             size="compact"
             label="Edit name"
+            className="min-w-12"
             buttonRef={nameButton}
             onClick={() => {
               setEditing(true);
@@ -685,6 +686,7 @@ function ProfileSettings({
         label="Email"
         help="Use this address to sign in."
         value={email ?? 'No address linked'}
+        reserveAction={!phone}
       />
     </SettingsSection>
   );
@@ -1208,13 +1210,8 @@ export function SettingsModal({
                 >
                   {settingsTitle}
                 </HeaderTitle>
-                <HeaderSlot side="trailing">
-                  <IconButton
-                    size="header"
-                    glyph={<CloseIcon />}
-                    label="Close Settings"
-                    onClick={closeSettings}
-                  />
+                <HeaderSlot side="trailing" targetWidth>
+                  <DialogClose label="Close Settings" onClose={closeSettings} />
                 </HeaderSlot>
               </ContentHeader>
               <Region
@@ -1409,11 +1406,9 @@ export function SettingsModal({
                     className="flex shrink-0 items-center empty:hidden"
                   />
                   <HeaderSlot side="trailing" targetWidth>
-                    <IconButton
-                      size="header"
-                      glyph={<CloseIcon />}
+                    <DialogClose
                       label="Close Settings"
-                      onClick={closeSettings}
+                      onClose={closeSettings}
                     />
                   </HeaderSlot>
                 </Inline>

@@ -40,6 +40,7 @@ export type GatewayStores = {
   readonly reserveStream: (
     id: string,
     accountId: string,
+    tabId: string | null,
     ttlMs: number,
     limit: number,
   ) => Promise<boolean>;
@@ -101,6 +102,13 @@ export type GatewayLog = {
   readonly listenerRestored: () => void;
 };
 
+type StreamBinding = {
+  readonly accountId: string;
+  readonly sessionId: string;
+  readonly tabId?: string | null;
+  readonly name?: string;
+};
+
 /** The gateway of one process. */
 export type NoticeGateway = {
   /** Opens the listener and starts the timers. */
@@ -108,11 +116,9 @@ export type NoticeGateway = {
   /** The subprotocols that a client may open now. */
   readonly offered: () => readonly string[];
   /** Admits one upgrade of a verified session, or names the refusal. */
-  readonly admit: (binding: {
-    readonly accountId: string;
-    readonly sessionId: string;
-    readonly name?: string;
-  }) => Promise<
+  readonly admit: (
+    binding: StreamBinding,
+  ) => Promise<
     | { readonly ok: true; readonly open: (socket: StreamSocket) => void }
     | { readonly ok: false; readonly reason: AdmissionRefusal }
   >;
@@ -134,6 +140,7 @@ type Stream = {
   readonly accountId: string;
   readonly sessionId: string;
   readonly reservationId: string;
+  readonly slotKey: string;
   subscription: NoticeSubscription;
   changed: Set<string>;
   /** The account of the stream changed, so the next batch says so. */
@@ -141,8 +148,15 @@ type Stream = {
   batchQueued: boolean;
   work: Promise<void>;
   sent: number[];
-  alive: boolean;
+  awaitingPong: boolean;
+  renewing: boolean;
+  expiryTimer?: NodeJS.Timeout;
   closed: boolean;
+};
+
+type StreamSlot = {
+  pending: boolean;
+  stream: Stream | null;
 };
 
 const channel = findChannel('syncNotices');
@@ -173,8 +187,8 @@ export function createNoticeGateway(options: {
 }): NoticeGateway {
   const { stores, bounds, log } = options;
   const streams = new Set<Stream>();
+  const slots = new Map<string, StreamSlot>();
   const byWorkspace = new Map<string, Set<Stream>>();
-  let pending = 0;
   let draining = false;
   let gap = false;
   let graceTimer: NodeJS.Timeout | null = null;
@@ -337,16 +351,30 @@ export function createNoticeGateway(options: {
     });
   };
 
+  const release = (reservationId: string): void => {
+    void stores.releaseStream(reservationId).catch(() => {
+      // The reservation expires on its own.
+    });
+  };
+
+  const freeSlot = (key: string, slot: StreamSlot): void => {
+    if (!slot.pending && slot.stream === null) slots.delete(key);
+  };
+
   /** Removes a stream and gives back its reservation. */
-  const finish = (stream: Stream, reason: StopReason): void => {
+  const finish = (stream: Stream, reason: StopReason | 'replaced'): void => {
     if (!streams.delete(stream)) return;
+    const slot = slots.get(stream.slotKey);
+    if (slot?.stream === stream) {
+      slot.stream = null;
+      freeSlot(stream.slotKey, slot);
+    }
     stream.closed = true;
+    clearTimeout(stream.expiryTimer);
+    release(stream.reservationId);
     options.live?.remove(stream.live);
     for (const id of stream.subscription.workspaceIds)
       byWorkspace.get(id)?.delete(stream);
-    void stores.releaseStream(stream.reservationId).catch(() => {
-      // The reservation expires on its own.
-    });
     log.closed(reason);
   };
 
@@ -364,6 +392,15 @@ export function createNoticeGateway(options: {
 
   const stopAll = (reason: StopReason): void => {
     for (const stream of [...streams]) stop(stream, reason);
+  };
+
+  const watchExpiry = (stream: Stream, startedAt: number): void => {
+    clearTimeout(stream.expiryTimer);
+    // The store sets the expiry at or after the request starts.
+    stream.expiryTimer = setTimeout(
+      () => stop(stream, 'unavailable'),
+      Math.max(0, startedAt + bounds.reservationTtlMs - performance.now()),
+    ).unref();
   };
 
   const onMessage = (stream: Stream, text: string | null): void => {
@@ -392,12 +429,11 @@ export function createNoticeGateway(options: {
   };
 
   const open = (
-    binding: {
-      readonly accountId: string;
-      readonly sessionId: string;
-      readonly name?: string;
-    },
+    binding: StreamBinding,
     reservationId: string,
+    slotKey: string,
+    slot: StreamSlot,
+    startedAt: number,
     socket: StreamSocket,
   ): void => {
     const stream: Stream = {
@@ -414,21 +450,41 @@ export function createNoticeGateway(options: {
       accountId: binding.accountId,
       sessionId: binding.sessionId,
       reservationId,
+      slotKey,
       subscription: emptySubscription,
       changed: new Set(),
       accountChanged: false,
       batchQueued: false,
       work: Promise.resolve(),
       sent: [],
-      alive: true,
+      awaitingPong: false,
+      renewing: false,
       closed: false,
     };
     streams.add(stream);
+    slot.stream = stream;
+    watchExpiry(stream, startedAt);
     socket.onMessage((text) => {
       onMessage(stream, text);
     });
     socket.onPong(() => {
-      stream.alive = true;
+      if (stream.closed || !socket.isOpen() || !stream.awaitingPong) return;
+      stream.awaitingPong = false;
+      if (stream.renewing) return;
+      stream.renewing = true;
+      const startedAt = performance.now();
+      void stores
+        .renewStream(stream.reservationId, bounds.reservationTtlMs)
+        .then(
+          (renewed) => {
+            stream.renewing = false;
+            if (!renewed) stop(stream, 'unavailable');
+            else if (!stream.closed) watchExpiry(stream, startedAt);
+          },
+          () => {
+            stop(stream, 'unavailable');
+          },
+        );
     });
     socket.onClose(() => {
       finish(stream, 'client_closed');
@@ -515,13 +571,13 @@ export function createNoticeGateway(options: {
       if (listener !== null) return;
       listener = options.listener({ onHint, onLost, onListening });
       every(bounds.heartbeatMs, () => {
-        for (const stream of [...streams]) {
-          if (!stream.alive) {
+        for (const stream of streams) {
+          if (!stream.socket.isOpen() || stream.awaitingPong) {
+            finish(stream, stream.awaitingPong ? 'heartbeat' : 'client_closed');
             stream.socket.terminate();
-            finish(stream, 'heartbeat');
             continue;
           }
-          stream.alive = false;
+          stream.awaitingPong = true;
           stream.socket.ping();
         }
       });
@@ -532,19 +588,6 @@ export function createNoticeGateway(options: {
             await options.live?.recheck(stream.live);
           });
         }
-      });
-      every(bounds.reservationRenewMs, () => {
-        for (const stream of [...streams])
-          void stores
-            .renewStream(stream.reservationId, bounds.reservationTtlMs)
-            .then(
-              (renewed) => {
-                if (!renewed) stop(stream, 'unavailable');
-              },
-              () => {
-                stop(stream, 'unavailable');
-              },
-            );
       });
     },
 
@@ -560,45 +603,73 @@ export function createNoticeGateway(options: {
       };
       if (draining) return refuse('draining');
       if (listener?.listening() !== true) return refuse('listener');
-      if (streams.size + pending >= bounds.streamsPerProcess)
+      const reservationId = randomUUID();
+      const slotKey =
+        binding.tabId == null
+          ? reservationId
+          : `${binding.accountId}:${binding.tabId}`;
+      const existing = slots.get(slotKey);
+      if (
+        existing?.pending ||
+        (existing === undefined && slots.size >= bounds.streamsPerProcess)
+      )
         return refuse('process_limit');
-      pending += 1;
+      const slot = existing ?? { pending: false, stream: null };
+      slot.pending = true;
+      slots.set(slotKey, slot);
+      const leavePending = (): void => {
+        slot.pending = false;
+        freeSlot(slotKey, slot);
+      };
       let admitted = false;
       try {
-        const reservationId = randomUUID();
+        const startedAt = performance.now();
         const reserved = await stores.reserveStream(
           reservationId,
           binding.accountId,
+          binding.tabId ?? null,
           bounds.reservationTtlMs,
           bounds.streamsPerAccount,
         );
         if (!reserved) return refuse('account_limit');
+        // Another process discovers its replacement when it renews on Pong.
+        const replaced = slot.stream;
+        if (replaced !== null) {
+          finish(replaced, 'replaced');
+          replaced.socket.terminate();
+        }
         admitted = true;
         let settled = false;
         const deadline = setTimeout(() => {
           if (settled) return;
           settled = true;
-          pending -= 1;
-          void stores.releaseStream(reservationId).catch(() => {});
+          leavePending();
+          release(reservationId);
         }, bounds.openDeadlineMs);
         deadline.unref();
         return {
           ok: true,
           open: (socket) => {
-            if (settled || draining) {
+            if (settled) {
               socket.close(closeCodes.draining);
               return;
             }
             settled = true;
-            pending -= 1;
             clearTimeout(deadline);
-            open(binding, reservationId, socket);
+            if (draining || !socket.isOpen()) {
+              leavePending();
+              release(reservationId);
+              socket.close(closeCodes.draining);
+              return;
+            }
+            open(binding, reservationId, slotKey, slot, startedAt, socket);
+            leavePending();
           },
         };
       } catch {
         return refuse('store_unavailable');
       } finally {
-        if (!admitted) pending -= 1;
+        if (!admitted) leavePending();
       }
     },
 

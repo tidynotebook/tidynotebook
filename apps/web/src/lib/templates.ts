@@ -18,7 +18,7 @@ import {
   type TemplateFolderProblem,
   type TemplateSettings,
 } from '@notesapp/core';
-import { dateOfInstant } from './calendar-month.ts';
+import { dateOfInstant } from './daily-note.ts';
 import { cachedObject, type MemberSettingsState } from './member-settings.ts';
 import { baseNameOf, displayNoteName, folderOf } from './note-name.ts';
 import type { PaletteChoice, PalettePick } from './palette-items.ts';

@@ -36,18 +36,23 @@ export function TaskNavigation({
   const location = useLocation(),
     now = useNow();
   return (
-    <Stack as="nav" gap={0.5} aria-label="Task lists">
-      {taskLists.map((list, index) => (
-        <TaskNavigationRow
-          key={list.id}
-          list={list}
-          index={index}
-          workspaceId={workspaceId}
-          view={view}
-          now={now}
-          pathname={location.pathname}
-          onNavigate={onNavigate}
-        />
+    <Stack as="nav" gap={3} aria-label="Task lists">
+      {[taskLists.slice(0, 4), taskLists.slice(4)].map((lists, group) => (
+        <Stack key={lists[0]?.id} gap={0.5}>
+          {group === 1 && <SectionHeading label="Assigned" />}
+          {lists.map((list) => (
+            <TaskNavigationRow
+              key={list.id}
+              list={list}
+              index={taskLists.indexOf(list)}
+              workspaceId={workspaceId}
+              view={view}
+              now={now}
+              pathname={location.pathname}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </Stack>
       ))}
     </Stack>
   );
@@ -87,26 +92,23 @@ function TaskNavigationRow({
           view.zoneOf,
         ).length;
   return (
-    <Stack gap={1}>
-      {id === 'assigned-to-me' && <SectionHeading label="Assigned" />}
-      <Link
-        className={rowClassName({
-          current: selected,
-          className: 'ui-sidebar-row',
-        })}
-        to={to}
-        aria-current={selected ? 'page' : undefined}
-        onClick={onNavigate}
-      >
-        <Inline gap={2} className="min-w-0 flex-1">
-          <Icon />
-          <span>{label}</span>
-        </Inline>
-        {count !== null && (
-          <span className="text-secondary text-muted">{count}</span>
-        )}
-      </Link>
-    </Stack>
+    <Link
+      className={rowClassName({
+        current: selected,
+        className: 'ui-sidebar-row',
+      })}
+      to={to}
+      aria-current={selected ? 'page' : undefined}
+      onClick={onNavigate}
+    >
+      <Inline gap={2} className="min-w-0 flex-1">
+        <Icon />
+        <span>{label}</span>
+      </Inline>
+      {count !== null && (
+        <span className="text-secondary text-muted">{count}</span>
+      )}
+    </Link>
   );
 }
 

@@ -30,6 +30,7 @@ const { values } = parseArgs({
   },
 });
 const origin = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3000';
+const noticeAddress = new URL(syncNoticesAddress(origin));
 const output = join(
   process.env.UI_AUDIT_OUTPUT ?? '.local-app/ui-audit',
   values['self-test'] ? 'self-test' : '',
@@ -306,12 +307,22 @@ try {
           const context =
             draft ?? (state.public ? guest : state.member ? member : signedIn);
           const page = await context.newPage();
+          const viewport = {
+            ...contextOptions.viewport,
+            height: state.viewportHeight ?? contextOptions.viewport.height,
+          };
+          if (state.viewportHeight) await page.setViewportSize(viewport);
           const waitForAppIdle = observeAppRequests(page, origin);
           page.setDefaultTimeout(8000);
           const connections: WebSocketRoute[] = [];
-          await page.routeWebSocket(syncNoticesAddress(origin), (socket) => {
-            connections.push(socket.connectToServer());
-          });
+          await page.routeWebSocket(
+            (url) =>
+              url.origin === noticeAddress.origin &&
+              url.pathname === noticeAddress.pathname,
+            (socket) => {
+              connections.push(socket.connectToServer());
+            },
+          );
           await page.addInitScript((showNotice) => {
             localStorage.setItem(
               'notesapp.persistence-asked',
@@ -405,7 +416,7 @@ try {
             );
             assert.deepEqual(
               [report.width, report.height],
-              [contextOptions.viewport.width, contextOptions.viewport.height],
+              [viewport.width, viewport.height],
             );
             const expected = baseline.filter(
               (entry) => entry.mode === name && entry.state === state.name,
@@ -423,7 +434,23 @@ try {
             );
             if (values['self-test'] && !failures.length) {
               for (const fault of injections) {
-                const style = await page.addStyleTag({ content: fault.css });
+                const style =
+                  fault.css === undefined
+                    ? null
+                    : await page.addStyleTag({ content: fault.css });
+                const mutation = fault.removeAttribute;
+                const mutated = mutation
+                  ? page.locator(mutation.selector).last()
+                  : null;
+                const removed =
+                  mutation && mutated
+                    ? await mutated.evaluate((element, name) => {
+                        const value = element.getAttribute(name);
+                        element.removeAttribute(name);
+                        return value;
+                      }, mutation.name)
+                    : null;
+                if (mutation) assert.notEqual(removed, null);
                 try {
                   const changed = await page.evaluate(
                     checkLayout,
@@ -453,9 +480,15 @@ try {
                     `${fault.name}: ${detected ? 'detected' : 'missed'} ${fault.rule}\n`,
                   );
                 } finally {
-                  await style.evaluate((node) =>
+                  await style?.evaluate((node) =>
                     node.parentNode?.removeChild(node),
                   );
+                  if (mutation && mutated && removed !== null)
+                    await mutated.evaluate(
+                      (element, { name, value }) =>
+                        element.setAttribute(name, value),
+                      { name: mutation.name, value: removed },
+                    );
                 }
               }
             }

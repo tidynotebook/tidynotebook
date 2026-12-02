@@ -51,7 +51,10 @@ export type TaskQueueEntry = {
   readonly conflicts: readonly string[];
 };
 
-export type TaskDirectoryMember = TaskMember & { readonly owner: boolean };
+export type TaskDirectoryMember = TaskMember & {
+  readonly owner: boolean;
+  readonly colorSlot?: number;
+};
 
 export type TaskAnswer = TaskMutation | EmptiedTaskTrash;
 export type TaskQueueStore = {

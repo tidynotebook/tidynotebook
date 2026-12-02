@@ -993,8 +993,8 @@ async function composeApp(
     stores: {
       noticeAccess: (sessionId, accountId) =>
         identity.noticeAccess(sessionId, accountId),
-      reserveStream: (id, accountId, ttlMs, limit) =>
-        coordination.reserveStream(id, accountId, ttlMs, limit),
+      reserveStream: (id, accountId, tabId, ttlMs, limit) =>
+        coordination.reserveStream(id, accountId, tabId, ttlMs, limit),
       renewStream: (id, ttlMs) => coordination.renewStream(id, ttlMs),
       releaseStream: (id) => coordination.releaseStream(id),
     },

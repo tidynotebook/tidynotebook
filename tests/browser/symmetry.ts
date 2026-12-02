@@ -391,7 +391,21 @@ export async function auditComposition(page: Page) {
       const headerBox = header.getBoundingClientRect();
       const slot = leading?.getBoundingClientRect();
       const glyph = closeGlyph?.getBoundingClientRect();
-      check(close, 'sheet header has glyph slots', slot && glyph ? 1 : 0, 1, 0);
+      const compact = header.getAttribute('data-sheet-title-align') === 'start';
+      check(
+        close,
+        'sheet header has glyph slots',
+        glyph && (compact || slot) ? 1 : 0,
+        1,
+        0,
+      );
+      if (header.matches('.ui-sheet-header') && glyph)
+        check(
+          close,
+          'sheet Close glyph inset',
+          headerBox.right - glyph.right,
+          parseFloat(getComputedStyle(header).paddingRight),
+        );
       if (slot && glyph) {
         // A sheet with no Back keeps its leading glyph slot empty.
         const left =
@@ -673,7 +687,12 @@ export async function auditComposition(page: Page) {
           side,
         );
       } else {
-        const inset = e.hasAttribute('data-row-disclosure') && !coarse ? 4 : 0;
+        const inset =
+          e.hasAttribute('data-row-disclosure') && !coarse
+            ? 4
+            : coarse && e.hasAttribute('data-toolbar-leading')
+              ? 2
+              : 0;
         check(e, 'icon button left inset', parseFloat(s.paddingLeft), inset);
         check(e, 'icon button right inset', parseFloat(s.paddingRight), 0);
       }

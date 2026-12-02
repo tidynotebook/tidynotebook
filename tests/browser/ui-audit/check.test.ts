@@ -83,6 +83,24 @@ async function cases(
   assert.deepEqual(clean.findings, []);
 }
 
+void test('C8 checks the right edge of a wide editor toolbar column', async () => {
+  const editor = (width: number) => `<main>
+    <div data-note-toolbar-column style="width:${width}px;height:24px;margin-left:40px">Tools</div>
+    <div class="cm-content"><div class="cm-line" style="margin-inline:46px;width:400px">Note</div></div>
+  </main>`;
+  await cases('C8 column alignment', editor(500), editor(400));
+});
+
+void test('C3 checks that a picker footer is outside its scrolling fields', async () => {
+  const picker = (
+    panelOverflow: string,
+  ) => `<div role="dialog" data-overlay-align="start" style="width:300px;height:120px;display:flex;flex-direction:column;overflow-y:${panelOverflow}">
+    <div style="flex:1;overflow-y:auto"><p style="height:200px">Fields</p></div>
+    <div data-dialog-footer style="height:32px;flex-shrink:0">Actions</div>
+  </div>`;
+  await cases('C3 picker footer', picker('auto'), picker('hidden'));
+});
+
 void test('C1 finds overlapping controls in one layer', () =>
   cases(
     'C1 overlap',
@@ -418,6 +436,20 @@ void test('C3 finds duplicate Close and Cancel actions', () =>
     '<div role="dialog"><button>Cancel</button></div>',
   ));
 
+void test('C3 accepts a shared form footer beside a close icon', async () => {
+  const report = await measure(`<div data-notes-dialog-root>
+    <div role="dialog"><button aria-label="Close dialog"><svg width="12" height="12"><path d="M0 0 L12 12"/></svg></button>
+    <footer data-dialog-footer><button>Cancel</button><button type="submit">Save</button></footer></div></div>`);
+  assert.deepEqual(report.findings, []);
+});
+
+void test('C3 requires the shared footer for dialog actions', () =>
+  cases(
+    'C3 shared footer',
+    '<div data-notes-dialog-root><div role="dialog"><footer><button>Done</button></footer></div></div>',
+    '<div data-notes-dialog-root><div role="dialog"><footer data-dialog-footer><button>Done</button></footer></div></div>',
+  ));
+
 void test('C3 checks that a sheet footer is visible without scrolling', () => {
   const sheet = (
     top: number,
@@ -503,7 +535,7 @@ void test('C4 checks the Settings section action recipe and size', () => {
 void test('C8 checks the popover start and the page column end', async () => {
   const view = (left: number, panelWidth: number) =>
     `<main class="ui-page-column" style="width:270px"><button style="margin-left:20px" aria-expanded="true" aria-controls="menu">Priority</button></main>
-    <div id="menu" role="menu" style="position:absolute;left:${left}px;top:60px;width:${panelWidth}px">P1</div>`;
+    <div id="menu" role="menu" data-overlay-align="start" style="position:absolute;left:${left}px;top:60px;width:${panelWidth}px">P1</div>`;
   await cases('C8 overlay edge', view(35, 100), view(20, 100), {
     state: 'tasks-composer-priority',
   });
@@ -512,10 +544,54 @@ void test('C8 checks the popover start and the page column end', async () => {
   });
 });
 
+void test('C8 requires shared placement for visible overlay panels', async () => {
+  const view = (kind: string, marker: string, trigger: boolean) =>
+    `${trigger ? '<button style="margin-left:20px" aria-controls="overlay">Choose</button>' : ''}
+    <div id="overlay" ${kind} ${marker} style="position:absolute;left:20px;top:60px;width:100px;margin:0">Options</div>
+    ${kind === 'popover' ? '<script>document.getElementById("overlay").showPopover()</script>' : ''}`;
+  for (const kind of [
+    'role="menu"',
+    'role="listbox"',
+    'popover',
+    'role="dialog"',
+  ]) {
+    const anchored = kind === 'role="dialog"';
+    const faulty = await measure(view(kind, '', anchored));
+    assert.deepEqual(faulty.findings, [
+      {
+        rule: 'C8 overlay edge',
+        subject: anchored ? 'Choose' : 'Options',
+        measurement: 'Overlay does not use the shared recipe',
+      },
+    ]);
+    assert.deepEqual(
+      (await measure(view(kind, 'data-overlay-align="start"', anchored)))
+        .findings,
+      [],
+    );
+  }
+});
+
+void test('C8 checks positioned menus inside a dialog', async () => {
+  const result = await measure(
+    '<section role="dialog"><div role="menu">Inline choices</div><div role="menu" style="position:absolute;left:32px;top:40px">Popup choices</div></section>',
+  );
+  assert.deepEqual(
+    result.findings.filter(({ rule }) => rule === 'C8 overlay edge'),
+    [
+      {
+        rule: 'C8 overlay edge',
+        subject: 'Popup choices',
+        measurement: 'Overlay does not use the shared recipe',
+      },
+    ],
+  );
+});
+
 void test('C8 checks the selected indicator edge', () => {
   const choice = (gap: number) =>
-    `<div role="dialog" aria-label="Repeat"><button aria-pressed="true" style="display:flex;width:200px;gap:${gap}px">None<span data-menu-check>✓</span></button></div>`;
-  return cases('C8 indicator edge', choice(8), choice(145));
+    `<div role="dialog" aria-label="Repeat"><button aria-pressed="true" style="display:flex;width:200px;padding:0;border:0;justify-content:${gap === 8 ? 'start' : 'space-between'};gap:8px">None<span data-menu-check>✓</span></button></div>`;
+  return cases('C8 indicator edge', choice(8), choice(146));
 });
 
 void test('C8 checks the same icon column across option rows', () => {
@@ -598,7 +674,7 @@ void test('C10 checks focus-visible after a pointer opens a menu', () => {
   const open = (
     focus: string,
   ) => `<button onmousedown="event.preventDefault()" onclick="menu.hidden=false; ${focus}">Open</button>
-    <div id="menu" role="menu" hidden><button id="item" role="menuitem">Action</button></div>`;
+    <div id="menu" role="menu" data-overlay-align="start" hidden><button id="item" role="menuitem">Action</button></div>`;
   return cases('C10 pointer focus', open('item.focus()'), open(''), {
     pointerMenu: true,
   });
@@ -608,4 +684,25 @@ void test('C1 needs four pixels between a row action and its divider', () => {
   const row = (padding: number) =>
     `<div data-task-row style="padding-bottom:${padding}px;border-bottom:1px solid"><button aria-label="Change order of Draft">Order</button></div>`;
   return cases('C1 rule clearance', row(2), row(5));
+});
+
+void test('C2 checks the heading gap for a Settings group', () =>
+  cases(
+    'C2 group spacing',
+    '<div class="ui-settings-content"><section aria-label="Topic"><h3 style="font:inherit;margin:0">Topic</h3><p style="margin:0">Rows</p></section></div>',
+    '<div class="ui-settings-content"><section aria-label="Topic"><h3 style="font:inherit;margin:0">Topic</h3><p style="margin:8px 0 0">Rows</p></section></div>',
+  ));
+
+void test('C2 measures a Settings picker separately from group headings', async () => {
+  const result = await measure(
+    '<div class="ui-settings-content"><section class="ui-settings-action" aria-label="Picker"><div><h3 style="font:inherit;margin:0">Preview</h3></div><div>Actions</div></section></div>',
+  );
+  assert.deepEqual(result.findings, []);
+});
+
+void test('C4 compares property buttons separately from form actions', async () => {
+  const result = await measure(
+    '<main><button style="height:32px">Add task</button><button data-button-role="property" style="height:28px">Deadline</button><button data-button-role="property" style="height:28px">Repeat</button></main>',
+  );
+  assert.deepEqual(result.findings, []);
 });

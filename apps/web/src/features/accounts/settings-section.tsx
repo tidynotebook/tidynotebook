@@ -190,11 +190,13 @@ export function SettingRow({
   help,
   children,
   value,
+  reserveAction = false,
 }: {
   readonly label: ReactNode;
   readonly help?: string | undefined;
   readonly children?: ReactNode;
   readonly value?: ReactNode;
+  readonly reserveAction?: boolean;
 }): ReactNode {
   return (
     <ListRow
@@ -202,7 +204,9 @@ export function SettingRow({
       density="setting"
       label={label}
       help={help?.trim() ? <WrapText>{help}</WrapText> : undefined}
-      control={children}
+      control={
+        reserveAction ? <span aria-hidden="true" className="w-12" /> : children
+      }
       value={value}
       {...(value === undefined ? {} : { trailing: { kind: 'value' as const } })}
     />

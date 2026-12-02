@@ -21,6 +21,7 @@ export type State = {
   menuCommands?: readonly string[];
   phoneOnly?: boolean;
   desktopOnly?: boolean;
+  viewportHeight?: number;
   keyboard?: (page: Page) => Locator;
   alignment?: Alignment[];
 };
@@ -314,6 +315,32 @@ export function inventory(fixture: Fixture): State[] {
         ...(name === 'deadline' ? { alignment: deadlineAlignment } : {}),
       };
     }),
+    {
+      name: 'short-reminder-picker',
+      path: today,
+      ready: taskRow,
+      desktopOnly: true,
+      viewportHeight: 480,
+      act: async (ui) => {
+        await ui.composer();
+        const fields = ui.page.locator('#task-line');
+        await ui.button(/^Deadline,/, fields);
+        const deadline = ui.page.getByRole('dialog', { name: 'Deadline' });
+        await deadline.getByLabel('Time', { exact: true }).fill('09:00');
+        await deadline
+          .getByRole('button', { name: 'Done', exact: true })
+          .click();
+        await ui.button(/^Reminder/, fields);
+        const picker = ui.page.getByRole('dialog', { name: 'Add reminder' });
+        await picker
+          .getByRole('button', { name: 'Custom', exact: true })
+          .click();
+        await ui.page.waitForFunction(() => {
+          const body = document.querySelector('[data-picker-body]');
+          return body && body.scrollHeight > body.clientHeight;
+        });
+      },
+    },
     {
       name: 'tasks-composer-workspace',
       path: today,
@@ -728,6 +755,31 @@ export function inventory(fixture: Fixture): State[] {
       ready: taskRow,
       phoneOnly: true,
       act: (ui) => ui.workspaceMenu(),
+    },
+    {
+      name: 'phone-workspace-menu-keyboard',
+      path: today,
+      ready: taskRow,
+      phoneOnly: true,
+      act: async (ui) => {
+        await ui.workspaceMenu();
+        const picker = ui.page.getByRole('dialog', {
+          name: 'Workspace: Studio',
+        });
+        const choices = picker.getByRole('menuitemradio');
+        const actions = picker
+          .getByRole('menu', { name: 'Workspace: Studio actions' })
+          .getByRole('menuitem');
+        await choices.first().focus();
+        await ui.page.keyboard.press('End');
+        await expect(actions.last().and(ui.page.locator(':focus')));
+        await ui.page.keyboard.press('ArrowDown');
+        await expect(choices.first().and(ui.page.locator(':focus')));
+        await ui.page.keyboard.press('ArrowUp');
+        await expect(actions.last().and(ui.page.locator(':focus')));
+        await ui.page.keyboard.press('Home');
+        await expect(choices.first().and(ui.page.locator(':focus')));
+      },
     },
     ...topics.map(([topic, title]) => ({
       name: 'settings-' + topic,

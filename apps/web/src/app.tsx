@@ -28,11 +28,7 @@ import {
   type Preferences,
   type Workspace,
 } from '@notesapp/api-client';
-import {
-  defaultSpellCheck,
-  generateUUID,
-  isThemeFamilyId,
-} from '@notesapp/core';
+import { defaultSpellCheck, isThemeFamilyId } from '@notesapp/core';
 import { openLocalStore } from '@notesapp/storage-browser';
 import {
   createSyncEngine,
@@ -102,6 +98,7 @@ import { createSyncSession, type SyncSession } from './pwa/sync-session.ts';
 import {
   startTabNotices,
   type TabChannel,
+  type TabNoticeDependencies,
   type TabNotices,
 } from './pwa/notices.ts';
 
@@ -161,7 +158,6 @@ const SessionContext = createContext<SessionValue>({
 });
 
 const cachedAccountKey = 'notesapp.cached-account';
-const syncWorkerKey = 'notesapp.sync-worker';
 
 /**
  * Reads one member of an unknown stored value.
@@ -295,19 +291,6 @@ function rememberAccount(account: Account | null): void {
   }
 }
 
-/** Keeps one lease owner through reloads, but not across independent tabs. */
-function syncWorkerId(): string {
-  try {
-    const stored = window.sessionStorage.getItem(syncWorkerKey);
-    if (stored !== null && stored !== '') return stored;
-    const created = generateUUID();
-    window.sessionStorage.setItem(syncWorkerKey, created);
-    return created;
-  } catch {
-    return generateUUID();
-  }
-}
-
 const SyncSessionContext = createContext<SyncSession | null>(null);
 
 /** The notices of this tab and its account, or `null` before both exist. */
@@ -349,6 +332,7 @@ function useTabNotices(
   store: LocalStore | null,
   accountId: string | null,
   syncSession: SyncSession,
+  currentTabId: () => Promise<string>,
 ): TabNotices | null {
   const [notices, setNotices] = useState<TabNotices | null>(null);
   useEffect(() => {
@@ -356,42 +340,46 @@ function useTabNotices(
       setNotices(null);
       return;
     }
-    let openSocket:
-      typeof import('@notesapp/api-client').connectSyncNotices | undefined;
-    const tab = startTabNotices({
+    const dependencies: TabNoticeDependencies = {
       store,
       accountId,
       tabId: syncSession.ownerId,
       channel: browserChannel,
-      offered: async () => {
-        const transport = await import('./lib/notice-transport.ts');
-        if (!(await transport.noticesOffered())) return false;
-        openSocket ??= (await transport.loadSyncNoticesTransport())
-          .connectSyncNotices;
-        return true;
-      },
-      connect: (handlers) => {
-        if (openSocket === undefined)
-          throw new Error('The notice transport did not load.');
-        return openSocket(window.location.origin, handlers);
-      },
+      loadStream: () =>
+        import('./pwa/notice-stream.ts').then(
+          (module) => module.createTabNoticeStream,
+        ),
+      streamLoadFailed: () => webLogger.emit('web.notices_unavailable', {}),
       schedule: timerSchedule,
       clock: Date.now,
       random: Math.random,
-    });
-    let stopped: Promise<void> | null = null;
+    };
+    let tab: TabNotices | null = null;
+    let stopped = Promise.resolve();
+    let generation = 0;
+    let active = true;
+    const open = (): void => {
+      tab = startTabNotices(dependencies);
+      setNotices(tab);
+    };
     const stop = (): Promise<void> => {
-      stopped ??= tab.stop();
+      generation += 1;
+      if (tab !== null) {
+        stopped = tab.stop().catch(() => {});
+        tab = null;
+      }
       return stopped;
     };
     let finish: () => void = () => {};
     const finished = new Promise<void>((resolve) => {
       finish = resolve;
     });
+    const shutdown = (): void => {
+      active = false;
+      void stop().then(finish);
+    };
     const unregister = syncSession.register({
-      stop: () => {
-        void stop().then(finish, finish);
-      },
+      stop: shutdown,
       finished,
     });
     // A closed tab gives the lease back at once, so another tab takes over
@@ -399,15 +387,26 @@ function useTabNotices(
     const onHide = (): void => {
       void stop();
     };
+    const onShow = (event: PageTransitionEvent): void => {
+      if (!event.persisted || !active || tab !== null) return;
+      const showing = ++generation;
+      void Promise.all([currentTabId(), stopped])
+        .then(([id]) => {
+          if (showing === generation && id === syncSession.ownerId) open();
+        })
+        .catch(dependencies.streamLoadFailed);
+    };
     window.addEventListener('pagehide', onHide);
-    setNotices(tab);
+    window.addEventListener('pageshow', onShow);
+    if (active) open();
     return () => {
       window.removeEventListener('pagehide', onHide);
+      window.removeEventListener('pageshow', onShow);
       unregister();
-      void stop().then(finish, finish);
+      shutdown();
       setNotices(null);
     };
-  }, [store, accountId, syncSession]);
+  }, [store, accountId, syncSession, currentTabId]);
   return notices;
 }
 
@@ -1671,11 +1670,15 @@ export function useRequestSync(): () => void {
  */
 export function AppProviders({
   children,
+  tabId,
+  currentTabId,
 }: {
   readonly children: ReactNode;
+  readonly tabId: string;
+  readonly currentTabId: () => Promise<string>;
 }): ReactNode {
   const origin = useMemo(() => window.location.origin, []);
-  const syncSession = useMemo(() => createSyncSession(syncWorkerId()), []);
+  const syncSession = useMemo(() => createSyncSession(tabId), [tabId]);
   const storeValue = useStoreLoader(origin);
   const [generation, setGeneration] = useState(0);
   const session = useSessionLoader(generation);
@@ -1709,6 +1712,7 @@ export function AppProviders({
     storeValue.store,
     session.account?.accountId ?? null,
     syncSession,
+    currentTabId,
   );
   useEffect(() => {
     if (syncAccountId === null) return;

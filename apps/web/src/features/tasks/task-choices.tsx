@@ -1,4 +1,5 @@
 import type { Priority, TaskMember } from '@notesapp/core';
+import type { TaskDirectoryMember } from '@notesapp/sync';
 import {
   PriorityMark,
   Inline,
@@ -6,16 +7,14 @@ import {
   PersonIcon,
   Button,
   Stack,
-  ListRow,
   Divider,
-  avatarClassName,
   TextField,
-  CheckIcon,
+  ChoiceRow,
+  Picker,
 } from '@notesapp/ui';
 import { useId, useRef, useState, type ReactNode } from 'react';
-import { initialOf } from '../../lib/initial.ts';
+import { TaskAvatar } from './task-avatar.tsx';
 import { taskMemberName } from '../../lib/task-member-name.ts';
-import { TaskPicker } from './picker.tsx';
 
 export function TaskFieldRow({
   label,
@@ -47,7 +46,7 @@ export function TaskChoices({
 }: {
   priority: Priority;
   assignee: string | null;
-  members: readonly TaskMember[];
+  members: readonly (TaskMember & Pick<TaskDirectoryMember, 'colorSlot'>)[];
   accountId: string;
   row?: boolean;
   setPriority: (value: Priority) => void;
@@ -58,7 +57,8 @@ export function TaskChoices({
       label={row || priority === 4 ? 'Priority' : 'Priority, P' + priority}
       icon={<PriorityMark priority={priority} />}
       trigger={row ? 'field' : 'property'}
-      align={row ? 'start' : 'end'}
+      align="start"
+      sheetTitle="Priority"
       items={([1, 2, 3, 4] as const).map((p) => ({
         id: String(p),
         label: 'P' + p,
@@ -104,7 +104,7 @@ function AssigneePicker({
   setAssignee,
 }: {
   assignee: string | null;
-  members: readonly TaskMember[];
+  members: readonly (TaskMember & Pick<TaskDirectoryMember, 'colorSlot'>)[];
   accountId: string;
   row: boolean | undefined;
   setAssignee: (value: string) => void;
@@ -130,18 +130,17 @@ function AssigneePicker({
   function option(memberId: string, label: string, icon: ReactNode) {
     const selected = memberId === (assignee ?? '');
     return (
-      <ListRow
+      <ChoiceRow
         key={memberId}
-        as="button"
-        density="menu"
-        leading={icon}
-        label={<span className="block truncate">{label}</span>}
-        selected={selected}
-        aria-pressed={selected}
-        control={selected && <CheckIcon className="text-accent" />}
-        onClick={() => {
-          setAssignee(memberId);
-          close();
+        item={{
+          id: memberId,
+          label,
+          icon,
+          selected,
+          onSelect: () => {
+            setAssignee(memberId);
+            close();
+          },
         }}
       />
     );
@@ -157,7 +156,7 @@ function AssigneePicker({
         title={row ? value : undefined}
         icon={
           name ? (
-            <span className={avatarClassName('value')}>{initialOf(name)}</span>
+            <TaskAvatar name={name} slot={current?.colorSlot} compact />
           ) : (
             <PersonIcon className="text-muted" />
           )
@@ -173,7 +172,7 @@ function AssigneePicker({
         <span className={assignee ? undefined : 'text-muted'}>{value}</span>
       </Button>
       {open && (
-        <TaskPicker anchor={anchor} id={id} label="Assignee" onClose={close}>
+        <Picker anchor={anchor} id={id} label="Assignee" onClose={close}>
           <Stack
             gap={1}
             pad={1}
@@ -201,28 +200,28 @@ function AssigneePicker({
               value={search}
               onChange={setSearch}
             />
-            {matches.map((member) => {
-              const label = taskMemberName(member.name);
-              return option(
-                member.accountId,
-                member.accountId === accountId ? label + ' (you)' : label,
-                <span aria-hidden="true" className={avatarClassName('menu')}>
-                  {initialOf(label)}
-                </span>,
-              );
-            })}
-            {'unassigned'.includes(query) && (
-              <>
-                {matches.length > 0 && <Divider />}
-                {option(
-                  '',
-                  'Unassigned',
-                  <PersonIcon className="text-muted" />,
-                )}
-              </>
-            )}
+            <Stack role="menu" aria-label="Members" gap={0}>
+              {matches.map((member) => {
+                const label = taskMemberName(member.name);
+                return option(
+                  member.accountId,
+                  member.accountId === accountId ? label + ' (you)' : label,
+                  <TaskAvatar name={label} slot={member.colorSlot} />,
+                );
+              })}
+              {'unassigned'.includes(query) && (
+                <>
+                  {matches.length > 0 && <Divider />}
+                  {option(
+                    '',
+                    'Unassigned',
+                    <PersonIcon className="text-muted" />,
+                  )}
+                </>
+              )}
+            </Stack>
           </Stack>
-        </TaskPicker>
+        </Picker>
       )}
     </>
   );

@@ -18,6 +18,7 @@ import type { WebSocket } from 'ws';
 
 /** What a stream needs of one open socket. */
 export type StreamSocket = {
+  readonly isOpen: () => boolean;
   /** Sends one text frame. A socket that is closing drops it. */
   readonly send: (text: string) => void;
   /** Starts the closing handshake with one close code. */
@@ -39,6 +40,7 @@ export type StreamSocket = {
 /** Wraps one socket of the library. */
 function streamSocket(socket: WebSocket): StreamSocket {
   return {
+    isOpen: () => socket.readyState === socket.OPEN,
     send: (text) => {
       if (socket.readyState !== socket.OPEN) return;
       socket.send(text, () => {

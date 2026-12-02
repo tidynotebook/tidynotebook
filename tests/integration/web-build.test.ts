@@ -396,6 +396,9 @@ await test('the first screen meets the shared CI budget and defers action implem
     'features/history/history.tsx',
     'features/tasks/editor.tsx',
     'features/tasks/details.tsx',
+    'pwa/notice-stream.ts',
+    'packages/sync/dist/notice-coordinator.js',
+    'packages/ui/dist/menu-sheet.js',
   ];
   const critical = new Set(
     [...scripts, ...taskScripts].map((script) => script.file),

@@ -17944,6 +17944,13 @@ export const operations: readonly OperationEntry[] = [
         "required": true,
         "style": "simple",
         "explode": false
+      },
+      {
+        "name": "tabId",
+        "location": "query",
+        "required": false,
+        "style": "form",
+        "explode": true
       }
     ],
     "request": {
@@ -17956,7 +17963,11 @@ export const operations: readonly OperationEntry[] = [
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {},
+        "properties": {
+          "tabId": {
+            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          }
+        },
         "additionalProperties": false
       },
       "headers": {

@@ -37,6 +37,8 @@ export type TestStream = {
   readonly closed: Promise<number>;
   /** Closes the stream from the client. */
   readonly close: () => void;
+  readonly terminate: () => void;
+  readonly stopPong: () => void;
 };
 
 /** The answer to one upgrade: a stream, or the HTTP status of the refusal. */
@@ -44,18 +46,35 @@ export type TestUpgrade =
   | { readonly opened: true; readonly stream: TestStream }
   | { readonly opened: false; readonly status: number };
 
+type StreamHeaders = {
+  readonly cookie?: string;
+  readonly origin?: string;
+  readonly tabId?: string;
+};
+
 /** Opens one stream with a session cookie and an origin header. */
 export function openTestStream(
   baseUrl: string,
-  headers: { readonly cookie?: string; readonly origin?: string },
+  headers: StreamHeaders,
   protocol: string = syncNoticesProtocol,
 ): Promise<TestUpgrade> {
   return new Promise((resolve, reject) => {
-    const socket = new SocketClient(syncNoticesAddress(baseUrl), [protocol], {
-      headers: {
-        ...(headers.cookie === undefined ? {} : { cookie: headers.cookie }),
-        ...(headers.origin === undefined ? {} : { origin: headers.origin }),
+    const query =
+      headers.tabId === undefined ? undefined : { tabId: headers.tabId };
+    const socket = new SocketClient(
+      syncNoticesAddress(baseUrl, query),
+      [protocol],
+      {
+        autoPong: false,
+        headers: {
+          ...(headers.cookie === undefined ? {} : { cookie: headers.cookie }),
+          ...(headers.origin === undefined ? {} : { origin: headers.origin }),
+        },
       },
+    );
+    let replyToPing = true;
+    socket.on('ping', (payload) => {
+      if (replyToPing) socket.pong(payload);
     });
     const messages: SyncNoticesServerMessage[] = [];
     const waiters: {
@@ -129,6 +148,12 @@ export function openTestStream(
           close: () => {
             socket.close();
           },
+          terminate: () => {
+            socket.terminate();
+          },
+          stopPong: () => {
+            replyToPing = false;
+          },
         },
       });
     });
@@ -138,7 +163,7 @@ export function openTestStream(
 /** Opens a stream that a test expects to open. */
 export async function openStream(
   baseUrl: string,
-  headers: { readonly cookie?: string; readonly origin?: string },
+  headers: StreamHeaders,
 ): Promise<TestStream> {
   const upgrade = await openTestStream(baseUrl, headers);
   if (!upgrade.opened)

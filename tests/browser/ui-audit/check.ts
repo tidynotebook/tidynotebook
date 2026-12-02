@@ -6,6 +6,7 @@ export type Rule =
   | 'C2 mark spacing'
   | 'C3 duplicate dismiss'
   | 'C3 sheet footer'
+  | 'C3 picker footer'
   | 'C4 key cap'
   | 'C4 section action'
   | 'C5 duplicate icon'
@@ -21,6 +22,7 @@ export type Rule =
   | 'C1 clipped text'
   | 'C1 page overflow'
   | 'C2 group spacing'
+  | 'C3 shared footer'
   | 'C3 dialog inset'
   | 'C4 control height'
   | 'C7 scrim'
@@ -462,12 +464,13 @@ export function checkLayout(options: CheckOptions) {
   for (const control of targets) {
     const css = getComputedStyle(control);
     const row = control.matches(layoutRow);
+    const buttonRole = control.getAttribute('data-button-role');
     const action =
       control.matches('button') &&
       !!control.textContent?.trim() &&
       (parseFloat(css.borderTopWidth) > 0 ||
         !missingPaint.test(css.backgroundColor));
-    if (!row && !action) continue;
+    if (!row && !action && !buttonRole) continue;
     const region =
       (row
         ? control.parentElement
@@ -478,7 +481,7 @@ export function checkLayout(options: CheckOptions) {
       document.body;
     const role = row
       ? `row ${control.getAttribute('data-ui-row') ?? ''}`.trim()
-      : 'button action';
+      : (buttonRole ?? 'button action');
     const copy = row ? control.querySelector('.ui-settings-copy') : null;
     const controlBox = row
       ? control.querySelector('.ui-settings-control')
@@ -574,7 +577,7 @@ export function checkLayout(options: CheckOptions) {
     if (!fullWidth && (panel.matches('[data-dialog-inset]') || hasPadding)) {
       const children = [
         ...panel.querySelectorAll(
-          'button, input, textarea, select, svg, h1, h2, h3, p, span',
+          'button, input, textarea, select, svg, h1, h2, h3, label, p, span, [data-ui-layout], [data-ui-row], [data-form-column], [data-dialog-footer], .ui-scroll-region',
         ),
       ].filter(
         (child) =>
@@ -706,6 +709,20 @@ export function checkLayout(options: CheckOptions) {
     }
   }
 
+  for (const column of shown(document, '[data-note-toolbar-column]')) {
+    const line = column
+      .closest('main')
+      ?.querySelector('.cm-content > .cm-line');
+    if (!line || !active(line)) continue;
+    const excess = bounds(column).right - bounds(line).right;
+    if (excess > tolerance)
+      add(
+        'C8 column alignment',
+        'Editor toolbar / right',
+        `${round(excess)} px past the text column`,
+      );
+  }
+
   const state = options.state ?? '';
   const button = 'button, [role="button"]';
   const row = '[data-ui-row], [data-menu-row], [role="option"]';
@@ -791,7 +808,12 @@ export function checkLayout(options: CheckOptions) {
     const names = ['Cancel', 'Clear', 'Done', 'Add reminder'];
     const action = [...panel.querySelectorAll(button)]
       .filter((item) => inActiveLayer(item) && item.checkVisibility())
-      .filter((item) => names.includes(label(item)))
+      .filter(
+        (item) =>
+          !item.closest('[data-settings-inline-edit]') &&
+          !item.hasAttribute('aria-haspopup') &&
+          names.includes(label(item)),
+      )
       .at(-1);
     return action?.parentElement ?? null;
   };
@@ -877,10 +899,21 @@ export function checkLayout(options: CheckOptions) {
   }
 
   if (topDialog) {
-    const footer = [...visibleFooter(topDialog)];
+    const footer = visibleFooter(topDialog);
     const inferredFooter = pickerFooter(topDialog);
-    if (inferredFooter && !footer.some((item) => item.contains(inferredFooter)))
-      footer.push(inferredFooter);
+    const uncovered =
+      inferredFooter && !footer.some((item) => item.contains(inferredFooter));
+    if (uncovered) footer.push(inferredFooter);
+    if (
+      topDialog.closest('[data-notes-dialog-root]') &&
+      (footer.some((item) => !item.hasAttribute('data-dialog-footer')) ||
+        uncovered)
+    )
+      add(
+        'C3 shared footer',
+        label(topDialog),
+        'Actions must use DialogFooter',
+      );
     for (const area of footer) {
       if (coarse && topDialog.matches('.phone-sheet, [data-sheet]')) {
         const rect = bounds(area);
@@ -908,7 +941,12 @@ export function checkLayout(options: CheckOptions) {
     const closeGlyph = shown(topDialog, 'button[aria-label^="Close"]').some(
       (item) => !!item.querySelector('svg'),
     );
-    if (closeGlyph && byLabel(topDialog, button, 'Cancel'))
+    const formFooter = footer.some(
+      (area) =>
+        area.hasAttribute('data-dialog-footer') &&
+        shown(area, button).some((item) => label(item) !== 'Cancel'),
+    );
+    if (closeGlyph && !formFooter && byLabel(topDialog, button, 'Cancel'))
       add('C3 duplicate dismiss', label(topDialog), 'Close icon and Cancel');
   }
 
@@ -1033,7 +1071,9 @@ export function checkLayout(options: CheckOptions) {
   }
 
   for (const section of elements.filter((item) =>
-    item.matches('.ui-settings-content section[aria-label]'),
+    item.matches(
+      '.ui-settings-content section[aria-label]:not(.ui-settings-action)',
+    ),
   )) {
     const title = shown(section, heading)[0];
     if (!title) continue;
@@ -1137,75 +1177,120 @@ export function checkLayout(options: CheckOptions) {
       );
   }
 
-  for (const trigger of shown(
-    document,
-    '[aria-expanded="true"][aria-controls]',
-  )) {
+  const overlayPanels = `${menu}, [popover]`;
+  const anchoredPanels = new Set<Element>();
+  const modalPanels = '.phone-sheet, [aria-modal="true"], :modal';
+  const inlineOptions = (panel: Element) =>
+    !panel.matches('[popover]') &&
+    panel.matches(menu) &&
+    !!panel.parentElement?.closest(`${dialog}, [popover]`) &&
+    !['absolute', 'fixed'].includes(getComputedStyle(panel).position);
+  const overlayAlignment = (panel: Element, subject: string) => {
+    const alignment = panel.getAttribute('data-overlay-align');
+    if (alignment === 'start' || alignment === 'end') return alignment;
+    add('C8 overlay edge', subject, 'Overlay does not use the shared recipe');
+    return null;
+  };
+  for (const trigger of shown(document, '[aria-controls], [popovertarget]')) {
     const panel = document.getElementById(
-      trigger.getAttribute('aria-controls') ?? '',
+      trigger.getAttribute('aria-controls') ??
+        trigger.getAttribute('popovertarget') ??
+        '',
     );
     if (
       !panel ||
-      !panel.matches(`${menu}, [popover], [role="dialog"]`) ||
+      !panel.matches(`${overlayPanels}, dialog, [role="dialog"]`) ||
       !active(panel) ||
-      panel.matches('.phone-sheet')
+      panel.matches(modalPanels) ||
+      inlineOptions(panel)
     )
       continue;
-    if (state === 'tasks-composer-priority') {
-      const shift = bounds(panel).left - bounds(trigger).left;
-      if (Math.abs(shift) > tolerance)
-        add(
-          'C8 overlay edge',
-          label(trigger),
-          `${round(shift)} px from trigger start`,
-        );
-    }
-    if (state === 'tasks-row-menu') {
-      const column = document.querySelector('.ui-page-column');
-      if (column && inActiveLayer(column)) {
-        const outside = bounds(panel).right - bounds(column).right;
-        if (outside > tolerance)
-          add(
-            'C8 overlay edge',
-            label(trigger),
-            `${round(outside)} px past column end`,
-          );
-      }
-    }
+    anchoredPanels.add(panel);
+    const alignment = overlayAlignment(panel, label(trigger));
+    if (!alignment) continue;
+    if (trigger.matches('.cm-content[aria-autocomplete="list"]')) continue;
+    const column = trigger.closest('.ui-page-column');
+    const anchor = bounds(trigger);
+    const panelBox = bounds(panel);
+    const fieldValue = trigger.querySelector('[data-field-value]');
+    const start = fieldValue ? bounds(fieldValue).left : anchor.left;
+    const left = Math.max(8, column ? bounds(column).left : 0);
+    const right = Math.min(width - 8, column ? bounds(column).right : width);
+    const wanted =
+      alignment === 'start' ? start : anchor.right - panelBox.width;
+    const expected = Math.max(left, Math.min(wanted, right - panelBox.width));
+    const shift = panelBox.left - expected;
+    if (Math.abs(shift) > tolerance || panelBox.right > right + tolerance)
+      add(
+        'C8 overlay edge',
+        label(trigger),
+        `${round(shift)} px from the anchored position`,
+      );
   }
 
-  if (topDialog && /^(Assignee|Repeat)$/.test(label(topDialog))) {
-    for (const item of shown(topDialog, 'button[aria-pressed="true"]')) {
-      const check = item.querySelector(
-        'svg:has(polyline[points="20 6 9 17 4 12"]), [data-menu-check]',
+  for (const panel of shown(document, overlayPanels)) {
+    if (anchoredPanels.has(panel) || inlineOptions(panel)) continue;
+    overlayAlignment(panel, label(panel));
+  }
+
+  for (const panel of shown(document, '[role="dialog"][data-overlay-align]')) {
+    const footer = panel.querySelector('[data-dialog-footer]');
+    if (!footer) continue;
+    const clip = bounds(panel);
+    const actions = bounds(footer);
+    let scrolls = false;
+    for (
+      let region = footer.parentElement;
+      region;
+      region = region.parentElement
+    ) {
+      if (/^(auto|scroll)$/.test(getComputedStyle(region).overflowY))
+        scrolls = true;
+      if (region === panel) break;
+    }
+    if (
+      scrolls ||
+      actions.top < clip.top - tolerance ||
+      actions.bottom > Math.min(height, clip.bottom) + tolerance ||
+      !visible(footer, actions)
+    )
+      add(
+        'C3 picker footer',
+        label(panel),
+        'Actions must stay visible outside the scrolling body',
       );
-      if (!check || !active(check)) continue;
-      const inset = bounds(item).right - bounds(check).right;
-      const pad = parseFloat(getComputedStyle(item).paddingRight);
-      if (inset - pad > 4)
-        add(
-          'C8 indicator edge',
-          label(item),
-          `${round(inset)} px from row end`,
-        );
-    }
-    if (label(topDialog) === 'Assignee') {
-      const items = shown(topDialog, '[data-ui-row="menu"]');
-      const first = items[0]?.querySelector('.ui-settings-copy');
-      if (first)
-        for (const item of items.slice(1)) {
-          const text = item.querySelector('.ui-settings-copy');
-          if (
-            text &&
-            Math.abs(bounds(text).left - bounds(first).left) > tolerance
-          )
-            add(
-              'C8 icon column',
-              label(item),
-              `${round(bounds(text).left - bounds(first).left)} px label offset`,
-            );
-        }
-    }
+  }
+
+  for (const item of shown(
+    document,
+    '[role="menuitemradio"][aria-checked="true"], button[aria-pressed="true"]:has([data-menu-check])',
+  )) {
+    const check = item.querySelector('[data-menu-check]');
+    if (!check || !active(check)) continue;
+    const inset = bounds(item).right - bounds(check).right;
+    const pad = parseFloat(getComputedStyle(item).paddingRight);
+    if (Math.abs(inset - pad) > tolerance)
+      add('C8 indicator edge', label(item), `${round(inset)} px from row end`);
+  }
+
+  if (topDialog && label(topDialog) === 'Assignee') {
+    const items = shown(topDialog, '[data-menu-row], [data-ui-row="menu"]');
+    const getLabel = (item: Element) =>
+      item.querySelector('[data-menu-label], .ui-settings-copy');
+    const first = items[0] && getLabel(items[0]);
+    if (first)
+      for (const item of items.slice(1)) {
+        const text = getLabel(item);
+        if (
+          text &&
+          Math.abs(bounds(text).left - bounds(first).left) > tolerance
+        )
+          add(
+            'C8 icon column',
+            label(item),
+            `${round(bounds(text).left - bounds(first).left)} px label offset`,
+          );
+      }
   }
 
   if (state === 'note-plan') {

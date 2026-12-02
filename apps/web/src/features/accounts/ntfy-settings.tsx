@@ -5,7 +5,15 @@ import {
   testNotificationChannel,
   type NotificationChannel,
 } from '@notesapp/api-client';
-import { Button, Inline, Stack, Switch, TextField, Notice } from '@notesapp/ui';
+import {
+  Button,
+  DialogBody,
+  DialogFooter,
+  Form,
+  Switch,
+  TextField,
+  Notice,
+} from '@notesapp/ui';
 import { SettingsDialog } from './settings-dialog.tsx';
 
 function newTopic() {
@@ -117,7 +125,8 @@ export function NtfySettings({
       onClose={onClose}
       returnFocus={returnFocus}
     >
-      <form
+      <Form
+        regions
         data-dialog-escape="local"
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
@@ -131,7 +140,7 @@ export function NtfySettings({
           void submit(false);
         }}
       >
-        <Stack gap={3}>
+        <DialogBody>
           <TextField
             id="ntfy-name"
             label="Name"
@@ -185,26 +194,26 @@ export function NtfySettings({
           />
           {problem && <Notice tone="problem" message={problem} />}
           {result && <p role="status">{result}</p>}
-          <Inline justify="end" gap={2}>
-            <Button type="button" variant="secondary" onClick={onClose}>
-              Cancel
+        </DialogBody>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          {!channel && (
+            <Button
+              variant="secondary"
+              type="button"
+              disabled={busy}
+              onClick={() => void submit(true)}
+            >
+              Send a test
             </Button>
-            {!channel && (
-              <Button
-                variant="secondary"
-                type="button"
-                disabled={busy}
-                onClick={() => void submit(true)}
-              >
-                Send a test
-              </Button>
-            )}
-            <Button type="submit" disabled={busy}>
-              {channel ? 'Save changes' : 'Add channel'}
-            </Button>
-          </Inline>
-        </Stack>
-      </form>
+          )}
+          <Button type="submit" disabled={busy}>
+            {channel ? 'Save changes' : 'Add channel'}
+          </Button>
+        </DialogFooter>
+      </Form>
     </SettingsDialog>
   );
 }

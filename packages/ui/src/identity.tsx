@@ -63,6 +63,7 @@ export function PresenceAvatar({
   pending = false,
   idle = false,
   ring = false,
+  compact = false,
 }: {
   readonly children: ReactNode;
   readonly slot?: number;
@@ -70,13 +71,14 @@ export function PresenceAvatar({
   readonly pending?: boolean;
   readonly idle?: boolean;
   readonly ring?: boolean;
+  readonly compact?: boolean;
 }): ReactNode {
   return (
     <span
       aria-hidden="true"
       data-presence-slot={pending ? undefined : slot}
       ref={pending ? undefined : paintPresence(color)}
-      className={`${presenceAvatarShape} relative inline-flex ${ring ? 'size-6' : 'size-5'} ${pending ? 'bg-surface text-muted' : 'bg-live-extra text-live-ink'} ${ring ? `border border-overlay ring-1 ${idle ? 'ring-live-extra/60' : 'ring-live-extra'}` : ''}`}
+      className={`${presenceAvatarShape} relative inline-flex ${ring ? 'size-6' : compact ? 'size-4' : 'size-5'} ${pending ? 'bg-surface text-muted' : 'bg-live-extra text-live-ink'} ${ring ? `border border-overlay ring-1 ${idle ? 'ring-live-extra/60' : 'ring-live-extra'}` : ''}`}
     >
       {pending ? (
         <IconFrame size={20} className="absolute inset-0">

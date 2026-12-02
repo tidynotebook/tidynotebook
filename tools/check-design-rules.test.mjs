@@ -983,6 +983,16 @@ await test('spacing and type roles keep their source scopes', () => {
   }
 });
 
+await test('sheet glyph offsets are shared spacing tokens', () => {
+  const recipe =
+    'export const classes = "-me-sheet-close-offset coarse:-me-touch-sheet-close-offset";';
+  const shared = check({ 'packages/ui/src/phone-sheet.tsx': recipe });
+  assert.equal(shared.status, 0, shared.output);
+  const screen = check({ 'apps/web/src/screen.tsx': recipe });
+  assert.equal(screen.status, 1, screen.output);
+  assert.match(screen.output, /feature-margin/);
+});
+
 await test('type utilities cannot override a role', () => {
   const variations = [
     'hover:text-[13px]',
@@ -1217,4 +1227,47 @@ await test('only the frame hook sets either frame width', () => {
       (item) => item.rule === 'frame-geometry',
     ),
   );
+});
+
+await test('a dialog must use the shared action footer', () => {
+  const file = 'apps/web/src/dialog.tsx';
+  for (const footer of [
+    '<footer />',
+    '<Inline as="footer" />',
+    '<div data-dialog-footer="" />',
+    '<div className="ui-dialog-footer" />',
+  ]) {
+    assert.ok(
+      scanSource(
+        file,
+        `const Example = () => <Dialog>${footer}</Dialog>;`,
+      ).some(({ rule }) => rule === 'dialog-footer'),
+    );
+  }
+  assert.deepEqual(
+    scanSource(
+      file,
+      'const Example = () => <Dialog><DialogFooter /></Dialog>;',
+    ),
+    [],
+  );
+  assert.deepEqual(scanSource(file, 'const Example = () => <footer />;'), []);
+  assert.deepEqual(
+    scanSource(
+      file,
+      'const Example = () => <><footer /><Dialog><DialogFooter /></Dialog></>;',
+    ),
+    [],
+  );
+  for (const dialog of [
+    '<Dialog><div>{show && <footer />}</div></Dialog>',
+    '<dialog><footer /></dialog>',
+    '<div role="dialog"><Inline as="footer" /></div>',
+  ])
+    assert.equal(
+      scanSource(file, `const Example = () => ${dialog};`).filter(
+        ({ rule }) => rule === 'dialog-footer',
+      ).length,
+      1,
+    );
 });

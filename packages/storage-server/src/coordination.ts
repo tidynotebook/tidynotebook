@@ -60,12 +60,13 @@ export type CoordinationHandle = MonthlyUsageStore & {
    */
   claimDailyRun(job: string, day: string): Promise<boolean>;
   /**
-   * Reserves one notice stream of an account, and answers false when the
-   * account already holds `limit` live streams in any process.
+   * Replaces the tab's reservation, or reserves a new stream if the account
+   * holds fewer than `limit` live streams across all processes.
    */
   reserveStream(
     id: string,
     accountId: string,
+    tabId: string | null,
     ttlMs: number,
     limit: number,
   ): Promise<boolean>;
@@ -290,10 +291,10 @@ export function openCoordination(
       }
     },
 
-    async reserveStream(id, accountId, ttlMs, limit) {
+    async reserveStream(id, accountId, tabId, ttlMs, limit) {
       const result = await pool.query<{ reserved: boolean }>(
-        'select notesapp_reserve_stream($1, $2, $3, $4) as reserved',
-        [id, accountId, Math.max(1, Math.round(ttlMs)), limit],
+        'select notesapp_reserve_stream($1, $2, $3, $4, $5) as reserved',
+        [id, accountId, tabId, Math.max(1, Math.round(ttlMs)), limit],
       );
       return result.rows[0]?.reserved === true;
     },

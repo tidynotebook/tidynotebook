@@ -23,6 +23,15 @@ import type { CalendarMonth } from './calendar-month.ts';
 import { cachedObject } from './member-settings.ts';
 import { baseNameOf, displayNoteName, folderOf } from './note-name.ts';
 
+/** The date of an instant in the calendar of this device. */
+export function dateOfInstant(instant: Date): CalendarDate {
+  return {
+    year: instant.getFullYear(),
+    month: instant.getMonth() + 1,
+    day: instant.getDate(),
+  };
+}
+
 /** The facts of a note that these rules read. */
 export type DailyNoteCandidate = {
   readonly fileId: string;

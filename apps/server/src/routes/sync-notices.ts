@@ -22,6 +22,7 @@ import type {
 } from '../plugins/register.ts';
 import { createProblem, problemMediaType } from '../plugins/problem.ts';
 import { applicationOrigins, type ServedOrigin } from '../served-origins.ts';
+import { readOptionalText } from './files.ts';
 
 /** Value of the protocol marker of the upgrade operation. */
 export const syncNoticesProtocol = 'sync-notices';
@@ -117,6 +118,7 @@ export function createSyncNoticesProtocol(notices?: {
         const decision = await gateway.admit({
           accountId: resolved.actor.accountId,
           sessionId: resolved.sessionId,
+          tabId: readOptionalText(request.query, 'tabId'),
           name: resolved.name ?? 'Member',
         });
         return decision.ok

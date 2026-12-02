@@ -26,13 +26,11 @@ export function AuthFrame({
   description,
   children,
   footer,
-  showSignIn = true,
 }: {
   readonly title: string;
   readonly description?: ReactNode;
   readonly children: ReactNode;
   readonly footer?: ReactNode;
-  readonly showSignIn?: boolean;
   readonly documents?: LegalDocuments | null;
 }): ReactNode {
   const documents = useLegalDocuments(suppliedDocuments);
@@ -43,7 +41,6 @@ export function AuthFrame({
           { label: 'Terms', href: documents.terms.url },
           { label: 'Privacy', href: documents.privacy.url },
         ],
-    { signIn: showSignIn ? '/login' : null },
   );
   return (
     <Viewport

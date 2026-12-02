@@ -40,7 +40,8 @@ Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
 });
 const { createRoot } = await import('react-dom/client');
 const { EditorState } = await import('@codemirror/state');
-const { EditorView, plainTextContext } = await import('@notesapp/editor');
+const { EditorView, formatActionOf, plainTextContext } =
+  await import('@notesapp/editor');
 const { ActiveNoteScope, revealInNote } =
   await import('../../apps/web/dist/features/editor/active-note.js');
 const { NoteWordCount } =
@@ -49,6 +50,8 @@ const { wordCount } =
   await import('../../apps/web/dist/features/editor/note-metrics.js');
 const { FormatToolbar } =
   await import('../../apps/web/dist/features/editor/format-toolbar.js');
+const { formatToolbar } =
+  await import('../../apps/web/dist/lib/format-toolbar.js');
 
 try {
   await test('the panel and menu count words and handle a parser refusal', async () => {
@@ -134,23 +137,7 @@ try {
     }
   });
 
-  await test('toolbar cues follow hidden content, resize and cleanup without adding focus targets', async () => {
-    let resize: (() => void) | undefined;
-    let released = false;
-    class Observer implements ResizeObserver {
-      constructor(callback: ResizeObserverCallback) {
-        resize = () => callback([], this);
-      }
-      observe(): void {}
-      unobserve(): void {}
-      disconnect(): void {
-        released = true;
-      }
-    }
-    Object.defineProperty(globalThis, 'ResizeObserver', {
-      configurable: true,
-      value: Observer,
-    });
+  await test('the full toolbar stays visible and uses one keyboard tab stop', async () => {
     const container = document.createElement('div');
     document.body.append(container);
     const root = createRoot(container);
@@ -171,65 +158,38 @@ try {
         ),
       );
       const row = container.querySelector('[role="toolbar"]');
-      assert.ok(row instanceof HTMLElement && row.parentElement);
-      let width = 320;
-      let content = 540;
-      let offset = 0;
-      Object.defineProperty(row.parentElement, 'clientWidth', {
-        configurable: true,
-        get: () => width,
-      });
-      Object.defineProperty(row, 'scrollWidth', {
-        configurable: true,
-        get: () => content,
-      });
-      Object.defineProperty(row, 'clientWidth', {
-        configurable: true,
-        get: () => width - 32,
-      });
-      Object.defineProperty(row, 'scrollLeft', {
-        configurable: true,
-        get: () => offset,
-      });
-      const update = async () =>
-        act(async () => {
-          resize?.();
-        });
-      const cue = (side: string) =>
-        container.querySelector(`[data-toolbar-cue="${side}"]`);
-      await update();
-      assert.ok(cue('start')?.classList.contains('invisible'));
-      assert.ok(!cue('end')?.classList.contains('invisible'));
-      offset = 100;
-      await act(async () => row.dispatchEvent(new Event('scroll')));
-      assert.ok(!cue('start')?.classList.contains('invisible'));
-      assert.ok(!cue('end')?.classList.contains('invisible'));
-      offset = content - (width - 32);
-      await update();
-      assert.ok(cue('end')?.classList.contains('invisible'));
-      for (const element of container.querySelectorAll('[data-toolbar-cue]')) {
-        assert.equal(element.getAttribute('aria-hidden'), 'true');
-        assert.equal(element.querySelector('button, [tabindex]'), null);
-      }
-      assert.equal(
-        container.querySelectorAll('button[tabindex="0"]').length,
-        1,
+      assert.ok(row instanceof HTMLElement);
+      const buttons = [...row.querySelectorAll('button')];
+      assert.deepEqual(
+        buttons.map((button) => button.getAttribute('aria-label')),
+        [
+          'Undo',
+          'Redo',
+          ...formatToolbar.flat().map(({ id }) => formatActionOf(id).label),
+        ],
       );
+      assert.equal(row.querySelector('[data-toolbar-cue]'), null);
+      assert.equal(row.querySelectorAll('button[tabindex="0"]').length, 1);
+      const first = buttons[0];
+      const last = buttons.findLast((button) => !button.disabled);
+      assert.ok(first && last);
+      await act(async () => first.focus());
+      await act(async () =>
+        first.dispatchEvent(
+          new window.KeyboardEvent('keydown', { key: 'End', bubbles: true }),
+        ),
+      );
+      assert.equal(document.activeElement, last);
+      assert.equal(last.tabIndex, 0);
+      assert.equal(row.querySelectorAll('button[tabindex="0"]').length, 1);
+      await act(async () =>
+        last.dispatchEvent(
+          new window.KeyboardEvent('keydown', { key: 'Home', bubbles: true }),
+        ),
+      );
+      assert.equal(document.activeElement, first);
+      assert.equal(first.tabIndex, 0);
       assert.equal(calls, 0);
-      width = 560;
-      offset = 0;
-      await update();
-      assert.equal(cue('start'), null);
-      assert.equal(cue('end'), null);
-      // Content smaller than the full frame must not stay clipped just to show cues.
-      width = 540;
-      content = 539;
-      await update();
-      assert.equal(cue('end'), null);
-      await act(async () => root.unmount());
-      assert.equal(released, true);
-      await act(async () => row.dispatchEvent(new Event('scroll')));
-      assert.equal(container.childElementCount, 0);
     } finally {
       await act(async () => root.unmount());
       container.remove();

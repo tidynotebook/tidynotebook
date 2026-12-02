@@ -1,5 +1,11 @@
-import { TaskPicker } from './picker.tsx';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  Suspense,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import {
   floatingTimeAt,
   parseCalendarDate,
@@ -15,6 +21,8 @@ import {
   Inline,
   ListRow,
   Notice,
+  LoadingState,
+  Picker,
   Stack,
   TextField,
   RepeatIcon,
@@ -22,7 +30,7 @@ import {
 import { writableRepeat } from './input.ts';
 import { localDateOrder, useTaskParser } from './parser.ts';
 import { dayLabel, deadlineLabel, repeatLabel } from './task-facts.tsx';
-import { SidebarCalendar } from '../daily-notes/calendar.tsx';
+import { SidebarCalendar } from '../daily-notes/calendar-entry.tsx';
 import { RepeatFields } from './repeat-fields.tsx';
 
 type Deadline = { due: TaskDue | null; repeat: TaskRepeat | null };
@@ -73,15 +81,14 @@ export function TaskDeadline(props: Props) {
             : 'Deadline'}
       </Button>
       {open && (
-        <TaskPicker id={id} label="Deadline" anchor={anchor} onClose={close}>
-          <DeadlineForm
-            {...props}
-            save={(value) => {
-              props.change(value);
-              close();
-            }}
-          />
-        </TaskPicker>
+        <DeadlineForm
+          {...props}
+          picker={{ id, anchor, close }}
+          save={(value) => {
+            props.change(value);
+            close();
+          }}
+        />
       )}
     </>
   );
@@ -93,7 +100,15 @@ function DeadlineForm({
   repeat,
   needsTime,
   save,
-}: Props & { save: (value: Deadline) => void }) {
+  picker,
+}: Props & {
+  save: (value: Deadline) => void;
+  picker: {
+    id: string;
+    anchor: RefObject<HTMLButtonElement | null>;
+    close: () => void;
+  };
+}) {
   const { parser, failed } = useTaskParser(),
     id = useId();
   const [now] = useState(Date.now);
@@ -149,6 +164,7 @@ function DeadlineForm({
     setLine('');
   }
   const [choosingRepeat, setChoosingRepeat] = useState(false);
+  const [custom, setCustom] = useState(false);
   const repeatOpener = useRef<HTMLButtonElement>(null);
   const repeatPanel = useRef<HTMLDivElement>(null);
   const previousRepeat = useRef(false);
@@ -156,147 +172,170 @@ function DeadlineForm({
     if (choosingRepeat) {
       (
         repeatPanel.current?.querySelector<HTMLButtonElement>(
-          'button[aria-pressed="true"]',
+          'button[aria-checked="true"]',
         ) ?? repeatPanel.current?.querySelector('button')
       )?.focus();
     } else if (previousRepeat.current) repeatOpener.current?.focus();
     previousRepeat.current = choosingRepeat;
   }, [choosingRepeat]);
   const today = parseCalendarDate(floatingTimeAt(now, zone).date);
-  if (choosingRepeat)
-    return (
-      <Stack ref={repeatPanel} gap={2} pad={2}>
-        <h3 className="text-group">Repeat</h3>
-        <RepeatFields
-          date={date || floatingTimeAt(now, zone).date}
-          rule={value.repeat}
-          change={(next) => {
-            commitText();
-            if (next && !date) setDate(next.anchor);
-            setRule(next);
-          }}
-        />
-        <Button size="compact" onClick={() => setChoosingRepeat(false)}>
-          Back to deadline
-        </Button>
-      </Stack>
-    );
+  function changeRepeat(next: TaskRepeat | null) {
+    commitText();
+    if (next && !date) setDate(next.anchor);
+    setRule(next);
+  }
+  const actions = !choosingRepeat && (
+    <>
+      <Button
+        variant="ghost"
+        disabled={needsTime}
+        onClick={() => save({ due: null, repeat: null })}
+      >
+        Clear
+      </Button>
+      <Button disabled={!valid} onClick={() => save(value)}>
+        Done
+      </Button>
+    </>
+  );
   return (
-    <Stack
-      gap={2}
-      pad={2}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
-          event.preventDefault();
-          if (valid) save(value);
-        }
-      }}
+    <Picker
+      id={picker.id}
+      label="Deadline"
+      anchor={picker.anchor}
+      onClose={picker.close}
+      actions={actions}
+      preserveSecondary
     >
-      <TextField
-        id={id + '-phrase'}
-        label="Deadline"
-        placeholder="Friday at 9am"
-        value={line}
-        onChange={setLine}
-        error={
-          parser && !validPhrase
-            ? 'Enter a date, time, or repeat rule.'
-            : undefined
-        }
-      />
-      {failed && (
-        <Notice message="Task input could not load. Use the date and time fields." />
-      )}
-      <Stack as="section" aria-label="Quick dates" gap={0}>
-        {['Today', 'Tomorrow', 'Next week'].map((day) => {
-          const candidate = parser
-            ?.parseTaskInput(day, context)
-            .parts.find((part) => part.kind === 'date');
-          const quickDate = candidate?.kind === 'date' ? candidate.value : null;
-          const hint =
-            quickDate === null
-              ? undefined
-              : day === 'Next week'
-                ? dayLabel(quickDate)
-                : shortWeekday.format(new Date(quickDate + 'T12:00:00Z'));
-          return (
-            <ListRow
-              key={day}
-              density="menu"
-              label={<span>{day}</span>}
-              value={hint}
-              disabled={!quickDate}
-              onClick={() => {
-                if (!quickDate) return;
-                commitText();
-                setDate(quickDate);
-              }}
-            />
-          );
-        })}
-      </Stack>
-      {today && (
-        <SidebarCalendar
-          today={today}
-          todayLabel="Choose today"
-          openNoteDate={parseCalendarDate(date)}
-          daysWithNotes={() => new Set()}
-          onOpen={(day) => {
-            commitText();
-            setDate(formatCalendarDate(day));
-          }}
-        />
-      )}
-      <Inline gap={2} align="end">
-        <div className="min-w-0 flex-1">
-          <TextField
-            id={id + '-time'}
-            label="Time"
-            placeholder="HH:MM"
-            value={time}
-            onChange={(next) => {
-              commitText();
-              setTime(next);
+      {choosingRepeat ? (
+        <Stack ref={repeatPanel} gap={2}>
+          <h3 className="text-group">Repeat</h3>
+          <RepeatFields
+            date={date || floatingTimeAt(now, zone).date}
+            rule={value.repeat}
+            custom={custom}
+            setCustom={setCustom}
+            change={changeRepeat}
+            choose={(next) => {
+              changeRepeat(next);
+              setChoosingRepeat(false);
             }}
           />
-        </div>
-        <Button
-          variant="ghost"
-          disabled={!time}
-          onClick={() => {
-            commitText();
-            setTime('');
+          <Button size="compact" onClick={() => setChoosingRepeat(false)}>
+            Back to deadline
+          </Button>
+        </Stack>
+      ) : (
+        <Stack
+          gap={2}
+          onKeyDown={(event) => {
+            if (
+              event.key === 'Enter' &&
+              event.target instanceof HTMLInputElement
+            ) {
+              event.preventDefault();
+              if (valid) save(value);
+            }
           }}
         >
-          No time
-        </Button>
-      </Inline>
-      <Button
-        size="compact"
-        variant="ghost"
-        className="justify-start!"
-        ref={repeatOpener}
-        icon={<RepeatIcon />}
-        onClick={() => setChoosingRepeat(true)}
-      >
-        {'Repeat, ' + (value.repeat ? repeatLabel(value.repeat) : 'None')}
-      </Button>
-      {needsTime && !time && (
-        <Notice message="Remove the reminders that use the deadline time first." />
+          <TextField
+            id={id + '-phrase'}
+            label="Deadline"
+            placeholder="Friday at 9am"
+            value={line}
+            onChange={setLine}
+            error={
+              parser && !validPhrase
+                ? 'Enter a date, time, or repeat rule.'
+                : undefined
+            }
+          />
+          {failed && (
+            <Notice message="Task input could not load. Use the date and time fields." />
+          )}
+          <Stack as="section" aria-label="Quick dates" gap={0}>
+            {['Today', 'Tomorrow', 'Next week'].map((day) => {
+              const candidate = parser
+                ?.parseTaskInput(day, context)
+                .parts.find((part) => part.kind === 'date');
+              const quickDate =
+                candidate?.kind === 'date' ? candidate.value : null;
+              const hint =
+                quickDate === null
+                  ? undefined
+                  : day === 'Next week'
+                    ? dayLabel(quickDate)
+                    : shortWeekday.format(new Date(quickDate + 'T12:00:00Z'));
+              return (
+                <ListRow
+                  key={day}
+                  density="menu"
+                  contentEdge
+                  label={<span>{day}</span>}
+                  value={hint}
+                  disabled={!quickDate}
+                  onClick={() => {
+                    if (!quickDate) return;
+                    commitText();
+                    setDate(quickDate);
+                  }}
+                />
+              );
+            })}
+          </Stack>
+          {today && (
+            <Suspense fallback={<LoadingState label="Loading calendar" />}>
+              <SidebarCalendar
+                today={today}
+                todayLabel="Choose today"
+                openNoteDate={parseCalendarDate(date)}
+                daysWithNotes={() => new Set()}
+                onOpen={(day) => {
+                  commitText();
+                  setDate(formatCalendarDate(day));
+                }}
+              />
+            </Suspense>
+          )}
+          <Inline gap={2} align="end">
+            <div className="min-w-0 flex-1">
+              <TextField
+                id={id + '-time'}
+                label="Time"
+                placeholder="HH:MM"
+                value={time}
+                onChange={(next) => {
+                  commitText();
+                  setTime(next);
+                }}
+              />
+            </div>
+            <Button
+              variant="ghost"
+              disabled={!time}
+              onClick={() => {
+                commitText();
+                setTime('');
+              }}
+            >
+              No time
+            </Button>
+          </Inline>
+          <Button
+            size="compact"
+            variant="ghost"
+            className="justify-start!"
+            ref={repeatOpener}
+            icon={<RepeatIcon />}
+            onClick={() => setChoosingRepeat(true)}
+          >
+            {'Repeat, ' + (value.repeat ? repeatLabel(value.repeat) : 'None')}
+          </Button>
+          {needsTime && !time && (
+            <Notice message="Remove the reminders that use the deadline time first." />
+          )}
+        </Stack>
       )}
-      <Inline gap={2} justify="between">
-        <Button
-          size="compact"
-          variant="ghost"
-          disabled={needsTime}
-          onClick={() => save({ due: null, repeat: null })}
-        >
-          Clear
-        </Button>
-        <Button size="compact" disabled={!valid} onClick={() => save(value)}>
-          Done
-        </Button>
-      </Inline>
-    </Stack>
+    </Picker>
   );
 }
