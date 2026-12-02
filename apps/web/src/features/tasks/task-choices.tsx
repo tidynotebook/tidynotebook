@@ -43,6 +43,7 @@ export function TaskChoices({
   row,
   setPriority,
   setAssignee,
+  children,
 }: {
   priority: Priority;
   assignee: string | null;
@@ -51,6 +52,7 @@ export function TaskChoices({
   row?: boolean;
   setPriority: (value: Priority) => void;
   setAssignee: (value: string) => void;
+  children?: ReactNode;
 }) {
   const priorityMenu = (
     <Menu
@@ -91,7 +93,10 @@ export function TaskChoices({
   ) : (
     <>
       {priorityMenu}
-      {assigneeMenu}
+      <Inline gap={1} wrap className="min-w-0 max-w-full">
+        {assigneeMenu}
+        {children}
+      </Inline>
     </>
   );
 }
@@ -151,7 +156,6 @@ function AssigneePicker({
         ref={anchor}
         size={row ? 'field' : 'property'}
         variant="ghost"
-        truncateLabel
         label={'Assignee, ' + value}
         title={row ? value : undefined}
         icon={

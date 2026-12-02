@@ -1006,6 +1006,10 @@ await test('type utilities cannot override a role', () => {
     'coarse:font-[550]',
     '[line-height:21px]',
     '[font-weight:550]',
+    '[word-spacing:var(--spacing)]',
+    'placeholder:[letter-spacing:1px]!',
+    'tracking-[0.025em]',
+    'tracking-(--custom-track)',
   ];
   for (const utility of variations) {
     const result = check({
@@ -1027,6 +1031,16 @@ await test('type utilities cannot override a role', () => {
       'export const recipe = "coarse:text-body text-strong font-mono";',
   });
   assert.equal(allowed.status, 0, allowed.output);
+});
+
+await test('text spacing comes from named theme tokens', () => {
+  const path = 'apps/web/src/tailwind.css';
+  const role =
+    '@theme { --text-body: 14px; --text-body--letter-spacing: 0; --tracking-heading: -0.011em; }';
+  assert.equal(check({ [path]: role }).status, 0);
+  const result = check({ [path]: role + ' textarea { word-spacing: 4px; }' });
+  assert.equal(result.status, 1);
+  assert.match(result.output, /raw-type-role/);
 });
 
 await test('general exceptions cannot permit spacing or raw type roles', () => {

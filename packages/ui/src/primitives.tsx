@@ -331,7 +331,7 @@ export function FieldValue({
       <span aria-hidden="true" className="inline-flex shrink-0 text-muted">
         <IconSlot className="glyph:size-icon-property">{icon}</IconSlot>
       </span>
-      <span data-field-value="" className="min-w-0 truncate text-body">
+      <span data-field-value="" className="min-w-0 wrap-anywhere text-body">
         {children}
       </span>
     </>

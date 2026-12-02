@@ -95,11 +95,14 @@ export {
   fieldClassName,
   inlineFieldClassName,
   inlineTextAreaClassName,
+  inlineTaskEditTarget,
   selectClassName,
   sidebarViewClassName,
   tabClassName,
   taskBoxClassName,
   taskCheckTargetClassName,
+  taskPropertyRowClassName,
+  taskTitleMatchClasses,
   textAreaClassName,
   focusOutline,
   focusOutlineInset,
@@ -215,6 +218,7 @@ export {
   CalendarDayIcon,
   CalendarIcon,
   CheckIcon,
+  CheckCircleIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -348,6 +352,7 @@ export {
 export { IconButton, type IconButtonSize } from './icon-button.tsx';
 export { PriorityMark } from './priority-mark.tsx';
 export { FieldValue, IconSlot, Rail, StatusLine } from './primitives.tsx';
+export { usePhonePicker } from './use-phone-picker.ts';
 export {
   listRowClasses,
   type RowDensity,

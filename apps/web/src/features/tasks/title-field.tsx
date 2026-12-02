@@ -1,6 +1,6 @@
 import { Fragment, useLayoutEffect, useRef } from 'react';
 import type { TaskPart } from '@notesapp/core';
-import { inlineTextAreaClassName } from '@notesapp/ui';
+import { inlineTextAreaClassName, taskTitleMatchClasses } from '@notesapp/ui';
 import { taskTitleMatches } from '../../lib/task-title-matches.ts';
 import { dayLabel, repeatLabel } from './task-facts.tsx';
 
@@ -66,12 +66,13 @@ export function TaskTitleField({
     <div className="relative">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap wrap-anywhere text-body text-strong"
+        data-task-title-mirror=""
+        className={taskTitleMatchClasses.mirror}
       >
         {matches.map((match, i) => (
           <Fragment key={match.start}>
             {line.slice(matches[i - 1]?.end ?? 0, match.start)}
-            <mark className="box-decoration-clone rounded-sm bg-accent-match text-accent-match-text ring-1 ring-accent-match">
+            <mark className={taskTitleMatchClasses.match}>
               {line.slice(match.start, match.end)}
             </mark>
           </Fragment>

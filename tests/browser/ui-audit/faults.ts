@@ -75,6 +75,20 @@ export const faults: readonly {
     rule: 'C3 dialog inset',
   },
   {
+    name: 'loose-composer-title-spacing',
+    state: 'tasks-composer-typing',
+    mode: 'desktop-light',
+    css: '#task-title, [data-task-title-mirror] { word-spacing: 4px }',
+    rule: 'C9 task title spacing',
+  },
+  {
+    name: 'loose-composer-placeholder-spacing',
+    state: 'tasks-today-composer',
+    mode: 'phone-light',
+    css: '#task-title::placeholder { letter-spacing: 2px }',
+    rule: 'C9 task title spacing',
+  },
+  {
     name: 'dialog-title-line-height',
     state: 'notes-new-folder',
     mode: 'desktop-light',

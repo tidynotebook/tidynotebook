@@ -30,10 +30,11 @@ import {
   Stack,
   TextField,
   SelectField,
-  fieldClassName,
 } from '@notesapp/ui';
 import { dayLabel } from './task-facts.tsx';
 import { TaskFieldRow } from './task-choices.tsx';
+import { TaskCalendar } from './task-calendar.tsx';
+import { absoluteReminderTime } from './reminder-time.ts';
 
 type Write = (command: UpdateTaskInput['command']) => Promise<void>;
 
@@ -62,12 +63,14 @@ function reminderLabel(
 
 type ReminderFields = {
   due: TaskDue | null;
+  zone: string;
   occurrenceId: string;
   save: (value: TaskReminder) => Promise<void>;
 };
 
 export function ReminderButton({
   due,
+  zone,
   occurrenceId,
   save,
   draft,
@@ -123,6 +126,7 @@ export function ReminderButton({
           id={id}
           anchor={anchor}
           due={due}
+          zone={zone}
           occurrenceId={occurrenceId}
           save={save}
           close={close}
@@ -159,6 +163,7 @@ export function ReminderButton({
 
 function AddReminder({
   due,
+  zone,
   occurrenceId,
   save,
   close,
@@ -177,6 +182,7 @@ function AddReminder({
   const [offset, setOffset] = useState('60');
   const [custom, setCustom] = useState('');
   const [date, setDate] = useState(due?.date ?? '');
+  const [now] = useState(Date.now);
   const [time, setTime] = useState(due?.time ?? '09:00');
   const [busy, setBusy] = useState(false);
   const [unit, setUnit] = useState('minutes');
@@ -184,34 +190,34 @@ function AddReminder({
     offset === 'custom'
       ? custom && String(Number(custom) * (unit === 'hours' ? 60 : 1))
       : offset;
-  const valid =
+  const relativeValid =
+    !!due?.time &&
+    minutes !== '' &&
+    Number.isInteger(Number(minutes)) &&
+    Number(minutes) >= 0 &&
+    Number(minutes) <= 40320;
+  const absolute = absoluteReminderTime(
+    date || floatingTimeAt(now, zone).date,
+    time,
+  );
+  const fields =
     kind === 'relative'
-      ? !!due?.time &&
-        minutes !== '' &&
-        Number.isInteger(Number(minutes)) &&
-        Number(minutes) >= 0 &&
-        Number(minutes) <= 40320
-      : !!date && !!time;
-  async function add() {
-    if (!valid || busy) return;
-    setBusy(true);
-    const reminder =
-      kind === 'relative'
+      ? relativeValid
+        ? { kind: 'relative' as const, minutes: Number(minutes) }
+        : undefined
+      : date && absolute
         ? {
-            kind: 'relative' as const,
-            id: generateUUID(),
-            minutes: Number(minutes),
-          }
-        : {
             kind: 'absolute' as const,
-            id: generateUUID(),
-            date,
-            time,
-            occurrenceId: occurrenceId,
+            ...absolute,
+            occurrenceId,
             spent: false,
-          };
+          }
+        : undefined;
+  async function add() {
+    if (!fields || busy) return;
+    setBusy(true);
     try {
-      await save(reminder);
+      await save({ ...fields, id: generateUUID() });
       close();
     } finally {
       setBusy(false);
@@ -226,10 +232,10 @@ function AddReminder({
       actions={
         canAdd && (
           <>
-            <Button variant="ghost" onClick={close}>
+            <Button variant="secondary" onClick={close}>
               Cancel
             </Button>
-            <Button disabled={!valid || busy} onClick={() => void add()}>
+            <Button disabled={!fields || busy} onClick={() => void add()}>
               Add reminder
             </Button>
           </>
@@ -241,8 +247,9 @@ function AddReminder({
         <Stack gap={2}>
           <SegmentedControl label="Reminder time">
             <Button
-              variant={kind === 'relative' ? 'secondary' : 'ghost'}
-              size="compact"
+              variant="ghost"
+              className="flex-1 aria-pressed:bg-card! aria-pressed:text-strong"
+              size="segment"
               disabled={!due?.time}
               ariaPressed={kind === 'relative'}
               onClick={() => setKind('relative')}
@@ -250,8 +257,9 @@ function AddReminder({
               Before the deadline
             </Button>
             <Button
-              variant={kind === 'absolute' ? 'secondary' : 'ghost'}
-              size="compact"
+              variant="ghost"
+              className="flex-1 aria-pressed:bg-card! aria-pressed:text-strong"
+              size="segment"
               ariaPressed={kind === 'absolute'}
               onClick={() => setKind('absolute')}
             >
@@ -305,24 +313,30 @@ function AddReminder({
             </>
           ) : (
             <Stack gap={2}>
-              <label>
-                Date
-                <input
-                  className={fieldClassName()}
-                  type="date"
-                  value={date}
-                  onChange={(event) => setDate(event.currentTarget.value)}
-                />
-              </label>
-              <label>
-                Time
-                <input
-                  className={fieldClassName()}
-                  type="time"
-                  value={time}
-                  onChange={(event) => setTime(event.currentTarget.value)}
-                />
-              </label>
+              <Inline gap={2} justify="between" className="text-body">
+                <span className="text-label">Date</span>
+                <span aria-live="polite">
+                  {date ? dayLabel(date) : 'Choose a date'}
+                </span>
+              </Inline>
+              <TaskCalendar
+                now={now}
+                zone={zone}
+                date={date}
+                change={setDate}
+              />
+              <TextField
+                id={id + '-time'}
+                label="Time"
+                placeholder="HH:MM"
+                value={time}
+                error={
+                  time.trim() && !absolute
+                    ? 'Enter a 24-hour time, such as 13:30.'
+                    : undefined
+                }
+                onChange={setTime}
+              />
             </Stack>
           )}
         </Stack>
@@ -396,6 +410,7 @@ export function TaskReminders({
         >
           <ReminderButton
             due={task.due}
+            zone={zone}
             occurrenceId={task.occurrenceId}
             save={(reminder) => write({ kind: 'addReminder', reminder })}
           />

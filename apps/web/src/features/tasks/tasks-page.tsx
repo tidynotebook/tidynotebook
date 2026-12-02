@@ -2,7 +2,6 @@ import { taskMemberName } from '../../lib/task-member-name.ts';
 import { lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
 import {
   createSearchParams,
-  Link,
   useLocation,
   useNavigate,
   useParams,
@@ -10,8 +9,8 @@ import {
 } from 'react-router';
 import type { CreateTaskInput, UpdateTaskInput } from '@notesapp/api-client';
 import { useTaskDirectory } from './members.tsx';
+import type { newTaskDestination } from './input.ts';
 import {
-  createTask,
   floatingTimeAt,
   generateUUID,
   taskDueState,
@@ -21,6 +20,7 @@ import {
 import type { QueuedTaskCommand } from '@notesapp/sync';
 import {
   Button,
+  CheckCircleIcon,
   Dialog,
   EmptyState,
   FrameSide,
@@ -41,24 +41,14 @@ import {
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { useNow } from '../../shell/now.ts';
 import { TaskAvatar } from './task-avatar.tsx';
-import {
-  TaskCheck,
-  TaskFacts,
-  dayLabel,
-  deadlineLabel,
-} from './task-facts.tsx';
+import { TaskCheck, TaskFacts, dayLabel } from './task-facts.tsx';
 import { useTaskScope } from './scope.ts';
 import { useTasks } from './use-tasks.ts';
-import {
-  rowsForList,
-  taskDeadlineList,
-  taskLists,
-  type TaskRow,
-} from './lists.ts';
-import { orderNeighbours, reorderTasks, sameOrderGroup } from './order.ts';
+import { rowsForList, taskLists, type TaskRow } from './lists.ts';
+import { orderNeighbours, sameOrderGroup } from './order-neighbours.ts';
 import { useOlderCompletions } from './completed.ts';
-const TaskEditor = lazy(async () => ({
-  default: (await import('./editor.tsx')).TaskEditor,
+const TaskComposer = lazy(async () => ({
+  default: (await import('./editor.tsx')).TaskComposer,
 }));
 const TaskDetails = lazy(async () => ({
   default: (await import('./details.tsx')).TaskDetails,
@@ -87,15 +77,14 @@ function TaskListPage({
     now = useNow(),
     side = useContext(FrameSideTarget),
     [query, setQuery] = useSearchParams();
-  const [adding, setAdding] = useState(() => query.has('add')),
+  const completedList = list.id === 'completed';
+  const [adding, setAdding] = useState(
+      () => !completedList && query.has('add'),
+    ),
     [editorKey, resetEditor] = useState(0),
     [failure, setFailure] = useState('');
-  const [addedTo, setAddedTo] = useState<{
-    taskId: string;
-    path: string;
-    label: string;
-    deadline: string;
-  } | null>(null);
+  const [addedTo, setAddedTo] =
+    useState<ReturnType<typeof newTaskDestination>>(null);
   useEffect(() => {
     if (!addedTo) return;
     const timeout = window.setTimeout(() => setAddedTo(null), 5000);
@@ -111,11 +100,11 @@ function TaskListPage({
   const detailOpener = useRef<HTMLElement | null>(null);
   const opened = useRef<string | null>(null);
   useEffect(() => {
-    if (query.has('add')) {
+    if (!completedList && query.has('add')) {
       setAdding(true);
       document.getElementById('task-title')?.focus();
     }
-  }, [query, location.key]);
+  }, [completedList, query, location.key]);
   useEffect(() => {
     if (!requestedTask) {
       opened.current = null;
@@ -161,6 +150,7 @@ function TaskListPage({
     : undefined;
   const fromNotification = query.get('notification') === '1';
   const localTask = fromNotification ? undefined : cachedTask;
+  const needsTaskRead = !localTask?.createdAt;
   const [attempt, retry] = useState(0);
   const [linked, setLinked] = useState<{
     retryable: boolean;
@@ -169,7 +159,7 @@ function TaskListPage({
     task: Task | null;
   } | null>(null);
   useEffect(() => {
-    if (localTask || !requestedTask || view.loading || !view.role) return;
+    if (!needsTaskRead || !requestedTask || view.loading || !view.role) return;
     const controller = new AbortController();
     function finish(task: Task | null, retryable = false) {
       if (!controller.signal.aborted)
@@ -185,7 +175,7 @@ function TaskListPage({
     accountId,
     location.key,
     attempt,
-    localTask,
+    needsTaskRead,
     requestedTask,
     view.loading,
     view.role,
@@ -250,35 +240,19 @@ function TaskListPage({
     return role;
   }
   async function saveNewTask(target: string, body: CreateTaskInput) {
+    const { newTaskDestination } = await import('./input.ts');
     const role = await enqueue(target, { operation: 'createTask', body });
-    const result = createTask(body, {
-      accountId,
-      workspaceId: target,
-      role,
-      member: () => true,
-      automaticId: null,
-      grantId: null,
-      clientId: null,
-    });
-    setAddedTo(null);
-    if (result.kind !== 'created') return;
-    const { task } = result;
-    const instant = Date.now();
-    const zone = view.zoneOf(task);
-    if (
-      rowsForList(list.id, [task], [], accountId, instant, view.zoneOf).length
-    )
-      return;
-    const destination = taskLists.find(
-      ({ id }) => id === taskDeadlineList(task, instant, zone),
+    setAddedTo(
+      newTaskDestination(
+        body,
+        accountId,
+        target,
+        role,
+        list.id,
+        scope.all ? null : workspaceId,
+        view.zoneOf,
+      ),
     );
-    if (destination)
-      setAddedTo({
-        taskId: task.id,
-        path: '/w/' + target + '/tasks/' + destination.id,
-        label: destination.label,
-        deadline: task.due ? deadlineLabel(task.due, instant, zone) : '',
-      });
   }
   async function act(target: string, command: QueuedTaskCommand) {
     try {
@@ -287,11 +261,15 @@ function TaskListPage({
       setFailure('The task change could not be saved on this device.');
     }
   }
-  function update(task: Task, command: UpdateTaskInput['command']) {
+  function update(
+    task: Task,
+    command: UpdateTaskInput['command'],
+    seenRevision = task.revision,
+  ) {
     return act(task.workspaceId, {
       operation: 'updateTask',
       taskId: task.id,
-      body: { ...ids(), seenRevision: task.revision, command },
+      body: { ...ids(), seenRevision, command },
     });
   }
   function moveRowFocus(
@@ -340,32 +318,30 @@ function TaskListPage({
     );
   }
   const dragging = useRef<Task | null>(null);
+  const orderedList = ['today', 'upcoming', 'inbox'].includes(list.id);
   const canMove = (task: Task) =>
+    orderedList &&
     !!scope.roles.get(task.workspaceId) &&
-    scope.roles.get(task.workspaceId) !== 'viewer' &&
-    ['today', 'upcoming', 'inbox'].includes(list.id);
-  function move(source: Task, target: Task) {
-    if (!canMove(source) || !sameOrderGroup(source, target)) return;
-    const changes = reorderTasks(
-      rows.map((row) => row.task),
-      source,
-      target,
-    );
-    if (!view.store) return;
-    const commands = changes.map(({ task, position }): QueuedTaskCommand => ({
-      operation: 'updateTask',
-      taskId: task.id,
-      body: {
-        ...ids(),
-        seenRevision: task.revision,
-        command: { kind: 'reorder', position },
-      },
-    }));
-    void view.store.tasks
-      .enqueueBatch(accountId, source.workspaceId, commands)
-      .catch(() =>
-        setFailure('The new order could not be saved on this device.'),
+    scope.roles.get(task.workspaceId) !== 'viewer';
+  async function move(source: Task, target: Task) {
+    if (!view.store || !canMove(source) || !sameOrderGroup(source, target))
+      return;
+    try {
+      const { reorderCommands } = await import('./order.ts');
+      const commands = reorderCommands(
+        rows.map(({ task }) => task),
+        source,
+        target,
+        view.store.deviceId,
       );
+      await view.store.tasks.enqueueBatch(
+        accountId,
+        source.workspaceId,
+        commands,
+      );
+    } catch {
+      setFailure('The new order could not be saved on this device.');
+    }
   }
   const closeAdd = (restoreFocus: boolean) => {
     setAdding(false);
@@ -390,8 +366,9 @@ function TaskListPage({
           <LoadingState shape="list" rows={2} label="Loading task editor" />
         }
       >
-        <TaskEditor
-          key={editorKey}
+        <TaskComposer
+          editorKey={editorKey}
+          addedTo={addedTo}
           initialTitle={editorKey === 0 ? (query.get('title') ?? '') : ''}
           workspaceId={workspaceId}
           workspaces={
@@ -439,6 +416,9 @@ function TaskListPage({
       key={selected.workspaceId + selected.id}
       task={selected}
       zone={view.zoneOf(selected)}
+      createdAt={selected.createdAt ?? verified?.task?.createdAt}
+      displayZone={view.zone}
+      now={now}
       workspaceName={scope.names.get(selected.workspaceId) ?? ''}
       accountId={accountId}
       completion={selectedCompletion}
@@ -473,7 +453,7 @@ function TaskListPage({
         !scope.roles.get(selected.workspaceId) ||
         scope.roles.get(selected.workspaceId) === 'viewer'
       }
-      write={(c) => update(selected, c)}
+      write={(c, revision) => update(selected, c, revision)}
       trash={() =>
         act(selected.workspaceId, {
           operation: 'trashTask',
@@ -487,22 +467,45 @@ function TaskListPage({
       }
     />
   ) : null;
+  const empty = !editor && !view.loading && !view.failed && rows.length === 0;
+  const olderCompletions = completedList &&
+    !view.loading &&
+    !history.finished && (
+      <Button
+        variant="ghost"
+        disabled={history.busy}
+        onClick={() => void history.more()}
+      >
+        {history.busy ? 'Loading completions' : 'Load older completions'}
+      </Button>
+    );
   return (
     <Page
       emptyState={
-        !editor && !view.loading && !view.failed && !rows.length ? (
+        empty ? (
           <EmptyState
-            icon={<TaskListIcon />}
+            icon={
+              list.id === 'today' || completedList ? (
+                <CheckCircleIcon size={20} />
+              ) : (
+                <TaskListIcon />
+              )
+            }
             title={
               list.id === 'today'
                 ? 'Nothing left for today'
-                : 'No tasks in this list'
+                : completedList
+                  ? 'No completed tasks'
+                  : 'No tasks in this list'
             }
             description={
               list.id === 'today'
-                ? 'New tasks with a deadline today show here. Tasks without a deadline go to Inbox.'
-                : undefined
+                ? 'Tasks with a deadline today show here. Tasks without a deadline go to Inbox.'
+                : completedList
+                  ? 'Tasks you complete show here.'
+                  : undefined
             }
+            action={olderCompletions}
           />
         ) : null
       }
@@ -513,7 +516,7 @@ function TaskListPage({
         count={view.loading ? undefined : rows.length}
         actionLayout="inline"
         actions={
-          readOnly ? undefined : (
+          readOnly || completedList ? undefined : (
             <Button
               ref={addButton}
               ariaControls="task-line"
@@ -527,30 +530,7 @@ function TaskListPage({
           )
         }
       />
-      {editor && (
-        <Stack gap={1}>
-          {editor}
-          <div
-            id="task-add-notice"
-            role="status"
-            aria-live="polite"
-            className="text-secondary text-muted"
-          >
-            {addedTo && (
-              <span key={addedTo.taskId}>
-                Added to{' '}
-                <Link
-                  className="inline-flex items-center coarse:h-touch-target coarse:min-w-touch-target text-accent underline"
-                  to={addedTo.path}
-                >
-                  {addedTo.label}
-                </Link>
-                {addedTo.deadline && ', ' + addedTo.deadline}
-              </span>
-            )}
-          </div>
-        </Stack>
-      )}
+      {editor}
       {requestedTask && !localTask && verified && !selected && (
         <Notice
           message={
@@ -596,7 +576,7 @@ function TaskListPage({
                   group === 'Overdue' && !readOnly ? (
                     <Button
                       variant="link"
-                      size="default"
+                      textEdge="end"
                       onClick={() => {
                         void Promise.all(
                           items
@@ -629,7 +609,8 @@ function TaskListPage({
               />
             )}
             {items.map(({ task, completion }) => {
-              const adjacent = canMove(task) ? neighbours.get(task) : undefined;
+              const movable = canMove(task);
+              const adjacent = movable ? neighbours.get(task) : undefined;
               const { before, after } = adjacent ?? {};
               const assignee = directory
                 .get(task.workspaceId)
@@ -666,7 +647,7 @@ function TaskListPage({
                     dragging.current = null;
                     if (source) {
                       event.preventDefault();
-                      move(source, task);
+                      void move(source, task);
                     }
                   }}
                   gap={2}
@@ -767,29 +748,41 @@ function TaskListPage({
                       />
                     </span>
                   )}
-                  {!!adjacent && (
+                  {movable && (
                     <Menu
                       trigger="row-action"
                       label={'Change order of ' + task.title}
                       icon={<MoreIcon />}
-                      items={[
-                        {
-                          id: 'up',
-                          label: 'Move up',
-                          disabled: !before,
-                          onSelect: () => {
-                            if (before) move(task, before);
-                          },
-                        },
-                        {
-                          id: 'down',
-                          label: 'Move down',
-                          disabled: !after,
-                          onSelect: () => {
-                            if (after) move(task, after);
-                          },
-                        },
-                      ]}
+                      items={
+                        adjacent
+                          ? [
+                              {
+                                id: 'up',
+                                label: 'Move up',
+                                disabled: !before,
+                                onSelect: () => {
+                                  if (before) void move(task, before);
+                                },
+                              },
+                              {
+                                id: 'down',
+                                label: 'Move down',
+                                disabled: !after,
+                                onSelect: () => {
+                                  if (after) void move(task, after);
+                                },
+                              },
+                            ]
+                          : [
+                              {
+                                id: 'order-rule',
+                                label: 'No tasks to move past',
+                                detail:
+                                  'Tasks can move past tasks in the same workspace with the same deadline and priority.',
+                                disabled: true,
+                              },
+                            ]
+                      }
                     />
                   )}
                 </Inline>
@@ -797,14 +790,10 @@ function TaskListPage({
             })}
           </Stack>
         ))}
-      {list.id === 'completed' && !history.finished && (
-        <Button
-          variant="ghost"
-          disabled={history.busy}
-          onClick={() => void history.more()}
-        >
-          {history.busy ? 'Loading completions' : 'Load older completions'}
-        </Button>
+      {!empty && olderCompletions && (
+        <Stack align="start" gap={0}>
+          {olderCompletions}
+        </Stack>
       )}
       {history.failed && (
         <Notice
@@ -818,11 +807,7 @@ function TaskListPage({
           narrowSheet
           headerActions
           onClose={closeDetails}
-          title={
-            selected
-              ? (scope.names.get(selected.workspaceId) ?? 'Task details')
-              : 'Task details'
-          }
+          title="Task details"
           titleId="task-sheet-heading"
         >
           <Suspense

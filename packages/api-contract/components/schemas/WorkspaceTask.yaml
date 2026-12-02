@@ -77,6 +77,11 @@ properties:
       - type: 'null'
   createdBy:
     $ref: ./Uuid.yaml
+  createdAt:
+    type: string
+    format: date-time
+    readOnly: true
+    description: The time recorded when this task was created, when available.
   createdByGrant:
     oneOf:
       - type: string

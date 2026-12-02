@@ -4338,6 +4338,10 @@ export type WorkspaceTask = {
         clientId: string | null;
     } | null;
     createdBy: Uuid;
+    /**
+     * The time recorded when this task was created, when available.
+     */
+    readonly createdAt?: string;
     createdByGrant: string | null;
     trashedAt: string | null;
     trashToken: Uuid | null;
@@ -4731,6 +4735,18 @@ export type SnapshotRevisionBatchWritable = {
 };
 
 /**
+ * The task at the snapshot cursor.
+ */
+export type SnapshotTaskItemWritable = {
+    kind: 'task';
+    task: WorkspaceTaskWritable;
+    /**
+     * The completed occurrences captured with this task.
+     */
+    completions: Array<TaskCompletion>;
+};
+
+/**
  * Ordered incremental changes after a cursor.
  */
 export type SyncChangesWritable = {
@@ -4770,7 +4786,16 @@ export type SyncPurgeRecordWritable = {
 /**
  * One record of the ordered feed. The kind states which form applies: the work of one save, a whole document at a new generation, a note that the workspace removed for good, or a change of the membership.
  */
-export type SyncRecordWritable = SyncUpdateRecordWritable | SyncDocumentRecordWritable | SyncPurgeRecordWritable | SyncMembershipRecordWritable | SyncTaskRecord | SyncTaskCompletionRecord | SyncTaskReopenRecord | SyncTaskPurgeRecord;
+export type SyncRecordWritable = SyncUpdateRecordWritable | SyncDocumentRecordWritable | SyncPurgeRecordWritable | SyncMembershipRecordWritable | SyncTaskRecordWritable | SyncTaskCompletionRecord | SyncTaskReopenRecord | SyncTaskPurgeRecord;
+
+/**
+ * One task change at a workspace cursor.
+ */
+export type SyncTaskRecordWritable = {
+    kind: 'task';
+    cursor: SyncCursorValue;
+    task: WorkspaceTaskWritable;
+};
 
 /**
  * One accepted change of a note, as the work that follows the state the reader already holds. The record binds the update, the derived text digest, the revision, and the generation to one committed state.
@@ -4780,6 +4805,52 @@ export type SyncUpdateRecordWritable = {
      * Names this record form.
      */
     kind: 'update';
+};
+
+/**
+ * A page of completed occurrences with the tasks they name.
+ */
+export type TaskCompletionListWritable = {
+    items: Array<{
+        task: WorkspaceTaskWritable;
+        completion: TaskCompletion;
+    }>;
+    nextCursor: string | null;
+};
+
+/**
+ * A page of tasks in list order.
+ */
+export type TaskListWritable = {
+    tasks: Array<WorkspaceTaskWritable>;
+    nextCursor: string | null;
+};
+
+/**
+ * The saved result of one task mutation.
+ */
+export type TaskMutationWritable = {
+    kind: 'applied';
+    task: WorkspaceTaskWritable;
+    conflicts: Array<'assigneeId' | 'description' | 'due' | 'priority' | 'repeat' | 'title'>;
+} | {
+    kind: 'unchanged';
+    task: WorkspaceTaskWritable;
+    conflicts: Array<'assigneeId' | 'description' | 'due' | 'priority' | 'repeat' | 'title'>;
+} | {
+    kind: 'completed';
+    task: WorkspaceTaskWritable;
+    completion: TaskCompletion;
+} | {
+    kind: 'reopened';
+    task: WorkspaceTaskWritable;
+    completionId: Uuid;
+} | {
+    kind: 'purged';
+    taskId: Uuid;
+} | {
+    kind: 'refused';
+    reason: 'trashed' | 'invalid' | 'not_in_trash' | 'later_completion';
 };
 
 /**
@@ -4808,6 +4879,13 @@ export type TaskPreferencesWritable = {
     automaticReminderMinutes: null | 0 | 10 | 30 | 60;
 };
 
+/**
+ * One task from the open workspace.
+ */
+export type TaskViewWritable = {
+    task: WorkspaceTaskWritable;
+};
+
 export type TestNotificationChannelInputWritable = {
     channelId: Uuid;
 } | CreateNotificationChannelInputWritable;
@@ -4818,6 +4896,34 @@ export type UpdateNotificationChannelInputWritable = {
     showTaskName?: boolean;
     publicConfig?: NtfyChannelConfig;
     accessToken?: string | null;
+};
+
+/**
+ * One workspace task, including its current reminders.
+ */
+export type WorkspaceTaskWritable = {
+    title: string;
+    description: string;
+    due: TaskDue | null;
+    priority: 1 | 2 | 3 | 4;
+    assigneeId: Uuid | null;
+    repeat: TaskRepeat | null;
+    id: Uuid;
+    workspaceId: Uuid;
+    occurrenceId: Uuid;
+    position: string;
+    revision: number;
+    state: 'open' | 'completed';
+    source: {
+        url: string | null;
+        key: string | null;
+        clientId: string | null;
+    } | null;
+    createdBy: Uuid;
+    createdByGrant: string | null;
+    trashedAt: string | null;
+    trashToken: Uuid | null;
+    reminders: Array<TaskReminder>;
 };
 
 /**

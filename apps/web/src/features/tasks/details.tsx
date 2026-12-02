@@ -12,12 +12,9 @@ import {
   Button,
   DialogHeaderAction,
   DialogBody,
-  DialogFooter,
   Notice,
   Inline,
   Stack,
-  TextField,
-  TextAreaField,
   WorkspaceIcon,
   MoreIcon,
   CloseIcon,
@@ -30,13 +27,16 @@ import { TaskRepeatChoice } from './repeat-fields.tsx';
 import { TaskReminders } from './reminders.tsx';
 import { copyText } from '../../platform.ts';
 import { useSession } from '../../app.tsx';
-import { TaskDescription } from './description.tsx';
+import { TaskDetailText } from './detail-text.tsx';
 import { TaskDeadline } from './deadline.tsx';
 import { writableRepeat } from './input.ts';
 type Edit = Extract<UpdateTaskInput['command'], { kind: 'edit' }>['fields'];
 
 export function TaskDetails({
   task,
+  createdAt,
+  displayZone,
+  now,
   list,
   members,
   write,
@@ -53,9 +53,15 @@ export function TaskDetails({
   overlay,
 }: {
   task: Task;
+  createdAt: string | undefined;
+  displayZone: string;
+  now: number;
   list: string;
   members: readonly TaskMember[];
-  write: (command: UpdateTaskInput['command']) => Promise<void>;
+  write: (
+    command: UpdateTaskInput['command'],
+    revision?: number,
+  ) => Promise<void>;
   trash: () => Promise<void>;
   readOnly: boolean;
   zone: string;
@@ -68,9 +74,6 @@ export function TaskDetails({
   close: () => void;
   overlay: boolean;
 }) {
-  const [editing, setEditing] = useState(false),
-    [title, setTitle] = useState(task.title),
-    [description, setDescription] = useState(task.description);
   const { account } = useSession();
   const minutes = account?.preferences.tasks?.automaticReminderMinutes;
   const automaticMinutes =
@@ -79,25 +82,28 @@ export function TaskDetails({
         ? 0
         : minutes
       : null;
-  const edit = (fields: Edit) =>
-    write({
-      kind: 'edit',
-      fields,
-      ...(fields.due !== undefined && (task.repeat || fields.repeat)
-        ? { nextOccurrenceId: generateUUID() }
-        : {}),
-    });
-  const startEdit = () => {
-    setTitle(task.title);
-    setDescription(task.description);
-    setEditing(true);
-  };
+  const edit = (fields: Edit, revision?: number) =>
+    write(
+      {
+        kind: 'edit',
+        fields,
+        ...(fields.due !== undefined && (task.repeat || fields.repeat)
+          ? { nextOccurrenceId: generateUUID() }
+          : {}),
+      },
+      revision,
+    );
   const done = task.state === 'completed';
+  const stamp = Date.parse(createdAt ?? '');
+  const created = Number.isFinite(stamp)
+    ? floatingTimeAt(stamp, displayZone)
+    : null;
+  const addedToday = created?.date === floatingTimeAt(now, displayZone).date;
   const finished =
     completion && floatingTimeAt(Date.parse(completion.completedAt), zone).date;
   const stateLabel = finished
     ? 'Completed ' +
-      (finished === floatingTimeAt(Date.now(), zone).date
+      (finished === floatingTimeAt(now, zone).date
         ? 'today'
         : dayLabel(finished))
     : 'Completed';
@@ -124,7 +130,6 @@ export function TaskDetails({
         ...(!readOnly
           ? [
               { id: 'copy', label: 'Make a copy', onSelect: () => void copy() },
-              { id: 'edit', label: 'Edit task', onSelect: startEdit },
               {
                 id: 'trash',
                 label: 'Move to Trash',
@@ -135,21 +140,6 @@ export function TaskDetails({
           : []),
       ]}
     />
-  );
-  const editActions = (
-    <>
-      <Button
-        disabled={!title.trim()}
-        onClick={() =>
-          void edit({ title, description }).then(() => setEditing(false))
-        }
-      >
-        Save
-      </Button>
-      <Button variant="ghost" onClick={() => setEditing(false)}>
-        Cancel
-      </Button>
-    </>
   );
   const content = (
     <Stack
@@ -178,46 +168,37 @@ export function TaskDetails({
       )}
       {phone && <DialogHeaderAction>{actions}</DialogHeaderAction>}
       {copyFailed && <Notice message={'Copy this link: ' + link} />}
-      {editing ? (
-        <Stack gap={2}>
-          <TextField
-            id="details-title"
-            label="Task name"
-            value={title}
-            onChange={setTitle}
-          />
-          <TextAreaField
-            id="details-description"
-            size="growing"
-            label="Description"
-            value={description}
-            onChange={setDescription}
-          />
-          {!phone && <Inline gap={2}>{editActions}</Inline>}
-        </Stack>
-      ) : (
-        <Stack gap={1}>
-          <Inline gap={2} align="start">
-            {(!phone || done) && (
-              <TaskCheck
-                task={task}
-                completed={done}
-                disabled={readOnly || (done && !completion)}
-                change={() => void complete()}
-              />
-            )}
-            <h2 className="wrap-anywhere text-title-header text-strong">
-              {task.title}
-            </h2>
-          </Inline>
-          {done && (
-            <span role="status" className="text-secondary text-muted">
-              {stateLabel}
-            </span>
+      <Stack gap={1}>
+        <Inline gap={2} align="start">
+          {(!phone || done) && (
+            <TaskCheck
+              task={task}
+              completed={done}
+              disabled={readOnly || (done && !completion)}
+              change={() => void complete()}
+            />
           )}
-          {task.description && <TaskDescription text={task.description} />}
-        </Stack>
-      )}
+          <TaskDetailText
+            field="title"
+            value={task.title}
+            revision={task.revision}
+            readOnly={readOnly}
+            save={(fields, revision) => void edit(fields, revision)}
+          />
+        </Inline>
+        {done && (
+          <span role="status" className="text-secondary text-muted">
+            {stateLabel}
+          </span>
+        )}
+        <TaskDetailText
+          field="description"
+          value={task.description}
+          revision={task.revision}
+          readOnly={readOnly}
+          save={(fields, revision) => void edit(fields, revision)}
+        />
+      </Stack>
       <fieldset className="min-w-0" disabled={readOnly}>
         <Stack gap={0}>
           <TaskFieldRow label="Deadline">
@@ -271,6 +252,11 @@ export function TaskDetails({
               members.find((m) => m.accountId === task.createdBy)?.name ??
                 'a former member',
             )}
+        {created &&
+          ', ' +
+            (addedToday ? 'today' : dayLabel(created.date)) +
+            ' ' +
+            created.time}
         .
       </span>
       {(phone || done) && !readOnly && (!done || completion) && (
@@ -285,12 +271,5 @@ export function TaskDetails({
       )}
     </Stack>
   );
-  return phone ? (
-    <>
-      <DialogBody>{content}</DialogBody>
-      {editing && <DialogFooter preserveSecondary>{editActions}</DialogFooter>}
-    </>
-  ) : (
-    content
-  );
+  return phone ? <DialogBody>{content}</DialogBody> : content;
 }

@@ -733,7 +733,9 @@ await test('task commands replay their receipts and version one passes task-only
     title: 'Read the agenda',
     position: 'a',
   };
+  const beforeCreate = Date.now();
   const created = await createTask({ headers, path: { workspaceId }, body });
+  const afterCreate = Date.now();
   assert.equal(created.error, undefined, JSON.stringify(created.error));
   assert.equal(created.data?.kind, 'applied');
   const outsideAccount = randomUUID();
@@ -774,6 +776,12 @@ await test('task commands replay their receipts and version one passes task-only
     },
   });
   assert.equal(title.data?.kind, 'applied', JSON.stringify(title.error));
+  const detail = await getTask({ headers, path });
+  const added = Date.parse(detail.data?.task.createdAt ?? '');
+  assert.ok(
+    added >= beforeCreate && added <= afterCreate,
+    JSON.stringify(detail),
+  );
   const partial = await updateTask({
     headers,
     path,

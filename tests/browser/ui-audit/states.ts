@@ -62,6 +62,7 @@ export class Screen {
   async composer() {
     await this.button('Add task');
     await expect(this.page.locator('#task-title'));
+    await expect(this.page.locator('#task-line kbd'), 'hidden');
   }
   async task(title: string) {
     await this.activate(
@@ -129,7 +130,7 @@ const taskAlignment: Alignment[] = [
     targets: 'button',
     text: 'Move to today',
     edge: 'right',
-    ink: true,
+    targetInk: true,
   },
 ];
 const deadlineAlignment: Alignment[] = [
@@ -160,6 +161,10 @@ const noteAlignment: Alignment[] = [
 function taskPicker(name: RegExp, open: RegExp): Action {
   return async (ui) => {
     await ui.composer();
+    const surface = ui.page.locator('#task-line .ui-tree-row');
+    const fill = () =>
+      surface.evaluate((item) => getComputedStyle(item).backgroundColor);
+    const before = await fill();
     await ui.button(name, ui.page.locator('#task-line'));
     await expect(
       ui.page
@@ -167,6 +172,11 @@ function taskPicker(name: RegExp, open: RegExp): Action {
         .or(ui.page.getByRole('menu').or(ui.page.getByRole('listbox')))
         .filter({ visible: true })
         .last(),
+    );
+    assert.equal(
+      await fill(),
+      before,
+      'The composer surface changes when a picker opens.',
     );
   };
 }
@@ -221,11 +231,36 @@ export function inventory(fixture: Fixture): State[] {
       path: home + '/tasks/' + path,
       ready: taskRow,
       ...(path === 'today' ? { alignment: taskAlignment } : {}),
+      ...(path === 'completed'
+        ? {
+            act: async (ui: Screen) => {
+              await expect(
+                ui.page.getByRole('button', { name: 'Add task', exact: true }),
+                'hidden',
+              );
+            },
+          }
+        : {}),
     })),
     ...taskTabs.map(([path, title]) => ({
       name: 'tasks-empty-' + path.replace('assigned-to-', 'assigned-'),
       path: personal + '/tasks/' + path,
       ready: heading(title),
+      ...(path === 'completed'
+        ? {
+            act: async (ui: Screen) => {
+              const empty = ui.page.locator('[data-page-empty]');
+              await expect(empty.getByText('Tasks you complete show here.'));
+              await expect(
+                empty.getByRole('button', { name: 'Load older completions' }),
+              );
+              await expect(
+                ui.page.getByRole('button', { name: 'Add task', exact: true }),
+                'hidden',
+              );
+            },
+          }
+        : {}),
     })),
     {
       name: 'tasks-today-composer',
@@ -244,6 +279,33 @@ export function inventory(fixture: Fixture): State[] {
           .locator('#task-title')
           .pressSequentially('Pay the parking fine fri 6pm p1');
         await expect(ui.page.locator('#task-line mark').first());
+      },
+    },
+    {
+      name: 'tasks-composer-phone-properties',
+      path: today,
+      phoneOnly: true,
+      ready: taskRow,
+      act: async (ui) => {
+        await ui.composer();
+        await ui.page.locator('#task-title').fill('Pay the fine fri 6pm p1');
+        const line = ui.page.locator('#task-line');
+        const assignee = line.getByRole('button', { name: /^Assignee,/ });
+        const reminder = line.getByRole('button', {
+          name: 'Reminder',
+          exact: true,
+        });
+        await expect(
+          line.getByRole('button', { name: 'Priority, P1', exact: true }),
+        );
+        const [person, bell] = await Promise.all([
+          assignee.boundingBox(),
+          reminder.boundingBox(),
+        ]);
+        assert.ok(
+          person && bell && Math.abs(person.y - bell.y) <= 1,
+          'Assignee and Reminder share a phone row.',
+        );
       },
     },
     {
@@ -299,7 +361,6 @@ export function inventory(fixture: Fixture): State[] {
       ['repeat', /^Repeat,/, /^Repeat$/],
       ['priority', /^Priority/, /^Priority$/],
       ['assignee', /^Assignee,/, /^Assignee$/],
-      ['reminder', /^Reminder/, /^Add reminder$/],
     ].map(([name, trigger, title]) => {
       if (
         typeof name !== 'string' ||
@@ -315,6 +376,35 @@ export function inventory(fixture: Fixture): State[] {
         ...(name === 'deadline' ? { alignment: deadlineAlignment } : {}),
       };
     }),
+    {
+      name: 'tasks-composer-reminder',
+      path: today,
+      ready: taskRow,
+      act: async (ui) => {
+        await taskPicker(/^Reminder/, /^Add reminder$/)(ui);
+        const picker = ui.page.getByRole('dialog', { name: 'Add reminder' });
+        await expect(picker.getByRole('grid'));
+        const time = picker.getByLabel('Time', { exact: true });
+        await time.fill('13:30');
+        assert.equal(await time.getAttribute('type'), 'text');
+        assert.equal(await time.inputValue(), '13:30');
+      },
+    },
+    {
+      name: 'tasks-details-reminder-relative',
+      path: today,
+      ready: taskRow,
+      act: async (ui) => {
+        await details(ui);
+        await ui.button('Add reminder');
+        await expect(
+          ui.page.getByRole('button', {
+            name: 'Before the deadline',
+            pressed: true,
+          }),
+        );
+      },
+    },
     {
       name: 'short-reminder-picker',
       path: today,
@@ -426,9 +516,30 @@ export function inventory(fixture: Fixture): State[] {
       ready: taskRow,
       act: async (ui) => {
         await details(ui);
-        await ui.button('Task actions');
-        await ui.menu('Edit task');
-        await expect(ui.page.getByLabel('Task name'));
+        await ui.button(/^Edit task name,/);
+        const field = ui.page.getByRole('textbox', {
+          name: 'Task name',
+          exact: true,
+        });
+        await field.fill('Send the November invoice to Acme');
+        await expect(field);
+      },
+    },
+    {
+      name: 'tasks-details-description-edit',
+      path: today,
+      ready: taskRow,
+      act: async (ui) => {
+        await details(ui);
+        await ui.button('Edit description');
+        const field = ui.page.getByRole('textbox', {
+          name: 'Description',
+          exact: true,
+        });
+        await field.fill(
+          'Check the total and send the invoice to the finance team.',
+        );
+        await expect(field);
       },
     },
     {
