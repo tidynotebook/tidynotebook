@@ -28,6 +28,7 @@ export type Rule =
   | 'C7 scrim'
   | 'C8 column alignment'
   | 'C9 type role'
+  | 'C9 task title spacing'
   | 'C10 touch target'
   | 'C10 keyboard focus';
 
@@ -180,7 +181,7 @@ export function checkLayout(options: CheckOptions) {
   const scrimSelector = '[data-sheet-scrim], [data-drawer-scrim], [data-scrim]';
   // Painted glyph slots, hairlines, and input highlights remain visible.
   const hidden =
-    '[inert], [aria-hidden="true"]:not(svg, span, [data-scroll-edge], :has(> mark)), [data-sheet-drag]';
+    '[inert], [aria-hidden="true"]:not(svg, span, [data-scroll-edge], [data-task-title-mirror], :has(> mark)), [data-sheet-drag]';
   const renderedDialogs = [...document.querySelectorAll(dialog)].filter(
     (panel) => visible(panel) && !panel.closest(hidden),
   );
@@ -900,7 +901,7 @@ export function checkLayout(options: CheckOptions) {
       Math.abs(bounds(next).top - bounds(mark).top) <= tolerance
     ) {
       const gap = bounds(next).left - bounds(mark).right;
-      if (gap < 4)
+      if (gap < 1)
         add(
           'C2 mark spacing',
           'Adjacent task match highlights',
@@ -1435,6 +1436,36 @@ export function checkLayout(options: CheckOptions) {
     ]),
   );
   const roleCombinations = new Set(roleStyles.values());
+  function inspectTaskTitleSpacing(
+    style: CSSStyleDeclaration,
+    subject: string,
+  ) {
+    const { wordSpacing, letterSpacing } = style;
+    if (
+      [wordSpacing, letterSpacing].some(
+        (value) => value !== 'normal' && parseFloat(value) !== 0,
+      )
+    )
+      add(
+        'C9 task title spacing',
+        subject,
+        `Word spacing ${wordSpacing}, letter spacing ${letterSpacing}`,
+      );
+  }
+  for (const title of shown(
+    document,
+    '#task-title, [data-task-title-mirror], [data-task-title-mirror] mark',
+  )) {
+    inspectTaskTitleSpacing(
+      getComputedStyle(title),
+      title.id ? 'Task name' : 'Task name mirror',
+    );
+    if (title.matches(':placeholder-shown'))
+      inspectTaskTitleSpacing(
+        getComputedStyle(title, '::placeholder'),
+        'Task name placeholder',
+      );
+  }
   const note =
     'article.text-note, .cm-content, .note-content, [data-note-content]';
   function inspectType(

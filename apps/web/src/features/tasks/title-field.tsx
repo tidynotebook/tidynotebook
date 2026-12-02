@@ -64,7 +64,11 @@ export function TaskTitleField({
   });
   return (
     <div className="relative">
-      <div aria-hidden="true" className={taskTitleMatchClasses.mirror}>
+      <div
+        aria-hidden="true"
+        data-task-title-mirror=""
+        className={taskTitleMatchClasses.mirror}
+      >
         {matches.map((match, i) => (
           <Fragment key={match.start}>
             {line.slice(matches[i - 1]?.end ?? 0, match.start)}
@@ -86,7 +90,7 @@ export function TaskTitleField({
         aria-required="true"
         placeholder="Task name"
         value={line}
-        className={`${inlineTextAreaClassName('title')} ${taskTitleMatchClasses.input}`}
+        className={inlineTextAreaClassName('title')}
         onChange={(event) =>
           change(event.currentTarget.value.replace(/[\r\n]+/g, ' '))
         }

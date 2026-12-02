@@ -337,6 +337,22 @@ void test('C9 checks size, line height and weight for declared and inherited rol
   );
 });
 
+void test('C9 keeps normal word and letter spacing in the task name', async () => {
+  const title = (css: string) => `<style>
+    #task-title { font: inherit; }
+    ${css}
+    </style><div id="task-line">
+    <div aria-hidden="true" data-task-title-mirror>Pay the fine</div>
+    <textarea id="task-title" placeholder="Task name"></textarea>
+    </div>`;
+  for (const css of [
+    '#task-title { word-spacing: 4px }',
+    '[data-task-title-mirror] { letter-spacing: 2px }',
+    '#task-title::placeholder { word-spacing: 4px }',
+  ])
+    await cases('C9 task title spacing', title(css), title(''));
+});
+
 void test('C10 checks targets on a coarse pointer', async () => {
   const button = (height: number) =>
     `<button style="height:${height}px">Close</button>`;
@@ -465,7 +481,14 @@ void test('C2 checks highlight padding and separation', () =>
   cases(
     'C2 mark spacing',
     '<p><mark>Friday</mark> <mark>P1</mark></p>',
-    '<p><mark style="padding-inline:2px;margin-right:4px">Friday</mark> <mark style="padding-inline:2px">P1</mark></p>',
+    '<p><mark style="padding-inline:1px;margin-inline:-1px">Friday</mark> <mark style="padding-inline:1px;margin-inline:-1px">P1</mark></p>',
+  ));
+
+void test('C2 rejects adjacent highlight fills that touch', () =>
+  cases(
+    'C2 mark spacing',
+    '<p><mark style="padding-inline:1px">Friday</mark><mark style="padding-inline:1px">P1</mark></p>',
+    '<p><mark style="padding-inline:1px;margin-inline:-1px">Friday</mark> <mark style="padding-inline:1px;margin-inline:-1px">P1</mark></p>',
   ));
 
 void test('C3 finds duplicate Close and Cancel actions', () =>

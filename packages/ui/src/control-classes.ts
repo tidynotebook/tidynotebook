@@ -568,13 +568,12 @@ export const inlineTaskEditTarget = 'coarse:min-h-touch-target';
 
 export const taskPropertyRowClassName = '-ms-1';
 
-// The mirror and the textarea share word spacing so match padding keeps the caret in place.
-const taskTitleSpacing = '[word-spacing:var(--spacing)]';
 export const taskTitleMatchClasses = {
-  input: taskTitleSpacing,
-  mirror: `pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap wrap-anywhere text-body text-strong coarse:py-touch-row ${taskTitleSpacing}`,
+  mirror:
+    'pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap wrap-anywhere text-body text-strong coarse:py-touch-row',
+  // The negative margin cancels the highlight padding so the mirror keeps the textarea's text layout.
   match:
-    '-mx-0.5 box-decoration-clone rounded-sm bg-accent-match px-0.5 text-accent-match-text',
+    '-mx-px box-decoration-clone rounded-sm bg-accent-match px-px text-accent-match-text',
 };
 
 /** The classes of the parts of one checkbox and its label. */

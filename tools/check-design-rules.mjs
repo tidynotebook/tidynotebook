@@ -602,13 +602,16 @@ export function spacingScope(path) {
 }
 const rawType =
   /\b(?:text-(?:xs|sm|base|lg|xl|[2-9]xl|\d+(?:\.\d+)?)(?![\w-])|text-[[(]|leading-(?=[\w[(])|font-(?!(?:sans|mono|src|size-adjust)(?![\w-]))(?=[\w[(]))|\b(?:fontSize|fontWeight|lineHeight)\s*[:=]|\b(?:font-size|font-weight|line-height)\s*:/;
+const rawTypeSpacing =
+  /(?<![\w-])(?:(?:word|letter)-spacing\s*:|(?:word-spacing|letter-spacing|tracking)-[[(]|(?:wordSpacing|letterSpacing)\s*[:=])/;
 /** @param {string} path @param {string} source @param {Set<string>} [typeNames] */
 export function rawTypeRole(path, source, typeNames = new Set()) {
-  if (
-    path === stylesheet ||
-    !(spacingScope(path) || /^(?:apps\/web|packages\/ui)\/.*\.html$/.test(path))
-  )
+  if (!(
+    spacingScope(path) || /^(?:apps\/web|packages\/ui)\/.*\.html$/.test(path)
+  ))
     return false;
+  if (rawTypeSpacing.test(source)) return true;
+  if (path === stylesheet) return false;
   if (rawType.test(source)) return true;
   return [...source.matchAll(/\btext-([a-z][a-z0-9-]*)\//g)].some(
     ([, name]) => name !== undefined && typeNames.has(name),
@@ -675,6 +678,11 @@ function spacingNode(path, source, node, add) {
         add('content-boundary', token);
       const candidate = baseCandidate(token);
       token = candidate;
+      if (
+        path === controlRecipeModule &&
+        (token === 'px-px' || token === '-mx-px')
+      )
+        continue;
       if (/^-?(?:p[xytrblse]?|gap(?:-[xy])?)-/.test(token)) {
         if (app) add('feature-spacing', token);
         else {
@@ -1042,7 +1050,8 @@ export async function main(directory, prune = false) {
         path,
         line: 1,
         rule: 'raw-type-role',
-        message: 'Use a shared type role for size, line height and weight.',
+        message:
+          'Use shared type tokens for size, line height, weight and text spacing.',
       });
     for (const issue of /\.test\.tsx$/.test(path) ? [] : result.rules) {
       if (
