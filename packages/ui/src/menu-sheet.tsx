@@ -1,4 +1,10 @@
-import { Fragment, useState, type ReactNode } from 'react';
+import {
+  Fragment,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Button } from './controls.tsx';
 import { Dialog, DialogBody, DialogFooter } from './dialog.tsx';
 import { resolveMenuPath, startsGroup } from './menu-groups.ts';
@@ -21,6 +27,9 @@ export default function MenuSheet({
   readonly onClose: (restoreFocus: boolean) => void;
 }): ReactNode {
   const [path, setPath] = useState<readonly string[]>([]);
+  const [showFocus, setShowFocus] = useState(true);
+  const list = useRef<HTMLDivElement>(null);
+  const focusRow = useRef<string | null>(null);
   const current = resolveMenuPath([...items, ...pinned], path);
   if (!current) setPath([]);
   const submenu = current?.submenu;
@@ -28,9 +37,22 @@ export default function MenuSheet({
   const leadingSlot = [...choices, ...pinned].some(
     (item) => item.icon !== undefined,
   );
-  const back = () => setPath(path.slice(0, -1));
+  useLayoutEffect(() => {
+    const id = focusRow.current;
+    if (id === null || !list.current) return;
+    focusRow.current = null;
+    const options = menuButtons(list.current);
+    (
+      options.find((option) => option.dataset.menuRow === id) ?? options[0]
+    )?.focus({ preventScroll: true });
+  });
+  const back = () => {
+    focusRow.current = submenu?.id ?? null;
+    setPath(path.slice(0, -1));
+  };
   const run = (item: MenuItem) => {
     if (item.submenu) {
+      focusRow.current = '';
       setPath([...path, item.id]);
       return;
     }
@@ -49,10 +71,13 @@ export default function MenuSheet({
       <DialogBody>
         {submenu === undefined ? header : null}
         <Stack
+          ref={list}
           role="menu"
           aria-label={submenu?.label ?? label}
           gap={0}
+          onPointerDown={() => setShowFocus(false)}
           onKeyDown={(event) => {
+            setShowFocus(true);
             const buttons = menuButtons(event.currentTarget);
             const index = buttons.findIndex(
               (button) => button === event.target,
@@ -82,6 +107,7 @@ export default function MenuSheet({
               <MenuRow
                 item={item}
                 leadingSlot={leadingSlot}
+                showFocus={showFocus}
                 tabIndex={0}
                 onRun={run}
               />

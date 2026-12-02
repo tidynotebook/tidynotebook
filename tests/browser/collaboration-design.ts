@@ -850,12 +850,26 @@ export async function runCollaborationAudit(
           .locator('button:focus')
           .getByText('Accept invite', { exact: true })
           .waitFor();
-        assert.equal(
-          await inviteActions
-            .getByRole('menuitem', { name: 'Back', exact: true })
-            .evaluate((row) => getComputedStyle(row).backgroundColor),
-          'rgba(0, 0, 0, 0)',
-        );
+        if (phone) {
+          const back = viewer
+            .getByRole('dialog', { name: fixture.viewerSwitcherName })
+            .locator('[data-dialog-footer]')
+            .getByRole('button', { name: 'Back', exact: true });
+          assert.ok(await back.isVisible());
+          assert.equal(
+            await back.evaluate(
+              (button) => getComputedStyle(button).borderTopWidth,
+            ),
+            '1px',
+          );
+        } else {
+          assert.equal(
+            await inviteActions
+              .getByRole('menuitem', { name: 'Back', exact: true })
+              .evaluate((row) => getComputedStyle(row).backgroundColor),
+            'rgba(0, 0, 0, 0)',
+          );
+        }
         await check(viewer, 'switcher-invite-actions');
         await inviteActions
           .getByRole('menuitem', { name: 'Accept invite', exact: true })
