@@ -8,6 +8,7 @@ import {
   listWorkspaces,
   purgeFiles,
   readSyncNoticesMessage,
+  signOut,
   syncNoticesPath,
 } from '@notesapp/api-client';
 import { chromium, type Browser, type Page } from 'playwright-core';
@@ -24,6 +25,7 @@ const origin = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3000';
 const postgres =
   process.env.NOTICE_TEST_POSTGRES_CONTAINER ?? 'notesapp-local-postgres-1';
 const reconnecting = 'Reconnecting. Your edits are safe on this device.';
+const testSessions: { origin: string; cookie: string }[] = [];
 
 function reservations(): Map<string, string> {
   const sql = `
@@ -70,6 +72,11 @@ async function signIn(page: Page): Promise<void> {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByRole('button', { name: /^Account:/ }).waitFor();
+  const cookies = await page.context().cookies(origin);
+  testSessions.push({
+    origin,
+    cookie: cookies.map(({ name, value }) => `${name}=${value}`).join('; '),
+  });
 }
 
 async function expectLive(page: Page): Promise<void> {
@@ -155,6 +162,7 @@ async function expectUnclaimedTabIsNotCopied(browser: Browser, note: string) {
 
 configureClient(origin, undefined);
 const headers = await signInFixture(origin);
+testSessions.push(headers);
 const workspaces = data(await listWorkspaces({ headers })).workspaces;
 const personal = workspaces.find((workspace) => workspace.personal);
 assert.ok(personal);
@@ -374,12 +382,20 @@ try {
   try {
     await browser?.close();
   } finally {
-    data(
-      await purgeFiles({
-        headers,
-        path,
-        body: { mutationId: randomUUID(), fileIds: [fileId] },
-      }),
-    );
+    try {
+      data(
+        await purgeFiles({
+          headers,
+          path,
+          body: { mutationId: randomUUID(), fileIds: [fileId] },
+        }),
+      );
+    } finally {
+      await Promise.all(
+        testSessions.map(async (session) => {
+          data(await signOut({ headers: session, body: {} }));
+        }),
+      );
+    }
   }
 }
