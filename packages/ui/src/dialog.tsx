@@ -586,7 +586,7 @@ export function DialogFooter({
           gap={2}
           data-dialog-footer=""
           data-phone-sheet-footer=""
-          className="ui-dialog-footer bg-card before:top-1"
+          className="ui-dialog-footer bg-card before:top-footer-rule"
         >
           {extra.length === 0 ? null : (
             <Inline gap={2} justify="end" wrap>

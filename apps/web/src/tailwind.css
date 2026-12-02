@@ -163,6 +163,7 @@
     var(--spacing-touch-target) + 3 * var(--spacing)
   );
   --spacing-menu-row: var(--spacing);
+  --spacing-footer-rule: calc(1.5 * var(--spacing));
   --spacing-list-row: 0.5625rem;
   --spacing-touch-row: calc(
     (var(--spacing-touch-target) - var(--text-body--line-height)) / 2
