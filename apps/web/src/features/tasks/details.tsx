@@ -11,6 +11,8 @@ import type { UpdateTaskInput } from '@notesapp/api-client';
 import {
   Button,
   DialogHeaderAction,
+  DialogBody,
+  DialogFooter,
   Notice,
   Inline,
   Stack,
@@ -134,7 +136,22 @@ export function TaskDetails({
       ]}
     />
   );
-  return (
+  const editActions = (
+    <>
+      <Button
+        disabled={!title.trim()}
+        onClick={() =>
+          void edit({ title, description }).then(() => setEditing(false))
+        }
+      >
+        Save
+      </Button>
+      <Button variant="ghost" onClick={() => setEditing(false)}>
+        Cancel
+      </Button>
+    </>
+  );
+  const content = (
     <Stack
       gap={3}
       padX={phone ? 0 : 4}
@@ -176,19 +193,7 @@ export function TaskDetails({
             value={description}
             onChange={setDescription}
           />
-          <Inline gap={2}>
-            <Button
-              disabled={!title.trim()}
-              onClick={() =>
-                void edit({ title, description }).then(() => setEditing(false))
-              }
-            >
-              Save
-            </Button>
-            <Button variant="secondary" onClick={() => setEditing(false)}>
-              Cancel
-            </Button>
-          </Inline>
+          {!phone && <Inline gap={2}>{editActions}</Inline>}
         </Stack>
       ) : (
         <Stack gap={1}>
@@ -232,7 +237,9 @@ export function TaskDetails({
               repeat={task.repeat ? writableRepeat(task.repeat) : null}
               disabled={readOnly}
               change={(date, repeat) =>
-                void edit(task.due ? { repeat } : { due: { date }, repeat })
+                void edit(
+                  task.due || !repeat ? { repeat } : { due: { date }, repeat },
+                )
               }
             />
           </TaskFieldRow>
@@ -277,5 +284,13 @@ export function TaskDetails({
         </a>
       )}
     </Stack>
+  );
+  return phone ? (
+    <>
+      <DialogBody>{content}</DialogBody>
+      {editing && <DialogFooter preserveSecondary>{editActions}</DialogFooter>}
+    </>
+  ) : (
+    content
   );
 }

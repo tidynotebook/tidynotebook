@@ -418,6 +418,20 @@ void test('C3 finds duplicate Close and Cancel actions', () =>
     '<div role="dialog"><button>Cancel</button></div>',
   ));
 
+void test('C3 accepts a shared form footer beside a close icon', async () => {
+  const report = await measure(`<div data-notes-dialog-root>
+    <div role="dialog"><button aria-label="Close dialog"><svg width="12" height="12"><path d="M0 0 L12 12"/></svg></button>
+    <footer data-dialog-footer><button>Cancel</button><button type="submit">Save</button></footer></div></div>`);
+  assert.deepEqual(report.findings, []);
+});
+
+void test('C3 requires the shared footer for dialog actions', () =>
+  cases(
+    'C3 shared footer',
+    '<div data-notes-dialog-root><div role="dialog"><footer><button>Done</button></footer></div></div>',
+    '<div data-notes-dialog-root><div role="dialog"><footer data-dialog-footer><button>Done</button></footer></div></div>',
+  ));
+
 void test('C3 checks that a sheet footer is visible without scrolling', () => {
   const sheet = (
     top: number,
@@ -503,7 +517,7 @@ void test('C4 checks the Settings section action recipe and size', () => {
 void test('C8 checks the popover start and the page column end', async () => {
   const view = (left: number, panelWidth: number) =>
     `<main class="ui-page-column" style="width:270px"><button style="margin-left:20px" aria-expanded="true" aria-controls="menu">Priority</button></main>
-    <div id="menu" role="menu" style="position:absolute;left:${left}px;top:60px;width:${panelWidth}px">P1</div>`;
+    <div id="menu" role="menu" data-overlay-align="start" style="position:absolute;left:${left}px;top:60px;width:${panelWidth}px">P1</div>`;
   await cases('C8 overlay edge', view(35, 100), view(20, 100), {
     state: 'tasks-composer-priority',
   });
@@ -514,8 +528,8 @@ void test('C8 checks the popover start and the page column end', async () => {
 
 void test('C8 checks the selected indicator edge', () => {
   const choice = (gap: number) =>
-    `<div role="dialog" aria-label="Repeat"><button aria-pressed="true" style="display:flex;width:200px;gap:${gap}px">None<span data-menu-check>✓</span></button></div>`;
-  return cases('C8 indicator edge', choice(8), choice(145));
+    `<div role="dialog" aria-label="Repeat"><button aria-pressed="true" style="display:flex;width:200px;padding:0;border:0;justify-content:${gap === 8 ? 'start' : 'space-between'};gap:8px">None<span data-menu-check>✓</span></button></div>`;
+  return cases('C8 indicator edge', choice(8), choice(146));
 });
 
 void test('C8 checks the same icon column across option rows', () => {

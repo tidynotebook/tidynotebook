@@ -406,6 +406,7 @@ export function rowClassName(
   options: {
     readonly layout?: boolean;
     readonly density?: keyof typeof rowPadding;
+    readonly divider?: boolean;
     readonly contentEdge?: boolean;
     readonly selected?: boolean | undefined;
     /** Aligns a Settings control with the content column. */
@@ -446,6 +447,9 @@ export function rowClassName(
   return [
     `${options.layout === false ? '' : 'ui-tree-row flex items-center gap-2 rounded-md coarse:rounded-lg ' + rowPadding[options.density ?? 'compact'] + ' ' + (options.flush === true || options.contentEdge ? 'px-0' : 'px-2 narrow-coarse:px-3')} ${marked ? 'text-label' : 'text-body'} ${colour} no-underline ${transitionSurface}`,
     options.contentEdge ? contentEdgeRowClassName : '',
+    options.divider
+      ? 'relative after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:border-b after:border-edge-subtle last:after:hidden'
+      : '',
     interactive ? 'cursor-pointer' : '',
     disabled,
     interactive
@@ -626,8 +630,11 @@ const menuSurfaceParts = [
  * a small inset for its rows (records 0052 and 0065). A menu of `menu.tsx`
  * reads it.
  */
-export function menuSurfaceClassName(): string {
-  return `flex flex-col ${menuSurfaceParts.map((part) => part.classes).join(' ')} ${transitionRaise}`;
+export function menuSurfaceClassName(roomy = false): string {
+  const parts = menuSurfaceParts.map((part) =>
+    roomy && part.property === 'padding' ? 'p-3 gap-2' : part.classes,
+  );
+  return `flex flex-col ${parts.join(' ')} ${transitionRaise}`;
 }
 
 /**

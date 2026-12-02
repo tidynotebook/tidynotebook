@@ -21,6 +21,7 @@ export type Rule =
   | 'C1 clipped text'
   | 'C1 page overflow'
   | 'C2 group spacing'
+  | 'C3 shared footer'
   | 'C3 dialog inset'
   | 'C4 control height'
   | 'C7 scrim'
@@ -791,7 +792,10 @@ export function checkLayout(options: CheckOptions) {
     const names = ['Cancel', 'Clear', 'Done', 'Add reminder'];
     const action = [...panel.querySelectorAll(button)]
       .filter((item) => inActiveLayer(item) && item.checkVisibility())
-      .filter((item) => names.includes(label(item)))
+      .filter(
+        (item) =>
+          !item.hasAttribute('aria-haspopup') && names.includes(label(item)),
+      )
       .at(-1);
     return action?.parentElement ?? null;
   };
@@ -877,10 +881,21 @@ export function checkLayout(options: CheckOptions) {
   }
 
   if (topDialog) {
-    const footer = [...visibleFooter(topDialog)];
+    const footer = visibleFooter(topDialog);
     const inferredFooter = pickerFooter(topDialog);
-    if (inferredFooter && !footer.some((item) => item.contains(inferredFooter)))
-      footer.push(inferredFooter);
+    const uncovered =
+      inferredFooter && !footer.some((item) => item.contains(inferredFooter));
+    if (uncovered) footer.push(inferredFooter);
+    if (
+      topDialog.closest('[data-notes-dialog-root]') &&
+      (footer.some((item) => !item.hasAttribute('data-dialog-footer')) ||
+        uncovered)
+    )
+      add(
+        'C3 shared footer',
+        label(topDialog),
+        'Actions must use DialogFooter',
+      );
     for (const area of footer) {
       if (coarse && topDialog.matches('.phone-sheet, [data-sheet]')) {
         const rect = bounds(area);
@@ -908,7 +923,10 @@ export function checkLayout(options: CheckOptions) {
     const closeGlyph = shown(topDialog, 'button[aria-label^="Close"]').some(
       (item) => !!item.querySelector('svg'),
     );
-    if (closeGlyph && byLabel(topDialog, button, 'Cancel'))
+    const formFooter = footer.some((area) =>
+      shown(area, button).some((item) => label(item) !== 'Cancel'),
+    );
+    if (closeGlyph && !formFooter && byLabel(topDialog, button, 'Cancel'))
       add('C3 duplicate dismiss', label(topDialog), 'Close icon and Cancel');
   }
 
@@ -1151,61 +1169,57 @@ export function checkLayout(options: CheckOptions) {
       panel.matches('.phone-sheet')
     )
       continue;
-    if (state === 'tasks-composer-priority') {
-      const shift = bounds(panel).left - bounds(trigger).left;
-      if (Math.abs(shift) > tolerance)
-        add(
-          'C8 overlay edge',
-          label(trigger),
-          `${round(shift)} px from trigger start`,
-        );
-    }
-    if (state === 'tasks-row-menu') {
-      const column = document.querySelector('.ui-page-column');
-      if (column && inActiveLayer(column)) {
-        const outside = bounds(panel).right - bounds(column).right;
-        if (outside > tolerance)
-          add(
-            'C8 overlay edge',
-            label(trigger),
-            `${round(outside)} px past column end`,
-          );
-      }
-    }
+    const alignment = panel.getAttribute('data-overlay-align');
+    if (alignment !== 'start' && alignment !== 'end') continue;
+    const column = trigger.closest('.ui-page-column');
+    const anchor = bounds(trigger);
+    const panelBox = bounds(panel);
+    const fieldValue = trigger.querySelector('[data-field-value]');
+    const start = fieldValue ? bounds(fieldValue).left : anchor.left;
+    const left = Math.max(8, column ? bounds(column).left : 0);
+    const right = Math.min(width - 8, column ? bounds(column).right : width);
+    const wanted =
+      alignment === 'start' ? start : anchor.right - panelBox.width;
+    const expected = Math.max(left, Math.min(wanted, right - panelBox.width));
+    const shift = panelBox.left - expected;
+    if (Math.abs(shift) > tolerance || panelBox.right > right + tolerance)
+      add(
+        'C8 overlay edge',
+        label(trigger),
+        `${round(shift)} px from the anchored position`,
+      );
   }
 
-  if (topDialog && /^(Assignee|Repeat)$/.test(label(topDialog))) {
-    for (const item of shown(topDialog, 'button[aria-pressed="true"]')) {
-      const check = item.querySelector(
-        'svg:has(polyline[points="20 6 9 17 4 12"]), [data-menu-check]',
-      );
-      if (!check || !active(check)) continue;
-      const inset = bounds(item).right - bounds(check).right;
-      const pad = parseFloat(getComputedStyle(item).paddingRight);
-      if (inset - pad > 4)
-        add(
-          'C8 indicator edge',
-          label(item),
-          `${round(inset)} px from row end`,
-        );
-    }
-    if (label(topDialog) === 'Assignee') {
-      const items = shown(topDialog, '[data-ui-row="menu"]');
-      const first = items[0]?.querySelector('.ui-settings-copy');
-      if (first)
-        for (const item of items.slice(1)) {
-          const text = item.querySelector('.ui-settings-copy');
-          if (
-            text &&
-            Math.abs(bounds(text).left - bounds(first).left) > tolerance
-          )
-            add(
-              'C8 icon column',
-              label(item),
-              `${round(bounds(text).left - bounds(first).left)} px label offset`,
-            );
-        }
-    }
+  for (const item of shown(
+    document,
+    '[role="menuitemradio"][aria-checked="true"], button[aria-pressed="true"]:has([data-menu-check])',
+  )) {
+    const check = item.querySelector('[data-menu-check]');
+    if (!check || !active(check)) continue;
+    const inset = bounds(item).right - bounds(check).right;
+    const pad = parseFloat(getComputedStyle(item).paddingRight);
+    if (Math.abs(inset - pad) > tolerance)
+      add('C8 indicator edge', label(item), `${round(inset)} px from row end`);
+  }
+
+  if (topDialog && label(topDialog) === 'Assignee') {
+    const items = shown(topDialog, '[data-menu-row], [data-ui-row="menu"]');
+    const getLabel = (item: Element) =>
+      item.querySelector('[data-menu-label], .ui-settings-copy');
+    const first = items[0] && getLabel(items[0]);
+    if (first)
+      for (const item of items.slice(1)) {
+        const text = getLabel(item);
+        if (
+          text &&
+          Math.abs(bounds(text).left - bounds(first).left) > tolerance
+        )
+          add(
+            'C8 icon column',
+            label(item),
+            `${round(bounds(text).left - bounds(first).left)} px label offset`,
+          );
+      }
   }
 
   if (state === 'note-plan') {

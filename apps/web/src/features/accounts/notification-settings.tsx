@@ -13,12 +13,15 @@ import {
   Button,
   IconButton,
   Inline,
+  DialogBody,
   Inset,
   MoreIcon,
+  MailIcon,
   ListRow,
   Notice,
   Stack,
   Switch,
+  SectionAddAction,
 } from '@notesapp/ui';
 import { useSession } from '../../app.tsx';
 import { relativeTime } from '../../lib/relative-time.ts';
@@ -121,7 +124,7 @@ export function NotificationSettings() {
     return (
       <Stack key={c.id} gap={2}>
         <ListRow
-          leading={<BellIcon />}
+          leading={c.kind === 'ntfy' ? <MailIcon /> : <BellIcon />}
           label={name}
           help={channelHelp}
           control={
@@ -225,13 +228,12 @@ export function NotificationSettings() {
       heading="Channels"
       action={
         <Inline className="grow" justify="end">
-          <Button
+          <SectionAddAction
             buttonRef={addButton}
-            variant="secondary"
             onClick={() => setAdding(true)}
           >
             Add channel
-          </Button>
+          </SectionAddAction>
         </Inline>
       }
     >
@@ -240,14 +242,9 @@ export function NotificationSettings() {
           open
           title="Add channel"
           titleId="add-channel-title"
-          actions={
-            <Button variant="secondary" onClick={() => setAdding(false)}>
-              Close
-            </Button>
-          }
           onClose={() => setAdding(false)}
         >
-          <Inset padY={2}>
+          <DialogBody>
             <Stack gap={2}>
               <ListRow
                 leading={<BellIcon />}
@@ -277,7 +274,7 @@ export function NotificationSettings() {
                 }
               />
               <ListRow
-                leading={<BellIcon />}
+                leading={<MailIcon />}
                 label="ntfy"
                 help="Send reminders to an ntfy topic."
                 control={
@@ -294,7 +291,7 @@ export function NotificationSettings() {
               />
               {problem && <Notice tone="problem" message={problem} />}
             </Stack>
-          </Inset>
+          </DialogBody>
         </SettingsDialog>
       )}
       {ntfy && (

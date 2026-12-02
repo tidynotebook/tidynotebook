@@ -8,6 +8,8 @@ import {
   IconSlot,
 } from './primitives.tsx';
 import { listRowClasses } from './layout.tsx';
+import { Dialog, DialogBody } from './dialog.tsx';
+import { usePhonePicker } from './picker.tsx';
 import { Region, fixedRegionClasses } from './scroll-region.tsx';
 /**
  * A menu button with full keyboard support.
@@ -59,7 +61,12 @@ import {
 } from './control-classes.ts';
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from './icons.tsx';
 import { startsGroup } from './menu-groups.ts';
-import { placeOverlay, readOverlayAnchor } from './overlay-position.ts';
+import {
+  overlayMargin,
+  placeOverlay,
+  readOverlayAnchor,
+  readOverlayColumn,
+} from './overlay-position.ts';
 import { followVisibleArea, readVisibleArea } from './visible-area.ts';
 
 /** One row of a menu. */
@@ -105,41 +112,44 @@ export type MenuAlign = 'start' | 'end';
 /** One row of an open menu, in either region. */
 function MenuRow({
   item,
-  choosing,
   onRun,
-  showFocus,
+  leadingSlot,
+  showFocus = true,
+  tabIndex = -1,
 }: {
   readonly item: MenuItem;
-  readonly showFocus: boolean;
-  /** True when any row of this menu states a selection. */
-  readonly choosing: boolean;
+  readonly showFocus?: boolean;
+  readonly leadingSlot?: boolean;
+  readonly tabIndex?: number;
   readonly onRun: (item: MenuItem) => void;
 }): ReactNode {
+  const choice = item.selected !== undefined;
   return (
     <button
       type="button"
-      role={choosing && !item.submenu ? 'menuitemradio' : 'menuitem'}
-      aria-checked={
-        choosing && !item.submenu ? item.selected === true : undefined
-      }
+      role={choice ? 'menuitemradio' : 'menuitem'}
+      aria-checked={item.selected}
       aria-haspopup={item.submenu ? 'menu' : undefined}
       aria-label={item.detail === undefined ? undefined : item.label}
       aria-description={item.detail}
-      tabIndex={-1}
+      tabIndex={tabIndex}
       data-menu-row={item.id}
       data-menu-input={showFocus ? 'keyboard' : 'pointer'}
       className={rowClassName({
         danger: item.danger,
         density: 'menu',
         className: `w-full text-left ${showFocus ? '' : 'focus-visible:outline-none'}`,
-      }).replace(showFocus ? 'hover:bg-hover' : '', '')}
+      })}
       disabled={item.disabled}
       onPointerEnter={item.onIntent}
       onFocus={item.onIntent}
       onClick={() => onRun(item)}
     >
-      {item.icon === undefined ? null : (
-        <span className="inline-flex shrink-0 items-center" aria-hidden="true">
+      {item.icon === undefined && !leadingSlot ? null : (
+        <span
+          className={`inline-flex shrink-0 items-center justify-center ${leadingSlot ? 'w-5' : ''}`}
+          aria-hidden="true"
+        >
           {item.icon}
         </span>
       )}
@@ -156,7 +166,7 @@ function MenuRow({
       {item.hint === undefined ? null : (
         <span className="shrink-0 text-secondary text-muted">{item.hint}</span>
       )}
-      {choosing || item.submenu ? (
+      {choice || item.submenu ? (
         <span
           data-menu-check
           className="inline-flex size-4 shrink-0"
@@ -170,6 +180,21 @@ function MenuRow({
         </span>
       ) : null}
     </button>
+  );
+}
+
+export function ChoiceRow({
+  item,
+}: {
+  readonly item: MenuItem & { readonly selected: boolean };
+}): ReactNode {
+  return (
+    <MenuRow
+      item={item}
+      leadingSlot={item.icon !== undefined}
+      tabIndex={0}
+      onRun={(choice) => choice.onSelect?.()}
+    />
   );
 }
 
@@ -195,6 +220,7 @@ export function MenuInformation({
 
 /** A place on the screen that a menu opens beside. */
 export type MenuAnchor = {
+  readonly column?: Pick<DOMRect, 'left' | 'right'>;
   readonly top: number;
   readonly left: number;
   readonly width: number;
@@ -326,7 +352,14 @@ function MenuList({
     const spot = anchor();
     if (list === null || spot === null) return;
     list.style.maxHeight = '';
+    const screen = readVisibleArea();
+    const width =
+      Math.min(screen.right - overlayMargin, spot.column?.right ?? Infinity) -
+      Math.max(screen.left + overlayMargin, spot.column?.left ?? -Infinity);
+    list.style.maxWidth = `${String(width)}px`;
+    list.style.minWidth = '';
     if (matchWidth) list.style.width = `${String(spot.width)}px`;
+    if (width < 224) list.style.minWidth = '0';
     const size = list.getBoundingClientRect();
     const fit =
       fitTouchViewport === true &&
@@ -334,7 +367,8 @@ function MenuList({
     const placed = placeOverlay({
       anchor: spot,
       overlay: { width: size.width, height: size.height },
-      screen: readVisibleArea(),
+      screen,
+      ...(spot.column && { column: spot.column }),
       align,
       ...(fit
         ? {
@@ -402,7 +436,7 @@ function MenuList({
 
   // A menu states a selection only when a row claims one, so every menu that
   // runs actions keeps the plain `menuitem` role it had.
-  const choosing = rows.some((item) => item.selected !== undefined);
+  const leadingSlot = rows.some((item) => item.icon !== undefined);
 
   const run = (item: MenuItem): void => {
     if (item.submenu) {
@@ -422,8 +456,10 @@ function MenuList({
       id={id}
       className={`fixed z-50 ${menuSurfaceClassName()} ${matchWidth ? '' : 'min-w-56'}`}
       role="menu"
+      data-overlay-align={align}
       data-menu-fit-viewport={fitTouchViewport ? '' : undefined}
       onPointerMove={() => setShowFocus(false)}
+      onPointerDown={() => setShowFocus(false)}
       onFocus={(event) => {
         focusedRow.current = event.target.dataset.menuRow;
       }}
@@ -483,7 +519,7 @@ function MenuList({
               ) : null}
               <MenuRow
                 item={item}
-                choosing={choosing}
+                leadingSlot={leadingSlot}
                 onRun={run}
                 showFocus={showFocus}
               />
@@ -504,7 +540,7 @@ function MenuList({
             <MenuRow
               key={item.id}
               item={item}
-              choosing={choosing}
+              leadingSlot={leadingSlot}
               onRun={submenu === undefined ? run : back}
               showFocus={showFocus}
             />
@@ -540,12 +576,14 @@ export function Menu({
   information,
   fitTouchViewport,
   matchTrigger = false,
-  align = 'end',
-  triggerClassName,
   trigger = 'default',
+  align = trigger === 'property' ? 'start' : 'end',
+  triggerClassName,
   compact = false,
   children,
+  sheetTitle = label,
 }: {
+  readonly sheetTitle?: string;
   /** The accessible name of the trigger. */
   readonly label: string;
   readonly icon?: ReactNode | undefined;
@@ -599,6 +637,8 @@ export function Menu({
     readonly [index: number, keyboard: boolean] | null
   >(null);
   const open = opening !== null;
+  const sheet =
+    usePhonePicker() && items.some((item) => item.selected !== undefined);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const contentEdge = trigger === 'content-edge';
@@ -609,11 +649,12 @@ export function Menu({
     setOpening(null);
     if (restoreFocus) triggerRef.current?.focus();
   }, []);
-  const anchor = useCallback(
-    (): MenuAnchor | null =>
-      triggerRef.current ? readOverlayAnchor(triggerRef.current) : null,
-    [],
-  );
+  const anchor = useCallback((): MenuAnchor | null => {
+    const trigger = triggerRef.current;
+    if (!trigger) return null;
+    const column = readOverlayColumn(trigger);
+    return { ...readOverlayAnchor(trigger), ...(column && { column }) };
+  }, []);
   // The list is not a child of the trigger in the document, so a press on the
   // trigger has to be read as inside, or the press would close and reopen it.
   const isInside = useCallback(
@@ -698,7 +739,7 @@ export function Menu({
           type="button"
           className={`${triggerClasses} ${positioned ? `absolute top-1/2 -translate-y-1/2 ${textEdge ? '-end-5' : 'left-1/2 -translate-x-1/2'}` : ''} ${trigger === 'row-action' ? rowActionVisibility : ''} ${triggerClassName ?? ''}`}
 
-          aria-haspopup="menu"
+          aria-haspopup={sheet ? 'dialog' : 'menu'}
           aria-expanded={open}
           aria-controls={open ? menuId : undefined}
           // `label` names the trigger whether or not it also shows text, because
@@ -736,7 +777,16 @@ export function Menu({
           )}
         </button>
       </span>
-      {opening === null ? null : (
+      {opening === null ? null : sheet ? (
+        <MenuSheet
+          id={menuId}
+          label={sheetTitle}
+          items={items}
+          pinned={pinned}
+          header={header}
+          onClose={close}
+        />
+      ) : (
         <MenuList
           id={menuId}
           label={label}
@@ -755,6 +805,61 @@ export function Menu({
         />
       )}
     </div>
+  );
+}
+
+function MenuSheet({
+  id,
+  label,
+  items,
+  pinned,
+  header,
+  onClose,
+}: {
+  readonly id: string;
+  readonly label: string;
+  readonly items: readonly MenuItem[];
+  readonly pinned: readonly MenuItem[];
+  readonly header?: ReactNode;
+  readonly onClose: (restoreFocus: boolean) => void;
+}): ReactNode {
+  const rows = [...items, ...pinned];
+  const leadingSlot = rows.some((item) => item.icon !== undefined);
+  const run = (item: MenuItem) => {
+    onClose(true);
+    item.onSelect?.();
+  };
+  return (
+    <Dialog
+      open
+      narrowSheet
+      title={label}
+      titleId={id + '-title'}
+      panelId={id}
+      onClose={() => onClose(true)}
+    >
+      <DialogBody>
+        {header}
+        <Stack role="menu" aria-label={label} gap={0}>
+          {rows.map((item, index) => (
+            <Fragment key={item.id}>
+              {startsGroup(rows, index) ||
+              (index > 0 && index === items.length) ? (
+                <Inset padY={1}>
+                  <Divider />
+                </Inset>
+              ) : null}
+              <MenuRow
+                item={item}
+                leadingSlot={leadingSlot}
+                tabIndex={0}
+                onRun={run}
+              />
+            </Fragment>
+          ))}
+        </Stack>
+      </DialogBody>
+    </Dialog>
   );
 }
 
@@ -794,7 +899,18 @@ export function AnchoredMenu({
   readonly onClose: (restoreFocus: boolean) => void;
 }): ReactNode {
   const place = useCallback((): MenuAnchor => anchor, [anchor]);
-  return (
+  const sheet =
+    usePhonePicker() && items.some((item) => item.selected !== undefined);
+  return sheet ? (
+    <MenuSheet
+      id={menuIdOf(label)}
+      label={label}
+      items={items}
+      pinned={pinned}
+      header={header}
+      onClose={onClose}
+    />
+  ) : (
     <MenuList
       id={menuIdOf(label)}
       label={label}

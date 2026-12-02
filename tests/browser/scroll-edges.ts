@@ -236,14 +236,23 @@ try {
             document.body.append(probe);
             const lineColor = getComputedStyle(probe).borderTopColor;
             probe.remove();
-            const edge = (element: Element | null) => {
+            const edge = (element: Element | null, side: 'top' | 'bottom') => {
               if (!element) return null;
               const style = getComputedStyle(element, '::before');
               return {
                 opacity: style.opacity,
-                width: style.borderTopWidth,
-                style: style.borderTopStyle,
-                color: style.borderTopColor,
+                width:
+                  side === 'top'
+                    ? style.borderTopWidth
+                    : style.borderBottomWidth,
+                style:
+                  side === 'top'
+                    ? style.borderTopStyle
+                    : style.borderBottomStyle,
+                color:
+                  side === 'top'
+                    ? style.borderTopColor
+                    : style.borderBottomColor,
                 shadow: style.boxShadow,
               };
             };
@@ -252,12 +261,12 @@ try {
               start: root?.dataset.scrollStartHidden,
               end: root?.dataset.scrollEndHidden,
               top: top?.getAttribute('data-scroll-hidden'),
-              topEdge: edge(top),
+              topEdge: edge(top, 'bottom'),
               bottom:
                 surface === 'sidebar'
                   ? bottom?.getAttribute('data-scroll-hidden')
                   : undefined,
-              bottomEdge: surface === 'sidebar' ? edge(bottom) : null,
+              bottomEdge: surface === 'sidebar' ? edge(bottom, 'top') : null,
             };
           }, surface);
           assert.equal(state.start, String(position !== 'top'));
@@ -312,7 +321,7 @@ try {
           process.stdout.write(`${width} ${scheme} ${surface} ${position}\n`);
         }
       }
-      // A tall viewport removes overflow and must remove Settings hairlines.
+      // A tall viewport removes the overflow shadow. The Settings hairline stays.
       await p.setViewportSize({ width, height: 2400 });
       await pause(300);
       const fitted = await p.evaluate(() => {
@@ -330,9 +339,9 @@ try {
         };
       });
       assert.equal(fitted.fits, true);
-      if (fitted.opacity !== '0' || fitted.shadow !== 'none')
+      if (fitted.opacity !== '1' || fitted.shadow !== 'none')
         findings.push(
-          `${width} ${scheme} settings fits: opacity ${fitted.opacity}, shadow ${fitted.shadow}; expected opacity 0, shadow none`,
+          `${width} ${scheme} settings fits: opacity ${fitted.opacity}, shadow ${fitted.shadow}; expected opacity 1, shadow none`,
         );
       results.push({
         width,

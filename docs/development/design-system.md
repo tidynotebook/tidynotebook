@@ -33,7 +33,7 @@ edge in each container. Nesting adds the shared indent step. A leaf keeps an
 empty disclosure slot. Calendar cells keep control height in equal columns. The shared checkout frame recipe uses `min-h-checkout-frame` to reserve the initial vendor frame height.
 
 Keep items closer than groups. The group gap equals the container padding.
-The note formatting toolbar uses the same item gap between all tools.
+The note formatting toolbar uses the same item gap between all tools. Groups wrap when the tools exceed the column width.
 The app header, sidebar and Settings headers keep their hairlines at rest.
 Other fixed regions show a hairline only if adjacent content overflows. Shadows show only under hidden content.
 Hairlines and shadows stay outside the layout. They must not add a flex or
@@ -88,6 +88,11 @@ One-line rows get their height from the line box and equal vertical padding. Ext
 | Group heading                         | 16 px line, 8 px to the rule when shown                       | 16 px line, 8 px to the rule when shown                                                                               |
 | Property button                       | 28 px height, 4 px side padding and gap, 12 px glyph          | 44 px height, 4 px side padding and gap, 12 px glyph                                                                  |
 | Menu row                              | 20 px line, 4 px vertical and 8 px side padding               | 20 px line, 12 px vertical and side padding                                                                           |
+| Leading choice slot                   | 20 px for a glyph or member avatar                            | 20 px for a glyph or member avatar                                                                                    |
+| Choice indicator                      | 16 px slot at the trailing inset                              | 16 px slot at the trailing inset                                                                                      |
+| Dialog close                          | 28 px target, 16 px glyph. Header rule is at least 4 px away  | 44 px target, 16 px glyph. Header rule is at least 4 px away                                                          |
+| Section addition                      | 28 px bordered control with an Add glyph                      | 44 px target                                                                                                          |
+| Segmented control                     | Painted track, 4 px inset and gap                             | Painted track, 4 px inset and gap                                                                                     |
 | Key cap                               | 16 px height and line, 4 px side padding, 1 px edge           | 16 px height and line, 4 px side padding, 1 px edge                                                                   |
 | Footer actions                        | 32 px controls, 8 px action gap, 24 px dialog inset           | 44 px primary control, 16 px side inset, 12 px vertical inset plus safe area                                          |
 | Button and input                      | 32 px height. Compact button uses 28 px                       | 44 px height                                                                                                          |
@@ -115,7 +120,7 @@ One-line rows get their height from the line box and equal vertical padding. Ext
 - `SectionHeading` holds a label, optional count and optional action. Its
   parent owns the gap to the group.
 - `Card` is a raised, rounded container without padding. Its rows own their
-  padding. Dividers between rows align with the inner row edge.
+  padding. Dividers between rows align with the inner row edge. Draw each rule on a straight edge apart from the rounded fill. Keep row controls 4 px from the rule.
 - `Panel` owns equal padding and a stack whose group gap equals that padding.
 - `Toolbar` is an inline group of icon buttons with the item gap. Its floating variant owns the overlay surface and position.
 - `PreviewBlock` owns the preview surface, subtle edge, radius and equal inset.
@@ -132,8 +137,9 @@ One-line rows get their height from the line box and equal vertical padding. Ext
   button and adds the safe area at the bottom.
 - `Dialog` owns equal desktop padding and title, body and footer gaps. The command frame owns block insets and gaps; regions own equal side insets (desktop 6, phone 4) for row fills.
   The query field owns equal block padding. Its divider stays outside layout.
-  The phone handle and safe area are sheet chrome outside the content inset. Footers align inline actions to the end.
-- `Menu` and `Popover` own equal padding, the overlay surface and menu rows.
+  The phone handle and safe area are sheet chrome outside the content inset. Use DialogFooter for action groups. Keep it outside the scrolling body and align inline actions to the end.
+- `Menu` and `Popover` own equal padding, the overlay surface and menu rows. Open at the trigger edge. Keep the surface within the content column and visible viewport.
+- A single-choice picker uses a sheet on a narrow coarse pointer. A choice takes effect and closes the picker. Put multi-field actions in the shared footer.
 
 Command result rows keep their content at the dialog inset. Their optical fills extend to 4 px from the phone sheet edge.
 

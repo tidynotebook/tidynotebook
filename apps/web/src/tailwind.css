@@ -455,6 +455,13 @@
     calc(var(--spacing) * 2),
     calc((100% - var(--container-note)) / 2)
   );
+  --spacing-note-toolbar-edge: max(
+    0px,
+    calc(
+      var(--spacing-note-text-edge) -
+        (var(--spacing-compact-control) - var(--spacing-icon-inline)) / 2
+    )
+  );
   --spacing-note-text-grip-edge: max(
     calc(var(--spacing) * 5),
     calc((100% - var(--container-note)) / 2)

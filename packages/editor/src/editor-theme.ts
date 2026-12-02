@@ -662,7 +662,11 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // text color of the palette and never in the accent. The accent marks a
     // link, the caret and the selection, which carry a meaning no shape
     // states (record 0062).
-    '.cm-np-bullet': { color: 'var(--notes-text-muted)' },
+    '.cm-np-bullet': {
+      display: 'inline-block',
+      width: 'calc(var(--spacing) * 6.5)',
+      color: 'var(--notes-text-muted)',
+    },
     // The number of an ordered item stands upright. The code highlighter of
     // `language.ts` gives the meta tag of a language the italic of a comment,
     // and the Markdown grammar marks a list number with that same tag, so the

@@ -1,5 +1,11 @@
-import { TaskPicker } from './picker.tsx';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import {
   floatingTimeAt,
   generateUUID,
@@ -19,6 +25,8 @@ import {
   FieldValue,
   Inline,
   PlusIcon,
+  Picker,
+  SegmentedControl,
   Stack,
   TextField,
   SelectField,
@@ -111,11 +119,14 @@ export function ReminderButton({
         {draft ? value : 'Add reminder'}
       </Button>
       {open && (
-        <TaskPicker
+        <AddReminder
           id={id}
-          label="Add reminder"
           anchor={anchor}
-          onClose={close}
+          due={due}
+          occurrenceId={occurrenceId}
+          save={save}
+          close={close}
+          canAdd={reminders.length < 10}
         >
           <div ref={picker}>
             {draft &&
@@ -137,16 +148,8 @@ export function ReminderButton({
                       : 'automatic reminder'}
                 </Button>
               ))}
-            {reminders.length < 10 && (
-              <AddReminder
-                due={due}
-                occurrenceId={occurrenceId}
-                save={save}
-                close={close}
-              />
-            )}
           </div>
-        </TaskPicker>
+        </AddReminder>
       )}
     </>
   );
@@ -157,8 +160,17 @@ function AddReminder({
   occurrenceId,
   save,
   close,
-}: ReminderFields & { close: () => void }) {
-  const id = useId();
+  id,
+  anchor,
+  canAdd,
+  children,
+}: ReminderFields & {
+  close: () => void;
+  id: string;
+  anchor: RefObject<HTMLButtonElement | null>;
+  canAdd: boolean;
+  children: ReactNode;
+}) {
   const [kind, setKind] = useState(due?.time ? 'relative' : 'absolute');
   const [offset, setOffset] = useState('60');
   const [custom, setCustom] = useState('');
@@ -204,106 +216,116 @@ function AddReminder({
     }
   }
   return (
-    <Stack gap={2} pad={2}>
-      <Inline gap={1} wrap>
-        <Button
-          variant={kind === 'relative' ? 'secondary' : 'ghost'}
-          size="compact"
-          disabled={!due?.time}
-          ariaPressed={kind === 'relative'}
-          onClick={() => setKind('relative')}
-        >
-          Before the deadline
-        </Button>
-        <Button
-          variant={kind === 'absolute' ? 'secondary' : 'ghost'}
-          size="compact"
-          ariaPressed={kind === 'absolute'}
-          onClick={() => setKind('absolute')}
-        >
-          At a time
-        </Button>
-      </Inline>
-      {kind === 'relative' ? (
-        <>
-          {[0, 10, 60, 1440].map((value) => (
-            <Button
-              key={value}
-              className="justify-start! aria-pressed:bg-accent-surface"
-              variant="ghost"
-              size="compact"
-              ariaPressed={offset === String(value)}
-              onClick={() => setOffset(String(value))}
-            >
-              {offsetLabel(value)}
+    <Picker
+      id={id}
+      label="Add reminder"
+      anchor={anchor}
+      onClose={close}
+      actions={
+        canAdd && (
+          <>
+            <Button variant="ghost" onClick={close}>
+              Cancel
             </Button>
-          ))}
-          <Button
-            className="justify-start! aria-pressed:bg-accent-surface"
-            variant="ghost"
-            size="compact"
-            ariaExpanded={offset === 'custom'}
-            onClick={() => setOffset('custom')}
-          >
-            Custom
-          </Button>
-          {offset === 'custom' && (
-            <Stack gap={1}>
-              <TextField
-                id={id + '-minutes'}
-                label="Amount before"
-                inputType="number"
-                value={custom}
-                onChange={setCustom}
-              />
-              <SelectField
-                id={id + '-unit'}
-                label="Unit"
-                value={unit}
-                onChange={setUnit}
-                options={[
-                  { value: 'minutes', label: 'Minutes' },
-                  { value: 'hours', label: 'Hours' },
-                ]}
-              />
+            <Button disabled={!valid || busy} onClick={() => void add()}>
+              Add reminder
+            </Button>
+          </>
+        )
+      }
+    >
+      {children}
+      {canAdd && (
+        <Stack gap={2}>
+          <SegmentedControl label="Reminder time">
+            <Button
+              variant={kind === 'relative' ? 'secondary' : 'ghost'}
+              size="compact"
+              disabled={!due?.time}
+              ariaPressed={kind === 'relative'}
+              onClick={() => setKind('relative')}
+            >
+              Before the deadline
+            </Button>
+            <Button
+              variant={kind === 'absolute' ? 'secondary' : 'ghost'}
+              size="compact"
+              ariaPressed={kind === 'absolute'}
+              onClick={() => setKind('absolute')}
+            >
+              At a time
+            </Button>
+          </SegmentedControl>
+          {kind === 'relative' ? (
+            <>
+              {[0, 10, 60, 1440].map((value) => (
+                <Button
+                  key={value}
+                  className="justify-start! aria-pressed:bg-accent-surface"
+                  variant="ghost"
+                  size="compact"
+                  ariaPressed={offset === String(value)}
+                  onClick={() => setOffset(String(value))}
+                >
+                  {offsetLabel(value)}
+                </Button>
+              ))}
+              <Button
+                className="justify-start! aria-pressed:bg-accent-surface"
+                variant="ghost"
+                size="compact"
+                ariaExpanded={offset === 'custom'}
+                onClick={() => setOffset('custom')}
+              >
+                Custom
+              </Button>
+              {offset === 'custom' && (
+                <Stack gap={1}>
+                  <TextField
+                    id={id + '-minutes'}
+                    label="Amount before"
+                    inputType="number"
+                    value={custom}
+                    onChange={setCustom}
+                  />
+                  <SelectField
+                    id={id + '-unit'}
+                    label="Unit"
+                    value={unit}
+                    onChange={setUnit}
+                    options={[
+                      { value: 'minutes', label: 'Minutes' },
+                      { value: 'hours', label: 'Hours' },
+                    ]}
+                  />
+                </Stack>
+              )}
+            </>
+          ) : (
+            <Stack gap={2}>
+              <label>
+                Date
+                <input
+                  className={fieldClassName()}
+                  type="date"
+                  value={date}
+                  onChange={(event) => setDate(event.currentTarget.value)}
+                />
+              </label>
+              <label>
+                Time
+                <input
+                  className={fieldClassName()}
+                  type="time"
+                  value={time}
+                  onChange={(event) => setTime(event.currentTarget.value)}
+                />
+              </label>
             </Stack>
           )}
-        </>
-      ) : (
-        <Stack gap={2}>
-          <label>
-            Date
-            <input
-              className={fieldClassName()}
-              type="date"
-              value={date}
-              onChange={(event) => setDate(event.currentTarget.value)}
-            />
-          </label>
-          <label>
-            Time
-            <input
-              className={fieldClassName()}
-              type="time"
-              value={time}
-              onChange={(event) => setTime(event.currentTarget.value)}
-            />
-          </label>
         </Stack>
       )}
-      <Inline gap={2} justify="between">
-        <Button size="compact" variant="ghost" onClick={close}>
-          Cancel
-        </Button>
-        <Button
-          size="compact"
-          disabled={!valid || busy}
-          onClick={() => void add()}
-        >
-          Add reminder
-        </Button>
-      </Inline>
-    </Stack>
+    </Picker>
   );
 }
 

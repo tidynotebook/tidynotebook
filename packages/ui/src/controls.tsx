@@ -52,6 +52,7 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   SearchIcon,
+  PlusIcon,
 } from './icons.tsx';
 
 /** The label above a field, and the label beside a checkbox. */
@@ -840,14 +841,14 @@ export function Switch({
     classes = switchClassNames(checked);
   if (hideLabel)
     return (
-      <span className="relative inline-flex h-7 w-8 shrink-0 items-center justify-center coarse:h-5">
+      <span className="inline-flex shrink-0 items-center justify-center">
         <button
           type="button"
           role="switch"
           aria-label={label}
           aria-checked={checked}
           disabled={disabled}
-          className="absolute left-1/2 top-1/2 inline-flex h-7 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center bg-transparent p-0 coarse:h-touch-target"
+          className="inline-flex h-7 w-11 items-center justify-center bg-transparent p-0 coarse:h-touch-target"
           onClick={() => onChange(!checked)}
         >
           <span className={classes.track}>
@@ -872,6 +873,27 @@ export function Switch({
     />
   );
 }
+export function SegmentedControl({
+  children,
+  label,
+}: {
+  readonly children: ReactNode;
+  readonly label: string;
+}): ReactNode {
+  return (
+    <Inline
+      role="group"
+      aria-label={label}
+      gap={1}
+      pad={1}
+      wrap
+      className="rounded-lg bg-hover"
+    >
+      {children}
+    </Inline>
+  );
+}
+
 export const SwitchRow = Switch;
 export const Field = TextField;
 /** A field whose value opens a choice instead of text entry. */
@@ -908,5 +930,13 @@ export function FieldGroup({
       </label>
       <Stack gap={1}>{children}</Stack>
     </Stack>
+  );
+}
+
+export function SectionAddAction(
+  props: Omit<ComponentProps<typeof Button>, 'variant' | 'size' | 'icon'>,
+): ReactNode {
+  return (
+    <Button {...props} variant="secondary" size="compact" icon={<PlusIcon />} />
   );
 }

@@ -1,7 +1,7 @@
 /** Shared geometry for document frames and their controls. */
 import { fixedRegionClasses } from './scroll-classes.ts';
 import { pageRowClassName } from './layout-classes.ts';
-import { controlStripClassName, focusOutline } from './control-classes.ts';
+import { focusOutline } from './control-classes.ts';
 import { transitionSurface } from './motion.ts';
 import { pageGutter } from './public-layout.ts';
 export function noteColumnClassName(row = false): string {
@@ -31,13 +31,13 @@ export function noteOutlineScrollClassName(): string {
   return 'overflow-hidden overflow-y-auto overscroll-contain';
 }
 export function formatToolbarFrameClassName(): string {
-  return `flex justify-center shrink-0 px-2 ${fixedRegionClasses('bottom')}`;
+  return `flex shrink-0 ${fixedRegionClasses('bottom')}`;
 }
 export function formatToolbarColumnClassName(): string {
-  return 'flex min-w-0 w-full max-w-note';
+  return 'flex min-w-0 flex-1 ms-note-toolbar-edge me-2 coarse:ms-0';
 }
 export function formatToolbarClassName(): string {
-  return `${controlStripClassName()} min-w-0 flex-1 gap-1 narrow-coarse:gap-0 narrow-coarse:pe-1 narrow-coarse:py-field-block`;
+  return 'flex flex-wrap items-center min-w-0 gap-1 py-2';
 }
 /** Passive cues have their own space and never cover a tool. */
 export function formatToolbarCueClassName(visible: boolean): string {

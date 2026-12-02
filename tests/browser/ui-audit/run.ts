@@ -423,7 +423,16 @@ try {
             );
             if (values['self-test'] && !failures.length) {
               for (const fault of injections) {
-                const style = await page.addStyleTag({ content: fault.css });
+                const style =
+                  fault.css === undefined
+                    ? null
+                    : await page.addStyleTag({ content: fault.css });
+                const footer = fault.removeFooterMarker
+                  ? page.locator('[role=dialog] [data-dialog-footer]').last()
+                  : null;
+                await footer?.evaluate((element) =>
+                  element.removeAttribute('data-dialog-footer'),
+                );
                 try {
                   const changed = await page.evaluate(
                     checkLayout,
@@ -453,9 +462,14 @@ try {
                     `${fault.name}: ${detected ? 'detected' : 'missed'} ${fault.rule}\n`,
                   );
                 } finally {
-                  await style.evaluate((node) =>
-                    node.parentNode?.removeChild(node),
-                  );
+                  await style?.evaluate((node) => node.remove());
+                  if (footer)
+                    await page
+                      .locator('[role=dialog] .ui-dialog-footer')
+                      .last()
+                      .evaluate((element) =>
+                        element.setAttribute('data-dialog-footer', ''),
+                      );
                 }
               }
             }

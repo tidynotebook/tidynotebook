@@ -3,7 +3,7 @@ import {
   SectionFormContext,
   DeferredDialogOpener,
 } from './dialog-layout-context.ts';
-import { Inline, Inset } from './primitives.tsx';
+import { Inline } from './primitives.tsx';
 /**
  * The one modal dialog of the application.
  *
@@ -28,6 +28,7 @@ import { Inline, Inset } from './primitives.tsx';
  */
 import {
   Children,
+  Fragment,
   cloneElement,
   isValidElement,
   createContext,
@@ -52,7 +53,7 @@ import {
 import { createPortal } from 'react-dom';
 import { isTouchInput } from './input-focus.ts';
 import { giveFocusBack } from './dialog-focus.ts';
-import { PhoneSheetHeader } from './phone-sheet.tsx';
+import { DialogClose, PhoneSheetHeader } from './phone-sheet.tsx';
 import { followPhoneSheetViewport } from './phone-sheet-viewport.ts';
 import { Button } from './controls.tsx';
 import { Region } from './scroll-region.tsx';
@@ -383,7 +384,7 @@ export function Dialog({
               </>
             }
           />
-        ) : (actions === undefined && !headerActions) || hideTitle || screen ? (
+        ) : hideTitle || screen ? (
           <h2
             data-scroll-edge={titleDivider ? 'above' : undefined}
             data-edge-always={settings && titleDivider ? '' : undefined}
@@ -408,6 +409,7 @@ export function Dialog({
                 className="flex shrink-0 items-center empty:hidden"
               />
             ) : null}
+            <DialogClose onClose={onClose} />
           </div>
         )}
         <PhoneSheetContext.Provider
@@ -516,11 +518,21 @@ export function DialogBody({
  * last thing a person reads and the closest to where their pointer already
  * is. There is no rule above them: the space is the separation.
  */
+function footerActions(children: ReactNode): ReactNode[] {
+  return Children.toArray(children).flatMap((node) =>
+    isValidElement<{ children?: ReactNode }>(node) && node.type === Fragment
+      ? footerActions(node.props.children)
+      : [node],
+  );
+}
+
 export function DialogFooter({
   children,
   column,
+  preserveSecondary = false,
 }: {
   readonly children: ReactNode;
+  readonly preserveSecondary?: boolean;
   /** Keep the automatic form column, or opt into the full content width. */
   readonly column?: boolean;
 }): ReactNode {
@@ -528,7 +540,7 @@ export function DialogFooter({
   const phone = useContext(PhoneSheetContext);
   const ownsInset = useContext(DialogInsetContext);
   const sectionForm = useContext(SectionFormContext);
-  const all = Children.toArray(children);
+  const all = footerActions(children);
   const isCancel = (node: ReactNode) =>
     isValidElement<{ children?: ReactNode }>(node) &&
     node.props.children === 'Cancel';
@@ -560,24 +572,27 @@ export function DialogFooter({
         node !== primary &&
         (!isValidElement<{ children?: ReactNode; variant?: string }>(node) ||
           node.type !== Button ||
+          preserveSecondary ||
           (node.props.children !== 'Cancel' && node.props.variant !== 'ghost')),
     );
     return (
       <>
-        {extra.length === 0 ? null : (
-          <Inset pad={4} className="shrink-0">
-            {extra}
-          </Inset>
-        )}
         <Region
           scroll="none"
           edge="top"
           padX={4}
           padY={3}
           safeArea
+          gap={2}
+          data-dialog-footer=""
           data-phone-sheet-footer=""
           className="ui-dialog-footer bg-card"
         >
+          {extra.length === 0 ? null : (
+            <Inline gap={2} justify="end" wrap>
+              {extra}
+            </Inline>
+          )}
           {action}
         </Region>
       </>
@@ -588,6 +603,7 @@ export function DialogFooter({
       scroll="none"
       edge="top"
       pad={!ownsInset && settings ? 6 : 0}
+      data-dialog-footer=""
       className="ui-dialog-footer"
     >
       <Inline

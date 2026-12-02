@@ -4,6 +4,26 @@ import { IconButton } from './icon-button.tsx';
 import { CloseIcon } from './icons.tsx';
 import { ContentHeader, HeaderTitle, HeaderSlot } from './content-header.tsx';
 import { Inline } from './primitives.tsx';
+export function DialogClose({
+  onClose,
+  label = 'Close dialog',
+  buttonRef,
+}: {
+  readonly onClose: () => void;
+  readonly label?: string;
+  readonly buttonRef?: Ref<HTMLButtonElement> | undefined;
+}): ReactNode {
+  return (
+    <IconButton
+      buttonRef={buttonRef}
+      glyph={<CloseIcon />}
+      size="toolbar"
+      label={label}
+      onClick={onClose}
+    />
+  );
+}
+
 export function PhoneSheetHeader({
   title,
   titleId,
@@ -32,6 +52,7 @@ export function PhoneSheetHeader({
       data-sheet-drag=""
       data-scroll-edge="above"
       padX={compactLeading && !bodyInset ? 6 : 4}
+      padY={1}
       className="ui-sheet-header touch-pan-x touch-pinch-zoom"
     >
       {compactLeading ? null : (
@@ -49,15 +70,11 @@ export function PhoneSheetHeader({
       </HeaderTitle>
       <Inline gap={0} justify="end" className="shrink-0">
         {trailing ? <HeaderSlot targetWidth>{trailing}</HeaderSlot> : null}
-        <HeaderSlot side="trailing">
-          <IconButton
-            buttonRef={closeRef}
-            glyph={<CloseIcon />}
-            size="header"
-            label={closeLabel}
-            onClick={onClose}
-          />
-        </HeaderSlot>
+        <DialogClose
+          buttonRef={closeRef}
+          onClose={onClose}
+          label={closeLabel}
+        />
       </Inline>
     </ContentHeader>
   );

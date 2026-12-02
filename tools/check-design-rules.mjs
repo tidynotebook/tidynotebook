@@ -672,7 +672,12 @@ function spacingNode(path, source, node, add) {
         if (app) add('feature-margin', token);
         else {
           const step = token.replace(/^-?m[xytrblse]?-/, '');
-          if (step !== 'auto' && !steps.has(step)) add('spacing-scale', token);
+          if (
+            step !== 'auto' &&
+            token !== 'ms-note-toolbar-edge' &&
+            !steps.has(step)
+          )
+            add('spacing-scale', token);
         }
       }
       if (/^space-[xy]-/.test(token)) add('child-spacing', token);
@@ -766,6 +771,28 @@ export function scanFile(path, text, context) {
           );
       }
     }
+    if (type === 'JSXElement' && path !== 'packages/ui/src/dialog.tsx') {
+      const opening = record(node.openingElement);
+      const attributes = Array.isArray(opening.attributes)
+        ? opening.attributes.map(record)
+        : [];
+      const footer =
+        attributeName(opening) === 'footer' ||
+        attributes.some(
+          (attr) =>
+            attributeName(attr) === 'as' &&
+            record(attr.value).value === 'footer',
+        );
+      if (
+        footer &&
+        /<(?:Dialog|Sheet|SettingsDialog|FixedDialogLayout)\b/.test(text)
+      )
+        report(
+          'dialog-footer',
+          'Use DialogFooter for dialog actions.',
+          node.start,
+        );
+    }
     if (type === 'JSXAttribute') {
       const name = attributeName(node);
       const element = parent === null ? '' : attributeName(parent);
@@ -773,6 +800,20 @@ export function scanFile(path, text, context) {
         report(
           'hidden-control',
           `A ${element} hidden from assistive software is a control that a screen reader on a touch screen cannot reach. Take it out of the tab order with tabIndex -1 and keep its name.`,
+          node.start,
+        );
+      if (
+        path !== 'packages/ui/src/dialog.tsx' &&
+        (name === 'data-dialog-footer' ||
+          name === 'data-phone-sheet-footer' ||
+          (name === 'className' &&
+            /\bui-dialog-footer\b/.test(
+              text.slice(Number(node.start), Number(node.end)),
+            )))
+      )
+        report(
+          'dialog-footer',
+          'Use DialogFooter for dialog actions.',
           node.start,
         );
       if (name === 'style')

@@ -1,4 +1,3 @@
-import { TaskPicker } from './picker.tsx';
 import { useId, useRef, useState } from 'react';
 import {
   isRepeatRule,
@@ -10,9 +9,9 @@ import type { TaskRepeat } from '@notesapp/api-client';
 import {
   Button,
   RepeatIcon,
-  CheckIcon,
+  ChoiceRow,
+  Picker,
   Inline,
-  ListRow,
   SelectField,
   Stack,
   fieldClassName,
@@ -35,13 +34,18 @@ export function RepeatFields({
   rule,
   date,
   change,
+  choose = change,
+  custom,
+  setCustom,
 }: {
   rule: TaskRepeat | null;
   date: string;
   change: (rule: TaskRepeat | null) => void;
+  choose?: (rule: TaskRepeat | null) => void;
+  custom: boolean;
+  setCustom: (custom: boolean) => void;
 }) {
   const id = useId();
-  const [custom, setCustom] = useState(false);
   const anchor = parseCalendarDate(date);
   if (!anchor) return null;
   const weekday = weekdayOf(anchor),
@@ -79,37 +83,38 @@ export function RepeatFields({
   }
   return (
     <Stack gap={2}>
-      {[
-        { value: '', label: 'None' },
-        { value: 'daily', label: 'Daily' },
-        { value: 'weekdays', label: 'Weekdays' },
-        { value: 'weekly', label: 'Weekly' },
-        { value: 'monthly', label: 'Monthly on day ' + day },
-        {
-          value: 'monthlyWeekday',
-          label:
-            'Monthly on the last ' + days.find(([n]) => n === weekday)?.[1],
-        },
-        { value: 'yearly', label: 'Yearly' },
-      ].map(({ value, label }) => (
-        <ListRow
-          as="button"
-          density="menu"
-          key={value}
-          label={label}
-          control={!custom && frequency === value && <CheckIcon />}
-          selected={!custom && frequency === value}
-          aria-pressed={!custom && frequency === value}
-          onClick={() => {
-            setCustom(false);
-            change(
-              value
-                ? { anchor: date, interval: 1, pattern: patternOf(value) }
-                : null,
-            );
-          }}
-        />
-      ))}
+      <Stack role="menu" aria-label="Repeat options" gap={0}>
+        {[
+          { value: '', label: 'None' },
+          { value: 'daily', label: 'Daily' },
+          { value: 'weekdays', label: 'Weekdays' },
+          { value: 'weekly', label: 'Weekly' },
+          { value: 'monthly', label: 'Monthly on day ' + day },
+          {
+            value: 'monthlyWeekday',
+            label:
+              'Monthly on the last ' + days.find(([n]) => n === weekday)?.[1],
+          },
+          { value: 'yearly', label: 'Yearly' },
+        ].map(({ value, label }) => (
+          <ChoiceRow
+            key={value}
+            item={{
+              id: value,
+              label,
+              selected: !custom && frequency === value,
+              onSelect: () => {
+                setCustom(false);
+                choose(
+                  value
+                    ? { anchor: date, interval: 1, pattern: patternOf(value) }
+                    : null,
+                );
+              },
+            }}
+          />
+        ))}
+      </Stack>
       <Button
         variant="ghost"
         size="compact"
@@ -280,6 +285,7 @@ export function TaskRepeatChoice({
   const [open, setOpen] = useState(false);
   const [start, setStart] = useState(date);
   const [rule, setRule] = useState(repeat);
+  const [custom, setCustom] = useState(false);
   function close() {
     setOpen(false);
     anchor.current?.focus();
@@ -300,14 +306,35 @@ export function TaskRepeatChoice({
         onClick={() => {
           setStart(date);
           setRule(repeat);
+          setCustom(false);
           setOpen(!open);
         }}
       >
         {repeat ? repeatLabel(repeat, inLine) : inLine ? 'Repeat' : 'None'}
       </Button>
       {open && (
-        <TaskPicker id={id} label="Repeat" anchor={anchor} onClose={close}>
-          <Stack pad={2} gap={2}>
+        <Picker
+          id={id}
+          label="Repeat"
+          anchor={anchor}
+          onClose={close}
+          actions={
+            custom && (
+              <Button
+                disabled={
+                  !rule || !parseCalendarDate(start) || !isRepeatRule(rule)
+                }
+                onClick={() => {
+                  change(start, rule);
+                  close();
+                }}
+              >
+                Done
+              </Button>
+            )
+          }
+        >
+          <Stack gap={2}>
             {!date && (
               <label>
                 First deadline
@@ -323,28 +350,19 @@ export function TaskRepeatChoice({
                 />
               </label>
             )}
-            <RepeatFields date={start} rule={rule} change={setRule} />
-            <Inline gap={2} justify="between">
-              <Button variant="ghost" size="compact" onClick={close}>
-                Cancel
-              </Button>
-              <Button
-                size="compact"
-                disabled={
-                  (!date && !rule) ||
-                  (rule !== null &&
-                    (!parseCalendarDate(start) || !isRepeatRule(rule)))
-                }
-                onClick={() => {
-                  change(start, rule);
-                  close();
-                }}
-              >
-                Done
-              </Button>
-            </Inline>
+            <RepeatFields
+              date={start}
+              rule={rule}
+              change={setRule}
+              custom={custom}
+              setCustom={setCustom}
+              choose={(value) => {
+                change(value ? start : date, value);
+                close();
+              }}
+            />
           </Stack>
-        </TaskPicker>
+        </Picker>
       )}
     </>
   );

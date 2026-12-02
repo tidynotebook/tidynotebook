@@ -1218,3 +1218,28 @@ await test('only the frame hook sets either frame width', () => {
     ),
   );
 });
+
+test('a dialog must use the shared action footer', () => {
+  const file = 'apps/web/src/dialog.tsx';
+  for (const footer of [
+    '<footer />',
+    '<Inline as="footer" />',
+    '<div data-dialog-footer="" />',
+    '<div className="ui-dialog-footer" />',
+  ]) {
+    assert.ok(
+      scanSource(
+        file,
+        `const Example = () => <Dialog>${footer}</Dialog>;`,
+      ).some(({ rule }) => rule === 'dialog-footer'),
+    );
+  }
+  assert.deepEqual(
+    scanSource(
+      file,
+      'const Example = () => <Dialog><DialogFooter /></Dialog>;',
+    ),
+    [],
+  );
+  assert.deepEqual(scanSource(file, 'const Example = () => <footer />;'), []);
+});

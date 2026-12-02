@@ -73,6 +73,10 @@ export function readOverlayAnchor(trigger: HTMLElement): OverlayRect {
   };
 }
 
+export function readOverlayColumn(trigger: HTMLElement) {
+  return trigger.closest('.ui-page-column')?.getBoundingClientRect();
+}
+
 /** Holds `value` between `low` and `high`, and prefers `low` when they cross. */
 function clamp(value: number, low: number, high: number): number {
   return high < low ? low : Math.min(Math.max(value, low), high);
@@ -96,6 +100,7 @@ export function placeOverlay(input: {
   readonly align: OverlayAlign;
   readonly heightLimit?: number;
   readonly bottomInset?: number;
+  readonly column?: Pick<DOMRect, 'left' | 'right'>;
 }): OverlayPlacement {
   const {
     anchor,
@@ -104,6 +109,7 @@ export function placeOverlay(input: {
     align,
     heightLimit = overlayMaxHeight,
     bottomInset = 0,
+    column,
   } = input;
 
   const bottom = screen.bottom - bottomInset;
@@ -123,8 +129,9 @@ export function placeOverlay(input: {
     align === 'end' ? anchor.left + anchor.width - overlay.width : anchor.left;
   const left = clamp(
     wanted,
-    screen.left + overlayMargin,
-    screen.right - overlay.width - overlayMargin,
+    Math.max(screen.left + overlayMargin, column?.left ?? -Infinity),
+    Math.min(screen.right - overlayMargin, column?.right ?? Infinity) -
+      overlay.width,
   );
 
   return { top, left, maxHeight: room, above };

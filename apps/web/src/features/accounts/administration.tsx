@@ -434,6 +434,7 @@ function AccountsPage({
                         </RowCopy>
                         <Button
                           variant="secondary"
+                          size="compact"
                           label={`Revoke the invitation of ${invitation.email}`}
                           disabled={busy}
                           onClick={() =>

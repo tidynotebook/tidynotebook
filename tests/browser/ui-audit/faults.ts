@@ -4,9 +4,45 @@ export const faults: readonly {
   name: string;
   state: string;
   mode: 'desktop-light' | 'phone-light';
-  css: string;
+  css?: string;
+  removeFooterMarker?: true;
   rule: Rule;
 }[] = [
+  {
+    name: 'curved-row-divider',
+    state: 'tasks-today',
+    mode: 'desktop-light',
+    css: '[data-task-row] { border-bottom: 1px solid currentColor; border-radius: 8px }',
+    rule: 'C1 curved divider',
+  },
+  {
+    name: 'unaligned-menu',
+    state: 'tasks-composer-priority',
+    mode: 'desktop-light',
+    css: '[role=menu][data-overlay-align] { transform: translateX(12px) }',
+    rule: 'C8 overlay edge',
+  },
+  {
+    name: 'unaligned-menu-check',
+    state: 'tasks-composer-priority',
+    mode: 'desktop-light',
+    css: '[data-menu-check] { transform: translateX(-16px) }',
+    rule: 'C8 indicator edge',
+  },
+  {
+    name: 'hidden-sheet-footer',
+    state: 'tasks-composer-deadline',
+    mode: 'phone-light',
+    css: '[data-phone-sheet-footer] { transform: translateY(96px) }',
+    rule: 'C3 sheet footer',
+  },
+  {
+    name: 'missing-shared-footer',
+    state: 'notes-new-folder',
+    mode: 'desktop-light',
+    removeFooterMarker: true,
+    rule: 'C3 shared footer',
+  },
   {
     name: 'dialog-bottom-padding',
     state: 'notes-new-folder',

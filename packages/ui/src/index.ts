@@ -190,7 +190,7 @@ export {
   readVisibleArea,
   visibleArea,
 } from './visible-area.ts';
-export { AnchoredMenu, Menu, MenuInformation } from './menu.tsx';
+export { AnchoredMenu, ChoiceRow, Menu, MenuInformation } from './menu.tsx';
 export type { NoticeTone } from './notice.tsx';
 export { Notice } from './notice.tsx';
 export { Toast, ToastStack } from './toast.tsx';
@@ -294,7 +294,7 @@ export {
   historyButtonVisualClassName,
 } from './control-classes.ts';
 export { UndoIcon, RedoIcon } from './icons.tsx';
-export { Switch } from './controls.tsx';
+export { SectionAddAction, SegmentedControl, Switch } from './controls.tsx';
 
 export { FieldPopover } from './field-popover.tsx';
 
@@ -302,7 +302,7 @@ export { isTouchInput } from './input-focus.ts';
 
 export { textRoleClasses } from './typography.ts';
 
-export { PhoneSheetHeader } from './phone-sheet.tsx';
+export { DialogClose, PhoneSheetHeader } from './phone-sheet.tsx';
 export {
   openOptionsSheet,
   type OptionsSheetEvents,
@@ -406,3 +406,4 @@ export {
 } from './frame-side.tsx';
 
 export { frameEdgeHover } from './motion.ts';
+export { Picker } from './picker.tsx';
