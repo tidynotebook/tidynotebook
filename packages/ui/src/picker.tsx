@@ -34,9 +34,9 @@ export function Picker({
         label={label}
         anchor={anchor}
         onClose={onClose}
+        footer={footer}
       >
         {children}
-        {footer}
       </FieldPopover>
     );
   return (

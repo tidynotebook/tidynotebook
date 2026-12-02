@@ -27,6 +27,7 @@ export function FieldPopover({
   label,
   onClose,
   children,
+  footer,
 }: {
   readonly id: string;
   readonly roomy?: boolean;
@@ -35,6 +36,7 @@ export function FieldPopover({
   readonly anchor: RefObject<HTMLElement | null>;
   readonly onClose: () => void;
   readonly children: ReactNode;
+  readonly footer?: ReactNode;
 }): ReactNode {
   const surface = useRef<HTMLDivElement | null>(null);
   const [wide, setWide] = useState(
@@ -177,7 +179,7 @@ export function FieldPopover({
       popover={wide ? 'manual' : undefined}
       data-dialog-escape="local"
       data-overlay-align={align}
-      className={`${menuSurfaceClassName(roomy)} text-strong outline-none ${wide ? 'fixed inset-auto z-50 m-0 max-h-none max-w-none overflow-x-hidden overflow-y-auto' : ''}`}
+      className={`${menuSurfaceClassName(roomy)} text-strong outline-none ${wide ? 'fixed inset-auto z-50 m-0 max-h-none max-w-none' : ''} ${footer ? 'flex flex-col overflow-hidden' : wide ? 'overflow-x-hidden overflow-y-auto' : ''}`}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -186,7 +188,19 @@ export function FieldPopover({
         }
       }}
     >
-      {children}
+      {footer ? (
+        <>
+          <div
+            data-picker-body=""
+            className="min-h-0 overflow-x-hidden overflow-y-auto"
+          >
+            {children}
+          </div>
+          {footer}
+        </>
+      ) : (
+        children
+      )}
     </div>
   );
   if (!wide) return panel;

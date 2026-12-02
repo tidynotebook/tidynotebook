@@ -144,10 +144,12 @@ export function MenuInformation({
   );
 }
 
-export function menuButtons(list: HTMLElement): HTMLButtonElement[] {
-  return [
-    ...list.querySelectorAll<HTMLButtonElement>(
-      '[data-menu-row]:not([disabled])',
+export function menuButtons(...lists: readonly (HTMLElement | null)[]) {
+  return lists.flatMap((list) =>
+    Array.from(
+      list?.querySelectorAll<HTMLButtonElement>(
+        '[data-menu-row]:not([disabled])',
+      ) ?? [],
     ),
-  ];
+  );
 }

@@ -145,6 +145,7 @@ export function FormatToolbar({
   return (
     <div data-scroll-edge="above" className={formatToolbarFrameClassName()}>
       <div
+        data-note-toolbar-column=""
         className={formatToolbarColumnClassName()}
         onPointerDown={(event): void => {
           const press = pressOf(event.target, event.pointerType);

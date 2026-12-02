@@ -6,6 +6,7 @@ export type Rule =
   | 'C2 mark spacing'
   | 'C3 duplicate dismiss'
   | 'C3 sheet footer'
+  | 'C3 picker footer'
   | 'C4 key cap'
   | 'C4 section action'
   | 'C5 duplicate icon'
@@ -708,6 +709,20 @@ export function checkLayout(options: CheckOptions) {
     }
   }
 
+  for (const column of shown(document, '[data-note-toolbar-column]')) {
+    const line = column
+      .closest('main')
+      ?.querySelector('.cm-content > .cm-line');
+    if (!line || !active(line)) continue;
+    const excess = bounds(column).right - bounds(line).right;
+    if (excess > tolerance)
+      add(
+        'C8 column alignment',
+        'Editor toolbar / right',
+        `${round(excess)} px past the text column`,
+      );
+  }
+
   const state = options.state ?? '';
   const button = 'button, [role="button"]';
   const row = '[data-ui-row], [data-menu-row], [role="option"]';
@@ -1216,6 +1231,34 @@ export function checkLayout(options: CheckOptions) {
   for (const panel of shown(document, overlayPanels)) {
     if (anchoredPanels.has(panel) || inlineOptions(panel)) continue;
     overlayAlignment(panel, label(panel));
+  }
+
+  for (const panel of shown(document, '[role="dialog"][data-overlay-align]')) {
+    const footer = panel.querySelector('[data-dialog-footer]');
+    if (!footer) continue;
+    const clip = bounds(panel);
+    const actions = bounds(footer);
+    let scrolls = false;
+    for (
+      let region = footer.parentElement;
+      region;
+      region = region.parentElement
+    ) {
+      if (/^(auto|scroll)$/.test(getComputedStyle(region).overflowY))
+        scrolls = true;
+      if (region === panel) break;
+    }
+    if (
+      scrolls ||
+      actions.top < clip.top - tolerance ||
+      actions.bottom > Math.min(height, clip.bottom) + tolerance ||
+      !visible(footer, actions)
+    )
+      add(
+        'C3 picker footer',
+        label(panel),
+        'Actions must stay visible outside the scrolling body',
+      );
   }
 
   for (const item of shown(

@@ -143,6 +143,7 @@ One-line rows get their height from the line box and equal vertical padding. Ext
   The phone handle and safe area are sheet chrome outside the content inset. Use DialogFooter for action groups. Keep it outside the scrolling body and align inline actions to the end.
 - `Menu` and `Popover` own equal padding, the overlay surface and menu rows. Open at the trigger edge. Keep the surface within the content column and visible viewport.
 - A single-choice picker uses a sheet on a narrow coarse pointer. A choice takes effect and closes the picker. Put multi-field actions in the shared footer.
+  When a desktop picker has actions, its fields scroll separately from its footer.
 
 Command result rows keep their content at the dialog inset. Their optical fills extend to 4 px from the phone sheet edge.
 

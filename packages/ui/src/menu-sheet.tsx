@@ -3,11 +3,17 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type KeyboardEvent,
   type ReactNode,
 } from 'react';
 import { Button } from './controls.tsx';
 import { Dialog, DialogBody, DialogFooter } from './dialog.tsx';
-import { resolveMenuPath, startsGroup } from './menu-groups.ts';
+import {
+  menuSheetKeyIndex,
+  readMenuSheet,
+  startsGroup,
+  type MenuSheetNavigation,
+} from './menu-groups.ts';
 import { menuButtons, MenuRow, type MenuItem } from './menu-row.tsx';
 import { Divider, Inset, Stack } from './primitives.tsx';
 
@@ -26,38 +32,53 @@ export default function MenuSheet({
   readonly header?: ReactNode;
   readonly onClose: (restoreFocus: boolean) => void;
 }): ReactNode {
-  const [path, setPath] = useState<readonly string[]>([]);
+  const [navigation, setNavigation] = useState<MenuSheetNavigation>({
+    path: [],
+    focus: null,
+  });
   const [showFocus, setShowFocus] = useState(true);
   const list = useRef<HTMLDivElement>(null);
-  const focusRow = useRef<string | null>(null);
-  const current = resolveMenuPath([...items, ...pinned], path);
-  if (!current) setPath([]);
-  const submenu = current?.submenu;
+  const actions = useRef<HTMLDivElement>(null);
+  const current = readMenuSheet([...items, ...pinned], navigation);
+  if (current.navigation !== navigation) setNavigation(current.navigation);
+  const { submenu } = current;
   const choices = submenu?.submenu ?? items;
   const leadingSlot = [...choices, ...pinned].some(
     (item) => item.icon !== undefined,
   );
   useLayoutEffect(() => {
-    const id = focusRow.current;
+    const id = navigation.focus;
     if (id === null || !list.current) return;
-    focusRow.current = null;
-    const options = menuButtons(list.current);
+    const options = menuButtons(list.current, actions.current);
     (
-      options.find((option) => option.dataset.menuRow === id) ?? options[0]
-    )?.focus({ preventScroll: true });
-  });
+      options.find((option) => option.dataset.menuRow === id) ??
+      options[0] ??
+      list.current
+    ).focus();
+  }, [navigation]);
   const back = () => {
-    focusRow.current = submenu?.id ?? null;
-    setPath(path.slice(0, -1));
+    setNavigation({
+      path: navigation.path.slice(0, -1),
+      focus: submenu?.id ?? null,
+    });
   };
   const run = (item: MenuItem) => {
     if (item.submenu) {
-      focusRow.current = '';
-      setPath([...path, item.id]);
+      setNavigation({ path: [...navigation.path, item.id], focus: '' });
       return;
     }
     onClose(true);
     item.onSelect?.();
+  };
+  const pointer = () => setShowFocus(false);
+  const keys = (event: KeyboardEvent<HTMLDivElement>) => {
+    setShowFocus(true);
+    const buttons = menuButtons(list.current, actions.current);
+    const index = buttons.findIndex((button) => button === event.target);
+    const next = menuSheetKeyIndex(event.key, index, buttons.length);
+    if (next < 0) return;
+    event.preventDefault();
+    buttons[next]?.focus();
   };
   return (
     <Dialog
@@ -75,27 +96,9 @@ export default function MenuSheet({
           role="menu"
           aria-label={submenu?.label ?? label}
           gap={0}
-          onPointerDown={() => setShowFocus(false)}
-          onKeyDown={(event) => {
-            setShowFocus(true);
-            const buttons = menuButtons(event.currentTarget);
-            const index = buttons.findIndex(
-              (button) => button === event.target,
-            );
-            const delta =
-              event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
-            const next =
-              event.key === 'Home'
-                ? 0
-                : event.key === 'End'
-                  ? buttons.length - 1
-                  : delta
-                    ? (index + delta + buttons.length) % buttons.length
-                    : -1;
-            if (next < 0) return;
-            event.preventDefault();
-            buttons[next]?.focus();
-          }}
+          tabIndex={-1}
+          onPointerDown={pointer}
+          onKeyDown={keys}
         >
           {choices.map((item, index) => (
             <Fragment key={item.id}>
@@ -123,12 +126,20 @@ export default function MenuSheet({
         </DialogFooter>
       ) : pinned.length > 0 ? (
         <DialogFooter>
-          <Stack gap={0} role="menu" aria-label={label + ' actions'}>
+          <Stack
+            ref={actions}
+            gap={0}
+            role="menu"
+            aria-label={label + ' actions'}
+            onPointerDown={pointer}
+            onKeyDown={keys}
+          >
             {pinned.map((item) => (
               <MenuRow
                 key={item.id}
                 item={item}
                 leadingSlot={leadingSlot}
+                showFocus={showFocus}
                 tabIndex={0}
                 onRun={run}
               />

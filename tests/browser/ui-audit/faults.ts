@@ -9,6 +9,20 @@ export const faults: readonly {
   rule: Rule;
 }[] = [
   {
+    name: 'wide-toolbar-overruns-note-column',
+    state: 'note-plan',
+    mode: 'desktop-light',
+    css: '[data-note-toolbar-column] { max-width: none }',
+    rule: 'C8 column alignment',
+  },
+  {
+    name: 'scrolling-desktop-picker-footer',
+    state: 'short-reminder-picker',
+    mode: 'desktop-light',
+    css: '[role=dialog][data-overlay-align] { overflow-y: auto }',
+    rule: 'C3 picker footer',
+  },
+  {
     name: 'curved-row-divider',
     state: 'tasks-today',
     mode: 'desktop-light',

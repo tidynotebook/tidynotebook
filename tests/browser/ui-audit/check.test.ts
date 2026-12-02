@@ -83,6 +83,24 @@ async function cases(
   assert.deepEqual(clean.findings, []);
 }
 
+void test('C8 checks the right edge of a wide editor toolbar column', async () => {
+  const editor = (width: number) => `<main>
+    <div data-note-toolbar-column style="width:${width}px;height:24px;margin-left:40px">Tools</div>
+    <div class="cm-content"><div class="cm-line" style="margin-inline:46px;width:400px">Note</div></div>
+  </main>`;
+  await cases('C8 column alignment', editor(500), editor(400));
+});
+
+void test('C3 checks that a picker footer is outside its scrolling fields', async () => {
+  const picker = (
+    panelOverflow: string,
+  ) => `<div role="dialog" data-overlay-align="start" style="width:300px;height:120px;display:flex;flex-direction:column;overflow-y:${panelOverflow}">
+    <div style="flex:1;overflow-y:auto"><p style="height:200px">Fields</p></div>
+    <div data-dialog-footer style="height:32px;flex-shrink:0">Actions</div>
+  </div>`;
+  await cases('C3 picker footer', picker('auto'), picker('hidden'));
+});
+
 void test('C1 finds overlapping controls in one layer', () =>
   cases(
     'C1 overlap',

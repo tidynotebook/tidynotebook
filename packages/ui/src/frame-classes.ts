@@ -34,7 +34,7 @@ export function formatToolbarFrameClassName(): string {
   return `flex shrink-0 ${fixedRegionClasses('bottom')}`;
 }
 export function formatToolbarColumnClassName(): string {
-  return 'flex min-w-0 flex-1 ms-note-toolbar-edge me-2 coarse:ms-note-toolbar-touch-edge';
+  return 'flex min-w-0 max-w-note flex-1 ms-note-toolbar-edge me-2 coarse:ms-note-toolbar-touch-edge';
 }
 export function formatToolbarClassName(): string {
   return 'flex flex-wrap items-center min-w-0 gap-1 py-2';

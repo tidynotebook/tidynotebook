@@ -306,6 +306,11 @@ try {
           const context =
             draft ?? (state.public ? guest : state.member ? member : signedIn);
           const page = await context.newPage();
+          const viewport = {
+            ...contextOptions.viewport,
+            height: state.viewportHeight ?? contextOptions.viewport.height,
+          };
+          if (state.viewportHeight) await page.setViewportSize(viewport);
           const waitForAppIdle = observeAppRequests(page, origin);
           page.setDefaultTimeout(8000);
           const connections: WebSocketRoute[] = [];
@@ -405,7 +410,7 @@ try {
             );
             assert.deepEqual(
               [report.width, report.height],
-              [contextOptions.viewport.width, contextOptions.viewport.height],
+              [viewport.width, viewport.height],
             );
             const expected = baseline.filter(
               (entry) => entry.mode === name && entry.state === state.name,
