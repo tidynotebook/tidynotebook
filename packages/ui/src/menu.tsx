@@ -1,12 +1,5 @@
 import { rowActionVisibility } from './icon-button.tsx';
-import {
-  Stack,
-  Inline,
-  Inset,
-  Divider,
-  FieldValue,
-  IconSlot,
-} from './primitives.tsx';
+import { Stack, Inline, Inset, Divider, FieldValue } from './primitives.tsx';
 import { listRowClasses } from './layout.tsx';
 import { Button } from './controls.tsx';
 import { Dialog, DialogBody, DialogFooter } from './dialog.tsx';
@@ -110,6 +103,8 @@ export type MenuItem = {
 /** Where the menu opens relative to its trigger. */
 export type MenuAlign = 'start' | 'end';
 
+const menuLeadingSlot = 'w-5 shrink-0';
+
 /** One row of an open menu, in either region. */
 function MenuRow({
   item,
@@ -148,7 +143,7 @@ function MenuRow({
     >
       {item.icon === undefined && !leadingSlot ? null : (
         <span
-          className={`inline-flex shrink-0 items-center justify-center ${leadingSlot ? 'w-5' : ''}`}
+          className={`inline-flex items-center justify-center ${leadingSlot ? menuLeadingSlot : 'shrink-0'}`}
           aria-hidden="true"
         >
           {item.icon}
@@ -210,9 +205,7 @@ export function MenuInformation({
     <Stack gap={1} className={className} role="presentation">
       <Divider />
       <Inline gap={2} padX={{ fine: 2, coarse: 3 }} padY={1}>
-        <span aria-hidden="true">
-          <IconSlot />
-        </span>
+        <span aria-hidden="true" className={menuLeadingSlot} />
         {children}
       </Inline>
     </Stack>
