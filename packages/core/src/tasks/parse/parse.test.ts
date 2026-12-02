@@ -12,6 +12,7 @@ const context: TaskParseContext = {
   ],
 };
 const dates = [
+  ['yesterday', '2026-11-29'],
   ['today', '2026-11-30'],
   ['tonight', '2026-11-30'],
   ['tomorrow', '2026-12-01'],
