@@ -44,6 +44,8 @@ export const account = {
 };
 export let sessionStatus: SessionStatus = 'signed-out';
 let initialized = true;
+let openRegistration = true;
+let passwordReset = true;
 let legal: LegalDocuments | null = documents;
 let holdSetup = false;
 type Setup = {
@@ -65,6 +67,8 @@ export function reset() {
   account.consentRequired = false;
   account.controls.standing = 'active';
   initialized = true;
+  openRegistration = true;
+  passwordReset = true;
   legal = documents;
   holdSetup = false;
   setupRequests.length = 0;
@@ -75,10 +79,14 @@ export function setSession(status: SessionStatus) {
 }
 export function setSetup(options: {
   initialized?: boolean;
+  openRegistration?: boolean;
+  passwordReset?: boolean;
   legal?: LegalDocuments | null;
   hold?: boolean;
 }) {
   initialized = options.initialized ?? initialized;
+  openRegistration = options.openRegistration ?? openRegistration;
+  passwordReset = options.passwordReset ?? passwordReset;
   if ('legal' in options) legal = options.legal ?? null;
   holdSetup = options.hold ?? false;
 }
@@ -93,8 +101,8 @@ function setup(): Setup {
   return {
     data: {
       initialized,
-      openRegistration: true,
-      passwordReset: true,
+      openRegistration,
+      passwordReset,
       legalDocuments: legal,
     },
   };

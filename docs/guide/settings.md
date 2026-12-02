@@ -76,12 +76,15 @@ workspaces in Today, Upcoming and Assigned.
 ## Reminders
 
 Choose an **Automatic reminder** for tasks that have a deadline time.
+
+## Time zone
+
 **Set time zone automatically** uses the time zone of the device when you
 open the app or return to it. Turn it off to choose a time zone yourself.
 
 ## Channels
 
-In **Notifications**, select **Add channel** and **Subscribe** to receive
+In **Notifications**, select **Add channel** and **Add this browser** to get
 reminders on this browser. Allow notifications when the browser asks. On an
 iPhone, open the Home Screen app first. Use **Test** to check delivery. Use
 the switch beside a channel to pause it, or open its menu to remove it.

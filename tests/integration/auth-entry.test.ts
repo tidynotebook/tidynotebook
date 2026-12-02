@@ -74,6 +74,8 @@ const { useAuthValidationFocus } =
 const { Checkbox } = await import('@notesapp/ui');
 const { SignUpPage, VerifyPage } =
   await import('../../apps/web/dist/features/accounts/sign-up.js');
+const { ForgotPasswordPage } =
+  await import('../../apps/web/dist/features/accounts/password-reset.js');
 
 await test(
   'auth entry validation and safe return',
@@ -425,24 +427,50 @@ await test(
         },
       );
       await t.test(
-        'late legal documents participate in the next invalid submit',
+        'signup waits for setup and applies the legal documents to the first submit',
         async () => {
           fixture.reset();
           fixture.setSetup({ hold: true });
           await mount(createElement(SignUpPage), '/signup', false, false);
-          assert.equal(container.querySelector('#signup-consent'), null);
-          await type('signup-email', 'bad');
-          await type('signup-password', 'short');
-          await submit();
-          noWrites();
+          assert.equal(container.querySelector('form'), null);
           await act(async () => fixture.releaseSetup());
           assert.ok(container.querySelector('#signup-consent'));
+          await type('signup-email', 'bad');
+          await type('signup-password', 'short');
           await submit();
           assert.equal(
             input('signup-consent').getAttribute('aria-invalid'),
             'true',
           );
           assert.equal(document.activeElement?.id, 'signup-email');
+          noWrites();
+        },
+      );
+      await t.test(
+        'disabled account routes show a link to sign in',
+        async () => {
+          fixture.reset();
+          fixture.setSetup({ openRegistration: false, passwordReset: false });
+          for (const [page, path, message] of [
+            [
+              SignUpPage,
+              '/signup',
+              'Account registration is off on this installation.',
+            ],
+            [
+              ForgotPasswordPage,
+              '/forgot-password',
+              'Password reset is off on this installation.',
+            ],
+          ] as const) {
+            await mount(createElement(page), path, false, false);
+            assert.equal(container.querySelector('form'), null);
+            assert.ok(container.textContent.includes(message));
+            const back = [...container.querySelectorAll('a')].find(
+              (link) => link.textContent === 'Back to sign in',
+            );
+            assert.equal(back?.getAttribute('href'), '/login');
+          }
           noWrites();
         },
       );
