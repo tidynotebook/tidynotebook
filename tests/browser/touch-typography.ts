@@ -411,8 +411,8 @@ try {
         } else await p.getByRole('button', { name, exact: true }).click();
       }
       await shot('drawer');
-      async function checkChoiceMenu(name: string) {
-        const menu = p.getByRole('menu');
+      async function checkChoiceMenu(name: string, label: string) {
+        const menu = p.getByRole('menu', { name: label, exact: true });
         await menu.waitFor();
         const state = await menu.evaluate((menu) => {
           const current = menu.querySelector('[aria-checked="true"]');
@@ -467,13 +467,11 @@ try {
         await shot(name);
         await p.keyboard.press('Escape');
       }
+      const workspaceLabel = `Workspace: ${process.env.UI_AUDIT_WORKSPACE_NAME ?? 'Personal'}`;
       await p
-        .getByRole('button', {
-          name: `Workspace: ${process.env.UI_AUDIT_WORKSPACE_NAME ?? 'Personal'}`,
-          exact: true,
-        })
+        .getByRole('button', { name: workspaceLabel, exact: true })
         .click();
-      await checkChoiceMenu('workspace-menu');
+      await checkChoiceMenu('workspace-menu', workspaceLabel);
       const moreActions = p
         .getByRole('button', { name: 'More drawer actions', exact: true })
         .filter({ visible: true });
@@ -487,8 +485,7 @@ try {
           .getByRole('button', { name: 'Sort notes', exact: true })
           .filter({ visible: true })
           .click();
-      await p.getByRole('menu', { name: 'Sort notes', exact: true }).waitFor();
-      await checkChoiceMenu('sort-menu');
+      await checkChoiceMenu('sort-menu', 'Sort notes');
 
       if (spacing || borders || process.env.DS1_CAPTURE) {
         await p
