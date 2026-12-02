@@ -95,11 +95,10 @@ import { subscribeToSystemTheme, systemPrefersDark } from './platform.ts';
 import { webLogger } from './logging.ts';
 import { describeStorageFailure } from './pwa/lifecycle.ts';
 import { createSyncSession, type SyncSession } from './pwa/sync-session.ts';
-import {
-  startTabNotices,
-  type TabChannel,
-  type TabNoticeDependencies,
-  type TabNotices,
+import type {
+  TabChannel,
+  TabNoticeDependencies,
+  TabNotices,
 } from './pwa/notices.ts';
 
 /**
@@ -335,6 +334,7 @@ function useTabNotices(
   currentTabId: () => Promise<string>,
 ): TabNotices | null {
   const [notices, setNotices] = useState<TabNotices | null>(null);
+  const [failure, setFailure] = useState<{ error: unknown } | null>(null);
   useEffect(() => {
     if (store === null || accountId === null) {
       setNotices(null);
@@ -365,20 +365,39 @@ function useTabNotices(
       clock: Date.now,
       random: Math.random,
     };
-    let tab = startTabNotices(dependencies);
-    let stopped: Promise<void> | null = null;
+    let tab: TabNotices | null = null;
+    let stopped = Promise.resolve();
+    let generation = 0;
+    let active = true;
     const stop = (): Promise<void> => {
-      stopped ??= tab.stop();
+      generation += 1;
+      if (tab !== null) {
+        stopped = tab.stop().catch(() => {});
+        tab = null;
+      }
       return stopped;
+    };
+    const start = (): void => {
+      if (!active || tab !== null) return;
+      const showing = ++generation;
+      // Notices need an account and an open store, so the first screen can load without them.
+      void Promise.all([import('./pwa/notices.ts'), currentTabId(), stopped])
+        .then(([{ startTabNotices }, id]) => {
+          if (showing !== generation || id !== syncSession.ownerId) return;
+          tab = startTabNotices(dependencies);
+          setNotices(tab);
+        })
+        .catch((error: unknown) => {
+          if (showing === generation) setFailure({ error });
+        });
     };
     let finish: () => void = () => {};
     const finished = new Promise<void>((resolve) => {
       finish = resolve;
     });
-    let active = true;
     const shutdown = (): void => {
       active = false;
-      void stop().then(finish, finish);
+      void stop().then(finish);
     };
     const unregister = syncSession.register({
       stop: shutdown,
@@ -386,34 +405,15 @@ function useTabNotices(
     });
     // A closed tab gives the lease back at once, so another tab takes over
     // without waiting for the lease to expire.
-    let hidden = false;
     const onHide = (): void => {
-      hidden = true;
-      void stop().catch(() => {});
+      void stop();
     };
     const onShow = (event: PageTransitionEvent): void => {
-      if (!event.persisted) return;
-      hidden = false;
-      const pending = stopped;
-      if (pending === null) return;
-      void Promise.all([pending.catch(() => {}), currentTabId()]).then(
-        ([, id]) => {
-          if (
-            !active ||
-            hidden ||
-            stopped !== pending ||
-            id !== syncSession.ownerId
-          )
-            return;
-          tab = startTabNotices(dependencies);
-          stopped = null;
-          setNotices(tab);
-        },
-      );
+      if (event.persisted) start();
     };
     window.addEventListener('pagehide', onHide);
     window.addEventListener('pageshow', onShow);
-    setNotices(tab);
+    start();
     return () => {
       window.removeEventListener('pagehide', onHide);
       window.removeEventListener('pageshow', onShow);
@@ -422,6 +422,7 @@ function useTabNotices(
       setNotices(null);
     };
   }, [store, accountId, syncSession, currentTabId]);
+  if (failure !== null) throw failure.error;
   return notices;
 }
 
