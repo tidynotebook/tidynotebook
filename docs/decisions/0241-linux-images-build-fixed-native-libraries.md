@@ -1,6 +1,6 @@
 # 0241. Linux images build fixed native libraries
 
-- Status: Accepted
+- Status: Superseded by [0257](0257-linux-images-use-upstream-native-binaries.md)
 - Date: 2026-11-03
 
 ## Context

@@ -218,7 +218,7 @@ export function patchFiles(text) {
 export function installCopyFailures(dockerfile, files) {
   const lines = dockerfile.split('\n');
   const install = lines.findIndex((line) =>
-    /^\s*RUN\s+pnpm\s+install\b/i.test(line),
+    /^\s*RUN\s+(?:--\S+\s+)*pnpm\s+install\b/i.test(line),
   );
   /** @type {string[]} */
   const sources = [];

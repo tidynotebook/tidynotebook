@@ -12,6 +12,9 @@ The selected stable release has native `linux/amd64` and `linux/arm64`
 images. Docker selects the host platform from the image index. Existing
 release tags and digests keep their original platforms and bytes.
 
+Core images that use the official Sharp prebuilt package require SSE4.2 on
+amd64. Check that the host or virtual machine makes this CPU feature available.
+
 macOS needs Docker with Linux containers. On Windows, use WSL2 with Docker
 Linux containers and the shell tools listed in the quick start. Native
 Windows containers are not supported.

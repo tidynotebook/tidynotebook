@@ -397,7 +397,7 @@ await test('a Dockerfile that installs before it copies a patch is refused', () 
   const after = [
     'COPY package.json pnpm-lock.yaml ./',
     'COPY patches ./patches',
-    'RUN pnpm install --frozen-lockfile',
+    'RUN --network=none pnpm install --offline --frozen-lockfile',
   ].join('\n');
   assert.deepEqual(installCopyFailures(after, [patch]), []);
   assert.deepEqual(installCopyFailures(before, []), []);
