@@ -2,7 +2,6 @@ import { taskMemberName } from '../../lib/task-member-name.ts';
 import { lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
 import {
   createSearchParams,
-  Link,
   useLocation,
   useNavigate,
   useParams,
@@ -10,6 +9,7 @@ import {
 } from 'react-router';
 import type { CreateTaskInput, UpdateTaskInput } from '@notesapp/api-client';
 import { useTaskDirectory } from './members.tsx';
+import type { newTaskDestination } from './input.ts';
 import {
   floatingTimeAt,
   generateUUID,
@@ -83,12 +83,8 @@ function TaskListPage({
     ),
     [editorKey, resetEditor] = useState(0),
     [failure, setFailure] = useState('');
-  const [addedTo, setAddedTo] = useState<{
-    taskId: string;
-    path: string;
-    label: string;
-    deadline: string;
-  } | null>(null);
+  const [addedTo, setAddedTo] =
+    useState<ReturnType<typeof newTaskDestination>>(null);
   useEffect(() => {
     if (!addedTo) return;
     const timeout = window.setTimeout(() => setAddedTo(null), 5000);
@@ -364,6 +360,7 @@ function TaskListPage({
       >
         <TaskEditor
           key={editorKey}
+          addedTo={addedTo}
           initialTitle={editorKey === 0 ? (query.get('title') ?? '') : ''}
           workspaceId={workspaceId}
           workspaces={
@@ -525,30 +522,7 @@ function TaskListPage({
           )
         }
       />
-      {editor && (
-        <Stack gap={{ fine: 2, coarse: 1 }}>
-          {editor}
-          <div
-            id="task-add-notice"
-            role="status"
-            aria-live="polite"
-            className="text-secondary text-muted"
-          >
-            {addedTo && (
-              <span key={addedTo.taskId}>
-                Added to{' '}
-                <Link
-                  className="inline-flex items-center coarse:h-touch-target coarse:min-w-touch-target text-accent underline"
-                  to={addedTo.path}
-                >
-                  {addedTo.label}
-                </Link>
-                {addedTo.deadline && ', ' + addedTo.deadline}
-              </span>
-            )}
-          </div>
-        </Stack>
-      )}
+      {editor}
       {requestedTask && !localTask && verified && !selected && (
         <Notice
           message={
