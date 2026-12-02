@@ -300,7 +300,7 @@ export { FieldPopover } from './field-popover.tsx';
 
 export { isTouchInput } from './input-focus.ts';
 
-export { textRoleClasses, touchTextRoles } from './typography.ts';
+export { textRoleClasses } from './typography.ts';
 
 export { PhoneSheetHeader } from './phone-sheet.tsx';
 export {

@@ -1,5 +1,50 @@
 # Browser checks
 
+## UI audit
+
+Use the fresh Docker deployment from the test-application skill. Enable Web
+Push, set `NOTESAPP_MCP_ORIGIN` to the app origin and configure the test billing
+portal as in `ui-audit/deployment.sh`. Bootstrap `owner@example.com` with the
+display name Alex Morgan and set `UI_AUDIT_PASSWORD` to the bootstrap password
+if it differs from the CI fixture password.
+
+```sh
+pnpm build
+pnpm exec playwright-core install --only-shell chromium
+pnpm test:ui-audit
+```
+
+The command seeds the workspace with the public API and runs all four modes.
+It writes one PNG and JSON file for each capture under `.local-app/ui-audit/`.
+It fails for a new fault or a baseline entry that no longer occurs. Remove an
+entry when its fault is fixed. Each entry names the finding that justifies it.
+
+Use `--reuse-fixture --mode phone-dark --state settings-add-channel` to repeat
+one capture from the same deployment. The fixture and sign-in state stay under
+`.local-app/`. CI uploads the captures and reports.
+
+On the seeded deployment, run `pnpm test:ui-audit --self-test` to check
+the eight CSS faults against the real application. Each case must add
+a finding of the expected rule. CI saves the changed captures and reports
+under `self-test/`. Numeric measurements are part of each baseline key.
+
+After a fresh UI audit, run the existing checks on the same deployment.
+The command uses disposable data and saves the result of each check in
+`.local-app/ui-audit/legacy/results.tsv`. A check with expected failures
+names its finding IDs. The run fails when it sees a new or changed finding,
+an expected finding is missing, or the check stops before reporting its findings.
+Each run saves its captures and logs in a new directory under `legacy/`.
+`legacy/latest-run.txt` gives its name.
+
+```sh
+pnpm exec playwright-core install chromium
+export AGENT_BROWSER_EXECUTABLE_PATH
+AGENT_BROWSER_EXECUTABLE_PATH=$(node --input-type=module -e 'import { chromium } from "playwright-core"; process.stdout.write(chromium.executablePath())')
+pnpm exec bash tests/browser/ui-audit/legacy.sh
+```
+
+## Existing checks
+
 `touch-typography.ts` checks the deployed application at 320 and 390 px, in
 light and dark mode, with `hasTouch` and `isMobile` enabled. It reads every
 visible UI text node and field, checks the shared touch combinations, compares
@@ -115,10 +160,10 @@ Build the packages from the repository root before starting the fixture:
 pnpm build
 ```
 
-Serve the fixture with the existing web Vite configuration from the repository:
+Serve the fixture with the browser Vite configuration from the repository:
 
 ```sh
-pnpm --filter @notesapp/web exec vite ../.. --config vite.config.ts --host 127.0.0.1 --port 3019
+pnpm --filter @notesapp/web exec vite ../.. --config vite.browser.config.ts --host 127.0.0.1 --port 3019
 ```
 
 Then run with the existing Playwright installation:
@@ -195,15 +240,9 @@ node tests/browser/search-vertical-cases.ts
 ## Frame notices
 
 `notice-alignment.ts` compares both edges of the update and storage notices
-with the note text and All notes columns. Use a signed-in agent-browser
-session on a disposable deployment. Set the viewport before each run. The
-service worker must have an update waiting, and the storage notice must
-be visible. For the storage notice, set `notesapp.persistence-asked` to
-`denied` in local storage and reload.
-
-```sh
-node tests/browser/notice-alignment.ts session-name 'http://localhost:3000/w/<workspace>/notes/<note>' 'http://localhost:3000/w/<workspace>'
-```
+with the note text and All notes columns. It uses the audit session,
+workspace and note. It supplies a waiting service worker and a denied
+storage state in the browser.
 
 ## Workspace collaboration
 

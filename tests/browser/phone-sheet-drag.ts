@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as pause } from 'node:timers/promises';
-import { routeAuditAssets, hasChromium, isRecord } from './browser.ts';
+import {
+  screenshotDirectory,
+  routeAuditAssets,
+  hasChromium,
+  isRecord,
+} from './browser.ts';
 const loaded: unknown = await import(
   pathToFileURL(
     process.env.PLAYWRIGHT_MODULE ??
@@ -12,7 +17,10 @@ const loaded: unknown = await import(
 );
 assert.ok(hasChromium(loaded));
 const fixture: unknown = JSON.parse(
-  readFileSync('.local-app/review-fixture.json', 'utf8'),
+  readFileSync(
+    process.env.UI_AUDIT_FIXTURE ?? '.local-app/review-fixture.json',
+    'utf8',
+  ),
 );
 assert.ok(isRecord(fixture) && typeof fixture.workspaceId === 'string');
 const home = `${process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3517'}/w/${fixture.workspaceId}`;
@@ -24,7 +32,8 @@ try {
       for (const kind of ['Settings', 'New folder']) {
         process.stdout.write(`CASE ${kind} reduced=${reduced} ${scheme}\n`);
         const c = await browser.newContext({
-          storageState: '.local-app/review-session.json',
+          storageState:
+            process.env.UI_AUDIT_STATE ?? '.local-app/review-session.json',
           viewport: { width: 390, height: 844 },
           hasTouch: true,
           isMobile: true,
@@ -41,12 +50,18 @@ try {
         const cdp = await c.newCDPSession(p);
         await p.goto(home);
         await p
-          .getByRole('button', { name: 'Account: UI review', exact: true })
+          .getByRole('button', {
+            name: `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
+            exact: true,
+          })
           .waitFor();
         const open = async () => {
           if (kind === 'Settings') {
             await p
-              .getByRole('button', { name: 'Account: UI review', exact: true })
+              .getByRole('button', {
+                name: `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
+                exact: true,
+              })
               .click();
             await p.getByRole('menuitem', { name: 'Settings' }).click();
             await p.locator('[role=dialog][data-sheet-ready]').waitFor();
@@ -114,7 +129,7 @@ try {
           const middle = await measure();
           if (screenshot && !reduced)
             await p.screenshot({
-              path: `.local-app/screenshots/g-${kind.toLowerCase().replaceAll(' ', '-')}-drag-${scheme}.png`,
+              path: `${screenshotDirectory}/g-${kind.toLowerCase().replaceAll(' ', '-')}-drag-${scheme}.png`,
             });
           if (!fast) await pause(130);
           await touch('touchEnd', x, y + distance);

@@ -174,7 +174,7 @@ function NoteGroupList({
               <span className="min-w-0 flex-1 truncate text-body text-strong">
                 {meta.name}
                 {meta.folder === null ? null : (
-                  <span className="text-secondary text-muted">
+                  <span className="align-top text-secondary text-muted">
                     {' '}
                     · {meta.folder}
                   </span>

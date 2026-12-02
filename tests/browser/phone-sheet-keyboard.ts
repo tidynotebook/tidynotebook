@@ -8,6 +8,7 @@ import {
   isRecord,
   type Locator,
   type Page,
+  screenshotDirectory,
 } from './browser.ts';
 
 const loaded: unknown = await import(
@@ -33,7 +34,7 @@ const browser = await loaded.chromium.launch();
 const results: { variant: string; screen: string }[] = [];
 const errors: string[] = [];
 const writes: string[] = [];
-mkdirSync('.local-app/screenshots', { recursive: true });
+mkdirSync(screenshotDirectory, { recursive: true });
 async function settle(page: Page) {
   if (await page.locator('.phone-sheet').count())
     await page.locator('.phone-sheet[data-sheet-ready]').waitFor();
@@ -132,7 +133,7 @@ try {
           false,
         );
         await page.screenshot({
-          path: `.local-app/screenshots/round6-${screen}-${variant}.png`,
+          path: `${screenshotDirectory}/round6-${screen}-${variant}.png`,
           animations: 'disabled',
         });
         results.push({ variant, screen });
@@ -303,9 +304,12 @@ try {
         const box = await drawer.boundingBox();
         assert.equal(box?.x, 0);
         assert.equal(box?.width, Math.min(width - 56, 320));
-        const welcome = drawer.getByText('Welcome to tidy notebook', {
-          exact: true,
-        });
+        const welcome = drawer.getByText(
+          process.env.UI_AUDIT_TREE_NOTE ?? 'Welcome to tidy notebook',
+          {
+            exact: true,
+          },
+        );
         await welcome.waitFor();
         assert.deepEqual(
           await welcome.evaluate((e) => ({
@@ -315,7 +319,7 @@ try {
             whiteSpace: getComputedStyle(e).whiteSpace,
           })),
           {
-            name: 'Welcome to tidy notebook',
+            name: process.env.UI_AUDIT_TREE_NOTE ?? 'Welcome to tidy notebook',
             height: 20,
             overflow: 'ellipsis',
             whiteSpace: 'nowrap',

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { hasChromium } from './browser.ts';
+import { screenshotDirectory, hasChromium } from './browser.ts';
 
 const loaded: unknown = await import(
   pathToFileURL(
@@ -17,7 +17,7 @@ assert.ok(
   'Set SCROLL_NOTE_PATH to a long test note.',
 );
 const origin = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3000';
-const output = '.local-app/screenshots';
+const output = screenshotDirectory;
 mkdirSync(output, { recursive: true });
 const browser = await loaded.chromium.launch();
 try {

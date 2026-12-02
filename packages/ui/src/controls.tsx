@@ -30,10 +30,12 @@ import { isTouchInput } from './input-focus.ts';
 
 import {
   buttonClassName,
+  buttonIconClassName,
   compactButtonVisualClassName,
   buttonName,
   checkboxClassNames,
   fieldClassName,
+  selectClassName,
   meterAlmostFull,
   meterFillPercent,
   meterClassNames,
@@ -220,7 +222,7 @@ export function Button({
       <>
         {icon !== undefined ? (
           <span
-            className="inline-flex items-center justify-center"
+            className={buttonIconClassName(size, iconSize)}
             aria-hidden="true"
           >
             {icon}
@@ -280,7 +282,7 @@ export function Button({
       </span>
     );
   return settingsRow ? (
-    <span className="ui-settings-button-slot relative inline-flex h-7 shrink-0 items-center coarse:h-5">
+    <span className="ui-settings-button-slot relative inline-flex h-compact-control shrink-0 items-center coarse:h-touch-target coarse:min-w-touch-target">
       <span
         aria-hidden="true"
         className="ui-settings-button-measure invisible inline-flex items-center gap-2 px-2 text-label coarse:px-0"
@@ -638,12 +640,10 @@ export function SelectField({
         {label}
       </label>
       <div className="flex flex-col gap-1">
-        <div
-          className={`${fieldClassName().replaceAll('focus:', 'focus-within:')} flex items-center gap-2`}
-        >
+        <div className="relative">
           <select
             id={id}
-            className="h-full min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-body text-strong outline-none"
+            className={selectClassName()}
             value={value}
             aria-describedby={
               hint === undefined || hint.trim() === '' ? undefined : hintId
@@ -658,7 +658,7 @@ export function SelectField({
               </option>
             ))}
           </select>
-          <ChevronDownIcon className="pointer-events-none shrink-0 text-muted" />
+          <ChevronDownIcon className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-muted" />
         </div>
         {hint === undefined || hint.trim() === '' ? null : (
           <p className="m-0 text-secondary text-muted" id={hintId}>

@@ -40,7 +40,7 @@ export function DueCount({
     <Inset
       as="span"
       padX={1}
-      className="pointer-events-none absolute right-0 top-0 -translate-y-0.5 translate-x-0.5 rounded-full leading-none bg-danger-fill text-caption text-on-danger"
+      className="pointer-events-none absolute right-0 top-0 -translate-y-0.5 translate-x-0.5 rounded-full bg-danger-fill text-secondary text-on-danger"
       aria-label={count + ' tasks due'}
     >
       {count}

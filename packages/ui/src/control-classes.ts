@@ -208,15 +208,13 @@ export function buttonClassName(
   const property = size === 'property';
   const field = size === 'field';
   const compactSize = property || field || compact || size === 'compact';
+  const square = 'size-compact-control coarse:size-touch-target';
   const iconSizes = {
-    // The target uses leading row padding; the glyph keeps its original slot.
-    row: compact
-      ? 'h-7 w-7 pl-1 coarse:w-8 coarse:pl-2 narrow-coarse:h-9 wide-coarse:h-touch-target'
-      : 'h-7 w-7 narrow-coarse:h-9 narrow-coarse:w-10 wide-coarse:size-touch-target',
-    toolbar: 'h-7 w-7 narrow-coarse:size-10 wide-coarse:size-touch-target',
-    header: 'h-7 w-7 coarse:size-touch-target',
-    rail: 'h-7 w-7 coarse:size-touch-target',
-    stack: 'h-7 coarse:h-touch-target coarse:min-w-touch-target',
+    row: square,
+    toolbar: square,
+    header: square,
+    rail: square,
+    stack: 'h-compact-control coarse:h-touch-target coarse:min-w-touch-target',
   } as const;
   const textPadding = options.endAligned
     ? 'ps-2 narrow-coarse:ps-4'
@@ -228,18 +226,30 @@ export function buttonClassName(
           ? 'px-2 narrow-coarse:px-4'
           : 'px-3 narrow-coarse:px-4';
   const sizeClass = options.iconOnly
-    ? `ui-icon-button ${iconSizes[options.iconSize ?? 'header']} p-0`
+    ? `ui-icon-button ${iconSizes[options.iconSize ?? 'header']} p-0 ${compact && options.iconSize === 'row' ? 'fine:pl-1' : ''}`
     : size === 'segment'
-      ? 'min-w-0 px-1 py-1 coarse:h-touch-target'
-      : `${compactSize ? 'h-7' : 'h-8'} ${textPadding} coarse:h-touch-target`;
+      ? 'min-w-0 px-1 h-control coarse:h-touch-target'
+      : `${compactSize ? 'h-compact-control' : 'h-control'} ${textPadding} coarse:h-touch-target coarse:min-w-touch-target`;
   return [
-    `ui-button inline-flex shrink-0 cursor-pointer items-center ${field ? 'min-w-0 max-w-full justify-start' : 'justify-center'} ${property ? 'gap-1 text-secondary' : 'gap-2 text-label'} whitespace-nowrap rounded-md no-underline ${transitionSurface} ${compact ? 'focus-visible:outline-none' : field || options.iconOnly ? focusOutlineInset : focusOutline} disabled:cursor-not-allowed`,
+    `ui-button inline-flex shrink-0 cursor-pointer items-center ${field ? 'min-w-0 max-w-full justify-start' : 'justify-center'} ${property ? 'gap-1 text-secondary' : field ? 'gap-2 text-body' : 'gap-2 text-label'} whitespace-nowrap rounded-md no-underline ${transitionSurface} ${compact ? 'focus-visible:outline-none' : field || options.iconOnly ? focusOutlineInset : focusOutline} disabled:cursor-not-allowed`,
     variantClass,
     sizeClass,
     options.className ?? '',
   ]
     .filter(Boolean)
     .join(' ');
+}
+
+export function buttonIconClassName(size?: ButtonSize, iconSize?: IconSize) {
+  const glyph =
+    size === 'property'
+      ? 'glyph:size-icon-property'
+      : iconSize === 'row'
+        ? 'glyph:size-icon-row-action'
+        : iconSize === 'toolbar'
+          ? 'glyph:size-icon-toolbar'
+          : '';
+  return `inline-flex shrink-0 items-center justify-center ${glyph}`;
 }
 
 /**
@@ -386,11 +396,16 @@ export function controlStripClassName(): string {
 export const contentEdgeRowClassName =
   'ui-content-row relative isolate before:absolute before:inset-y-0 before:-inset-x-2 narrow-coarse:before:-inset-x-3 before:-z-10 before:rounded-md coarse:before:rounded-lg before:bg-inherit before:pointer-events-auto';
 
-export const touchRowPadding = 'coarse:py-touch-row';
+export const rowPadding = {
+  compact: 'py-menu-row coarse:py-touch-row',
+  menu: 'py-menu-row coarse:py-touch-row',
+  list: 'py-list-row coarse:py-menu-row',
+} as const;
 
 export function rowClassName(
   options: {
     readonly layout?: boolean;
+    readonly density?: keyof typeof rowPadding;
     readonly contentEdge?: boolean;
     readonly selected?: boolean | undefined;
     /** Aligns a Settings control with the content column. */
@@ -412,8 +427,8 @@ export function rowClassName(
   const colour = toned ? 'text-danger' : 'text-strong';
   const state = marked
     ? toned
-      ? 'bg-active text-label'
-      : 'bg-active text-strong text-label'
+      ? 'bg-active'
+      : 'bg-active text-strong'
     : interactive
       ? toned
         ? 'hover:bg-hover'
@@ -429,7 +444,7 @@ export function rowClassName(
       : 'disabled:cursor-not-allowed disabled:text-muted disabled:hover:bg-transparent disabled:hover:text-muted'
     : '';
   return [
-    `${options.layout === false ? '' : 'ui-tree-row flex items-center gap-2 rounded-md py-1 coarse:rounded-lg ' + touchRowPadding + ' ' + (options.flush === true || options.contentEdge ? 'px-0' : 'px-2 narrow-coarse:px-3')} text-body ${colour} no-underline ${transitionSurface}`,
+    `${options.layout === false ? '' : 'ui-tree-row flex items-center gap-2 rounded-md coarse:rounded-lg ' + rowPadding[options.density ?? 'compact'] + ' ' + (options.flush === true || options.contentEdge ? 'px-0' : 'px-2 narrow-coarse:px-3')} ${marked ? 'text-label' : 'text-body'} ${colour} no-underline ${transitionSurface}`,
     options.contentEdge ? contentEdgeRowClassName : '',
     interactive ? 'cursor-pointer' : '',
     disabled,
@@ -457,7 +472,7 @@ export function sidebarViewClassName(options: {
   readonly current: boolean;
 }): string {
   return [
-    `ui-button ui-icon-button h-7 w-7 p-0 coarse:size-touch-target inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md ${transitionSurface} ${focusOutline}`,
+    `ui-button ui-icon-button size-compact-control p-0 coarse:size-touch-target inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md ${transitionSurface} ${focusOutline}`,
     options.current
       ? 'bg-active text-strong'
       : 'text-muted hover:bg-hover hover:text-strong',
@@ -503,7 +518,7 @@ export function taskCheckTargetClassName(): string {
  */
 export function tabClassName(options: { readonly selected: boolean }): string {
   return [
-    `ui-button ui-compact h-7 px-3 coarse:h-touch-target narrow-coarse:px-4 inline-flex shrink-0 cursor-pointer items-center rounded-md text-label ${transitionSurface} ${focusOutline}`,
+    `ui-button ui-compact h-compact-control px-3 coarse:h-touch-target narrow-coarse:px-4 inline-flex shrink-0 cursor-pointer items-center rounded-md text-label ${transitionSurface} ${focusOutline}`,
     options.selected
       ? 'bg-active text-strong'
       : 'text-muted hover:bg-hover hover:text-strong',
@@ -520,7 +535,7 @@ export function tabClassName(options: { readonly selected: boolean }): string {
  * field.
  */
 export function inlineFieldClassName(): string {
-  return `ui-field h-8 px-3 coarse:h-touch-target min-w-0 flex-1 rounded-md border bg-app text-body text-strong outline-none ${transitionField} border-edge-line focus-visible:border-focus`;
+  return `ui-field h-control px-3 coarse:h-touch-target min-w-0 flex-1 rounded-md border bg-app text-body placeholder:text-body text-strong outline-none ${transitionField} border-edge-line focus-visible:border-focus`;
 }
 
 /**
@@ -531,9 +546,9 @@ export function inlineFieldClassName(): string {
 export function inlineTextAreaClassName(part: 'title' | 'description'): string {
   const text =
     part === 'title'
-      ? 'relative wrap-anywhere text-body text-transparent'
-      : 'text-secondary text-strong';
-  return `block w-full resize-none field-sizing-content border-0 bg-transparent caret-strong outline-none placeholder:text-muted ${text}`;
+      ? 'relative wrap-anywhere text-body placeholder:text-body text-transparent'
+      : 'text-secondary placeholder:text-secondary text-strong';
+  return `block w-full resize-none field-sizing-content border-0 bg-transparent caret-strong outline-none coarse:min-h-touch-target placeholder:text-muted ${text}`;
 }
 
 /** The classes of the parts of one checkbox and its label. */
@@ -658,7 +673,7 @@ export function fieldClassName(
   } = {},
 ): string {
   return [
-    `ui-field h-8 px-3 coarse:h-touch-target w-full ${fieldSurface} text-body`,
+    `ui-field h-control px-3 coarse:h-touch-target w-full ${fieldSurface} text-body placeholder:text-body`,
     fieldEdge(options.invalid === true),
     options.className ?? '',
   ]
@@ -690,7 +705,7 @@ export function textAreaClassName(
   } = {},
 ): string {
   return [
-    `block w-full ${options.size === 'growing' ? 'max-h-48' : options.size === 'short' ? '' : 'min-h-64 font-mono'} resize-y py-2 text-body ${fieldSurface}`,
+    `block w-full ${options.size === 'growing' ? 'max-h-48' : options.size === 'short' ? '' : 'min-h-64 font-mono'} resize-y py-2 text-body placeholder:text-body ${fieldSurface}`,
     fieldEdge(options.invalid === true),
   ].join(' ');
 }
@@ -704,7 +719,7 @@ export function textAreaClassName(
  * equal inner block padding, including the space above a containing row edge.
  */
 export function bareFieldClassName(): string {
-  return `ui-field ui-bare-field h-8 coarse:h-touch-target py-1 coarse:py-2 min-w-0 flex-1 border-0 bg-transparent text-body text-strong outline-none placeholder:text-muted`;
+  return `ui-field ui-bare-field h-control coarse:h-touch-target py-field-block coarse:py-touch-row min-w-0 flex-1 border-0 bg-transparent text-body placeholder:text-body text-strong outline-none placeholder:text-muted`;
 }
 
 /**
@@ -717,20 +732,18 @@ export function bareFieldClassName(): string {
  */
 export function selectClassName(): string {
   return fieldClassName({
-    className: 'ui-select cursor-pointer appearance-none pr-3',
+    className: 'ui-select cursor-pointer appearance-none pe-select-edge',
   });
 }
 
 /**
  * The appearance of one key cap of a keyboard hint, as classes.
  *
- * A hint is the quietest text of the product, so it has a named step of its
- * own, `text-kbd`, and it is set in the code face because a key name is a
- * value and not prose. One cap holds one key; a combination is one cap for
- * each key.
+ * The key cap uses the small role in monospace. A combination uses one cap
+ * for each key.
  */
 export function kbdClassName(): string {
-  return 'inline-flex items-center rounded-sm border border-edge-line bg-surface px-2 py-1 font-mono text-small text-muted';
+  return 'inline-flex h-key-cap items-center rounded-sm border border-edge-line bg-surface px-1 font-mono text-key-cap text-muted';
 }
 
 /**
@@ -775,7 +788,7 @@ export function meterClassNames(
   const reached = kind === 'capacity' && value >= max;
   return {
     text: `text-secondary ${reached ? 'text-danger' : 'text-muted'}`,
-    settingsValue: `text-value ${reached ? 'text-danger' : 'text-muted'}`,
+    settingsValue: `text-body ${reached ? 'text-danger' : 'text-muted'}`,
     track: 'h-1.5 w-full overflow-hidden rounded-sm bg-hover',
     fill: `block h-1.5 w-full rounded-sm ${reached ? 'fill-danger-fill' : 'fill-accent-fill'}`,
   };
@@ -813,11 +826,9 @@ export function calendarDayClassName(options: {
         ? 'text-ink'
         : 'text-muted';
   return [
-    `ui-calendar-day h-7 coarse:h-touch-target p-0 relative inline-flex w-full cursor-pointer items-center justify-center rounded-md border text-body tabular-nums ${transitionSurface} ${focusOutlineInset}`,
-    options.today ? 'border-edge-line text-label' : 'border-transparent',
-    options.selected
-      ? 'bg-active text-label'
-      : 'hover:bg-hover hover:text-strong',
+    `ui-calendar-day h-compact-control coarse:h-touch-target p-0 relative inline-flex w-full cursor-pointer items-center justify-center rounded-md border ${options.selected || options.today ? 'text-label' : 'text-body'} tabular-nums ${transitionSurface} ${focusOutlineInset}`,
+    options.today ? 'border-edge-line' : 'border-transparent',
+    options.selected ? 'bg-active' : 'hover:bg-hover hover:text-strong',
     text,
   ].join(' ');
 }

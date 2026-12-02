@@ -1,3 +1,4 @@
+import { uiTypeRoles } from '../../tools/ui-type-roles.ts';
 /** Visual parity records use text and accessible names, not wrapper depth. */
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import type { Page } from './browser.ts';
@@ -169,7 +170,9 @@ export function compareSurface(before: string, after: string) {
 
 /** The query field owns space inside its row edge, separate from list gaps. */
 export async function auditSearchInput(page: Page) {
-  return page.evaluate(() => {
+  const body = uiTypeRoles.body;
+  if (!body) throw new Error('Missing body role.');
+  return page.evaluate((line) => {
     const issues: {
       kind: string;
       actual: number;
@@ -194,9 +197,11 @@ export async function auditSearchInput(page: Page) {
     };
     const top = parseFloat(style.paddingTop);
     const bottom = parseFloat(style.paddingBottom);
-    check('query field target height', field.height, coarse ? 44 : 32);
-    check('query inner top padding', top, coarse ? 8 : 4);
-    check('query inner bottom padding', bottom, coarse ? 8 : 4);
+    const target = coarse ? (innerWidth < 768 ? 44 : 40) : 32;
+    const padding = (target - line) / 2;
+    check('query field target height', field.height, target);
+    check('query inner top padding', top, padding);
+    check('query inner bottom padding', bottom, padding);
     check('query inner padding symmetry', top, bottom);
     check('query row top', field.top, frame.top);
     check('query row bottom at divider', field.bottom, frame.bottom);
@@ -233,7 +238,7 @@ export async function auditSearchInput(page: Page) {
         focused: document.activeElement === input,
       },
     };
-  });
+  }, body.line);
 }
 
 /** Every composed surface uses the same measured contract. */
@@ -538,7 +543,15 @@ export async function auditComposition(page: Page) {
         r = e.getBoundingClientRect(),
         density = e.getAttribute('data-ui-row'),
         setting = density === 'setting',
-        y = setting ? 12 : coarse ? (density === 'tree' ? 12 : 8) : 4,
+        y = setting
+          ? 12
+          : coarse
+            ? e.hasAttribute('data-ui-owned-target')
+              ? 0
+              : innerWidth < 768
+                ? 12
+                : 10
+            : 4,
         x = e.classList.contains('ui-content-row')
           ? 0
           : setting
@@ -612,13 +625,15 @@ export async function auditComposition(page: Page) {
         r = e.getBoundingClientRect(),
         parts = e.classList,
         icon = parts.contains('ui-icon-button');
+      const compact =
+        parts.contains('h-7') ||
+        parts.contains('h-compact-control') ||
+        parts.contains('size-compact-control');
       const expected = coarse
-        ? parts.contains('coarse:h-9')
-          ? 36
-          : parts.contains('coarse:h-10')
-            ? 40
-            : 44
-        : parts.contains('h-7')
+        ? innerWidth < 768
+          ? 44
+          : 40
+        : compact
           ? 28
           : 32;
       check(e, 'control height', r.height, expected);
@@ -644,7 +659,7 @@ export async function auditComposition(page: Page) {
             coarse ? 16 : 12,
           );
         }
-        const side = fill ? 8 : coarse ? 16 : parts.contains('h-7') ? 8 : 12;
+        const side = fill ? 8 : coarse ? 16 : compact ? 8 : 12;
         check(
           e,
           'text button left inset',
@@ -658,11 +673,7 @@ export async function auditComposition(page: Page) {
           side,
         );
       } else {
-        const inset = e.hasAttribute('data-row-disclosure')
-          ? coarse
-            ? 8
-            : 4
-          : 0;
+        const inset = e.hasAttribute('data-row-disclosure') && !coarse ? 4 : 0;
         check(e, 'icon button left inset', parseFloat(s.paddingLeft), inset);
         check(e, 'icon button right inset', parseFloat(s.paddingRight), 0);
       }
@@ -1023,19 +1034,21 @@ export async function auditContentParity(page: Page) {
       const pad = matchMedia('(pointer:coarse)').matches ? 12 : 8;
       check(row, 'row fill left extent', parseFloat(painted.left), -pad);
       check(row, 'row fill right extent', parseFloat(painted.right), -pad);
-      const hit = document.elementFromPoint(
-        box.left - pad / 2,
-        box.top + box.height / 2,
-      );
-      const center = document.elementFromPoint(
-        box.left + box.width / 2,
-        box.top + box.height / 2,
-      );
+      const menu = row.closest('[role="menu"]');
+      const at = (x: number) =>
+        document
+          .elementsFromPoint(x, box.top + box.height / 2)
+          .find((element) => {
+            const layer = element.closest('[role="menu"]');
+            return !layer || layer === menu;
+          });
+      const hit = at(box.left - pad / 2);
+      const center = at(box.left + box.width / 2);
       if (center && row.contains(center))
         check(
           row,
           'row gutter hit semantics',
-          hit === row || (hit !== null && row.contains(hit)) ? 1 : 0,
+          hit && row.contains(hit) ? 1 : 0,
           1,
         );
     }

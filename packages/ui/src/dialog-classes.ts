@@ -79,7 +79,7 @@ export function dialogPanelClassName(
 export function dialogTitleClassName(hidden: boolean): string {
   return hidden
     ? 'sr-only'
-    : `${fixedRegionClasses('bottom')} bg-card text-title-header text-strong`;
+    : `${fixedRegionClasses('bottom')} pb-2 bg-card text-title-header text-strong`;
 }
 
 /** The title row of a dialog that has controls next to its title. */

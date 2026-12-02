@@ -1,10 +1,7 @@
 /** Settings component symmetry and scroll edges. The audit makes no review writes. */
 import assert from 'node:assert/strict';
 import { auditText } from './text-audit.ts';
-import {
-  touchTextRoles,
-  fineTextRoles,
-} from '../../packages/ui/src/typography.ts';
+import { uiTypeRoles } from '../../tools/ui-type-roles.ts';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { resolve, extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -28,7 +25,10 @@ const loaded: unknown = await import(
 );
 assert.ok(hasChromium(loaded));
 const fixture: unknown = JSON.parse(
-  readFileSync('.local-app/review-fixture.json', 'utf8'),
+  readFileSync(
+    process.env.UI_AUDIT_FIXTURE ?? '.local-app/review-fixture.json',
+    'utf8',
+  ),
 );
 assert.ok(isRecord(fixture) && typeof fixture.workspaceId === 'string');
 const base = process.env.UI_AUDIT_ORIGIN ?? 'http://10.20.30.98:3517',
@@ -98,7 +98,8 @@ try {
     for (const scheme of ['light', 'dark'] as const) {
       const phone = width < 1024,
         c = await browser.newContext({
-          storageState: '.local-app/review-session.json',
+          storageState:
+            process.env.UI_AUDIT_STATE ?? '.local-app/review-session.json',
           viewport: { width, height: phone ? 844 : 900 },
           hasTouch: phone,
           isMobile: phone,
@@ -152,10 +153,7 @@ try {
       const check = async (name: string, shot = false) => {
         await pause(250);
         const measured = await auditSettings(p);
-        const typography = await auditText(
-          p,
-          phone ? touchTextRoles : fineTextRoles,
-        );
+        const typography = await auditText(p, uiTypeRoles);
         errors.push(
           ...typography.problems.map(
             (issue) => `${width} ${scheme} ${name}: ${JSON.stringify(issue)}`,
@@ -234,12 +232,7 @@ try {
                         ['Privacy notice', 'privacy'],
                       ]
                     : section === 'accounts'
-                      ? [
-                          [
-                            phone ? '+ Invite a person' : 'Invite a person',
-                            'invite',
-                          ],
-                        ]
+                      ? [['Invite a person', 'invite']]
                       : section === 'api-keys-apps'
                         ? [['Create API key', 'key']]
                         : [];
@@ -264,7 +257,10 @@ try {
           if (phone) {
             await p
               .locator('.ui-settings-content')
-              .getByRole('button', { name: 'Account: UI review', exact: true })
+              .getByRole('button', {
+                name: `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
+                exact: true,
+              })
               .click();
             await p
               .getByRole('button', { name: 'Role', exact: true })
@@ -284,7 +280,7 @@ try {
           } else {
             await p
               .getByRole('button', {
-                name: 'Change the account of UI review',
+                name: `Change the account of ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
                 exact: true,
               })
               .click();

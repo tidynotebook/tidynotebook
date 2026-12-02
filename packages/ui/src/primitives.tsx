@@ -313,7 +313,7 @@ export function IconSlot({
 }): ReactNode {
   return (
     <span
-      className={`relative inline-flex h-4 w-4 shrink-0 items-center justify-center ${className}`}
+      className={`relative inline-flex size-icon-inline shrink-0 items-center justify-center ${className}`}
     >
       {children}
     </span>
@@ -329,9 +329,9 @@ export function FieldValue({
   return (
     <>
       <span aria-hidden="true" className="inline-flex shrink-0 text-muted">
-        <IconSlot>{icon}</IconSlot>
+        <IconSlot className="glyph:size-icon-property">{icon}</IconSlot>
       </span>
-      <span data-field-value="" className="min-w-0 truncate text-value">
+      <span data-field-value="" className="min-w-0 truncate text-body">
         {children}
       </span>
     </>
@@ -362,7 +362,7 @@ export function StatusLine<T extends Tag = 'div'>({
     as ?? 'div',
     {
       ...rest,
-      className: `flex w-full shrink-0 items-center gap-2 px-2 py-2 text-secondary narrow-coarse:px-3 ${className}`,
+      className: `flex w-full shrink-0 items-center gap-2 px-2 py-2 text-secondary narrow-coarse:px-3 ${as === 'button' ? 'coarse:py-touch-row' : ''} ${className}`,
     },
     children,
   );

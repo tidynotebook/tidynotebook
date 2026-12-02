@@ -171,6 +171,7 @@ export function TaskDetails({
           />
           <TextAreaField
             id="details-description"
+            size="growing"
             label="Description"
             value={description}
             onChange={setDescription}

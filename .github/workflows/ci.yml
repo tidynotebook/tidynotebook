@@ -32,6 +32,7 @@ jobs:
       source: ${{ steps.scope.outputs.source }}
       image: ${{ steps.scope.outputs.image }}
       workflows: ${{ steps.scope.outputs.workflows }}
+      ui: ${{ steps.scope.outputs.ui }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -187,12 +188,12 @@ jobs:
       - name: Check arm64 sources and notices
         run: node --test tests/image/distribution-notices.test.ts
 
-  notice_browser:
-    name: Notice browser
+  ui:
+    name: UI audit
     needs: scope
-    if: needs.scope.outputs.source == 'true'
+    if: needs.scope.outputs.ui == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -200,26 +201,45 @@ jobs:
       - uses: ./.github/actions/setup # zizmor: ignore[self-repository]
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: ./.github/actions/cache-runtime # zizmor: ignore[self-repository]
-      - name: Build the disposable application image
+      - name: Build the audit image
         env:
           CACHE_WRITE: 'false'
-        run: timeout 25m node tools/ci-cache.mjs native --load --platform linux/amd64 --tag notesapp-notice-test:ci .
-      - name: Install Chromium
-        run: timeout 5m pnpm exec playwright-core install --with-deps chromium
-      - name: Build the test client
-        run: timeout 2m pnpm --filter @notesapp/api-client build
+        run: timeout 25m node tools/ci-cache.mjs native --load --platform linux/amd64 --tag notesapp-ui:ci .
+      - name: Install Chromium dependencies
+        run: timeout 8m pnpm exec playwright-core install-deps chromium
+      - name: Install Chromium and build the fixture client
+        run: |
+          timeout 4m pnpm exec playwright-core install chromium
+          timeout 3m pnpm build
       - name: Start a disposable deployment
-        run: timeout 2m bash tests/browser/notice-deployment.sh up
-      - name: Check stream navigation and history restoration
+        run: timeout 2m bash tests/browser/ui-audit/deployment.sh up
+      - name: Test the browser checker
+        run: timeout 1m node --test tests/browser/ui-audit/{check,legacy-findings}.test.ts
+      - name: Run the UI audit
         env:
-          NOTICE_TEST_POSTGRES_CONTAINER: notesapp-notice-test-postgres-1
-        run: timeout 3m node tests/browser/notice-lifecycle.ts
+          UI_AUDIT_OUTPUT: .local-app/ui-audit
+        run: timeout 8m pnpm test:ui-audit
+      - name: Test the audit with live CSS faults
+        run: timeout 2m pnpm test:ui-audit --self-test
+      - name: Run the existing browser checks
+        run: |
+          export AGENT_BROWSER_EXECUTABLE_PATH
+          AGENT_BROWSER_EXECUTABLE_PATH=$(node --input-type=module -e 'import { chromium } from "playwright-core"; process.stdout.write(chromium.executablePath())')
+          timeout 24m pnpm exec bash tests/browser/ui-audit/legacy.sh
+      - name: Upload UI audit captures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ui-audit
+          path: .local-app/ui-audit/
+          include-hidden-files: true
+          if-no-files-found: error
       - if: always()
-        run: timeout 1m bash tests/browser/notice-deployment.sh down
+        run: timeout 1m bash tests/browser/ui-audit/deployment.sh down
 
   workflows:
     name: Workflow lint
-    # Static finishes before this job starts, leaving at most ten active jobs.
+    # Static finishes before this job starts.
     needs: [scope, static]
     if: ${{ !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.workflows == 'true' }}
     runs-on: ubuntu-latest
@@ -254,7 +274,7 @@ jobs:
         image,
         image_main,
         image_arm64,
-        notice_browser,
+        ui,
         workflows,
       ]
     runs-on: ubuntu-latest

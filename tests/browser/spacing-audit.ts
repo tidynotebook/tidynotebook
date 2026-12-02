@@ -72,7 +72,13 @@ export async function auditSpacing(page: Page) {
       if (!setting) {
         // Rows own padding, while a search control, an inline field or a
         // second help line can make their content taller than one text line.
-        const vertical = coarse ? (density === 'tree' ? 12 : 8) : 4;
+        const vertical = coarse
+          ? e.hasAttribute('data-ui-owned-target')
+            ? 0
+            : innerWidth < 768
+              ? 12
+              : 10
+          : 4;
         check(e, 'row top padding', parseFloat(s.paddingTop), vertical);
         check(e, 'row bottom padding', parseFloat(s.paddingBottom), vertical);
         const content = Math.max(

@@ -556,7 +556,7 @@ try {
       await page.getByText('Rename workspace', { exact: true }).waitFor();
       await page
         .getByRole('menuitemradio', {
-          name: `${fixture.workspaceName} Owner · 3`,
+          name: `${fixture.workspaceName} Owner`,
           exact: true,
         })
         .waitFor();

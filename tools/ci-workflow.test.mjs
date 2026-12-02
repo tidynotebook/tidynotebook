@@ -102,7 +102,7 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
     'image',
     'image_main',
     'image_arm64',
-    'notice_browser',
+    'ui',
     'workflows',
   ]);
   assert.equal(record(jobs.image_arm64).needs, 'scope');
@@ -181,7 +181,12 @@ await test('checkResults rejects every failed, cancelled or skipped selected job
     const jobs = {
       scope: {
         result: 'success',
-        outputs: { source: 'true', image: 'true', workflows: 'true' },
+        outputs: {
+          source: 'true',
+          image: 'true',
+          ui: 'true',
+          workflows: 'true',
+        },
       },
       static: { result: 'success' },
       unit: { result: 'success' },
@@ -189,7 +194,7 @@ await test('checkResults rejects every failed, cancelled or skipped selected job
       image: { result: main ? 'skipped' : 'success' },
       image_main: { result: main ? 'success' : 'skipped' },
       image_arm64: { result: 'success' },
-      notice_browser: { result: 'success' },
+      ui: { result: 'success' },
       workflows: { result: 'success' },
     };
     checkResults(jobs, main);

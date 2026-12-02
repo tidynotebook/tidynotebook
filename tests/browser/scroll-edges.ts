@@ -5,6 +5,7 @@ import { resolve, extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as pause } from 'node:timers/promises';
 import { hasChromium, isRecord, type Page } from './browser.ts';
+import { reportLegacyFindings } from './ui-audit/legacy-findings.ts';
 const loaded: unknown = await import(
   pathToFileURL(
     process.env.PLAYWRIGHT_MODULE ??
@@ -13,7 +14,10 @@ const loaded: unknown = await import(
 );
 assert.ok(hasChromium(loaded));
 const fixture: unknown = JSON.parse(
-  readFileSync('.local-app/review-fixture.json', 'utf8'),
+  readFileSync(
+    process.env.UI_AUDIT_FIXTURE ?? '.local-app/review-fixture.json',
+    'utf8',
+  ),
 );
 assert.ok(isRecord(fixture) && typeof fixture.workspaceId === 'string');
 const base = process.env.UI_AUDIT_ORIGIN ?? 'http://10.20.30.98:3517',
@@ -22,6 +26,7 @@ mkdirSync(out, { recursive: true });
 const b = await loaded.chromium.launch(),
   results: unknown[] = [],
   writes: string[] = [];
+const findings: string[] = [];
 async function paddingOverlay(p: Page) {
   await p.evaluate(() => {
     const overlay = document.createElement('div');
@@ -80,7 +85,8 @@ try {
     for (const scheme of ['light', 'dark'] as const) {
       const phone = width < 1024,
         c = await b.newContext({
-          storageState: '.local-app/review-session.json',
+          storageState:
+            process.env.UI_AUDIT_STATE ?? '.local-app/review-session.json',
           viewport: { width, height: 420 },
           hasTouch: phone,
           isMobile: phone,
@@ -122,6 +128,31 @@ try {
               throw e;
           }
         });
+      await c.route('**/api/account/sessions', async (route) => {
+        const response = await route.fetch();
+        const body: unknown = await response.json();
+        assert.ok(isRecord(body) && Array.isArray(body.sessions));
+        const current: unknown = body.sessions.find(
+          (session: unknown) => isRecord(session) && session.current === true,
+        );
+        const other: unknown = body.sessions.find(
+          (session: unknown) => isRecord(session) && session.current === false,
+        );
+        assert.ok(
+          current && isRecord(other),
+          'The scroll fixture has two devices.',
+        );
+        await route.fulfill({
+          response,
+          json: {
+            sessions: [
+              current,
+              other,
+              { ...other, sessionId: '00000000-0000-4000-8000-000000000001' },
+            ],
+          },
+        });
+      });
       const p = await c.newPage();
       p.on('request', (r) => {
         if (
@@ -133,7 +164,10 @@ try {
       });
       await p.goto(`${base}/w/${fixture.workspaceId}`);
       await p
-        .getByRole('button', { name: 'Account: UI review', exact: true })
+        .getByRole('button', {
+          name: `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
+          exact: true,
+        })
         .waitFor();
       if (phone) {
         await p
@@ -229,23 +263,29 @@ try {
           assert.equal(state.start, String(position !== 'top'));
           assert.equal(state.end, String(position !== 'end'));
           assert.equal(state.top, String(position !== 'top'));
-          const checkEdge = (edge: typeof state.topEdge, hidden: boolean) => {
+          const checkEdge = (
+            name: string,
+            edge: typeof state.topEdge,
+            hidden: boolean,
+          ) => {
             assert.ok(edge, 'The fixed region must have an edge');
-            assert.equal(edge.opacity, '1', 'The hairline stays visible');
-            assert.equal(edge.width, '1px');
-            assert.equal(edge.style, 'solid');
-            assert.equal(edge.color, state.lineColor);
-            assert.notEqual(edge.color, 'rgba(0, 0, 0, 0)');
-            assert.equal(
-              edge.shadow !== 'none',
-              hidden,
-              'Only hidden content casts a scroll shadow',
-            );
+            const shadow = edge.shadow !== 'none';
+            if (
+              edge.width !== '1px' ||
+              edge.style !== 'solid' ||
+              edge.color !== state.lineColor ||
+              edge.color === 'rgba(0, 0, 0, 0)' ||
+              edge.opacity !== '1' ||
+              shadow !== hidden
+            )
+              findings.push(
+                `${width} ${scheme} ${surface} ${position} ${name} edge: ${edge.width}, ${edge.style}, ${edge.color}, opacity ${edge.opacity}, shadow ${shadow}; expected 1px, solid, ${state.lineColor}, opacity 1, shadow ${hidden}`,
+              );
           };
-          checkEdge(state.topEdge, position !== 'top');
+          checkEdge('top', state.topEdge, position !== 'top');
           if (surface === 'sidebar') {
             assert.equal(state.bottom, String(position !== 'end'));
-            checkEdge(state.bottomEdge, position !== 'end');
+            checkEdge('bottom', state.bottomEdge, position !== 'end');
             if (position !== 'end') {
               await p.locator('#notes-sidebar').screenshot({
                 path: `${out}/sidebar-${position}-${width}-${scheme}.png`,
@@ -269,9 +309,7 @@ try {
             ...measured,
             ...state,
           });
-          process.stdout.write(
-            `${width} ${scheme} ${surface} ${position}: PASS\n`,
-          );
+          process.stdout.write(`${width} ${scheme} ${surface} ${position}\n`);
         }
       }
       // A tall viewport removes overflow and must remove Settings hairlines.
@@ -292,12 +330,10 @@ try {
         };
       });
       assert.equal(fitted.fits, true);
-      assert.equal(
-        fitted.opacity,
-        '0',
-        'A fitted Settings region has no hairline',
-      );
-      assert.equal(fitted.shadow, 'none');
+      if (fitted.opacity !== '0' || fitted.shadow !== 'none')
+        findings.push(
+          `${width} ${scheme} settings fits: opacity ${fitted.opacity}, shadow ${fitted.shadow}; expected opacity 0, shadow none`,
+        );
       results.push({
         width,
         scheme,
@@ -316,6 +352,8 @@ try {
   );
 }
 assert.deepEqual(writes, []);
-process.stdout.write(
-  `PASS ${results.length} scroll edge states; no review writes\n`,
-);
+await reportLegacyFindings(findings);
+if (findings.length === 0)
+  process.stdout.write(
+    `PASS ${results.length} scroll edge states; no review writes\n`,
+  );

@@ -662,7 +662,7 @@ function AccountsPage({
             <Stack gap={{ fine: 6, coarse: 4 }}>
               <AdminGroup title="Account">
                 <SettingRow label="Email">
-                  <span className="text-value text-muted">
+                  <span className="text-body text-muted">
                     {selected.email ?? 'No address linked'}
                   </span>
                 </SettingRow>
@@ -681,7 +681,7 @@ function AccountsPage({
                   }
                 />
                 <SettingRow label="Last active">
-                  <span className="text-value text-muted">
+                  <span className="text-body text-muted">
                     {selected.lastActiveAt === null
                       ? 'Not signed in'
                       : relativeTime(selected.lastActiveAt, now)}

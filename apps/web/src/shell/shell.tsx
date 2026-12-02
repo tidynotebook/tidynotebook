@@ -387,13 +387,13 @@ function Breadcrumb({
               )}
               <Link
                 title={part.label}
-                className={`${index === parts.length - 1 ? 'max-w-full' : 'max-w-32'} truncate rounded-md text-muted no-underline hover:text-strong ${transitionSurface} ${focusOutline}`}
+                className={`${index === parts.length - 1 ? 'max-w-full' : 'max-w-32'} inline-flex items-center coarse:h-touch-target coarse:min-w-touch-target rounded-md text-muted no-underline hover:text-strong ${transitionSurface} ${focusOutline}`}
                 to={part.to}
                 onClick={() => {
                   if (part.folder !== null) onSelectFolder(part.folder);
                 }}
               >
-                {part.label}
+                <span className="truncate">{part.label}</span>
               </Link>
             </Inline>
           ),
@@ -775,8 +775,10 @@ function Sidebar({
               <ListRow
                 as="div"
                 density="tree"
+                ownsTouchTarget
                 className={treeRowClassName({
                   wrapOnPhone: true,
+                  ownsTouchTarget: true,
                   open: location.pathname === notesPath,
                   selected: location.pathname === notesPath,
                   dropTarget: drag.over === '',
@@ -809,7 +811,7 @@ function Sidebar({
                   <Inline
                     as={Link}
                     gap={2}
-                    className={`${treeRowNameClassName} min-w-0 flex-1`}
+                    className={`${treeRowNameClassName} min-w-0 flex-1 coarse:h-touch-target`}
                     to={notesPath}
                     aria-current={
                       location.pathname === notesPath ? 'page' : undefined
@@ -831,9 +833,9 @@ function Sidebar({
                   </Inline>
                 </Inline>
                 {readOnly ? (
-                  <IconSlot className="ui-sidebar-slot" />
+                  <IconSlot className={rowSpacerClassName} />
                 ) : (
-                  <IconSlot className="ui-sidebar-slot">
+                  <IconSlot className={rowSpacerClassName}>
                     <Menu
                       label="Actions for All notes"
                       icon={<MoreIcon />}
@@ -1786,7 +1788,7 @@ function ShellFrame({
             data-scroll-edge="above"
             data-edge-always=""
             gap={{ fine: 2, coarse: 1 }}
-            className={`z-30 flex h-header shrink-0 items-center ${fixedRegionClasses('bottom')} bg-surface  ${pageGutter}`}
+            className={`z-30 flex h-header coarse:h-touch-header shrink-0 items-center ${fixedRegionClasses('bottom')} bg-surface  ${pageGutter}`}
           >
             <IconButton
               size="header"
