@@ -7,7 +7,7 @@
  * choice and the starting text can be
  * tested without a browser and without a store.
  */
-import { fillTemplate } from '@notesapp/core';
+import { fillTemplate, type CalendarDate } from '@notesapp/core';
 import { templateContextAt } from './templates.ts';
 import type { Draft } from '@notesapp/sync';
 import {
@@ -96,11 +96,12 @@ export function newNoteTemplateText(
   template: string | undefined,
   path: string,
   instant: Date,
+  date?: CalendarDate,
 ): string {
   return template === undefined
     ? ''
     : fillTemplate(
         template,
-        templateContextAt(instant, displayNoteName(baseNameOf(path))),
+        templateContextAt(instant, displayNoteName(baseNameOf(path)), date),
       );
 }

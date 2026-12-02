@@ -12,19 +12,8 @@
  */
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { generateUUID } from '@notesapp/core';
-import {
-  createNote,
-  isLocalStorageError,
-  type LocalStore,
-} from '@notesapp/sync';
-import {
-  freeNamedPath,
-  freeNotePath,
-  newNoteDraft,
-  newNoteTemplateText,
-} from '../../lib/new-note-draft.ts';
-import { cleanNoteBaseName, displayNoteName } from '../../lib/note-name.ts';
+import type { LocalStore } from '@notesapp/sync';
+import { displayNoteName } from '../../lib/note-name.ts';
 
 type CreationScope = { readonly workspaceId: string; active: boolean };
 
@@ -92,54 +81,33 @@ export function useCreateNote(
       }
       void (async (): Promise<void> => {
         try {
-          // The name avoids every path that the server holds or may hold, so
-          // a note whose new name is unsent or parked keeps its old one
-          // (record 0184).
-          let taken: readonly string[] = [];
-          try {
-            const held = await store.listHeldPaths(accountId, workspaceId);
-            taken = held.map((entry) => entry.path);
-          } catch {
-            taken = [];
-          }
-          const path =
-            exactPath ??
-            (name === undefined
-              ? freeNotePath(taken, folder)
-              : freeNamedPath(taken, folder, cleanNoteBaseName(name)));
-          if (exactPath !== undefined && taken.includes(path)) {
-            const files = await store.listLocalFiles(accountId, workspaceId);
-            const found = files.find(
-              (file) =>
-                file.kind === 'note' && !file.deleted && file.path === path,
-            );
-            if (found === undefined) report('This note name is in use.');
-            else if (report(null) && isCurrent())
-              await navigate(`/w/${workspaceId}/notes/${found.fileId}`);
-            return;
-          }
-          const fileId = generateUUID();
-          const draft = newNoteDraft({
+          const { createWorkspaceNote } =
+            await import('./create-workspace-note.ts');
+          const result = await createWorkspaceNote({
+            store,
             accountId,
             workspaceId,
-            path,
-            ids: { fileId, workingCopyId: generateUUID() },
-            text: newNoteTemplateText(template, path, new Date()),
+            folder,
+            template,
+            name,
+            exactPath,
           });
-          try {
-            await createNote(store, draft);
-          } catch (failure: unknown) {
-            report(
-              isLocalStorageError(failure) && failure.kind === 'quota'
-                ? 'This device is full, so the note was not made. Free space and try again.'
-                : 'The note could not be made on this device.',
-            );
+          if ('error' in result) {
+            report(result.error);
             return;
           }
           if (!report(null) || !isCurrent()) return;
-          await navigate(`/w/${workspaceId}/notes/${fileId}`, {
-            state: { focusNoteText: true, noteName: displayNoteName(path) },
-          });
+          await navigate(
+            `/w/${workspaceId}/notes/${result.fileId}`,
+            result.created
+              ? {
+                  state: {
+                    focusNoteText: true,
+                    noteName: displayNoteName(result.path),
+                  },
+                }
+              : undefined,
+          );
         } catch {
           report('The note could not be opened on this device.');
         } finally {

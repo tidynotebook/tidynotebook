@@ -1,4 +1,3 @@
-import { SettingsLoading } from '@notesapp/ui';
 /**
  * Settings as a modal over the current page (issue 517, item 5).
  *
@@ -33,8 +32,12 @@ export function loadLegacySettings() {
   return import('./legacy-settings.tsx');
 }
 
-export const preloadSettings = () =>
-  import('../features/accounts/account-settings.tsx');
+const loadSettingsLoading = () => import('./settings-loading.tsx');
+const SettingsLoading = lazy(loadSettingsLoading);
+export const preloadSettings = () => {
+  void loadSettingsLoading().catch(() => {});
+  return import('../features/accounts/account-settings.tsx');
+};
 const SettingsModal = lazy(async () => ({
   default: (await preloadSettings()).SettingsModal,
 }));
@@ -159,11 +162,19 @@ export function SettingsModalHost({
   return (
     <Suspense
       fallback={
-        <SettingsLoading
-          listLevel={value === ''}
-          onBack={() => show('')}
-          onClose={close}
-        />
+        <Suspense
+          fallback={
+            <span role="status" className="sr-only">
+              Loading settings
+            </span>
+          }
+        >
+          <SettingsLoading
+            listLevel={value === ''}
+            onBack={() => show('')}
+            onClose={close}
+          />
+        </Suspense>
       }
     >
       <SettingsModal

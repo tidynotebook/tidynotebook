@@ -83,4 +83,13 @@ await test('a chosen template fills the actual new name and keeps its heading', 
     ),
     '# Template heading\nNew note 2 2026-10-25 14:30',
   );
+  assert.equal(
+    newNoteTemplateText(
+      '{{title}} {{date}} {{time}}',
+      'Journal/2026-10-24.md',
+      instant,
+      { year: 2026, month: 10, day: 24 },
+    ),
+    '2026-10-24 2026-10-24 14:30',
+  );
 });
