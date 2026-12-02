@@ -983,6 +983,16 @@ await test('spacing and type roles keep their source scopes', () => {
   }
 });
 
+await test('sheet glyph offsets are shared spacing tokens', () => {
+  const recipe =
+    'export const classes = "-me-sheet-close-offset coarse:-me-touch-sheet-close-offset";';
+  const shared = check({ 'packages/ui/src/phone-sheet.tsx': recipe });
+  assert.equal(shared.status, 0, shared.output);
+  const screen = check({ 'apps/web/src/screen.tsx': recipe });
+  assert.equal(screen.status, 1, screen.output);
+  assert.match(screen.output, /feature-margin/);
+});
+
 await test('type utilities cannot override a role', () => {
   const variations = [
     'hover:text-[13px]',
