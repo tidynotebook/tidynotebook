@@ -1219,7 +1219,7 @@ await test('only the frame hook sets either frame width', () => {
   );
 });
 
-test('a dialog must use the shared action footer', () => {
+await test('a dialog must use the shared action footer', () => {
   const file = 'apps/web/src/dialog.tsx';
   for (const footer of [
     '<footer />',
