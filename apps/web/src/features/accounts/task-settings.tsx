@@ -84,6 +84,8 @@ export function TaskSettings() {
           disabled={busy}
           onClick={() => setEdit('reminder')}
         />
+      </SettingsSection>
+      <SettingsSection section={sectionOf(settingsSections, 'task-time-zone')}>
         <Switch
           label="Set time zone automatically"
           hint={`Follows the device you use. Now ${zoneLabel(zone)}.`}
@@ -103,44 +105,44 @@ export function TaskSettings() {
           disabled={busy || automatic}
           onClick={() => setEdit('zone')}
         />
-        {edit && (
-          <SettingsDialog
-            open
-            title={edit === 'zone' ? 'Time zone' : 'Automatic reminder'}
-            titleId="task-choice-title"
-            onClose={() => setEdit(null)}
-          >
-            <fieldset disabled={busy}>
-              {edit === 'zone' ? (
-                <SelectField
-                  id="task-time-zone"
-                  label="Time zone"
-                  value={zone}
-                  options={zones.map((value) => ({
-                    value,
-                    label: zoneLabel(value),
-                  }))}
-                  onChange={(timeZone) => void write({ timeZone })}
-                />
-              ) : (
-                <SelectField
-                  id="automatic-reminder"
-                  label="Remind me"
-                  value={selectedReminder.value}
-                  options={reminders}
-                  onChange={(v) => {
-                    const option = reminders.find((r) => r.value === v);
-                    if (option)
-                      void write({ automaticReminderMinutes: option.minutes });
-                  }}
-                />
-              )}
-            </fieldset>
-            {problem && <Notice tone="problem" message={problem} />}
-          </SettingsDialog>
-        )}
-        {!edit && problem && <Notice tone="problem" message={problem} />}
       </SettingsSection>
+      {edit && (
+        <SettingsDialog
+          open
+          title={edit === 'zone' ? 'Time zone' : 'Automatic reminder'}
+          titleId="task-choice-title"
+          onClose={() => setEdit(null)}
+        >
+          <fieldset disabled={busy}>
+            {edit === 'zone' ? (
+              <SelectField
+                id="task-time-zone"
+                label="Time zone"
+                value={zone}
+                options={zones.map((value) => ({
+                  value,
+                  label: zoneLabel(value),
+                }))}
+                onChange={(timeZone) => void write({ timeZone })}
+              />
+            ) : (
+              <SelectField
+                id="automatic-reminder"
+                label="Remind me"
+                value={selectedReminder.value}
+                options={reminders}
+                onChange={(v) => {
+                  const option = reminders.find((r) => r.value === v);
+                  if (option)
+                    void write({ automaticReminderMinutes: option.minutes });
+                }}
+              />
+            )}
+          </fieldset>
+          {problem && <Notice tone="problem" message={problem} />}
+        </SettingsDialog>
+      )}
+      {!edit && problem && <Notice tone="problem" message={problem} />}
     </Stack>
   );
 }

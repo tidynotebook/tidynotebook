@@ -938,6 +938,7 @@ export function SettingsModal({
     appearance: <ThemeSettings />,
     'task-lists': <TaskSettings />,
     'task-reminders': null,
+    'task-time-zone': null,
     'notification-channels': <NotificationSettings />,
     'notification-privacy': <NotificationPrivacy />,
     spelling: <SpellCheckSettings />,
