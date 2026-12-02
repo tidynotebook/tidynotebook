@@ -816,12 +816,45 @@ await test('a tab replaces its reservation across instances, even at the eight-t
     const replacementId = (await accountReservations(session))[0]?.id;
     assert.ok(replacementId);
     assert.notEqual(replacementId, original.id);
-    first.close();
-    assert.equal(await first.closed, 1005);
-    assert.deepEqual(
-      (await accountReservations(session)).map(({ id }) => id),
-      [replacementId],
-    );
+    // A stale release deletes no row, so record completion after the real SQL call.
+    await session.query(`
+      CREATE TABLE test_stream_releases (id uuid NOT NULL);
+      ALTER FUNCTION notesapp_release_stream(uuid) RENAME TO test_release_stream;
+      CREATE FUNCTION notesapp_release_stream(p_id uuid) RETURNS void
+        LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public
+        AS $$
+          SELECT public.test_release_stream(p_id);
+          INSERT INTO public.test_stream_releases VALUES (p_id);
+        $$;
+      REVOKE ALL ON FUNCTION notesapp_release_stream(uuid) FROM PUBLIC;
+      GRANT EXECUTE ON FUNCTION notesapp_release_stream(uuid) TO notesapp_app;
+    `);
+    try {
+      first.close();
+      assert.equal(await first.closed, 1005);
+      const completed = () =>
+        session.query<{ id: string }>(
+          'select id from test_stream_releases where id = $1',
+          [original.id],
+        );
+      const deadline = Date.now() + waitBoundMs;
+      let releases = await completed();
+      while (releases.length === 0 && Date.now() < deadline) {
+        await delay(20);
+        releases = await completed();
+      }
+      assert.deepEqual(releases, [{ id: original.id }]);
+      assert.deepEqual(
+        (await accountReservations(session)).map(({ id }) => id),
+        [replacementId],
+      );
+    } finally {
+      await session.query(`
+        DROP FUNCTION notesapp_release_stream(uuid);
+        ALTER FUNCTION test_release_stream(uuid) RENAME TO notesapp_release_stream;
+        DROP TABLE test_stream_releases;
+      `);
+    }
 
     for (const host of [one, two, one]) {
       await open(host.baseUrl, tabId);

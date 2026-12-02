@@ -3,7 +3,7 @@ import { generateUUID } from '@notesapp/core';
 export const syncTabKey = 'notesapp.sync-worker';
 
 type Release = () => void;
-type Claim = { readonly id: string; readonly release: Release };
+type Claim = { readonly id: string; readonly release: Release | null };
 type Take = (id: string) => Promise<Release | null>;
 
 export async function claimSyncTab(
@@ -13,7 +13,7 @@ export async function claimSyncTab(
   create: () => string,
 ): Promise<Claim> {
   // Without a lock, a stored ID can belong to another tab.
-  if (take === null) return { id: current ?? create(), release: () => {} };
+  if (take === null) return { id: current ?? create(), release: null };
   let id = current ?? stored ?? create();
   for (;;) {
     const release = await take(id);
@@ -53,7 +53,7 @@ export function startSyncTab(
   }
   let id: string | null = null;
   let generation = 0;
-  let release: Release | undefined;
+  let release: Release | null = null;
   let pending: Promise<string>;
   const current = (): Promise<string> => pending;
   const show = (previous?: Promise<string>): void => {
@@ -66,13 +66,14 @@ export function startSyncTab(
         },
       );
       if (showing !== generation) {
-        claim.release();
+        claim.release?.();
         return claim.id;
       }
       id = claim.id;
       release = claim.release;
       try {
-        sessionStorage.setItem(syncTabKey, id);
+        if (release === null) sessionStorage.removeItem(syncTabKey);
+        else sessionStorage.setItem(syncTabKey, id);
       } catch {
         // The current document can still use its claimed identity.
       }
@@ -84,7 +85,7 @@ export function startSyncTab(
   window.addEventListener('pagehide', () => {
     generation += 1;
     release?.();
-    release = undefined;
+    release = null;
   });
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) show(pending);

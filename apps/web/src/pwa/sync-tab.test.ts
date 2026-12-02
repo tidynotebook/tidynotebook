@@ -18,10 +18,13 @@ await test('tabs with the same stored identity claim distinct IDs', async () => 
   assert.equal(original.id, 'stored');
   assert.equal(copy.id, 'new-copy');
 
+  assert.ok(original.release);
   original.release();
   const restored = await claimSyncTab(null, original.id, take, () => 'unused');
   assert.equal(restored.id, original.id);
   assert.deepEqual(held, new Set([original.id, copy.id]));
+  assert.ok(restored.release);
+  assert.ok(copy.release);
   restored.release();
   copy.release();
 });
@@ -33,6 +36,8 @@ await test('without a lock, a copied ID is ignored and a cached document keeps i
   ]);
   assert.equal(original.id, 'original');
   assert.equal(copy.id, 'copy');
+  assert.equal(original.release, null);
+  assert.equal(copy.release, null);
   const restored = await claimSyncTab(
     'stored',
     original.id,

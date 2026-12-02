@@ -80,6 +80,17 @@ async function expectLive(page: Page): Promise<void> {
   await page.getByText(reconnecting).waitFor({ state: 'hidden' });
 }
 
+async function openCopy(page: Page, url: string): Promise<Page> {
+  const [copy] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.evaluate((address) => {
+      window.open(address, '_blank');
+    }, url),
+  ]);
+  copy.setDefaultTimeout(10_000);
+  return copy;
+}
+
 function observeNotices(page: Page) {
   const stats = { opened: 0, closed: 0, edits: 0 };
   page.on('websocket', (socket) => {
@@ -101,6 +112,45 @@ function observeNotices(page: Page) {
     });
   });
   return stats;
+}
+
+async function expectUnclaimedTabIsNotCopied(browser: Browser, note: string) {
+  const context = await browser.newContext();
+  try {
+    const original = await context.newPage();
+    observeNotices(original);
+    await original.addInitScript(
+      ({ key, stored }) => {
+        sessionStorage.setItem(key, stored);
+        Object.defineProperty(navigator.locks, 'request', {
+          value: () => Promise.reject(new Error('Lock request refused.')),
+        });
+      },
+      { key: syncTabKey, stored: randomUUID() },
+    );
+    await signIn(original);
+    await original.goto(note);
+    await expectLive(original);
+    assert.equal(
+      await original.evaluate((key) => sessionStorage.getItem(key), syncTabKey),
+      null,
+    );
+    const copy = await openCopy(original, note);
+    observeNotices(copy);
+    await expectLive(copy);
+    assert.ok(
+      await copy.evaluate((key) => sessionStorage.getItem(key), syncTabKey),
+    );
+    assert.equal(reservationCount(), 2);
+  } finally {
+    await context.close();
+  }
+  const deadline = Date.now() + 10_000;
+  while (reservationCount() !== 0 && Date.now() < deadline) await delay(20);
+  assert.equal(reservationCount(), 0);
+  process.stdout.write(
+    'An unclaimed tab ID stayed private while its copy opened a second stream.\n',
+  );
 }
 
 configureClient(origin, undefined);
@@ -133,6 +183,8 @@ try {
     channel: 'chromium',
     ignoreDefaultArgs: ['--disable-back-forward-cache'],
   });
+  const note = new URL(`/w/${workspaceId}/notes/${fileId}`, origin);
+  await expectUnclaimedTabIsNotCopied(browser, note.href);
   const context = await browser.newContext();
   await context.addInitScript(
     ({ path, tabKey }) => {
@@ -168,7 +220,6 @@ try {
   const notices = observeNotices(tab);
 
   await signIn(tab);
-  const note = new URL(`/w/${workspaceId}/notes/${fileId}`, origin);
   await tab.goto(note.href);
   await expectLive(tab);
   const originalId = await tab.evaluate(
@@ -248,13 +299,7 @@ try {
     'Ten address navigations held one reservation. Live edits reached both restored pages.\n',
   );
   await otherContext.close();
-  const [copy] = await Promise.all([
-    tab.waitForEvent('popup'),
-    tab.evaluate((url) => {
-      window.open(url, '_blank');
-    }, note.href),
-  ]);
-  copy.setDefaultTimeout(10_000);
+  const copy = await openCopy(tab, note.href);
   const copyNotices = observeNotices(copy);
   await expectLive(copy);
   assert.equal(
