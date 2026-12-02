@@ -746,7 +746,7 @@ export function inventory(fixture: Fixture): State[] {
     ),
     settingsState('notifications', 'ntfy-setup', async (ui) => {
       await ui.button('Add channel');
-      await ui.button('Set up ntfy');
+      await ui.button('Add ntfy');
       await expect(ui.page.getByLabel('Server'));
     }),
     settingsState(
