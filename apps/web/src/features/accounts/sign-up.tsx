@@ -27,9 +27,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import {
   getSignUpChallenge,
-  getSetupStatus,
   signUpAccount,
   verifyAddress,
+  type GetSetupStatusResponse,
 } from '@notesapp/api-client';
 
 import { problemMessage, useSession } from '../../app.tsx';
@@ -45,13 +45,26 @@ import { consentTo } from '../../lib/legal.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { trialOffer } from '../../lib/trial.ts';
 import { AuthFrame } from './accounts.tsx';
-import { ConsentLabel, useLegalDocuments } from './legal-links.tsx';
+import { ConsentLabel } from './legal-links.tsx';
+import { AccountFeature } from './account-feature.tsx';
 
 /** The one sentence of a verification link that opens nothing. */
 const invalidLink = 'This link no longer works.';
 
 /** The page that asks for an account. */
 export function SignUpPage(): ReactNode {
+  return (
+    <AccountFeature feature="openRegistration">
+      {(status) => <SignUpForm status={status} />}
+    </AccountFeature>
+  );
+}
+
+function SignUpForm({
+  status,
+}: {
+  readonly status: GetSetupStatusResponse;
+}): ReactNode {
   const focusInvalid = useAuthValidationFocus();
   const [consentError, setConsentError] = useState('');
   const [emailError, setEmailError] = useState('');
@@ -64,20 +77,9 @@ export function SignUpPage(): ReactNode {
   const [sentTo, setSentTo] = useState<string | null>(null);
   // The terms and the privacy notice, when the installation names them
   // (record 0120). The form links both and asks for consent.
-  const documents = useLegalDocuments();
+  const { legalDocuments: documents, newAccountTrialSeconds: trialSeconds } =
+    status;
   const [accepted, setAccepted] = useState(false);
-  const [trialSeconds, setTrialSeconds] = useState<number | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    void getSetupStatus().then((result) => {
-      if (!cancelled)
-        setTrialSeconds(result.data?.newAccountTrialSeconds ?? null);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  useDocumentTitle('Create an account');
 
   const submit = async (): Promise<void> => {
     setBusy('checking');
@@ -118,6 +120,7 @@ export function SignUpPage(): ReactNode {
   if (sentTo !== null)
     return (
       <AuthFrame
+        documents={documents}
         title="Open the link in your mail"
         description={
           <>
@@ -153,6 +156,7 @@ export function SignUpPage(): ReactNode {
 
   return (
     <AuthFrame
+      documents={documents}
       title="Create an account"
       description="Enter your address and choose a password. A link goes to the address to prove that it is yours."
     >

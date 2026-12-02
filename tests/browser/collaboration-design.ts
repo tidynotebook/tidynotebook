@@ -360,10 +360,17 @@ export async function runCollaborationAudit(
           await owner
             .getByRole('button', { name: 'Back to section' })
             .waitFor();
+        await owner
+          .locator('[data-member-row]')
+          .filter({ hasText: 'result@example.test' })
+          .waitFor({ state: 'attached' });
         await check(owner, 'invite-results');
-        const resultCopyRow = owner
-          .locator('[data-ui-row]')
-          .filter({ hasText: 'result@example.test' });
+        const resultRows = owner.locator(
+          '[data-ui-row]:not([data-member-row])',
+        );
+        const resultCopyRow = resultRows.filter({
+          hasText: 'result@example.test',
+        });
         const resultCopy = resultCopyRow.getByRole('button', {
           name: 'Copy link',
           exact: true,
@@ -401,9 +408,9 @@ export async function runCollaborationAudit(
         await owner.evaluate(() =>
           document.documentElement.setAttribute('data-block-clipboard', ''),
         );
-        const otherResult = owner
-          .locator('[data-ui-row]')
-          .filter({ hasText: fixture.pendingEmail });
+        const otherResult = resultRows.filter({
+          hasText: fixture.pendingEmail,
+        });
         const otherHeight = (await otherResult.boundingBox())?.height;
         await resultCopy.click();
         const copyError = resultCopyRow.getByRole('alert').filter({

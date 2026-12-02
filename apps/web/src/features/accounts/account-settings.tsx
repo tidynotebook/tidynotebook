@@ -607,7 +607,6 @@ function ProfileSettings({
             open
             title="Edit name"
             titleId="profile-edit-title"
-            hideScope
             returnFocus={() => nameButton.current?.focus()}
             onClose={() => {
               setEditing(false);
@@ -940,6 +939,7 @@ export function SettingsModal({
     appearance: <ThemeSettings />,
     'task-lists': <TaskSettings />,
     'task-reminders': null,
+    'task-time-zone': null,
     'notification-channels': <NotificationSettings />,
     'notification-privacy': <NotificationPrivacy />,
     spelling: <SpellCheckSettings />,
@@ -1162,6 +1162,7 @@ export function SettingsModal({
         ? `People who can open ${workspaceName}. Their role sets what they can do.`
         : `${workspaceName === '' ? 'This' : workspaceName} ${activePage.scope}`
       : activePage?.scope;
+  const subtitle = activeAction === null ? scope : activeAction.description;
 
   return (
     <Dialog
@@ -1395,11 +1396,8 @@ export function SettingsModal({
                       </h2>
                     </HeaderTitle>
                   </Inline>
-                  {scope === undefined ||
-                  activeAction?.hideScope === true ? null : (
-                    <p className="text-secondary text-muted">
-                      {activeAction === null ? scope : activePage?.title}
-                    </p>
+                  {subtitle === undefined ? null : (
+                    <p className="text-secondary text-muted">{subtitle}</p>
                   )}
                 </Stack>
                 <Inline gap={8} justify="end" className="shrink-0 self-start">

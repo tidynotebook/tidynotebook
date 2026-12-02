@@ -174,6 +174,7 @@ export function NotificationSettings() {
           <SettingsDialog
             open
             title={name}
+            description="Change how this channel delivers reminders."
             titleId="edit-channel-title"
             onClose={() => setEdit(null)}
           >
@@ -241,6 +242,7 @@ export function NotificationSettings() {
         <SettingsDialog
           open
           title="Add channel"
+          description="Choose where to get task reminders."
           titleId="add-channel-title"
           onClose={() => setAdding(false)}
         >
@@ -248,15 +250,15 @@ export function NotificationSettings() {
             <Stack gap={2}>
               <ListRow
                 leading={<BellIcon />}
-                label="This browser (Web Push)"
+                label="This browser"
                 help={
                   !key
-                    ? 'Web Push is off on this installation.'
+                    ? 'Browser notifications are off on this installation.'
                     : !pushSupported()
-                      ? 'Open the Home Screen app on iPhone, or use a browser with Web Push.'
+                      ? 'Open the Home Screen app on iPhone or use a browser that supports notifications.'
                       : currentId
                         ? 'This browser already receives reminders.'
-                        : 'Receive task reminders on this device.'
+                        : 'Get task reminders in this browser.'
                 }
                 control={
                   <Button
@@ -269,14 +271,14 @@ export function NotificationSettings() {
                       })
                     }
                   >
-                    {currentId ? 'Subscribed' : 'Subscribe'}
+                    {currentId ? 'Added' : 'Add this browser'}
                   </Button>
                 }
               />
               <ListRow
                 leading={<MailIcon />}
                 label="ntfy"
-                help="Send reminders to an ntfy topic."
+                help="Get task reminders through ntfy."
                 control={
                   <Button
                     variant="secondary"
@@ -285,7 +287,7 @@ export function NotificationSettings() {
                       setNtfy('new');
                     }}
                   >
-                    Set up ntfy
+                    Add ntfy
                   </Button>
                 }
               />

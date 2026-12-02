@@ -40,7 +40,7 @@ const monthWords = monthNames
   .flatMap((name) => [name, name.slice(0, 3)])
   .join('|');
 export const namedDateWords = `(?:[0-9]{1,2} (?:${monthWords})|(?:${monthWords}) [0-9]{1,2})`;
-export const dateWords = `(?:today|tonight|tomorrow|next week|next month|in [0-9]+ days?|[0-9]{4}-[0-9]{2}-[0-9]{2}|${namedDateWords}|[0-9]{1,2}/[0-9]{1,2}|(?:next )?(?:${weekdayWords}))`;
+export const dateWords = `(?:yesterday|today|tonight|tomorrow|next week|next month|in [0-9]+ days?|[0-9]{4}-[0-9]{2}-[0-9]{2}|${namedDateWords}|[0-9]{1,2}/[0-9]{1,2}|(?:next )?(?:${weekdayWords}))`;
 export type DateOrder = 'mdy' | 'dmy' | 'ymd';
 
 export function englishWeekday(word: string): Weekday | null {
@@ -79,6 +79,10 @@ export function englishDate(
 ): CalendarDate | null {
   const word = text.toLowerCase();
   if (word === 'today' || word === 'tonight') return today;
+  if (word === 'yesterday') {
+    const date = addDays(today, -1);
+    return isCalendarDate(date) ? date : null;
+  }
   if (word === 'tomorrow') return addDays(today, 1);
   if (word === 'next week') return addDays(today, 8 - weekdayOf(today));
   if (word === 'next month') return { ...addMonths(today, 1), day: 1 };

@@ -65,9 +65,11 @@ import {
   previewHtmlTag,
   taskMarkPoints,
   type AlertTone,
+  readWikiLink,
 } from '@notesapp/markdown';
 import { codeBlockDrawn, codeSelected } from './code-block-shape.ts';
 import { taskToggleAt } from './commands.ts';
+import { wikiLinkNode } from './wiki-link-syntax.ts';
 import {
   drawnAtEveryCaret,
   listMarkerOf,
@@ -1359,6 +1361,27 @@ export function buildPreview(
     if (name === 'Image') {
       mark(node.from, node.to, 'cm-np-image');
       return true;
+    }
+
+    if (name === wikiLinkNode) {
+      if (touches(node.from, node.to)) {
+        linkMark(node.from, node.to);
+      } else {
+        const link = readWikiLink(doc.sliceString(node.from, node.to), 0);
+        if (link) {
+          const from = node.from + link.labelFrom;
+          const to = node.from + link.labelTo;
+          hide(node.from, from);
+          items.push(
+            Decoration.mark({
+              class: 'cm-np-link',
+              attributes: { role: 'link' },
+            }).range(from, to),
+          );
+          hide(to, node.to);
+        }
+      }
+      return false;
     }
 
     if (name === 'Link') {

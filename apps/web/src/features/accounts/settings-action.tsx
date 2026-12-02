@@ -19,10 +19,10 @@ export default function SettingsAction({
   children,
   returnFocus,
   context,
-  hideScope,
+  description,
 }: ComponentProps<typeof Dialog> & {
   readonly context: SettingsActionHost;
-  readonly hideScope?: boolean;
+  readonly description?: string | undefined;
 }): ReactNode {
   const phone = usePhoneSettings();
   const id = useId();
@@ -41,7 +41,6 @@ export default function SettingsAction({
     setActive({
       id,
       title,
-      hideScope: hideScope === true,
       close: () => closeRef.current(),
     });
     return () => {
@@ -55,9 +54,12 @@ export default function SettingsAction({
   }, [open, target, id, setActive]);
   useLayoutEffect(() => {
     setActive((held) =>
-      held?.id === id && held.title !== title ? { ...held, title } : held,
+      held?.id === id &&
+      (held.title !== title || held.description !== description)
+        ? { ...held, title, description }
+        : held,
     );
-  }, [id, title, setActive]);
+  }, [id, title, description, setActive]);
   useLayoutEffect(() => {
     if (!open || target === null) return;
     // Wait until the host is visible. An input can also take focus through

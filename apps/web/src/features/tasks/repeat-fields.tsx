@@ -1,8 +1,8 @@
 import { useId, useRef, useState } from 'react';
 import {
   isRepeatRule,
+  monthlyWeekdayOf,
   parseCalendarDate,
-  weekdayOf,
   type Weekday,
 } from '@notesapp/core';
 import type { TaskRepeat } from '@notesapp/api-client';
@@ -28,7 +28,13 @@ const days = [
   [6, 'Saturday'],
   [7, 'Sunday'],
 ] as const;
-const ordinals = [1, 2, 3, 4, 'last'] as const;
+const ordinals = [
+  [1, 'First'],
+  [2, 'Second'],
+  [3, 'Third'],
+  [4, 'Fourth'],
+  ['last', 'Last'],
+] as const;
 
 export function RepeatFields({
   rule,
@@ -48,7 +54,8 @@ export function RepeatFields({
   const id = useId();
   const anchor = parseCalendarDate(date);
   if (!anchor) return null;
-  const weekday = weekdayOf(anchor),
+  const monthlyWeekday = monthlyWeekdayOf(anchor);
+  const weekday = monthlyWeekday.weekday,
     month = anchor.month,
     day = anchor.day;
   const pattern = rule?.pattern;
@@ -56,6 +63,11 @@ export function RepeatFields({
     pattern?.frequency === 'monthly' && 'ordinal' in pattern.on
       ? 'monthlyWeekday'
       : (pattern?.frequency ?? '');
+  const matchesMonthlyWeekday =
+    pattern?.frequency === 'monthly' &&
+    'ordinal' in pattern.on &&
+    pattern.on.ordinal === monthlyWeekday.ordinal &&
+    pattern.on.weekday === weekday;
   function patternOf(value: string): TaskRepeat['pattern'] {
     switch (value) {
       case 'daily':
@@ -65,7 +77,7 @@ export function RepeatFields({
       case 'weekly':
         return { frequency: 'weekly', weekdays: [weekday] };
       case 'monthlyWeekday':
-        return { frequency: 'monthly', on: { weekday, ordinal: 'last' } };
+        return { frequency: 'monthly', on: monthlyWeekday };
       case 'monthly':
         return { frequency: 'monthly', on: { day } };
       default:
@@ -92,8 +104,7 @@ export function RepeatFields({
           { value: 'monthly', label: 'Monthly on day ' + day },
           {
             value: 'monthlyWeekday',
-            label:
-              'Monthly on the last ' + days.find(([n]) => n === weekday)?.[1],
+            label: `Monthly on the ${ordinals.find(([n]) => n === monthlyWeekday.ordinal)?.[1].toLowerCase()} ${days.find(([n]) => n === weekday)?.[1]}`,
           },
           { value: 'yearly', label: 'Yearly' },
         ].map(({ value, label }) => (
@@ -102,7 +113,10 @@ export function RepeatFields({
             item={{
               id: value,
               label,
-              selected: !custom && frequency === value,
+              selected:
+                !custom &&
+                frequency === value &&
+                (value !== 'monthlyWeekday' || matchesMonthlyWeekday),
               onSelect: () => {
                 setCustom(false);
                 choose(
@@ -179,14 +193,14 @@ export function RepeatFields({
                 id={id + '-ordinal'}
                 label="Week of the month"
                 value={String(pattern.on.ordinal)}
-                options={ordinals.map((n, i) => ({
+                options={ordinals.map(([n, label]) => ({
                   value: String(n),
-                  label:
-                    ['First', 'Second', 'Third', 'Fourth', 'Last'][i] ??
-                    String(n),
+                  label,
                 }))}
                 onChange={(value) => {
-                  const ordinal = ordinals.find((o) => String(o) === value);
+                  const ordinal = ordinals.find(
+                    ([n]) => String(n) === value,
+                  )?.[0];
                   if (ordinal && 'ordinal' in pattern.on)
                     change({
                       ...rule,

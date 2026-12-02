@@ -32,16 +32,13 @@ import {
 } from '@notesapp/api-client';
 import {
   dailyNotePath,
-  fillTemplate,
-  generateUUID,
   type CalendarDate,
   type DailyNoteSettings,
 } from '@notesapp/core';
-import { createNote, isLocalStorageError } from '@notesapp/sync';
+import { isLocalStorageError } from '@notesapp/sync';
 import { problemMessage, useLocalStore, useSession } from '../../app.tsx';
 import { useFiles } from '../../shell/files.tsx';
 import { useMemberSettings } from '../../shell/member-settings.ts';
-import { readNoteText } from '../../shell/note-text.ts';
 import { framePageOf } from '../../lib/breadcrumb.ts';
 import {
   dateOfInstant,
@@ -59,9 +56,6 @@ import {
   type MemberSettingsSource,
   type MemberSettingsState,
 } from '../../lib/member-settings.ts';
-import { newNoteDraft } from '../../lib/new-note-draft.ts';
-import { baseNameOf, displayNoteName } from '../../lib/note-name.ts';
-import { templateContextAt } from '../../lib/templates.ts';
 
 /** Where the settings of the member stand. */
 export type DailyNoteSettingsState = MemberSettingsState<DailyNoteSettings>;
@@ -212,12 +206,16 @@ export function DailyNotesProvider({
           const text =
             templateId === null
               ? ''
-              : await readNoteText(
-                  activeStore,
-                  activeAccount,
-                  workspace,
-                  templateId,
-                );
+              : await import('../../shell/note-text.ts')
+                  .then(({ readNoteText }) =>
+                    readNoteText(
+                      activeStore,
+                      activeAccount,
+                      workspace,
+                      templateId,
+                    ),
+                  )
+                  .catch(() => null);
           if (text === null) {
             setOpenProblem(dailyNoteProblems.template);
             return;
@@ -226,22 +224,17 @@ export function DailyNotesProvider({
           // this note and the time of now, once, and the note stores the
           // result (records 0102 and 0149).
           const path = dailyNotePath(date, settings);
-          const draft = newNoteDraft({
-            accountId: activeAccount,
-            workspaceId: workspace,
-            path,
-            ids: { fileId: generateUUID(), workingCopyId: generateUUID() },
-            text: fillTemplate(
-              text,
-              templateContextAt(
-                new Date(),
-                displayNoteName(baseNameOf(path)),
-                date,
-              ),
-            ),
-          });
           try {
-            await createNote(activeStore, draft);
+            const { writeNewNote } =
+              await import('../notes/create-workspace-note.ts');
+            fileId = await writeNewNote(
+              activeStore,
+              activeAccount,
+              workspace,
+              path,
+              text,
+              date,
+            );
           } catch (failure: unknown) {
             setOpenProblem(
               isLocalStorageError(failure) && failure.kind === 'quota'
@@ -250,7 +243,7 @@ export function DailyNotesProvider({
             );
             return;
           }
-          await navigate(`/w/${workspace}/notes/${draft.fileId}`, { replace });
+          await navigate(`/w/${workspace}/notes/${fileId}`, { replace });
         } finally {
           opening.current = false;
         }

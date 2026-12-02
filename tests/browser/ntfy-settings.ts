@@ -37,7 +37,7 @@ function button(name: string) {
 }
 function newForm() {
   button('Add channel');
-  button('Set up ntfy');
+  button('Add ntfy');
   browser('wait', '#ntfy-topic');
   const topic = browser('get', 'value', '#ntfy-topic');
   assert.match(topic, /^tidy-[a-z2-7]{20}$/);

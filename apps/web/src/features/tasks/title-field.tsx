@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useRef } from 'react';
+import { Fragment, useLayoutEffect, type RefObject } from 'react';
 import type { TaskPart } from '@notesapp/core';
 import { inlineTextAreaClassName, taskTitleMatchClasses } from '@notesapp/ui';
 import { taskTitleMatches } from '../../lib/task-title-matches.ts';
@@ -22,19 +22,20 @@ function matchValue(part: TaskPart, memberName: (id: string) => string) {
 }
 
 export function TaskTitleField({
+  field,
   line,
   parts,
   change,
   memberName,
   remove,
 }: {
+  field: RefObject<HTMLTextAreaElement | null>;
   line: string;
   parts: readonly TaskPart[];
   change: (value: string) => void;
   memberName: (id: string) => string;
   remove: (parts: readonly TaskPart[]) => void;
 }) {
-  const field = useRef<HTMLTextAreaElement>(null);
   const matches = taskTitleMatches(line, parts);
   function eraseMatch(input: HTMLTextAreaElement) {
     if (input.selectionStart !== input.selectionEnd) return false;

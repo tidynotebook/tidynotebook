@@ -1,0 +1,82 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
+import {
+  getSetupStatus,
+  type GetSetupStatusResponse,
+} from '@notesapp/api-client';
+import { Button, buttonClassName, LoadingState, Notice } from '@notesapp/ui';
+import { useDocumentTitle } from '../../shell/document-title.ts';
+import { AuthFrame } from './auth-frame.tsx';
+
+const features = {
+  openRegistration: {
+    title: 'Create an account',
+    unavailable: 'Account registration is off on this installation.',
+  },
+  passwordReset: {
+    title: 'Reset your password',
+    unavailable: 'Password reset is off on this installation.',
+  },
+};
+
+export function AccountFeature({
+  feature,
+  children,
+}: {
+  readonly feature: keyof typeof features;
+  readonly children: (status: GetSetupStatusResponse) => ReactNode;
+}): ReactNode {
+  const { title, unavailable } = features[feature];
+  useDocumentTitle(title);
+  const [status, setStatus] = useState<
+    GetSetupStatusResponse | 'failed' | null
+  >(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    const failed = () => {
+      if (!controller.signal.aborted) setStatus('failed');
+    };
+    void getSetupStatus({ signal: controller.signal })
+      .then(({ data }) => {
+        if (!controller.signal.aborted) setStatus(data ?? 'failed');
+      })
+      .catch(failed);
+    return () => controller.abort();
+  }, [attempt]);
+
+  if (status && status !== 'failed' && status.initialized && status[feature])
+    return children(status);
+
+  return (
+    <AuthFrame
+      title={title}
+      documents={status && status !== 'failed' ? status.legalDocuments : null}
+    >
+      {status === null ? (
+        <LoadingState label="Checking availability" />
+      ) : status === 'failed' ? (
+        <>
+          <Notice
+            tone="problem"
+            message="Could not check if this feature is available."
+          />
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setStatus(null);
+              setAttempt((value) => value + 1);
+            }}
+          >
+            Try again
+          </Button>
+        </>
+      ) : (
+        <p className="text-body text-muted">{unavailable}</p>
+      )}
+      <Link className={buttonClassName({ variant: 'ghost' })} to="/login">
+        Back to sign in
+      </Link>
+    </AuthFrame>
+  );
+}

@@ -145,6 +145,7 @@ function TemplateSelection({
       open
       onClose={onClose}
       title="Choose template"
+      description="Choose what each new daily note starts with."
       titleId="daily-template-title"
       level
     >

@@ -30,6 +30,8 @@ import { problemCode } from '../../lib/problem-text.ts';
 import { passwordProblem, passwordRule } from '../../lib/password-policy.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { AuthFrame } from './accounts.tsx';
+import { AccountFeature } from './account-feature.tsx';
+import type { LegalDocuments } from '@notesapp/api-client';
 
 /** The one sentence of a reset link that opens nothing. */
 const invalidLink =
@@ -37,11 +39,24 @@ const invalidLink =
 
 /** The page that asks for a reset message. */
 export function ForgotPasswordPage(): ReactNode {
+  return (
+    <AccountFeature feature="passwordReset">
+      {({ legalDocuments }) => (
+        <ForgotPasswordForm documents={legalDocuments} />
+      )}
+    </AccountFeature>
+  );
+}
+
+function ForgotPasswordForm({
+  documents,
+}: {
+  readonly documents: LegalDocuments | null;
+}): ReactNode {
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
-  useDocumentTitle('Reset your password');
 
   const submit = async (): Promise<void> => {
     setBusy(true);
@@ -60,6 +75,7 @@ export function ForgotPasswordPage(): ReactNode {
   if (sentTo !== null)
     return (
       <AuthFrame
+        documents={documents}
         title="Open the link in your mail"
         description={
           <>
@@ -78,6 +94,7 @@ export function ForgotPasswordPage(): ReactNode {
 
   return (
     <AuthFrame
+      documents={documents}
       title="Reset your password"
       description={
         <>

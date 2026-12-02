@@ -159,6 +159,19 @@ function has(
   );
 }
 
+await test('a wiki link shows only its label until the caret touches it', () => {
+  const doc = 'See [[Meeting notes|the meeting]].\n';
+  const label = doc.indexOf('the meeting');
+  const shown = describe(doc);
+  assert.ok(
+    has(shown, 'mark', 'cm-np-link', label, label + 'the meeting'.length),
+  );
+  assert.ok(has(shown, 'hide', '', 4, label));
+  const selected = describe(doc, { from: label, to: label });
+  assert.ok(has(selected, 'mark', 'cm-np-link-open', 4, doc.length - 2));
+  assert.ok(!has(selected, 'hide', '', 4, label));
+});
+
 /** The source text a reader still sees, with hidden ranges removed. */
 function visibleText(
   doc: string,
@@ -696,6 +709,13 @@ await test('a hash inside a fence is code and never a heading', () => {
   assert.deepEqual(
     structureOf(doc).filter((item) => item.kind === 'heading'),
     [],
+  );
+});
+
+await test('a heading uses the visible labels of wiki links', () => {
+  assert.deepEqual(
+    structureOf('# Review [[Meeting notes|the meeting]] and [[Next steps]]\n'),
+    [{ kind: 'heading', level: 1, text: 'Review the meeting and Next steps' }],
   );
 });
 

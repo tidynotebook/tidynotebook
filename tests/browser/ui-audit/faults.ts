@@ -75,6 +75,23 @@ export const faults: readonly {
     rule: 'C3 dialog inset',
   },
   {
+    name: 'centered-assignee-choices',
+    state: 'tasks-composer-ambiguous',
+    mode: 'desktop-light',
+    css: '[data-assignee-choices] button { text-align: center }',
+    rule: 'C8 assignee choices',
+  },
+  {
+    name: 'missing-assignee-row-recipe',
+    state: 'tasks-composer-ambiguous',
+    mode: 'phone-light',
+    removeAttribute: {
+      selector: '[data-assignee-choices] button',
+      name: 'data-menu-row',
+    },
+    rule: 'C8 assignee choices',
+  },
+  {
     name: 'loose-composer-title-spacing',
     state: 'tasks-composer-typing',
     mode: 'desktop-light',

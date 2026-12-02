@@ -58,7 +58,9 @@ import {
 } from '@notesapp/core';
 import {
   codeBlockClass,
+  convertWikiLinks,
   renderMarkdown,
+  wikiLinkResolver,
   type NoteTarget,
 } from '@notesapp/markdown';
 import type {
@@ -262,7 +264,13 @@ function renderPublishedNote(
       entry.revisionId,
     ]),
   );
-  return render(page.note.text, {
+  const { text } = convertWikiLinks(
+    page.note.text,
+    page.note.path,
+    wikiLinkResolver(page.notes.map((note) => note.path)),
+    true,
+  );
+  return render(text, {
     sourcePath: page.note.path,
     attachmentHref: (reference) => {
       const revisionId = revisions.get(reference);

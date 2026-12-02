@@ -1,13 +1,10 @@
 /**
  * Wiki links of other tools, as standard links (record 0172).
  *
- * Record 0004 stores a link between notes as a standard Markdown link, and no
- * surface reads the wiki form `[[Note]]`. A note from Obsidian, or a page
- * pasted from one, holds that form all the same. This module is the one
- * converter: the import of an archive, a paste and the editor call it at the
- * moment the text enters a note, and it writes a standard link for every wiki
- * link whose target resolves. A target that does not resolve keeps its text,
- * so no link ever names a note that is not there and no word is lost.
+ * The import of an archive, a paste and the editor convert links with known
+ * destinations to standard Markdown. The editor can also read links that
+ * remain in the source. The published reader converts them for display and
+ * supplies addresses only for notes within the publication.
  *
  * The converter reads the parse tree, so a `[[` inside code, inside math,
  * inside HTML, inside a link and behind a backslash stays as it is. It writes
@@ -23,7 +20,7 @@
  * `wikiLinkResolver` resolves a target the way Obsidian does, from a list of
  * the paths of a workspace or of an archive. Nothing here reads a store.
  */
-import { attachmentMediaTypeOf } from '@notesapp/core';
+import { attachmentMediaTypeOf, normalizePath } from '@notesapp/core';
 import type { Nodes } from 'mdast';
 import { visit } from 'unist-util-visit';
 import { headingSlug } from './heading-slug.ts';
@@ -217,6 +214,8 @@ type Range = { readonly from: number; readonly to: number };
 
 /** A wiki link as the source writes it, without its brackets. */
 const wikiLink = /\[\[([^[\]\n]+)\]\]/g;
+const wikiLinkAtOffset = new RegExp(wikiLink.source, 'y');
+const wikiAlias = /\\?\|/;
 
 /** An alias of an embedded picture that states its size, such as `300x200`. */
 const pictureSize = /^\d+(?:x\d+)?$/;
@@ -238,7 +237,7 @@ type WikiParts = {
 
 /** Splits the text inside the brackets at its alias and its heading. */
 function wikiParts(inner: string): WikiParts {
-  const bar = /\\?\|/.exec(inner);
+  const bar = wikiAlias.exec(inner);
   const link = bar === null ? inner : inner.slice(0, bar.index);
   const alias = bar === null ? '' : inner.slice(bar.index + bar[0].length);
   const hash = link.indexOf('#');
@@ -257,12 +256,45 @@ function wikiParts(inner: string): WikiParts {
   };
 }
 
+export function readWikiLink(text: string, from: number) {
+  wikiLinkAtOffset.lastIndex = from;
+  const match = wikiLinkAtOffset.exec(text);
+  const inner = match?.[1];
+  if (inner === undefined) return null;
+  const { target, alias } = wikiParts(inner);
+  if (target === '') return null;
+  const label = alias || inner.split(wikiAlias, 1)[0]?.trim() || target;
+  const labelFrom =
+    from + 2 + (alias === '' ? inner.indexOf(label) : inner.lastIndexOf(alias));
+  return {
+    target,
+    to: wikiLinkAtOffset.lastIndex,
+    labelFrom,
+    labelTo: labelFrom + label.length,
+  };
+}
+
+export function wikiNotePath(
+  target: string,
+  sourcePath: string,
+): string | null {
+  if (target === '' || target.startsWith('/')) return null;
+  const path = joined(
+    folderOf(sourcePath),
+    target.replace(/(?:\.md)?$/i, '.md'),
+  );
+  if (path === null) return null;
+  const normalized = normalizePath(path);
+  return normalized.ok ? normalized.value : null;
+}
+
 /** The standard Markdown of one wiki link, or `null` to keep its text. */
 function converted(
   parts: WikiParts,
   embed: boolean,
   sourcePath: string,
   resolve: WikiResolver,
+  linkMissingNotes: boolean,
 ): string | null {
   const block = parts.heading.startsWith('^');
   const heading = block ? '' : parts.heading.trim();
@@ -272,7 +304,11 @@ function converted(
     if (embed || fragment === '') return null;
     return `[${noteLinkLabel(parts.alias === '' ? heading : parts.alias)}](${fragment})`;
   }
-  const path = resolve(parts.target, sourcePath);
+  const path =
+    resolve(parts.target, sourcePath) ??
+    (linkMissingNotes && !embed
+      ? wikiNotePath(parts.target, sourcePath)
+      : null);
   if (path === null) return null;
   const written = parts.target;
   // An embed draws a picture of an image type that a workspace keeps, from
@@ -305,6 +341,7 @@ export function convertWikiLinks(
   source: string,
   sourcePath: string,
   resolve: WikiResolver,
+  linkMissingNotes = false,
 ): WikiConversion {
   if (!source.includes('[[')) return { text: source, count: 0 };
   // The parser removes a leading byte order mark before it counts offsets.
@@ -344,6 +381,7 @@ export function convertWikiLinks(
       embed,
       sourcePath,
       resolve,
+      linkMissingNotes,
     );
     if (text === null) continue;
     replacements.push({ range: { from: embed ? from - 1 : from, to }, text });

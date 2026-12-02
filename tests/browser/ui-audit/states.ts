@@ -316,7 +316,7 @@ export function inventory(fixture: Fixture): State[] {
         await ui.composer();
         await ui.page
           .locator('#task-title')
-          .pressSequentially('Plan the release +Priya yesterday');
+          .pressSequentially('Plan the release +Unknown');
       },
     },
     {
@@ -325,10 +325,79 @@ export function inventory(fixture: Fixture): State[] {
       ready: taskRow,
       act: async (ui) => {
         await ui.composer();
-        await ui.page
-          .locator('#task-title')
-          .pressSequentially('Meet +Priya Shah');
-        await expect(ui.page.getByText('Choose a member', { exact: true }));
+        const title = ui.page.locator('#task-title');
+        const choices = ui.page.getByRole('menu', { name: 'Choose a member' });
+        const rows = choices.getByRole('menuitemradio');
+        const source = 'Review the budget +Priya';
+        await title.pressSequentially(source);
+        await expect(
+          choices.getByRole('menuitemradio', {
+            name: 'Priya Shah',
+            exact: true,
+          }),
+        );
+        await expect(
+          choices.getByRole('menuitemradio', {
+            name: 'Priya Rao',
+            exact: true,
+          }),
+        );
+        await title.press('Enter');
+        await expect(choices);
+        await title.press('ArrowDown');
+        assert.ok(
+          await rows.first().evaluate((row) => row === document.activeElement),
+        );
+        await rows.first().press('Escape');
+        await expect(choices, 'hidden');
+        assert.equal(await title.inputValue(), source);
+        assert.ok(
+          await title.evaluate((field) => field === document.activeElement),
+        );
+        await title.press('Enter');
+        await expect(choices);
+        await title.press('ArrowDown');
+        await rows.first().press('ArrowDown');
+        assert.ok(
+          await rows.last().evaluate((row) => row === document.activeElement),
+        );
+        await rows.last().press('ArrowUp');
+        assert.ok(
+          await rows.first().evaluate((row) => row === document.activeElement),
+        );
+        const name = await rows
+          .first()
+          .locator('[data-menu-label]')
+          .innerText();
+        await rows.first().press('Enter');
+        await expect(choices, 'hidden');
+        await expect(
+          ui.page.getByRole('button', {
+            name: 'Assignee, ' + name,
+            exact: true,
+          }),
+        );
+        const mark = ui.page
+          .locator('#task-line mark')
+          .filter({ hasText: /^\+Priya$/ });
+        await expect(mark);
+        await title.press('End');
+        await title.pressSequentially(' tomorrow');
+        await expect(mark);
+        await title.press('Home');
+        await title.pressSequentially('Please ');
+        await expect(mark);
+        await title.fill('');
+        await title.fill(source);
+        await expect(choices);
+        await title.press('Escape');
+        await expect(choices, 'hidden');
+        assert.equal(await title.inputValue(), source);
+        await title.press('Escape');
+        await expect(title, 'hidden');
+        await ui.composer();
+        await title.fill(source);
+        await expect(choices);
       },
     },
     {
@@ -568,6 +637,13 @@ export function inventory(fixture: Fixture): State[] {
       name: 'note-plan',
       path: plan,
       ready: noteReady,
+      act: async (ui) => {
+        await expect(
+          ui.page
+            .locator('.cm-content')
+            .getByRole('link', { name: 'Meeting notes', exact: true }),
+        );
+      },
       alignment: noteAlignment,
     },
     { name: 'note-meeting', path: meeting, ready: noteReady },
@@ -896,14 +972,18 @@ export function inventory(fixture: Fixture): State[] {
           }
         : {}),
     })),
-    settingsState(
-      'notifications',
-      'add-channel',
-      settingsAction('Add channel', 'Add channel'),
-    ),
+    settingsState('notifications', 'add-channel', async (ui) => {
+      await settingsAction('Add channel', 'Add channel')(ui);
+      if (ui.phone)
+        await expect(
+          ui.page.getByText('Choose where to get task reminders.', {
+            exact: true,
+          }),
+        );
+    }),
     settingsState('notifications', 'ntfy-setup', async (ui) => {
       await ui.button('Add channel');
-      await ui.button('Set up ntfy');
+      await ui.button('Add ntfy');
       await expect(ui.page.getByLabel('Server'));
     }),
     settingsState(
@@ -959,9 +1039,7 @@ export function inventory(fixture: Fixture): State[] {
     }),
     ...[
       ['login', '/login', /^Sign in$/],
-      ['signup', '/signup', /^Create an account$/],
       ['verify', '/verify', /./],
-      ['forgot-password', '/forgot-password', 'Reset your password'],
       ['reset-password', '/reset-password', 'Choose a new password'],
       ['invitation', fixture.invitation, 'Make your account'],
       ['join-workspace', fixture.join, /Join|invitation/],
@@ -981,6 +1059,48 @@ export function inventory(fixture: Fixture): State[] {
         public: true,
       };
     }),
+    ...(
+      [
+        ['signup', 'openRegistration', 'Account registration'],
+        ['forgot-password', 'passwordReset', 'Password reset'],
+      ] as const
+    ).flatMap(([name, flag, feature]) =>
+      [true, false].map((enabled): State => {
+        const message = `${feature} is off on this installation.`;
+        return {
+          name: 'public-' + name + (enabled ? '' : '-off'),
+          path: '/' + name,
+          ready: (page) =>
+            enabled
+              ? page.getByLabel('Email address', { exact: true })
+              : page.getByText(message, { exact: true }),
+          public: true,
+          prepare: async (ui) => {
+            await ui.page.route('**/api/setup', (route) =>
+              route.fulfill({
+                json: {
+                  initialized: true,
+                  openRegistration: false,
+                  passwordReset: false,
+                  newAccountTrialSeconds: null,
+                  legalDocuments: null,
+                  [flag]: enabled,
+                },
+              }),
+            );
+          },
+          ...(!enabled && {
+            act: async (ui) => {
+              assert.equal(await ui.page.locator('form').count(), 0);
+              const back = ui.page.getByRole('link', {
+                name: 'Back to sign in',
+              });
+              assert.equal(await back.getAttribute('href'), '/login');
+            },
+          }),
+        };
+      }),
+    ),
     {
       name: 'public-portal',
       path: '/portal',

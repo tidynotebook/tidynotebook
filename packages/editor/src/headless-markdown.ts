@@ -22,6 +22,7 @@ import {
 } from '@lezer/common';
 import { footnoteMarkdownExtension } from './footnote-syntax.ts';
 import { mathMarkdownExtension } from './math-syntax.ts';
+import { wikiLinkMarkdownExtension } from './wiki-link-syntax.ts';
 
 /** Keeps cached blocks within the end of a partial Markdown parse. */
 class PartialMarkdownParser extends Parser {
@@ -71,7 +72,12 @@ export function markdownWithFences(
   codeLanguages: (info: string) => LanguageDescription | null,
 ): LanguageSupport {
   const content = markdown({
-    extensions: [GFM, mathMarkdownExtension, footnoteMarkdownExtension],
+    extensions: [
+      GFM,
+      mathMarkdownExtension,
+      footnoteMarkdownExtension,
+      wikiLinkMarkdownExtension,
+    ],
     codeLanguages,
   });
   return yamlFrontmatter({

@@ -5,6 +5,7 @@ import {
   floatingTimeAt,
   generateUUID,
   type TaskMember,
+  type TaskParseContext,
   type TaskPart,
   type Priority,
 } from '@notesapp/core';
@@ -14,7 +15,6 @@ import type {
   TaskReminder,
 } from '@notesapp/api-client';
 import {
-  Button,
   Inline,
   Stack,
   WorkspaceIcon,
@@ -28,7 +28,11 @@ import {
   taskPropertyRowClassName,
 } from '@notesapp/ui';
 import { ReminderButton } from './reminders.tsx';
-import { TaskChoices } from './task-choices.tsx';
+import {
+  AssigneeMemberRow,
+  moveAssigneeFocus,
+  TaskChoices,
+} from './task-choices.tsx';
 import { TaskRepeatChoice } from './repeat-fields.tsx';
 import { useTaskDirectory } from './members.tsx';
 import { TaskDeadline } from './deadline.tsx';
@@ -67,6 +71,12 @@ function TaskEditor({
     [time, setTime] = useState<string | null>(null),
     [assignee, setAssignee] = useState<string | null>(null),
     [priority, setPriority] = useState<Priority | null>(null);
+  const [assigneeChoices, setAssigneeChoices] = useState<
+    NonNullable<TaskParseContext['assigneeChoices']>
+  >([]);
+  const [hideChoices, setHideChoices] = useState(false);
+  const choiceList = useRef<HTMLDivElement>(null);
+  const titleField = useRef<HTMLTextAreaElement>(null);
   const [instant] = useState(Date.now),
     [busy, setBusy] = useState(false),
     [failure, setFailure] = useState('');
@@ -101,11 +111,15 @@ function TaskEditor({
     instant,
     timeZone: selectedZone,
     dateOrder: order,
+    assigneeChoices,
     members:
       assignee === null
         ? people
         : people.map((member) => ({ ...member, timeZone: selectedZone })),
   });
+  const ambiguous = parsed?.issues.find(
+    (issue) => issue.reason === 'ambiguous_member',
+  );
   const parts = parsed?.parts ?? [];
   const relative = parts.find((part) => part.kind === 'relativeTime'),
     repeat = parts.find((part) => part.kind === 'repeat');
@@ -142,6 +156,22 @@ function TaskEditor({
     people.find((member) => member.accountId === person)?.timeZone ?? zone;
   const workspaceName =
     workspaces.find((item) => item.id === workspace)?.name ?? 'Workspace';
+  function changeTitle(value: string) {
+    setHideChoices(false);
+    if (assigneeChoices.length)
+      setAssigneeChoices(
+        assigneeChoices.flatMap((choice) => {
+          if (value.slice(0, choice.end) === line.slice(0, choice.end))
+            return [choice];
+          const offset = value.length - line.length;
+          const start = choice.start + offset;
+          return start >= 0 && value.slice(start) === line.slice(choice.start)
+            ? [{ ...choice, start, end: choice.end + offset }]
+            : [];
+        }),
+      );
+    setLine(value);
+  }
   function remove(matches: readonly TaskPart[]) {
     for (const { kind } of matches) {
       if (kind === 'priority') setPriority(null);
@@ -154,6 +184,8 @@ function TaskEditor({
   }
   async function add() {
     if (!parsed?.title.trim() || busy) return;
+    if (parsed.issues.some((issue) => issue.reason === 'ambiguous_member'))
+      return;
     setBusy(true);
     try {
       const body: CreateTaskInput = {
@@ -223,6 +255,26 @@ function TaskEditor({
           !event.currentTarget.contains(event.target)
         )
           return;
+        const list = choiceList.current;
+        if (
+          ambiguous &&
+          (event.target === titleField.current || list?.contains(event.target))
+        ) {
+          if (event.key === 'Escape' && !hideChoices) {
+            event.preventDefault();
+            event.stopPropagation();
+            setHideChoices(true);
+            titleField.current?.focus();
+            return;
+          }
+          if (hideChoices && event.key === 'Enter') {
+            event.preventDefault();
+            setHideChoices(false);
+            return;
+          }
+          if (list) moveAssigneeFocus(event, list);
+          if (event.defaultPrevented) return;
+        }
         if (event.key === 'Escape') {
           event.preventDefault();
           event.stopPropagation();
@@ -257,9 +309,10 @@ function TaskEditor({
         </span>
         <Stack gap={0.5} className="min-w-0 flex-1">
           <TaskTitleField
+            field={titleField}
             line={line}
             parts={parts}
-            change={setLine}
+            change={changeTitle}
             remove={remove}
             memberName={name}
           />
@@ -272,34 +325,54 @@ function TaskEditor({
             className={inlineTextAreaClassName('description')}
             onChange={(event) => setDescription(event.currentTarget.value)}
           />
-          {parsed?.issues.map((issue) =>
-            issue.reason === 'ambiguous_member' ? (
-              <Stack key={issue.start} gap={1}>
-                <span>Choose a member</span>
-                {issue.accounts.map((id) => (
-                  <Button
-                    key={id}
-                    variant="ghost"
-                    size="compact"
-                    onClick={() => {
-                      setAssignee(id);
-                      setLine(
-                        line.slice(0, issue.start) + line.slice(issue.end),
-                      );
-                    }}
-                  >
-                    {name(id)}
-                  </Button>
-                ))}
+          {ambiguous && !hideChoices && (
+            <Stack gap={1}>
+              <span role="status">Choose a member</span>
+              <Stack
+                ref={choiceList}
+                role="menu"
+                data-assignee-choices=""
+                aria-label="Choose a member"
+                gap={0}
+              >
+                {people
+                  .filter((member) =>
+                    ambiguous.accounts.includes(member.accountId),
+                  )
+                  .map((member) => (
+                    <AssigneeMemberRow
+                      key={member.accountId}
+                      member={member}
+                      accountId={accountId}
+                      selected={false}
+                      choose={(id) => {
+                        setAssignee(null);
+                        setAssigneeChoices((choices) => [
+                          ...choices.filter(
+                            (choice) => choice.start !== ambiguous.start,
+                          ),
+                          {
+                            start: ambiguous.start,
+                            end: ambiguous.end,
+                            accountId: id,
+                          },
+                        ]);
+                        titleField.current?.focus();
+                      }}
+                    />
+                  ))}
               </Stack>
-            ) : (
+            </Stack>
+          )}
+          {parsed?.issues
+            .filter((issue) => issue.reason !== 'ambiguous_member')
+            .map((issue) => (
               <p key={issue.start} className="text-secondary text-muted">
                 {issue.reason === 'invalid_repeat'
                   ? 'The repeat rule has no deadline in this period.'
                   : 'One part conflicts with another part.'}
               </p>
-            ),
-          )}
+            ))}
           <Inline gap={1} wrap className={taskPropertyRowClassName}>
             <TaskDeadline
               due={due}
@@ -355,6 +428,8 @@ function TaskEditor({
                   onSelect: () => {
                     setWorkspace(id);
                     setAssignee(null);
+                    setAssigneeChoices([]);
+                    setHideChoices(false);
                   },
                 }))}
               >

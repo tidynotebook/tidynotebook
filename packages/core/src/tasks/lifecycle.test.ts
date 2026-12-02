@@ -6,6 +6,7 @@ import { reminderInstant } from './reminder.ts';
 import { completeTask, reopenTask, emptyTaskTrash } from './lifecycle.ts';
 import { followingOccurrenceId } from './occurrence.ts';
 import { applyTaskCommand } from './commands.ts';
+import { parseTaskInput } from './parse/parse.ts';
 
 const original = 'ab9ed97a-8ab9-4c87-823e-007c533772e6';
 const ctx = {
@@ -220,6 +221,27 @@ await test('a date and time on an Inbox task keeps the occurrence and adds the a
     { id: ctx.automaticId, kind: 'automatic' },
   ]);
   assert.equal(outcome.task.occurrenceId, created.task.occurrenceId);
+});
+
+await test('yesterday gives an overdue task across a month boundary', () => {
+  const instant = Date.parse('2026-12-01T10:00Z');
+  const parsed = parseTaskInput('Review budget yesterday', {
+    instant,
+    timeZone: 'UTC',
+    dateOrder: 'dmy',
+    members: [],
+  });
+  const deadline = parsed.parts[0];
+  assert.ok(deadline?.kind === 'date');
+  assert.equal(deadline.value, '2026-11-30');
+  assert.equal(
+    taskDueState(
+      { ...example(), due: { date: deadline.value } },
+      instant,
+      'UTC',
+    ),
+    'overdue',
+  );
 });
 
 await test('a timed deadline is past through the second pass of a repeated hour', () => {

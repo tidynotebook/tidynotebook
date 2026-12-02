@@ -120,6 +120,7 @@ export function NtfySettings({
     <SettingsDialog
       open
       title={channel ? 'Edit ntfy channel' : 'Add ntfy channel'}
+      description="Choose where ntfy delivers task reminders."
       titleId="ntfy-channel-title"
       onClose={onClose}
       returnFocus={returnFocus}

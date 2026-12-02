@@ -15,7 +15,8 @@ import type {
 import { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import type { EditorView } from '@codemirror/view';
-import { parseMarkdown } from '@notesapp/markdown';
+import { parseMarkdown, readWikiLink } from '@notesapp/markdown';
+import { wikiLinkNode } from './wiki-link-syntax.ts';
 
 /**
  * The transaction that one editing command dispatches.
@@ -86,7 +87,9 @@ export function isEditOfAPerson(transaction: Transaction): boolean {
 }
 
 /** A link found at one document position. */
-export type LinkTarget = { readonly kind: 'url'; readonly target: string };
+export type LinkTarget =
+  | { readonly kind: 'url'; readonly target: string }
+  | { readonly kind: 'wiki'; readonly target: string };
 
 /** Callbacks the editor receives for navigation out of the text. */
 export type EditorNavigation = {
@@ -208,6 +211,10 @@ function autolinkDestination(text: string): string {
 
 /** The destination of one link node, or null when it names none. */
 function linkDestination(state: EditorState, node: SyntaxNode): string | null {
+  if (node.name === wikiLinkNode)
+    return (
+      readWikiLink(state.doc.sliceString(node.from, node.to), 0)?.target ?? null
+    );
   if (node.name === 'Autolink')
     return autolinkDestination(state.doc.sliceString(node.from, node.to));
   if (node.name === 'Link') {
@@ -236,10 +243,8 @@ function linkDestination(state: EditorState, node: SyntaxNode): string | null {
  *
  * The syntax tree answers, so this reads the same nodes that the live preview
  * decorates and the two cannot disagree about where a link starts and ends.
- * Three shapes name a target: `[label](destination)`, `<https://example.com>`,
- * and a bare address that the grammar marks on its own. A footnote and a
- * reference link name none, so they return null and a click on them places
- * the caret.
+ * The editor opens wiki links, inline links, and addresses that the parser
+ * marks as autolinks. A click on a footnote or reference link places the caret.
  *
  * The range is the whole construct, so a caller can ask whether the selection
  * is inside the link that a person clicked.
@@ -262,7 +267,7 @@ export function linkSpanAt(
         return {
           from: node.from,
           to: node.to,
-          target: { kind: 'url', target },
+          target: { kind: node.name === wikiLinkNode ? 'wiki' : 'url', target },
         };
     }
   }

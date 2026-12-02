@@ -3,6 +3,7 @@
  * The modal, its sections, the router state and the sign-out check stay the
  * built application code; only the hooks of `app.tsx` are replaced.
  */
+import { defaultTaskPreferences } from '@notesapp/core';
 import { themeFamilies } from '@notesapp/ui';
 
 /** What the modal asked of the application. */
@@ -32,6 +33,7 @@ const account = {
   accountPortal: false,
   mcpAuthorization: false,
   installationRole: 'member',
+  preferences: { tasks: defaultTaskPreferences },
   storage: { usedBytes: 12_000_000, limitBytes: 5_000_000_000 },
   month: {
     endsAt: '2026-11-01T00:00:00.000Z',

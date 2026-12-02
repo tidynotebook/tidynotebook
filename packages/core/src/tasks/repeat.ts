@@ -33,6 +33,18 @@ export interface RepeatRule {
   readonly until?: string;
 }
 
+export function monthlyWeekdayOf(
+  date: CalendarDate,
+): Extract<MonthlyDay, { weekday: Weekday }> {
+  const ordinals = [1, 2, 3, 4] as const;
+  const last = date.day + 7 > daysInMonth(date.year, date.month);
+  const week = Math.floor((date.day - 1) / 7);
+  return {
+    weekday: weekdayOf(date),
+    ordinal: last ? 'last' : (ordinals[week] ?? 'last'),
+  };
+}
+
 function monthlyDate(month: CalendarDate, on: MonthlyDay): CalendarDate {
   const last = daysInMonth(month.year, month.month);
   if ('day' in on)

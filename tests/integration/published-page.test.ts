@@ -326,6 +326,10 @@ const dayOneText = [
   '',
   '[The second day](day-two.md)',
   '',
+  '[[day-two|The second day in wiki form]] and [[Meeting notes]].',
+  '',
+  '`[[Meeting notes]]`',
+  '',
   `[The salary](/notes/${secretNoteId})`,
   '',
 ].join('\n');
@@ -739,6 +743,18 @@ await test('a link inside the scope resolves and one outside it does not', async
   // page offers no sign-in screen and discloses no note.
   assert.ok(page.html.includes('<span data-blocked="link">The salary</span>'));
   assert.ok(!page.html.includes(secretNoteId));
+});
+
+await test('a published note renders wiki links within the publication scope', async () => {
+  const page = await readPage(folder.token, { note: dayOneId });
+  const href = `/published/${folder.token}?note=${dayTwoId}`;
+  assert.ok(
+    page.html.includes(`<a href="${href}">The second day in wiki form</a>`),
+  );
+  assert.ok(
+    page.html.includes('<span data-blocked="link">Meeting notes</span>'),
+  );
+  assert.ok(page.html.includes('<code>[[Meeting notes]]</code>'));
 });
 
 await test('a picture of a note in scope travels to a reader', async () => {

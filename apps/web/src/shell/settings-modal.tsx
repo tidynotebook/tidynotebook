@@ -1,4 +1,3 @@
-import { SettingsLoading } from '@notesapp/ui';
 /**
  * Settings as a modal over the current page (issue 517, item 5).
  *
@@ -18,6 +17,7 @@ import { SettingsLoading } from '@notesapp/ui';
  * workspace in this tab that this host records.
  */
 import { lazy, Suspense, useCallback, useEffect, type ReactNode } from 'react';
+import { Dialog, DialogBody, DialogClose, Inline } from '@notesapp/ui';
 import { useLocation, useNavigate } from 'react-router';
 import {
   isSettingsRoute,
@@ -33,17 +33,84 @@ export function loadLegacySettings() {
   return import('./legacy-settings.tsx');
 }
 
-export const preloadSettings = () =>
-  import('../features/accounts/account-settings.tsx');
-const SettingsModal = lazy(async () => ({
-  default: (await preloadSettings()).SettingsModal,
-}));
+const loadSettingsLoading = () => import('./settings-loading.tsx');
+const SettingsLoading = lazy(() =>
+  loadSettingsLoading().catch(() => ({ default: SettingsLoadError })),
+);
+export const preloadSettings = () => {
+  void loadSettingsLoading().catch(() => {});
+  return import('../features/accounts/account-settings.tsx');
+};
+const SettingsModal = lazy(() =>
+  preloadSettings().then(
+    ({ SettingsModal }) => ({ default: SettingsModal }),
+    () => ({ default: SettingsLoadError }),
+  ),
+);
+
+function SettingsLoadStatus({
+  onClose,
+  failed = false,
+  restoreFocus,
+}: {
+  readonly onClose: () => void;
+  readonly failed?: boolean;
+  readonly restoreFocus?: (() => void) | undefined;
+}): ReactNode {
+  return (
+    <Dialog
+      open
+      title="Settings"
+      titleId="settings-load-title"
+      hideTitle={!failed}
+      width={failed ? 'medium' : 'settings'}
+      onClose={onClose}
+      returnFocus={restoreFocus ?? (() => {})}
+    >
+      {failed ? (
+        <DialogBody>
+          <p role="alert">Could not load settings.</p>
+        </DialogBody>
+      ) : (
+        <Inline pad={{ fine: 6, coarse: 4 }} justify="between">
+          <p role="status" aria-busy="true">
+            Loading settings
+          </p>
+          <DialogClose onClose={onClose} />
+        </Inline>
+      )}
+    </Dialog>
+  );
+}
+
+function SettingsLoadError({
+  onClose,
+  returnFocus: restoreFocus,
+}: {
+  readonly onClose: () => void;
+  readonly returnFocus?: (() => void) | undefined;
+}): ReactNode {
+  return (
+    <SettingsLoadStatus onClose={onClose} restoreFocus={restoreFocus} failed />
+  );
+}
 
 /** The history state that marks an entry this tab added to open Settings. */
 const openedHere = 'settingsOpenedHere';
 
 /** The element that opened Settings, so Close gives the focus back to it. */
 let opener: HTMLElement | null = null;
+
+function returnFocus(): void {
+  const target = opener;
+  opener = null;
+  target?.focus();
+}
+
+function settingsOpenerFocus() {
+  // A direct Settings address leaves focus restoration to the dialog.
+  return opener?.isConnected === true ? returnFocus : undefined;
+}
 
 /** A copy of a history state as a plain record, or an empty one. */
 function stateRecord(state: unknown): Record<string, unknown> {
@@ -147,23 +214,22 @@ export function SettingsModalHost({
     show(null);
   }, [show]);
 
-  // A modal that this tab opened gives the focus back to its opener. An old
-  // link or a reload has none, and the dialog keeps the focus it found.
-  const returnFocus = useCallback((): void => {
-    const target = opener;
-    opener = null;
-    target?.focus();
-  }, []);
+  const closeLoading = () => {
+    close();
+    window.requestAnimationFrame(returnFocus);
+  };
 
   if (value === null) return null;
   return (
     <Suspense
       fallback={
-        <SettingsLoading
-          listLevel={value === ''}
-          onBack={() => show('')}
-          onClose={close}
-        />
+        <Suspense fallback={<SettingsLoadStatus onClose={closeLoading} />}>
+          <SettingsLoading
+            listLevel={value === ''}
+            onBack={() => show('')}
+            onClose={closeLoading}
+          />
+        </Suspense>
       }
     >
       <SettingsModal
@@ -172,7 +238,7 @@ export function SettingsModalHost({
         value={value}
         onChoose={show}
         onClose={close}
-        returnFocus={opener?.isConnected === true ? returnFocus : undefined}
+        returnFocus={settingsOpenerFocus()}
       />
     </Suspense>
   );

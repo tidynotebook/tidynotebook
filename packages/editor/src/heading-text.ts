@@ -1,6 +1,8 @@
 import { syntaxTree } from '@codemirror/language';
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
+import { readWikiLink } from '@notesapp/markdown';
+import { wikiLinkNode } from './wiki-link-syntax.ts';
 
 /** The heading level of an ATX or setext heading node name, or 0. */
 export function headingLevel(name: string): number {
@@ -60,6 +62,16 @@ export function contentText(
     from,
     to,
     enter: (node) => {
+      if (node.name === wikiLinkNode && node.from >= at) {
+        const source = state.doc.sliceString(node.from, node.to);
+        const link = readWikiLink(source, 0);
+        if (link) {
+          text += state.doc.sliceString(at, node.from);
+          text += source.slice(link.labelFrom, link.labelTo);
+          at = node.to;
+        }
+        return false;
+      }
       if (!syntaxOnlyNodes.has(node.name)) return true;
       if (node.name === 'LinkMark' && !hidesItsMarkers(node.node.parent))
         return false;

@@ -68,8 +68,8 @@ export const settingsPages = [
     path: 'tasks',
     title: 'Tasks',
     group: 'Preferences',
-    sections: ['task-lists', 'task-reminders'],
-    scope: 'Task lists and reminders for your account.',
+    sections: ['task-lists', 'task-reminders', 'task-time-zone'],
+    scope: 'Task lists, reminders and time zone for your account.',
   },
   {
     path: 'notifications',

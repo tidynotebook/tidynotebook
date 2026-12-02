@@ -128,7 +128,7 @@ export async function seed(origin: string): Promise<Fixture> {
       body: {
         invitation: sameName.hash.slice(1),
         password,
-        name: 'Priya Shah',
+        name: 'Priya Rao',
       },
     }),
   );

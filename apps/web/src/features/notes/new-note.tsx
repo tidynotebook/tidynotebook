@@ -12,19 +12,8 @@
  */
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { generateUUID } from '@notesapp/core';
-import {
-  createNote,
-  isLocalStorageError,
-  type LocalStore,
-} from '@notesapp/sync';
-import {
-  freeNamedPath,
-  freeNotePath,
-  newNoteDraft,
-  newNoteTemplateText,
-} from '../../lib/new-note-draft.ts';
-import { cleanNoteBaseName, displayNoteName } from '../../lib/note-name.ts';
+import type { LocalStore } from '@notesapp/sync';
+import { displayNoteName } from '../../lib/note-name.ts';
 
 type CreationScope = { readonly workspaceId: string; active: boolean };
 
@@ -41,6 +30,7 @@ export function useCreateNote(
    * A chosen name is made free in the folder; with none, "New note" is.
    */
   readonly create: (folder?: string, template?: string, name?: string) => void;
+  readonly openOrCreate: (path: string) => void;
   readonly error: string | null;
 } {
   const navigate = useNavigate();
@@ -58,7 +48,12 @@ export function useCreateNote(
   }, [store, accountId, workspaceId]);
 
   const create = useCallback(
-    (folder = '', template?: string, name?: string): void => {
+    (
+      folder = '',
+      template?: string,
+      name?: string,
+      exactPath?: string,
+    ): void => {
       const scope = currentScope.current;
       if (scope === null || !scope.active || scope.workspaceId !== workspaceId)
         return;
@@ -86,44 +81,35 @@ export function useCreateNote(
       }
       void (async (): Promise<void> => {
         try {
-          // The name avoids every path that the server holds or may hold, so
-          // a note whose new name is unsent or parked keeps its old one
-          // (record 0184).
-          let taken: readonly string[] = [];
-          try {
-            const held = await store.listHeldPaths(accountId, workspaceId);
-            taken = held.map((entry) => entry.path);
-          } catch {
-            taken = [];
-          }
-          // A name that became taken since the dialog checked it is made
-          // free, so the note is never lost to a clash.
-          const path =
-            name === undefined
-              ? freeNotePath(taken, folder)
-              : freeNamedPath(taken, folder, cleanNoteBaseName(name));
-          const fileId = generateUUID();
-          const draft = newNoteDraft({
+          const { createWorkspaceNote } =
+            await import('./create-workspace-note.ts');
+          const result = await createWorkspaceNote({
+            store,
             accountId,
             workspaceId,
-            path,
-            ids: { fileId, workingCopyId: generateUUID() },
-            text: newNoteTemplateText(template, path, new Date()),
+            folder,
+            template,
+            name,
+            exactPath,
           });
-          try {
-            await createNote(store, draft);
-          } catch (failure: unknown) {
-            report(
-              isLocalStorageError(failure) && failure.kind === 'quota'
-                ? 'This device is full, so the note was not made. Free space and try again.'
-                : 'The note could not be made on this device.',
-            );
+          if ('error' in result) {
+            report(result.error);
             return;
           }
           if (!report(null) || !isCurrent()) return;
-          await navigate(`/w/${workspaceId}/notes/${fileId}`, {
-            state: { focusNoteText: true, noteName: displayNoteName(path) },
-          });
+          await navigate(
+            `/w/${workspaceId}/notes/${result.fileId}`,
+            result.created
+              ? {
+                  state: {
+                    focusNoteText: true,
+                    noteName: displayNoteName(result.path),
+                  },
+                }
+              : undefined,
+          );
+        } catch {
+          report('The note could not be opened on this device.');
         } finally {
           if (creating.current === attempt) creating.current = null;
         }
@@ -132,5 +118,9 @@ export function useCreateNote(
     [store, accountId, workspaceId, navigate, onError, onCreationStart],
   );
 
-  return { create, error };
+  const openOrCreate = useCallback(
+    (path: string) => create('', undefined, undefined, path),
+    [create],
+  );
+  return { create, openOrCreate, error };
 }
