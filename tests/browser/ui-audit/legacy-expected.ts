@@ -8,7 +8,12 @@ assert.ok(
   check && status && log,
   'Supply the check name, exit status, and log.',
 );
-const entries = expected.filter((entry) => entry.check === check);
+const expectations: readonly {
+  check: string;
+  finding: string;
+  cases: readonly string[];
+}[] = expected;
+const entries = expectations.filter((entry) => entry.check === check);
 assert.ok(entries.length > 0, `No expected findings for ${check}.`);
 matchLegacyFindings(
   check,

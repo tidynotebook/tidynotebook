@@ -68,6 +68,7 @@ try {
           '/tests/browser/fixtures/search-table-reveal.html?theme=' +
           theme,
       );
+      await page.locator('main').waitFor({ state: 'attached' });
       await page.evaluate(() => window.searchTableReveal.ready);
       const steps: Record<string, Snapshot> = {};
       const record = async (name: string): Promise<Snapshot> => {

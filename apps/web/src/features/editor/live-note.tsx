@@ -30,6 +30,7 @@ import {
   Popover,
   noteNoticeColumn,
   noticeStack,
+  Inset,
   Stack,
 } from '@notesapp/ui';
 import { generateUUID, workspacePresenceColor } from '@notesapp/core';
@@ -442,11 +443,15 @@ export function NotePresence({
 
 export function ViewerNotice(): ReactNode {
   return (
-    <div className={`shrink-0 ${noteNoticeColumn}`} data-viewer-notice="">
-      <Stack padY={{ fine: 0, coarse: 2 }} className={noticeStack}>
+    <Inset
+      padY={{ fine: 0, coarse: 2 }}
+      className={`shrink-0 ${noteNoticeColumn}`}
+      data-viewer-notice=""
+    >
+      <div className={noticeStack}>
         <Notice message="View only. You can read this note and its history." />
-      </Stack>
-    </div>
+      </div>
+    </Inset>
   );
 }
 

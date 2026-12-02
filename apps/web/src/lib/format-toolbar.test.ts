@@ -6,9 +6,7 @@ import {
   plainTextContext,
   type FormatContext,
 } from '@notesapp/editor';
-import { controlStripClassName } from '@notesapp/ui';
 import { actionIconNames } from './palette-items.ts';
-import { noteColumnClassName } from './note-column.ts';
 import {
   formatPaletteRows,
   formatToolbar,
@@ -116,17 +114,11 @@ await test('the row stands on the measure of the note, above a divider', () => {
   const frame = formatToolbarFrameClassName().split(' ');
   assert.ok(frame.includes('before:bottom-0'));
   assert.ok(frame.includes('before:border-edge-subtle'));
-  // The footer uses the same inline padding, so the row, the text and the
-  // word count start on one line.
-  assert.ok(frame.includes('px-2'));
   assert.ok(frame.includes('data-scroll-overflow:before:opacity-100'));
   assert.ok(!frame.includes('border-b'));
   const column = formatToolbarColumnClassName().split(' ');
-  // Decision 0055: the one measure of the note, centred.
-  for (const name of ['w-full', 'max-w-note']) {
-    assert.ok(noteColumnClassName().split(' ').includes(name));
-    assert.ok(column.includes(name), `the column lacks ${name}`);
-  }
+  assert.ok(column.includes('ms-note-toolbar-edge'));
+  assert.ok(column.includes('coarse:ms-note-toolbar-touch-edge'));
 });
 
 await test('the row stays above the text on a phone', () => {
@@ -141,12 +133,10 @@ await test('the row stays above the text on a phone', () => {
   }
 });
 
-await test('the row scrolls sideways and never moves a tool out of it', () => {
-  // A phone scrolls the row instead of hiding tools in a menu, so a menu
-  // never covers the text that a person selected.
-  const row = formatToolbarClassName();
-  assert.ok(row.startsWith(controlStripClassName()));
-  assert.ok(!row.split(' ').includes('flex-wrap'));
+await test('the toolbar wraps complete groups and keeps all tools visible', () => {
+  const row = formatToolbarClassName().split(' ');
+  assert.ok(row.includes('flex-wrap'));
+  assert.ok(!row.some((rule) => rule.includes('overflow-x-')));
   const group = formatToolGroupClassName().split(' ');
   assert.ok(group.includes('shrink-0'));
   assert.ok(

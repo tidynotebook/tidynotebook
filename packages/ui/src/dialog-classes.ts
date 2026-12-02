@@ -84,7 +84,7 @@ export function dialogTitleClassName(hidden: boolean): string {
 
 /** The title row of a dialog that has controls next to its title. */
 export function dialogHeaderClassName(): string {
-  return `${fixedRegionClasses('bottom')} flex items-center gap-2 bg-card`;
+  return `${fixedRegionClasses('bottom')} flex items-center gap-2 pb-2 bg-card`;
 }
 
 /** The title inside the title row of {@link dialogHeaderClassName}. */

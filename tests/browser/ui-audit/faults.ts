@@ -4,9 +4,69 @@ export const faults: readonly {
   name: string;
   state: string;
   mode: 'desktop-light' | 'phone-light';
-  css: string;
+  css?: string;
+  removeAttribute?: { selector: string; name: string };
   rule: Rule;
 }[] = [
+  {
+    name: 'wide-toolbar-overruns-note-column',
+    state: 'note-plan',
+    mode: 'desktop-light',
+    css: '[data-note-toolbar-column] { max-width: none }',
+    rule: 'C8 column alignment',
+  },
+  {
+    name: 'scrolling-desktop-picker-footer',
+    state: 'short-reminder-picker',
+    mode: 'desktop-light',
+    css: '[role=dialog][data-overlay-align] { overflow-y: auto }',
+    rule: 'C3 picker footer',
+  },
+  {
+    name: 'curved-row-divider',
+    state: 'tasks-today',
+    mode: 'desktop-light',
+    css: '[data-task-row] { border-bottom: 1px solid currentColor; border-radius: 8px }',
+    rule: 'C1 curved divider',
+  },
+  {
+    name: 'unaligned-menu',
+    state: 'tasks-composer-priority',
+    mode: 'desktop-light',
+    css: '[role=menu][data-overlay-align] { transform: translateX(12px) }',
+    rule: 'C8 overlay edge',
+  },
+  {
+    name: 'missing-overlay-recipe',
+    state: 'tasks-composer-priority',
+    mode: 'desktop-light',
+    removeAttribute: { selector: '[role=menu]', name: 'data-overlay-align' },
+    rule: 'C8 overlay edge',
+  },
+  {
+    name: 'unaligned-menu-check',
+    state: 'tasks-composer-priority',
+    mode: 'desktop-light',
+    css: '[data-menu-check] { transform: translateX(-16px) }',
+    rule: 'C8 indicator edge',
+  },
+  {
+    name: 'hidden-sheet-footer',
+    state: 'tasks-composer-deadline',
+    mode: 'phone-light',
+    css: '[data-phone-sheet-footer] { transform: translateY(96px) }',
+    rule: 'C3 sheet footer',
+  },
+  {
+    name: 'missing-shared-footer',
+    state: 'notes-new-folder',
+    mode: 'desktop-light',
+    removeAttribute: {
+      selector: '[role=dialog] .ui-dialog-footer',
+      name: 'data-dialog-footer',
+    },
+    rule: 'C3 shared footer',
+  },
   {
     name: 'dialog-bottom-padding',
     state: 'notes-new-folder',

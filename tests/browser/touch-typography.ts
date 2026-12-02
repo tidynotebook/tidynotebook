@@ -13,6 +13,7 @@ import { auditBorderSpacing } from './border-spacing.ts';
 import { uiTypeRoles } from '../../tools/ui-type-roles.ts';
 import { screenshotDirectory, hasChromium, isRecord } from './browser.ts';
 import { reportLegacyFindings } from './ui-audit/legacy-findings.ts';
+import { narrowCoarseWidth } from '../../packages/ui/src/spacing.ts';
 if (process.env.COLLABORATION_AUDIT === '1') {
   await (
     await import('./collaboration-design.ts')
@@ -411,15 +412,29 @@ try {
         } else await p.getByRole('button', { name, exact: true }).click();
       }
       await shot('drawer');
-      async function checkChoiceMenu(name: string) {
-        const state = await p.evaluate(() => {
-          const menu = document.querySelector('[role="menu"]');
-          if (!menu) throw new Error('Choice menu missing');
+      async function checkChoiceMenu(name: string, label: string) {
+        const menu = p.getByRole('menu', { name: label, exact: true });
+        await menu.waitFor();
+        const state = await menu.evaluate((menu) => {
           const current = menu.querySelector('[aria-checked="true"]');
           if (!current)
             throw new Error('Choice menu must state the current item');
-          const style = getComputedStyle(menu);
+          const sheet = menu.closest('.phone-sheet');
+          const style = getComputedStyle(sheet ?? menu);
+          const probe = document.createElement('span');
+          probe.className = 'bg-card border-edge-subtle shadow-modal';
+          menu.append(probe);
+          const sheetPaint = getComputedStyle(probe);
+          const expectedSheet = {
+            surface: sheetPaint.backgroundColor,
+            border: sheetPaint.borderBottomColor,
+            shadow: sheetPaint.boxShadow,
+          };
+          probe.remove();
           return {
+            sheet: sheet !== null,
+            close: sheet?.querySelector('[aria-label="Close dialog"]') !== null,
+            expectedSheet,
             checked: menu.querySelectorAll('[aria-checked="true"]').length,
             check: current.querySelector('[data-menu-check] svg') !== null,
             filled: current.classList.contains('bg-active'),
@@ -431,7 +446,19 @@ try {
         assert.equal(state.checked, 1);
         assert.equal(state.check, true);
         assert.equal(state.filled, false);
-        if (scheme === 'dark') {
+        const sheet = width < narrowCoarseWidth;
+        assert.equal(state.sheet, sheet);
+        if (sheet) {
+          assert.equal(state.close, true);
+          assert.deepEqual(
+            {
+              surface: state.surface,
+              border: state.border,
+              shadow: state.shadow,
+            },
+            state.expectedSheet,
+          );
+        } else if (scheme === 'dark') {
           assert.equal(state.surface, 'rgb(42, 42, 42)');
           assert.equal(state.border, 'rgb(58, 58, 57)');
           assert.ok(
@@ -442,13 +469,11 @@ try {
         await shot(name);
         await p.keyboard.press('Escape');
       }
+      const workspaceLabel = `Workspace: ${process.env.UI_AUDIT_WORKSPACE_NAME ?? 'Personal'}`;
       await p
-        .getByRole('button', {
-          name: `Workspace: ${process.env.UI_AUDIT_WORKSPACE_NAME ?? 'Personal'}`,
-          exact: true,
-        })
+        .getByRole('button', { name: workspaceLabel, exact: true })
         .click();
-      await checkChoiceMenu('workspace-menu');
+      await checkChoiceMenu('workspace-menu', workspaceLabel);
       const moreActions = p
         .getByRole('button', { name: 'More drawer actions', exact: true })
         .filter({ visible: true });
@@ -462,8 +487,7 @@ try {
           .getByRole('button', { name: 'Sort notes', exact: true })
           .filter({ visible: true })
           .click();
-      await p.getByRole('menu', { name: 'Sort notes', exact: true }).waitFor();
-      await checkChoiceMenu('sort-menu');
+      await checkChoiceMenu('sort-menu', 'Sort notes');
 
       if (spacing || borders || process.env.DS1_CAPTURE) {
         await p

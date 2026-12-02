@@ -1,11 +1,4 @@
-import {
-  Stack,
-  Inline,
-  Button,
-  Dialog,
-  DialogBody,
-  DialogFooter,
-} from '@notesapp/ui';
+import { Stack, Inline, Dialog, DialogBody } from '@notesapp/ui';
 /**
  * The keyboard shortcuts dialog.
  *
@@ -65,11 +58,6 @@ export function ShortcutsDialog({
           ))}
         </Stack>
       </DialogBody>
-      <DialogFooter>
-        <Button variant="secondary" onClick={onClose}>
-          Close
-        </Button>
-      </DialogFooter>
     </Dialog>
   );
 }

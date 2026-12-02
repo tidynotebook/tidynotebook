@@ -1,0 +1,23 @@
+import { workspacePresenceColor } from '@notesapp/core';
+import { PresenceAvatar } from '@notesapp/ui';
+import { initialOf } from '../../lib/initial.ts';
+
+export function TaskAvatar({
+  name,
+  slot = 0,
+  compact = false,
+}: {
+  readonly name: string;
+  readonly slot?: number | undefined;
+  readonly compact?: boolean;
+}) {
+  return (
+    <PresenceAvatar
+      slot={slot}
+      color={workspacePresenceColor(slot)}
+      compact={compact}
+    >
+      {initialOf(name)}
+    </PresenceAvatar>
+  );
+}

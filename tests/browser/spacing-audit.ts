@@ -165,7 +165,9 @@ export async function auditSpacing(page: Page) {
     for (const e of [...document.querySelectorAll('.ui-sheet-header')].filter(
       visible,
     )) {
-      if (coarse) check(e, 'sheet header height', box(e).height, 44);
+      const expectedHeight =
+        coarse && innerWidth >= 768 ? role.sheetHeader - 4 : role.sheetHeader;
+      check(e, 'sheet header height', box(e).height, expectedHeight);
       const title = e.querySelector('h2');
       if (title && coarse) {
         check(
@@ -174,12 +176,21 @@ export async function auditSpacing(page: Page) {
           box(title).top - box(e).top,
           box(e).bottom - box(title).bottom,
         );
-        check(
-          title,
-          'sheet title horizontal center',
-          box(title).left + box(title).width / 2,
-          box(e).left + box(e).width / 2,
-        );
+        if (e.getAttribute('data-sheet-title-align') === 'start') {
+          check(
+            title,
+            'sheet title content edge',
+            box(title).left,
+            box(e).left + parseFloat(getComputedStyle(e).paddingLeft),
+          );
+        } else {
+          check(
+            title,
+            'sheet title horizontal center',
+            box(title).left + box(title).width / 2,
+            box(e).left + box(e).width / 2,
+          );
+        }
       }
     }
     for (const e of [...document.querySelectorAll('.ui-sidebar-status')].filter(

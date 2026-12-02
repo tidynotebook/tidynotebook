@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { setTimeout as pause } from 'node:timers/promises';
 import { syncNoticesPath } from '@notesapp/api-client';
 import { uiTypeRoles } from '../../tools/ui-type-roles.ts';
+import { narrowCoarseWidth } from '../../packages/ui/src/spacing.ts';
 import {
   hasChromium,
   routeAuditAssets,
@@ -851,12 +852,28 @@ export async function runCollaborationAudit(
           .locator('button:focus')
           .getByText('Accept invite', { exact: true })
           .waitFor();
-        assert.equal(
-          await inviteActions
-            .getByRole('menuitem', { name: 'Back', exact: true })
-            .evaluate((row) => getComputedStyle(row).backgroundColor),
-          'rgba(0, 0, 0, 0)',
-        );
+        if (width < narrowCoarseWidth) {
+          const back = viewer
+            .getByRole('dialog', { name: fixture.viewerSwitcherName })
+            .locator('[data-dialog-footer][data-phone-sheet-footer]')
+            .getByRole('button', { name: 'Back', exact: true });
+          assert.ok(await back.isVisible());
+          assert.ok(
+            await back.evaluate(
+              (button) =>
+                button.classList.contains('w-full') &&
+                button.classList.contains('bg-accent-fill'),
+            ),
+          );
+        } else {
+          await viewer.mouse.move(0, 0);
+          assert.equal(
+            await inviteActions
+              .getByRole('menuitem', { name: 'Back', exact: true })
+              .evaluate((row) => getComputedStyle(row).backgroundColor),
+            'rgba(0, 0, 0, 0)',
+          );
+        }
         await check(viewer, 'switcher-invite-actions');
         await inviteActions
           .getByRole('menuitem', { name: 'Accept invite', exact: true })

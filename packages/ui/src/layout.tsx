@@ -143,7 +143,7 @@ export function PageHeader({
         }
       >
         <Inline gap={2} align="start" className="min-w-0">
-          <span className="relative inline-flex h-7 w-7 coarse:h-6 coarse:w-touch-target shrink-0 items-center justify-center empty:hidden">
+          <span className="relative inline-flex h-7 w-7 coarse:w-touch-target shrink-0 items-center justify-center empty:hidden">
             {back}
           </span>
           <Stack gap={1} className="min-w-0 flex-1">

@@ -150,7 +150,7 @@ function TemplateSelection({
     >
       <DialogBody>
         <Grid gap={4} as="div" className="min-w-0 grid-cols-1 lg:grid-cols-2">
-          <div className="min-w-0">
+          <Stack gap={2} className="min-w-0">
             <TextField
               id="daily-template-search"
               listSearch
@@ -261,7 +261,7 @@ function TemplateSelection({
             {files.limitNotice === null ? null : (
               <Notice tone="info" message="Some templates may be missing." />
             )}
-          </div>
+          </Stack>
           <Stack
             as="section"
             gap={2}
