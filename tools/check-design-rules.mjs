@@ -528,26 +528,50 @@ function record(value) {
 
 /**
  * @param {unknown} value
- * @param {(node: Record<string, unknown>, parent: Record<string, unknown> | null) => void} visit
+ * @param {(node: Record<string, unknown>, parent: Record<string, unknown> | null, inDialog: boolean) => void} visit
  * @param {Record<string, unknown> | null} [parent]
+ * @param {boolean} [inDialog]
  */
-function walk(value, visit, parent = null) {
+function walk(value, visit, parent = null, inDialog = false) {
   if (Array.isArray(value)) {
-    for (const child of value) walk(child, visit, parent);
+    for (const child of value) walk(child, visit, parent, inDialog);
     return;
   }
   if (value === null || typeof value !== 'object') return;
   const node = record(value);
   const type = typeof node.type === 'string' ? node.type : '';
-  if (type) visit(node, parent);
+  if (type) visit(node, parent, inDialog);
   const next = type ? node : parent;
-  for (const child of Object.values(node)) walk(child, visit, next);
+  const inside = inDialog || (type === 'JSXElement' && isDialogElement(node));
+  for (const child of Object.values(node)) walk(child, visit, next, inside);
 }
 
 /** @param {Record<string, unknown>} node @returns {string} */
 function attributeName(node) {
   const name = record(node.name);
   return typeof name.name === 'string' ? name.name : '';
+}
+
+/** @param {Record<string, unknown>} node */
+function isDialogElement(node) {
+  const opening = record(node.openingElement);
+  const tag = attributeName(opening);
+  if (
+    /^(?:dialog|Dialog|Sheet|SettingsDialog|FixedDialogLayout|FieldPopover)$/.test(
+      tag,
+    )
+  )
+    return true;
+  return (
+    Array.isArray(opening.attributes) &&
+    opening.attributes.map(record).some((attr) => {
+      const role = record(attr.value).value;
+      return (
+        attributeName(attr) === 'role' &&
+        (role === 'dialog' || role === 'alertdialog')
+      );
+    })
+  );
 }
 
 const steps = new Set(['0', '0.5', '1', '2', '3', '4', '6', '8', '12']);
@@ -753,7 +777,7 @@ export function scanFile(path, text, context) {
   for (const error of parsed.errors)
     report('parse', String(error.message ?? error), 0);
 
-  walk(parsed.program, (node, parent) => {
+  walk(parsed.program, (node, parent, inDialog) => {
     if (scoped) spacingNode(path, text, node, add);
     const type = String(node.type);
     if (type === 'CallExpression') {
@@ -776,7 +800,11 @@ export function scanFile(path, text, context) {
           );
       }
     }
-    if (type === 'JSXElement' && path !== 'packages/ui/src/dialog.tsx') {
+    if (
+      type === 'JSXElement' &&
+      inDialog &&
+      path !== 'packages/ui/src/dialog.tsx'
+    ) {
       const opening = record(node.openingElement);
       const attributes = Array.isArray(opening.attributes)
         ? opening.attributes.map(record)
@@ -788,10 +816,7 @@ export function scanFile(path, text, context) {
             attributeName(attr) === 'as' &&
             record(attr.value).value === 'footer',
         );
-      if (
-        footer &&
-        /<(?:Dialog|Sheet|SettingsDialog|FixedDialogLayout)\b/.test(text)
-      )
+      if (footer)
         report(
           'dialog-footer',
           'Use DialogFooter for dialog actions.',

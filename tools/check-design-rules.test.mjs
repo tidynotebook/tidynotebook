@@ -1252,4 +1252,22 @@ await test('a dialog must use the shared action footer', () => {
     [],
   );
   assert.deepEqual(scanSource(file, 'const Example = () => <footer />;'), []);
+  assert.deepEqual(
+    scanSource(
+      file,
+      'const Example = () => <><footer /><Dialog><DialogFooter /></Dialog></>;',
+    ),
+    [],
+  );
+  for (const dialog of [
+    '<Dialog><div>{show && <footer />}</div></Dialog>',
+    '<dialog><footer /></dialog>',
+    '<div role="dialog"><Inline as="footer" /></div>',
+  ])
+    assert.equal(
+      scanSource(file, `const Example = () => ${dialog};`).filter(
+        ({ rule }) => rule === 'dialog-footer',
+      ).length,
+      1,
+    );
 });
