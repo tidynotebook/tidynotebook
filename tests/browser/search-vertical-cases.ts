@@ -176,12 +176,15 @@ async function find(page: Page, query: string, regexp: boolean): Promise<void> {
       await toggle.click();
   } else if (regexp) {
     await page.getByRole('button', { name: 'More find options' }).click();
-    const option = page
-      .locator('[role=dialog] button[role=switch]')
-      .filter({ hasText: 'Regular expression' });
+    const options = page.getByRole('dialog', { name: 'Find options' });
+    const option = options.getByRole('switch', {
+      name: 'Regular expression',
+      exact: true,
+    });
     if ((await option.getAttribute('aria-checked')) !== 'true')
       await option.click();
-    await page.getByRole('button', { name: 'Done' }).click();
+    assert.equal(await option.getAttribute('aria-checked'), 'true');
+    await options.getByRole('button', { name: 'Done' }).click();
   }
   await page.getByLabel('Find', { exact: true }).fill(query);
   await page.getByLabel('Find', { exact: true }).press('Enter');

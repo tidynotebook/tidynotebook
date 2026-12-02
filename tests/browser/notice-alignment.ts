@@ -1,58 +1,82 @@
-import { execFileSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
 
-const [session, noteUrl, listUrl] = process.argv.slice(2);
-if (!session || !noteUrl || !listUrl)
-  throw new Error('Pass the browser session name, note URL and All notes URL.');
-
-const browser = (...args: string[]): string => {
-  return execFileSync('agent-browser', ['--session', session, ...args], {
-    encoding: 'utf8',
-    timeout: 15_000,
-  });
-};
-
-const updateMessage = 'A new version of tidy notebook is ready.';
-const storageMessage = 'This browser can remove offline data';
-
-function checkEdges(columnSelector: string, messages: string[]): string {
-  const column = document.querySelector(columnSelector);
-  if (!column) throw new Error('The content column is missing.');
-  const expected = column.getBoundingClientRect();
-
-  const notices = [...document.querySelectorAll('#notes-content [aria-live]')];
-  for (const message of messages) {
-    const notice = notices.find((element) =>
-      element.textContent?.includes(message),
-    );
-    if (!notice) throw new Error(`The notice is missing. ${message}`);
-    const actual = notice.getBoundingClientRect();
-    if (
-      Math.abs(actual.left - expected.left) > 1 ||
-      Math.abs(actual.right - expected.right) > 1
-    )
-      throw new Error(
-        `Expected edges ${expected.left}, ${expected.right}. Found ${actual.left}, ${actual.right}. ${message}`,
-      );
+const origin = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3000';
+const list = process.env.UI_AUDIT_WORKSPACE;
+const note = process.env.UI_AUDIT_NOTE;
+const session = process.env.UI_AUDIT_STATE;
+assert.ok(
+  list && note && session,
+  'Set the workspace, note and browser session.',
+);
+const browser = await chromium.launch();
+try {
+  for (const phone of [false, true]) {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      const page = await browser.newPage({
+        storageState: session,
+        viewport: phone
+          ? { width: 390, height: 844 }
+          : { width: 1440, height: 900 },
+        hasTouch: phone,
+        isMobile: phone,
+        colorScheme,
+        serviceWorkers: 'block',
+      });
+      try {
+        await page.addInitScript(() => {
+          localStorage.setItem('notesapp.persistence-asked', 'denied');
+          localStorage.removeItem('notesapp.persistence-notice-closed');
+          const registration = Object.assign(new EventTarget(), {
+            waiting: new EventTarget(),
+            installing: null,
+          });
+          Object.defineProperty(navigator.serviceWorker, 'getRegistration', {
+            value: () => Promise.resolve(registration),
+          });
+        });
+        const columns: [string, string][] = [
+          ['/w/' + list, 'main .ui-page-column'],
+          ['/w/' + list + '/notes/' + note, '.cm-content > .cm-line'],
+        ];
+        for (const [route, column] of columns) {
+          await page.goto(origin + route);
+          await page.locator(column).first().waitFor();
+          for (const message of [
+            'A new version of tidy notebook is ready.',
+            'This browser can remove offline data',
+          ]) {
+            await page.getByText(message, { exact: false }).first().waitFor();
+            const { left, right } = await page.evaluate(
+              ({ column, message }) => {
+                const main = document.querySelector(column);
+                const notice = [
+                  ...document.querySelectorAll('#notes-content [aria-live]'),
+                ].find((entry) => entry.textContent?.includes(message));
+                if (!main || !notice)
+                  throw new Error(
+                    'The content column and notice must be visible.',
+                  );
+                const expected = main.getBoundingClientRect();
+                const actual = notice.getBoundingClientRect();
+                return {
+                  left: actual.left - expected.left,
+                  right: actual.right - expected.right,
+                };
+              },
+              { column, message },
+            );
+            assert.ok(
+              Math.abs(left) <= 1 && Math.abs(right) <= 1,
+              `${message} offset ${left} / ${right} px`,
+            );
+          }
+        }
+      } finally {
+        await page.close();
+      }
+    }
   }
-
-  return `Both notices align at ${innerWidth} px.`;
+} finally {
+  await browser.close();
 }
-
-function checkColumn(selector: string): void {
-  browser('wait', '--timeout', '10000', selector);
-  browser('wait', '--timeout', '10000', '--text', updateMessage);
-  browser('wait', '--timeout', '10000', '--text', storageMessage);
-  process.stdout.write(
-    browser(
-      'eval',
-      `(${checkEdges.toString()})(${JSON.stringify(selector)}, ${JSON.stringify([updateMessage, storageMessage])})`,
-    ),
-  );
-}
-
-browser('open', listUrl);
-checkColumn('main .ui-page-column');
-const noteLink = `main a[href=${JSON.stringify(new URL(noteUrl).pathname)}]`;
-browser('wait', '--timeout', '10000', noteLink);
-browser('click', noteLink);
-checkColumn('.cm-content > .cm-line');

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { parseMarkdown } from '@notesapp/markdown';
 import { pathToFileURL } from 'node:url';
-import { hasChromium, isRecord } from './browser.ts';
+import { screenshotDirectory, hasChromium, isRecord } from './browser.ts';
 
 const loaded: unknown = await import(
   pathToFileURL(
@@ -41,7 +41,7 @@ const textOf = (node: TextNode): string =>
   node.value ?? node.children?.map(textOf).join('') ?? '';
 const cellRows = sourceTable.children.map((row) => row.children.map(textOf));
 const origin = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3000';
-mkdirSync('.local-app/screenshots', { recursive: true });
+mkdirSync(screenshotDirectory, { recursive: true });
 const browser = await loaded.chromium.launch();
 try {
   for (const width of [320, 390, 1440])
@@ -195,7 +195,7 @@ try {
           'Columns retain the readable minimum.',
         );
         await page.screenshot({
-          path: `.local-app/screenshots/table-editor-${width}-${scheme}.png`,
+          path: `${screenshotDirectory}/table-editor-${width}-${scheme}.png`,
         });
         await page.locator('.cm-scroller').evaluate(async (element) => {
           element.scrollTop = element.scrollHeight / 2;
@@ -431,7 +431,7 @@ try {
           'The focus ring leaves when the scroll area loses focus.',
         );
         await page.screenshot({
-          path: `.local-app/screenshots/table-reader-${width}-${scheme}.png`,
+          path: `${screenshotDirectory}/table-reader-${width}-${scheme}.png`,
         });
         const wideReaderPath = process.env.TABLE_WIDE_READER_PATH;
         if (wideReaderPath !== undefined) {

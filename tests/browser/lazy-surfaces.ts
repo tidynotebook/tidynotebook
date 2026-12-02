@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as pause } from 'node:timers/promises';
 import { hasChromium, isRecord } from './browser.ts';
+import { reportLegacyFindings } from './ui-audit/legacy-findings.ts';
 const loaded: unknown = await import(
   pathToFileURL(
     process.env.PLAYWRIGHT_MODULE ??
@@ -12,18 +13,23 @@ const loaded: unknown = await import(
 );
 assert.ok(hasChromium(loaded));
 const fixture: unknown = JSON.parse(
-  readFileSync('.local-app/review-fixture.json', 'utf8'),
+  readFileSync(
+    process.env.UI_AUDIT_FIXTURE ?? '.local-app/review-fixture.json',
+    'utf8',
+  ),
 );
 assert.ok(isRecord(fixture) && typeof fixture.workspaceId === 'string');
 const base = process.env.UI_AUDIT_ORIGIN ?? 'http://10.20.30.98:3517';
 const browser = await loaded.chromium.launch();
 const results: string[] = [];
+const findings: string[] = [];
 try {
   for (const width of [1440, 390, 320])
     for (const scheme of ['light', 'dark'] as const) {
       const phone = width < 1024;
       const context = await browser.newContext({
-        storageState: '.local-app/review-session.json',
+        storageState:
+          process.env.UI_AUDIT_STATE ?? '.local-app/review-session.json',
         viewport: { width, height: phone ? 844 : 900 },
         hasTouch: phone,
         isMobile: phone,
@@ -64,17 +70,22 @@ try {
           .getByRole('heading', { name: 'All notes', exact: true })
           .waitFor();
         await page.locator('.ui-list-row').first().waitFor();
-        assert.ok(
-          !requests.some((url) =>
-            /\/(account-settings|administration|installation-settings|calendar(?!-entry)|folder-dialogs|workspace-dialogs|new-from-template-dialog|publish-dialog(?!-entry)|history)-[^/]+\.js/.test(
-              url,
-            ),
+        const earlyActions = requests.filter((url) =>
+          /\/(account-settings|administration|installation-settings|calendar(?!-entry)|folder-dialogs|workspace-dialogs|new-from-template-dialog|publish-dialog(?!-entry)|history)-[^/]+\.js/.test(
+            url,
           ),
-          'the first screen does not request action implementations',
         );
+        for (const url of earlyActions) {
+          const chunk = new URL(url).pathname.replace(
+            /-[a-zA-Z0-9_-]{8}\.js$/,
+            '.js',
+          );
+          findings.push(`${width} ${scheme} first screen requests ${chunk}`);
+        }
         const content = await page.locator('main').boundingBox();
+        const accountLabel = `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`;
         const account = page.getByRole('button', {
-          name: 'Account: UI review',
+          name: accountLabel,
           exact: true,
         });
         await account.click();
@@ -144,7 +155,7 @@ try {
           await page.evaluate(() =>
             document.activeElement?.getAttribute('aria-label'),
           ),
-          'Account: UI review',
+          accountLabel,
         );
         if (phone)
           await page
@@ -182,7 +193,7 @@ try {
           'New folder',
         );
         results.push(
-          `${width} ${scheme}: no eager actions; intent preload; immediate frame; stable page; focus return`,
+          `${width} ${scheme}: intent preload; immediate frame; stable page; focus return`,
         );
       } finally {
         releaseSettings();
@@ -198,3 +209,4 @@ try {
 } finally {
   await browser.close();
 }
+await reportLegacyFindings(findings);

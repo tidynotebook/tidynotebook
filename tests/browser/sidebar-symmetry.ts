@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { resolve, extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { hasChromium, isRecord, type Page } from './browser.ts';
+import {
+  screenshotDirectory,
+  hasChromium,
+  isRecord,
+  type Page,
+} from './browser.ts';
 
 export async function auditSidebar(page: Page) {
   return page.evaluate(() => {
@@ -58,7 +63,7 @@ export async function auditSidebar(page: Page) {
       const trailing = row.closest('[aria-disabled="true"]')
         ? null
         : row.querySelector(':scope > .ui-sidebar-slot');
-      const y = coarse ? 8 : 4,
+      const y = coarse ? 12 : 4,
         x = coarse ? 12 : 8;
       eq('row top', parseFloat(s.paddingTop), y);
       eq('row bottom', parseFloat(s.paddingBottom), y);
@@ -68,7 +73,7 @@ export async function auditSidebar(page: Page) {
         const l = box(label);
         eq('content height', r.height, l.height + 2 * y);
         eq('single row line', l.height, 20);
-        eq('one line row', r.height, coarse ? 36 : 28);
+        eq('one line row', r.height, coarse ? 44 : 28);
         eq('text vertical symmetry', l.top - r.top, r.bottom - l.bottom);
       }
       if (leading) {
@@ -162,7 +167,7 @@ export async function auditSidebar(page: Page) {
       const r = box(switcher),
         first = switcher.firstElementChild,
         last = switcher.lastElementChild;
-      eq('switcher height', r.height, coarse ? 36 : 28);
+      eq('switcher height', r.height, coarse ? 44 : 28);
       if (first && last) {
         eq('switcher left', box(first).left - r.left, pad);
         eq('switcher right', r.right - box(last).right, pad);
@@ -241,7 +246,10 @@ const loaded: unknown = await import(
 );
 assert.ok(hasChromium(loaded));
 const fixture: unknown = JSON.parse(
-  readFileSync('.local-app/review-fixture.json', 'utf8'),
+  readFileSync(
+    process.env.UI_AUDIT_FIXTURE ?? '.local-app/review-fixture.json',
+    'utf8',
+  ),
 );
 assert.ok(isRecord(fixture) && typeof fixture.workspaceId === 'string');
 const base = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3517';
@@ -249,13 +257,14 @@ const browser = await loaded.chromium.launch();
 const results: unknown[] = [],
   errors: string[] = [],
   writes: string[] = [];
-mkdirSync('.local-app/screenshots', { recursive: true });
+mkdirSync(screenshotDirectory, { recursive: true });
 try {
   for (const width of [1440, 390, 320])
     for (const scheme of ['light', 'dark'] as const) {
       const phone = width < 1024,
         c = await browser.newContext({
-          storageState: '.local-app/review-session.json',
+          storageState:
+            process.env.UI_AUDIT_STATE ?? '.local-app/review-session.json',
           viewport: { width, height: 900 },
           hasTouch: phone,
           isMobile: phone,
@@ -308,7 +317,10 @@ try {
       });
       await p.goto(`${base}/w/${fixture.workspaceId}`);
       await p
-        .getByRole('button', { name: 'Account: UI review', exact: true })
+        .getByRole('button', {
+          name: `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
+          exact: true,
+        })
         .waitFor();
       if (phone) {
         await p
@@ -330,7 +342,7 @@ try {
           .click();
       await p
         .getByRole('button', {
-          name: 'Actions for the note Home page',
+          name: `Actions for the note ${process.env.UI_AUDIT_TREE_NOTE ?? 'Home page'}`,
           exact: true,
         })
         .waitFor();
@@ -353,7 +365,7 @@ try {
         .getByRole('button', { name: 'Expand folder Projects', exact: true })
         .click();
       await p.locator('#notes-sidebar').screenshot({
-        path: `.local-app/screenshots/s2-sidebar-${width}-${scheme}.png`,
+        path: `${screenshotDirectory}/s2-sidebar-${width}-${scheme}.png`,
         animations: 'disabled',
       });
       await p.evaluate(() => {
@@ -407,7 +419,7 @@ try {
         }
       });
       await p.locator('#notes-sidebar').screenshot({
-        path: `.local-app/screenshots/s2-sidebar-${width}-${scheme}-padding.png`,
+        path: `${screenshotDirectory}/s2-sidebar-${width}-${scheme}-padding.png`,
         animations: 'disabled',
       });
       process.stdout.write(

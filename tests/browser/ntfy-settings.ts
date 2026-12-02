@@ -51,6 +51,7 @@ function checkFocus() {
   );
 }
 
+browser('set', 'viewport', '1440', '900');
 browser('open', origin + '/w/' + workspace + '?settings=notifications');
 const first = newForm();
 browser('press', 'Escape');

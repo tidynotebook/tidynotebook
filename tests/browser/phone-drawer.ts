@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as pause } from 'node:timers/promises';
-import { routeAuditAssets, hasChromium, isRecord } from './browser.ts';
+import {
+  screenshotDirectory,
+  routeAuditAssets,
+  hasChromium,
+  isRecord,
+} from './browser.ts';
 const loaded: unknown = await import(
   pathToFileURL(
     process.env.PLAYWRIGHT_MODULE ??
@@ -12,7 +17,10 @@ const loaded: unknown = await import(
 );
 assert.ok(hasChromium(loaded));
 const fixture: unknown = JSON.parse(
-  readFileSync('.local-app/review-fixture.json', 'utf8'),
+  readFileSync(
+    process.env.UI_AUDIT_FIXTURE ?? '.local-app/review-fixture.json',
+    'utf8',
+  ),
 );
 assert.ok(isRecord(fixture) && typeof fixture.workspaceId === 'string');
 const home = `${process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3517'}/w/${fixture.workspaceId}`;
@@ -25,7 +33,8 @@ try {
       process.stdout.write(`CASE ${width} ${scheme}\n`);
       const phone = width < 1024;
       const c = await browser.newContext({
-        storageState: '.local-app/review-session.json',
+        storageState:
+          process.env.UI_AUDIT_STATE ?? '.local-app/review-session.json',
         viewport: { width, height: phone ? 844 : 900 },
         hasTouch: phone,
         isMobile: phone,
@@ -49,7 +58,10 @@ try {
       });
       await p.goto(home);
       await p
-        .getByRole('button', { name: 'Account: UI review', exact: true })
+        .getByRole('button', {
+          name: `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
+          exact: true,
+        })
         .waitFor();
       const panel = p.locator('#notes-sidebar');
       assert.deepEqual(
@@ -121,7 +133,7 @@ try {
             1,
           );
           await p.screenshot({
-            path: `.local-app/screenshots/l-drawer-more-${width}-${scheme}.png`,
+            path: `${screenshotDirectory}/l-drawer-more-${width}-${scheme}.png`,
           });
           await p
             .getByRole('menuitem', { name: 'Sort notes', exact: true })
@@ -159,7 +171,7 @@ try {
         }
 
         await p.screenshot({
-          path: `.local-app/screenshots/l-drawer-${width}-${scheme}.png`,
+          path: `${screenshotDirectory}/l-drawer-${width}-${scheme}.png`,
         });
         await cdp.send('Input.dispatchTouchEvent', {
           type: 'touchStart',
@@ -207,7 +219,7 @@ try {
           assert.ok(mid.opacity < 0.99);
           if (!fast && distance === 40 && width === 390)
             await p.screenshot({
-              path: `.local-app/screenshots/k-drawer-drag-390-${scheme}.png`,
+              path: `${screenshotDirectory}/k-drawer-drag-390-${scheme}.png`,
             });
           if (!fast) await pause(130);
           await touch(
@@ -247,14 +259,6 @@ try {
         results.push(`${width} ${scheme}: fast flick closes`);
         await open();
       }
-      const footer = panel
-        .locator('[role=status] .ui-sidebar-status')
-        .filter({ visible: true })
-        .first();
-      await footer.waitFor();
-      const box = await footer.boundingBox();
-      assert.equal(box?.height, 32);
-      results.push(`${width} ${scheme}: compact footer`);
       for (const [name, path] of [
         ['Published links', 'published'],
         ['Trash', 'trash'],
@@ -283,12 +287,15 @@ try {
         });
         window.dispatchEvent(new Event('offline'));
       });
-      await panel
-        .getByRole('button', {
-          name: 'Offline. Show save details',
-          exact: true,
-        })
-        .click();
+      const footer = panel.getByRole('button', {
+        name: 'Offline. Show save details',
+        exact: true,
+      });
+      await footer.waitFor();
+      const box = await footer.boundingBox();
+      assert.equal(box?.height, 32);
+      results.push(`${width} ${scheme}: compact footer`);
+      await footer.click();
       const details = p.getByRole('dialog', {
         name: 'Save status',
         exact: true,

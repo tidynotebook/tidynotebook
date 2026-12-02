@@ -25,7 +25,10 @@ const module: unknown = await import(
 );
 assert.ok(hasChromium(module));
 const fixture: unknown = JSON.parse(
-  readFileSync('.local-app/review-fixture.json', 'utf8'),
+  readFileSync(
+    process.env.UI_AUDIT_FIXTURE ?? '.local-app/review-fixture.json',
+    'utf8',
+  ),
 );
 assert.ok(
   isRecord(fixture) &&
@@ -34,6 +37,8 @@ assert.ok(
 );
 const note: unknown = fixture.files[0];
 assert.ok(isRecord(note) && typeof note.fileId === 'string');
+const planWords =
+  typeof fixture.planWords === 'number' ? fixture.planWords : 24;
 const base = process.env.UI_AUDIT_ORIGIN ?? 'http://10.20.30.98:3517',
   home = base + '/w/' + fixture.workspaceId,
   out = process.env.CONTENT_CAPTURE ?? '/tmp/review517/ds11/after';
@@ -46,7 +51,8 @@ try {
     for (const scheme of ['light', 'dark'] as const) {
       const phone = width < 1024,
         c = await browser.newContext({
-          storageState: '.local-app/review-session.json',
+          storageState:
+            process.env.UI_AUDIT_STATE ?? '.local-app/review-session.json',
           reducedMotion: 'reduce',
           viewport: { width, height: phone ? 844 : 900 },
           hasTouch: phone,
@@ -118,7 +124,10 @@ try {
         .waitFor();
       await p
         .getByRole('link', {
-          name: 'Launch plan, in Projects/Website',
+          name:
+            typeof note.path === 'string' && !note.path.includes('/')
+              ? 'Launch plan'
+              : 'Launch plan, in Projects/Website',
           exact: true,
         })
         .waitFor();
@@ -141,7 +150,13 @@ try {
           .click();
       await p.goto(home + '/notes/' + note.fileId);
       await p.locator('.cm-content').waitFor();
-      await p.getByText('23 words', { exact: true }).waitFor();
+      const checkWordCount = async () => {
+        const count = p
+          .locator('[data-note-word-count]:visible')
+          .getByText(`${planWords} words`, { exact: true });
+        await count.waitFor();
+      };
+      if (!phone) await checkWordCount();
       await check('note');
       await p
         .getByRole('button', { name: 'Note actions', exact: true })
@@ -149,6 +164,7 @@ try {
       await p
         .getByRole('menuitem', { name: 'Version history', exact: true })
         .waitFor();
+      if (phone) await checkWordCount();
       await check('note-actions');
       await p
         .getByRole('menuitem', { name: 'Version history', exact: true })

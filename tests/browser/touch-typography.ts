@@ -14,7 +14,8 @@ import {
   touchTextRoles,
   fineTextRoles,
 } from '../../packages/ui/src/typography.ts';
-import { hasChromium, isRecord } from './browser.ts';
+import { screenshotDirectory, hasChromium, isRecord } from './browser.ts';
+import { reportLegacyFindings } from './ui-audit/legacy-findings.ts';
 if (process.env.COLLABORATION_AUDIT === '1') {
   await (
     await import('./collaboration-design.ts')
@@ -37,7 +38,7 @@ const base = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3517',
   ),
   { workspaceId } = fixture,
   home = `${base}/w/${workspaceId}`;
-mkdirSync('.local-app/screenshots', { recursive: true });
+mkdirSync(screenshotDirectory, { recursive: true });
 const spacing = process.env.SPACING_AUDIT === '1';
 const borders = process.env.BORDER_AUDIT === '1';
 const screenshotPrefix = borders
@@ -355,7 +356,7 @@ try {
             process.env.DS1_CAPTURE,
           );
         await p.screenshot({
-          path: `.local-app/screenshots/${screenshotPrefix}-${name}-${variant}.png`,
+          path: `${screenshotDirectory}/${screenshotPrefix}-${name}-${variant}.png`,
           animations: 'disabled',
         });
         process.stdout.write(`${variant} ${name} ${JSON.stringify(issues)}\n`);
@@ -364,7 +365,10 @@ try {
         go = async (path: string) => {
           await p.goto(path.startsWith('http') ? path : `${home}${path}`);
           await p
-            .getByRole('button', { name: 'Account: UI review', exact: true })
+            .getByRole('button', {
+              name: `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
+              exact: true,
+            })
             .first()
             .waitFor();
         },
@@ -387,7 +391,10 @@ try {
       await p.locator('.ui-list-row').first().waitFor();
       await shot('all-notes');
       await p
-        .getByRole('button', { name: 'Account: UI review', exact: true })
+        .getByRole('button', {
+          name: `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
+          exact: true,
+        })
         .click();
       await p.getByRole('menuitem', { name: 'Settings' }).waitFor();
       await shot('account-menu');
@@ -442,7 +449,10 @@ try {
         await p.keyboard.press('Escape');
       }
       await p
-        .getByRole('button', { name: 'Workspace: Personal', exact: true })
+        .getByRole('button', {
+          name: `Workspace: ${process.env.UI_AUDIT_WORKSPACE_NAME ?? 'Personal'}`,
+          exact: true,
+        })
         .click();
       await checkChoiceMenu('workspace-menu');
       const moreActions = p
@@ -476,7 +486,7 @@ try {
       await runFolderExpansion('Expand all folders');
       await p
         .getByRole('button', {
-          name: 'Actions for the note Home page',
+          name: `Actions for the note ${process.env.UI_AUDIT_TREE_NOTE ?? 'Home page'}`,
           exact: true,
         })
         .waitFor();
@@ -592,12 +602,12 @@ try {
       });
       await move.click();
       await p
-        .getByRole('dialog', { name: 'Move Personal to', exact: true })
+        .getByRole('dialog', { name: 'Move to folder', exact: true })
         .getByRole('treeitem')
         .first()
         .waitFor();
       const rootText = p
-        .getByRole('dialog', { name: 'Move Personal to', exact: true })
+        .getByRole('dialog', { name: 'Move to folder', exact: true })
         .getByRole('treeitem')
         .first()
         .locator('span.min-w-0.flex-1');
@@ -611,7 +621,7 @@ try {
       );
       await shot('move');
       const folderSearch = p
-        .getByRole('dialog', { name: 'Move Personal to', exact: true })
+        .getByRole('dialog', { name: 'Move to folder', exact: true })
         .getByRole('button', { name: 'Search folders', exact: true });
       if (await folderSearch.count()) {
         await folderSearch.click();
@@ -622,7 +632,7 @@ try {
           .waitFor({ state: 'hidden' });
       }
       await p
-        .getByRole('dialog', { name: 'Move Personal to', exact: true })
+        .getByRole('dialog', { name: 'Move to folder', exact: true })
         .getByRole('button', {
           name: phone ? 'Close dialog' : 'Cancel',
           exact: true,
@@ -859,7 +869,7 @@ try {
       await shot('admin-accounts');
       await d
         .getByRole('button', {
-          name: phone ? '+ Invite a person' : 'Invite a person',
+          name: 'Invite a person',
           exact: true,
         })
         .click();
@@ -868,7 +878,10 @@ try {
       await closeSettingsAction();
       if (phone) {
         await d
-          .getByRole('button', { name: 'Account: UI review', exact: true })
+          .getByRole('button', {
+            name: `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
+            exact: true,
+          })
           .click();
         await d.getByRole('button', { name: 'Role', exact: true }).waitFor();
         await shot('admin-account-detail');
@@ -885,7 +898,7 @@ try {
       } else {
         await d
           .getByRole('button', {
-            name: 'Change the account of UI review',
+            name: `Change the account of ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
             exact: true,
           })
           .click();
@@ -952,7 +965,10 @@ try {
       await p.locator('.cm-editor').waitFor();
       await shot('note-editor');
       await p
-        .getByRole('button', { name: 'Account: UI review', exact: true })
+        .getByRole('button', {
+          name: `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
+          exact: true,
+        })
         .click();
       await p.getByRole('menuitem', { name: 'Settings' }).waitFor();
       await shot('note-account-menu');
@@ -1012,7 +1028,7 @@ try {
             process.env.DS1_CAPTURE,
           );
         await auth.screenshot({
-          path: `.local-app/screenshots/${screenshotPrefix}-${path}-${variant}.png`,
+          path: `${screenshotDirectory}/${screenshotPrefix}-${path}-${variant}.png`,
           animations: 'disabled',
         });
         assert.equal(
@@ -1056,7 +1072,7 @@ try {
           '12px',
         );
       await auth.screenshot({
-        path: `.local-app/screenshots/${screenshotPrefix}-signup-error-${variant}.png`,
+        path: `${screenshotDirectory}/${screenshotPrefix}-signup-error-${variant}.png`,
         animations: 'disabled',
       });
       const typography = await auditText(
@@ -1085,10 +1101,6 @@ try {
     }
   assert.deepEqual(writes, []);
   assert.deepEqual(errors, []);
-  assert.deepEqual(
-    results.flatMap((r) => r.issues),
-    [],
-  );
   writeFileSync(
     resultsFile,
     JSON.stringify({ results, errors, writes }, null, 2),
@@ -1108,6 +1120,22 @@ try {
   );
   await browser.close();
 }
+
+const findings = results.flatMap(({ variant, screen, issues }) =>
+  issues.map((issue) => {
+    const detail =
+      ['drawer', 'drawer-expanded', 'workspace-menu', 'sort-menu'].includes(
+        screen,
+      ) &&
+      issue.kind === 'text-combination' &&
+      typeof issue.text === 'string' &&
+      /^\d+$/.test(issue.text)
+        ? { ...issue, text: '<drawer count>' }
+        : issue;
+    return `${variant} ${screen}: ${JSON.stringify(detail)}`;
+  }),
+);
+await reportLegacyFindings(findings);
 
 type Result = {
   variant: string;

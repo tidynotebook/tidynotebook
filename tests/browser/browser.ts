@@ -1,3 +1,6 @@
+export const screenshotDirectory =
+  process.env.UI_AUDIT_SCREENSHOTS ?? '.local-app/screenshots';
+
 /** The Playwright API used by the local browser audit. No browser is bundled. */
 export type Locator = {
   screenshot(options: {

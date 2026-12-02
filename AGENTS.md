@@ -12,7 +12,7 @@ Skills are optional Markdown instructions for repeated tasks. They contain no sc
 - Use conventional commits. Never force push or push directly to main.
 - Commit the change, then test it in a fresh local Docker deployment.
 - Keep only one local core application deployment active. Local data is disposable.
-- Check the changed behavior in a browser. Inspect light and dark screenshots of changed screens.
+- For UI changes, run `pnpm test:ui-audit` against the local Docker deployment. Inspect the light and dark captures and include the changed states in the PR.
 - Run `pnpm verify` once at the end. It includes lint, builds, unit tests, and integration tests.
 - Fix a failed check and run that check again. Do not skip failures or weaken assertions.
 - Push, open a PR, and review your own diff. Include test results and relevant screenshots.

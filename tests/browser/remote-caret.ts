@@ -5,14 +5,19 @@ import { mkdirSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
-import { hasChromium, isRecord, type Browser } from './browser.ts';
+import {
+  screenshotDirectory,
+  hasChromium,
+  isRecord,
+  type Browser,
+} from './browser.ts';
 import {
   clearCollaborationFixtures,
   collaborationFixture,
 } from './collaboration-fixture.ts';
 
 const origin = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3000';
-const output = resolve('.local-app/screenshots');
+const output = resolve(screenshotDirectory);
 const marker = '- [ ] ';
 const lines = [
   'Caret position',
