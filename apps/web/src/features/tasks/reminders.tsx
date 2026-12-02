@@ -196,18 +196,23 @@ function AddReminder({
     Number.isInteger(Number(minutes)) &&
     Number(minutes) >= 0 &&
     Number(minutes) <= 40320;
-  const absolute = absoluteReminderTime(date, time);
+  const absolute = absoluteReminderTime(
+    date || floatingTimeAt(now, zone).date,
+    time,
+  );
   const fields =
     kind === 'relative'
       ? relativeValid
         ? { kind: 'relative' as const, minutes: Number(minutes) }
         : undefined
-      : absolute && {
-          kind: 'absolute' as const,
-          ...absolute,
-          occurrenceId,
-          spent: false,
-        };
+      : date && absolute
+        ? {
+            kind: 'absolute' as const,
+            ...absolute,
+            occurrenceId,
+            spent: false,
+          }
+        : undefined;
   async function add() {
     if (!fields || busy) return;
     setBusy(true);
@@ -325,6 +330,11 @@ function AddReminder({
                 label="Time"
                 placeholder="HH:MM"
                 value={time}
+                error={
+                  time.trim() && !absolute
+                    ? 'Enter a 24-hour time, such as 13:30.'
+                    : undefined
+                }
                 onChange={setTime}
               />
             </Stack>

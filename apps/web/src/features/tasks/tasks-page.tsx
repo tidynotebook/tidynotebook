@@ -243,7 +243,15 @@ function TaskListPage({
     const { newTaskDestination } = await import('./input.ts');
     const role = await enqueue(target, { operation: 'createTask', body });
     setAddedTo(
-      newTaskDestination(body, accountId, target, role, list.id, view.zoneOf),
+      newTaskDestination(
+        body,
+        accountId,
+        target,
+        role,
+        list.id,
+        scope.all ? null : workspaceId,
+        view.zoneOf,
+      ),
     );
   }
   async function act(target: string, command: QueuedTaskCommand) {

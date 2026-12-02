@@ -20,6 +20,7 @@ export function newTaskDestination(
   workspaceId: string,
   role: Role,
   list: TaskListId,
+  viewedWorkspace: string | null,
   zoneOf: (task: Task) => string,
 ) {
   const result = createTask(body, {
@@ -35,7 +36,10 @@ export function newTaskDestination(
   const { task } = result;
   const instant = Date.now();
   const zone = zoneOf(task);
-  if (rowsForList(list, [task], [], accountId, instant, zoneOf).length)
+  if (
+    (viewedWorkspace === null || task.workspaceId === viewedWorkspace) &&
+    rowsForList(list, [task], [], accountId, instant, zoneOf).length
+  )
     return null;
   const destination = taskLists.find(
     ({ id }) => id === taskDeadlineList(task, instant, zone),

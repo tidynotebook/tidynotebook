@@ -430,11 +430,14 @@ browser('press', 'ArrowLeft');
 browser('press', 'Enter');
 const reminderTime = '[role="dialog"] input[placeholder="HH:MM"]';
 assert.equal(browser('get', 'attr', reminderTime, 'type'), 'text');
-browser('fill', reminderTime, '1:30 PM');
+browser('fill', reminderTime, '13:60');
+browser('wait', '--text', 'Enter a 24-hour time, such as 13:30.');
+assert.equal(browser('get', 'attr', reminderTime, 'aria-invalid'), 'true');
 waitFor(
   "Array.from(document.querySelectorAll('[role=dialog] button')).some(button => button.textContent.trim() === 'Add reminder' && button.disabled)",
 );
 browser('fill', reminderTime, '13:30');
+assert.equal(browser('get', 'attr', reminderTime, 'aria-invalid'), 'false');
 reminderChoice('Add reminder');
 const otherLabel = new Intl.DateTimeFormat('en-GB', {
   weekday: 'short',
