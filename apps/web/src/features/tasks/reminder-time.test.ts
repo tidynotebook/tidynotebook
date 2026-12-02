@@ -3,7 +3,7 @@ import test from 'node:test';
 import { floatingTimeAt, resolveTaskTime } from '@notesapp/core';
 import { absoluteReminderTime } from './reminder-time.ts';
 
-test('reminder date and 24 hour time round trip in the task time zone', () => {
+await test('reminder date and 24 hour time round trip in the task time zone', () => {
   const zone = 'Asia/Kolkata';
   const chosen = absoluteReminderTime('2026-12-01', ' 13:30 ');
   assert.deepEqual(chosen, { date: '2026-12-01', time: '13:30' });
@@ -14,7 +14,7 @@ test('reminder date and 24 hour time round trip in the task time zone', () => {
   assert.deepEqual(floatingTimeAt(instant, zone), chosen);
 });
 
-test('a reminder needs a calendar date and a 24 hour time', () => {
+await test('a reminder needs a calendar date and a 24 hour time', () => {
   assert.equal(absoluteReminderTime('', '13:30'), undefined);
   assert.equal(absoluteReminderTime('2026-12-01', '1:30 PM'), undefined);
   assert.equal(absoluteReminderTime('2026-12-01', '24:00'), undefined);

@@ -21,7 +21,6 @@ import {
   Picker,
   Stack,
   TextField,
-  RepeatIcon,
   usePhonePicker,
 } from '@notesapp/ui';
 import { writableRepeat } from './input.ts';
@@ -324,7 +323,6 @@ function DeadlineForm({
             aria-label={
               'Repeat, ' + (value.repeat ? repeatLabel(value.repeat) : 'None')
             }
-            leading={<RepeatIcon className="size-icon-property text-muted" />}
             value={value.repeat ? repeatLabel(value.repeat) : 'None'}
             trailing={{ kind: 'value' }}
             onClick={() => setChoosingRepeat(true)}

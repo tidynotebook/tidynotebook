@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { taskTextEdit } from './detail-edit.ts';
 
-test('Enter and blur save only the changed field', () => {
+await test('Enter and blur save only the changed field', () => {
   assert.deepEqual(
     taskTextEdit('title', 'Draft', '  Updated\nname  ', 'enter'),
     {
@@ -20,7 +20,7 @@ test('Enter and blur save only the changed field', () => {
   });
 });
 
-test('Escape and invalid titles preserve the saved text', () => {
+await test('Escape and invalid titles preserve the saved text', () => {
   assert.equal(
     taskTextEdit('title', 'Draft', 'Discard this', 'escape'),
     undefined,

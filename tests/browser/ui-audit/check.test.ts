@@ -190,6 +190,27 @@ void test('C4 finds 28 px and 32 px actions in one region', () =>
     '<main><button style="height:32px">Cancel</button><button style="height:32px">Save</button></main>',
   ));
 
+void test('C4 compares the padding of fields with different line counts', () => {
+  const fields = (padding: number) => `<main>
+    <button data-button-role="field" style="display:block;border:0;padding:4px"><span data-field-value style="display:block">One line</span></button>
+    <button data-button-role="field" style="display:block;border:0;padding:${padding}px"><span data-field-value style="display:block">First line<br>Second line</span></button>
+  </main>`;
+  return cases('C4 control height', fields(8), fields(4));
+});
+
+void test('C4 compares calendar days with their peers inside the grid', () => {
+  const calendar = (
+    height: number,
+  ) => `<div role="dialog" aria-label="Reminder">
+    <div role="grid">
+      <button class="ui-calendar-day" style="height:28px">1</button>
+      <button class="ui-calendar-day" style="height:${height}px">2</button>
+    </div>
+    <button style="height:32px">Add reminder</button>
+  </div>`;
+  return cases('C4 control height', calendar(32), calendar(28));
+});
+
 void test('C7 finds a modal without a scrim', () => {
   const panel = (
     fill: string,
@@ -268,6 +289,24 @@ void test('C8 measures a control against the content edge', () => {
   return cases('C8 column alignment', column(8), column(0), {
     alignment: [
       { scope: 'main', reference: 'header', targets: 'button', edge: 'left' },
+    ],
+  });
+});
+
+void test('C8 measures a link label against a filled button edge', () => {
+  const column = (inset: number) => `<main style="width:300px;text-align:right">
+    <button id="add" style="height:32px;padding-inline:12px">Add task</button><br>
+    <button id="move" style="height:32px;border:0;padding-right:${inset}px">Move to today</button>
+  </main>`;
+  return cases('C8 column alignment', column(12), column(0), {
+    alignment: [
+      {
+        scope: 'main',
+        reference: '#add',
+        targets: '#move',
+        edge: 'right',
+        targetInk: true,
+      },
     ],
   });
 });

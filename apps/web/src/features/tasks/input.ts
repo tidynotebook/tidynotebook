@@ -1,5 +1,54 @@
-import { generateUUID, type RepeatRule, type Task } from '@notesapp/core';
+import {
+  createTask,
+  generateUUID,
+  type RepeatRule,
+  type Role,
+  type Task,
+} from '@notesapp/core';
 import type { CreateTaskInput, TaskRepeat } from '@notesapp/api-client';
+import {
+  rowsForList,
+  taskDeadlineList,
+  taskLists,
+  type TaskListId,
+} from './lists.ts';
+import { deadlineLabel } from './task-facts.tsx';
+
+export function newTaskDestination(
+  body: CreateTaskInput,
+  accountId: string,
+  workspaceId: string,
+  role: Role,
+  list: TaskListId,
+  zoneOf: (task: Task) => string,
+) {
+  const result = createTask(body, {
+    accountId,
+    workspaceId,
+    role,
+    member: () => true,
+    automaticId: null,
+    grantId: null,
+    clientId: null,
+  });
+  if (result.kind !== 'created') return null;
+  const { task } = result;
+  const instant = Date.now();
+  const zone = zoneOf(task);
+  if (rowsForList(list, [task], [], accountId, instant, zoneOf).length)
+    return null;
+  const destination = taskLists.find(
+    ({ id }) => id === taskDeadlineList(task, instant, zone),
+  );
+  return destination
+    ? {
+        taskId: task.id,
+        path: '/w/' + workspaceId + '/tasks/' + destination.id,
+        label: destination.label,
+        deadline: task.due ? deadlineLabel(task.due, instant, zone) : '',
+      }
+    : null;
+}
 
 export function writableRepeat(rule: RepeatRule): TaskRepeat {
   const p = rule.pattern;

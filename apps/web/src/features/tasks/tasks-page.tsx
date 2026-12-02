@@ -11,7 +11,6 @@ import {
 import type { CreateTaskInput, UpdateTaskInput } from '@notesapp/api-client';
 import { useTaskDirectory } from './members.tsx';
 import {
-  createTask,
   floatingTimeAt,
   generateUUID,
   taskDueState,
@@ -42,21 +41,11 @@ import {
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { useNow } from '../../shell/now.ts';
 import { TaskAvatar } from './task-avatar.tsx';
-import {
-  TaskCheck,
-  TaskFacts,
-  dayLabel,
-  deadlineLabel,
-} from './task-facts.tsx';
+import { TaskCheck, TaskFacts, dayLabel } from './task-facts.tsx';
 import { useTaskScope } from './scope.ts';
 import { useTasks } from './use-tasks.ts';
-import {
-  rowsForList,
-  taskDeadlineList,
-  taskLists,
-  type TaskRow,
-} from './lists.ts';
-import { orderNeighbours, reorderTasks, sameOrderGroup } from './order.ts';
+import { rowsForList, taskLists, type TaskRow } from './lists.ts';
+import { orderNeighbours, sameOrderGroup } from './order-neighbours.ts';
 import { useOlderCompletions } from './completed.ts';
 const TaskEditor = lazy(async () => ({
   default: (await import('./editor.tsx')).TaskEditor,
@@ -255,35 +244,11 @@ function TaskListPage({
     return role;
   }
   async function saveNewTask(target: string, body: CreateTaskInput) {
+    const { newTaskDestination } = await import('./input.ts');
     const role = await enqueue(target, { operation: 'createTask', body });
-    const result = createTask(body, {
-      accountId,
-      workspaceId: target,
-      role,
-      member: () => true,
-      automaticId: null,
-      grantId: null,
-      clientId: null,
-    });
-    setAddedTo(null);
-    if (result.kind !== 'created') return;
-    const { task } = result;
-    const instant = Date.now();
-    const zone = view.zoneOf(task);
-    if (
-      rowsForList(list.id, [task], [], accountId, instant, view.zoneOf).length
-    )
-      return;
-    const destination = taskLists.find(
-      ({ id }) => id === taskDeadlineList(task, instant, zone),
+    setAddedTo(
+      newTaskDestination(body, accountId, target, role, list.id, view.zoneOf),
     );
-    if (destination)
-      setAddedTo({
-        taskId: task.id,
-        path: '/w/' + target + '/tasks/' + destination.id,
-        label: destination.label,
-        deadline: task.due ? deadlineLabel(task.due, instant, zone) : '',
-      });
   }
   async function act(target: string, command: QueuedTaskCommand) {
     try {
@@ -354,28 +319,33 @@ function TaskListPage({
     orderedList &&
     !!scope.roles.get(task.workspaceId) &&
     scope.roles.get(task.workspaceId) !== 'viewer';
-  function move(source: Task, target: Task) {
-    if (!canMove(source) || !sameOrderGroup(source, target)) return;
-    const changes = reorderTasks(
-      rows.map((row) => row.task),
-      source,
-      target,
-    );
-    if (!view.store) return;
-    const commands = changes.map(({ task, position }): QueuedTaskCommand => ({
-      operation: 'updateTask',
-      taskId: task.id,
-      body: {
-        ...ids(),
-        seenRevision: task.revision,
-        command: { kind: 'reorder', position },
-      },
-    }));
-    void view.store.tasks
-      .enqueueBatch(accountId, source.workspaceId, commands)
-      .catch(() =>
-        setFailure('The new order could not be saved on this device.'),
+  async function move(source: Task, target: Task) {
+    if (!view.store || !canMove(source) || !sameOrderGroup(source, target))
+      return;
+    try {
+      const { reorderTasks } = await import('./order.ts');
+      const changes = reorderTasks(
+        rows.map(({ task }) => task),
+        source,
+        target,
       );
+      const commands = changes.map(({ task, position }): QueuedTaskCommand => ({
+        operation: 'updateTask',
+        taskId: task.id,
+        body: {
+          ...ids(),
+          seenRevision: task.revision,
+          command: { kind: 'reorder', position },
+        },
+      }));
+      await view.store.tasks.enqueueBatch(
+        accountId,
+        source.workspaceId,
+        commands,
+      );
+    } catch {
+      setFailure('The new order could not be saved on this device.');
+    }
   }
   const closeAdd = (restoreFocus: boolean) => {
     setAdding(false);
@@ -703,7 +673,7 @@ function TaskListPage({
                     dragging.current = null;
                     if (source) {
                       event.preventDefault();
-                      move(source, task);
+                      void move(source, task);
                     }
                   }}
                   gap={2}
@@ -817,7 +787,7 @@ function TaskListPage({
                                 label: 'Move up',
                                 disabled: !before,
                                 onSelect: () => {
-                                  if (before) move(task, before);
+                                  if (before) void move(task, before);
                                 },
                               },
                               {
@@ -825,7 +795,7 @@ function TaskListPage({
                                 label: 'Move down',
                                 disabled: !after,
                                 onSelect: () => {
-                                  if (after) move(task, after);
+                                  if (after) void move(task, after);
                                 },
                               },
                             ]

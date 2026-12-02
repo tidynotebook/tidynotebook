@@ -43,7 +43,7 @@ export type Alignment = {
   targets: string;
   edge: 'left' | 'right';
   text?: string;
-  ink?: boolean;
+  targetInk?: boolean;
 };
 
 export type CheckOptions = {
@@ -465,6 +465,8 @@ export function checkLayout(options: CheckOptions) {
     const css = getComputedStyle(control);
     const row = control.matches(layoutRow);
     const buttonRole = control.getAttribute('data-button-role');
+    const calendar =
+      control.matches('.ui-calendar-day') && control.closest('[role="grid"]');
     const action =
       control.matches('button') &&
       !!control.textContent?.trim() &&
@@ -479,9 +481,11 @@ export function checkLayout(options: CheckOptions) {
           )) ??
       control.parentElement?.closest(controlRegion) ??
       document.body;
-    const role = row
-      ? `row ${control.getAttribute('data-ui-row') ?? ''}`.trim()
-      : (buttonRole ?? 'button action');
+    const role = calendar
+      ? 'calendar day'
+      : row
+        ? `row ${control.getAttribute('data-ui-row') ?? ''}`.trim()
+        : (buttonRole ?? 'button action');
     const copy = row ? control.querySelector('.ui-settings-copy') : null;
     const controlBox = row
       ? control.querySelector('.ui-settings-control')
@@ -493,7 +497,8 @@ export function checkLayout(options: CheckOptions) {
       ),
     );
     const category = contentHeight ? `${role}|${contentHeight}` : role;
-    const parent = row ? (control.parentElement ?? region) : region;
+    const parent =
+      calendar || (row ? (control.parentElement ?? region) : region);
     const groups = controlGroups.get(parent) ?? new Map<string, Element[]>();
     controlGroups.set(parent, groups);
     const items = groups.get(category) ?? [];
@@ -503,7 +508,13 @@ export function checkLayout(options: CheckOptions) {
   for (const groups of controlGroups.values()) {
     for (const [category, items] of groups) {
       const role = category.split('|')[0];
-      const heights = items.map((item) => Math.round(bounds(item).height));
+      const heights = items.map((item) => {
+        const value = item.querySelector('[data-field-value]');
+        return Math.round(
+          bounds(item).height -
+            (role === 'field' && value ? bounds(value).height : 0),
+        );
+      });
       if (Math.max(...heights) - Math.min(...heights) <= tolerance) continue;
       const distinct = [...new Set(heights)].sort((a, b) => a - b);
       add(
@@ -682,7 +693,7 @@ export function checkLayout(options: CheckOptions) {
     targets: selector,
     edge,
     text,
-    ink,
+    targetInk,
   } of options.alignment ?? []) {
     for (const parent of document.querySelectorAll(scope)) {
       if (!visible(parent) || !inActiveLayer(parent)) continue;
@@ -692,13 +703,13 @@ export function checkLayout(options: CheckOptions) {
         if (!visible(target) || target === anchor || !inActiveLayer(target))
           continue;
         if (text !== undefined && target.textContent?.trim() !== text) continue;
-        const position = (element: Element) => {
-          if (!ink) return bounds(element)[edge];
+        const position = () => {
+          if (!targetInk) return bounds(target)[edge];
           const range = document.createRange();
-          range.selectNodeContents(element);
+          range.selectNodeContents(target);
           return range.getBoundingClientRect()[edge];
         };
-        const offset = position(target) - position(anchor);
+        const offset = position() - bounds(anchor)[edge];
         if (Math.abs(offset) > tolerance)
           add(
             'C8 column alignment',

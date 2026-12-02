@@ -130,7 +130,7 @@ const taskAlignment: Alignment[] = [
     targets: 'button',
     text: 'Move to today',
     edge: 'right',
-    ink: true,
+    targetInk: true,
   },
 ];
 const deadlineAlignment: Alignment[] = [
