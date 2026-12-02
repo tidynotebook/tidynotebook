@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { startsGroup } from './menu-groups.ts';
+import { resolveMenuPath, startsGroup } from './menu-groups.ts';
 
 const starts = (
   items: readonly { readonly group?: string | undefined }[],
@@ -39,4 +39,20 @@ await test('a row with no group next to a group row is a group of its own', () =
 await test('an index outside the list starts no group', () => {
   assert.equal(startsGroup([{ group: 'a' }, { group: 'b' }], 2), false);
   assert.equal(startsGroup([{ group: 'a' }, { group: 'b' }], -1), false);
+});
+
+await test('an open submenu reflects the current options after an update', () => {
+  const options = (disabled: boolean) => [
+    { id: 'invite', submenu: [{ id: 'accept', disabled }] },
+  ];
+  const path = ['invite'];
+  assert.equal(
+    resolveMenuPath(options(true), path)?.submenu?.submenu?.[0]?.disabled,
+    true,
+  );
+  assert.equal(
+    resolveMenuPath(options(false), path)?.submenu?.submenu?.[0]?.disabled,
+    false,
+  );
+  assert.equal(resolveMenuPath([], path), null);
 });

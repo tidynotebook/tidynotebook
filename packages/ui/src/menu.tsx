@@ -61,7 +61,7 @@ import {
   rowClassName,
 } from './control-classes.ts';
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from './icons.tsx';
-import { startsGroup } from './menu-groups.ts';
+import { resolveMenuPath, startsGroup } from './menu-groups.ts';
 import {
   overlayMargin,
   placeOverlay,
@@ -273,26 +273,16 @@ function MenuList({
   const [[path, focusIndex], setNavigation] = useState<
     readonly [path: readonly string[], focusIndex: number]
   >([[], initialIndex]);
-  let level: readonly MenuItem[] = [...rootItems, ...rootPinned];
-  let parentRows = level;
-  let submenu: MenuItem | undefined;
-  for (const id of path) {
-    const item = level.find((row) => row.id === id);
-    if (item?.submenu === undefined) {
-      setNavigation([[], 0]);
-      break;
-    }
-    submenu = item;
-    parentRows = level;
-    level = item.submenu;
-  }
+  const current = resolveMenuPath([...rootItems, ...rootPinned], path);
+  if (!current) setNavigation([[], 0]);
+  const submenu = current?.submenu;
 
   const items = submenu?.submenu ?? rootItems;
   const back = (): void => {
-    const index = parentRows
+    const index = current?.parentRows
       .filter((row) => !row.disabled)
       .findIndex((row) => row === submenu);
-    setNavigation([path.slice(0, -1), Math.max(0, index)]);
+    setNavigation([path.slice(0, -1), Math.max(0, index ?? 0)]);
   };
   const pinned: readonly MenuItem[] = submenu
     ? [
@@ -827,8 +817,10 @@ function MenuSheet({
   readonly header?: ReactNode;
   readonly onClose: (restoreFocus: boolean) => void;
 }): ReactNode {
-  const [path, setPath] = useState<readonly MenuItem[]>([]);
-  const submenu = path.at(-1);
+  const [path, setPath] = useState<readonly string[]>([]);
+  const current = resolveMenuPath([...items, ...pinned], path);
+  if (!current) setPath([]);
+  const submenu = current?.submenu;
   const choices = submenu?.submenu ?? items;
   const leadingSlot = [...choices, ...pinned].some(
     (item) => item.icon !== undefined,
@@ -836,7 +828,7 @@ function MenuSheet({
   const back = () => setPath(path.slice(0, -1));
   const run = (item: MenuItem) => {
     if (item.submenu) {
-      setPath([...path, item]);
+      setPath([...path, item.id]);
       return;
     }
     onClose(true);

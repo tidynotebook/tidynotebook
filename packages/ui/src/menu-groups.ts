@@ -21,3 +21,19 @@ export function startsGroup(
   if (group === undefined && previous === undefined) return false;
   return group !== previous;
 }
+
+export function resolveMenuPath<
+  Item extends { readonly id: string; readonly submenu?: readonly Item[] },
+>(items: readonly Item[], path: readonly string[]) {
+  let rows = items;
+  let parentRows = items;
+  let submenu: Item | undefined;
+  for (const id of path) {
+    const item = rows.find((row) => row.id === id);
+    if (!item?.submenu) return null;
+    submenu = item;
+    parentRows = rows;
+    rows = item.submenu;
+  }
+  return { submenu, parentRows };
+}
