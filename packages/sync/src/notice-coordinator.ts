@@ -1,8 +1,8 @@
 /**
- * The notice coordinator of one account in the lease tab (records 0124, 0130).
+ * The notice coordinator of one account in a tab (records 0124, 0130).
  *
- * The coordinator holds the one notice stream of the tab while the tab holds
- * the sender lease and the server offers the stream. It sends the whole
+ * The coordinator holds the notice stream while the server offers it.
+ * A caller can limit the stream to the tab that holds the lease. It sends the whole
  * subscription set with a newer generation each time the set changes, and it
  * turns what the server sends into wakes of the engines:
  *
@@ -58,7 +58,7 @@ export type NoticeHandlers = {
 
 /** What the coordinator needs from the tab. */
 export type CoordinatorPorts = {
-  readonly keeper: LeaseKeeper;
+  readonly keeper?: LeaseKeeper;
   /** Whether the server offers the subprotocol of the stream now. */
   readonly offered: () => Promise<boolean>;
   /** Opens the transport. */
@@ -123,6 +123,7 @@ export function createNoticeCoordinator(
   const random = ports.random ?? Math.random;
   let checking = false;
   let stopLease: (() => void) | null = null;
+  const canConnect = (): boolean => ports.keeper?.held() ?? true;
 
   const setAccepted = (next: number | null): void => {
     const before = accepted !== null;
@@ -232,7 +233,7 @@ export function createNoticeCoordinator(
 
   const connect = async (): Promise<void> => {
     if (!running || socket !== null || end !== null || checking) return;
-    if (!ports.keeper.held()) return;
+    if (!canConnect()) return;
     checking = true;
     let offered = false;
     try {
@@ -243,7 +244,7 @@ export function createNoticeCoordinator(
       checking = false;
     }
     if (!running || socket !== null || end !== null) return;
-    if (!offered || !ports.keeper.held()) {
+    if (!offered || !canConnect()) {
       later();
       return;
     }
@@ -285,10 +286,11 @@ export function createNoticeCoordinator(
     start: () => {
       if (running) return;
       running = true;
-      stopLease = ports.keeper.onChange((held) => {
-        if (held) void connect();
-        else close();
-      });
+      stopLease =
+        ports.keeper?.onChange((held) => {
+          if (held) void connect();
+          else close();
+        }) ?? null;
       void connect();
     },
     stop: () => {

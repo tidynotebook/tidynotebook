@@ -28,11 +28,7 @@ import {
   type Preferences,
   type Workspace,
 } from '@notesapp/api-client';
-import {
-  defaultSpellCheck,
-  generateUUID,
-  isThemeFamilyId,
-} from '@notesapp/core';
+import { defaultSpellCheck, isThemeFamilyId } from '@notesapp/core';
 import { openLocalStore } from '@notesapp/storage-browser';
 import {
   createSyncEngine,
@@ -162,7 +158,6 @@ const SessionContext = createContext<SessionValue>({
 });
 
 const cachedAccountKey = 'notesapp.cached-account';
-const syncWorkerKey = 'notesapp.sync-worker';
 
 /**
  * Reads one member of an unknown stored value.
@@ -296,19 +291,6 @@ function rememberAccount(account: Account | null): void {
   }
 }
 
-/** Keeps one lease owner through reloads, but not across independent tabs. */
-function syncWorkerId(): string {
-  try {
-    const stored = window.sessionStorage.getItem(syncWorkerKey);
-    if (stored !== null && stored !== '') return stored;
-    const created = generateUUID();
-    window.sessionStorage.setItem(syncWorkerKey, created);
-    return created;
-  } catch {
-    return generateUUID();
-  }
-}
-
 const SyncSessionContext = createContext<SyncSession | null>(null);
 
 /** The notices of this tab and its account, or `null` before both exist. */
@@ -350,6 +332,7 @@ function useTabNotices(
   store: LocalStore | null,
   accountId: string | null,
   syncSession: SyncSession,
+  currentTabId: () => Promise<string>,
 ): TabNotices | null {
   const [notices, setNotices] = useState<TabNotices | null>(null);
   useEffect(() => {
@@ -413,13 +396,20 @@ function useTabNotices(
       hidden = false;
       const pending = stopped;
       if (pending === null) return;
-      const restart = (): void => {
-        if (!active || hidden || stopped !== pending) return;
-        tab = startTabNotices(dependencies);
-        stopped = null;
-        setNotices(tab);
-      };
-      void pending.then(restart, restart);
+      void Promise.all([pending.catch(() => {}), currentTabId()]).then(
+        ([, id]) => {
+          if (
+            !active ||
+            hidden ||
+            stopped !== pending ||
+            id !== syncSession.ownerId
+          )
+            return;
+          tab = startTabNotices(dependencies);
+          stopped = null;
+          setNotices(tab);
+        },
+      );
     };
     window.addEventListener('pagehide', onHide);
     window.addEventListener('pageshow', onShow);
@@ -431,7 +421,7 @@ function useTabNotices(
       shutdown();
       setNotices(null);
     };
-  }, [store, accountId, syncSession]);
+  }, [store, accountId, syncSession, currentTabId]);
   return notices;
 }
 
@@ -1695,11 +1685,15 @@ export function useRequestSync(): () => void {
  */
 export function AppProviders({
   children,
+  tabId,
+  currentTabId,
 }: {
   readonly children: ReactNode;
+  readonly tabId: string;
+  readonly currentTabId: () => Promise<string>;
 }): ReactNode {
   const origin = useMemo(() => window.location.origin, []);
-  const syncSession = useMemo(() => createSyncSession(syncWorkerId()), []);
+  const syncSession = useMemo(() => createSyncSession(tabId), [tabId]);
   const storeValue = useStoreLoader(origin);
   const [generation, setGeneration] = useState(0);
   const session = useSessionLoader(generation);
@@ -1733,6 +1727,7 @@ export function AppProviders({
     storeValue.store,
     session.account?.accountId ?? null,
     syncSession,
+    currentTabId,
   );
   useEffect(() => {
     if (syncAccountId === null) return;

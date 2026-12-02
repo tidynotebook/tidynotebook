@@ -1,6 +1,6 @@
 /**
  * Checks of the notices of two tabs of one account, over one fake channel,
- * one lease row, one fake stream and one driven clock.
+ * one lease row, fake streams and one driven clock.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -184,7 +184,11 @@ await test('the lease tab serves the open workspace of another tab', async () =>
     generation: 1,
     workspaceIds: [w1, w2],
   });
-  assert.equal(world.streams.has('tab-b'), false);
+  assert.deepEqual(world.accept('tab-b'), {
+    kind: 'subscribe',
+    generation: 1,
+    workspaceIds: [w2],
+  });
   await a.stop();
   await b.stop();
 });
@@ -208,8 +212,7 @@ await test('a notice wakes the engine of its workspace in the lease tab', async 
 });
 
 await test('a change of the account reaches every tab of the account', async () => {
-  // Only the lease tab holds the stream, and each tab shows the account, so
-  // a lock or an unlock reaches them all (record 0201).
+  // A tab without an accepted subscription also hears the account change.
   const world = new World();
   const a = world.tab('tab-a');
   await world.advance(0);
@@ -253,7 +256,7 @@ await test('a tab that leaves or goes silent leaves the set', async () => {
   await c.stop();
 });
 
-await test('a second tab takes the lease and the stream when the first stops', async () => {
+await test('a second tab keeps its own stream and takes the lease when the first stops', async () => {
   const world = new World();
   const a = world.tab('tab-a');
   await world.advance(0);
@@ -261,12 +264,14 @@ await test('a second tab takes the lease and the stream when the first stops', a
   b.open(w2);
   await world.advance(0);
   assert.equal(world.streams.has('tab-a'), true);
+  const followerStream = world.streams.get('tab-b');
+  assert.ok(followerStream);
   await a.stop();
   assert.equal(world.owner, null);
   assert.equal(world.streams.has('tab-a'), false);
   await world.advance(Math.floor(leaseTtlMs / 3));
   assert.equal(await b.gate.hold(), true);
-  assert.equal(world.streams.has('tab-b'), true);
+  assert.equal(world.streams.get('tab-b'), followerStream);
   await b.stop();
 });
 

@@ -1,6 +1,5 @@
 import {
   encodeSyncNoticesMessage,
-  readSyncNoticesMessage,
   type SyncNoticesClientMessage,
   type SyncNoticesServerMessage,
 } from '@notesapp/api-client';
@@ -8,10 +7,10 @@ import {
  * The sync notices of one tab and one account (records 0124, 0130).
  *
  * This module joins the parts of `@notesapp/sync` for the browser. The lease
- * keeper holds the sender lease for the tab. The tabs of the account state
- * their open workspace on a `BroadcastChannel`, and the lease tab serves the
- * live ones. The coordinator holds the one stream while the tab holds the
- * lease, and it turns notices into wakes of the engines that registered here.
+ * keeper holds the sender lease for the tab. Tabs share their open workspace
+ * so the lease holder can run the sync engines for them. Each tab has its own
+ * stream for live edits and presence. The coordinator turns notices into
+ * wakes of the engines that registered here.
  *
  * Each engine of the tab reads the gate and the interval below, and each
  * registers its wake. A wake asks for a pass and changes no local state.
@@ -170,7 +169,6 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
   });
 
   const coordinator = createNoticeCoordinator(deps.accountId, {
-    keeper,
     offered: deps.offered,
     open: deps.connect,
     encode: (generation, workspaceIds) =>
@@ -185,18 +183,12 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
     wakeAll,
     // Each engine checks the session before its next pass.
     sessionEnded: wakeAll,
-    // Only the lease tab holds the stream, so it tells the other tabs of
-    // the account too.
     accountChanged: () => {
       accountChanged();
-      channel.post({ kind: 'account', tabId: deps.tabId });
+      if (keeper.held()) channel.post({ kind: 'account', tabId: deps.tabId });
     },
     liveMessage: (message) => {
       deliverLive(message);
-      channel.post({
-        kind: 'live-output',
-        frame: message === null ? null : JSON.stringify(message),
-      });
       if (message?.kind === 'ready') watchPresence();
     },
     schedule: deps.schedule,
@@ -204,15 +196,12 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
 
   let presenceGeneration = 0;
   function watchPresence(): void {
-    if (!keeper.held()) return;
     presenceGeneration += 1;
     coordinator.sendLive(
       encodeSyncNoticesMessage({
         kind: 'watchWorkspacePresence',
         generation: presenceGeneration,
-        workspaceIds: [
-          ...new Set([...(own === null ? [] : [own]), ...served]),
-        ].slice(0, 16),
+        workspaceIds: own === null ? [] : [own],
       }),
     );
   }
@@ -238,31 +227,10 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
     channel.post({ kind: 'interest', tabId: deps.tabId, workspaceId: own });
   };
   channel.onMessage((value) => {
-    if (
-      value !== null &&
-      typeof value === 'object' &&
-      'kind' in value &&
-      'frame' in value
-    ) {
-      if (
-        value.kind === 'live-input' &&
-        keeper.held() &&
-        typeof value.frame === 'string'
-      ) {
-        coordinator.sendLive(value.frame);
-        return;
-      }
-      if (value.kind === 'live-output' && !keeper.held()) {
-        if (typeof value.frame === 'string')
-          deliverLive(readSyncNoticesMessage(value.frame));
-        else if (value.frame === null) deliverLive(null);
-        return;
-      }
-    }
     const message = readTabMessage(value);
     if (message === null || message.tabId === deps.tabId) return;
     if (message.kind === 'account') {
-      accountChanged();
+      if (!coordinator.healthy()) accountChanged();
       return;
     }
     const now = deps.clock();
@@ -296,9 +264,7 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
     gate: keeper.gate,
     sendLive: (message) => {
       if (stopped) return;
-      const frame = encodeSyncNoticesMessage(message);
-      if (keeper.held()) coordinator.sendLive(frame);
-      else channel.post({ kind: 'live-input', frame });
+      coordinator.sendLive(encodeSyncNoticesMessage(message));
     },
     onLive: (listener) => {
       liveListeners.add(listener);
@@ -343,9 +309,12 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
     suspend: async () => {
       if (stopped) return;
       cancelResume();
+      coordinator.stop();
       await keeper.stop();
       cancelResume = deps.schedule(suspendMs, () => {
-        if (!stopped) keeper.start();
+        if (stopped) return;
+        keeper.start();
+        coordinator.start();
       });
     },
     stop: async () => {
