@@ -864,6 +864,7 @@ export async function runCollaborationAudit(
             ),
           );
         } else {
+          await viewer.mouse.move(0, 0);
           assert.equal(
             await inviteActions
               .getByRole('menuitem', { name: 'Back', exact: true })
