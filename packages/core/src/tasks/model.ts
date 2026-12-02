@@ -43,6 +43,7 @@ export interface Task extends TaskFields {
     readonly clientId: string | null;
   } | null;
   readonly createdBy: string;
+  readonly createdAt?: string;
   readonly createdByGrant: string | null;
   readonly trashedAt: string | null;
   readonly trashToken: string | null;

@@ -533,7 +533,7 @@ export function Menu({
           iconOnly: children === undefined,
           iconSize,
           compact,
-          endAligned: trigger === 'value',
+          textEdge: trigger === 'value' ? 'end' : undefined,
         });
 
   const triggerContent =
@@ -563,7 +563,7 @@ export function Menu({
 
   return (
     <div
-      className={`relative flex items-center ${trigger === 'avatar' ? 'coarse:max-md:-me-2' : ''}`}
+      className={`relative flex min-w-0 max-w-full items-center ${trigger === 'avatar' ? 'coarse:max-md:-me-2' : ''}`}
       ref={rootRef}
     >
       <span

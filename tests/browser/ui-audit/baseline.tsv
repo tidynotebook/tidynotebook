@@ -1,11 +1,1 @@
 Mode	State	Rule	Finding	Subject	Measurement	Count
-desktop-dark	tasks-composer-typing	C2 mark spacing	V6	Task match highlight	-	2
-desktop-dark	tasks-details-recurring	C1 ellipsis	V28	Second Tuesday of each month	-	1
-desktop-dark	tasks-today-composer	C8 column alignment	V5	svg / left	4 px	1
-desktop-light	tasks-composer-typing	C2 mark spacing	V6	Task match highlight	-	2
-desktop-light	tasks-details-recurring	C1 ellipsis	V28	Second Tuesday of each month	-	1
-desktop-light	tasks-today-composer	C8 column alignment	V5	svg / left	4 px	1
-phone-dark	tasks-composer-typing	C2 mark spacing	V6	Task match highlight	-	2
-phone-dark	tasks-today-composer	C8 column alignment	V5	svg / left	4 px	1
-phone-light	tasks-composer-typing	C2 mark spacing	V6	Task match highlight	-	2
-phone-light	tasks-today-composer	C8 column alignment	V5	svg / left	4 px	1

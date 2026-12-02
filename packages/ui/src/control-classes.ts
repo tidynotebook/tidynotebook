@@ -189,7 +189,7 @@ export function buttonClassName(
     readonly iconSize?: IconSize | undefined;
     readonly compact?: boolean | undefined;
     readonly settingsRow?: boolean;
-    readonly endAligned?: boolean;
+    readonly textEdge?: 'start' | 'end' | undefined;
     readonly className?: string | undefined;
   } = {},
 ): string {
@@ -216,22 +216,27 @@ export function buttonClassName(
     rail: square,
     stack: 'h-compact-control coarse:h-touch-target coarse:min-w-touch-target',
   } as const;
-  const textPadding = options.endAligned
-    ? 'ps-2 narrow-coarse:ps-4'
-    : property
-      ? 'px-1'
-      : field
-        ? 'px-2'
-        : size === 'compact' && !compact
-          ? 'px-2 narrow-coarse:px-4'
-          : 'px-3 narrow-coarse:px-4';
+  const textPadding =
+    options.textEdge === 'end'
+      ? 'ps-2 narrow-coarse:ps-4'
+      : options.textEdge === 'start'
+        ? 'pe-2 narrow-coarse:pe-4'
+        : property
+          ? 'px-1'
+          : field
+            ? 'px-2'
+            : size === 'compact' && !compact
+              ? 'px-2 narrow-coarse:px-4'
+              : 'px-3 narrow-coarse:px-4';
   const sizeClass = options.iconOnly
     ? `ui-icon-button ${iconSizes[options.iconSize ?? 'header']} p-0 ${compact && options.iconSize === 'row' ? 'fine:pl-1' : ''}`
     : size === 'segment'
       ? 'min-w-0 px-1 h-control coarse:h-touch-target'
-      : `${compactSize ? 'h-compact-control' : 'h-control'} ${textPadding} coarse:h-touch-target coarse:min-w-touch-target`;
+      : field
+        ? `${textPadding} py-1 coarse:py-touch-row`
+        : `${compactSize ? 'h-compact-control' : 'h-control'} ${textPadding} coarse:h-touch-target coarse:min-w-touch-target`;
   return [
-    `ui-button inline-flex shrink-0 cursor-pointer items-center ${field ? 'min-w-0 max-w-full justify-start' : 'justify-center'} ${property ? 'gap-1 text-secondary' : field ? 'gap-2 text-body' : 'gap-2 text-label'} whitespace-nowrap rounded-md no-underline ${transitionSurface} ${compact ? 'focus-visible:outline-none' : field || options.iconOnly ? focusOutlineInset : focusOutline} disabled:cursor-not-allowed`,
+    `ui-button inline-flex shrink-0 cursor-pointer items-center ${field ? 'min-w-0 max-w-full justify-start text-left' : 'justify-center'} ${property ? 'min-w-0 max-w-full gap-1 text-secondary' : field ? 'gap-2 text-body' : 'gap-2 text-label'} ${field ? '' : 'whitespace-nowrap'} rounded-md no-underline ${transitionSurface} ${compact ? 'focus-visible:outline-none' : field || options.iconOnly ? focusOutlineInset : focusOutline} disabled:cursor-not-allowed`,
     variantClass,
     sizeClass,
     options.className ?? '',
@@ -547,13 +552,30 @@ export function inlineFieldClassName(): string {
  * Its text areas have no border or ring. The title uses a separate text
  * layer for highlights, so its native text stays transparent.
  */
-export function inlineTextAreaClassName(part: 'title' | 'description'): string {
+export function inlineTextAreaClassName(
+  part: 'title' | 'description' | 'detail-title',
+): string {
   const text =
     part === 'title'
       ? 'relative wrap-anywhere text-body placeholder:text-body text-transparent'
-      : 'text-secondary placeholder:text-secondary text-strong';
-  return `block w-full resize-none field-sizing-content border-0 bg-transparent caret-strong outline-none coarse:min-h-touch-target placeholder:text-muted ${text}`;
+      : part === 'detail-title'
+        ? 'text-title-header text-strong'
+        : 'text-secondary placeholder:text-secondary text-strong';
+  return `block w-full resize-none field-sizing-content border-0 bg-transparent caret-strong outline-none coarse:min-h-touch-target coarse:py-touch-row placeholder:text-muted ${text}`;
 }
+
+export const inlineTaskEditTarget = 'coarse:min-h-touch-target';
+
+export const taskPropertyRowClassName = '-ms-1';
+
+// The mirror and the textarea share word spacing so match padding keeps the caret in place.
+const taskTitleSpacing = '[word-spacing:var(--spacing)]';
+export const taskTitleMatchClasses = {
+  input: taskTitleSpacing,
+  mirror: `pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap wrap-anywhere text-body text-strong coarse:py-touch-row ${taskTitleSpacing}`,
+  match:
+    '-mx-0.5 box-decoration-clone rounded-sm bg-accent-match px-0.5 text-accent-match-text',
+};
 
 /** The classes of the parts of one checkbox and its label. */
 export type CheckboxClassNames = {

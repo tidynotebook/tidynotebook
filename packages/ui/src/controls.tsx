@@ -156,6 +156,7 @@ export function Button({
   optical = false,
   hideTextOnPhone = false,
   truncateLabel = false,
+  textEdge,
   iconSize,
   ref: nativeRef,
   ...nativeProps
@@ -197,6 +198,7 @@ export function Button({
   readonly optical?: boolean;
   readonly hideTextOnPhone?: boolean;
   readonly truncateLabel?: boolean;
+  readonly textEdge?: 'start' | 'end' | undefined;
 }): ReactNode {
   const settingsRow = useSettingsRowActions();
   const hasChildren = children !== undefined && children !== null;
@@ -208,12 +210,16 @@ export function Button({
     iconOnly: !hasChildren,
     iconSize,
     compact,
+    textEdge,
     className: extraClassName,
   });
 
   const name = buttonName({ label, title, hasText: hasChildren });
   const labelClassName =
-    [hideTextOnPhone && 'max-md:hidden', truncateLabel && 'truncate']
+    [
+      hideTextOnPhone && 'max-md:hidden',
+      (truncateLabel || size === 'property') && 'truncate',
+    ]
       .filter(Boolean)
       .join(' ') || undefined;
   const content =

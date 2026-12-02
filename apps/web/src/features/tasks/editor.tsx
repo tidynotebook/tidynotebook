@@ -19,12 +19,12 @@ import {
   WorkspaceIcon,
   Notice,
   Menu,
-  kbdClassName,
   inlineTextAreaClassName,
   LoadingState,
   taskBoxClassName,
   taskCheckTargetClassName,
   rowClassName,
+  taskPropertyRowClassName,
 } from '@notesapp/ui';
 import { ReminderButton } from './reminders.tsx';
 import { TaskChoices } from './task-choices.tsx';
@@ -238,14 +238,19 @@ export function TaskEditor({
     >
       <Inline
         gap={2}
+        align="start"
         className={rowClassName({
+          density: 'list',
+          contentEdge: true,
           interactive: false,
-          className: 'items-start! focus-within:bg-hover',
+          className: 'items-start! bg-hover',
         })}
       >
         <span
           aria-hidden="true"
-          className={taskCheckTargetClassName() + ' h-lh!'}
+          className={
+            taskCheckTargetClassName() + ' h-lh! coarse:h-touch-target!'
+          }
         >
           <span className={taskBoxClassName()} />
         </span>
@@ -294,7 +299,7 @@ export function TaskEditor({
               </p>
             ),
           )}
-          <Inline gap={1} wrap>
+          <Inline gap={1} wrap className={taskPropertyRowClassName}>
             <TaskDeadline
               due={due}
               needsTime={reminders.some((r) => r.kind !== 'absolute')}
@@ -322,19 +327,21 @@ export function TaskEditor({
               accountId={accountId}
               setPriority={setPriority}
               setAssignee={setAssignee}
-            />
-            <ReminderButton
-              draft={{
-                reminders,
-                remove: (id) =>
-                  setReminders((values) => values.filter((r) => r.id !== id)),
-              }}
-              due={due}
-              occurrenceId={occurrenceId}
-              save={async (reminder) =>
-                setReminders((values) => [...values, reminder])
-              }
-            />
+            >
+              <ReminderButton
+                draft={{
+                  reminders,
+                  remove: (id) =>
+                    setReminders((values) => values.filter((r) => r.id !== id)),
+                }}
+                due={due}
+                zone={dueZone}
+                occurrenceId={occurrenceId}
+                save={async (reminder) =>
+                  setReminders((values) => [...values, reminder])
+                }
+              />
+            </TaskChoices>
             {workspaces.length > 0 && (
               <Menu
                 trigger="property"
@@ -362,17 +369,6 @@ export function TaskEditor({
           )}
           {failure && <Notice tone="problem" message={failure} />}
         </Stack>
-      </Inline>
-      <Inline
-        gap={2}
-        className="text-secondary text-muted max-md:hidden coarse:hidden"
-      >
-        <span>
-          <kbd className={kbdClassName()}>Enter</kbd> adds
-        </span>
-        <span>
-          <kbd className={kbdClassName()}>Esc</kbd> cancels
-        </span>
       </Inline>
     </Stack>
   );

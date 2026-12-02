@@ -4338,6 +4338,10 @@ export type WorkspaceTask = {
         clientId: string | null;
     } | null;
     createdBy: Uuid;
+    /**
+     * The time recorded when this task was created, when available.
+     */
+    createdAt?: string;
     createdByGrant: string | null;
     trashedAt: string | null;
     trashToken: Uuid | null;

@@ -28,11 +28,12 @@ assert.equal(browser('get', 'text', headerAdd), 'Add task');
 browser('focus', headerAdd);
 browser('press', 'Enter');
 browser('wait', '#task-title');
-assert.equal(browser('is', 'visible', '#task-line kbd'), 'true');
+assert.equal(browser('is', 'visible', '#task-line kbd'), 'false');
 assert.equal(browser('get', 'attr', '#task-title', 'aria-required'), 'true');
 const taskRowFill =
   'getComputedStyle(document.querySelector("#task-title").closest(".ui-tree-row")).backgroundColor';
-waitFor(taskRowFill + ' !== "rgba(0, 0, 0, 0)"');
+const composerFill = browser('eval', taskRowFill);
+assert.notEqual(composerFill, '"rgba(0, 0, 0, 0)"');
 browser('fill', '#task-title', 'p1');
 browser('wait', '#task-line [aria-label="Priority, P1"]');
 browser('press', 'Enter');
@@ -84,7 +85,7 @@ browser('click', 'main h1');
 waitFor(
   "document.querySelector('#task-title').value === 'Pay the parking fine '",
 );
-waitFor(taskRowFill + ' === "rgba(0, 0, 0, 0)"');
+assert.equal(browser('eval', taskRowFill), composerFill);
 browser('fill', '#task-title', title + ' p1');
 browser('press', 'Tab');
 waitFor('document.activeElement.matches(' + JSON.stringify(description) + ')');
@@ -412,13 +413,32 @@ browser('press', 'Enter');
 waitFor("document.activeElement?.textContent.trim() === 'Before the deadline'");
 
 reminderChoice('At a time');
+browser('wait', '[aria-label="Calendar"]');
 reminderChoice('Add reminder');
 browser('wait', reminderButton('09:00'));
 browser('click', reminderButton('09:00'));
 reminderChoice('Remove ' + futureLabel + ', 09:00');
 reminderChoice('At a time');
 const otherDate = new Date(future.getTime() - 86_400_000);
-browser('fill', 'input[type="date"]', otherDate.toISOString().slice(0, 10));
+const calendarDay = new Intl.DateTimeFormat(undefined, {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+const otherDay = browser(
+  'eval',
+  `new Intl.DateTimeFormat(navigator.language, ${JSON.stringify(calendarDay.resolvedOptions())}).format(new Date(${otherDate.getTime()}))`,
+);
+reminderChoice(JSON.parse(otherDay));
+const reminderTime = '[role="dialog"] input[placeholder="HH:MM"]';
+assert.equal(browser('get', 'attr', reminderTime, 'type'), 'text');
+browser('fill', reminderTime, '1:30 PM');
+waitFor(
+  "Array.from(document.querySelectorAll('[role=dialog] button')).some(button => button.textContent.trim() === 'Add reminder' && button.disabled)",
+);
+browser('fill', reminderTime, '13:30');
 reminderChoice('Add reminder');
 const otherLabel = new Intl.DateTimeFormat('en-GB', {
   weekday: 'short',
@@ -426,9 +446,22 @@ const otherLabel = new Intl.DateTimeFormat('en-GB', {
   month: 'short',
   timeZone: 'UTC',
 }).format(otherDate);
-browser('wait', reminderButton(otherLabel + ', 09:00'));
+browser('wait', reminderButton(otherLabel + ', 13:30'));
 browser('focus', '#task-title');
-browser('press', 'Escape');
+browser('press', 'Enter');
+browser('wait', notice + ' a');
+browser('click', notice + ' a');
+const reminderRow =
+  '[data-task-row]:has([aria-label="Complete Review reminder labels"]) [data-task-list-row]';
+browser('wait', reminderRow);
+browser('click', reminderRow);
+const exactReminder =
+  '[aria-label=' +
+  JSON.stringify('Remove reminder, ' + otherLabel + ', 13:30') +
+  ']';
+browser('wait', exactReminder);
+browser('reload');
+browser('wait', exactReminder);
 
 browser('set', 'viewport', '390', '844');
 browser('open', inbox);
@@ -438,6 +471,40 @@ browser('wait', '#task-title');
 assert.equal(browser('is', 'visible', '#task-line kbd'), 'false');
 browser('press', 'Escape');
 
+browser('set', 'viewport', '1440', '900');
+browser('open', address);
+const editTitle = '[aria-label^="Edit task name,"]';
+const titleField = 'textarea[aria-label="Task name"]';
+const descriptionField = 'textarea[aria-label="Description"]';
+browser('wait', editTitle);
+waitFor(
+  String.raw`Array.from(document.querySelectorAll('span')).some(span => /^Added by you, today \d{2}:\d{2}\.$/.test(span.textContent))`,
+);
+browser('focus', editTitle);
+browser('press', 'Enter');
+browser('fill', titleField, title + ' updated');
+browser('press', 'Enter');
+const updatedTitle =
+  '[aria-label=' +
+  JSON.stringify('Edit task name, ' + title + ' updated') +
+  ']';
+browser('wait', updatedTitle);
+waitFor(
+  `document.activeElement === document.querySelector(${JSON.stringify(updatedTitle)})`,
+);
+browser('click', '[aria-label="Edit description"]');
+browser('fill', descriptionField, 'Ask for a Thursday morning slot.');
+browser('press', 'Tab');
+browser('wait', '--text', 'Ask for a Thursday morning slot.');
+browser('click', updatedTitle);
+browser('fill', titleField, 'Discard this');
+browser('press', 'Escape');
+browser('wait', updatedTitle);
+assert.equal(browser('is', 'visible', titleField), 'false');
+browser('reload');
+browser('wait', updatedTitle);
+browser('wait', '--text', 'Ask for a Thursday morning slot.');
+
 browser('set', 'device', 'iPhone 12');
 browser('open', inbox);
 browser('wait', headerAdd);
@@ -445,3 +512,10 @@ browser('click', headerAdd);
 browser('wait', '#task-title');
 assert.equal(browser('is', 'visible', '#task-line kbd'), 'false');
 browser('press', 'Escape');
+browser('open', address);
+browser('wait', updatedTitle);
+browser('click', updatedTitle);
+browser('fill', titleField, 'Discard on phone');
+browser('press', 'Escape');
+browser('wait', '[role="dialog"] ' + updatedTitle);
+assert.equal(browser('is', 'visible', titleField), 'false');

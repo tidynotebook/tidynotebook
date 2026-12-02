@@ -4886,6 +4886,11 @@ export const sharedDefinitions: JsonSchema = {
         "createdBy": {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
         },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time recorded when this task was created, when available."
+        },
         "createdByGrant": {
           "oneOf": [
             {
