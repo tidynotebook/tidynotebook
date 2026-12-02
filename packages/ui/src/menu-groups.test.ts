@@ -42,7 +42,12 @@ await test('an index outside the list starts no group', () => {
 });
 
 await test('an open submenu reflects the current options after an update', () => {
-  const options = (disabled: boolean) => [
+  type Option = {
+    readonly id: string;
+    readonly disabled?: boolean;
+    readonly submenu?: readonly Option[];
+  };
+  const options = (disabled: boolean): readonly Option[] => [
     { id: 'invite', submenu: [{ id: 'accept', disabled }] },
   ];
   const path = ['invite'];
