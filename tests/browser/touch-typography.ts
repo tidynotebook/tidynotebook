@@ -1013,6 +1013,18 @@ try {
       );
       const auth = await guest.newPage();
       for (const path of ['login', 'signup']) {
+        if (path === 'signup')
+          await guest.route('**/api/setup', (route) =>
+            route.fulfill({
+              json: {
+                initialized: true,
+                openRegistration: true,
+                passwordReset: true,
+                newAccountTrialSeconds: null,
+                legalDocuments: null,
+              },
+            }),
+          );
         await auth.goto(`${base}/${path}`);
         await auth.locator('input[type="email"]').waitFor();
         if (process.env.DS1_CAPTURE)

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import type { Locator, Page } from 'playwright-core';
 import type { Alignment } from './check.ts';
 import type { Fixture } from './fixture.ts';
@@ -801,9 +802,7 @@ export function inventory(fixture: Fixture): State[] {
     }),
     ...[
       ['login', '/login', /^Sign in$/],
-      ['signup', '/signup', /^Create an account$/],
       ['verify', '/verify', /./],
-      ['forgot-password', '/forgot-password', 'Reset your password'],
       ['reset-password', '/reset-password', 'Choose a new password'],
       ['invitation', fixture.invitation, 'Make your account'],
       ['join-workspace', fixture.join, /Join|invitation/],
@@ -823,6 +822,48 @@ export function inventory(fixture: Fixture): State[] {
         public: true,
       };
     }),
+    ...(
+      [
+        ['signup', 'openRegistration', 'Account registration'],
+        ['forgot-password', 'passwordReset', 'Password reset'],
+      ] as const
+    ).flatMap(([name, flag, feature]) =>
+      [true, false].map((enabled): State => {
+        const message = `${feature} is off on this installation.`;
+        return {
+          name: 'public-' + name + (enabled ? '' : '-off'),
+          path: '/' + name,
+          ready: (page) =>
+            enabled
+              ? page.getByLabel('Email address', { exact: true })
+              : page.getByText(message, { exact: true }),
+          public: true,
+          prepare: async (ui) => {
+            await ui.page.route('**/api/setup', (route) =>
+              route.fulfill({
+                json: {
+                  initialized: true,
+                  openRegistration: false,
+                  passwordReset: false,
+                  newAccountTrialSeconds: null,
+                  legalDocuments: null,
+                  [flag]: enabled,
+                },
+              }),
+            );
+          },
+          ...(!enabled && {
+            act: async (ui) => {
+              assert.equal(await ui.page.locator('form').count(), 0);
+              const back = ui.page.getByRole('link', {
+                name: 'Back to sign in',
+              });
+              assert.equal(await back.getAttribute('href'), '/login');
+            },
+          }),
+        };
+      }),
+    ),
     {
       name: 'public-portal',
       path: '/portal',
