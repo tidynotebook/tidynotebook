@@ -181,6 +181,12 @@
   --spacing-select-edge: calc(var(--spacing-icon-inline) + 5 * var(--spacing));
   --spacing-icon-row-action: var(--spacing-icon-inline);
   --spacing-icon-toolbar: var(--spacing-icon-inline);
+  --spacing-sheet-close-offset: calc(
+    (var(--spacing-compact-control) - var(--spacing-icon-toolbar)) / 2
+  );
+  --spacing-touch-sheet-close-offset: calc(
+    (var(--spacing-touch-target) - var(--spacing-icon-toolbar)) / 2
+  );
   /*
    * The height of the frame: the visible part of the screen, which
    * `shell/viewport-fit.ts` writes while the iOS keyboard is open, and the

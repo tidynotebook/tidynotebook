@@ -72,7 +72,7 @@ export function PhoneSheetHeader({
       <Inline
         gap={0}
         justify="end"
-        className="-me-1.5 shrink-0 coarse:-me-3 narrow-coarse:-me-3.5"
+        className="-me-sheet-close-offset shrink-0 coarse:-me-touch-sheet-close-offset"
       >
         {trailing ? <HeaderSlot targetWidth>{trailing}</HeaderSlot> : null}
         <span data-header-slot="trailing" className="inline-flex shrink-0">
