@@ -126,7 +126,9 @@ export type { WikiConversion, WikiResolver } from './wiki-links.ts';
 export {
   convertWikiLinks,
   noteLinkLabel,
+  readWikiLink,
   standardNoteLink,
   wikiLinkResolver,
+  wikiNotePath,
 } from './wiki-links.ts';
 export { headingSlug } from './heading-slug.ts';

@@ -40,7 +40,11 @@ import { useLocation, useNavigate } from 'react-router';
 import { getFile, listDeletedFiles } from '@notesapp/api-client';
 import type { LocalFileSummary, LocalStore } from '@notesapp/sync';
 import type { LinkTarget } from '@notesapp/editor';
-import { classifyUrl } from '@notesapp/markdown';
+import {
+  classifyUrl,
+  wikiLinkResolver,
+  wikiNotePath,
+} from '@notesapp/markdown';
 
 import { problemMessage, useWorkspace } from '../../app.tsx';
 import {
@@ -77,6 +81,7 @@ import {
 } from './note-state-pages.tsx';
 import { StaleDraftRecovery } from './stale-draft-recovery.tsx';
 import { recordTiming } from './timing.ts';
+import { useCreateNote } from '../notes/new-note.tsx';
 
 // Each mounted loader owns its Suspense preview across route transitions.
 const createNoteOpens = () =>
@@ -204,6 +209,16 @@ export function NoteEditorLoader({
   const statusKind = useRef<NoteLoadStatus['kind']>(status.kind);
   statusKind.current = status.kind;
   const [linkNotice, setLinkNotice] = useState('');
+  const reportLinkedNote = useCallback(
+    (message: string | null) => setLinkNotice(message ?? ''),
+    [],
+  );
+  const { openOrCreate } = useCreateNote(
+    store,
+    accountId,
+    workspaceId,
+    reportLinkedNote,
+  );
   const routeState: unknown = location.state;
   const routeFields =
     routeState !== null && typeof routeState === 'object'
@@ -598,7 +613,10 @@ export function NoteEditorLoader({
       onPublish={role === 'owner' || role === 'admin' ? onPublish : undefined}
       onHeadReplaced={reopen}
       onOpenLink={(target: LinkTarget): void => {
-        const action = resolveLinkAction(target.target, status.path);
+        const action =
+          target.kind === 'wiki'
+            ? target
+            : resolveLinkAction(target.target, status.path);
         if (action.kind === 'note-id') {
           setLinkNotice('');
           void navigate(`/w/${workspaceId}/notes/${action.fileId}`);
@@ -612,7 +630,7 @@ export function NoteEditorLoader({
           });
           return;
         }
-        if (action.kind === 'note-path') {
+        if (action.kind === 'wiki' || action.kind === 'note-path') {
           void (async (): Promise<void> => {
             let files: readonly LocalFileSummary[];
             try {
@@ -623,13 +641,30 @@ export function NoteEditorLoader({
               // the note states that cause once (`lib/local-write.ts`).
               return;
             }
-            const found = files.find(
-              (file) =>
-                file.kind === 'note' &&
-                !file.deleted &&
-                file.path === action.path,
+            const notes = files.filter(
+              (file) => file.kind === 'note' && !file.deleted,
             );
+            const path =
+              action.kind === 'wiki'
+                ? wikiLinkResolver(notes.map((note) => note.path))(
+                    action.target,
+                    status.path,
+                  )
+                : action.path;
+            const found = notes.find((note) => note.path === path);
             if (found === undefined) {
+              if (
+                action.kind === 'wiki' &&
+                role !== undefined &&
+                role !== 'viewer'
+              ) {
+                const missingPath = wikiNotePath(action.target, status.path);
+                if (missingPath !== null) {
+                  setLinkNotice('');
+                  openOrCreate(missingPath);
+                  return;
+                }
+              }
               setLinkNotice(missingNoteNotice);
               return;
             }

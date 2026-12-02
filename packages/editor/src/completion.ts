@@ -3,9 +3,7 @@
  *
  * Notes link with standard Markdown links (records 0004 and 0172). This
  * module offers the note list when the person types `](`, and it accepts the
- * familiar `[[` trigger as well. Both insert the same standard link, so no
- * `[[` ever stays in the text and the stored file is plain Markdown that any
- * other editor reads.
+ * familiar `[[` trigger as well. Both insert the same standard link.
  *
  * A person who types a whole `[[Note]]` instead of choosing from the list
  * gets the same link when they type its closing brackets and the note is

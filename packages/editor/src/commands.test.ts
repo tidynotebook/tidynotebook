@@ -79,6 +79,25 @@ await test('a link answers on either of its own edges', () => {
   assert.equal(spanAt(doc, 33), null);
 });
 
+await test('a stored wiki link opens a named note and literal brackets stay text', () => {
+  const doc = 'See [[Meeting notes|the meeting]].';
+  assert.deepEqual(linkSpanAt(stateOf(doc), doc.indexOf('the meeting')), {
+    from: 4,
+    to: doc.length - 1,
+    target: { kind: 'wiki', target: 'Meeting notes' },
+  });
+  for (const literal of [
+    '`[[Meeting notes]]`',
+    '\\[[Meeting notes]]',
+    '[label [[Meeting notes]]](https://example.com)',
+  ]) {
+    assert.notEqual(
+      linkSpanAt(stateOf(literal), literal.indexOf('Meeting'))?.target.kind,
+      'wiki',
+    );
+  }
+});
+
 await test('what names no target places the caret instead', () => {
   // A footnote, a reference link, a bare bracket pair and the target of an
   // image each name no address to open, so a click on them stays a click.

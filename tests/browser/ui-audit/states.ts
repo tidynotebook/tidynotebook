@@ -436,6 +436,13 @@ export function inventory(fixture: Fixture): State[] {
       name: 'note-plan',
       path: plan,
       ready: noteReady,
+      act: async (ui) => {
+        await expect(
+          ui.page
+            .locator('.cm-content')
+            .getByRole('link', { name: 'Meeting notes', exact: true }),
+        );
+      },
       alignment: noteAlignment,
     },
     { name: 'note-meeting', path: meeting, ready: noteReady },

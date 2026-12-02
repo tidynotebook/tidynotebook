@@ -41,6 +41,7 @@ export function useCreateNote(
    * A chosen name is made free in the folder; with none, "New note" is.
    */
   readonly create: (folder?: string, template?: string, name?: string) => void;
+  readonly openOrCreate: (path: string) => void;
   readonly error: string | null;
 } {
   const navigate = useNavigate();
@@ -58,7 +59,12 @@ export function useCreateNote(
   }, [store, accountId, workspaceId]);
 
   const create = useCallback(
-    (folder = '', template?: string, name?: string): void => {
+    (
+      folder = '',
+      template?: string,
+      name?: string,
+      exactPath?: string,
+    ): void => {
       const scope = currentScope.current;
       if (scope === null || !scope.active || scope.workspaceId !== workspaceId)
         return;
@@ -96,12 +102,22 @@ export function useCreateNote(
           } catch {
             taken = [];
           }
-          // A name that became taken since the dialog checked it is made
-          // free, so the note is never lost to a clash.
           const path =
-            name === undefined
+            exactPath ??
+            (name === undefined
               ? freeNotePath(taken, folder)
-              : freeNamedPath(taken, folder, cleanNoteBaseName(name));
+              : freeNamedPath(taken, folder, cleanNoteBaseName(name)));
+          if (exactPath !== undefined && taken.includes(path)) {
+            const files = await store.listLocalFiles(accountId, workspaceId);
+            const found = files.find(
+              (file) =>
+                file.kind === 'note' && !file.deleted && file.path === path,
+            );
+            if (found === undefined) report('This note name is in use.');
+            else if (report(null) && isCurrent())
+              await navigate(`/w/${workspaceId}/notes/${found.fileId}`);
+            return;
+          }
           const fileId = generateUUID();
           const draft = newNoteDraft({
             accountId,
@@ -124,6 +140,8 @@ export function useCreateNote(
           await navigate(`/w/${workspaceId}/notes/${fileId}`, {
             state: { focusNoteText: true, noteName: displayNoteName(path) },
           });
+        } catch {
+          report('The note could not be opened on this device.');
         } finally {
           if (creating.current === attempt) creating.current = null;
         }
@@ -132,5 +150,9 @@ export function useCreateNote(
     [store, accountId, workspaceId, navigate, onError, onCreationStart],
   );
 
-  return { create, error };
+  const openOrCreate = useCallback(
+    (path: string) => create('', undefined, undefined, path),
+    [create],
+  );
+  return { create, openOrCreate, error };
 }
