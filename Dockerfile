@@ -21,7 +21,8 @@ RUN npm install -g --ignore-scripts pnpm@12.3.4
 WORKDIR /app
 COPY pnpm-lock.yaml pnpm-workspace.yaml .npmrc .pnpmfile.cjs ./
 COPY patches ./patches
-RUN pnpm fetch
+# The install applies workspace patches to a new virtual store.
+RUN pnpm fetch && rm -rf node_modules
 
 # Copy every workspace manifest that the context keeps, so the frozen install
 # compares each one with the lockfile. tools/check-versions.mjs holds the list.
