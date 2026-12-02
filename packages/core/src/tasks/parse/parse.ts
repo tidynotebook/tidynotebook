@@ -29,6 +29,9 @@ export interface TaskParseContext {
   readonly timeZone: string;
   readonly dateOrder: DateOrder;
   readonly members: readonly TaskMember[];
+  readonly assigneeChoices?: readonly (InputRange & {
+    readonly accountId: string;
+  })[];
 }
 
 type ParsedValue =
@@ -130,9 +133,14 @@ export function parseTaskInput(text: string, context: TaskParseContext) {
   let zone = context.timeZone;
   for (const { members, ...span } of memberMatches(text, context.members)) {
     if (!free(span)) continue;
-    const [member] = members;
+    const choice = context.assigneeChoices?.find(
+      (item) => item.start === span.start && item.end === span.end,
+    );
+    const selected =
+      choice && members.find((member) => member.accountId === choice.accountId);
+    const member = selected ?? members[0];
     if (!member) continue;
-    if (members.length > 1) {
+    if (members.length > 1 && !selected) {
       occupied.push(span);
       issues.push({
         ...span,

@@ -142,6 +142,41 @@ await test('member input accepts unique names and prefixes, including accents', 
     'priya',
   );
 });
+await test('a member choice accepts only the selected match at its range', () => {
+  const people = {
+    ...context,
+    members: [
+      { name: 'Priya Rao', accountId: 'rao' },
+      { name: 'Priya Shah', accountId: 'shah' },
+    ],
+  };
+  const input = 'Meet +Priya';
+  const choice = { start: 5, end: 11, accountId: 'shah' };
+  assert.deepEqual(
+    parseTaskInput(input, { ...people, assigneeChoices: [choice] }),
+    {
+      title: 'Meet',
+      parts: [{ start: 5, end: 11, kind: 'assignee', value: 'shah' }],
+      issues: [],
+    },
+  );
+  for (const assigneeChoice of [
+    { ...choice, accountId: 'someone-else' },
+    { ...choice, start: 0 },
+  ])
+    assert.equal(
+      parseTaskInput(input, { ...people, assigneeChoices: [assigneeChoice] })
+        .issues[0]?.reason,
+      'ambiguous_member',
+    );
+  assert.deepEqual(
+    parseTaskInput(input + ' +Priya', {
+      ...people,
+      assigneeChoices: [choice, { start: 12, end: 18, accountId: 'rao' }],
+    }).issues,
+    [{ start: 12, end: 18, reason: 'conflict' }],
+  );
+});
 await test('a date follows the assignee and account date order', () => {
   const west = {
     ...context,

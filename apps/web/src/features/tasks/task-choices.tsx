@@ -12,9 +12,50 @@ import {
   ChoiceRow,
   Picker,
 } from '@notesapp/ui';
-import { useId, useRef, useState, type ReactNode } from 'react';
+import {
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { TaskAvatar } from './task-avatar.tsx';
 import { taskMemberName } from '../../lib/task-member-name.ts';
+
+export function moveAssigneeFocus(event: KeyboardEvent, list: HTMLElement) {
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+  const rows = [...list.querySelectorAll<HTMLButtonElement>('[data-menu-row]')];
+  if (!rows.length) return;
+  event.preventDefault();
+  const index = rows.findIndex((item) => item === event.target);
+  const next = event.key === 'ArrowDown' ? index + 1 : Math.max(0, index) - 1;
+  rows[(next + rows.length) % rows.length]?.focus();
+}
+
+export function AssigneeMemberRow({
+  member,
+  accountId,
+  selected,
+  choose,
+}: {
+  member: TaskMember & Pick<TaskDirectoryMember, 'colorSlot'>;
+  accountId: string;
+  selected: boolean;
+  choose: (id: string) => void;
+}) {
+  const label = taskMemberName(member.name);
+  return (
+    <ChoiceRow
+      item={{
+        id: member.accountId,
+        label: member.accountId === accountId ? label + ' (you)' : label,
+        icon: <TaskAvatar name={label} slot={member.colorSlot} />,
+        selected,
+        onSelect: () => choose(member.accountId),
+      }}
+    />
+  );
+}
 
 export function TaskFieldRow({
   label,
@@ -132,23 +173,9 @@ function AssigneePicker({
     setOpen(false);
     anchor.current?.focus();
   }
-  function option(memberId: string, label: string, icon: ReactNode) {
-    const selected = memberId === (assignee ?? '');
-    return (
-      <ChoiceRow
-        key={memberId}
-        item={{
-          id: memberId,
-          label,
-          icon,
-          selected,
-          onSelect: () => {
-            setAssignee(memberId);
-            close();
-          },
-        }}
-      />
-    );
+  function choose(id: string) {
+    setAssignee(id);
+    close();
   }
   return (
     <>
@@ -180,20 +207,7 @@ function AssigneePicker({
           <Stack
             gap={1}
             pad={1}
-            onKeyDown={(event) => {
-              if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-              const rows = Array.from(
-                event.currentTarget.querySelectorAll('button'),
-              );
-              if (!rows.length) return;
-              event.preventDefault();
-              const index = rows.findIndex((item) => item === event.target);
-              const next =
-                event.key === 'ArrowDown'
-                  ? index + 1
-                  : (index < 0 ? 0 : index) - 1;
-              rows[(next + rows.length) % rows.length]?.focus();
-            }}
+            onKeyDown={(event) => moveAssigneeFocus(event, event.currentTarget)}
           >
             <TextField
               id={id + '-search'}
@@ -205,22 +219,27 @@ function AssigneePicker({
               onChange={setSearch}
             />
             <Stack role="menu" aria-label="Members" gap={0}>
-              {matches.map((member) => {
-                const label = taskMemberName(member.name);
-                return option(
-                  member.accountId,
-                  member.accountId === accountId ? label + ' (you)' : label,
-                  <TaskAvatar name={label} slot={member.colorSlot} />,
-                );
-              })}
+              {matches.map((member) => (
+                <AssigneeMemberRow
+                  key={member.accountId}
+                  member={member}
+                  accountId={accountId}
+                  selected={member.accountId === assignee}
+                  choose={choose}
+                />
+              ))}
               {'unassigned'.includes(query) && (
                 <>
                   {matches.length > 0 && <Divider />}
-                  {option(
-                    '',
-                    'Unassigned',
-                    <PersonIcon className="text-muted" />,
-                  )}
+                  <ChoiceRow
+                    item={{
+                      id: '',
+                      label: 'Unassigned',
+                      icon: <PersonIcon className="text-muted" />,
+                      selected: !assignee,
+                      onSelect: () => choose(''),
+                    }}
+                  />
                 </>
               )}
             </Stack>

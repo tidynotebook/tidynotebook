@@ -27,6 +27,7 @@ export type Rule =
   | 'C4 control height'
   | 'C7 scrim'
   | 'C8 column alignment'
+  | 'C8 assignee choices'
   | 'C9 type role'
   | 'C9 task title spacing'
   | 'C10 touch target'
@@ -1195,7 +1196,8 @@ export function checkLayout(options: CheckOptions) {
   const inlineOptions = (panel: Element) =>
     !panel.matches('[popover]') &&
     panel.matches(menu) &&
-    !!panel.parentElement?.closest(`${dialog}, [popover]`) &&
+    (!!panel.parentElement?.closest(`${dialog}, [popover]`) ||
+      panel.matches('#task-line [data-assignee-choices]')) &&
     !['absolute', 'fixed'].includes(getComputedStyle(panel).position);
   const overlayAlignment = (panel: Element, subject: string) => {
     const alignment = panel.getAttribute('data-overlay-align');
@@ -1302,6 +1304,49 @@ export function checkLayout(options: CheckOptions) {
             label(item),
             `${round(bounds(text).left - bounds(first).left)} px label offset`,
           );
+      }
+  }
+
+  if (state === 'tasks-composer-ambiguous') {
+    const field = document.querySelector('#task-title');
+    const choices = document.querySelector(
+      '#task-line [data-assignee-choices]',
+    );
+    const rows = choices ? shown(choices, 'button') : [];
+    if (!field || rows.length < 2)
+      add('C8 assignee choices', 'Choose a member', 'Missing assignee rows');
+    else
+      for (const item of rows) {
+        const avatar = item.querySelector('[data-presence-slot]');
+        const text = item.querySelector('[data-menu-label]');
+        if (
+          !item.matches('[data-menu-row][role="menuitemradio"]') ||
+          !avatar ||
+          !text ||
+          !avatar.classList.contains('rounded-full')
+        )
+          add(
+            'C8 assignee choices',
+            label(item),
+            'Missing shared row or initial avatar',
+          );
+        else if (
+          Math.abs(bounds(item).left - bounds(field).left) > tolerance ||
+          Math.abs(
+            bounds(avatar).left -
+              bounds(item).left -
+              parseFloat(getComputedStyle(item).paddingLeft),
+          ) > tolerance ||
+          !['left', 'start'].includes(getComputedStyle(text).textAlign)
+        )
+          add(
+            'C8 assignee choices',
+            label(text),
+            'Choice does not start at the composer text edge',
+          );
+        const size = bounds(item).height;
+        if (Math.abs(size - (coarse ? 44 : 28)) > tolerance)
+          add('C4 control height', label(item), `${round(size)} px`);
       }
   }
 

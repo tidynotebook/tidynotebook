@@ -325,16 +325,71 @@ export function inventory(fixture: Fixture): State[] {
       ready: taskRow,
       act: async (ui) => {
         await ui.composer();
-        await ui.page.locator('#task-title').pressSequentially('Meet +Priya');
-        await expect(ui.page.getByText('Choose a member', { exact: true }));
-        await ui.page.locator('#task-title').press('Enter');
-        await expect(ui.page.getByText('Choose a member', { exact: true }));
+        const title = ui.page.locator('#task-title');
+        const choices = ui.page.getByRole('menu', { name: 'Choose a member' });
+        const rows = choices.getByRole('menuitemradio');
+        const source = 'Review the budget +Priya';
+        await title.pressSequentially(source);
         await expect(
-          ui.page.getByRole('button', { name: 'Priya Shah', exact: true }),
+          choices.getByRole('menuitemradio', {
+            name: 'Priya Shah',
+            exact: true,
+          }),
         );
         await expect(
-          ui.page.getByRole('button', { name: 'Priya Rao', exact: true }),
+          choices.getByRole('menuitemradio', {
+            name: 'Priya Rao',
+            exact: true,
+          }),
         );
+        await title.press('Enter');
+        await expect(choices);
+        await title.press('ArrowDown');
+        assert.ok(
+          await rows.first().evaluate((row) => row === document.activeElement),
+        );
+        await rows.first().press('Escape');
+        await expect(choices, 'hidden');
+        assert.equal(await title.inputValue(), source);
+        assert.ok(
+          await title.evaluate((field) => field === document.activeElement),
+        );
+        await title.press('Enter');
+        await expect(choices);
+        await title.press('ArrowDown');
+        await rows.first().press('ArrowDown');
+        assert.ok(
+          await rows.last().evaluate((row) => row === document.activeElement),
+        );
+        await rows.last().press('ArrowUp');
+        assert.ok(
+          await rows.first().evaluate((row) => row === document.activeElement),
+        );
+        const name = await rows
+          .first()
+          .locator('[data-menu-label]')
+          .innerText();
+        await rows.first().press('Enter');
+        await expect(choices, 'hidden');
+        await expect(
+          ui.page.getByRole('button', {
+            name: 'Assignee, ' + name,
+            exact: true,
+          }),
+        );
+        const mark = ui.page
+          .locator('#task-line mark')
+          .filter({ hasText: /^\+Priya$/ });
+        await expect(mark);
+        await title.press('End');
+        await title.pressSequentially(' tomorrow');
+        await expect(mark);
+        await title.press('Home');
+        await title.pressSequentially('Please ');
+        await expect(mark);
+        await title.fill('');
+        await title.fill(source);
+        await expect(choices);
       },
     },
     {
