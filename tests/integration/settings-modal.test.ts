@@ -27,6 +27,7 @@ import {
 } from 'react-router';
 import { setLastAdministrator } from './support/administration-settings-fixture.ts';
 import {
+  failSettingsLoad,
   finishSettingsLoad,
   finishSettingsPlaceholderLoad,
 } from './support/settings-load-gate.ts';
@@ -108,13 +109,14 @@ const folderFixture = new URL(
   import.meta.url,
 ).href;
 const loadFailure = '?load-failure';
-let importFailureHost = false;
+const contentFailure = '?content-failure';
+let failureHost = '';
 const hooks = registerHooks({
   resolve(specifier, context, next) {
     const parent = context.parentURL ?? '';
-    if (importFailureHost && specifier.endsWith('/shell/settings-modal.js')) {
+    if (failureHost && specifier.endsWith('/shell/settings-modal.js')) {
       const resolved = next(specifier, context);
-      return { ...resolved, url: resolved.url + loadFailure };
+      return { ...resolved, url: resolved.url + failureHost };
     }
     if (specifier === './settings-loading.js') {
       if (parent.endsWith(`/shell/settings-modal.js${loadFailure}`))
@@ -129,12 +131,16 @@ const hooks = registerHooks({
         };
     }
     if (
-      parent.replace(loadFailure, '').endsWith('/shell/settings-modal.js') &&
+      parent.split('?')[0]?.endsWith('/shell/settings-modal.js') &&
       specifier.endsWith('/accounts/account-settings.js')
     )
       return {
-        url: new URL('./support/settings-loading-fixture.ts', import.meta.url)
-          .href,
+        url: new URL(
+          parent.endsWith(contentFailure)
+            ? './support/settings-failure-fixture.ts'
+            : './support/settings-loading-fixture.ts',
+          import.meta.url,
+        ).href,
         shortCircuit: true,
       };
     if (parent.includes('/apps/web/dist/')) {
@@ -169,6 +175,7 @@ const { createRoot } = await import('react-dom/client');
 const { SettingsModalHost, useOpenSettings } =
   await import('../../apps/web/dist/shell/settings-modal.js');
 let SettingsHost = SettingsModalHost;
+let useSettingsOpener = useOpenSettings;
 const { LegacySettingsRedirect } =
   await import('../../apps/web/dist/shell/legacy-settings.js');
 const { AdministrationRedirect } =
@@ -232,7 +239,7 @@ function LocationProbe(): ReactNode {
 
 /** A page with an open note: a field with unsaved text and the opener. */
 function NotePage(): ReactNode {
-  const openSettings = useOpenSettings();
+  const openSettings = useSettingsOpener();
   const [text, setText] = useState('Unsaved draft');
   const counted = useRef(false);
   useEffect(() => {
@@ -499,29 +506,37 @@ function currentSettingsRows(): string[] {
 }
 
 await test('a missing Settings placeholder keeps the note open and shows a close control', async () => {
-  importFailureHost = true;
+  failureHost = loadFailure;
   try {
-    SettingsHost = (await import('../../apps/web/dist/shell/settings-modal.js'))
-      .SettingsModalHost;
+    const failed = await import('../../apps/web/dist/shell/settings-modal.js');
+    SettingsHost = failed.SettingsModalHost;
+    useSettingsOpener = failed.useOpenSettings;
   } finally {
-    importFailureHost = false;
+    failureHost = '';
   }
   try {
     await show('/w/one/notes/n1');
     const note = container.querySelector('textarea');
-    await act(async () => button('Manage templates', container).click());
+    const open = button('Manage templates', container);
+    await act(async () => {
+      open.focus();
+      open.click();
+    });
     assert.equal(
       dialog()?.querySelector('[role="alert"]')?.textContent,
       'Could not load settings.',
     );
     assertElement(container.querySelector('textarea'), note);
     await act(async () => button('Close dialog').click());
+    await settle();
     assert.equal(dialog(), null);
     assert.equal(address, '/w/one/notes/n1');
     assertElement(container.querySelector('textarea'), note);
+    assertElement(document.activeElement, open);
     assert.equal(note?.value, 'Unsaved draft');
   } finally {
     SettingsHost = SettingsModalHost;
+    useSettingsOpener = useOpenSettings;
   }
 });
 
@@ -575,6 +590,44 @@ await test('pending Settings keeps the note and route controls through loading a
   assert.equal(note?.value, 'Unsaved draft');
   assert.equal(mounts, 1);
   await act(async () => button('Close Settings').click());
+});
+
+await test('closing Settings after a load failure returns focus to its opener', async () => {
+  failureHost = contentFailure;
+  try {
+    const failed = await import('../../apps/web/dist/shell/settings-modal.js');
+    SettingsHost = failed.SettingsModalHost;
+    useSettingsOpener = failed.useOpenSettings;
+  } finally {
+    failureHost = '';
+  }
+  try {
+    await show('/w/one/notes/n1');
+    const open = button('Manage templates', container);
+    await act(async () => {
+      open.focus();
+      open.click();
+    });
+    await settle();
+    assert.match(dialog()?.textContent ?? '', /Loading settings/);
+    button('Back to Settings').focus();
+    assert.ok(dialog()?.contains(document.activeElement));
+    await act(async () => {
+      failSettingsLoad();
+      await import('./support/settings-failure-fixture.ts').catch(() => {});
+    });
+    await settle();
+    assert.equal(
+      dialog()?.querySelector('[role="alert"]')?.textContent,
+      'Could not load settings.',
+    );
+    await act(async () => button('Close dialog').click());
+    assert.equal(address, '/w/one/notes/n1');
+    assertElement(document.activeElement, open);
+  } finally {
+    SettingsHost = SettingsModalHost;
+    useSettingsOpener = useOpenSettings;
+  }
 });
 
 await test('desktop task settings show and announce the action description', async () => {

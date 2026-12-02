@@ -14,3 +14,11 @@ export const settingsPlaceholderReady = new Promise<void>((resolve) => {
 export function finishSettingsPlaceholderLoad(): void {
   finishPlaceholder();
 }
+
+let fail: () => void = () => {};
+export const settingsLoadFailure = new Promise<void>((resolve) => {
+  fail = resolve;
+});
+export function failSettingsLoad(): void {
+  fail();
+}
