@@ -63,9 +63,44 @@ function matches(text: string, grammar: string) {
     (m) => ({ start: m.index, end: m.index + m[0].length, text: m[0] }),
   );
 }
-const escapePattern = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const timeWords =
   '(?:at )?(?:noon|[0-9]{1,2}:[0-9]{2}(?: ?(?:am|pm))?|[0-9]{1,2} ?(?:am|pm))';
+
+const memberName = (text: string) => text.normalize('NFC').toLowerCase();
+
+function memberMatches(text: string, members: readonly TaskMember[]) {
+  const names = members.map((member) => ({
+    member,
+    name: memberName(member.name.trim()),
+  }));
+  const maxLength = names.reduce(
+    (longest, { name }) => Math.max(longest, name.normalize('NFD').length),
+    0,
+  );
+  const found: { start: number; end: number; members: TaskMember[] }[] = [];
+  for (const plus of text.matchAll(/(?<![\p{L}\p{M}\p{N}_])\+/gu)) {
+    const from = plus.index + 1;
+    const tail = text.slice(from, from + maxLength + 2);
+    let best: (typeof found)[number] | undefined;
+    let candidates = names;
+    for (const chunk of tail.matchAll(
+      /[^\n]+?(?<!\s)(?![\p{L}\p{M}\p{N}_-])/gu,
+    )) {
+      const length = chunk.index + chunk[0].length;
+      if (length > maxLength) break;
+      const prefix = memberName(tail.slice(0, length));
+      candidates = candidates.filter(({ name }) => name.startsWith(prefix));
+      if (candidates.length === 0) break;
+      best = {
+        start: plus.index,
+        end: from + length,
+        members: candidates.map(({ member }) => member),
+      };
+    }
+    if (best) found.push(best);
+  }
+  return found;
+}
 
 export function parseTaskInput(text: string, context: TaskParseContext) {
   const parts: TaskPart[] = [],
@@ -92,35 +127,24 @@ export function parseTaskInput(text: string, context: TaskParseContext) {
     parts.push({ start: range.start, end: range.end, ...part });
   }
   let zone = context.timeZone;
-  const names = [
-    ...new Set(context.members.map((m) => m.name.trim()).filter(Boolean)),
-  ].sort((a, b) => b.length - a.length);
-  if (names.length)
-    for (const span of matches(
-      text,
-      '\\+(?:' + names.map(escapePattern).join('|') + ')',
-    )) {
-      if (!free(span)) continue;
-      const members = context.members.filter(
-        (m) => m.name.trim().toLowerCase() === span.text.slice(1).toLowerCase(),
-      );
-      const [member] = members;
-      if (!member) continue;
-      if (members.length > 1) {
-        occupied.push(span);
-        issues.push({
-          start: span.start,
-          end: span.end,
-          reason: 'ambiguous_member',
-          accounts: members.map((m) => m.accountId),
-        });
-        continue;
-      }
-      const first = !parts.some((part) => part.kind === 'assignee');
-      accept(span, { kind: 'assignee', value: member.accountId });
-      if (first && member.timeZone) zone = member.timeZone;
+  for (const { members, ...span } of memberMatches(text, context.members)) {
+    if (!free(span)) continue;
+    const [member] = members;
+    if (!member) continue;
+    if (members.length > 1) {
+      occupied.push(span);
+      issues.push({
+        ...span,
+        reason: 'ambiguous_member',
+        accounts: members.map((m) => m.accountId),
+      });
+      continue;
     }
-  for (const span of matches(text, '\\+[\\p{L}\\p{N}_-]+')) {
+    const first = !parts.some((part) => part.kind === 'assignee');
+    accept(span, { kind: 'assignee', value: member.accountId });
+    if (first && member.timeZone) zone = member.timeZone;
+  }
+  for (const span of matches(text, '\\+[\\p{L}\\p{M}\\p{N}_-]+')) {
     if (free(span)) occupied.push(span);
   }
   const local = floatingTimeAt(context.instant, zone);

@@ -153,6 +153,8 @@ export function TaskEditor({
   }
   async function add() {
     if (!parsed?.title.trim() || busy) return;
+    if (parsed.issues.some((issue) => issue.reason === 'ambiguous_member'))
+      return;
     setBusy(true);
     try {
       const body: CreateTaskInput = {

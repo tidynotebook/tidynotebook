@@ -252,7 +252,7 @@ export function inventory(fixture: Fixture): State[] {
         await ui.composer();
         await ui.page
           .locator('#task-title')
-          .pressSequentially('Plan the release +Priya yesterday');
+          .pressSequentially('Plan the release +Unknown');
       },
     },
     {
@@ -261,10 +261,16 @@ export function inventory(fixture: Fixture): State[] {
       ready: taskRow,
       act: async (ui) => {
         await ui.composer();
-        await ui.page
-          .locator('#task-title')
-          .pressSequentially('Meet +Priya Shah');
+        await ui.page.locator('#task-title').pressSequentially('Meet +Priya');
         await expect(ui.page.getByText('Choose a member', { exact: true }));
+        await ui.page.locator('#task-title').press('Enter');
+        await expect(ui.page.getByText('Choose a member', { exact: true }));
+        await expect(
+          ui.page.getByRole('button', { name: 'Priya Shah', exact: true }),
+        );
+        await expect(
+          ui.page.getByRole('button', { name: 'Priya Rao', exact: true }),
+        );
       },
     },
     {

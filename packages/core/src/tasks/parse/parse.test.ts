@@ -89,9 +89,54 @@ await test('member names use the longest match and preserve ambiguous or unknown
       reason: 'ambiguous_member',
       start: 5,
       end: 9,
-      accounts: ['sam', 'other'],
+      accounts: ['sam', 'sam-lee', 'other'],
     },
   ]);
+});
+await test('member input accepts unique names and prefixes, including accents', () => {
+  const people = {
+    ...context,
+    members: [
+      { name: 'Priya Shah', accountId: 'priya' },
+      { name: 'José Núñez', accountId: 'jose' },
+    ],
+  };
+  for (const [name, accountId] of [
+    ['priya', 'priya'],
+    ['pRi', 'priya'],
+    ['Priya Sh', 'priya'],
+    ['JOSÉ', 'jose'],
+    ['Jose\u0301 Nu\u0301', 'jose'],
+  ] as const) {
+    assert.deepEqual(parseTaskInput(`Meet +${name}`, people), {
+      title: 'Meet',
+      parts: [
+        { start: 5, end: 6 + name.length, kind: 'assignee', value: accountId },
+      ],
+      issues: [],
+    });
+  }
+  assert.deepEqual(parseTaskInput('Meet +Priyanka', people), {
+    title: 'Meet +Priyanka',
+    parts: [],
+    issues: [],
+  });
+  const multiple = {
+    ...people,
+    members: [...people.members, { name: 'Priya Sharma', accountId: 'other' }],
+  };
+  assert.deepEqual(parseTaskInput('Meet +Priya', multiple).issues, [
+    {
+      reason: 'ambiguous_member',
+      start: 5,
+      end: 11,
+      accounts: ['priya', 'other'],
+    },
+  ]);
+  assert.equal(
+    parseTaskInput('Meet +Priya Shah', multiple).parts[0]?.value,
+    'priya',
+  );
 });
 await test('a date follows the assignee and account date order', () => {
   const west = {
