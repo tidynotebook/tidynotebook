@@ -412,9 +412,9 @@ try {
       }
       await shot('drawer');
       async function checkChoiceMenu(name: string) {
-        const state = await p.evaluate(() => {
-          const menu = document.querySelector('[role="menu"]');
-          if (!menu) throw new Error('Choice menu missing');
+        const menu = p.getByRole('menu');
+        await menu.waitFor();
+        const state = await menu.evaluate((menu) => {
           const current = menu.querySelector('[aria-checked="true"]');
           if (!current)
             throw new Error('Choice menu must state the current item');
