@@ -142,9 +142,14 @@ export function FieldPopover({
     const frame = requestAnimationFrame(() => {
       if (!panel.contains(document.activeElement)) start();
     });
+    const focusRecovery = new MutationObserver(() => {
+      if (document.activeElement === document.body) start();
+    });
+    focusRecovery.observe(panel, { childList: true, subtree: true });
     window.addEventListener('keydown', keys, true);
     return () => {
       cancelAnimationFrame(frame);
+      focusRecovery.disconnect();
       window.removeEventListener('keydown', keys, true);
     };
   }, [label, roomy]);
