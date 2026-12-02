@@ -1,5 +1,6 @@
 import { taskMemberName } from '../../lib/task-member-name.ts';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { Link } from 'react-router';
 import {
   floatingTimeAt,
   generateUUID,
@@ -19,12 +20,12 @@ import {
   WorkspaceIcon,
   Notice,
   Menu,
-  kbdClassName,
   inlineTextAreaClassName,
   LoadingState,
   taskBoxClassName,
   taskCheckTargetClassName,
   rowClassName,
+  taskPropertyRowClassName,
 } from '@notesapp/ui';
 import { ReminderButton } from './reminders.tsx';
 import { TaskChoices } from './task-choices.tsx';
@@ -33,9 +34,9 @@ import { useTaskDirectory } from './members.tsx';
 import { TaskDeadline } from './deadline.tsx';
 import { useTaskParser, localDateOrder } from './parser.ts';
 import { TaskTitleField } from './title-field.tsx';
-import { writableRepeat } from './input.ts';
+import { writableRepeat, type newTaskDestination } from './input.ts';
 
-export function TaskEditor({
+function TaskEditor({
   accountId,
   deviceId,
   self,
@@ -238,14 +239,19 @@ export function TaskEditor({
     >
       <Inline
         gap={2}
+        align="start"
         className={rowClassName({
+          density: 'list',
+          contentEdge: true,
           interactive: false,
-          className: 'items-start! focus-within:bg-hover',
+          className: 'items-start! bg-hover',
         })}
       >
         <span
           aria-hidden="true"
-          className={taskCheckTargetClassName() + ' h-lh!'}
+          className={
+            taskCheckTargetClassName() + ' h-lh! coarse:h-touch-target!'
+          }
         >
           <span className={taskBoxClassName()} />
         </span>
@@ -294,7 +300,7 @@ export function TaskEditor({
               </p>
             ),
           )}
-          <Inline gap={1} wrap>
+          <Inline gap={1} wrap className={taskPropertyRowClassName}>
             <TaskDeadline
               due={due}
               needsTime={reminders.some((r) => r.kind !== 'absolute')}
@@ -322,19 +328,21 @@ export function TaskEditor({
               accountId={accountId}
               setPriority={setPriority}
               setAssignee={setAssignee}
-            />
-            <ReminderButton
-              draft={{
-                reminders,
-                remove: (id) =>
-                  setReminders((values) => values.filter((r) => r.id !== id)),
-              }}
-              due={due}
-              occurrenceId={occurrenceId}
-              save={async (reminder) =>
-                setReminders((values) => [...values, reminder])
-              }
-            />
+            >
+              <ReminderButton
+                draft={{
+                  reminders,
+                  remove: (id) =>
+                    setReminders((values) => values.filter((r) => r.id !== id)),
+                }}
+                due={due}
+                zone={dueZone}
+                occurrenceId={occurrenceId}
+                save={async (reminder) =>
+                  setReminders((values) => [...values, reminder])
+                }
+              />
+            </TaskChoices>
             {workspaces.length > 0 && (
               <Menu
                 trigger="property"
@@ -363,17 +371,40 @@ export function TaskEditor({
           {failure && <Notice tone="problem" message={failure} />}
         </Stack>
       </Inline>
-      <Inline
-        gap={2}
-        className="text-secondary text-muted max-md:hidden coarse:hidden"
+    </Stack>
+  );
+}
+
+export function TaskComposer({
+  editorKey,
+  addedTo,
+  ...props
+}: ComponentProps<typeof TaskEditor> & {
+  editorKey: number;
+  addedTo: ReturnType<typeof newTaskDestination>;
+}) {
+  return (
+    <Stack gap={{ fine: 2, coarse: 1 }}>
+      <TaskEditor key={editorKey} {...props} />
+      <div
+        id="task-add-notice"
+        role="status"
+        aria-live="polite"
+        className="text-secondary text-muted"
       >
-        <span>
-          <kbd className={kbdClassName()}>Enter</kbd> adds
-        </span>
-        <span>
-          <kbd className={kbdClassName()}>Esc</kbd> cancels
-        </span>
-      </Inline>
+        {addedTo && (
+          <span key={addedTo.taskId}>
+            Added to{' '}
+            <Link
+              className="inline-flex items-center coarse:h-touch-target coarse:min-w-touch-target text-accent underline"
+              to={addedTo.path}
+            >
+              {addedTo.label}
+            </Link>
+            {addedTo.deadline && ', ' + addedTo.deadline}
+          </span>
+        )}
+      </div>
     </Stack>
   );
 }

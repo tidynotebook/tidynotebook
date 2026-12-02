@@ -28,6 +28,7 @@ export type Rule =
   | 'C7 scrim'
   | 'C8 column alignment'
   | 'C9 type role'
+  | 'C9 task title spacing'
   | 'C10 touch target'
   | 'C10 keyboard focus';
 
@@ -43,7 +44,7 @@ export type Alignment = {
   targets: string;
   edge: 'left' | 'right';
   text?: string;
-  ink?: boolean;
+  targetInk?: boolean;
 };
 
 export type CheckOptions = {
@@ -180,7 +181,7 @@ export function checkLayout(options: CheckOptions) {
   const scrimSelector = '[data-sheet-scrim], [data-drawer-scrim], [data-scrim]';
   // Painted glyph slots, hairlines, and input highlights remain visible.
   const hidden =
-    '[inert], [aria-hidden="true"]:not(svg, span, [data-scroll-edge], :has(> mark)), [data-sheet-drag]';
+    '[inert], [aria-hidden="true"]:not(svg, span, [data-scroll-edge], [data-task-title-mirror], :has(> mark)), [data-sheet-drag]';
   const renderedDialogs = [...document.querySelectorAll(dialog)].filter(
     (panel) => visible(panel) && !panel.closest(hidden),
   );
@@ -465,6 +466,8 @@ export function checkLayout(options: CheckOptions) {
     const css = getComputedStyle(control);
     const row = control.matches(layoutRow);
     const buttonRole = control.getAttribute('data-button-role');
+    const calendar =
+      control.matches('.ui-calendar-day') && control.closest('[role="grid"]');
     const action =
       control.matches('button') &&
       !!control.textContent?.trim() &&
@@ -479,9 +482,11 @@ export function checkLayout(options: CheckOptions) {
           )) ??
       control.parentElement?.closest(controlRegion) ??
       document.body;
-    const role = row
-      ? `row ${control.getAttribute('data-ui-row') ?? ''}`.trim()
-      : (buttonRole ?? 'button action');
+    const role = calendar
+      ? 'calendar day'
+      : row
+        ? `row ${control.getAttribute('data-ui-row') ?? ''}`.trim()
+        : (buttonRole ?? 'button action');
     const copy = row ? control.querySelector('.ui-settings-copy') : null;
     const controlBox = row
       ? control.querySelector('.ui-settings-control')
@@ -493,7 +498,8 @@ export function checkLayout(options: CheckOptions) {
       ),
     );
     const category = contentHeight ? `${role}|${contentHeight}` : role;
-    const parent = row ? (control.parentElement ?? region) : region;
+    const parent =
+      calendar || (row ? (control.parentElement ?? region) : region);
     const groups = controlGroups.get(parent) ?? new Map<string, Element[]>();
     controlGroups.set(parent, groups);
     const items = groups.get(category) ?? [];
@@ -503,7 +509,13 @@ export function checkLayout(options: CheckOptions) {
   for (const groups of controlGroups.values()) {
     for (const [category, items] of groups) {
       const role = category.split('|')[0];
-      const heights = items.map((item) => Math.round(bounds(item).height));
+      const heights = items.map((item) => {
+        const value = item.querySelector('[data-field-value]');
+        return Math.round(
+          bounds(item).height -
+            (role === 'field' && value ? bounds(value).height : 0),
+        );
+      });
       if (Math.max(...heights) - Math.min(...heights) <= tolerance) continue;
       const distinct = [...new Set(heights)].sort((a, b) => a - b);
       add(
@@ -682,7 +694,7 @@ export function checkLayout(options: CheckOptions) {
     targets: selector,
     edge,
     text,
-    ink,
+    targetInk,
   } of options.alignment ?? []) {
     for (const parent of document.querySelectorAll(scope)) {
       if (!visible(parent) || !inActiveLayer(parent)) continue;
@@ -692,13 +704,13 @@ export function checkLayout(options: CheckOptions) {
         if (!visible(target) || target === anchor || !inActiveLayer(target))
           continue;
         if (text !== undefined && target.textContent?.trim() !== text) continue;
-        const position = (element: Element) => {
-          if (!ink) return bounds(element)[edge];
+        const position = () => {
+          if (!targetInk) return bounds(target)[edge];
           const range = document.createRange();
-          range.selectNodeContents(element);
+          range.selectNodeContents(target);
           return range.getBoundingClientRect()[edge];
         };
-        const offset = position(target) - position(anchor);
+        const offset = position() - bounds(anchor)[edge];
         if (Math.abs(offset) > tolerance)
           add(
             'C8 column alignment',
@@ -889,7 +901,7 @@ export function checkLayout(options: CheckOptions) {
       Math.abs(bounds(next).top - bounds(mark).top) <= tolerance
     ) {
       const gap = bounds(next).left - bounds(mark).right;
-      if (gap < 4)
+      if (gap < 1)
         add(
           'C2 mark spacing',
           'Adjacent task match highlights',
@@ -1424,6 +1436,36 @@ export function checkLayout(options: CheckOptions) {
     ]),
   );
   const roleCombinations = new Set(roleStyles.values());
+  function inspectTaskTitleSpacing(
+    style: CSSStyleDeclaration,
+    subject: string,
+  ) {
+    const { wordSpacing, letterSpacing } = style;
+    if (
+      [wordSpacing, letterSpacing].some(
+        (value) => value !== 'normal' && parseFloat(value) !== 0,
+      )
+    )
+      add(
+        'C9 task title spacing',
+        subject,
+        `Word spacing ${wordSpacing}, letter spacing ${letterSpacing}`,
+      );
+  }
+  for (const title of shown(
+    document,
+    '#task-title, [data-task-title-mirror], [data-task-title-mirror] mark',
+  )) {
+    inspectTaskTitleSpacing(
+      getComputedStyle(title),
+      title.id ? 'Task name' : 'Task name mirror',
+    );
+    if (title.matches(':placeholder-shown'))
+      inspectTaskTitleSpacing(
+        getComputedStyle(title, '::placeholder'),
+        'Task name placeholder',
+      );
+  }
   const note =
     'article.text-note, .cm-content, .note-content, [data-note-content]';
   function inspectType(

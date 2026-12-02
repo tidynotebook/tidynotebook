@@ -1,38 +1,6 @@
-import type { Task } from '@notesapp/core';
-
-type OrderedTask = Pick<
-  Task,
-  'id' | 'due' | 'priority' | 'position' | 'workspaceId'
->;
-
-export function sameOrderGroup(a: OrderedTask, b: OrderedTask) {
-  return (
-    a.workspaceId === b.workspaceId &&
-    a.due?.date === b.due?.date &&
-    a.due?.time === b.due?.time &&
-    a.priority === b.priority
-  );
-}
-
-export function orderNeighbours<T extends OrderedTask>(tasks: readonly T[]) {
-  const latest = new Map<string, T>();
-  const neighbours = new Map<T, { before?: T; after?: T }>();
-  for (const task of tasks) {
-    const group = JSON.stringify([
-      task.workspaceId,
-      task.due?.date,
-      task.due?.time,
-      task.priority,
-    ]);
-    const before = latest.get(group);
-    if (before) {
-      neighbours.set(before, { ...neighbours.get(before), after: task });
-      neighbours.set(task, { before });
-    }
-    latest.set(group, task);
-  }
-  return neighbours;
-}
+import { generateUUID, type Task } from '@notesapp/core';
+import type { QueuedTaskCommand } from '@notesapp/sync';
+import { sameOrderGroup, type OrderedTask } from './order-neighbours.ts';
 
 function positionBetween(left: string, right: string | undefined) {
   if (right === undefined) return left + 'M';
@@ -74,4 +42,22 @@ export function reorderTasks<T extends OrderedTask>(
       position: (index + 1).toString(36).padStart(8, '0') + 'M',
     }))
     .filter(({ task, position }) => task.position !== position);
+}
+
+export function reorderCommands(
+  ordered: readonly Task[],
+  source: Task,
+  target: Task,
+  deviceId: string,
+): QueuedTaskCommand[] {
+  return reorderTasks(ordered, source, target).map(({ task, position }) => ({
+    operation: 'updateTask',
+    taskId: task.id,
+    body: {
+      mutationId: generateUUID(),
+      deviceId,
+      seenRevision: task.revision,
+      command: { kind: 'reorder', position },
+    },
+  }));
 }

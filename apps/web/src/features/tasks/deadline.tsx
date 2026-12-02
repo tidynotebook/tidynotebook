@@ -1,5 +1,4 @@
 import {
-  Suspense,
   useId,
   useLayoutEffect,
   useRef,
@@ -8,8 +7,6 @@ import {
 } from 'react';
 import {
   floatingTimeAt,
-  parseCalendarDate,
-  formatCalendarDate,
   isRepeatRule,
   isTaskDue,
   type TaskDue,
@@ -21,16 +18,15 @@ import {
   Inline,
   ListRow,
   Notice,
-  LoadingState,
   Picker,
   Stack,
   TextField,
-  RepeatIcon,
+  usePhonePicker,
 } from '@notesapp/ui';
 import { writableRepeat } from './input.ts';
 import { localDateOrder, useTaskParser } from './parser.ts';
 import { dayLabel, deadlineLabel, repeatLabel } from './task-facts.tsx';
-import { SidebarCalendar } from '../daily-notes/calendar-entry.tsx';
+import { TaskCalendar } from './task-calendar.tsx';
 import { RepeatFields } from './repeat-fields.tsx';
 
 type Deadline = { due: TaskDue | null; repeat: TaskRepeat | null };
@@ -111,6 +107,7 @@ function DeadlineForm({
 }) {
   const { parser, failed } = useTaskParser(),
     id = useId();
+  const phone = usePhonePicker();
   const [now] = useState(Date.now);
   const [line, setLine] = useState(''),
     [manualDate, setDate] = useState(due?.date ?? ''),
@@ -178,7 +175,6 @@ function DeadlineForm({
     } else if (previousRepeat.current) repeatOpener.current?.focus();
     previousRepeat.current = choosingRepeat;
   }, [choosingRepeat]);
-  const today = parseCalendarDate(floatingTimeAt(now, zone).date);
   function changeRepeat(next: TaskRepeat | null) {
     commitText();
     if (next && !date) setDate(next.anchor);
@@ -241,6 +237,7 @@ function DeadlineForm({
           <TextField
             id={id + '-phrase'}
             label="Deadline"
+            hideLabel={phone}
             placeholder="Friday at 9am"
             value={line}
             onChange={setLine}
@@ -269,6 +266,7 @@ function DeadlineForm({
               return (
                 <ListRow
                   key={day}
+                  as="button"
                   density="menu"
                   contentEdge
                   label={<span>{day}</span>}
@@ -283,20 +281,15 @@ function DeadlineForm({
               );
             })}
           </Stack>
-          {today && (
-            <Suspense fallback={<LoadingState label="Loading calendar" />}>
-              <SidebarCalendar
-                today={today}
-                todayLabel="Choose today"
-                openNoteDate={parseCalendarDate(date)}
-                daysWithNotes={() => new Set()}
-                onOpen={(day) => {
-                  commitText();
-                  setDate(formatCalendarDate(day));
-                }}
-              />
-            </Suspense>
-          )}
+          <TaskCalendar
+            now={now}
+            zone={zone}
+            date={date}
+            change={(next) => {
+              commitText();
+              setDate(next);
+            }}
+          />
           <Inline gap={2} align="end">
             <div className="min-w-0 flex-1">
               <TextField
@@ -321,16 +314,19 @@ function DeadlineForm({
               No time
             </Button>
           </Inline>
-          <Button
-            size="compact"
-            variant="ghost"
-            className="justify-start!"
-            ref={repeatOpener}
-            icon={<RepeatIcon />}
+          <ListRow
+            as="button"
+            density="menu"
+            contentEdge
+            buttonRef={repeatOpener}
+            label="Repeat"
+            aria-label={
+              'Repeat, ' + (value.repeat ? repeatLabel(value.repeat) : 'None')
+            }
+            value={value.repeat ? repeatLabel(value.repeat) : 'None'}
+            trailing={{ kind: 'value' }}
             onClick={() => setChoosingRepeat(true)}
-          >
-            {'Repeat, ' + (value.repeat ? repeatLabel(value.repeat) : 'None')}
-          </Button>
+          />
           {needsTime && !time && (
             <Notice message="Remove the reminders that use the deadline time first." />
           )}

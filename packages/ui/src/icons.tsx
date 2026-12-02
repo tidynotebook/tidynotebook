@@ -810,6 +810,15 @@ export function CheckIcon(props: IconProps): ReactNode {
   );
 }
 
+export function CheckCircleIcon(props: IconProps): ReactNode {
+  return (
+    <IconFrame {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <polyline points="16 9 11 14.5 8 12" />
+    </IconFrame>
+  );
+}
+
 /**
  * The official notebook mark. tools/generate-icons.mjs checks its paths
  * against packages/ui/assets/notebook.svg.

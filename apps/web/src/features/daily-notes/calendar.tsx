@@ -51,10 +51,12 @@ export function SidebarCalendar({
   openNoteDate,
   daysWithNotes,
   onOpen,
+  contentEdge = false,
   todayLabel = "Open today's note",
 }: {
   readonly today: CalendarDate;
   readonly todayLabel?: string;
+  readonly contentEdge?: boolean;
   /** The date of the open daily note, or `null` when none is open. */
   readonly openNoteDate: CalendarDate | null;
   /** The days of one month that hold a daily note. */
@@ -105,6 +107,7 @@ export function SidebarCalendar({
           <Button
             variant="ghost"
             size="compact"
+            textEdge={contentEdge ? 'start' : undefined}
             label={todayLabel}
             onClick={() => openDay(today)}
             className="max-w-full"
