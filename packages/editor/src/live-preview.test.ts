@@ -712,6 +712,13 @@ await test('a hash inside a fence is code and never a heading', () => {
   );
 });
 
+await test('a heading uses the visible labels of wiki links', () => {
+  assert.deepEqual(
+    structureOf('# Review [[Meeting notes|the meeting]] and [[Next steps]]\n'),
+    [{ kind: 'heading', level: 1, text: 'Review the meeting and Next steps' }],
+  );
+});
+
 await test('nested quotes nest and each level gets a bar', () => {
   const doc = '> outer\n>\n> > inner\n';
   const found = describe(doc);
