@@ -63,6 +63,11 @@ export function RepeatFields({
     pattern?.frequency === 'monthly' && 'ordinal' in pattern.on
       ? 'monthlyWeekday'
       : (pattern?.frequency ?? '');
+  const matchesMonthlyWeekday =
+    pattern?.frequency === 'monthly' &&
+    'ordinal' in pattern.on &&
+    pattern.on.ordinal === monthlyWeekday.ordinal &&
+    pattern.on.weekday === weekday;
   function patternOf(value: string): TaskRepeat['pattern'] {
     switch (value) {
       case 'daily':
@@ -108,7 +113,10 @@ export function RepeatFields({
             item={{
               id: value,
               label,
-              selected: !custom && frequency === value,
+              selected:
+                !custom &&
+                frequency === value &&
+                (value !== 'monthlyWeekday' || matchesMonthlyWeekday),
               onSelect: () => {
                 setCustom(false);
                 choose(
