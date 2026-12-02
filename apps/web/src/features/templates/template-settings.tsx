@@ -73,6 +73,7 @@ function FolderField({
           setChanging(false);
         }}
         title="Save in"
+        description="Choose a folder for your templates."
         titleId="template-folder-title"
         headerActions
         width="small"

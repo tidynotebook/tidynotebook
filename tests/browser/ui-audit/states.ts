@@ -739,11 +739,15 @@ export function inventory(fixture: Fixture): State[] {
           }
         : {}),
     })),
-    settingsState(
-      'notifications',
-      'add-channel',
-      settingsAction('Add channel', 'Add channel'),
-    ),
+    settingsState('notifications', 'add-channel', async (ui) => {
+      await settingsAction('Add channel', 'Add channel')(ui);
+      if (ui.phone)
+        await expect(
+          ui.page.getByText('Choose where to get task reminders.', {
+            exact: true,
+          }),
+        );
+    }),
     settingsState('notifications', 'ntfy-setup', async (ui) => {
       await ui.button('Add channel');
       await ui.button('Add ntfy');

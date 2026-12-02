@@ -171,6 +171,7 @@ export function NotificationSettings() {
           <SettingsDialog
             open
             title={name}
+            description="Change how this channel delivers reminders."
             titleId="edit-channel-title"
             onClose={() => setEdit(null)}
           >
@@ -239,6 +240,7 @@ export function NotificationSettings() {
         <SettingsDialog
           open
           title="Add channel"
+          description="Choose where to get task reminders."
           titleId="add-channel-title"
           actions={
             <Button variant="secondary" onClick={() => setAdding(false)}>

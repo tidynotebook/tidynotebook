@@ -110,6 +110,11 @@ export function TaskSettings() {
         <SettingsDialog
           open
           title={edit === 'zone' ? 'Time zone' : 'Automatic reminder'}
+          description={
+            edit === 'zone'
+              ? 'Choose a time zone for your task deadlines.'
+              : 'Choose when to get a reminder.'
+          }
           titleId="task-choice-title"
           onClose={() => setEdit(null)}
         >

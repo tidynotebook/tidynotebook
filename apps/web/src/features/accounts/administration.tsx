@@ -123,11 +123,7 @@ export type AdministrationPage = 'accounts' | 'mail' | 'legal' | 'reports';
 
 function AdminDialog(props: ComponentProps<typeof Dialog>): ReactNode {
   const phone = usePhoneSettings();
-  return phone ? (
-    <SettingsDialog {...props} hideScope />
-  ) : (
-    <Dialog {...props} />
-  );
+  return phone ? <SettingsDialog {...props} /> : <Dialog {...props} />;
 }
 
 function AdminGroup({
@@ -655,7 +651,6 @@ function AccountsPage({
           title={accountName(selected)}
           titleId="account-detail-title"
           returnFocus={() => detailOpener.current?.focus()}
-          hideScope
           onClose={() => setDetail(null)}
         >
           <DialogBody>

@@ -488,7 +488,6 @@ export function LegalDocumentsBody({
           }
           titleId="legal-document-title"
           level
-          hideScope
           onClose={() => setEditing(null)}
         >
           <LegalDocumentEditor

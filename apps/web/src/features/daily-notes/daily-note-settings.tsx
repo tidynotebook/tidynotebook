@@ -124,6 +124,7 @@ function LayoutFields({
         open={editing === 'folder'}
         onClose={close}
         title="Save in"
+        description="Choose a folder for your daily notes."
         titleId="daily-layout-title"
         headerActions
         width="small"

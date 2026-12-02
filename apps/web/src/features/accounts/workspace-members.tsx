@@ -457,7 +457,6 @@ export function WorkspaceMembers({
       {rolePicker === null ? null : (
         <SettingsDialog
           open={phone}
-          hideScope
           titleId="workspace-member-role-title"
           title={`Role for ${rolePicker.displayName ?? rolePicker.email}`}
           onClose={() => setRolePicker(null)}
@@ -819,7 +818,6 @@ function InvitePeople({
   return (
     <SettingsDialog
       open
-      hideScope
       titleId="invite-workspace-people-title"
       title={
         results === null

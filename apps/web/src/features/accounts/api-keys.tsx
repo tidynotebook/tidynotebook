@@ -264,6 +264,7 @@ function CreateKeyDialog({
     <SettingsDialog
       open
       title="Create API key"
+      description="Connect a program to your account."
       titleId="create-api-key-title"
       width="small"
       onClose={close}

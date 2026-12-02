@@ -13,11 +13,11 @@ const SettingsAction = lazy(() => import('./settings-action.tsx'));
 
 /** Loads the in-panel action only when Settings needs it. */
 export function SettingsDialog({
-  hideScope,
+  description,
   level = false,
   ...props
 }: ComponentProps<typeof Dialog> & {
-  readonly hideScope?: boolean;
+  readonly description?: string;
   readonly level?: boolean;
 }): ReactNode {
   const context = useContext(SettingsActionContext);
@@ -27,11 +27,7 @@ export function SettingsDialog({
   if (!props.open) return null;
   return (
     <Suspense fallback={null}>
-      <SettingsAction
-        {...props}
-        hideScope={hideScope === true}
-        context={context}
-      />
+      <SettingsAction {...props} description={description} context={context} />
     </Suspense>
   );
 }
