@@ -226,16 +226,16 @@ for (const selector of [
       '?.contains(document.activeElement) && document.activeElement !== ' +
       target,
   );
-  browser(
-    'eval',
+  const controls =
     'Array.from(' +
-      target +
-      '.querySelectorAll("button:not(:disabled)")).at(-1).focus()',
-  );
+    target +
+    '.querySelectorAll("button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]"))' +
+    '.filter(control => control.tabIndex >= 0 && control.getClientRects().length)';
+  browser('eval', controls + '.at(-1).focus()');
   browser('press', 'Tab');
-  waitFor(target + '?.contains(document.activeElement)');
+  waitFor('document.activeElement === ' + controls + '[0]');
   browser('press', 'Shift+Tab');
-  waitFor(target + '?.contains(document.activeElement)');
+  waitFor('document.activeElement === ' + controls + '.at(-1)');
   browser('press', 'Escape');
   waitFor(
     '!' +
