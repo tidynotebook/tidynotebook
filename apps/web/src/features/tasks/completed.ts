@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { listCompletions } from '@notesapp/api-client';
 import type { Task, TaskCompletion } from '@notesapp/core';
 import type { LocalStore } from '@notesapp/sync';
 
@@ -50,30 +49,23 @@ export function useOlderCompletions(
       ...items.map((i) => i.completion.id),
     ]);
     try {
-      let after = cursor.current;
-      do {
-        const answer: Awaited<ReturnType<typeof listCompletions>> =
-          await listCompletions({
-            path: { workspaceId },
-            query: { limit: 100, ...(after ? { cursor: after } : {}) },
-            signal: controller.signal,
-          });
+      const { completionPages } = await import('./completion-pages.ts');
+      for await (const page of completionPages(
+        workspaceId,
+        cursor.current,
+        controller.signal,
+      )) {
         if (controller.signal.aborted) return;
-        if (!answer.data) {
-          setFailed(true);
-          return;
-        }
-        const added = answer.data.items.filter(
+        const added = page.items.filter(
           (item) => !known.has(item.completion.id),
         );
-        after = answer.data.nextCursor;
-        cursor.current = after;
-        setFinished(after === null);
+        cursor.current = page.nextCursor;
+        setFinished(page.nextCursor === null);
         if (added.length) {
           setItems((previous) => [...previous, ...added]);
           return;
         }
-      } while (after);
+      }
     } catch {
       if (!controller.signal.aborted) setFailed(true);
     } finally {
