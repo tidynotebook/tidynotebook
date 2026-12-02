@@ -229,10 +229,7 @@ jobs:
       - name: Check notice stream navigation and copied tabs
         env:
           NOTICE_TEST_POSTGRES_CONTAINER: notesapp-ui-postgres-1
-        run: |
-          export NOTICE_TEST_WORKSPACE
-          NOTICE_TEST_WORKSPACE=$(jq -er .personal .local-app/ui-audit-fixture.json)
-          timeout 4m node tests/browser/notice-lifecycle.ts
+        run: timeout 4m node tests/browser/notice-lifecycle.ts
       - name: Upload UI audit captures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

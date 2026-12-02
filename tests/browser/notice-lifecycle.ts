@@ -2,47 +2,71 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import { readSyncNoticesMessage, syncNoticesPath } from '@notesapp/api-client';
-import { chromium, type Page } from 'playwright-core';
+import {
+  configureClient,
+  createFile,
+  listWorkspaces,
+  purgeFiles,
+  readSyncNoticesMessage,
+  syncNoticesPath,
+} from '@notesapp/api-client';
+import { chromium, type Browser, type Page } from 'playwright-core';
 import { syncTabKey } from '../../apps/web/src/pwa/sync-tab.ts';
+import { firstSave } from '../integration/support/documents.ts';
+import {
+  data,
+  email,
+  password,
+  signIn as signInFixture,
+} from './ui-audit/fixture.ts';
 
 const origin = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3000';
-const password = process.env.UI_AUDIT_PASSWORD ?? 'Workspace notes test 2026!';
 const postgres =
   process.env.NOTICE_TEST_POSTGRES_CONTAINER ?? 'notesapp-local-postgres-1';
 const reconnecting = 'Reconnecting. Your edits are safe on this device.';
 
-function reservationCount(): number {
+function reservations(): Map<string, string> {
   const sql = `
-    select count(*)
+    select r.id, r.expires_at
     from stream_reservations r
     join account_identities i on i.account_id = r.account_id
     join auth_user u on u.id = i.auth_user_id
     where u.email = 'owner@example.com' and r.expires_at > clock_timestamp()
   `;
-  return Number(
-    execFileSync(
-      'docker',
-      [
-        'exec',
-        postgres,
-        'psql',
-        '-U',
-        'postgres',
-        '-d',
-        'notesapp',
-        '-Atqc',
-        sql,
-      ],
-      { encoding: 'utf8', timeout: 5_000 },
-    ).trim(),
+  const rows = execFileSync(
+    'docker',
+    [
+      'exec',
+      postgres,
+      'psql',
+      '-U',
+      'postgres',
+      '-d',
+      'notesapp',
+      '-Atqc',
+      sql,
+    ],
+    { encoding: 'utf8', timeout: 5_000 },
+  ).trim();
+  return new Map(
+    rows === ''
+      ? []
+      : rows.split('\n').map((row) => {
+          const [id, expiry] = row.split('|');
+          assert.ok(id && expiry);
+          return [id, expiry];
+        }),
   );
+}
+
+function reservationCount(): number {
+  return reservations().size;
 }
 
 async function signIn(page: Page): Promise<void> {
   page.setDefaultTimeout(10_000);
   await page.goto(`${origin}/login`);
-  await page.getByLabel('Email address').fill('owner@example.com');
+  await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByRole('button', { name: /^Account:/ }).waitFor();
@@ -79,11 +103,36 @@ function observeNotices(page: Page) {
   return stats;
 }
 
-const browser = await chromium.launch({
-  channel: 'chromium',
-  ignoreDefaultArgs: ['--disable-back-forward-cache'],
-});
+configureClient(origin, undefined);
+const headers = await signInFixture(origin);
+const workspaces = data(await listWorkspaces({ headers })).workspaces;
+const personal = workspaces.find((workspace) => workspace.personal);
+assert.ok(personal);
+const { workspaceId } = personal;
+const fileId = randomUUID();
+const path = { workspaceId };
+let browser: Browser | undefined;
 try {
+  data(
+    await createFile({
+      headers,
+      path,
+      body: {
+        path: `Notice test ${fileId}.md`,
+        fileId,
+        revisionId: randomUUID(),
+        deviceId: randomUUID(),
+        mutationId: randomUUID(),
+        document: firstSave(
+          '# Notice test\n\nThis note is for the stream checks.\n',
+        ),
+      },
+    }),
+  );
+  browser = await chromium.launch({
+    channel: 'chromium',
+    ignoreDefaultArgs: ['--disable-back-forward-cache'],
+  });
   const context = await browser.newContext();
   await context.addInitScript(
     ({ path, tabKey }) => {
@@ -119,12 +168,9 @@ try {
   const notices = observeNotices(tab);
 
   await signIn(tab);
-  if (process.env.NOTICE_TEST_WORKSPACE)
-    await tab.goto(new URL(process.env.NOTICE_TEST_WORKSPACE, origin).href);
-  await tab.getByRole('button', { name: 'Notes', exact: true }).click();
-  await tab.getByRole('link', { name: 'Welcome to tidy notebook' }).click();
+  const note = new URL(`/w/${workspaceId}/notes/${fileId}`, origin);
+  await tab.goto(note.href);
   await expectLive(tab);
-  const note = new URL(tab.url());
   const originalId = await tab.evaluate(
     (key) => sessionStorage.getItem(key),
     syncTabKey,
@@ -245,17 +291,50 @@ try {
     opened,
     closed,
   ]);
-  await delay(120_000);
-  assert.deepEqual(
-    [notices, copyNotices].map(({ opened, closed }) => [opened, closed]),
-    connections,
-    'Both tabs kept their streams over four heartbeat intervals.',
-  );
+  const observed = [...reservations()].map(([id, expiry]) => ({
+    id,
+    expiry,
+    renewals: 0,
+  }));
+  assert.equal(observed.length, 2);
+  const heartbeatDeadline = Date.now() + 150_000;
+  while (observed.some((entry) => entry.renewals < 4)) {
+    assert.ok(
+      Date.now() < heartbeatDeadline,
+      'Both reservations must renew four times.',
+    );
+    await delay(1_000);
+    assert.deepEqual(
+      [notices, copyNotices].map(({ opened, closed }) => [opened, closed]),
+      connections,
+      'Both tabs kept their streams during renewal.',
+    );
+    const current = reservations();
+    assert.equal(current.size, 2);
+    for (const entry of observed) {
+      const expiry = current.get(entry.id);
+      assert.ok(expiry, 'A reservation disappeared during renewal.');
+      if (expiry !== entry.expiry) {
+        entry.expiry = expiry;
+        entry.renewals += 1;
+      }
+    }
+  }
   await Promise.all([expectLive(tab), expectLive(copy)]);
   assert.equal(reservationCount(), 2);
   process.stdout.write(
     'The copied tab used its own stream and both stayed live over four heartbeats.\n',
   );
 } finally {
-  await browser.close();
+  try {
+    await browser?.close();
+  } finally {
+    data(
+      await purgeFiles({
+        headers,
+        path,
+        body: { mutationId: randomUUID(), fileIds: [fileId] },
+      }),
+    );
+  }
 }

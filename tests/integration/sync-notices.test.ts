@@ -812,17 +812,24 @@ await test('a tab replaces its reservation across instances, even at the eight-t
     const first = await open(one.baseUrl, tabId);
     const original = (await accountReservations(session))[0];
     assert.ok(original);
-    for (const host of [two, one, two, one]) {
+    await open(two.baseUrl, tabId);
+    const replacementId = (await accountReservations(session))[0]?.id;
+    assert.ok(replacementId);
+    assert.notEqual(replacementId, original.id);
+    first.close();
+    assert.equal(await first.closed, 1005);
+    assert.deepEqual(
+      (await accountReservations(session)).map(({ id }) => id),
+      [replacementId],
+    );
+
+    for (const host of [one, two, one]) {
       await open(host.baseUrl, tabId);
       const rows = await accountReservations(session);
       assert.equal(rows.length, 1);
       assert.equal(rows[0]?.tab_id, tabId);
       assert.notEqual(rows[0]?.id, original.id);
     }
-    first.close();
-    await first.closed;
-    assert.equal((await accountReservations(session)).length, 1);
-
     for (let index = 0; index < 7; index += 1)
       await open(index % 2 === 0 ? one.baseUrl : two.baseUrl, randomUUID());
     assert.equal((await accountReservations(session)).length, 8);
@@ -847,17 +854,25 @@ await test('a socket without a Pong loses its reservation at the heartbeat deadl
   const heartbeatMs = 250;
   const silentHost = await instance({ heartbeatMs });
   const session = await openSession(database.migrationUrl);
+  let stream: TestStream | undefined;
   try {
-    const stream = await openStream(silentHost.baseUrl, {
+    stream = await openStream(silentHost.baseUrl, {
       ...owner,
       tabId: randomUUID(),
-      autoPong: false,
     });
     assert.equal((await accountReservations(session)).length, 1);
+    stream.stopPong();
     await expectReservationCount(session, 0, heartbeatMs * 2 + 500);
-    assert.equal(await stream.closed, 1006);
+    const code = await Promise.race([
+      stream.closed,
+      delay(2_000, undefined, { ref: false }).then(() => {
+        throw new Error('The silent socket stayed open.');
+      }),
+    ]);
+    assert.equal(code, 1006);
     assert.ok(logLines.some((line) => line.includes('"reason":"heartbeat"')));
   } finally {
+    stream?.terminate();
     await session.close();
     await silentHost.app.close();
   }

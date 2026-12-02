@@ -88,8 +88,10 @@ class FakeSocket {
 class FakeStores {
   readable: readonly string[] | null = [first, second];
   reserveAnswer = true;
+  reserveWait: Promise<void> | null = null;
   failReserve = false;
   renewAnswer = true;
+  renewWait: Promise<boolean> | null = null;
   accessChecks = 0;
   readonly released: string[] = [];
   readonly reserved: string[] = [];
@@ -103,11 +105,11 @@ class FakeStores {
     reserveStream: (id) => {
       if (this.failReserve) return Promise.reject(new Error('down'));
       if (this.reserveAnswer) this.reserved.push(id);
-      return Promise.resolve(this.reserveAnswer);
+      return Promise.resolve(this.reserveWait).then(() => this.reserveAnswer);
     },
     renewStream: () => {
       this.renewals += 1;
-      return Promise.resolve(this.renewAnswer);
+      return this.renewWait ?? Promise.resolve(this.renewAnswer);
     },
     releaseStream: (id) => {
       this.released.push(id);
@@ -531,6 +533,61 @@ await test('a reservation that cannot be renewed stops the stream', async (t) =>
   socket.pong();
   await Promise.resolve();
   assert.deepEqual(socket.sent.at(-1), { kind: 'stop', reason: 'unavailable' });
+});
+
+await test('a stalled renewal cannot keep a stream beyond its reservation', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  const { gateway: target, stores } = gateway({
+    heartbeatMs: 10,
+    reservationTtlMs: 35,
+  });
+  t.after(() => target.close());
+  const socket = await openStream(target);
+  stores.renewWait = new Promise(() => {});
+  for (let beat = 0; beat < 3; beat += 1) {
+    t.mock.timers.tick(10);
+    socket.pong();
+  }
+  assert.equal(stores.renewals, 1);
+  assert.equal(target.streamCount(), 1);
+  t.mock.timers.tick(5);
+  assert.equal(socket.closedWith, 1013);
+  assert.equal(target.streamCount(), 0);
+  assert.deepEqual(stores.released, stores.reserved);
+});
+
+await test('pending same-tab replacements share the two existing process slots', async (t) => {
+  const { gateway: target, stores } = gateway({ streamsPerProcess: 2 });
+  t.after(() => target.close());
+  const binding = (tabId: string) => ({
+    accountId: account,
+    sessionId: 's',
+    tabId,
+  });
+  const a = await target.admit(binding('a'));
+  const b = await target.admit(binding('b'));
+  assert.ok(a.ok && b.ok);
+  const old = new FakeSocket();
+  a.open(old.socket);
+  b.open(new FakeSocket().socket);
+  const gate = Promise.withResolvers<void>();
+  stores.reserveWait = gate.promise;
+  const nextA = target.admit(binding('a'));
+  const nextB = target.admit(binding('b'));
+  old.closeByClient();
+  try {
+    assert.deepEqual(await target.admit(binding('c')), {
+      ok: false,
+      reason: 'process_limit',
+    });
+  } finally {
+    gate.resolve();
+  }
+  const [ra, rb] = await Promise.all([nextA, nextB]);
+  assert.ok(ra.ok && rb.ok);
+  ra.open(new FakeSocket().socket);
+  rb.open(new FakeSocket().socket);
+  assert.equal(target.streamCount(), 2);
 });
 
 await test('a client close releases the stream', async () => {

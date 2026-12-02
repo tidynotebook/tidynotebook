@@ -37,6 +37,8 @@ export type TestStream = {
   readonly closed: Promise<number>;
   /** Closes the stream from the client. */
   readonly close: () => void;
+  readonly terminate: () => void;
+  readonly stopPong: () => void;
 };
 
 /** The answer to one upgrade: a stream, or the HTTP status of the refusal. */
@@ -48,7 +50,6 @@ type StreamHeaders = {
   readonly cookie?: string;
   readonly origin?: string;
   readonly tabId?: string;
-  readonly autoPong?: boolean;
 };
 
 /** Opens one stream with a session cookie and an origin header. */
@@ -64,13 +65,17 @@ export function openTestStream(
       syncNoticesAddress(baseUrl, query),
       [protocol],
       {
-        autoPong: headers.autoPong ?? true,
+        autoPong: false,
         headers: {
           ...(headers.cookie === undefined ? {} : { cookie: headers.cookie }),
           ...(headers.origin === undefined ? {} : { origin: headers.origin }),
         },
       },
     );
+    let replyToPing = true;
+    socket.on('ping', (payload) => {
+      if (replyToPing) socket.pong(payload);
+    });
     const messages: SyncNoticesServerMessage[] = [];
     const waiters: {
       readonly match: (message: SyncNoticesServerMessage) => boolean;
@@ -142,6 +147,12 @@ export function openTestStream(
           closed,
           close: () => {
             socket.close();
+          },
+          terminate: () => {
+            socket.terminate();
+          },
+          stopPong: () => {
+            replyToPing = false;
           },
         },
       });

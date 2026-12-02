@@ -7,10 +7,14 @@ type Claim = { readonly id: string; readonly release: Release };
 type Take = (id: string) => Promise<Release | null>;
 
 export async function claimSyncTab(
-  id: string,
-  take: Take,
+  stored: string | null,
+  current: string | null,
+  take: Take | null,
   create: () => string,
 ): Promise<Claim> {
+  // Without a lock, a stored ID can belong to another tab.
+  if (take === null) return { id: current ?? create(), release: () => {} };
+  let id = current ?? stored ?? create();
   for (;;) {
     const release = await take(id);
     if (release !== null) return { id, release };
@@ -32,56 +36,38 @@ function takeLock(locks: LockManager, name: string): Promise<Release | null> {
   });
 }
 
-async function takeChannel(name: string): Promise<Release | null> {
-  const channel = new BroadcastChannel(name);
-  let taken = false;
-  channel.onmessage = ({ data }: MessageEvent<unknown>) => {
-    if (data === 'probe') channel.postMessage('taken');
-    if (data === 'taken') taken = true;
-  };
-  channel.postMessage('probe');
-  await new Promise<void>((resolve) => window.setTimeout(resolve, 100));
-  if (!taken) return () => channel.close();
-  channel.close();
-  return null;
-}
-
 /** Keeps the tab identity claimed while the document is active. */
 export function startSyncTab(
   onClaim: (id: string, current: () => Promise<string>) => void,
 ): void {
   const locks = navigator.locks;
-  const hasChannel = typeof BroadcastChannel !== 'undefined';
-  let id = generateUUID();
+  let take: Take | null =
+    locks === undefined
+      ? null
+      : (candidate) => takeLock(locks, `notesapp-sync-tab:${candidate}`);
+  let stored: string | null = null;
   try {
-    const stored = sessionStorage.getItem(syncTabKey);
-    if ((locks !== undefined || hasChannel) && stored) id = stored;
+    stored = sessionStorage.getItem(syncTabKey) || null;
   } catch {
     // Session storage can be blocked by browser preferences.
   }
-  const take: Take = async (candidate) => {
-    const name = `notesapp-sync-tab:${candidate}`;
-    if (locks !== undefined) {
-      try {
-        return await takeLock(locks, name);
-      } catch {
-        // A page without permission to use Web Locks can probe other tabs.
-      }
-    }
-    return hasChannel ? takeChannel(name) : () => {};
-  };
-
+  let id: string | null = null;
   let generation = 0;
   let release: Release | undefined;
-  let pending = Promise.resolve(id);
+  let pending: Promise<string>;
   const current = (): Promise<string> => pending;
-  const show = (): void => {
+  const show = (previous?: Promise<string>): void => {
     const showing = ++generation;
-    pending = pending.then(async () => {
-      const claim = await claimSyncTab(id, take, generateUUID);
+    pending = Promise.resolve(previous).then(async () => {
+      const claim = await claimSyncTab(stored, id, take, generateUUID).catch(
+        () => {
+          take = null;
+          return claimSyncTab(null, null, take, generateUUID);
+        },
+      );
       if (showing !== generation) {
         claim.release();
-        return id;
+        return claim.id;
       }
       id = claim.id;
       release = claim.release;
@@ -101,7 +87,7 @@ export function startSyncTab(
     release = undefined;
   });
   window.addEventListener('pageshow', (event) => {
-    if (event.persisted) show();
+    if (event.persisted) show(pending);
   });
   show();
 }
