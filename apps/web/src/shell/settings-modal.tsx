@@ -17,6 +17,7 @@
  * workspace in this tab that this host records.
  */
 import { lazy, Suspense, useCallback, useEffect, type ReactNode } from 'react';
+import { Dialog, DialogBody } from '@notesapp/ui';
 import { useLocation, useNavigate } from 'react-router';
 import {
   isSettingsRoute,
@@ -33,14 +34,50 @@ export function loadLegacySettings() {
 }
 
 const loadSettingsLoading = () => import('./settings-loading.tsx');
-const SettingsLoading = lazy(loadSettingsLoading);
+const SettingsLoading = lazy(() =>
+  loadSettingsLoading().catch(() => ({ default: SettingsLoadError })),
+);
 export const preloadSettings = () => {
   void loadSettingsLoading().catch(() => {});
   return import('../features/accounts/account-settings.tsx');
 };
-const SettingsModal = lazy(async () => ({
-  default: (await preloadSettings()).SettingsModal,
-}));
+const SettingsModal = lazy(() =>
+  preloadSettings().then(
+    ({ SettingsModal }) => ({ default: SettingsModal }),
+    () => ({ default: SettingsLoadError }),
+  ),
+);
+
+function SettingsLoadStatus({
+  onClose,
+  failed = false,
+}: {
+  readonly onClose: () => void;
+  readonly failed?: boolean;
+}): ReactNode {
+  return (
+    <Dialog
+      open
+      title="Settings"
+      titleId="settings-load-title"
+      onClose={onClose}
+    >
+      <DialogBody>
+        <p role={failed ? 'alert' : 'status'}>
+          {failed ? 'Could not load settings.' : 'Loading settings'}
+        </p>
+      </DialogBody>
+    </Dialog>
+  );
+}
+
+function SettingsLoadError({
+  onClose,
+}: {
+  readonly onClose: () => void;
+}): ReactNode {
+  return <SettingsLoadStatus onClose={onClose} failed />;
+}
 
 /** The history state that marks an entry this tab added to open Settings. */
 const openedHere = 'settingsOpenedHere';
@@ -162,13 +199,7 @@ export function SettingsModalHost({
   return (
     <Suspense
       fallback={
-        <Suspense
-          fallback={
-            <span role="status" className="sr-only">
-              Loading settings
-            </span>
-          }
-        >
+        <Suspense fallback={<SettingsLoadStatus onClose={close} />}>
           <SettingsLoading
             listLevel={value === ''}
             onBack={() => show('')}

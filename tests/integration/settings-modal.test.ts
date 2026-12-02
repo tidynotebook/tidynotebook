@@ -26,7 +26,10 @@ import {
   useNavigate,
 } from 'react-router';
 import { setLastAdministrator } from './support/administration-settings-fixture.ts';
-import { finishSettingsLoad } from './support/settings-load-gate.ts';
+import {
+  finishSettingsLoad,
+  finishSettingsPlaceholderLoad,
+} from './support/settings-load-gate.ts';
 import {
   calls,
   setAdministrator,
@@ -104,11 +107,29 @@ const folderFixture = new URL(
   './support/folder-picker-fixture.ts',
   import.meta.url,
 ).href;
+const loadFailure = '?load-failure';
+let importFailureHost = false;
 const hooks = registerHooks({
   resolve(specifier, context, next) {
     const parent = context.parentURL ?? '';
+    if (importFailureHost && specifier.endsWith('/shell/settings-modal.js')) {
+      const resolved = next(specifier, context);
+      return { ...resolved, url: resolved.url + loadFailure };
+    }
+    if (specifier === './settings-loading.js') {
+      if (parent.endsWith(`/shell/settings-modal.js${loadFailure}`))
+        throw new Error('Settings placeholder unavailable');
+      if (parent.endsWith('/shell/settings-modal.js'))
+        return {
+          url: new URL(
+            './support/settings-placeholder-fixture.ts',
+            import.meta.url,
+          ).href,
+          shortCircuit: true,
+        };
+    }
     if (
-      parent.endsWith('/shell/settings-modal.js') &&
+      parent.replace(loadFailure, '').endsWith('/shell/settings-modal.js') &&
       specifier.endsWith('/accounts/account-settings.js')
     )
       return {
@@ -147,6 +168,7 @@ const hooks = registerHooks({
 const { createRoot } = await import('react-dom/client');
 const { SettingsModalHost, useOpenSettings } =
   await import('../../apps/web/dist/shell/settings-modal.js');
+let SettingsHost = SettingsModalHost;
 const { LegacySettingsRedirect } =
   await import('../../apps/web/dist/shell/legacy-settings.js');
 const { AdministrationRedirect } =
@@ -278,7 +300,7 @@ function Frame(): ReactNode {
           'div',
           null,
           createElement(NotePage),
-          createElement(SettingsModalHost, { workspaceId: 'one' }),
+          createElement(SettingsHost, { workspaceId: 'one' }),
         ),
       ),
     }),
@@ -476,10 +498,45 @@ function currentSettingsRows(): string[] {
   });
 }
 
+await test('a missing Settings placeholder keeps the note open and shows a close control', async () => {
+  importFailureHost = true;
+  try {
+    SettingsHost = (await import('../../apps/web/dist/shell/settings-modal.js'))
+      .SettingsModalHost;
+  } finally {
+    importFailureHost = false;
+  }
+  try {
+    await show('/w/one/notes/n1');
+    const note = container.querySelector('textarea');
+    await act(async () => button('Manage templates', container).click());
+    assert.equal(
+      dialog()?.querySelector('[role="alert"]')?.textContent,
+      'Could not load settings.',
+    );
+    assertElement(container.querySelector('textarea'), note);
+    await act(async () => button('Close dialog').click());
+    assert.equal(dialog(), null);
+    assert.equal(address, '/w/one/notes/n1');
+    assertElement(container.querySelector('textarea'), note);
+    assert.equal(note?.value, 'Unsaved draft');
+  } finally {
+    SettingsHost = SettingsModalHost;
+  }
+});
+
 await test('pending Settings keeps the note and route controls through loading and completion', async () => {
   await show('/w/one/notes/n1');
   const note = container.querySelector('textarea');
   await act(async () => button('Manage templates', container).click());
+  const status = dialog()?.querySelector('[role="status"]');
+  assert.equal(status?.textContent, 'Loading settings');
+  assert.ok(!status?.closest('.sr-only'));
+  button('Close dialog');
+  await act(async () => {
+    finishSettingsPlaceholderLoad();
+    await import('./support/settings-placeholder-fixture.ts');
+  });
   assert.ok(dialog());
   assert.equal(
     [...(dialog()?.querySelectorAll('[role="status"]') ?? [])].filter(
