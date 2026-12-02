@@ -74,7 +74,10 @@ await test('a removed submenu resets the path and requests focus on the first av
     navigation: { path: [], focus: '' },
     submenu: undefined,
   });
-  const opened = [{ id: 'invite', submenu: [{ id: 'accept' }] }];
+  type Option = { readonly id: string; readonly submenu?: readonly Option[] };
+  const opened: readonly Option[] = [
+    { id: 'invite', submenu: [{ id: 'accept' }] },
+  ];
   assert.equal(readMenuSheet(opened, navigation).navigation, navigation);
 });
 
