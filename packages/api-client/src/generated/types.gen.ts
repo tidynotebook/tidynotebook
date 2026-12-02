@@ -9410,7 +9410,12 @@ export type OpenSyncNoticesData = {
         'sec-websocket-protocol': LiveSyncNoticeProtocol;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * The browser tab identifier. A new stream replaces the previous reservation for this tab and account.
+         */
+        tabId?: Uuid;
+    };
     url: '/api/sync/notices';
 };
 

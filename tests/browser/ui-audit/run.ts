@@ -30,6 +30,7 @@ const { values } = parseArgs({
   },
 });
 const origin = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3000';
+const noticeAddress = new URL(syncNoticesAddress(origin));
 const output = join(
   process.env.UI_AUDIT_OUTPUT ?? '.local-app/ui-audit',
   values['self-test'] ? 'self-test' : '',
@@ -314,9 +315,14 @@ try {
           const waitForAppIdle = observeAppRequests(page, origin);
           page.setDefaultTimeout(8000);
           const connections: WebSocketRoute[] = [];
-          await page.routeWebSocket(syncNoticesAddress(origin), (socket) => {
-            connections.push(socket.connectToServer());
-          });
+          await page.routeWebSocket(
+            (url) =>
+              url.origin === noticeAddress.origin &&
+              url.pathname === noticeAddress.pathname,
+            (socket) => {
+              connections.push(socket.connectToServer());
+            },
+          );
           await page.addInitScript((showNotice) => {
             localStorage.setItem(
               'notesapp.persistence-asked',

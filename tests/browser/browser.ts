@@ -101,7 +101,7 @@ export type Page = {
 type Context = {
   setOffline(offline: boolean): Promise<void>;
   routeWebSocket(
-    pattern: string,
+    pattern: string | ((url: URL) => boolean),
     callback: (socket: { close(): Promise<void> }) => Promise<void>,
   ): Promise<void>;
   unrouteAll(options: { behavior: 'wait' | 'ignoreErrors' }): Promise<void>;

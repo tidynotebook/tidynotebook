@@ -1490,10 +1490,14 @@ export const streamReservations = pgTable(
     accountId: uuid('account_id')
       .notNull()
       .references(() => accounts.id, { onDelete: 'cascade' }),
+    tabId: uuid('tab_id'),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   },
   (table) => [
-    index('stream_reservations_account_idx').on(table.accountId),
+    uniqueIndex('stream_reservations_account_tab_idx').on(
+      table.accountId,
+      table.tabId,
+    ),
     index('stream_reservations_expiry_idx').on(table.expiresAt),
   ],
 );

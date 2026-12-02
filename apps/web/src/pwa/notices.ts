@@ -1,6 +1,5 @@
 import {
   encodeSyncNoticesMessage,
-  readSyncNoticesMessage,
   type SyncNoticesClientMessage,
   type SyncNoticesServerMessage,
 } from '@notesapp/api-client';
@@ -8,10 +7,10 @@ import {
  * The sync notices of one tab and one account (records 0124, 0130).
  *
  * This module joins the parts of `@notesapp/sync` for the browser. The lease
- * keeper holds the sender lease for the tab. The tabs of the account state
- * their open workspace on a `BroadcastChannel`, and the lease tab serves the
- * live ones. The coordinator holds the one stream while the tab holds the
- * lease, and it turns notices into wakes of the engines that registered here.
+ * keeper holds the sender lease for the tab. Tabs share their open workspace
+ * so the lease holder can run the sync engines for them. Each tab has its own
+ * stream for live edits and presence. The coordinator turns notices into
+ * wakes of the engines that registered here.
  *
  * Each engine of the tab reads the gate and the interval below, and each
  * registers its wake. A wake asks for a pass and changes no local state.
@@ -21,17 +20,19 @@ import {
 import {
   createInterestTable,
   createLeaseKeeper,
-  createNoticeCoordinator,
   engineInterval,
   interestHeartbeatMs,
   maxSubscribedWorkspaces,
+  offerRetryMs,
   subscriptionSet,
   type LeaseGate,
   type LeaseStore,
-  type NoticeHandlers,
-  type NoticeSocket,
+  type NoticeCoordinator,
   type Schedule,
 } from '@notesapp/sync';
+
+type CreateTabNoticeStream =
+  typeof import('./notice-stream.ts').createTabNoticeStream;
 
 /** The poll interval of an engine without an accepted set. */
 export const pollIntervalMs = 15_000;
@@ -60,10 +61,8 @@ export type TabNoticeDependencies = {
   /** The owner of the lease, which every engine of the tab shares. */
   readonly tabId: string;
   readonly channel: (name: string) => TabChannel;
-  /** Whether the server offers the stream now. */
-  readonly offered: () => Promise<boolean>;
-  /** Opens the stream. */
-  readonly connect: (handlers: NoticeHandlers) => NoticeSocket;
+  readonly loadStream: () => Promise<CreateTabNoticeStream>;
+  readonly streamLoadFailed: () => void;
   readonly schedule: Schedule;
   readonly clock: () => number;
   readonly random: () => number;
@@ -169,50 +168,67 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
     schedule: deps.schedule,
   });
 
-  const coordinator = createNoticeCoordinator(deps.accountId, {
-    keeper,
-    offered: deps.offered,
-    open: deps.connect,
-    encode: (generation, workspaceIds) =>
-      encodeSyncNoticesMessage({
-        kind: 'subscribe',
-        generation,
-        workspaceIds: [...workspaceIds],
-      }),
-    wake: (workspaceId) => {
-      for (const wake of [...(wakes.get(workspaceId) ?? [])]) wake();
-    },
-    wakeAll,
-    // Each engine checks the session before its next pass.
-    sessionEnded: wakeAll,
-    // Only the lease tab holds the stream, so it tells the other tabs of
-    // the account too.
-    accountChanged: () => {
-      accountChanged();
-      channel.post({ kind: 'account', tabId: deps.tabId });
-    },
-    liveMessage: (message) => {
-      deliverLive(message);
-      channel.post({
-        kind: 'live-output',
-        frame: message === null ? null : JSON.stringify(message),
-      });
-      if (message?.kind === 'ready') watchPresence();
-    },
-    schedule: deps.schedule,
-  });
+  const createStream = (create: CreateTabNoticeStream) =>
+    create(deps.accountId, deps.tabId, {
+      wake: (workspaceId) => {
+        for (const wake of [...(wakes.get(workspaceId) ?? [])]) wake();
+      },
+      wakeAll,
+      // Each engine checks the session before its next pass.
+      sessionEnded: wakeAll,
+      accountChanged: () => {
+        accountChanged();
+        if (keeper.held()) channel.post({ kind: 'account', tabId: deps.tabId });
+      },
+      liveMessage: (message) => {
+        deliverLive(message);
+        if (message?.kind === 'ready') watchPresence();
+      },
+      schedule: deps.schedule,
+    });
+
+  let coordinator: NoticeCoordinator | undefined;
+  let loading = false;
+  let wantsStream = false;
+  let cancelStreamRetry: (() => void) | undefined;
+  const startStream = (): void => {
+    wantsStream = true;
+    if (coordinator !== undefined) {
+      coordinator.start();
+      return;
+    }
+    if (loading) return;
+    loading = true;
+    void deps.loadStream().then(
+      (create) => {
+        loading = false;
+        if (!wantsStream) return;
+        coordinator = createStream(create);
+        recompute();
+        coordinator.start();
+      },
+      () => {
+        loading = false;
+        if (!wantsStream) return;
+        deps.streamLoadFailed();
+        cancelStreamRetry = deps.schedule(offerRetryMs, startStream);
+      },
+    );
+  };
+  const stopStream = (): void => {
+    wantsStream = false;
+    cancelStreamRetry?.();
+    coordinator?.stop();
+  };
 
   let presenceGeneration = 0;
   function watchPresence(): void {
-    if (!keeper.held()) return;
     presenceGeneration += 1;
-    coordinator.sendLive(
+    coordinator?.sendLive(
       encodeSyncNoticesMessage({
         kind: 'watchWorkspacePresence',
         generation: presenceGeneration,
-        workspaceIds: [
-          ...new Set([...(own === null ? [] : [own]), ...served]),
-        ].slice(0, 16),
+        workspaceIds: own === null ? [] : [own],
       }),
     );
   }
@@ -226,7 +242,7 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       served = next;
       for (const listener of [...servedListeners]) listener();
     }
-    coordinator.want(
+    coordinator?.want(
       subscriptionSet(own, served, queuedIds, maxSubscribedWorkspaces),
     );
     watchPresence();
@@ -234,34 +250,14 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
 
   const channel = deps.channel(interestChannelName(deps.accountId));
   const post = (): void => {
+    if (stopped) return;
     channel.post({ kind: 'interest', tabId: deps.tabId, workspaceId: own });
   };
   channel.onMessage((value) => {
-    if (
-      value !== null &&
-      typeof value === 'object' &&
-      'kind' in value &&
-      'frame' in value
-    ) {
-      if (
-        value.kind === 'live-input' &&
-        keeper.held() &&
-        typeof value.frame === 'string'
-      ) {
-        coordinator.sendLive(value.frame);
-        return;
-      }
-      if (value.kind === 'live-output' && !keeper.held()) {
-        if (typeof value.frame === 'string')
-          deliverLive(readSyncNoticesMessage(value.frame));
-        else if (value.frame === null) deliverLive(null);
-        return;
-      }
-    }
     const message = readTabMessage(value);
     if (message === null || message.tabId === deps.tabId) return;
     if (message.kind === 'account') {
-      accountChanged();
+      if (!coordinator?.healthy()) accountChanged();
       return;
     }
     const now = deps.clock();
@@ -288,15 +284,14 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
   });
 
   keeper.start();
-  coordinator.start();
+  startStream();
   beat();
 
   return {
     gate: keeper.gate,
     sendLive: (message) => {
-      const frame = encodeSyncNoticesMessage(message);
-      if (keeper.held()) coordinator.sendLive(frame);
-      else channel.post({ kind: 'live-input', frame });
+      if (stopped) return;
+      coordinator?.sendLive(encodeSyncNoticesMessage(message));
     },
     onLive: (listener) => {
       liveListeners.add(listener);
@@ -305,7 +300,11 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       };
     },
     interval: () =>
-      engineInterval(coordinator.healthy(), pollIntervalMs, deps.random),
+      engineInterval(
+        coordinator?.healthy() === true,
+        pollIntervalMs,
+        deps.random,
+      ),
     register: (workspaceId, wake) => {
       const set = wakes.get(workspaceId) ?? new Set<() => void>();
       set.add(wake);
@@ -341,9 +340,12 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
     suspend: async () => {
       if (stopped) return;
       cancelResume();
+      stopStream();
       await keeper.stop();
       cancelResume = deps.schedule(suspendMs, () => {
-        if (!stopped) keeper.start();
+        if (stopped) return;
+        keeper.start();
+        startStream();
       });
     },
     stop: async () => {
@@ -352,10 +354,13 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       cancelResume();
       cancelBeat();
       stopLease();
-      channel.post({ kind: 'bye', tabId: deps.tabId });
-      channel.close();
-      coordinator.stop();
-      await keeper.stop();
+      try {
+        stopStream();
+        channel.post({ kind: 'bye', tabId: deps.tabId });
+      } finally {
+        channel.close();
+        await keeper.stop();
+      }
     },
   };
 }
