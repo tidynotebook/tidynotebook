@@ -323,21 +323,13 @@ function TaskListPage({
     if (!view.store || !canMove(source) || !sameOrderGroup(source, target))
       return;
     try {
-      const { reorderTasks } = await import('./order.ts');
-      const changes = reorderTasks(
+      const { reorderCommands } = await import('./order.ts');
+      const commands = reorderCommands(
         rows.map(({ task }) => task),
         source,
         target,
+        view.store.deviceId,
       );
-      const commands = changes.map(({ task, position }): QueuedTaskCommand => ({
-        operation: 'updateTask',
-        taskId: task.id,
-        body: {
-          ...ids(),
-          seenRevision: task.revision,
-          command: { kind: 'reorder', position },
-        },
-      }));
       await view.store.tasks.enqueueBatch(
         accountId,
         source.workspaceId,

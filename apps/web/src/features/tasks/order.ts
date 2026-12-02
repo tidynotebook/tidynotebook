@@ -1,3 +1,5 @@
+import { generateUUID, type Task } from '@notesapp/core';
+import type { QueuedTaskCommand } from '@notesapp/sync';
 import { sameOrderGroup, type OrderedTask } from './order-neighbours.ts';
 
 function positionBetween(left: string, right: string | undefined) {
@@ -40,4 +42,22 @@ export function reorderTasks<T extends OrderedTask>(
       position: (index + 1).toString(36).padStart(8, '0') + 'M',
     }))
     .filter(({ task, position }) => task.position !== position);
+}
+
+export function reorderCommands(
+  ordered: readonly Task[],
+  source: Task,
+  target: Task,
+  deviceId: string,
+): QueuedTaskCommand[] {
+  return reorderTasks(ordered, source, target).map(({ task, position }) => ({
+    operation: 'updateTask',
+    taskId: task.id,
+    body: {
+      mutationId: generateUUID(),
+      deviceId,
+      seenRevision: task.revision,
+      command: { kind: 'reorder', position },
+    },
+  }));
 }
