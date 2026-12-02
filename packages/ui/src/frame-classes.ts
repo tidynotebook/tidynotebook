@@ -39,12 +39,6 @@ export function formatToolbarColumnClassName(): string {
 export function formatToolbarClassName(): string {
   return 'flex flex-wrap items-center min-w-0 gap-1 py-2';
 }
-/** Passive cues have their own space and never cover a tool. */
-export function formatToolbarCueClassName(visible: boolean): string {
-  const base =
-    'pointer-events-none flex w-4 shrink-0 items-center justify-center text-muted';
-  return visible ? base : `${base} invisible`;
-}
 export function formatToolGroupClassName(): string {
   return 'flex shrink-0 items-center gap-1';
 }

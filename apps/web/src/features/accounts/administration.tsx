@@ -26,6 +26,7 @@ import {
   SelectField,
   TextField,
   UsersIcon,
+  SectionAddAction,
 } from '@notesapp/ui';
 
 /**
@@ -400,13 +401,11 @@ function AccountsPage({
                 title="Invitations"
                 toolbar={
                   phone ? null : (
-                    <Button
-                      variant="secondary"
-                      icon={<PlusIcon />}
+                    <SectionAddAction
                       onClick={() => setDialog({ kind: 'invite' })}
                     >
                       Invite a person
-                    </Button>
+                    </SectionAddAction>
                   )
                 }
               >

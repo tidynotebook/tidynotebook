@@ -128,27 +128,29 @@ export function ReminderButton({
           close={close}
           canAdd={reminders.length < 10}
         >
-          <div ref={picker}>
-            {draft &&
-              reminders.map((reminder, index) => (
-                <Button
-                  key={reminder.id}
-                  size="compact"
-                  variant="ghost"
-                  onClick={() => {
-                    removedIndex.current = index;
-                    draft.remove(reminder.id);
-                  }}
-                >
-                  Remove{' '}
-                  {reminder.kind === 'absolute'
-                    ? dayLabel(reminder.date) + ', ' + reminder.time
-                    : reminder.kind === 'relative'
-                      ? offsetLabel(reminder.minutes)
-                      : 'automatic reminder'}
-                </Button>
-              ))}
-          </div>
+          {reminders.length > 0 && (
+            <div ref={picker}>
+              {draft &&
+                reminders.map((reminder, index) => (
+                  <Button
+                    key={reminder.id}
+                    size="compact"
+                    variant="ghost"
+                    onClick={() => {
+                      removedIndex.current = index;
+                      draft.remove(reminder.id);
+                    }}
+                  >
+                    Remove{' '}
+                    {reminder.kind === 'absolute'
+                      ? dayLabel(reminder.date) + ', ' + reminder.time
+                      : reminder.kind === 'relative'
+                        ? offsetLabel(reminder.minutes)
+                        : 'automatic reminder'}
+                  </Button>
+                ))}
+            </div>
+          )}
         </AddReminder>
       )}
     </>
