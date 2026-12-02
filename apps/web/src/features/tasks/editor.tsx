@@ -260,7 +260,7 @@ function TaskEditor({
           ambiguous &&
           (event.target === titleField.current || list?.contains(event.target))
         ) {
-          if (event.key === 'Escape') {
+          if (event.key === 'Escape' && !hideChoices) {
             event.preventDefault();
             event.stopPropagation();
             setHideChoices(true);

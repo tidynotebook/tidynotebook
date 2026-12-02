@@ -390,6 +390,14 @@ export function inventory(fixture: Fixture): State[] {
         await title.fill('');
         await title.fill(source);
         await expect(choices);
+        await title.press('Escape');
+        await expect(choices, 'hidden');
+        assert.equal(await title.inputValue(), source);
+        await title.press('Escape');
+        await expect(title, 'hidden');
+        await ui.composer();
+        await title.fill(source);
+        await expect(choices);
       },
     },
     {
