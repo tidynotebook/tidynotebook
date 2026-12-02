@@ -14,9 +14,10 @@ uses libheif 1.23.7, libpng 1.6.59, and Expat 2.11.0.
 
 Install the upstream Sharp and libvips packages for Linux glibc amd64 and
 arm64. Pin the package integrity in the frozen lockfile. Fetch the dependencies
-before the application files enter the build. Install and deploy offline
-with dependency scripts disabled. Remove the native compilation and its
-dedicated cache steps.
+before the application files enter the build. Install offline and disable
+dependency scripts during install and deploy. The deploy prefers the local
+package store and can request registry metadata to verify its production
+lockfile. Remove the native compilation and its dedicated cache steps.
 
 Keep the exact native sources, license texts, upstream build recipes and
 patches in the image. The Sharp npm archive includes the C++ source, native

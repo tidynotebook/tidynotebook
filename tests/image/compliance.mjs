@@ -69,9 +69,10 @@ const installedVersions = await json(
   sharpRequire.resolve(`${libvipsPackage}/versions`),
 );
 assert.deepEqual(installedVersions, versions);
-assert.equal(record(sharp.versions).sharp, native.sharpVersion);
+const runtimeVersions = record(sharp.versions);
+assert.equal(runtimeVersions.sharp, native.sharpVersion);
 for (const [name, version] of Object.entries(versions))
-  assert.equal(record(sharp.versions)[name], version, name);
+  assert.equal(runtimeVersions[name], version, name);
 assert.equal(versions.heif, '1.23.7');
 assert.equal(versions.png, '1.6.59');
 assert.equal(versions.expat, '2.11.0');
@@ -85,6 +86,11 @@ const addon = join(
   `sharp-linux-${arch}-${text(native.sharpVersion)}.node`,
 );
 assert.deepEqual(addonFiles, [addon]);
+assert.deepEqual(require(addon).libvipsVersion(), {
+  semver: versions.vips,
+  isGlobal: false,
+  isWasm: false,
+});
 const libvips = sharpRequire.resolve(`${libvipsPackage}/binary`);
 const loaded = record(process.report.getReport());
 assert.ok(Array.isArray(loaded.sharedObjects));

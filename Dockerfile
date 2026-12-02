@@ -52,7 +52,8 @@ COPY tools ./tools
 COPY apps ./apps
 
 RUN --network=none pnpm build
-RUN --network=none pnpm --filter @notesapp/server deploy --prod --offline --ignore-scripts /prod/server
+RUN --mount=type=cache,target=/root/.cache/pnpm,sharing=locked \
+    pnpm --filter @notesapp/server deploy --prod --prefer-offline --ignore-scripts /prod/server
 RUN node tools/runtime-dependencies.mjs /prod/server && \
     node tools/distribution-notices.mjs /prod/server /prod/licenses && \
     node tools/distribution-notices.mjs /usr/local/lib/node_modules/npm /prod/licenses/base-npm
