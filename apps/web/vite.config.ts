@@ -467,6 +467,11 @@ export default defineConfig(({ command }) => ({
               test: /\/packages\/core\/dist\/tasks\/(?:create|commands|lifecycle|occurrence|model)\.js$/,
               includeDependenciesRecursively: false,
             },
+            {
+              name: 'date-math',
+              test: /\/packages\/core\/dist\/dates\/calendar\.js$/,
+              includeDependenciesRecursively: false,
+            },
             { name: 'editor', test: editorEngine },
             // The frame shares these controls with the route. One chunk lets the
             // browser download and decompress their shared code once.

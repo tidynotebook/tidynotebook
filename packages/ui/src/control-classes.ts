@@ -448,7 +448,7 @@ export function rowClassName(
     `${options.layout === false ? '' : 'ui-tree-row flex items-center gap-2 rounded-md coarse:rounded-lg ' + rowPadding[options.density ?? 'compact'] + ' ' + (options.flush === true || options.contentEdge ? 'px-0' : 'px-2 narrow-coarse:px-3')} ${marked ? 'text-label' : 'text-body'} ${colour} no-underline ${transitionSurface}`,
     options.contentEdge ? contentEdgeRowClassName : '',
     options.divider
-      ? 'relative after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:border-b after:border-edge-subtle last:after:hidden'
+      ? 'relative after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:border-t after:border-edge-subtle last:after:hidden'
       : '',
     interactive ? 'cursor-pointer' : '',
     disabled,

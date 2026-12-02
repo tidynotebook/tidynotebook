@@ -40,10 +40,15 @@ export function SettingEditRow({
     >
       {children}
       <Inline gap={2} justify="end">
-        <Button variant="ghost" disabled={busy} onClick={onCancel}>
+        <Button
+          size="compact"
+          variant="ghost"
+          disabled={busy}
+          onClick={onCancel}
+        >
           Cancel
         </Button>
-        <Button type="submit" disabled={busy || disabled}>
+        <Button size="compact" type="submit" disabled={busy || disabled}>
           {busy ? 'Saving' : 'Save'}
         </Button>
       </Inline>

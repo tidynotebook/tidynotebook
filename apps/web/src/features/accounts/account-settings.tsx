@@ -1209,7 +1209,7 @@ export function SettingsModal({
                 >
                   {settingsTitle}
                 </HeaderTitle>
-                <HeaderSlot side="trailing">
+                <HeaderSlot side="trailing" targetWidth>
                   <DialogClose label="Close Settings" onClose={closeSettings} />
                 </HeaderSlot>
               </ContentHeader>

@@ -462,7 +462,9 @@ try {
                     `${fault.name}: ${detected ? 'detected' : 'missed'} ${fault.rule}\n`,
                   );
                 } finally {
-                  await style?.evaluate((node) => node.remove());
+                  await style?.evaluate((node) =>
+                    node.parentNode?.removeChild(node),
+                  );
                   if (footer)
                     await page
                       .locator('[role=dialog] .ui-dialog-footer')

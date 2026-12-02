@@ -34,7 +34,7 @@ export function formatToolbarFrameClassName(): string {
   return `flex shrink-0 ${fixedRegionClasses('bottom')}`;
 }
 export function formatToolbarColumnClassName(): string {
-  return 'flex min-w-0 flex-1 ms-note-toolbar-edge me-2 coarse:ms-0';
+  return 'flex min-w-0 flex-1 ms-note-toolbar-edge me-2 coarse:ms-note-toolbar-touch-edge';
 }
 export function formatToolbarClassName(): string {
   return 'flex flex-wrap items-center min-w-0 gap-1 py-2';
@@ -46,7 +46,7 @@ export function formatToolbarCueClassName(visible: boolean): string {
   return visible ? base : `${base} invisible`;
 }
 export function formatToolGroupClassName(): string {
-  return 'flex shrink-0 items-center gap-1 narrow-coarse:gap-0';
+  return 'flex shrink-0 items-center gap-1';
 }
 export function noteNameFieldClassName(): string {
   return `absolute inset-0 w-full min-w-0 max-w-full truncate rounded-md border border-transparent focus:border-focus bg-transparent ${noteNameFieldText} text-strong outline-none ${transitionSurface} hover:bg-hover ${focusOutline}`;

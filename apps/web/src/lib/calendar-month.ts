@@ -46,15 +46,6 @@ export function monthOf(date: CalendarDate): CalendarMonth {
   return { year: date.year, month: date.month };
 }
 
-/** The date of an instant in the calendar of this device. */
-export function dateOfInstant(instant: Date): CalendarDate {
-  return {
-    year: instant.getFullYear(),
-    month: instant.getMonth() + 1,
-    day: instant.getDate(),
-  };
-}
-
 /** The weekdays of one week, starting on `firstDay`. */
 export function weekdayOrder(firstDay: Weekday): readonly Weekday[] {
   return weekdays.map(

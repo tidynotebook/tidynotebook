@@ -674,7 +674,9 @@ function spacingNode(path, source, node, add) {
           const step = token.replace(/^-?m[xytrblse]?-/, '');
           if (
             step !== 'auto' &&
-            token !== 'ms-note-toolbar-edge' &&
+            !['ms-note-toolbar-edge', 'ms-note-toolbar-touch-edge'].includes(
+              token,
+            ) &&
             !steps.has(step)
           )
             add('spacing-scale', token);

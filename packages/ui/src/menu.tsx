@@ -8,7 +8,8 @@ import {
   IconSlot,
 } from './primitives.tsx';
 import { listRowClasses } from './layout.tsx';
-import { Dialog, DialogBody } from './dialog.tsx';
+import { Button } from './controls.tsx';
+import { Dialog, DialogBody, DialogFooter } from './dialog.tsx';
 import { usePhonePicker } from './picker.tsx';
 import { Region, fixedRegionClasses } from './scroll-region.tsx';
 /**
@@ -736,6 +737,9 @@ export function Menu({
         ) : null}
         <button
           ref={triggerRef}
+          data-button-role={
+            trigger === 'field' || trigger === 'property' ? trigger : undefined
+          }
           type="button"
           className={`${triggerClasses} ${positioned ? `absolute top-1/2 -translate-y-1/2 ${textEdge ? '-end-5' : 'left-1/2 -translate-x-1/2'}` : ''} ${trigger === 'row-action' ? rowActionVisibility : ''} ${triggerClassName ?? ''}`}
 
@@ -823,9 +827,18 @@ function MenuSheet({
   readonly header?: ReactNode;
   readonly onClose: (restoreFocus: boolean) => void;
 }): ReactNode {
-  const rows = [...items, ...pinned];
-  const leadingSlot = rows.some((item) => item.icon !== undefined);
+  const [path, setPath] = useState<readonly MenuItem[]>([]);
+  const submenu = path.at(-1);
+  const choices = submenu?.submenu ?? items;
+  const leadingSlot = [...choices, ...pinned].some(
+    (item) => item.icon !== undefined,
+  );
+  const back = () => setPath(path.slice(0, -1));
   const run = (item: MenuItem) => {
+    if (item.submenu) {
+      setPath([...path, item]);
+      return;
+    }
     onClose(true);
     item.onSelect?.();
   };
@@ -833,18 +846,40 @@ function MenuSheet({
     <Dialog
       open
       narrowSheet
-      title={label}
+      title={submenu?.label ?? label}
       titleId={id + '-title'}
       panelId={id}
       onClose={() => onClose(true)}
     >
       <DialogBody>
-        {header}
-        <Stack role="menu" aria-label={label} gap={0}>
-          {rows.map((item, index) => (
+        {submenu === undefined ? header : null}
+        <Stack
+          role="menu"
+          aria-label={submenu?.label ?? label}
+          gap={0}
+          onKeyDown={(event) => {
+            const buttons = menuButtons(event.currentTarget);
+            const index = buttons.findIndex(
+              (button) => button === event.target,
+            );
+            const delta =
+              event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+            const next =
+              event.key === 'Home'
+                ? 0
+                : event.key === 'End'
+                  ? buttons.length - 1
+                  : delta
+                    ? (index + delta + buttons.length) % buttons.length
+                    : -1;
+            if (next < 0) return;
+            event.preventDefault();
+            buttons[next]?.focus();
+          }}
+        >
+          {choices.map((item, index) => (
             <Fragment key={item.id}>
-              {startsGroup(rows, index) ||
-              (index > 0 && index === items.length) ? (
+              {startsGroup(choices, index) ? (
                 <Inset padY={1}>
                   <Divider />
                 </Inset>
@@ -859,6 +894,27 @@ function MenuSheet({
           ))}
         </Stack>
       </DialogBody>
+      {submenu ? (
+        <DialogFooter>
+          <Button variant="secondary" onClick={back}>
+            Back
+          </Button>
+        </DialogFooter>
+      ) : pinned.length > 0 ? (
+        <DialogFooter>
+          <Stack gap={0} role="menu" aria-label={label + ' actions'}>
+            {pinned.map((item) => (
+              <MenuRow
+                key={item.id}
+                item={item}
+                leadingSlot={leadingSlot}
+                tabIndex={0}
+                onRun={run}
+              />
+            ))}
+          </Stack>
+        </DialogFooter>
+      ) : null}
     </Dialog>
   );
 }

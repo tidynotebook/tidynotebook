@@ -463,12 +463,13 @@ export function checkLayout(options: CheckOptions) {
   for (const control of targets) {
     const css = getComputedStyle(control);
     const row = control.matches(layoutRow);
+    const buttonRole = control.getAttribute('data-button-role');
     const action =
       control.matches('button') &&
       !!control.textContent?.trim() &&
       (parseFloat(css.borderTopWidth) > 0 ||
         !missingPaint.test(css.backgroundColor));
-    if (!row && !action) continue;
+    if (!row && !action && !buttonRole) continue;
     const region =
       (row
         ? control.parentElement
@@ -479,7 +480,7 @@ export function checkLayout(options: CheckOptions) {
       document.body;
     const role = row
       ? `row ${control.getAttribute('data-ui-row') ?? ''}`.trim()
-      : 'button action';
+      : (buttonRole ?? 'button action');
     const copy = row ? control.querySelector('.ui-settings-copy') : null;
     const controlBox = row
       ? control.querySelector('.ui-settings-control')
@@ -575,7 +576,7 @@ export function checkLayout(options: CheckOptions) {
     if (!fullWidth && (panel.matches('[data-dialog-inset]') || hasPadding)) {
       const children = [
         ...panel.querySelectorAll(
-          'button, input, textarea, select, svg, h1, h2, h3, p, span',
+          'button, input, textarea, select, svg, h1, h2, h3, label, p, span, [data-ui-layout], [data-ui-row], [data-form-column], [data-dialog-footer], .ui-scroll-region',
         ),
       ].filter(
         (child) =>
@@ -794,7 +795,9 @@ export function checkLayout(options: CheckOptions) {
       .filter((item) => inActiveLayer(item) && item.checkVisibility())
       .filter(
         (item) =>
-          !item.hasAttribute('aria-haspopup') && names.includes(label(item)),
+          !item.closest('[data-settings-inline-edit]') &&
+          !item.hasAttribute('aria-haspopup') &&
+          names.includes(label(item)),
       )
       .at(-1);
     return action?.parentElement ?? null;
@@ -923,8 +926,10 @@ export function checkLayout(options: CheckOptions) {
     const closeGlyph = shown(topDialog, 'button[aria-label^="Close"]').some(
       (item) => !!item.querySelector('svg'),
     );
-    const formFooter = footer.some((area) =>
-      shown(area, button).some((item) => label(item) !== 'Cancel'),
+    const formFooter = footer.some(
+      (area) =>
+        area.hasAttribute('data-dialog-footer') &&
+        shown(area, button).some((item) => label(item) !== 'Cancel'),
     );
     if (closeGlyph && !formFooter && byLabel(topDialog, button, 'Cancel'))
       add('C3 duplicate dismiss', label(topDialog), 'Close icon and Cancel');
@@ -1051,7 +1056,9 @@ export function checkLayout(options: CheckOptions) {
   }
 
   for (const section of elements.filter((item) =>
-    item.matches('.ui-settings-content section[aria-label]'),
+    item.matches(
+      '.ui-settings-content section[aria-label]:not(.ui-settings-action)',
+    ),
   )) {
     const title = shown(section, heading)[0];
     if (!title) continue;

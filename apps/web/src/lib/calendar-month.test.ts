@@ -1,3 +1,4 @@
+import { dateOfInstant } from './daily-note.ts';
 /**
  * The month grid, the day arithmetic and the keys of the calendar.
  */
@@ -6,7 +7,6 @@ import test from 'node:test';
 import { weekdayOf } from '@notesapp/core';
 import {
   dateAfterKey,
-  dateOfInstant,
   dayName,
   firstDayOfLocale,
   isCalendarKey,

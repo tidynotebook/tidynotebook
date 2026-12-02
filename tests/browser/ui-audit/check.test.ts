@@ -623,3 +623,24 @@ void test('C1 needs four pixels between a row action and its divider', () => {
     `<div data-task-row style="padding-bottom:${padding}px;border-bottom:1px solid"><button aria-label="Change order of Draft">Order</button></div>`;
   return cases('C1 rule clearance', row(2), row(5));
 });
+
+void test('C2 checks the heading gap for a Settings group', () =>
+  cases(
+    'C2 group spacing',
+    '<div class="ui-settings-content"><section aria-label="Topic"><h3 style="font:inherit;margin:0">Topic</h3><p style="margin:0">Rows</p></section></div>',
+    '<div class="ui-settings-content"><section aria-label="Topic"><h3 style="font:inherit;margin:0">Topic</h3><p style="margin:8px 0 0">Rows</p></section></div>',
+  ));
+
+void test('C2 measures a Settings picker separately from group headings', async () => {
+  const result = await measure(
+    '<div class="ui-settings-content"><section class="ui-settings-action" aria-label="Picker"><div><h3 style="font:inherit;margin:0">Preview</h3></div><div>Actions</div></section></div>',
+  );
+  assert.deepEqual(result.findings, []);
+});
+
+void test('C4 compares property buttons separately from form actions', async () => {
+  const result = await measure(
+    '<main><button style="height:32px">Add task</button><button data-button-role="property" style="height:28px">Deadline</button><button data-button-role="property" style="height:28px">Repeat</button></main>',
+  );
+  assert.deepEqual(result.findings, []);
+});

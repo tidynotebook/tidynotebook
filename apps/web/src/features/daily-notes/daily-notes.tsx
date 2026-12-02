@@ -43,8 +43,8 @@ import { useFiles } from '../../shell/files.tsx';
 import { useMemberSettings } from '../../shell/member-settings.ts';
 import { readNoteText } from '../../shell/note-text.ts';
 import { framePageOf } from '../../lib/breadcrumb.ts';
-import { dateOfInstant } from '../../lib/calendar-month.ts';
 import {
+  dateOfInstant,
   dailyNoteOf,
   dailyNoteProblems,
   dailyNoteSettingsName,
