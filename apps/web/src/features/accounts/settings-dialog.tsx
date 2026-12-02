@@ -6,7 +6,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from 'react';
-import { Dialog } from '@notesapp/ui';
+import { Dialog, DialogBody } from '@notesapp/ui';
 import { usePhoneSettings } from './settings-section.tsx';
 import { SettingsActionContext } from './settings-action-context.ts';
 const SettingsAction = lazy(() => import('./settings-action.tsx'));
@@ -22,8 +22,25 @@ export function SettingsDialog({
 }): ReactNode {
   const context = useContext(SettingsActionContext);
   const phone = usePhoneSettings();
-  if (context === null || (!phone && !level && !props.headerActions))
-    return <Dialog {...props} />;
+  if (context === null || (!phone && !level && !props.headerActions)) {
+    if (!description) return <Dialog {...props} />;
+    const descriptionId = `${props.titleId}-description`;
+    return (
+      <Dialog
+        {...props}
+        describedBy={[descriptionId, props.describedBy]
+          .filter(Boolean)
+          .join(' ')}
+      >
+        <DialogBody>
+          <p id={descriptionId} className="text-body text-muted">
+            {description}
+          </p>
+        </DialogBody>
+        {props.children}
+      </Dialog>
+    );
+  }
   if (!props.open) return null;
   return (
     <Suspense fallback={null}>

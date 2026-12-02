@@ -566,6 +566,26 @@ await test('pending Settings keeps the note and route controls through loading a
   await act(async () => button('Close Settings').click());
 });
 
+await test('desktop task settings show and announce the action description', async () => {
+  await show('/w/one/notes/n1?settings=tasks');
+  const choice = [
+    ...(dialog()?.querySelectorAll<HTMLButtonElement>(
+      'button.ui-settings-choice',
+    ) ?? []),
+  ].find((row) => row.textContent.includes('Automatic reminder'));
+  assert.ok(choice);
+  await act(async () => choice.click());
+  const action = [...document.querySelectorAll('[role="dialog"]')].at(-1);
+  const description = action?.getAttribute('aria-describedby');
+  assert.ok(description);
+  assert.equal(
+    document.getElementById(description)?.textContent,
+    'Choose when to get a reminder.',
+  );
+  await act(async () => button('Close dialog').click());
+  await act(async () => button('Close Settings').click());
+});
+
 await test('Settings follows the CSS breakpoint with a larger browser initial font', async () => {
   const media = settingsMedia(1280, false, 20);
   const restore = responsiveFocusBoxes();
