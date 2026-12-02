@@ -423,18 +423,11 @@ browser('click', reminderButton('09:00'));
 reminderChoice('Remove ' + futureLabel + ', 09:00');
 reminderChoice('At a time');
 const otherDate = new Date(future.getTime() - 86_400_000);
-const calendarDay = new Intl.DateTimeFormat(undefined, {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-const otherDay = browser(
-  'eval',
-  `new Intl.DateTimeFormat(navigator.language, ${JSON.stringify(calendarDay.resolvedOptions())}).format(new Date(${otherDate.getTime()}))`,
-);
-reminderChoice(JSON.parse(otherDay));
+const selectedDay = '[role="dialog"] [role="grid"] button[tabindex="0"]';
+browser('wait', selectedDay);
+browser('focus', selectedDay);
+browser('press', 'ArrowLeft');
+browser('press', 'Enter');
 const reminderTime = '[role="dialog"] input[placeholder="HH:MM"]';
 assert.equal(browser('get', 'attr', reminderTime, 'type'), 'text');
 browser('fill', reminderTime, '1:30 PM');
