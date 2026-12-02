@@ -1,5 +1,5 @@
 import { taskMemberName } from '../../lib/task-member-name.ts';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { Link } from 'react-router';
 import {
   floatingTimeAt,
@@ -36,8 +36,7 @@ import { useTaskParser, localDateOrder } from './parser.ts';
 import { TaskTitleField } from './title-field.tsx';
 import { writableRepeat, type newTaskDestination } from './input.ts';
 
-export function TaskEditor({
-  addedTo,
+function TaskEditor({
   accountId,
   deviceId,
   self,
@@ -50,7 +49,6 @@ export function TaskEditor({
   save,
   close,
 }: {
-  addedTo: ReturnType<typeof newTaskDestination>;
   accountId: string;
   deviceId: string;
   self: TaskMember;
@@ -210,173 +208,184 @@ export function TaskEditor({
   if (!parser && !parserFailed)
     return <LoadingState shape="list" rows={1} label="Loading task editor" />;
   return (
-    <Stack gap={{ fine: 2, coarse: 1 }}>
-      <Stack
-        id="task-line"
-        ref={editor}
-        gap={1}
-        onPointerDownCapture={(event) => {
-          insidePress.current = event.nativeEvent;
-        }}
-        onKeyDown={(event) => {
-          if (
-            event.defaultPrevented ||
-            event.nativeEvent.isComposing ||
-            !(event.target instanceof Node) ||
-            !event.currentTarget.contains(event.target)
-          )
-            return;
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            close(true);
-          }
-          if (
-            event.key === 'Enter' &&
-            event.target instanceof HTMLTextAreaElement
-          ) {
-            event.preventDefault();
-            if (!event.repeat) void add();
-          }
-        }}
+    <Stack
+      id="task-line"
+      ref={editor}
+      gap={1}
+      onPointerDownCapture={(event) => {
+        insidePress.current = event.nativeEvent;
+      }}
+      onKeyDown={(event) => {
+        if (
+          event.defaultPrevented ||
+          event.nativeEvent.isComposing ||
+          !(event.target instanceof Node) ||
+          !event.currentTarget.contains(event.target)
+        )
+          return;
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          close(true);
+        }
+        if (
+          event.key === 'Enter' &&
+          event.target instanceof HTMLTextAreaElement
+        ) {
+          event.preventDefault();
+          if (!event.repeat) void add();
+        }
+      }}
+    >
+      <Inline
+        gap={2}
+        align="start"
+        className={rowClassName({
+          density: 'list',
+          contentEdge: true,
+          interactive: false,
+          className: 'items-start! bg-hover',
+        })}
       >
-        <Inline
-          gap={2}
-          align="start"
-          className={rowClassName({
-            density: 'list',
-            contentEdge: true,
-            interactive: false,
-            className: 'items-start! bg-hover',
-          })}
+        <span
+          aria-hidden="true"
+          className={
+            taskCheckTargetClassName() + ' h-lh! coarse:h-touch-target!'
+          }
         >
-          <span
-            aria-hidden="true"
-            className={
-              taskCheckTargetClassName() + ' h-lh! coarse:h-touch-target!'
-            }
-          >
-            <span className={taskBoxClassName()} />
-          </span>
-          <Stack gap={0.5} className="min-w-0 flex-1">
-            <TaskTitleField
-              line={line}
-              parts={parts}
-              change={setLine}
-              remove={remove}
-              memberName={name}
+          <span className={taskBoxClassName()} />
+        </span>
+        <Stack gap={0.5} className="min-w-0 flex-1">
+          <TaskTitleField
+            line={line}
+            parts={parts}
+            change={setLine}
+            remove={remove}
+            memberName={name}
+          />
+          <textarea
+            rows={1}
+            aria-label="Description"
+            placeholder="Description"
+            enterKeyHint="done"
+            value={description}
+            className={inlineTextAreaClassName('description')}
+            onChange={(event) => setDescription(event.currentTarget.value)}
+          />
+          {parsed?.issues.map((issue) =>
+            issue.reason === 'ambiguous_member' ? (
+              <Stack key={issue.start} gap={1}>
+                <span>Choose a member</span>
+                {issue.accounts.map((id) => (
+                  <Button
+                    key={id}
+                    variant="ghost"
+                    size="compact"
+                    onClick={() => {
+                      setAssignee(id);
+                      setLine(
+                        line.slice(0, issue.start) + line.slice(issue.end),
+                      );
+                    }}
+                  >
+                    {name(id)}
+                  </Button>
+                ))}
+              </Stack>
+            ) : (
+              <p key={issue.start} className="text-secondary text-muted">
+                {issue.reason === 'invalid_repeat'
+                  ? 'The repeat rule has no deadline in this period.'
+                  : 'One part conflicts with another part.'}
+              </p>
+            ),
+          )}
+          <Inline gap={1} wrap className={taskPropertyRowClassName}>
+            <TaskDeadline
+              due={due}
+              needsTime={reminders.some((r) => r.kind !== 'absolute')}
+              repeat={repeatRule}
+              zone={dueZone}
+              change={({ due, repeat }) => {
+                setDate(due?.date ?? '');
+                setTime(due?.time ?? '');
+                setRepeat(repeat);
+              }}
             />
-            <textarea
-              rows={1}
-              aria-label="Description"
-              placeholder="Description"
-              enterKeyHint="done"
-              value={description}
-              className={inlineTextAreaClassName('description')}
-              onChange={(event) => setDescription(event.currentTarget.value)}
+            <TaskRepeatChoice
+              inLine
+              date={day}
+              repeat={repeatRule}
+              change={(first, rule) => {
+                if (!day) setDate(first);
+                setRepeat(rule);
+              }}
             />
-            {parsed?.issues.map((issue) =>
-              issue.reason === 'ambiguous_member' ? (
-                <Stack key={issue.start} gap={1}>
-                  <span>Choose a member</span>
-                  {issue.accounts.map((id) => (
-                    <Button
-                      key={id}
-                      variant="ghost"
-                      size="compact"
-                      onClick={() => {
-                        setAssignee(id);
-                        setLine(
-                          line.slice(0, issue.start) + line.slice(issue.end),
-                        );
-                      }}
-                    >
-                      {name(id)}
-                    </Button>
-                  ))}
-                </Stack>
-              ) : (
-                <p key={issue.start} className="text-secondary text-muted">
-                  {issue.reason === 'invalid_repeat'
-                    ? 'The repeat rule has no deadline in this period.'
-                    : 'One part conflicts with another part.'}
-                </p>
-              ),
-            )}
-            <Inline gap={1} wrap className={taskPropertyRowClassName}>
-              <TaskDeadline
+            <TaskChoices
+              priority={level}
+              assignee={person}
+              members={people}
+              accountId={accountId}
+              setPriority={setPriority}
+              setAssignee={setAssignee}
+            >
+              <ReminderButton
+                draft={{
+                  reminders,
+                  remove: (id) =>
+                    setReminders((values) => values.filter((r) => r.id !== id)),
+                }}
                 due={due}
-                needsTime={reminders.some((r) => r.kind !== 'absolute')}
-                repeat={repeatRule}
                 zone={dueZone}
-                change={({ due, repeat }) => {
-                  setDate(due?.date ?? '');
-                  setTime(due?.time ?? '');
-                  setRepeat(repeat);
-                }}
+                occurrenceId={occurrenceId}
+                save={async (reminder) =>
+                  setReminders((values) => [...values, reminder])
+                }
               />
-              <TaskRepeatChoice
-                inLine
-                date={day}
-                repeat={repeatRule}
-                change={(first, rule) => {
-                  if (!day) setDate(first);
-                  setRepeat(rule);
-                }}
-              />
-              <TaskChoices
-                priority={level}
-                assignee={person}
-                members={people}
-                accountId={accountId}
-                setPriority={setPriority}
-                setAssignee={setAssignee}
+            </TaskChoices>
+            {workspaces.length > 0 && (
+              <Menu
+                trigger="property"
+                label={'Workspace, ' + workspaceName}
+                icon={<WorkspaceIcon />}
+                items={workspaces.map(({ id, name }) => ({
+                  id,
+                  label: name,
+                  selected: workspace === id,
+                  onSelect: () => {
+                    setWorkspace(id);
+                    setAssignee(null);
+                  },
+                }))}
               >
-                <ReminderButton
-                  draft={{
-                    reminders,
-                    remove: (id) =>
-                      setReminders((values) =>
-                        values.filter((r) => r.id !== id),
-                      ),
-                  }}
-                  due={due}
-                  zone={dueZone}
-                  occurrenceId={occurrenceId}
-                  save={async (reminder) =>
-                    setReminders((values) => [...values, reminder])
-                  }
-                />
-              </TaskChoices>
-              {workspaces.length > 0 && (
-                <Menu
-                  trigger="property"
-                  label={'Workspace, ' + workspaceName}
-                  icon={<WorkspaceIcon />}
-                  items={workspaces.map(({ id, name }) => ({
-                    id,
-                    label: name,
-                    selected: workspace === id,
-                    onSelect: () => {
-                      setWorkspace(id);
-                      setAssignee(null);
-                    },
-                  }))}
-                >
-                  {workspaceName}
-                </Menu>
-              )}
-            </Inline>
-            {parserFailed && (
-              <Notice
-                tone="problem"
-                message="Task input could not load. Open the editor again."
-              />
+                {workspaceName}
+              </Menu>
             )}
-            {failure && <Notice tone="problem" message={failure} />}
-          </Stack>
-        </Inline>
-      </Stack>
+          </Inline>
+          {parserFailed && (
+            <Notice
+              tone="problem"
+              message="Task input could not load. Open the editor again."
+            />
+          )}
+          {failure && <Notice tone="problem" message={failure} />}
+        </Stack>
+      </Inline>
+    </Stack>
+  );
+}
+
+export function TaskComposer({
+  editorKey,
+  addedTo,
+  ...props
+}: ComponentProps<typeof TaskEditor> & {
+  editorKey: number;
+  addedTo: ReturnType<typeof newTaskDestination>;
+}) {
+  return (
+    <Stack gap={{ fine: 2, coarse: 1 }}>
+      <TaskEditor key={editorKey} {...props} />
       <div
         id="task-add-notice"
         role="status"

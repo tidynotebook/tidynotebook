@@ -47,8 +47,8 @@ import { useTasks } from './use-tasks.ts';
 import { rowsForList, taskLists, type TaskRow } from './lists.ts';
 import { orderNeighbours, sameOrderGroup } from './order-neighbours.ts';
 import { useOlderCompletions } from './completed.ts';
-const TaskEditor = lazy(async () => ({
-  default: (await import('./editor.tsx')).TaskEditor,
+const TaskComposer = lazy(async () => ({
+  default: (await import('./editor.tsx')).TaskComposer,
 }));
 const TaskDetails = lazy(async () => ({
   default: (await import('./details.tsx')).TaskDetails,
@@ -358,8 +358,8 @@ function TaskListPage({
           <LoadingState shape="list" rows={2} label="Loading task editor" />
         }
       >
-        <TaskEditor
-          key={editorKey}
+        <TaskComposer
+          editorKey={editorKey}
           addedTo={addedTo}
           initialTitle={editorKey === 0 ? (query.get('title') ?? '') : ''}
           workspaceId={workspaceId}
