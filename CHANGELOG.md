@@ -7,6 +7,33 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.29.0 - 2026-12-02
+
+### Added
+
+- Add tasks on a line at the top of the list. Enter saves the task and opens the next line. Add task sits beside the list title. ([PR 643](https://github.com/tidynotebook/tidynotebook/pull/643), [PR 644](https://github.com/tidynotebook/tidynotebook/pull/644))
+- Edit the name and description of a saved task in place. Enter or moving focus out saves the change, and Escape restores the saved value. The single-task API response can include `createdAt`. ([PR 656](https://github.com/tidynotebook/tidynotebook/pull/656))
+- Match an assignee by a unique first name or name prefix, such as `+Priya`. When more than one member matches, choose the member from a list. Task input also accepts `yesterday`. ([PR 657](https://github.com/tidynotebook/tidynotebook/pull/657))
+
+### Changed
+
+- Use a shared 14 px type scale for body text and controls, 13 px for secondary text and 20 px for page titles. ([PR 653](https://github.com/tidynotebook/tidynotebook/pull/653))
+- Open all pickers on a phone as bottom sheets, and align dialogs, sheets and pickers with shared headers, insets and footers. ([PR 654](https://github.com/tidynotebook/tidynotebook/pull/654))
+- Show priority as a mark below the task name and use a neutral check box for completion. Show the assignee picker with initials and one-line names. ([PR 641](https://github.com/tidynotebook/tidynotebook/pull/641), [PR 642](https://github.com/tidynotebook/tidynotebook/pull/642))
+- Set absolute reminders with the app calendar and a 24-hour time field. Calendars start on the first day of the browser's week. ([PR 646](https://github.com/tidynotebook/tidynotebook/pull/646), [PR 656](https://github.com/tidynotebook/tidynotebook/pull/656))
+- Give Time zone its own Settings section, and use the same words for notification actions. ([PR 657](https://github.com/tidynotebook/tidynotebook/pull/657))
+
+### Fixed
+
+- Keep task details and pickers on screen, and keep each value on one line. ([PR 645](https://github.com/tidynotebook/tidynotebook/pull/645), [PR 646](https://github.com/tidynotebook/tidynotebook/pull/646))
+- Stop extra notice streams after a tab closes or returns from the back-forward cache. Each tab now uses its own stream, so other tabs no longer show "Reconnecting". ([PR 652](https://github.com/tidynotebook/tidynotebook/pull/652))
+- Open wiki links in the editor and published pages instead of showing brackets. Use the link label in headings. ([PR 657](https://github.com/tidynotebook/tidynotebook/pull/657))
+- Offer the correct weekday in the monthly repeat preset, refresh members after an invite is created, and explain when sign-up or a related account feature is off. ([PR 657](https://github.com/tidynotebook/tidynotebook/pull/657))
+
+### Operator changes
+
+- Migration 0054 adds a nullable tab ID to notice stream reservations. The application container applies it at start. Each open tab uses one of the eight stream slots of the account. HTTP sync continues when a stream cannot open.
+
 ## 0.28.1 - 2026-12-01
 
 ### Fixed
