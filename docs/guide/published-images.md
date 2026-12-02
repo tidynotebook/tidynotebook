@@ -15,6 +15,10 @@ release tags and digests keep their original platforms and bytes.
 Core images that use the official Sharp prebuilt package require SSE4.2 on
 amd64. Check that the host or virtual machine makes this CPU feature available.
 
+If you mount a custom libvips library, find the new mount path in
+`/app/licenses/SOURCE.txt` inside the image. Older source-built images used
+`/opt/notesapp-native` for the native libraries.
+
 macOS needs Docker with Linux containers. On Windows, use WSL2 with Docker
 Linux containers and the shell tools listed in the quick start. Native
 Windows containers are not supported.
