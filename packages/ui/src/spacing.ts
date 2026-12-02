@@ -1,5 +1,6 @@
 /** The geometry contract for every shared UI spacing role, in CSS pixels. */
 export const spacingScale = [0, 2, 4, 8, 12, 16, 24, 32, 48] as const;
+export const narrowCoarseWidth = 768;
 export const spacingSpec = {
   fine: {
     button: 32,

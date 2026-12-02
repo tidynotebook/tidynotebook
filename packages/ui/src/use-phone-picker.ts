@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
+import { narrowCoarseWidth } from './spacing.ts';
 
-const query = '(max-width: 767px) and (pointer: coarse)';
+const query = `(width < ${narrowCoarseWidth}px) and (pointer: coarse)`;
 
 function subscribe(update: () => void): () => void {
   const media = window.matchMedia(query);

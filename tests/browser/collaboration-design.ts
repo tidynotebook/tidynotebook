@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as pause } from 'node:timers/promises';
 import { uiTypeRoles } from '../../tools/ui-type-roles.ts';
+import { narrowCoarseWidth } from '../../packages/ui/src/spacing.ts';
 import {
   hasChromium,
   routeAuditAssets,
@@ -850,7 +851,7 @@ export async function runCollaborationAudit(
           .locator('button:focus')
           .getByText('Accept invite', { exact: true })
           .waitFor();
-        if (phone) {
+        if (width < narrowCoarseWidth) {
           const back = viewer
             .getByRole('dialog', { name: fixture.viewerSwitcherName })
             .locator('[data-dialog-footer][data-phone-sheet-footer]')

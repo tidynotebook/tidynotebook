@@ -13,6 +13,7 @@ import { auditBorderSpacing } from './border-spacing.ts';
 import { uiTypeRoles } from '../../tools/ui-type-roles.ts';
 import { screenshotDirectory, hasChromium, isRecord } from './browser.ts';
 import { reportLegacyFindings } from './ui-audit/legacy-findings.ts';
+import { narrowCoarseWidth } from '../../packages/ui/src/spacing.ts';
 if (process.env.COLLABORATION_AUDIT === '1') {
   await (
     await import('./collaboration-design.ts')
@@ -445,8 +446,9 @@ try {
         assert.equal(state.checked, 1);
         assert.equal(state.check, true);
         assert.equal(state.filled, false);
-        assert.equal(state.sheet, phone);
-        if (phone) {
+        const sheet = width < narrowCoarseWidth;
+        assert.equal(state.sheet, sheet);
+        if (sheet) {
           assert.equal(state.close, true);
           assert.deepEqual(
             {
