@@ -773,6 +773,26 @@ async function expectReservationCount(
   assert.equal(rows.length, count);
 }
 
+await test('same-tab upgrades close the previous socket even at the process limit', async (t) => {
+  const host = await instance({ streamsPerProcess: 1 });
+  t.after(() => host.app.close());
+  const tabId = randomUUID();
+  let stream = await openStream(host.baseUrl, { ...owner, tabId });
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const original = stream;
+    stream = await openStream(host.baseUrl, { ...owner, tabId });
+    await Promise.race([
+      original.closed,
+      delay(2_000, undefined, { ref: false }).then(() => {
+        throw new Error('The replaced socket stayed open.');
+      }),
+    ]);
+    assert.equal(host.app.websocketServer.clients.size, 1);
+  }
+  stream.close();
+  await stream.closed;
+});
+
 await test('a tab replaces its reservation across instances, even at the eight-tab limit', async (t) => {
   const session = await openSession(database.migrationUrl);
   t.after(() => session.close());

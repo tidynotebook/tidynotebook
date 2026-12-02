@@ -140,6 +140,7 @@ type Stream = {
   readonly accountId: string;
   readonly sessionId: string;
   readonly reservationId: string;
+  readonly tabKey: string | null;
   subscription: NoticeSubscription;
   changed: Set<string>;
   /** The account of the stream changed, so the next batch says so. */
@@ -180,6 +181,8 @@ export function createNoticeGateway(options: {
 }): NoticeGateway {
   const { stores, bounds, log } = options;
   const streams = new Set<Stream>();
+  const streamsByTab = new Map<string, Stream>();
+  const pendingTabs = new Set<string>();
   const byWorkspace = new Map<string, Set<Stream>>();
   let pending = 0;
   let draining = false;
@@ -351,8 +354,9 @@ export function createNoticeGateway(options: {
   };
 
   /** Removes a stream and gives back its reservation. */
-  const finish = (stream: Stream, reason: StopReason): void => {
+  const finish = (stream: Stream, reason: StopReason | 'replaced'): void => {
     if (!streams.delete(stream)) return;
+    if (stream.tabKey !== null) streamsByTab.delete(stream.tabKey);
     stream.closed = true;
     release(stream.reservationId);
     options.live?.remove(stream.live);
@@ -405,6 +409,7 @@ export function createNoticeGateway(options: {
   const open = (
     binding: StreamBinding,
     reservationId: string,
+    tabKey: string | null,
     socket: StreamSocket,
   ): void => {
     const stream: Stream = {
@@ -421,6 +426,7 @@ export function createNoticeGateway(options: {
       accountId: binding.accountId,
       sessionId: binding.sessionId,
       reservationId,
+      tabKey,
       subscription: emptySubscription,
       changed: new Set(),
       accountChanged: false,
@@ -432,6 +438,7 @@ export function createNoticeGateway(options: {
       closed: false,
     };
     streams.add(stream);
+    if (tabKey !== null) streamsByTab.set(tabKey, stream);
     socket.onMessage((text) => {
       onMessage(stream, text);
     });
@@ -569,9 +576,20 @@ export function createNoticeGateway(options: {
       };
       if (draining) return refuse('draining');
       if (listener?.listening() !== true) return refuse('listener');
-      if (streams.size + pending >= bounds.streamsPerProcess)
+      const tabKey =
+        binding.tabId == null ? null : `${binding.accountId}:${binding.tabId}`;
+      const replacing = tabKey !== null && streamsByTab.has(tabKey);
+      if (
+        (tabKey !== null && pendingTabs.has(tabKey)) ||
+        streams.size + pending - Number(replacing) >= bounds.streamsPerProcess
+      )
         return refuse('process_limit');
       pending += 1;
+      if (tabKey !== null) pendingTabs.add(tabKey);
+      const leavePending = (): void => {
+        pending -= 1;
+        if (tabKey !== null) pendingTabs.delete(tabKey);
+      };
       let admitted = false;
       try {
         const reservationId = randomUUID();
@@ -583,12 +601,18 @@ export function createNoticeGateway(options: {
           bounds.streamsPerAccount,
         );
         if (!reserved) return refuse('account_limit');
+        // Another process discovers its replacement when it renews on Pong.
+        const replaced = tabKey === null ? undefined : streamsByTab.get(tabKey);
+        if (replaced !== undefined) {
+          finish(replaced, 'replaced');
+          replaced.socket.terminate();
+        }
         admitted = true;
         let settled = false;
         const deadline = setTimeout(() => {
           if (settled) return;
           settled = true;
-          pending -= 1;
+          leavePending();
           release(reservationId);
         }, bounds.openDeadlineMs);
         deadline.unref();
@@ -600,20 +624,20 @@ export function createNoticeGateway(options: {
               return;
             }
             settled = true;
-            pending -= 1;
+            leavePending();
             clearTimeout(deadline);
             if (draining || !socket.isOpen()) {
               release(reservationId);
               socket.close(closeCodes.draining);
               return;
             }
-            open(binding, reservationId, socket);
+            open(binding, reservationId, tabKey, socket);
           },
         };
       } catch {
         return refuse('store_unavailable');
       } finally {
-        if (!admitted) pending -= 1;
+        if (!admitted) leavePending();
       }
     },
 
