@@ -787,7 +787,11 @@ await test('same-tab upgrades close the previous socket even at the process limi
         throw new Error('The replaced socket stayed open.');
       }),
     ]);
-    assert.equal(host.app.websocketServer.clients.size, 1);
+    await stream.waitFor((message) => message.kind === 'ready');
+    assert.deepEqual(
+      await openTestStream(host.baseUrl, { ...owner, tabId: randomUUID() }),
+      { opened: false, status: 503 },
+    );
   }
   stream.close();
   await stream.closed;
