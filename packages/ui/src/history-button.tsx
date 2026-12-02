@@ -34,6 +34,7 @@ export function HistoryButton({
         onFocus={() => tip.enter('focus')}
         onBlur={() => tip.leave('focus')}
         type="button"
+        data-toolbar-leading={action === 'undo' ? '' : undefined}
         className={`${historyButtonClassName()} ${action === 'undo' ? 'coarse:justify-start coarse:ps-0.5' : ''}`}
         aria-label={name.label}
         aria-disabled={!available}

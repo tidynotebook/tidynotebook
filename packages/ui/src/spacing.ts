@@ -30,7 +30,7 @@ export const spacingSpec = {
     helpGap: 4,
     groupGap: 8,
     sectionGap: 16,
-    sheetHeader: 44,
+    sheetHeader: 60,
     footerPad: 12,
     pageTop: 16,
     pageGap: 12,
@@ -43,6 +43,7 @@ export const spacingSpec = {
   labelGap: 8,
   dialogPad: 24,
   sheetPad: 16,
+  sheetHeaderPad: 8,
   settingsPad: 24,
   pageMax: 720,
 } as const;

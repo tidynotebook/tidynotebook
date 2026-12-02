@@ -1,7 +1,8 @@
 import type { Page } from './browser.ts';
+import { spacingSpec } from '../../packages/ui/src/spacing.ts';
 
 export async function auditSettings(page: Page) {
-  return page.evaluate(() => {
+  return page.evaluate((sheetHeaderPad) => {
     const phone = matchMedia('(pointer: coarse) and (width < 64rem)').matches;
     const errors: string[] = [],
       rows: unknown[] = [];
@@ -372,8 +373,9 @@ export async function auditSettings(page: Page) {
               box(h).bottom - last,
             );
           } else {
-            eq('header content top inset', first - box(h).top, 16);
-            eq('header content bottom inset', box(h).bottom - last, 16);
+            const inset = h.matches('.ui-sheet-header') ? sheetHeaderPad : 16;
+            eq('header content top inset', first - box(h).top, inset);
+            eq('header content bottom inset', box(h).bottom - last, inset);
           }
         }
         const title =
@@ -383,8 +385,9 @@ export async function auditSettings(page: Page) {
             : null);
         if (title) {
           if (
-            h.closest('.ui-settings-column') ||
-            h.matches('.ui-settings-root-heading,.ui-sheet-header')
+            h.getAttribute('data-sheet-title-align') !== 'start' &&
+            (h.closest('.ui-settings-column') ||
+              h.matches('.ui-settings-root-heading,.ui-sheet-header'))
           ) {
             eq(
               'header title horizontal center',
@@ -410,5 +413,5 @@ export async function auditSettings(page: Page) {
       }
     }
     return { errors, rows, headerEdges };
-  });
+  }, spacingSpec.sheetHeaderPad);
 }

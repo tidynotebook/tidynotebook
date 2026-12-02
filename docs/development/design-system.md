@@ -83,6 +83,7 @@ One-line rows get their height from the line box and equal vertical padding. Ext
 | Popover                               | 8 px radius, 4 px inset and group gap, 1 px edge                                                         | 8 px radius, 4 px inset and group gap, 1 px edge                                                                      |
 | Overlay placement                     | Align to the trigger or caret. Stay in the content column and at least 8 px inside the visible viewport. | Use the same bounds for caret completion. Open single-choice pickers as sheets.                                       |
 | Sheet                                 | Uses the dialog                                                                                          | 16 px body inset, 12 px top radius, 24 px title line                                                                  |
+| Sheet header                          | 8 px clearance above and below the 28 px Close target                                                    | 8 px clearance above and below the 44 px Close target. Compact sheets align the title to the leading content inset.   |
 | App header                            | 44 px height                                                                                             | 56 px height around 44 px targets                                                                                     |
 | Page header                           | 28 px title line, 4 px title to description, 16 px action gap                                            | 28 px title line, 4 px title to description, 16 px action gap                                                         |
 | List row                              | 20 px line, 9 px vertical padding. Compact tree rows use 4 px                                            | 44 px target, 12 px per side for a one-line tree row. Rows with a separate touch control use 4 px around that control |
@@ -99,6 +100,7 @@ One-line rows get their height from the line box and equal vertical padding. Ext
 | Button and input                      | 32 px height. Compact button uses 28 px                                                                  | 44 px height                                                                                                          |
 | Inline, row action and toolbar glyphs | 16 px                                                                                                    | 16 px                                                                                                                 |
 | Row action and toolbar target         | 28 px by 28 px                                                                                           | 44 px by 44 px                                                                                                        |
+| Leading editor toolbar target         | Align the glyph to the editor text column.                                                               | Use 2 px of leading padding to align the glyph while keeping the whole target in the viewport.                        |
 
 ## Components
 

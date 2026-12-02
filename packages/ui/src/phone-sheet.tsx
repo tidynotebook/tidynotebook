@@ -51,6 +51,7 @@ export function PhoneSheetHeader({
     <ContentHeader
       data-sheet-drag=""
       data-scroll-edge="above"
+      data-sheet-title-align={compactLeading ? 'start' : 'center'}
       padX={compactLeading && !bodyInset ? 6 : 4}
       padY={2}
       className="ui-sheet-header touch-pan-x touch-pinch-zoom"
@@ -68,7 +69,11 @@ export function PhoneSheetHeader({
           {title}
         </h2>
       </HeaderTitle>
-      <Inline gap={0} justify="end" className="shrink-0">
+      <Inline
+        gap={0}
+        justify="end"
+        className="-me-1.5 shrink-0 coarse:-me-3 narrow-coarse:-me-3.5"
+      >
         {trailing ? <HeaderSlot targetWidth>{trailing}</HeaderSlot> : null}
         <span data-header-slot="trailing" className="inline-flex shrink-0">
           <DialogClose
