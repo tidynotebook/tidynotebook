@@ -236,6 +236,9 @@ try {
     .getByRole('textbox', { name: 'Note text' })
     .getByText(mark)
     .waitFor();
+  const frameDeadline = Date.now() + 10_000;
+  while (notices.edits === before && Date.now() < frameDeadline)
+    await delay(25);
   assert.ok(notices.edits > before, 'The original tab received a live frame.');
 
   const connections = [notices, copyNotices].map(({ opened, closed }) => [
