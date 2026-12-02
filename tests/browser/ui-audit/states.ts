@@ -316,11 +316,14 @@ export function inventory(fixture: Fixture): State[] {
       viewportHeight: 480,
       act: async (ui) => {
         await ui.composer();
-        await ui.page
-          .locator('#task-title')
-          .pressSequentially('Review tomorrow 09:00');
-        await expect(ui.page.locator('#task-line mark').first());
-        await ui.button(/^Reminder/, ui.page.locator('#task-line'));
+        const fields = ui.page.locator('#task-line');
+        await ui.button(/^Deadline,/, fields);
+        const deadline = ui.page.getByRole('dialog', { name: 'Deadline' });
+        await deadline.getByLabel('Time', { exact: true }).fill('09:00');
+        await deadline
+          .getByRole('button', { name: 'Done', exact: true })
+          .click();
+        await ui.button(/^Reminder/, fields);
         const picker = ui.page.getByRole('dialog', { name: 'Add reminder' });
         await picker
           .getByRole('button', { name: 'Custom', exact: true })
