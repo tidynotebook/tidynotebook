@@ -450,9 +450,8 @@ function useFolderCreation(
     },
     [owner, clear],
   );
-  const onCreated = useCallback(
+  const reveal = useCallback(
     (folder: string, createReveal: CreateFolderReveal): void => {
-      addEmptyFolder(folder);
       for (const above of ancestorFolders(folder)) openFolder(above);
       selectFolder(folder);
       openFolder(folder);
@@ -462,14 +461,22 @@ function useFolderCreation(
       latest.current = next;
       setRequest(next);
     },
-    [owner, addEmptyFolder, openFolder, selectFolder, finish],
+    [owner, openFolder, selectFolder, finish],
   );
+  const onCreated = (
+    folder: string,
+    createReveal: CreateFolderReveal,
+  ): void => {
+    addEmptyFolder(folder);
+    reveal(folder, createReveal);
+  };
   return {
     request: request?.owner === owner ? request : null,
     isCurrent,
     finish,
     cancel,
     onCreated,
+    reveal,
   };
 }
 
@@ -1335,6 +1342,51 @@ function ShellFrame({
   useEffect(() => {
     setDrawerOpen(false);
   }, [location.pathname]);
+
+  const folderToReveal =
+    framePage === 'notes' && typeof location.state?.revealFolder === 'string'
+      ? location.state.revealFolder
+      : null;
+  const revealFolder = folderCreation.reveal;
+  const revealedFolderAt = useRef<string | null>(null);
+  useEffect(() => {
+    if (
+      folderToReveal === null ||
+      revealedFolderAt.current === location.key ||
+      !allFolders.includes(folderToReveal)
+    )
+      return;
+    if (sidebarView !== 'notes') {
+      setSidebarView('notes');
+      return;
+    }
+    let current = true;
+    void import('../features/folders/created-folder-reveal.ts')
+      .then(({ createFolderReveal }) => {
+        if (!current) return;
+        revealedFolderAt.current = location.key;
+        if (geometry.drawer) {
+          rememberOpener(menuButtonRef.current);
+          setDrawerOpen(true);
+        } else if (displayedSidebar.collapsed) toggleLeft();
+        revealFolder(folderToReveal, createFolderReveal);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [
+    allFolders,
+    displayedSidebar.collapsed,
+    folderToReveal,
+    geometry.drawer,
+    location.key,
+    rememberOpener,
+    revealFolder,
+    setSidebarView,
+    sidebarView,
+    toggleLeft,
+  ]);
 
   useEffect(() => {
     /** Open the palette with Ctrl or Cmd P or O, and collapse the sidebar with Ctrl or Cmd backslash. */
