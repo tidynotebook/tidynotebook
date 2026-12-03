@@ -52,6 +52,7 @@ export type NoteHeaderActionsProps = {
   readonly onDuplicate: () => void;
   readonly onAttachImage: () => void;
   readonly onExport: () => void;
+  readonly onPrint: () => void;
   readonly onPublish: (() => void) | undefined;
   readonly onDelete: () => void;
 };
@@ -83,6 +84,7 @@ export function NoteHeaderActions({
   onDuplicate,
   onAttachImage,
   onExport,
+  onPrint,
   onPublish,
   onDelete,
 }: NoteHeaderActionsProps): ReactNode {
@@ -103,6 +105,7 @@ export function NoteHeaderActions({
     duplicate: onDuplicate,
     'attach-image': onAttachImage,
     export: onExport,
+    print: onPrint,
     'move-to-trash': onDelete,
   };
 
@@ -110,7 +113,13 @@ export function NoteHeaderActions({
     canMove: onMoveToFolder !== undefined,
     canPublish: onPublish !== undefined,
   }).flatMap((row) => {
-    if (readOnly && row.id !== 'history' && row.id !== 'export') return [];
+    if (
+      readOnly &&
+      row.id !== 'history' &&
+      row.id !== 'export' &&
+      row.id !== 'print'
+    )
+      return [];
     const onSelect = run[row.id];
     return onSelect === undefined
       ? []

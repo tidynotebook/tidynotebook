@@ -1638,6 +1638,13 @@ function ShellFrame({
                     run: noteActions.exportMarkdown,
                   },
                 ]),
+            {
+              id: 'print-note',
+              label: 'Print note',
+              keywords: 'print paper pdf',
+              icon: 'print' as const,
+              run: noteActions.printNote,
+            },
             ...(noteActions.copyMarkdown === null
               ? []
               : [

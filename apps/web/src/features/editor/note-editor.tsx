@@ -1383,6 +1383,36 @@ const NoteEditorBody = memo(function NoteEditorBody({
     });
   }, [workspaceId, fileId]);
 
+  const printRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => printRequest.current?.abort(), [fileId]);
+  const printNote = useCallback((): void => {
+    if (printRequest.current !== null) return;
+    const request = new AbortController();
+    printRequest.current = request;
+    const text = textReaderRef.current();
+    const path = validPathRef.current;
+    void import('./print-note.ts')
+      .then(({ printNote }) =>
+        printNote({
+          title: displayNoteName(baseNameOf(path)),
+          text,
+          path,
+          workspaceId,
+          store,
+          accountId,
+          recentAttachments,
+          signal: request.signal,
+        }),
+      )
+      .catch(() => {
+        if (!request.signal.aborted)
+          setEditorNotice('Could not print this note. Try again.');
+      })
+      .finally(() => {
+        printRequest.current = null;
+      });
+  }, [store, accountId, workspaceId, recentAttachments]);
+
   // Register note actions without replacing them on each keystroke.
   const noteScreenActions = useMemo<NoteScreenActions>(
     () => ({
@@ -1392,6 +1422,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
       duplicate: duplicateNote,
       attachImage,
       exportMarkdown,
+      printNote,
       copyMarkdown: copyNote.run,
       publish: publishNote,
       format: runFormat,
@@ -1408,6 +1439,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
       duplicateNote,
       attachImage,
       exportMarkdown,
+      printNote,
       copyNote.run,
       publishNote,
       runFormat,
@@ -1467,6 +1499,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
         onDuplicate={duplicateNote}
         onAttachImage={attachImage}
         onExport={exportMarkdown}
+        onPrint={printNote}
         onPublish={onPublish}
         onDelete={deleteNoteAndLeave}
       />

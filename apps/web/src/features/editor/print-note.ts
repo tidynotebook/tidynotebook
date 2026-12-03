@@ -1,0 +1,202 @@
+import './print-note.css';
+import '../../lib/markdown.ts';
+import { renderMarkdown } from '@notesapp/markdown';
+import type { LocalStore } from '@notesapp/sync';
+import { applyTheme, defaultThemeFor } from '@notesapp/ui';
+import { createDiagramFrame, diagramFramePath } from '../../diagram/frame.ts';
+import { createAttachmentLoader } from '../../lib/attachment-content.ts';
+import {
+  drawsDiagram,
+  publishedDiagramSelector,
+} from '../../lib/published-diagrams.ts';
+import { createAttachmentReader, type OwnedUrl } from './attachment-reader.ts';
+
+const imageWaitMs = 8000;
+
+function waitForImages(root: HTMLElement, signal: AbortSignal): Promise<void> {
+  const decode = Promise.all(
+    Array.from(root.querySelectorAll('img'), async (image) => {
+      try {
+        await image.decode();
+      } catch {
+        image.replaceWith(image.alt);
+      }
+    }),
+  );
+  const timeout = AbortSignal.any([signal, AbortSignal.timeout(imageWaitMs)]);
+  return new Promise((resolve) => {
+    const finish = (): void => {
+      timeout.removeEventListener('abort', finish);
+      for (const image of root.querySelectorAll('img'))
+        if (image.naturalWidth === 0) image.replaceWith(image.alt);
+      resolve();
+    };
+    if (timeout.aborted) finish();
+    else {
+      timeout.addEventListener('abort', finish, { once: true });
+      void decode.then(finish);
+    }
+  });
+}
+
+function renderDiagrams(
+  root: HTMLElement,
+  dispose: (() => void)[],
+): Promise<void[]> {
+  return Promise.all(
+    Array.from(
+      root.querySelectorAll<HTMLElement>(publishedDiagramSelector),
+      (source) =>
+        new Promise<void>((resolve) => {
+          const text = source.textContent ?? '';
+          if (!drawsDiagram(text)) {
+            resolve();
+            return;
+          }
+          const frame = createDiagramFrame({
+            source: text,
+            theme: 'light',
+            framePath: diagramFramePath,
+            expanded: true,
+            onSize: (size) => {
+              const width = root.clientWidth - size.paddingX * 2;
+              frame.setScale(Math.min(1, width / size.width));
+              source.hidden = true;
+              resolve();
+            },
+            onFailure: () => {
+              frame.dispose();
+              resolve();
+            },
+          });
+          dispose.push(() => {
+            frame.dispose();
+            resolve();
+          });
+          source.before(frame.element);
+        }),
+    ),
+  );
+}
+
+export async function printNote(input: {
+  readonly title: string;
+  readonly text: string;
+  readonly path: string;
+  readonly workspaceId: string;
+  readonly store: LocalStore;
+  readonly accountId: string;
+  readonly recentAttachments: ReadonlyMap<string, string>;
+  readonly signal: AbortSignal;
+}): Promise<void> {
+  input.signal.throwIfAborted();
+  const owned = new Map<string, OwnedUrl>();
+  const loader = createAttachmentLoader(input.workspaceId);
+  const attachmentSignal = AbortSignal.any([
+    input.signal,
+    AbortSignal.timeout(imageWaitMs),
+  ]);
+  const reader = createAttachmentReader({
+    listFiles: () =>
+      input.store.listLocalFiles(input.accountId, input.workspaceId),
+    load: (id) => loader.loadAttachment(id, attachmentSignal),
+    recent: input.recentAttachments,
+    owned,
+    changed: () => {},
+  });
+  const article = document.createElement('article');
+  article.dataset.notePrint = '';
+  article.className = 'text-note';
+  const disposeDiagrams: (() => void)[] = [];
+  const cleanup = (): void => {
+    reader.stop();
+    for (const dispose of disposeDiagrams) dispose();
+    for (const entry of owned.values()) entry.dispose();
+    article.remove();
+  };
+  input.signal.addEventListener('abort', cleanup, { once: true });
+  try {
+    const imageKeys = new Map<string, string>();
+    const [html] = await Promise.all([
+      renderMarkdown(input.text, {
+        sourcePath: input.path,
+        attachmentHref: (key) => {
+          // Blob URLs belong to this document. Apply them after sanitization.
+          const placeholder = '/print-image/' + String(imageKeys.size);
+          imageKeys.set(placeholder, key);
+          return placeholder;
+        },
+        noteHref: () => null,
+      }),
+      reader.read(input.text, input.path),
+    ]);
+    input.signal.throwIfAborted();
+    const parsed = new DOMParser().parseFromString(html, 'text/html');
+    for (const image of parsed.body.querySelectorAll('img')) {
+      const key = imageKeys.get(image.getAttribute('src') ?? '');
+      if (key !== undefined) {
+        const url = owned.get(key)?.url;
+        if (url === undefined) {
+          image.replaceWith(image.alt);
+          continue;
+        }
+        image.src = url;
+      }
+      image.loading = 'eager';
+    }
+    for (const details of parsed.body.querySelectorAll('details'))
+      details.open = true;
+
+    applyTheme(
+      {
+        setAttribute: (name, value) => article.setAttribute(name, value),
+        setProperty: (name, value) => article.style.setProperty(name, value),
+      },
+      defaultThemeFor('light'),
+    );
+    const title = document.createElement('h1');
+    title.textContent = input.title;
+    article.append(
+      title,
+      ...Array.from(parsed.body.childNodes, (node) =>
+        document.importNode(node, true),
+      ),
+    );
+    for (const [tag, role] of Object.entries({
+      h1: 'text-note-h1',
+      h2: 'text-note-h2',
+      h3: 'text-note-h3',
+      h4: 'text-note-h4',
+      h5: 'text-note-h5',
+      h6: 'text-note-h6',
+    })) {
+      for (const heading of article.querySelectorAll(tag))
+        heading.classList.add(role);
+    }
+    document.body.append(article);
+    await Promise.all([
+      waitForImages(article, input.signal),
+      renderDiagrams(article, disposeDiagrams),
+    ]);
+    input.signal.throwIfAborted();
+
+    await new Promise<void>((resolve) => {
+      const finish = (): void => {
+        window.removeEventListener('afterprint', finish);
+        input.signal.removeEventListener('abort', finish);
+        resolve();
+      };
+      window.addEventListener('afterprint', finish, { once: true });
+      input.signal.addEventListener('abort', finish, { once: true });
+      try {
+        window.print();
+      } catch (error) {
+        finish();
+        throw error;
+      }
+    });
+  } finally {
+    input.signal.removeEventListener('abort', cleanup);
+    cleanup();
+  }
+}

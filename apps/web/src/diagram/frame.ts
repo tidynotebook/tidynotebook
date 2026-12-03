@@ -422,8 +422,8 @@ export function longHexColour(value: string): string {
  * values here keeps the frame on the theme of the page without every caller
  * passing one down.
  */
-function activePalette(): readonly string[] {
-  const style = window.getComputedStyle(document.documentElement);
+function activePalette(element: HTMLElement): readonly string[] {
+  const style = window.getComputedStyle(element);
   return paletteNames.map((name) =>
     longHexColour(style.getPropertyValue(name).trim()),
   );
@@ -661,7 +661,7 @@ export function createDiagramFrame(options: DiagramFrameOptions): {
         requestId,
         source: options.source,
         theme: options.theme,
-        palette: activePalette(),
+        palette: activePalette(wrapper),
         expanded: options.expanded ?? false,
       };
       // The frame runs with an opaque origin (`sandbox` without

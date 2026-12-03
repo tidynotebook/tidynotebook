@@ -193,6 +193,7 @@ export const actionIconNames = [
   'duplicate',
   'expand-all',
   'export',
+  'print',
   'heading-one',
   'heading-three',
   'heading-two',

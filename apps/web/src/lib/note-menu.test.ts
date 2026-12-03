@@ -32,6 +32,7 @@ await test('the menu groups its rows by what they act on', () => {
       'duplicate',
       'attach-image',
       'export',
+      'print',
     ],
   );
 });
@@ -49,6 +50,7 @@ await test('a row with no dialog behind it is absent', () => {
     'duplicate',
     'attach-image',
     'export',
+    'print',
   ]);
 });
 

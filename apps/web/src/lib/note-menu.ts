@@ -44,6 +44,7 @@ export type NoteMenuAction =
   | 'copy-link'
   | 'attach-image'
   | 'export'
+  | 'print'
   | 'move-to-trash';
 
 /** One row of the note menu, before a screen gives it a glyph and a handler. */
@@ -127,6 +128,7 @@ const allRows: readonly (NoteMenuRow & {
     icon: 'export',
     surfaces: ['header', 'tree'],
   },
+  { id: 'print', label: 'Print note', icon: 'print', surfaces: ['header'] },
 ];
 
 /** The one name of the action that moves a note or a folder to Trash. */

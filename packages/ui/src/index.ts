@@ -231,6 +231,7 @@ export {
   ClipboardIcon,
   CopyIcon,
   DownloadIcon,
+  PrintIcon,
   ExpandAllIcon,
   ExternalLinkIcon,
   MailIcon,
