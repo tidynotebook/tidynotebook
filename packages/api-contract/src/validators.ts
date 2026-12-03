@@ -116,6 +116,35 @@ function validatorFor(instance: Ajv2020, schema: JsonSchema): ValidateFunction {
   return validate;
 }
 
+type LegacyTaskReorder = {
+  seenRevision: number;
+  command: { kind: 'reorder'; position: string };
+};
+
+const updateTaskBody = operations.find(({ id }) => id === 'updateTask')?.request
+  .body;
+if (!updateTaskBody?.properties)
+  throw new Error('The updateTask request body is required.');
+
+export const validateLegacyTaskReorder = ajv.compile<LegacyTaskReorder>({
+  ...updateTaskBody,
+  properties: {
+    ...updateTaskBody.properties,
+    command: {
+      type: 'object',
+      deprecated: true,
+      description:
+        'Acknowledge reorders from the v0.29.0 offline queue without moving tasks.',
+      additionalProperties: false,
+      properties: {
+        kind: { const: 'reorder' },
+        position: { type: 'string', minLength: 1, maxLength: 256 },
+      },
+      required: ['kind', 'position'],
+    },
+  },
+});
+
 for (const operation of operations) {
   const slots: readonly (readonly [RequestSlot, JsonSchema | null])[] = [
     ['params', operation.request.params],

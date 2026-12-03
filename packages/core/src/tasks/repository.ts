@@ -21,6 +21,7 @@ export interface TaskListQuery {
 export type TaskWrite =
   | { readonly kind: 'create'; readonly task: CreateTask }
   | TaskCommand
+  | { readonly kind: 'legacyReorder'; readonly seenRevision: number }
   | {
       readonly kind: 'complete';
       readonly occurrenceId: string;
