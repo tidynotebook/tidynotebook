@@ -665,6 +665,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     '.cm-np-bullet': {
       display: 'inline-block',
       width: 'calc(var(--spacing) * 6.5)',
+      textAlign: 'end',
       color: 'var(--notes-text-muted)',
     },
     // The number of an ordered item stands upright. The code highlighter of

@@ -9,6 +9,13 @@ export const faults: readonly {
   rule: Rule;
 }[] = [
   {
+    name: 'wide-markdown-bullet-gap',
+    state: 'note-plan',
+    mode: 'desktop-light',
+    css: '.cm-editor .cm-np-bullet { text-align: start !important }',
+    rule: 'C2 mark spacing',
+  },
+  {
     name: 'wide-toolbar-overruns-note-column',
     state: 'note-plan',
     mode: 'desktop-light',
