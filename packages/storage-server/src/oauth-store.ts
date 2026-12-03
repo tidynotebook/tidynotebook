@@ -1,4 +1,5 @@
 /** Identity persistence and request transactions for the OAuth provider (0226). */
+import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import {
   OperationalError,
@@ -9,6 +10,48 @@ import {
 
 export const oauthLockTimeoutMs = 2000;
 export const oauthStatementTimeoutMs = 5000;
+
+type OAuthResourcePolicy = {
+  readonly identifier: string;
+  readonly name: string;
+  readonly accessTokenTtl: number;
+  readonly refreshTokenTtl: number;
+  readonly allowedScopes: readonly string[];
+};
+
+/** Applies the configured policy and preserves the identity of an existing resource. */
+export async function seedOAuthResource(
+  pool: pg.Pool,
+  policy: OAuthResourcePolicy,
+): Promise<void> {
+  await pool.query(
+    `insert into auth_oauth_resource
+      (id, identifier, name, access_token_ttl, refresh_token_ttl, allowed_scopes,
+        created_at, updated_at)
+     values ($1, $2, $3, $4, $5, $6, now(), now())
+     on conflict (identifier) do update set
+       name = excluded.name,
+       access_token_ttl = excluded.access_token_ttl,
+       refresh_token_ttl = excluded.refresh_token_ttl,
+       allowed_scopes = excluded.allowed_scopes,
+       signing_algorithm = null,
+       signing_key_id = null,
+       custom_claims = null,
+       dpop_bound_access_tokens_required = false,
+       disabled = false,
+       policy_version = 1,
+       metadata = null,
+       updated_at = excluded.updated_at`,
+    [
+      randomUUID(),
+      policy.identifier,
+      policy.name,
+      policy.accessTokenTtl,
+      policy.refreshTokenTtl,
+      policy.allowedScopes,
+    ],
+  );
+}
 
 /** A consent refusal uses one fixed marker through a wrapped driver fault. */
 export function isOAuthGrantLimit(error: unknown): boolean {
