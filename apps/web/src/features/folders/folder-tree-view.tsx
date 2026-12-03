@@ -16,6 +16,7 @@ import {
   FolderPlusIcon,
   SearchIcon,
   TextField,
+  useValidationFocus,
 } from '@notesapp/ui';
 
 /**
@@ -108,6 +109,7 @@ export default function FolderTreeView({
   const createButton = useRef<HTMLButtonElement | null>(null);
   const [name, setName] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  const focusInvalid = useValidationFocus();
   const rowRefs = useRef(new Map<string, HTMLDivElement>());
   const moveFocus = useRef(autoFocus);
   const all = useMemo(
@@ -191,10 +193,14 @@ export default function FolderTreeView({
 
   const createFolder = (): void => {
     if (creating === null) return;
+    const reject = (message: string): void => {
+      setProblem(message);
+      if (draftRow.current) focusInvalid(draftRow.current);
+    };
     const child = cleanNoteBaseName(name);
     const nameProblem = noteBaseNameProblem(child);
     if (nameProblem !== null) {
-      setProblem(
+      reject(
         nameProblem
           .replaceAll('note name', 'folder name')
           .replace('Use Move to folder.', 'Make one folder at a time.'),
@@ -204,11 +210,11 @@ export default function FolderTreeView({
     const folder = childFolderPath(creating, child);
     const pathProblem = noteNameProblem(folder);
     if (pathProblem !== null) {
-      setProblem(pathProblem.replaceAll('note name', 'folder name'));
+      reject(pathProblem.replaceAll('note name', 'folder name'));
       return;
     }
     if (all.some((one) => one.toLowerCase() === folder.toLowerCase())) {
-      setProblem(`A folder named ${folder} already exists.`);
+      reject(`A folder named ${folder} already exists.`);
       return;
     }
     setNamed((now) => [...now, folder]);
@@ -284,7 +290,6 @@ export default function FolderTreeView({
             variant="ghost"
             glyph={<CheckIcon />}
             label="Create folder"
-            className="size-11 shrink-0"
             onClick={createFolder}
           />
         </ListRow>

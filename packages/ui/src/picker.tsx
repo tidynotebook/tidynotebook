@@ -11,6 +11,7 @@ export function Picker({
   children,
   actions,
   preserveSecondary,
+  compact = false,
 }: {
   readonly id: string;
   readonly label: string;
@@ -19,6 +20,7 @@ export function Picker({
   readonly children: ReactNode;
   readonly actions?: ReactNode;
   readonly preserveSecondary?: boolean;
+  readonly compact?: boolean;
 }): ReactNode {
   const phone = usePhonePicker();
   const footer = actions ? (
@@ -29,9 +31,9 @@ export function Picker({
   if (!phone)
     return (
       <FieldPopover
-        roomy
+        roomy={!compact}
         id={id}
-        label={label}
+        label={compact ? undefined : label}
         anchor={anchor}
         onClose={onClose}
         footer={footer}
@@ -50,7 +52,7 @@ export function Picker({
       returnFocus={() => anchor.current?.focus()}
     >
       <DialogBody>{children}</DialogBody>
-      {footer}
+      {footer ?? <div aria-hidden="true" className="h-safe shrink-0" />}
     </Dialog>
   );
 }

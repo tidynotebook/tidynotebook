@@ -1,4 +1,5 @@
 import { rowActionVisibility } from './icon-button.tsx';
+import { showControlTooltip } from './control-tooltip-intent.ts';
 import { Stack, Inset, Divider, FieldValue } from './primitives.tsx';
 import { listRowClasses } from './layout.tsx';
 import { usePhonePicker } from './use-phone-picker.ts';
@@ -600,6 +601,10 @@ export function Menu({
           // A trigger with visible text needs no tooltip. An icon-only one does,
           // because nothing else on the screen states its purpose.
           title={children === undefined ? label : undefined}
+          onFocus={children === undefined ? showControlTooltip : undefined}
+          onPointerEnter={
+            children === undefined ? showControlTooltip : undefined
+          }
           onClick={(event) => {
             setOpening(open ? null : [0, event.detail === 0]);
           }}

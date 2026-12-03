@@ -27,6 +27,7 @@ import { WrapText } from './inline-text.tsx';
  * the distances inside itself.
  */
 import { isTouchInput } from './input-focus.ts';
+import { showControlTooltip } from './control-tooltip-intent.ts';
 
 import {
   buttonClassName,
@@ -261,6 +262,14 @@ export function Button({
       aria-pressed={ariaPressed}
       tabIndex={tabIndex}
       title={name.title}
+      onFocus={(event) => {
+        nativeProps.onFocus?.(event);
+        if (!hasChildren) showControlTooltip(event, name.title);
+      }}
+      onPointerEnter={(event) => {
+        nativeProps.onPointerEnter?.(event);
+        if (!hasChildren) showControlTooltip(event, name.title);
+      }}
     >
       {compact ? (
         <span
@@ -858,11 +867,12 @@ export function Switch({
           role="switch"
           aria-label={label}
           aria-checked={checked}
+          aria-description={hint}
           disabled={disabled}
-          className="inline-flex h-7 w-11 items-center justify-center bg-transparent p-0 coarse:h-touch-target"
+          className={classes.target}
           onClick={() => onChange(!checked)}
         >
-          <span className={classes.track}>
+          <span className={classes.track} aria-hidden="true">
             <span className={classes.thumb} />
           </span>
         </button>
@@ -911,11 +921,13 @@ export const Field = TextField;
 export function FieldButton({
   invalid = false,
   className = '',
+  'aria-invalid': ariaInvalid,
   ...props
 }: ComponentProps<'button'> & { readonly invalid?: boolean }): ReactNode {
   return (
     <button
       {...props}
+      aria-invalid={ariaInvalid ?? (invalid || undefined)}
       className={`${fieldClassName({ invalid })} flex cursor-pointer items-center gap-2 text-left ${className}`}
     />
   );

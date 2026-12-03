@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { buttonClassName, sidebarViewClassName } from './control-classes.ts';
 import { Button } from './controls.tsx';
+import { showControlTooltip } from './control-tooltip-intent.ts';
 import { IconSlot } from './primitives.tsx';
 export type IconButtonSize = 'row' | 'toolbar' | 'header' | 'rail';
 export function IconButton({
@@ -30,6 +31,8 @@ export function IconButton({
     readonly 'aria-label': string;
     readonly 'aria-current': 'page' | undefined;
     readonly title: string;
+    readonly onFocus: typeof showControlTooltip;
+    readonly onPointerEnter: typeof showControlTooltip;
     readonly children: ReactNode;
   }) => ReactNode;
 }): ReactNode {
@@ -52,6 +55,8 @@ export function IconButton({
       'aria-label': label,
       'aria-current': current ? 'page' : undefined,
       title: label,
+      onFocus: showControlTooltip,
+      onPointerEnter: showControlTooltip,
       children: glyph,
     })
   ) : (

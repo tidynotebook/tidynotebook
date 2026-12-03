@@ -13,8 +13,7 @@ const undoNoticeMs = 8000;
  * window that owns the live region, the measure and the arrival, so this
  * screen writes no width and no plane of its own. The button is an ordinary
  * button in the document order, so the offer is there for a reader and for
- * the keyboard. It goes away by itself after a few seconds; the note stays in
- * the trash.
+ * the keyboard. It stays on screen while someone uses it.
  */
 export function DeleteToast({
   notice,
@@ -28,16 +27,51 @@ export function DeleteToast({
   const requestSync = useRequestSync();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const restoredRef = useRef<Set<string>>(new Set());
+  const [focused, setFocused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const toast = useRef<HTMLDivElement>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
+  const attempt = useRef({ restoring: false, restored: new Set<string>() });
 
   useEffect(() => {
+    setBusy(false);
     setFailure(null);
-    restoredRef.current.clear();
-    const timer = window.setTimeout(dismiss, undoNoticeMs);
     return () => {
-      window.clearTimeout(timer);
+      attempt.current = { restoring: false, restored: new Set<string>() };
     };
-  }, [notice, dismiss]);
+  }, [notice]);
+
+  useEffect(() => {
+    if (focused || hovered || busy || failure !== null) return;
+    const timer = window.setTimeout(dismiss, undoNoticeMs);
+    return () => window.clearTimeout(timer);
+  }, [notice, dismiss, focused, hovered, busy, failure]);
+
+  const close = (): void => {
+    const shouldReturn = toast.current?.contains(document.activeElement);
+    dismiss();
+    if (!shouldReturn) return;
+    window.requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      previousFocus.current?.focus({ preventScroll: true });
+      if (document.activeElement !== document.body) return;
+      const target =
+        Array.from(
+          document.querySelectorAll<HTMLElement>('[aria-modal="true"]'),
+        ).findLast((dialog) => !dialog.closest('[inert]')) ??
+        document.querySelector('main');
+      if (!target) return;
+      if (!target.hasAttribute('tabindex')) {
+        target.tabIndex = -1;
+        target.addEventListener(
+          'blur',
+          () => target.removeAttribute('tabindex'),
+          { once: true },
+        );
+      }
+      target.focus({ preventScroll: true });
+    });
+  };
 
   const count = notice.items.length;
   const only = count === 1 ? notice.items[0] : undefined;
@@ -50,48 +84,75 @@ export function DeleteToast({
       ? `Restore ${String(count)} deleted notes`
       : `Restore ${only.name}`;
   const restore = (): void => {
-    if (busy) return;
+    const current = attempt.current;
+    if (current.restoring) return;
+    current.restoring = true;
     setBusy(true);
     setFailure(null);
+    const fail = (message: string): void => {
+      if (current.restored.size > 0) requestSync();
+      if (attempt.current !== current) return;
+      current.restoring = false;
+      setBusy(false);
+      setFailure(
+        current.restored.size > 0
+          ? `${String(current.restored.size)} of ${String(count)} notes are back. Try Restore again for the other notes.`
+          : message,
+      );
+    };
     void (async (): Promise<void> => {
       for (const item of notice.items) {
-        if (restoredRef.current.has(item.fileId)) continue;
+        if (current.restored.has(item.fileId)) continue;
         const outcome = await restoreNote(
           notice.workspaceId,
           item.fileId,
           store.store?.deviceId ?? 'web-device',
         );
         if (!outcome.ok) {
-          setBusy(false);
-          if (restoredRef.current.size > 0)
-            setFailure(
-              `${String(restoredRef.current.size)} of ${String(count)} notes are back. Try Restore again for the other notes.`,
-            );
-          else setFailure(outcome.message);
+          fail(outcome.message);
           return;
         }
-        restoredRef.current.add(item.fileId);
+        current.restored.add(item.fileId);
       }
-      setBusy(false);
       requestSync();
-      dismiss();
+      if (attempt.current !== current) return;
+      close();
       if (only === undefined) {
         void navigate(`/w/${notice.workspaceId}`);
         return;
       }
       void navigate(`/w/${notice.workspaceId}/notes/${only.fileId}`);
-    })();
+    })().catch(() => fail('The restore failed. Try Restore again.'));
   };
 
   return (
     // One message for one cause: a restore that did not work replaces the
     // sentence of the deletion, so the toast never stacks a general message
     // and a detailed one, and Restore stays on offer.
-    <Toast message={failure ?? message}>
+    <Toast
+      ref={toast}
+      message={failure ?? message}
+      onFocus={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget)) return;
+        previousFocus.current =
+          event.relatedTarget instanceof HTMLElement
+            ? event.relatedTarget
+            : null;
+        setFocused(true);
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget))
+          setFocused(false);
+      }}
+      onPointerEnter={(event) => {
+        if (event.pointerType !== 'touch') setHovered(true);
+      }}
+      onPointerLeave={() => setHovered(false)}
+    >
       <Button
         variant="secondary"
         size="compact"
-        disabled={busy}
+        aria-disabled={busy}
         title={restoreLabel}
         onClick={restore}
       >
@@ -101,7 +162,7 @@ export function DeleteToast({
         variant="ghost"
         label="Close this notice"
         glyph={<CloseIcon />}
-        onClick={dismiss}
+        onClick={close}
       />
     </Toast>
   );

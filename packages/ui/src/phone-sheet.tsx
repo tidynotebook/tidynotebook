@@ -56,8 +56,10 @@ export function PhoneSheetHeader({
       padY={2}
       className="ui-sheet-header touch-pan-x touch-pinch-zoom"
     >
-      {compactLeading ? null : (
-        <HeaderSlot side="leading">{leading}</HeaderSlot>
+      {compactLeading && !leading ? null : (
+        <HeaderSlot side="leading" targetWidth={compactLeading}>
+          {leading}
+        </HeaderSlot>
       )}
       <HeaderTitle align={compactLeading ? 'start' : 'center'}>
         <h2

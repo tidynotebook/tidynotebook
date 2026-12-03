@@ -12,7 +12,7 @@ import {
  *
  * `FolderTreePicker` is the tree of `folder-tree-view.tsx`, loaded when a
  * folder choice first shows. `FolderField` shows the chosen folder and opens
- * that tree in place under it.
+ * that tree in a picker.
  */
 import { lazy, Suspense, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -20,7 +20,7 @@ import type { ReactNode } from 'react';
 export type { FolderTreePickerProps } from './folder-tree-view.tsx';
 import type { FolderTreePickerProps } from './folder-tree-view.tsx';
 
-const FieldPopover = lazy(() => import('./folder-field-popover.ts'));
+const FolderPicker = lazy(() => import('./folder-field-popover.ts'));
 
 const FolderTreeView = lazy(() => import('./folder-tree-view.tsx'));
 
@@ -38,9 +38,8 @@ export function FolderTreePicker(props: FolderTreePickerProps): ReactNode {
 /**
  * A field that shows the chosen folder and opens its tree choice.
  *
- * The tree opens as a desktop popup or inline in the phone sheet. A folder
- * choice is never a second step. Choosing a row or Escape closes the tree
- * and gives the focus back to the field. Escape does not close the dialog.
+ * The tree opens as a desktop popup or a phone sheet. Choosing a row or
+ * closing the picker gives focus back to the field.
  */
 export function FolderField({
   id,
@@ -88,6 +87,7 @@ export function FolderField({
         aria-labelledby={`${id}-label ${id}`}
         aria-expanded={open}
         aria-controls={open ? `${id}-tree` : undefined}
+        aria-describedby={error === undefined ? undefined : `${id}-error`}
         title={value === '' ? rootName : value}
         invalid={error !== undefined}
         onClick={() => setOpen((now) => !now)}
@@ -101,13 +101,24 @@ export function FolderField({
         </span>
       </FieldButton>
       {error === undefined ? null : (
-        <Inset as="p" className="text-secondary text-danger" role="alert">
+        <Inset
+          as="p"
+          id={`${id}-error`}
+          className="text-secondary text-danger"
+          role="alert"
+        >
           {error}
         </Inset>
       )}
       {open ? (
         <Suspense fallback={null}>
-          <FieldPopover id={`${id}-tree`} anchor={buttonRef} onClose={close}>
+          <FolderPicker
+            compact
+            id={`${id}-tree`}
+            label={label}
+            anchor={buttonRef}
+            onClose={close}
+          >
             <FolderTreePicker
               folders={folders}
               selected={value}
@@ -120,7 +131,7 @@ export function FolderField({
                 close();
               }}
             />
-          </FieldPopover>
+          </FolderPicker>
         </Suspense>
       ) : null}
     </FieldGroup>

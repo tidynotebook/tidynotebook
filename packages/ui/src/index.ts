@@ -393,6 +393,7 @@ export { FieldButton } from './controls.tsx';
 export { ThemePreview, ThemeFamilyGrid } from './theme-preview.tsx';
 export { FieldGroup } from './controls.tsx';
 export { Form } from './form.tsx';
+export { useValidationFocus } from './validation-focus.ts';
 export { SettingEditRow } from './setting-edit-row.tsx';
 
 export { deferredDialog, DialogLoading } from './deferred-dialog.tsx';
