@@ -297,21 +297,37 @@ const index = Number(browser('eval', owned));
 assert.ok(index >= 0);
 browser('eval', rows + '[' + index + '].focus()');
 const next = browser('eval', rows + '[' + (index + 1) + '].textContent');
+const rowTitle = (index: number): string =>
+  JSON.parse(
+    browser(
+      'eval',
+      rows + '[' + index + '].querySelector("span.text-body").textContent',
+    ),
+  );
+const completedTitle = rowTitle(index);
+const nextTitle = rowTitle(index + 1);
 const count = Number(browser('eval', rows + '.length'));
 browser('press', 'Enter');
 waitFor("location.pathname.split('/').length === 6");
+browser('wait', '[aria-label="Task actions"]');
+waitFor(
+  'document.title.startsWith(' + JSON.stringify(completedTitle + ' - ') + ')',
+);
 browser('eval', rows + '[' + index + '].focus()');
 browser('press', 'Space');
 waitFor(rows + '.length === ' + (count - 1));
 assert.equal(browser('eval', 'document.activeElement?.textContent'), next);
 
-waitFor(
-  "Array.from(document.querySelectorAll('[role=status]')).some(node => node.textContent === 'Completed today')",
-);
-waitFor(
-  "Array.from(document.querySelectorAll('button')).some(button => button.textContent.trim() === 'Reopen' && button.getClientRects().length)",
-);
-browser('find', 'role', 'button', 'click', '--name', 'Reopen', '--exact');
+waitFor('document.title.startsWith(' + JSON.stringify(nextTitle + ' - ') + ')');
+const completed = new URL('/w/' + workspace + '/tasks/completed', origin).href;
+browser('open', completed);
+const completedCheck =
+  'button[aria-label=' + JSON.stringify('Reopen ' + completedTitle) + ']';
+browser('wait', completedCheck);
+browser('focus', completedCheck);
+browser('press', 'Enter');
+waitFor('!document.querySelector(' + JSON.stringify(completedCheck) + ')');
+browser('open', inbox);
 waitFor(rows + '.length === ' + count);
 
 const checkLabel = 'Complete Keyboard alpha ' + title.slice(-8);
@@ -345,7 +361,7 @@ assert.equal(
   browser('eval', 'document.activeElement?.textContent'),
   checkFocus,
 );
-browser('open', new URL('/w/' + workspace + '/tasks/completed', origin).href);
+browser('open', completed);
 const reopenCheck =
   'button[aria-label=' +
   JSON.stringify('Reopen Keyboard alpha ' + title.slice(-8)) +
