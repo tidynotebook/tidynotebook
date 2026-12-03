@@ -4,6 +4,22 @@ import { useSession, useLocalStore, useWorkspaceRole } from '../../app.tsx';
 import { deadlineZone, useTaskDirectory } from './members.tsx';
 import { tasksWithPending } from './pending.ts';
 
+function keepUnchanged<T extends { readonly id: string }>(
+  previous: readonly T[],
+  next: readonly T[],
+): readonly T[] {
+  const byId = new Map(previous.map((item) => [item.id, item]));
+  return next.map((item) => {
+    const current = byId.get(item.id);
+    // A server answer can correct an optimistic task at the same revision.
+    return current === item ||
+      (current !== undefined &&
+        JSON.stringify(current) === JSON.stringify(item))
+      ? current
+      : item;
+  });
+}
+
 export function useTasks(workspaceId: string) {
   const { account } = useSession(),
     { store } = useLocalStore(),
@@ -43,11 +59,18 @@ export function useTasks(workspaceId: string) {
             Date.now(),
           );
           if (version !== current) return;
-          setView({
+          setView((previous) => ({
             key,
-            ...value,
+            tasks:
+              previous?.key === key
+                ? keepUnchanged(previous.tasks, value.tasks)
+                : value.tasks,
+            completions:
+              previous?.key === key
+                ? keepUnchanged(previous.completions, value.completions)
+                : value.completions,
             refused: queue.filter((entry) => entry.refusal !== null).length,
-          });
+          }));
           setFailure(null);
         })
         .catch(() => {

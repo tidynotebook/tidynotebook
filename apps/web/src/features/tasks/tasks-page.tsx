@@ -1,9 +1,9 @@
-import { taskMemberName } from '../../lib/task-member-name.ts';
 import {
   lazy,
   Suspense,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -45,12 +45,9 @@ import {
   Stack,
   TaskListIcon,
   Toast,
-  rowClassName,
 } from '@notesapp/ui';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { useNow } from '../../shell/now.ts';
-import { TaskAvatar } from './task-avatar.tsx';
-import { TaskCheck, TaskFacts } from './task-facts.tsx';
 import { dayLabel } from './date-labels.ts';
 import { useTaskScope } from './scope.ts';
 import { useTasks } from './use-tasks.ts';
@@ -61,7 +58,8 @@ import {
   taskLists,
   type TaskRow,
 } from './lists.ts';
-import { TaskActionMenu, taskPath } from './action-menu.tsx';
+import { taskPath } from './action-menu.tsx';
+import { TaskListRow } from './task-list-row.tsx';
 import { TaskSortMenu } from './sort-menu.tsx';
 import { useTaskListSort } from './use-list-sort.ts';
 import { FirstNoteInvitation } from '../notes/first-note-invitation.tsx';
@@ -533,6 +531,24 @@ function TaskListContent({
       setFailure('The task change could not be saved on this device.');
     }
   }
+  const rowActions = {
+    focusTarget: rowFocusTarget,
+    complete,
+    open(task: Task, opener: HTMLButtonElement) {
+      detailOpener.current = opener;
+      if (requestedTask !== task.id)
+        void navigate(taskPath(task.workspaceId, list.id, task.id), {
+          state: { taskDetailsOpenedHere: true },
+          replace: !!requestedTask,
+        });
+    },
+    copy: copyTask,
+    trash: trashTask,
+  };
+  const actions = useRef(rowActions);
+  useLayoutEffect(() => {
+    actions.current = rowActions;
+  });
   const details = selected ? (
     <TaskDetails
       list={list.id}
@@ -730,125 +746,36 @@ function TaskListContent({
                 }
               />
             )}
-            {items.map(({ task, completion }) => {
-              const assignee = directory
-                .get(task.workspaceId)
-                ?.find((member) => member.accountId === task.assigneeId);
-              const assigneeName = taskMemberName(
-                assignee?.name ?? 'Assigned member',
-              );
-              return (
-                <Inline
-                  key={task.workspaceId + (completion?.id ?? task.id)}
-                  data-task-row={task.workspaceId + task.id}
-                  gap={2}
-                  className={
-                    'group/item has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-focus ' +
-                    rowClassName({
-                      density: 'list',
-                      contentEdge: true,
-                      divider: true,
-                      current:
-                        selected?.id === task.id &&
-                        selected.workspaceId === task.workspaceId,
-                    })
-                  }
-                >
-                  <TaskCheck
-                    task={task}
-                    completed={!!completion}
-                    disabled={
-                      scope.roles.get(task.workspaceId) === 'viewer' ||
-                      (!!completion && latest.get(task.id) !== completion.id)
-                    }
-                    change={(event) =>
-                      void complete(task, completion, event.currentTarget)
-                    }
-                  />
-                  <button
-                    type="button"
-                    data-task-list-row=""
-                    className="flex min-w-0 flex-1 self-stretch items-center text-left focus-visible:outline-none"
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === 'ArrowDown' ||
-                        event.key === 'ArrowUp'
-                      ) {
-                        event.preventDefault();
-                        rowFocusTarget(
-                          event.currentTarget,
-                          event.key === 'ArrowDown' ? 1 : -1,
-                        )?.focus();
-                      } else if (event.key === ' ' && !event.repeat) {
-                        event.preventDefault();
-                        if (
-                          scope.roles.get(task.workspaceId) !== 'viewer' &&
-                          (!completion || latest.get(task.id) === completion.id)
-                        ) {
-                          void complete(task, completion, event.currentTarget);
-                        }
-                      }
-                    }}
-                    onClick={(e) => {
-                      detailOpener.current = e.currentTarget;
-                      if (requestedTask !== task.id)
-                        void navigate(
-                          taskPath(task.workspaceId, list.id, task.id),
-                          {
-                            state: { taskDetailsOpenedHere: true },
-                            replace: !!requestedTask,
-                          },
-                        );
-                    }}
-                  >
-                    <Stack gap={0.5} className="min-w-0">
-                      <span className="text-body text-strong">
-                        {task.title}
-                      </span>
-                      {task.description && (
-                        <span className="truncate text-secondary text-muted">
-                          {task.description}
-                        </span>
-                      )}
-                      <TaskFacts
-                        task={task}
-                        completion={completion}
-                        now={now}
-                        zone={view.zoneOf(task)}
-                        displayZone={view.zone}
-                        overdueGroup={group === 'Overdue'}
-                        workspace={
-                          scope.all
-                            ? scope.names.get(task.workspaceId)
-                            : undefined
-                        }
-                      />
-                    </Stack>
-                  </button>
-                  {task.assigneeId && task.assigneeId !== accountId && (
-                    <span
-                      role="img"
-                      aria-label={assigneeName}
-                      title={assigneeName}
-                    >
-                      <TaskAvatar
-                        name={assigneeName}
-                        slot={assignee?.colorSlot}
-                      />
-                    </span>
-                  )}
-                  <TaskActionMenu
-                    row
-                    task={task}
-                    list={list.id}
-                    readOnly={taskReadOnly(task)}
-                    copy={() => void copyTask(task, document.activeElement)}
-                    trash={() => void trashTask(task, document.activeElement)}
-                    reportLink={setLinkMessage}
-                  />
-                </Inline>
-              );
-            })}
+            {items.map(({ task, completion }) => (
+              <TaskListRow
+                key={task.workspaceId + (completion?.id ?? task.id)}
+                task={task}
+                completion={completion}
+                actions={actions}
+                list={list.id}
+                accountId={accountId}
+                assignee={directory
+                  .get(task.workspaceId)
+                  ?.find((member) => member.accountId === task.assigneeId)}
+                selected={
+                  selected?.id === task.id &&
+                  selected.workspaceId === task.workspaceId
+                }
+                canComplete={
+                  scope.roles.get(task.workspaceId) !== 'viewer' &&
+                  (!completion || latest.get(task.id) === completion.id)
+                }
+                readOnly={taskReadOnly(task)}
+                now={(completion ? completion.due : task.due) ? now : 0}
+                zone={view.zoneOf(task)}
+                displayZone={view.zone}
+                overdueGroup={group === 'Overdue'}
+                workspace={
+                  scope.all ? scope.names.get(task.workspaceId) : undefined
+                }
+                reportLink={setLinkMessage}
+              />
+            ))}
           </Stack>
         );
       })}
