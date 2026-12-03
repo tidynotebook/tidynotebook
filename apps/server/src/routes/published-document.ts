@@ -488,7 +488,7 @@ function passwordForm(action: string, failed: boolean): string {
     `<form class="${passwordFormClasses}" method="post" action="${escapeAttribute(action)}">`,
     `<div class="${passwordFieldGroupClasses}">`,
     `<label class="${labelClasses}" for="published-password">Password</label>`,
-    `<input class="${publishedFieldClasses}" id="published-password" name="password" type="password" autocomplete="off" autofocus required maxlength="512"${failed ? ' aria-describedby="published-access-error"' : ''}>`,
+    `<input class="${publishedFieldClasses}" id="published-password" name="password" type="password" autocomplete="off" autofocus required maxlength="512"${failed ? ' aria-invalid="true" aria-describedby="published-access-error"' : ''}>`,
     failed ? accessFailure() : '',
     '</div>',
     `<button class="${publishedButtonClasses}" type="submit">Open</button>`,
