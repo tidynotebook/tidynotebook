@@ -1,5 +1,6 @@
 import { deadlineLabel } from '../features/tasks/task-facts.tsx';
 import { useTasks } from '../features/tasks/use-tasks.ts';
+import { taskDeadlineList } from '../features/tasks/lists.ts';
 import {
   fixedRegionClasses,
   observeElementScrollEdges,
@@ -40,9 +41,8 @@ import {
  *
  * Every row reads `rowClassName`, the one recipe of a row, and every action
  * carries the glyph it carries in the sidebar and in the menus, from
- * `./action-icons.tsx` (decision 0065). A note row states its folder as a
- * quiet fact at the end of the row, so two notes with one name are told
- * apart.
+ * `./action-icons.tsx` (decision 0065). The folder path distinguishes notes
+ * with the same name.
  *
  * An action with a second step, such as Insert from template, does not
  * close the palette: the one list turns into the choices of that action,
@@ -71,6 +71,7 @@ import {
   rankActions,
   rankChoices,
   rankNotes,
+  rankTasks,
   type NoteMatch,
   type PaletteAction,
   type PaletteChoice,
@@ -106,9 +107,10 @@ type Row =
   | {
       readonly kind: 'task';
       readonly id: string;
-      readonly taskId: string;
+      readonly to: string;
       readonly due: string;
       readonly title: string;
+      readonly excerpt: string;
     }
   | { readonly kind: 'note'; readonly id: string; readonly match: NoteMatch }
   | {
@@ -264,6 +266,45 @@ export function CommandPalette({
   );
 }
 
+function NoteResult({ match, sheet }: { match: NoteMatch; sheet: boolean }) {
+  const { name, folder } = paletteNoteLabel(match.path);
+  return (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate">{name}</span>
+        {folder !== null && (
+          <span
+            className={`break-words text-secondary text-muted ${sheet ? '' : 'md:hidden'}`}
+          >
+            {folder}
+          </span>
+        )}
+        {match.excerpt !== null && (
+          <span className="truncate text-muted">
+            {match.excerpt.map((part, index) =>
+              part.marked ? (
+                <mark
+                  key={index}
+                  className="bg-transparent text-label text-accent"
+                >
+                  {part.text}
+                </mark>
+              ) : (
+                <span key={index}>{part.text}</span>
+              ),
+            )}
+          </span>
+        )}
+      </span>
+      {folder !== null && !sheet && (
+        <span className="hidden max-w-1/3 shrink-0 truncate text-muted md:inline">
+          {folder}
+        </span>
+      )}
+    </>
+  );
+}
+
 /** The open palette: its field, its one list and its keys. */
 function PaletteDialog({
   workspaceId,
@@ -345,24 +386,25 @@ function PaletteDialog({
         suggested: true,
       });
     }
-    const needle = query.trim().toLocaleLowerCase();
-    const taskRows: Row[] = needle
-      ? taskView.tasks
-          .filter(
-            (task) =>
-              !task.trashedAt &&
-              task.title.toLocaleLowerCase().includes(needle),
-          )
-          .slice(0, noteLimit)
-          .map((task) => ({
-            kind: 'task',
-            id: 'palette-task-' + task.id,
-            taskId: task.id,
-            title: task.title,
-            due: task.due
-              ? deadlineLabel(task.due, Date.now(), taskView.zoneOf(task))
-              : '',
-          }))
+    const now = Date.now();
+    const taskRows = taskView.role
+      ? rankTasks(query, taskView.tasks, noteLimit).map(
+          ({ task, excerpt }): Row => {
+            const zone = taskView.zoneOf(task);
+            const list =
+              task.state === 'completed'
+                ? 'completed'
+                : taskDeadlineList(task, now, zone);
+            return {
+              kind: 'task',
+              id: 'palette-task-' + task.id,
+              to: `/w/${workspaceId}/tasks/${list}/${encodeURIComponent(task.id)}`,
+              title: task.title,
+              excerpt,
+              due: task.due ? deadlineLabel(task.due, now, zone) : '',
+            };
+          },
+        )
       : [];
     return [...noteRows, ...taskRows, ...actionRows];
   }, [
@@ -371,6 +413,8 @@ function PaletteDialog({
     notes,
     content.hits,
     actions,
+    workspaceId,
+    taskView.role,
     taskView.tasks,
     taskView.zoneOf,
   ]);
@@ -395,12 +439,7 @@ function PaletteDialog({
     if (row === undefined) return;
     if (row.kind === 'task') {
       closeThen(() => {
-        void navigate(
-          '/w/' +
-            workspaceId +
-            '/tasks/today/' +
-            encodeURIComponent(row.taskId),
-        );
+        void navigate(row.to);
       });
       return;
     }
@@ -463,13 +502,18 @@ function PaletteDialog({
   const firstAction = rows.findIndex((row) => row.kind === 'action');
   const firstChoice = rows.findIndex((row) => row.kind === 'choice');
   const placeholder = step?.placeholder ?? 'Search notes, tasks, and actions';
-  const searchStatus = content.pending
-    ? 'Searching...'
-    : query.trim() !== '' && firstNote < 0 && firstTask < 0
-      ? 'No notes or tasks match.'
-      : rows.length === 0
-        ? 'No notes or actions are available.'
-        : '';
+  const searchStatus =
+    content.pending ||
+    (query.trim() !== '' &&
+      taskView.role &&
+      taskView.loading &&
+      !taskView.failed)
+      ? 'Searching...'
+      : query.trim() !== '' && firstNote < 0 && firstTask < 0
+        ? 'No notes or tasks match.'
+        : rows.length === 0
+          ? 'No notes or actions are available.'
+          : '';
   const announcement =
     step === null || stepAction === null || stepChoices === null
       ? ''
@@ -566,6 +610,13 @@ function PaletteDialog({
           >
             In {workspaceName}
             {content.offline ? ' · Offline, results from this device' : ''}
+            {query.trim() === '' ? null : (
+              <span className="block">
+                {taskView.failed
+                  ? 'Tasks could not be read from this device.'
+                  : 'Task results only include tasks saved on this device.'}
+              </span>
+            )}
           </Inset>
         ) : null}
         {step === null && searchStatus !== '' ? (
@@ -660,7 +711,14 @@ function PaletteDialog({
                 </span>
                 {row.kind === 'task' ? (
                   <>
-                    <span className="min-w-0 flex-1 truncate">{row.title}</span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate">{row.title}</span>
+                      {row.excerpt && (
+                        <span className="truncate text-secondary text-muted">
+                          {row.excerpt}
+                        </span>
+                      )}
+                    </span>
                     {row.due && (
                       <span className="shrink-0 text-secondary text-muted">
                         {row.due}
@@ -679,34 +737,7 @@ function PaletteDialog({
                     )}
                   </>
                 ) : row.kind === 'note' ? (
-                  <>
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate">
-                        {paletteNoteLabel(row.match.path).name}
-                      </span>
-                      {row.match.excerpt === null ? null : (
-                        <span className="truncate text-muted">
-                          {row.match.excerpt.map((part, at) =>
-                            part.marked ? (
-                              <mark
-                                key={at}
-                                className="bg-transparent text-label text-accent"
-                              >
-                                {part.text}
-                              </mark>
-                            ) : (
-                              <span key={at}>{part.text}</span>
-                            ),
-                          )}
-                        </span>
-                      )}
-                    </span>
-                    {paletteNoteLabel(row.match.path).folder === null ? null : (
-                      <span className="max-w-1/3 shrink-0 truncate text-muted">
-                        {paletteNoteLabel(row.match.path).folder}
-                      </span>
-                    )}
-                  </>
+                  <NoteResult match={row.match} sheet={contentInset === 4} />
                 ) : (
                   <>
                     <span className="min-w-0 flex-1 truncate">

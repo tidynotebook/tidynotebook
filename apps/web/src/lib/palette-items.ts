@@ -17,7 +17,7 @@
  * in the same palette, with the same search field and the same keys, such as
  * the templates of Insert from template (record 0149).
  */
-import type { ExcerptPart } from '@notesapp/core';
+import type { ExcerptPart, Task } from '@notesapp/core';
 import type { FormatActionId } from '@notesapp/editor';
 import type { FormatPaletteRow } from './format-toolbar.ts';
 import { baseNameOf, displayNoteName, folderOf } from './note-name.ts';
@@ -66,6 +66,33 @@ export function paletteNoteLabel(path: string): PaletteNoteLabel {
     name: displayNoteName(baseNameOf(path)),
     folder: folder === '' ? null : folder,
   };
+}
+
+export function rankTasks(
+  query: string,
+  tasks: readonly Task[],
+  limit: number,
+) {
+  const needle = query.trim().toLocaleLowerCase();
+  if (!needle) return [];
+  const names: { task: Task; excerpt: string }[] = [];
+  const descriptions: typeof names = [];
+  for (const task of tasks) {
+    if (task.trashedAt) continue;
+    if (task.title.toLocaleLowerCase().includes(needle)) {
+      names.push({ task, excerpt: '' });
+      continue;
+    }
+    const text = task.description.replace(/\s+/g, ' ');
+    const match = text.toLocaleLowerCase().indexOf(needle);
+    if (match < 0) continue;
+    const start = Math.max(0, match - 16);
+    descriptions.push({
+      task,
+      excerpt: (start === 0 ? '' : '…') + text.slice(start),
+    });
+  }
+  return [...names, ...descriptions].slice(0, limit);
 }
 
 /** Joins server and local content hits, keeping one row per note. */
