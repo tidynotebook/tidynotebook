@@ -428,6 +428,8 @@
 
 @theme static {
   --color-priority-two: #aa541b;
+  --color-system-highlight: Highlight;
+  --color-system-highlight-text: HighlightText;
 }
 
 /* These tokens follow the active appearance, including imported dark themes. */

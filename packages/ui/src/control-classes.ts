@@ -42,6 +42,12 @@ export const focusOutline =
 export const focusOutlineInset =
   'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus';
 
+const forcedSelection =
+  'forced-colors:outline-1 forced-colors:-outline-offset-1 forced-colors:focus-visible:outline-2 forced-colors:focus-visible:-outline-offset-2';
+
+const forcedFieldFocus =
+  'forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-offset-2';
+
 /** How a button looks. */
 export type ButtonVariant =
   'primary' | 'secondary' | 'ghost' | 'link' | 'danger';
@@ -239,6 +245,7 @@ export function buttonClassName(
     `ui-button inline-flex shrink-0 cursor-pointer items-center ${field ? 'min-w-0 max-w-full justify-start text-left' : 'justify-center'} ${property ? 'min-w-0 max-w-full gap-1 text-secondary' : field ? 'gap-2 text-body' : 'gap-2 text-label'} ${field ? '' : 'whitespace-nowrap'} rounded-md no-underline ${transitionSurface} ${compact ? 'focus-visible:outline-none' : field || options.iconOnly ? focusOutlineInset : focusOutline} disabled:cursor-not-allowed`,
     variantClass,
     sizeClass,
+    'forced-colors:aria-pressed:outline-1 forced-colors:aria-pressed:-outline-offset-1 forced-colors:aria-pressed:focus-visible:outline-2 forced-colors:aria-pressed:focus-visible:-outline-offset-2',
     options.className ?? '',
   ]
     .filter(Boolean)
@@ -464,6 +471,7 @@ export function rowClassName(
         : focusOutlineInset
       : '',
     state,
+    marked ? forcedSelection : '',
     options.className ?? '',
   ]
     .filter(Boolean)
@@ -484,7 +492,7 @@ export function sidebarViewClassName(options: {
   return [
     `ui-button ui-icon-button size-compact-control p-0 coarse:size-touch-target inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md ${transitionSurface} ${focusOutline}`,
     options.current
-      ? 'bg-active text-strong'
+      ? `bg-active text-strong ${forcedSelection}`
       : 'text-muted hover:bg-hover hover:text-strong',
   ].join(' ');
 }
@@ -502,7 +510,7 @@ export function sidebarViewClassName(options: {
  */
 export function taskBoxClassName(completed = false): string {
   const state = completed
-    ? 'border-accent-fill bg-accent-fill text-on-accent'
+    ? 'border-accent-fill bg-accent-fill text-on-accent forced-colors:forced-color-adjust-none forced-colors:border-system-highlight forced-colors:bg-system-highlight forced-colors:text-system-highlight-text'
     : 'border-edge bg-app';
   return `size-4 appearance-none rounded-sm border align-(--alignment-note-task) ${state}`;
 }
@@ -530,7 +538,7 @@ export function tabClassName(options: { readonly selected: boolean }): string {
   return [
     `ui-button ui-compact h-compact-control px-3 coarse:h-touch-target narrow-coarse:px-4 inline-flex shrink-0 cursor-pointer items-center rounded-md text-label ${transitionSurface} ${focusOutline}`,
     options.selected
-      ? 'bg-active text-strong'
+      ? `bg-active text-strong ${forcedSelection}`
       : 'text-muted hover:bg-hover hover:text-strong',
   ].join(' ');
 }
@@ -545,7 +553,7 @@ export function tabClassName(options: { readonly selected: boolean }): string {
  * field.
  */
 export function inlineFieldClassName(): string {
-  return `ui-field h-control px-3 coarse:h-touch-target min-w-0 flex-1 rounded-md border bg-app text-body placeholder:text-body text-strong outline-none ${transitionField} border-edge-line focus-visible:border-focus`;
+  return `ui-field h-control px-3 coarse:h-touch-target min-w-0 flex-1 rounded-md border bg-app text-body placeholder:text-body text-strong outline-none ${transitionField} border-edge-line focus-visible:border-focus ${forcedFieldFocus}`;
 }
 
 /**
@@ -609,8 +617,8 @@ export function checkboxClassNames(
   return {
     label: `inline-flex items-center gap-2 py-2 text-body coarse:py-touch-row ${options.disabled === true ? 'cursor-not-allowed text-muted' : 'cursor-pointer text-strong'}`,
     frame: 'relative inline-flex size-4 shrink-0 items-center justify-center',
-    box: `peer size-4 cursor-pointer appearance-none rounded-sm border border-edge bg-app ${transitionSurface} checked:border-accent-fill checked:bg-accent-fill disabled:cursor-not-allowed disabled:checked:border-edge disabled:checked:bg-hover ${focusOutline}`,
-    mark: 'pointer-events-none absolute inset-0 hidden text-on-accent peer-checked:block peer-disabled:text-muted',
+    box: `peer size-4 cursor-pointer appearance-none forced-colors:appearance-auto rounded-sm border border-edge bg-app ${transitionSurface} checked:border-accent-fill checked:bg-accent-fill disabled:cursor-not-allowed disabled:checked:border-edge disabled:checked:bg-hover ${focusOutline}`,
+    mark: 'pointer-events-none absolute inset-0 hidden text-on-accent peer-checked:block peer-disabled:text-muted forced-colors:peer-checked:hidden',
   };
 }
 
@@ -711,7 +719,7 @@ export function fieldClassName(
 }
 
 /** The box, the fill and the focus ring that every field shares. */
-const fieldSurface = `rounded-md border bg-app px-3 text-strong outline-none ${transitionField} focus-visible:ring-2 focus-visible:ring-focus/25`;
+const fieldSurface = `rounded-md border bg-app px-3 text-strong outline-none ${transitionField} focus-visible:ring-2 focus-visible:ring-focus/25 ${forcedFieldFocus}`;
 
 /** The edge of a field at rest and in its error state. */
 function fieldEdge(invalid: boolean): string {
@@ -860,7 +868,9 @@ export function calendarDayClassName(options: {
   return [
     `ui-calendar-day h-compact-control coarse:h-touch-target p-0 relative inline-flex w-full cursor-pointer items-center justify-center rounded-md border ${options.selected || options.today ? 'text-label' : 'text-body'} tabular-nums ${transitionSurface} ${focusOutlineInset}`,
     options.today ? 'border-edge-line' : 'border-transparent',
-    options.selected ? 'bg-active' : 'hover:bg-hover hover:text-strong',
+    options.selected
+      ? `bg-active ${forcedSelection}`
+      : 'hover:bg-hover hover:text-strong',
     text,
   ].join(' ');
 }
@@ -873,7 +883,7 @@ export function calendarDayClassName(options: {
  * the name of the day states it to a person who cannot see it.
  */
 export function calendarNoteMarkClassName(): string {
-  return 'pointer-events-none absolute bottom-0.5 size-1 rounded-full bg-muted';
+  return 'pointer-events-none absolute bottom-0.5 size-1 rounded-full bg-muted forced-colors:border forced-colors:border-current';
 }
 
 /** The accessible name and the tooltip of one button. */
@@ -969,7 +979,7 @@ export function switchClassNames(checked: boolean): {
     }),
     compact: `inline-flex h-compact-control w-11 items-center justify-center rounded-md bg-transparent p-0 coarse:h-touch-target disabled:cursor-not-allowed ${focusOutlineInset}`,
     track: `inline-flex h-5 w-8 shrink-0 items-center rounded-full border border-edge p-0.5 ${checked ? 'justify-end bg-accent-fill' : 'justify-start bg-hover'}`,
-    thumb: `size-3 rounded-full ${checked ? 'bg-on-accent' : 'bg-muted'}`,
+    thumb: `size-3 rounded-full forced-colors:border-2 forced-colors:border-current ${checked ? 'bg-on-accent' : 'bg-muted'}`,
   };
 }
 

@@ -780,6 +780,10 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       pointerEvents: 'none',
     },
     '.cm-np-task:checked + .cm-np-task-mark': { display: 'block' },
+    '@media (forced-colors: active)': {
+      '.cm-np-task': { appearance: 'auto' },
+      '.cm-np-task:checked + .cm-np-task-mark': { display: 'none' },
+    },
     '.cm-np-task-done': {
       color: 'var(--notes-text-muted)',
       textDecorationLine: 'line-through',
