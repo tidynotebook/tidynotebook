@@ -25,6 +25,13 @@
     </script>
     <meta name="theme-color" content="__NOTESAPP_THEME_COLOUR__" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link
+      rel="preload"
+      href="/fonts/geist-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <!-- The build writes one link for each icon it emits, at an address that
          follows the bytes of that icon. See decision 0074. -->
     __NOTESAPP_ICON_LINKS__
@@ -107,9 +114,14 @@
         function show(cause) {
           var root = document.getElementById('root');
           var screen = document.getElementById('start-failure-' + cause);
-          if (shown || !root || !screen || root.firstChild) return;
+          if (shown || !root || !screen) return;
+          if (
+            root.firstElementChild &&
+            root.firstElementChild.id !== 'start-loading'
+          )
+            return;
           shown = true;
-          root.appendChild(screen.content.cloneNode(true));
+          root.replaceChildren(screen.content.cloneNode(true));
           var reload = root.querySelector('button');
           if (reload)
             reload.addEventListener('click', function () {
@@ -134,7 +146,9 @@
   <body class="m-0 bg-app font-sans text-body text-strong antialiased">
     <template id="start-failure-load">__NOTESAPP_START_FAILURE_LOAD__</template>
     <template id="start-failure-stop">__NOTESAPP_START_FAILURE_STOP__</template>
-    <div id="root" class="min-h-viewport"></div>
+    <div id="root" class="min-h-viewport">
+      <div id="start-loading">__NOTESAPP_START_LOADING__</div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

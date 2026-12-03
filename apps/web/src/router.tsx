@@ -49,6 +49,7 @@ import { oauthConsentRoute, oauthSignInRoute } from './lib/oauth-entry.ts';
 const loadShell = () => import('./shell/shell.tsx');
 const loadNoteView = () => import('./features/notes/note-view.tsx');
 const loadNotesHome = () => import('./features/notes/notes-home.tsx');
+const loadTasks = () => import('./features/tasks/tasks-page.tsx');
 const Shell = lazy(async () => ({ default: (await loadShell()).Shell }));
 const NoteView = lazy(async () => ({
   default: (await loadNoteView()).NoteView,
@@ -75,10 +76,10 @@ const HistoryView = lazy(async () => ({
 const ReviewView = lazy(async () => ({
   default: (await import('./features/review/review.tsx')).ReviewView,
 }));
-/** Load the Trash page only when its route opens. */
 const TasksView = lazy(async () => ({
-  default: (await import('./features/tasks/tasks-page.tsx')).TasksView,
+  default: (await loadTasks()).TasksView,
 }));
+/** Load the Trash page only when its route opens. */
 const TrashView = lazy(async () => ({
   default: (await import('./features/trash/trash-page.tsx')).TrashView,
 }));
@@ -150,6 +151,10 @@ function deferred(element: ReactNode): ReactNode {
 function page(name: FrameHandle['page']): FrameHandle {
   return { page: name };
 }
+
+const workspaceHome = (
+  <RequireSession>{deferred(<WorkspaceHome />)}</RequireSession>
+);
 
 const routes: RouteObject[] = [
   {
@@ -225,11 +230,14 @@ const routes: RouteObject[] = [
                   element: deferred(<LegacyFolderRedirect />),
                   handle: page('notes'),
                 },
-                {
-                  path: 'tasks/:list/:taskId?',
-                  element: deferred(<TasksView />),
-                  handle: page('tasks'),
-                },
+                startsEarly(
+                  {
+                    path: 'tasks/:list/:taskId?',
+                    element: deferred(<TasksView />),
+                    handle: page('tasks'),
+                  },
+                  loadTasks,
+                ),
                 {
                   path: 'trash',
                   element: deferred(<TrashView />),
@@ -268,18 +276,13 @@ const routes: RouteObject[] = [
         },
         loadShell,
       ),
-      // The root address, `/settings` from before record 0091 and every unknown
-      // address name no workspace. Each one opens under the chosen workspace,
-      // so it starts the frame and the home of a workspace as well. The root
-      // is the start address of the installed application.
-      startsEarly(
-        {
-          path: '*',
-          element: (
-            <RequireSession>{deferred(<WorkspaceHome />)}</RequireSession>
-          ),
-        },
-        () => Promise.all([loadWorkspaceHome(), loadShell(), loadNotesHome()]),
+      // The installed application opens Tasks Today in the chosen workspace.
+      startsEarly({ path: '/', element: workspaceHome }, () =>
+        Promise.all([loadWorkspaceHome(), loadShell(), loadTasks()]),
+      ),
+      // Older addresses without a workspace still open under the chosen one.
+      startsEarly({ path: '*', element: workspaceHome }, () =>
+        Promise.all([loadWorkspaceHome(), loadShell()]),
       ),
     ],
   },
