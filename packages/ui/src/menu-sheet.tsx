@@ -140,7 +140,9 @@ export default function MenuSheet({
             ))}
           </Stack>
         </DialogFooter>
-      ) : null}
+      ) : (
+        <div aria-hidden="true" className="h-safe shrink-0" />
+      )}
     </Dialog>
   );
 }
