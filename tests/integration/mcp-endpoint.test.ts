@@ -358,10 +358,30 @@ try {
     });
     try {
       const expired = await token();
-      await admin.query(
-        "update auth_oauth_access_token set expires_at = now() - interval '1 second' where token = $1",
-        [createHash('sha256').update(expired).digest('hex')],
-      );
+      const digest = createHash('sha256').update(expired).digest('hex');
+      const authSession = await openSession(database.authUrl);
+      try {
+        await authSession.query('begin');
+        const [pair] = await authSession.query<{
+          client_id: string;
+          user_id: string;
+        }>(
+          'select client_id, user_id from auth_oauth_access_token where token = $1',
+          [digest],
+        );
+        assert.ok(pair);
+        await authSession.query('select notesapp_oauth_lock_pair($1,$2)', [
+          pair.client_id,
+          pair.user_id,
+        ]);
+        await authSession.query(
+          "update auth_oauth_access_token set expires_at = now() - interval '1 second' where token = $1",
+          [digest],
+        );
+        await authSession.query('commit');
+      } finally {
+        await authSession.close();
+      }
       for (const [target, credential] of [
         [app, {}],
         [app, { cookie }],
