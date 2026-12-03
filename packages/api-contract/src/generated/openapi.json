@@ -18950,6 +18950,49 @@
           "nextCursor"
         ]
       },
+      "TaskListSort": {
+        "type": "string",
+        "description": "The sort order within a section of an open task list.",
+        "enum": [
+          "default",
+          "deadline-asc",
+          "deadline-desc",
+          "priority-asc",
+          "priority-desc",
+          "added-asc",
+          "added-desc",
+          "title-asc",
+          "title-desc"
+        ]
+      },
+      "TaskListSorts": {
+        "type": "object",
+        "description": "The account sort choice for each open task list. A list without a choice uses the default order.",
+        "additionalProperties": false,
+        "properties": {
+          "inbox": {
+            "$ref": "#/components/schemas/TaskListSort",
+            "not": {
+              "enum": [
+                "deadline-asc",
+                "deadline-desc"
+              ]
+            }
+          },
+          "today": {
+            "$ref": "#/components/schemas/TaskListSort"
+          },
+          "upcoming": {
+            "$ref": "#/components/schemas/TaskListSort"
+          },
+          "assigned-to-me": {
+            "$ref": "#/components/schemas/TaskListSort"
+          },
+          "assigned-to-others": {
+            "$ref": "#/components/schemas/TaskListSort"
+          }
+        }
+      },
       "TaskMutation": {
         "description": "The saved result of one task mutation.",
         "oneOf": [
@@ -19159,6 +19202,9 @@
             "type": "boolean",
             "description": "Whether task lists include the other workspaces of the account."
           },
+          "listSorts": {
+            "$ref": "#/components/schemas/TaskListSorts"
+          },
           "automaticReminderMinutes": {
             "type": [
               "integer",
@@ -19195,6 +19241,11 @@
           },
           "allWorkspaces": {
             "type": "boolean"
+          },
+          "listSorts": {
+            "$ref": "#/components/schemas/TaskListSorts",
+            "description": "Changes only the lists named in this object.",
+            "minProperties": 1
           },
           "automaticReminderMinutes": {
             "type": [

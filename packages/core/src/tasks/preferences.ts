@@ -1,20 +1,24 @@
+import { isTaskListSorts, type TaskListSorts } from './sort-choice.ts';
+
 export type TaskPreferences = {
   readonly timeZone: string | null;
   readonly timeZoneAutomatic: boolean;
   readonly automaticReminderMinutes: number | null;
   readonly showTaskName: boolean;
   readonly allWorkspaces: boolean;
+  readonly listSorts: TaskListSorts;
   readonly version: number;
 };
 
-export const defaultTaskPreferences: TaskPreferences = {
+export const defaultTaskPreferences = {
   timeZone: null,
   timeZoneAutomatic: true,
   automaticReminderMinutes: 0,
   showTaskName: true,
   allWorkspaces: false,
+  listSorts: {},
   version: 0,
-};
+} as const satisfies TaskPreferences;
 
 export type TaskPreferencesChange =
   | { readonly deviceTimeZone: string; readonly version: number }
@@ -24,6 +28,7 @@ export type TaskPreferencesChange =
       readonly automaticReminderMinutes?: number | null;
       readonly showTaskName?: boolean;
       readonly allWorkspaces?: boolean;
+      readonly listSorts?: TaskListSorts;
     };
 
 function validZone(zone: string): boolean {
@@ -61,6 +66,8 @@ export function changedTaskPreferences(
     ![0, 10, 30, 60].includes(minutes)
   )
     return null;
+  if (change.listSorts !== undefined && !isTaskListSorts(change.listSorts))
+    return null;
   return {
     ...current,
     timeZone: change.timeZone ?? current.timeZone ?? (automatic ? null : 'UTC'),
@@ -69,5 +76,9 @@ export function changedTaskPreferences(
       minutes === undefined ? current.automaticReminderMinutes : minutes,
     showTaskName: change.showTaskName ?? current.showTaskName,
     allWorkspaces: change.allWorkspaces ?? current.allWorkspaces,
+    listSorts:
+      change.listSorts === undefined
+        ? current.listSorts
+        : { ...current.listSorts, ...change.listSorts },
   };
 }

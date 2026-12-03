@@ -1,0 +1,12 @@
+type: string
+description: The sort order within a section of an open task list.
+enum:
+  - default
+  - deadline-asc
+  - deadline-desc
+  - priority-asc
+  - priority-desc
+  - added-asc
+  - added-desc
+  - title-asc
+  - title-desc

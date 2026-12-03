@@ -764,6 +764,13 @@ export {
   type TaskPreferences,
   type TaskPreferencesChange,
 } from './tasks/preferences.ts';
+export { compareTasks } from './tasks/sort.ts';
+export {
+  isTaskListSorts,
+  type SortableTaskList,
+  type TaskListSort,
+  type TaskListSorts,
+} from './tasks/sort-choice.ts';
 
 export type {
   AccountChannels,

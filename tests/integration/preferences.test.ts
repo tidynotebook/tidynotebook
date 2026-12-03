@@ -239,6 +239,17 @@ await test('a stale device report cannot replace a manual zone or queue another 
   const lists = await write({ allWorkspaces: true });
   assert.equal(lists?.allWorkspaces, true);
   assert.equal(lists?.version, 2);
+  await write({ listSorts: { today: 'title-desc' } });
+  const sorted = await write({ listSorts: { inbox: 'added-desc' } });
+  assert.deepEqual(sorted, {
+    ...lists,
+    listSorts: { today: 'title-desc', inbox: 'added-desc' },
+  });
+  const inboxDeadline = await updatePreferences({
+    headers,
+    body: { tasks: { listSorts: { inbox: 'deadline-asc' } } },
+  });
+  assert.equal(responseOf(inboxDeadline.response).status, 400);
   const invalid = await updatePreferences({
     headers,
     body: { tasks: { timeZone: 'Invalid/Zone' } },
@@ -253,6 +264,7 @@ await test('a stale device report cannot replace a manual zone or queue another 
   const east = await write({ deviceTimeZone: 'Asia/Tokyo', version: 3 });
   assert.equal(east?.timeZone, 'Asia/Tokyo');
   assert.equal(east?.version, 4);
+  assert.deepEqual(east?.listSorts, sorted?.listSorts);
 });
 
 await test('only the account session manages channels, and neither credentials nor endpoints enter a response', async () => {

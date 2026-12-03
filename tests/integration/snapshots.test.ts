@@ -782,6 +782,7 @@ await test('task commands replay their receipts and version one passes task-only
     added >= beforeCreate && added <= afterCreate,
     JSON.stringify(detail),
   );
+  assert.equal(Date.parse(created.data?.task?.createdAt ?? ''), added);
   const partial = await updateTask({
     headers,
     path,
@@ -803,7 +804,11 @@ await test('task commands replay their receipts and version one passes task-only
   });
   assert.ok(
     inbox.data?.tasks.some(
-      (t) => t.id === id && t.priority === 1 && t.title === 'Review the agenda',
+      (t) =>
+        t.id === id &&
+        t.priority === 1 &&
+        t.title === 'Review the agenda' &&
+        Date.parse(t.createdAt ?? '') === added,
     ),
     JSON.stringify(inbox.error),
   );
@@ -858,6 +863,10 @@ await test('task commands replay their receipts and version one passes task-only
     ['task', 'task', 'task', 'task', 'task_completion', 'update'],
     JSON.stringify(v2.error),
   );
+  for (const change of v2.data?.changes ?? []) {
+    if (change.kind === 'task')
+      assert.equal(Date.parse(change.task.createdAt ?? ''), added);
+  }
   const reopened = await reopenTask({
     headers,
     path,

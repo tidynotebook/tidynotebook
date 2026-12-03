@@ -17,6 +17,17 @@ name. **P4** is the default and leaves the priority off the list.
 A task belongs to the workspace in which you make it. Use **Assigned
 to me** or **Assigned to others** to find tasks by assignee.
 
+## Sort tasks
+
+Select **Sort tasks** beside the list title. Choose **Default**, **Deadline**,
+**Priority**, **Date added**, or **Title**. If you choose a field, select
+**Reverse order** to reverse it. **Inbox** has no deadline sort. **Completed**
+shows the most recent completions first.
+
+The app keeps sections such as **Overdue** and **Today** in their usual order.
+When you sort by deadline or priority, tasks without that value stay last.
+Your account keeps a separate sort choice for each list.
+
 ## Complete a task
 
 Select the check box beside the task name. A repeating task moves to its next

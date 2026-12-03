@@ -2,11 +2,83 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import {
+  authRole,
+  createDocumentService,
+  createTestDatabase,
+  dropTestDatabase,
+  runMigrations,
+  runtimeRole,
+  testAuthPassword,
+  testRuntimePassword,
+  withCredentials,
+} from '@notesapp/storage-server';
+import {
   createDisposableDatabase,
   openSession,
   seedWorkspace,
+  testServerUrl,
   type TestSession,
 } from './support/database.ts';
+import { migrationsBefore } from './support/earlier-schema.ts';
+
+await test('the task sort upgrade syncs existing creation dates in bounded pages', async (t) => {
+  const earlier = await migrationsBefore('0055_task_list_sorts');
+  t.after(() => earlier.remove());
+  const serverUrl = testServerUrl();
+  const name = `notesapp_test_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
+  const migrationUrl = await createTestDatabase(serverUrl, name);
+  const database = {
+    name,
+    migrationUrl,
+    runtimeUrl: withCredentials(migrationUrl, runtimeRole, testRuntimePassword),
+    authUrl: withCredentials(migrationUrl, authRole, testAuthPassword),
+    destroy: () => dropTestDatabase(serverUrl, name),
+  };
+  t.after(() => database.destroy());
+  const options = {
+    databaseUrl: migrationUrl,
+    documents: createDocumentService(),
+    runtimePassword: testRuntimePassword,
+    authPassword: testAuthPassword,
+  };
+  await runMigrations({ ...options, migrationsFolder: earlier.folder });
+  const owner = randomUUID(),
+    workspace = randomUUID();
+  await seedWorkspace(database, workspace, [
+    { accountId: owner, role: 'owner' },
+  ]);
+  const session = await openSession(database.migrationUrl);
+  try {
+    const added = '2026-11-01T10:00:00.000Z';
+    await session.query(
+      `with made as (
+        insert into tasks (workspace_id,id,title,occurrence_id,position,revision,field_revisions,created_by)
+        select $1,gen_random_uuid(),'Sample task ' || n,gen_random_uuid(),'a',2,'{}',$2
+        from generate_series(1,101) n returning id
+      )
+      insert into task_events(workspace_id,task_id,revision,account_id,command,changed_fields,at)
+      select $1,id,1,$2,'create','[]',$3 from made`,
+      [workspace, owner, added],
+    );
+    const [old] = await session.query<{ cursor: string }>(
+      'select last_cursor::text as cursor from workspace_cursors where workspace_id=$1',
+      [workspace],
+    );
+    assert.ok(old);
+    await runMigrations(options);
+    const rows = await session.query(
+      `select count(*)::int as size from sync_changes
+      where workspace_id=$1 and cursor>$2 and entity_kind='task' and not visible_to_version_one
+        and (payload->'task'->>'createdAt')::timestamptz=$3
+        and (payload->'task'->>'revision')::int=2
+      group by cursor order by cursor`,
+      [workspace, old.cursor, added],
+    );
+    assert.deepEqual(rows, [{ size: 100 }, { size: 1 }]);
+  } finally {
+    await session.close();
+  }
+});
 
 await test('task rows follow workspace roles through Trash and purge', async (t) => {
   const database = await createDisposableDatabase();

@@ -1,4 +1,11 @@
-import { taskDueState, type Task, type TaskCompletion } from '@notesapp/core';
+import {
+  compareTasks,
+  floatingTimeAt,
+  taskDueState,
+  type Task,
+  type TaskCompletion,
+  type TaskListSort,
+} from '@notesapp/core';
 
 export const taskLists = [
   { id: 'inbox', label: 'Inbox' },
@@ -23,6 +30,7 @@ export function rowsForList(
   account: string,
   now: number,
   zoneOf: (task: Task) => string,
+  sort: TaskListSort = 'default',
 ): TaskRow[] {
   if (list === 'completed') {
     const byId = new Map(
@@ -47,15 +55,29 @@ export function rowsForList(
         return task.assigneeId !== null && task.assigneeId !== account;
       return taskDeadlineList(task, now, zoneOf(task)) === list;
     })
-    .sort(
-      (a, b) =>
-        (a.due?.date ?? '9999-12-31').localeCompare(
-          b.due?.date ?? '9999-12-31',
-        ) ||
-        (a.due?.time ?? '24:00').localeCompare(b.due?.time ?? '24:00') ||
-        a.priority - b.priority ||
-        (a.position < b.position ? -1 : a.position > b.position ? 1 : 0) ||
-        a.id.localeCompare(b.id),
-    )
+    .sort((a, b) => compareTasks(a, b, sort))
     .map((task) => ({ task }));
+}
+
+export function groupTaskRows(
+  list: TaskListId,
+  rows: readonly TaskRow[],
+  now: number,
+  zone: string,
+  zoneOf: (task: Task) => string,
+) {
+  const groups = Map.groupBy(rows, (row) =>
+    list === 'completed' && row.completion
+      ? floatingTimeAt(Date.parse(row.completion.completedAt), zone).date
+      : list === 'today'
+        ? taskDueState(row.task, now, zoneOf(row.task)) === 'overdue'
+          ? 'Overdue'
+          : 'Today'
+        : list === 'upcoming'
+          ? (row.task.due?.date ?? '')
+          : '',
+  );
+  if (list === 'upcoming' || list === 'today')
+    return [...groups].sort(([a], [b]) => a.localeCompare(b));
+  return [...groups];
 }

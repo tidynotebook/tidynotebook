@@ -28,7 +28,7 @@ export function applyPendingTasks(
     for (const completion of done.values())
       if (completion.taskId === id) done.delete(completion.id);
   };
-  for (const { command, refusal } of entries) {
+  for (const { command, refusal, createdAt } of entries) {
     if (refusal !== null) continue;
     if (command.operation === 'createTask') {
       if (byId.has(command.body.id)) continue;
@@ -41,7 +41,11 @@ export function applyPendingTasks(
         grantId: null,
         clientId: null,
       });
-      if (outcome.kind === 'created') byId.set(outcome.task.id, outcome.task);
+      if (outcome.kind === 'created')
+        byId.set(outcome.task.id, {
+          ...outcome.task,
+          ...(createdAt && { createdAt }),
+        });
       continue;
     }
     if (command.operation === 'emptyTaskTrash') {
