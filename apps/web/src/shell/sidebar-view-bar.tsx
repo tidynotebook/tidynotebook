@@ -16,9 +16,12 @@ import {
  * another one shows that view. `lib/sidebar-view.ts` holds the views, their
  * names and the stored choice, and `sidebarViewClassName` draws a button.
  */
-import { useCallback, useId, useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 
-import { TaskRailCount } from '../features/tasks/rail-count.tsx';
+import {
+  TaskRailCount,
+  taskRailCountId,
+} from '../features/tasks/rail-count.tsx';
 import { Link, useLocation } from 'react-router';
 import { actionIcon } from './action-icons.tsx';
 import { trashPageGlyph } from '../lib/delete-label.ts';
@@ -36,6 +39,7 @@ const viewIcons: Readonly<Record<SidebarView, ReactNode>> = {
   notes: <FolderIcon />,
   calendar: <CalendarIcon />,
 };
+const taskRailButtonId = 'task-rail-button';
 
 /** The view of the sidebar on this device, kept across reloads. */
 export function useSidebarView(): readonly [
@@ -75,8 +79,6 @@ export function SidebarViewBar({
   readonly onChoose: (view: SidebarView) => void;
 }): ReactNode {
   const location = useLocation();
-  const taskButtonId = useId();
-  const taskCountId = taskButtonId + '-count';
   return (
     <Rail
       aria-label="Sidebar views"
@@ -89,10 +91,10 @@ export function SidebarViewBar({
               size="rail"
               glyph={viewIcons[candidate]}
               label={sidebarViewLabels[candidate]}
-              id={candidate === 'tasks' ? taskButtonId : undefined}
+              id={candidate === 'tasks' ? taskRailButtonId : undefined}
               aria-labelledby={
                 candidate === 'tasks'
-                  ? taskButtonId + ' ' + taskCountId
+                  ? taskRailButtonId + ' ' + taskRailCountId
                   : undefined
               }
               current={
@@ -118,7 +120,7 @@ export function SidebarViewBar({
               className="ui-sidebar-rail-button"
             />
             {candidate === 'tasks' && (
-              <TaskRailCount id={taskCountId} workspaceId={workspaceId} />
+              <TaskRailCount workspaceId={workspaceId} />
             )}
           </span>
         ))}

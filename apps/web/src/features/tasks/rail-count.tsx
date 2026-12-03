@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { RailBadge } from '@notesapp/ui';
+import { Inset, railBadgeClassName } from '@notesapp/ui';
 import { floatingTimeAt, type Task } from '@notesapp/core';
 import { useNow } from '../../shell/now.ts';
 import { useTasks } from './use-tasks.ts';
@@ -8,18 +8,14 @@ const AllWorkspacesCount = lazy(async () => ({
   default: (await import('./navigation.tsx')).AllWorkspacesCount,
 }));
 
-export function TaskRailCount({
-  id,
-  workspaceId,
-}: {
-  id: string;
-  workspaceId: string;
-}) {
+export const taskRailCountId = 'task-due-count';
+
+export function TaskRailCount({ workspaceId }: { workspaceId: string }) {
   const view = useTasks(workspaceId);
-  const local = <DueCount id={id} tasks={view.tasks} view={view} />;
+  const local = <DueCount tasks={view.tasks} view={view} />;
   return view.account?.preferences.tasks?.allWorkspaces ? (
     <Suspense fallback={local}>
-      <AllWorkspacesCount id={id} workspaceId={workspaceId} view={view} />
+      <AllWorkspacesCount workspaceId={workspaceId} view={view} />
     </Suspense>
   ) : (
     local
@@ -27,11 +23,9 @@ export function TaskRailCount({
 }
 
 export function DueCount({
-  id,
   tasks,
   view,
 }: {
-  id: string;
   tasks: readonly Task[];
   view: ReturnType<typeof useTasks>;
 }) {
@@ -45,11 +39,16 @@ export function DueCount({
       task.due.date <= floatingTimeAt(now, view.zoneOf(task)).date,
   ).length;
   return count > 0 ? (
-    <RailBadge
-      id={id}
-      label={count + (count === 1 ? ' task due' : ' tasks due')}
+    <Inset
+      as="span"
+      padX={0.5}
+      id={taskRailCountId}
+      className={railBadgeClassName}
+      role="img"
+      aria-label={count + (count === 1 ? ' task due' : ' tasks due')}
+      aria-hidden="true"
     >
       {count > 99 ? '99+' : count}
-    </RailBadge>
+    </Inset>
   ) : null;
 }

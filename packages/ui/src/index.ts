@@ -96,6 +96,7 @@ export {
   inlineFieldClassName,
   inlineTextAreaClassName,
   inlineTaskEditTarget,
+  railBadgeClassName,
   selectClassName,
   sidebarViewClassName,
   tabClassName,
@@ -349,7 +350,7 @@ export {
   type SpaceValue,
   type DensityValue,
 } from './primitives.tsx';
-export { IconButton, RailBadge, type IconButtonSize } from './icon-button.tsx';
+export { IconButton, type IconButtonSize } from './icon-button.tsx';
 export { PriorityMark } from './priority-mark.tsx';
 export { FieldValue, IconSlot, Rail, StatusLine } from './primitives.tsx';
 export { usePhonePicker } from './use-phone-picker.ts';

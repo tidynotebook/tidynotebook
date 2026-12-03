@@ -3,29 +3,6 @@ import { buttonClassName, sidebarViewClassName } from './control-classes.ts';
 import { Button } from './controls.tsx';
 import { IconSlot } from './primitives.tsx';
 export type IconButtonSize = 'row' | 'toolbar' | 'header' | 'rail';
-
-export function RailBadge({
-  id,
-  label,
-  children,
-}: {
-  readonly id: string;
-  readonly label: string;
-  readonly children: ReactNode;
-}): ReactNode {
-  return (
-    <span
-      id={id}
-      role="img"
-      aria-label={label}
-      aria-hidden="true"
-      className="pointer-events-none absolute -top-2 -right-1 grid h-key-cap min-w-key-cap place-items-center rounded-full bg-danger-fill px-0.5 text-avatar text-on-danger tabular-nums coarse:top-0 coarse:right-0"
-    >
-      {children}
-    </span>
-  );
-}
-
 export function IconButton({
   glyph,
   size = 'toolbar',
