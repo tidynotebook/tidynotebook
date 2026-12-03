@@ -520,6 +520,7 @@ export function createRecoverySlice(ctx: LocalStoreContext): RecoverySlice {
       .where('[serverOrigin+accountId+workspaceId]')
       .equals([serverOrigin, accountId, workspaceId])
       .toArray()) {
+      if (row.accepted) continue;
       const title =
         row.command.operation === 'createTask'
           ? row.command.body.title

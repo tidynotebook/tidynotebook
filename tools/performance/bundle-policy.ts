@@ -22,9 +22,11 @@ export const firstScreenCeilingBytes = Math.floor(0.62 * 1024 * 1024);
 // It measures 317433 bytes, leaving 519 bytes at 317952.
 // 2026-11-13: the owner approved 1024 bytes for the mobile and diagram fixes.
 // Local and CI builds measure 318360 bytes, leaving 616 bytes at 318976.
+// 2026-12-03. The owner approved 1792 bytes for task sync and refusal handling.
+// The build measures 320512 bytes for Notes and 320711 bytes for Tasks.
 export const firstScreenBudgetBytes = Math.min(
   firstScreenCeilingBytes,
-  318_976,
+  320_768,
 );
 export function withinFirstScreenBudget(bytes: number): boolean {
   return (

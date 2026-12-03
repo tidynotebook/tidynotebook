@@ -20,6 +20,7 @@ export function useTasks(workspaceId: string) {
     key: string;
     tasks: readonly Task[];
     completions: readonly TaskCompletion[];
+    refused: number;
   } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   useEffect(() => {
@@ -28,14 +29,12 @@ export function useTasks(workspaceId: string) {
     function read() {
       const version = ++current;
       if (!store || !accountId || !role) return;
-      void Promise.all([
-        store.tasks.read(accountId, workspaceId),
-        store.tasks.list(accountId, workspaceId),
-      ])
-        .then(async ([mirror, queue]) => {
+      void store.tasks
+        .readView(accountId, workspaceId)
+        .then(async ({ tasks, completions, queue }) => {
           const value = await tasksWithPending(
-            mirror.tasks,
-            mirror.completions,
+            tasks,
+            completions,
             queue,
             accountId,
             workspaceId,
@@ -44,7 +43,11 @@ export function useTasks(workspaceId: string) {
             Date.now(),
           );
           if (version !== current) return;
-          setView({ key, ...value });
+          setView({
+            key,
+            ...value,
+            refused: queue.filter((entry) => entry.refusal !== null).length,
+          });
           setFailure(null);
         })
         .catch(() => {
@@ -70,6 +73,7 @@ export function useTasks(workspaceId: string) {
     completions: view?.key === key ? view.completions : [],
     loading: view?.key !== key,
     failed: failure === key,
+    refused: view?.key === key ? view.refused : 0,
     account,
     role,
     zone,

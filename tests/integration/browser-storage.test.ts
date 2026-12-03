@@ -33,9 +33,12 @@ import {
   IDBRequest as FakeRequest,
 } from 'fake-indexeddb';
 import {
+  completeTask,
   contentDigest,
   type AcceptedChangeset,
   type AcceptedRevision,
+  type Task,
+  type TaskFeedRecord,
 } from '@notesapp/core';
 import {
   createNote,
@@ -76,6 +79,8 @@ import {
   syncStateOfQueue,
 } from '../../apps/web/src/lib/sync-state.ts';
 import { recoverWorkspaceAccess } from '../../apps/web/src/lib/workspace-recovery.ts';
+import { rowsForList } from '../../apps/web/src/features/tasks/lists.ts';
+import { tasksWithPending } from '../../apps/web/src/features/tasks/pending.ts';
 
 const origin = 'https://notes.example.test';
 
@@ -6669,6 +6674,411 @@ await test('the version 2 snapshot keeps local work and commits task changes wit
     assert.deepEqual(
       (await local.tasks.list(account, workspace)).map((x) => x.mutationId),
       ['complete', 'new-create'],
+    );
+  } finally {
+    await local.close();
+  }
+});
+
+await test('acknowledged quick actions stay visible while the task feed catches up', async () => {
+  const backend = createBackend('task-acknowledgement');
+  let local = await openLocalStore(origin, backend.options());
+  const account = 'alice';
+  const workspace = 'work';
+  const at = '2026-11-30T08:00:00Z';
+  const now = Date.parse(at);
+  const zone = () => 'UTC';
+  const first: Task = {
+    id: 'first',
+    workspaceId: workspace,
+    revision: 1,
+    state: 'open',
+    occurrenceId: randomUUID(),
+    position: 'a',
+    source: null,
+    createdBy: account,
+    createdByGrant: null,
+    trashedAt: null,
+    trashToken: null,
+    reminders: [],
+    title: 'Pay rent',
+    description: '',
+    due: { date: '2026-11-30' },
+    priority: 4,
+    assigneeId: account,
+    repeat: null,
+  };
+  const second: Task = {
+    ...first,
+    id: 'second',
+    occurrenceId: randomUUID(),
+    position: 'b',
+    title: 'Water plants',
+  };
+  const completed = { ...first, revision: 2, state: 'completed' as const };
+  const completion = {
+    id: 'completion',
+    workspaceId: workspace,
+    taskId: first.id,
+    occurrenceId: first.occurrenceId,
+    completedAt: at,
+    completedBy: account,
+    due: first.due,
+  };
+  async function view() {
+    const {
+      tasks: cachedTasks,
+      completions: cachedCompletions,
+      queue,
+    } = await local.tasks.readView(account, workspace);
+    const { tasks, completions } = await tasksWithPending(
+      cachedTasks,
+      cachedCompletions,
+      queue,
+      account,
+      workspace,
+      'owner',
+      zone,
+      now,
+    );
+    return {
+      today: rowsForList('today', tasks, completions, account, now, zone).map(
+        ({ task }) => task.id,
+      ),
+      completed: completions.map((item) => item.id),
+    };
+  }
+  async function apply(cursor: string, ...records: TaskFeedRecord[]) {
+    await local.applyRemoteChanges(
+      account,
+      workspace,
+      records.map((taskRecord) => ({
+        taskRecord,
+        file: null,
+        purgedFileId: null,
+      })),
+      cursor,
+      2,
+    );
+  }
+  try {
+    await apply(
+      '1',
+      { kind: 'task', task: first },
+      { kind: 'task', task: second },
+    );
+    assert.deepEqual(await view(), {
+      today: ['first', 'second'],
+      completed: [],
+    });
+    await local.tasks.enqueueBatch(
+      account,
+      workspace,
+      [first, second].map((task) => ({
+        operation: 'completeTask',
+        taskId: task.id,
+        body: {
+          mutationId: 'complete-' + task.id,
+          deviceId: 'device',
+          seenRevision: 1,
+          occurrenceId: task.occurrenceId,
+          completionId: task === first ? completion.id : 'second-completion',
+        },
+      })),
+    );
+    const [completeFirst, completeSecond] = await local.tasks.list(
+      account,
+      workspace,
+    );
+    assert.ok(completeFirst && completeSecond);
+    assert.deepEqual(await view(), {
+      today: [],
+      completed: ['completion', 'second-completion'],
+    });
+
+    await local.tasks.settle(account, workspace, completeFirst, {
+      kind: 'completed',
+      task: completed,
+      completion,
+    });
+    assert.deepEqual(await view(), {
+      today: [],
+      completed: ['completion', 'second-completion'],
+    });
+    await apply('2', {
+      kind: 'task',
+      task: { ...first, title: 'Old task from the feed' },
+    });
+    assert.deepEqual(await view(), {
+      today: [],
+      completed: ['completion', 'second-completion'],
+    });
+
+    await local.tasks.settle(account, workspace, completeSecond, {
+      kind: 'refused',
+      reason: 'invalid',
+    });
+    assert.deepEqual(await view(), {
+      today: ['second'],
+      completed: ['completion'],
+    });
+    const changes: LocalChange[] = [];
+    const unsubscribe = local.subscribe((change) => changes.push(change));
+    await apply(
+      '3',
+      { kind: 'task', task: completed },
+      { kind: 'task_completion', completion },
+    );
+    unsubscribe();
+    assert.ok(changes.some((change) => change.kind === 'queue'));
+    assert.deepEqual(await view(), {
+      today: ['second'],
+      completed: ['completion'],
+    });
+
+    await local.tasks.enqueue(account, workspace, {
+      operation: 'reopenTask',
+      taskId: first.id,
+      body: {
+        mutationId: 'reopen',
+        deviceId: 'device',
+        seenRevision: 2,
+        completionId: completion.id,
+      },
+    });
+    const reopen = (await local.tasks.list(account, workspace)).find(
+      (entry) => entry.mutationId === 'reopen',
+    );
+    assert.ok(reopen);
+    assert.deepEqual(await view(), {
+      today: ['first', 'second'],
+      completed: [],
+    });
+    const reopened: Task = { ...completed, revision: 3, state: 'open' };
+    await local.tasks.settle(account, workspace, reopen, {
+      kind: 'reopened',
+      task: reopened,
+      completionId: completion.id,
+    });
+    assert.deepEqual(await view(), {
+      today: ['first', 'second'],
+      completed: [],
+    });
+
+    const trashed: Task = {
+      ...reopened,
+      revision: 4,
+      trashedAt: at,
+      trashToken: 'trash-token',
+    };
+    await local.tasks.enqueue(account, workspace, {
+      operation: 'trashTask',
+      taskId: first.id,
+      body: {
+        mutationId: 'trash',
+        deviceId: 'device',
+        seenRevision: 3,
+        trashToken: 'trash-token',
+      },
+    });
+    const trash = (await local.tasks.list(account, workspace)).find(
+      (entry) => entry.mutationId === 'trash',
+    );
+    assert.ok(trash);
+    assert.deepEqual(await view(), { today: ['second'], completed: [] });
+    await local.tasks.settle(account, workspace, trash, {
+      kind: 'applied',
+      task: trashed,
+      conflicts: [],
+    });
+    assert.deepEqual(await view(), { today: ['second'], completed: [] });
+    await apply(
+      '4',
+      { kind: 'task', task: reopened },
+      {
+        kind: 'task_reopen',
+        taskId: first.id,
+        completionId: completion.id,
+        occurrenceId: first.occurrenceId,
+      },
+    );
+    assert.deepEqual(await view(), { today: ['second'], completed: [] });
+    await apply('5', { kind: 'task', task: { ...reopened, revision: 5 } });
+    assert.deepEqual(await view(), {
+      today: ['first', 'second'],
+      completed: [],
+    });
+    assert.deepEqual(
+      (await local.tasks.list(account, workspace)).map(
+        ({ mutationId, refusal }) => [mutationId, refusal],
+      ),
+      [['complete-second', 'invalid']],
+    );
+
+    const repeating: Task = {
+      ...reopened,
+      revision: 6,
+      repeat: {
+        pattern: { frequency: 'daily' },
+        anchor: '2026-11-30',
+        interval: 1,
+      },
+    };
+    await apply('6', { kind: 'task', task: repeating });
+    const body = {
+      mutationId: 'complete-repeat',
+      deviceId: 'device',
+      seenRevision: 6,
+      occurrenceId: repeating.occurrenceId,
+      completionId: 'repeat-completion',
+    };
+    await local.tasks.enqueue(account, workspace, {
+      operation: 'completeTask',
+      taskId: first.id,
+      body,
+    });
+    const repeat = (await local.tasks.list(account, workspace)).find(
+      (entry) => entry.mutationId === body.mutationId,
+    );
+    assert.ok(repeat);
+    const repeated = completeTask(repeating, {
+      ...body,
+      accountId: account,
+      role: 'owner',
+      at,
+      today: '2026-11-30',
+    });
+    assert.ok(repeated.kind === 'completed');
+    assert.equal(repeated.task.due?.date, '2026-12-01');
+    const repeatedView = {
+      today: ['second'],
+      completed: ['repeat-completion'],
+    };
+    assert.deepEqual(await view(), repeatedView);
+    await local.tasks.settle(account, workspace, repeat, repeated);
+    assert.deepEqual(await view(), repeatedView);
+
+    const context = {
+      syncVersion: 2,
+      owner: 'tab',
+      signal: new AbortController().signal,
+      announce: () => {},
+      sleep: async () => {},
+      random: () => 0,
+      id: randomUUID,
+    };
+    const unexpected = () => {
+      throw new Error('Unexpected server request');
+    };
+    const offline = {
+      start: unexpected,
+      page: unexpected,
+      revision: unexpected,
+      changes: async () =>
+        ({
+          ok: false,
+          problem: { status: 503, code: 'unavailable', fileIds: [] },
+        }) as const,
+    };
+    assert.equal(
+      await pullNew(local, account, workspace, offline, context),
+      'deferred',
+    );
+    await local.close();
+    local = await openLocalStore(origin, backend.options());
+    assert.deepEqual(await view(), repeatedView);
+    assert.deepEqual(
+      (await local.tasks.list(account, workspace)).find(
+        (entry) => entry.mutationId === body.mutationId,
+      )?.accepted,
+      repeated,
+    );
+
+    const remoteTask: Task = { ...repeating, revision: 8 };
+    const snapshot = {
+      start: async () =>
+        ({
+          ok: true,
+          value: { token: 'task-fresh', cursor: '8', itemCount: 2 },
+        }) as const,
+      page: async (token: string) =>
+        ({
+          ok: true,
+          value: {
+            token,
+            cursor: '8',
+            nextPosition: null,
+            items: [remoteTask, second].map((task) => ({
+              kind: 'task' as const,
+              task,
+              completions: [],
+            })),
+          },
+        }) as const,
+      revision: unexpected,
+      changes: async (cursor: string) => {
+        if (cursor === '6')
+          return {
+            ok: false,
+            problem: { status: 410, code: 'expired', fileIds: [] },
+          } as const;
+        assert.equal(cursor, '8');
+        assert.deepEqual(await view(), {
+          today: ['first', 'second'],
+          completed: [],
+        });
+        assert.deepEqual(
+          (await local.tasks.list(account, workspace)).map(
+            (entry) => entry.mutationId,
+          ),
+          ['complete-second'],
+        );
+        return {
+          ok: true,
+          value: { changes: [], nextCursor: cursor },
+        } as const;
+      },
+    };
+    assert.equal(
+      await pullNew(local, account, workspace, snapshot, context),
+      'done',
+    );
+
+    await local.tasks.enqueue(account, workspace, {
+      operation: 'completeTask',
+      taskId: first.id,
+      body: {
+        ...body,
+        mutationId: 'already-completed',
+        occurrenceId: randomUUID(),
+      },
+    });
+    const unchanged = (await local.tasks.list(account, workspace)).find(
+      (entry) => entry.mutationId === 'already-completed',
+    );
+    assert.ok(unchanged);
+    await local.tasks.settle(account, workspace, unchanged, {
+      kind: 'unchanged',
+      task: remoteTask,
+      conflicts: [],
+    });
+    const caughtUp = {
+      ...offline,
+      changes: async (cursor: string) =>
+        ({
+          ok: true,
+          value: { changes: [], nextCursor: cursor },
+        }) as const,
+    };
+    assert.equal(
+      await pullNew(local, account, workspace, caughtUp, context),
+      'done',
+    );
+    assert.deepEqual(
+      (await local.tasks.list(account, workspace)).map(
+        (entry) => entry.mutationId,
+      ),
+      ['complete-second'],
     );
   } finally {
     await local.close();

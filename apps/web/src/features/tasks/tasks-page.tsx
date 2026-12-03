@@ -53,6 +53,7 @@ const TaskComposer = lazy(async () => ({
 const TaskDetails = lazy(async () => ({
   default: (await import('./details.tsx')).TaskDetails,
 }));
+const TaskRefusalNotice = lazy(() => import('./task-refusal-notice.tsx'));
 
 export function TasksView() {
   const params = useParams(),
@@ -551,6 +552,20 @@ function TaskListPage({
           tone="problem"
           message={failure || 'The tasks could not be read from this device.'}
         />
+      )}
+      {scope.refusals.length > 0 && (
+        <Suspense fallback={null}>
+          {scope.refusals.map(({ workspaceId: target, count }) => (
+            <TaskRefusalNotice
+              key={target}
+              workspaceId={target}
+              count={count}
+              workspaceName={
+                target === workspaceId ? undefined : scope.names.get(target)
+              }
+            />
+          ))}
+        </Suspense>
       )}
       {view.loading && (
         <LoadingState shape="list" rows={4} label="Loading tasks" />

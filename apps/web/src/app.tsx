@@ -1366,7 +1366,10 @@ export function useWorkspaceSync(
       ])
         .then(([entries, tasks]) => {
           if (controller.signal.aborted) return;
-          queue = syncQueueOf(entries, tasks);
+          queue = syncQueueOf(
+            entries,
+            tasks.filter((task) => !task.accepted),
+          );
           const read = queue;
           setState((current) => syncStateOfQueue(current, read));
         })
