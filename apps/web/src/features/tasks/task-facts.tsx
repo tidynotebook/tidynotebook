@@ -51,7 +51,13 @@ export function TaskCheck({
           'inline-flex items-center justify-center ' + taskBoxClassName(checked)
         }
       >
-        {checked && <CheckIcon />}
+        <CheckIcon
+          className={
+            checked
+              ? undefined
+              : 'stroke-transparent forced-colors:forced-color-adjust-none'
+          }
+        />
       </span>
     </button>
   );
