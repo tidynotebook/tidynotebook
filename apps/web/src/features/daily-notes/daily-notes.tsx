@@ -25,7 +25,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { useLocation, useMatches, useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import {
   getDailyNoteSettings,
   updateDailyNoteSettings,
@@ -39,7 +39,7 @@ import { isLocalStorageError } from '@notesapp/sync';
 import { problemMessage, useLocalStore, useSession } from '../../app.tsx';
 import { useFiles } from '../../shell/files.tsx';
 import { useMemberSettings } from '../../shell/member-settings.ts';
-import { framePageOf } from '../../lib/breadcrumb.ts';
+import { useRoutePage } from '../../lib/route-page.ts';
 import {
   dateOfInstant,
   dailyNoteOf,
@@ -135,7 +135,7 @@ export function DailyNotesProvider({
 }): ReactNode {
   const navigate = useNavigate();
   const location = useLocation();
-  const matches = useMatches();
+  const page = useRoutePage();
   const session = useSession();
   const { store } = useLocalStore();
   const files = useFiles();
@@ -271,7 +271,7 @@ export function DailyNotesProvider({
   const start = useRef({
     key: location.key,
     onNoteList:
-      framePageOf(matches.map((match) => match.handle)) === 'notes' ||
+      page === 'notes' ||
       (location.state?.applicationStart === true &&
         location.pathname.endsWith('/tasks/today')),
     decided: false,

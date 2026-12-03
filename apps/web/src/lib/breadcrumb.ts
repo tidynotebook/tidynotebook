@@ -12,8 +12,7 @@
  *
  * Which page the frame shows is a fact of the route table. Each child route
  * of the frame names its page in its `handle`, and `framePageOf` reads the
- * deepest one (record 0091). The frame does not match the address a second
- * time, so an address it does not know cannot read as another page.
+ * deepest one (record 0091).
  *
  * Every part is a link to a place above the page, and the heading of the
  * page names where the person is (record 0139). The note is the one page

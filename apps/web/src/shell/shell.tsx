@@ -97,7 +97,6 @@ import {
   Link,
   Outlet,
   useLocation,
-  useMatches,
   useNavigate,
   useParams,
 } from 'react-router';
@@ -224,12 +223,12 @@ import type { CalendarMonth } from '../lib/calendar-month.ts';
 import {
   breadcrumbKey,
   breadcrumbParts,
-  framePageOf,
   leafOf,
   parentPartOf,
   type BreadcrumbPart,
   type PageTitles,
 } from '../lib/breadcrumb.ts';
+import { useRoutePage } from '../lib/route-page.ts';
 import { settingsTitle } from '../lib/settings-address.ts';
 import { BackLink } from './back-link.tsx';
 import { notFoundTitle } from './not-found.tsx';
@@ -1017,7 +1016,7 @@ function ShellFrame({
   const location = useLocation();
   const navigate = useNavigate();
   const params = useParams();
-  const matches = useMatches();
+  const framePage = useRoutePage();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const openSettings = useOpenSettings();
   const signOut = useSignOut(workspaceId);
@@ -1101,7 +1100,6 @@ function ShellFrame({
   useEffect(() => {
     setSelectedFolder('');
   }, [workspaceId]);
-  const framePage = framePageOf(matches.map((match) => match.handle));
   const geometry = useFrameSize();
   const displayedSidebar = geometry.left.size;
   const [sideTarget, setSideTarget] = useState<HTMLDivElement | null>(null);
