@@ -41,6 +41,7 @@ import {
 } from '@notesapp/api-client';
 import type { LocalStore } from '@notesapp/sync';
 import { useTasks } from '../tasks/use-tasks.ts';
+import { TaskRefusalNotice } from '../tasks/task-refusal-notice.tsx';
 import { generateUUID, type Task } from '@notesapp/core';
 
 import { emptyStateIcon } from '../../shell/action-icons.tsx';
@@ -454,6 +455,7 @@ function TrashList({
           deletedTasks.length === 0 &&
           items.length === 0 &&
           failure === null &&
+          taskView.refused === 0 &&
           outcome === null
         }
       >
@@ -463,6 +465,7 @@ function TrashList({
           </p>
         )}
         {failure === null ? null : <Notice tone="problem" message={failure} />}
+        <TaskRefusalNotice workspaceId={workspaceId} count={taskView.refused} />
         {loading ? (
           <LoadingState shape="list" rows={4} label="Loading trash" />
         ) : items.length === 0 ? null : (

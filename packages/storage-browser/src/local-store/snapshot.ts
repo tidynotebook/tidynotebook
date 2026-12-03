@@ -7,8 +7,9 @@
  * and content presence. `applyRemoteChanges` folds the change feed into the
  * mirror without overwriting unsubmitted local work.
  */
-import { syncProtocolVersion } from '@notesapp/core';
+import { syncProtocolVersion, type TaskFeedRecord } from '@notesapp/core';
 import { applyTaskRecord, replaceTaskMirror } from './task-mirror.ts';
+import { confirmTaskAnswers, confirmTaskFeed } from './tasks.ts';
 import { applyServerWork, writeDocumentRow } from './documents.ts';
 import { stageSnapshot } from './snapshot-stage.ts';
 import { storeSnapshotRevisions } from './snapshot-content.ts';
@@ -189,7 +190,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
     storeSnapshotRevisions: (accountId, workspaceId, revisions) =>
       storeSnapshotRevisions(ctx, accountId, workspaceId, revisions),
 
-    async activateSnapshot(token: string): Promise<void> {
+    async activateSnapshot(token, taskAnswers = []) {
       const activated = await guard('activating a snapshot', () =>
         db.transaction(
           'rw',
@@ -198,6 +199,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
             tables.stagedTasks,
             tables.tasks,
             tables.completions,
+            tables.taskQueue,
             tables.snapshotItems,
             tables.contents,
             tables.acceptedFiles,
@@ -441,13 +443,16 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               } else await forgetFile(accountId, workspaceId, file.fileId);
               forgotten.push(file.fileId);
             }
-            if (plan.syncVersion === 2)
+            if (plan.syncVersion === 2) {
+              const partition = { serverOrigin, accountId, workspaceId };
               await replaceTaskMirror(
                 tables,
-                { serverOrigin, accountId, workspaceId },
+                partition,
                 token,
                 plan.taskCount ?? 0,
               );
+              await confirmTaskAnswers(tables, partition, taskAnswers);
+            }
             await tables.cursors.put({
               syncVersion: plan.syncVersion ?? 1,
               serverOrigin,
@@ -612,13 +617,17 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       changes: readonly RemoteChange[],
       nextCursor: string,
       syncVersion: number = syncProtocolVersion,
+      taskAnswers = [],
     ): Promise<void> {
+      const partition = { serverOrigin, accountId, workspaceId };
+      const taskRecords: TaskFeedRecord[] = [];
       await guard('applying remote changes', () =>
         db.transaction(
           'rw',
           [
             tables.tasks,
             tables.completions,
+            tables.taskQueue,
             tables.contents,
             tables.acceptedFiles,
             tables.drafts,
@@ -633,11 +642,8 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
           async () => {
             for (const change of changes) {
               if (change.taskRecord) {
-                await applyTaskRecord(
-                  tables,
-                  { serverOrigin, accountId, workspaceId },
-                  change.taskRecord,
-                );
+                await applyTaskRecord(tables, partition, change.taskRecord);
+                taskRecords.push(change.taskRecord);
                 continue;
               }
               const file = change.file;
@@ -758,6 +764,8 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                 });
               }
             }
+            await confirmTaskFeed(tables, partition, taskRecords);
+            await confirmTaskAnswers(tables, partition, taskAnswers);
             await tables.cursors.put({
               syncVersion,
               serverOrigin,
@@ -781,7 +789,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
             fileId: change.purgedFileId,
             kind: 'purge',
           });
-      if (changes.some((change) => change.taskRecord !== undefined))
+      if (taskRecords.length > 0 || taskAnswers.length > 0)
         publish({ accountId, workspaceId, fileId: null, kind: 'task' });
       const written = changes.flatMap((change) =>
         change.file === null ? [] : [change.file.fileId],

@@ -2,12 +2,65 @@ import {
   LocalStorageError,
   taskCommandDigest,
   type QueuedTaskCommand,
+  type TaskQueueEntry,
   type TaskQueueStore,
 } from '@notesapp/sync';
-import { guard } from '../database.ts';
+import type { TaskFeedRecord } from '@notesapp/core';
+import { guard, type Tables } from '../database.ts';
 import type { LocalStoreContext } from './shared.ts';
+import type { TaskPartition } from './task-mirror.ts';
 
 const partitionIndex = '[serverOrigin+accountId+workspaceId]';
+
+function queuedTasks(tables: Tables, partition: TaskPartition) {
+  const { serverOrigin, accountId, workspaceId } = partition;
+  return tables.taskQueue
+    .where(partitionIndex)
+    .equals([serverOrigin, accountId, workspaceId]);
+}
+
+export async function confirmTaskAnswers(
+  tables: Tables,
+  partition: TaskPartition,
+  entries: readonly TaskQueueEntry[],
+) {
+  if (entries.length === 0) return;
+  const digests = new Map(entries.map((row) => [row.mutationId, row.digest]));
+  await queuedTasks(tables, partition)
+    .filter(
+      (row) => !!row.accepted && digests.get(row.mutationId) === row.digest,
+    )
+    .delete();
+}
+
+export async function confirmTaskFeed(
+  tables: Tables,
+  partition: TaskPartition,
+  records: readonly TaskFeedRecord[],
+) {
+  const revisions = new Map<string, number>();
+  const purged = new Set<string>();
+  for (const record of records) {
+    if (record.kind === 'task')
+      revisions.set(record.task.id, record.task.revision);
+    if (record.kind === 'task_purge') purged.add(record.taskId);
+  }
+  if (revisions.size === 0 && purged.size === 0) return;
+  await queuedTasks(tables, partition)
+    .filter(({ accepted }) => {
+      if (!accepted) return false;
+      if ('task' in accepted)
+        return (
+          purged.has(accepted.task.id) ||
+          (revisions.get(accepted.task.id) ?? 0) >= accepted.task.revision
+        );
+      if ('taskIds' in accepted)
+        return accepted.taskIds.every((id) => purged.has(id));
+      return purged.has(accepted.taskId);
+    })
+    .delete();
+}
+
 export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
   const { serverOrigin, db, tables } = ctx;
   const changed = (accountId: string, workspaceId: string) =>
@@ -77,6 +130,33 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
     );
     changed(accountId, workspaceId);
   }
+  async function readList(
+    accountId: string,
+    workspaceId: string,
+    list: string,
+  ) {
+    const row = await tables.taskLists.get([
+      serverOrigin,
+      accountId,
+      workspaceId,
+      list,
+    ]);
+    if (!row) return [];
+    const tasks = await tables.tasks.bulkGet(
+      row.ids.map((id) => [serverOrigin, accountId, workspaceId, id]),
+    );
+    return tasks.flatMap((row) => (row ? [row.task] : []));
+  }
+  async function readTasks(key: [string, string, string]) {
+    const [tasks, completions] = await Promise.all([
+      tables.tasks.where(partitionIndex).equals(key).toArray(),
+      tables.completions.where(partitionIndex).equals(key).toArray(),
+    ]);
+    return {
+      tasks: tasks.map((row) => row.task),
+      completions: completions.map((row) => row.completion),
+    };
+  }
   return {
     readMembers(accountId, workspaceId) {
       return guard(
@@ -98,19 +178,9 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
     },
     readList(accountId, workspaceId, list) {
       return guard('reading a cached task list', () =>
-        db.transaction('r', tables.tasks, tables.taskLists, async () => {
-          const row = await tables.taskLists.get([
-            serverOrigin,
-            accountId,
-            workspaceId,
-            list,
-          ]);
-          if (!row) return [];
-          const tasks = await tables.tasks.bulkGet(
-            row.ids.map((id) => [serverOrigin, accountId, workspaceId, id]),
-          );
-          return tasks.flatMap((row) => (row ? [row.task] : []));
-        }),
+        db.transaction('r', tables.tasks, tables.taskLists, () =>
+          readList(accountId, workspaceId, list),
+        ),
       );
     },
     cacheList(accountId, workspaceId, list, tasks, startCursor) {
@@ -163,23 +233,43 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
     },
     list(accountId, workspaceId) {
       return guard('reading queued task commands', () =>
-        tables.taskQueue
-          .where(partitionIndex)
-          .equals([serverOrigin, accountId, workspaceId])
-          .sortBy('sequence'),
+        queuedTasks(tables, { serverOrigin, accountId, workspaceId }).sortBy(
+          'sequence',
+        ),
       );
     },
     read(accountId, workspaceId) {
-      const key = [serverOrigin, accountId, workspaceId];
       return guard('reading local tasks', () =>
-        db.transaction('r', tables.tasks, tables.completions, async () => ({
-          tasks: (
-            await tables.tasks.where(partitionIndex).equals(key).toArray()
-          ).map((row) => row.task),
-          completions: (
-            await tables.completions.where(partitionIndex).equals(key).toArray()
-          ).map((row) => row.completion),
-        })),
+        db.transaction('r', tables.tasks, tables.completions, () =>
+          readTasks([serverOrigin, accountId, workspaceId]),
+        ),
+      );
+    },
+    readView(accountId, workspaceId, list) {
+      return guard('reading tasks and queued changes', () =>
+        db.transaction(
+          'r',
+          [
+            tables.tasks,
+            tables.completions,
+            tables.taskLists,
+            tables.taskQueue,
+          ],
+          async () => {
+            const mirror = list
+              ? {
+                  tasks: await readList(accountId, workspaceId, list),
+                  completions: [],
+                }
+              : await readTasks([serverOrigin, accountId, workspaceId]);
+            const queue = await queuedTasks(tables, {
+              serverOrigin,
+              accountId,
+              workspaceId,
+            }).sortBy('sequence');
+            return { ...mirror, queue };
+          },
+        ),
       );
     },
     enqueue(accountId, workspaceId, input) {
@@ -200,7 +290,12 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
           tables.taskReceipts,
           async () => {
             const row = await tables.taskQueue.get(key);
-            if (!row || row.digest !== entry.digest || row.refusal !== null)
+            if (
+              !row ||
+              row.digest !== entry.digest ||
+              row.refusal !== null ||
+              row.accepted
+            )
               return;
             const refusal =
               'kind' in answer && answer.kind === 'refused'
@@ -222,7 +317,8 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
                 refusal,
                 conflicts: 'conflicts' in answer ? answer.conflicts : [],
               });
-            else await tables.taskQueue.delete(key);
+            else if (!('kind' in answer) || answer.kind !== 'refused')
+              await tables.taskQueue.put({ ...row, accepted: answer });
           },
         ),
       );

@@ -47,6 +47,7 @@ import { useTasks } from './use-tasks.ts';
 import { rowsForList, taskLists, type TaskRow } from './lists.ts';
 import { orderNeighbours, sameOrderGroup } from './order-neighbours.ts';
 import { useOlderCompletions } from './completed.ts';
+import { TaskRefusalNotice } from './task-refusal-notice.tsx';
 const TaskComposer = lazy(async () => ({
   default: (await import('./editor.tsx')).TaskComposer,
 }));
@@ -552,6 +553,16 @@ function TaskListPage({
           message={failure || 'The tasks could not be read from this device.'}
         />
       )}
+      {scope.refusals.map(({ workspaceId: target, count }) => (
+        <TaskRefusalNotice
+          key={target}
+          workspaceId={target}
+          count={count}
+          workspaceName={
+            target === workspaceId ? undefined : scope.names.get(target)
+          }
+        />
+      ))}
       {view.loading && (
         <LoadingState shape="list" rows={4} label="Loading tasks" />
       )}

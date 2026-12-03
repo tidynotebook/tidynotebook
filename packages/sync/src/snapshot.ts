@@ -23,6 +23,7 @@ import {
 } from '@notesapp/core';
 import { routeNotFoundCode } from './protocol.ts';
 import { bytesOfBase64 } from './bytes.ts';
+import type { TaskQueueEntry } from './task-queue.ts';
 import {
   LocalStorageError,
   type LocalFileKind,
@@ -142,7 +143,22 @@ export async function pullNew(
   net: SnapshotNetwork,
   ctx: SyncContext,
 ): Promise<PullOutcome> {
-  return (await pullPage(local, accountId, workspaceId, net, ctx)).outcome;
+  const taskAnswers = await readTaskAnswers(local, accountId, workspaceId, ctx);
+  return (await pullPage(local, accountId, workspaceId, net, ctx, taskAnswers))
+    .outcome;
+}
+
+async function readTaskAnswers(
+  local: LocalStore,
+  accountId: string,
+  workspaceId: string,
+  ctx: SyncContext,
+) {
+  if ((ctx.syncVersion ?? syncProtocolVersion) < 2) return [];
+  // A snapshot or empty page can only confirm writes accepted before its read.
+  return (await local.tasks.list(accountId, workspaceId)).filter(
+    (entry) => entry.accepted !== undefined,
+  );
 }
 
 /**
@@ -175,6 +191,7 @@ export async function pullPages(
   maxPages: number = pagesPerTurn,
   saveWaits: () => Promise<boolean> = () => Promise.resolve(false),
 ): Promise<{ readonly outcome: PullOutcome; readonly more: boolean }> {
+  const taskAnswers = await readTaskAnswers(local, accountId, workspaceId, ctx);
   for (let page = 0; page < maxPages; page += 1) {
     const read = await pullPage(
       local,
@@ -182,6 +199,7 @@ export async function pullPages(
       workspaceId,
       net,
       ctx,
+      taskAnswers,
       saveWaits,
     );
     if (read.outcome !== 'done' || !read.more)
@@ -200,6 +218,7 @@ async function pullPage(
   workspaceId: string,
   net: SnapshotNetwork,
   ctx: SyncContext,
+  taskAnswers: readonly TaskQueueEntry[],
   saveWaits: () => Promise<boolean> = () => Promise.resolve(false),
 ): Promise<{ readonly outcome: PullOutcome; readonly more: boolean }> {
   let cursor = await local.readCursor(
@@ -216,6 +235,7 @@ async function pullPage(
           workspaceId,
           net,
           ctx,
+          taskAnswers,
           saveWaits,
         );
         // A save that waits goes first, and a later pass stages a new plan
@@ -232,6 +252,7 @@ async function pullPage(
         net,
         ctx,
         cursor,
+        taskAnswers,
       );
     } catch (error: unknown) {
       if (error instanceof SnapshotRestartNeeded && round === 0) {
@@ -258,6 +279,7 @@ async function fullSnapshot(
   workspaceId: string,
   net: SnapshotNetwork,
   ctx: SyncContext,
+  taskAnswers: readonly TaskQueueEntry[],
   saveWaits: () => Promise<boolean>,
 ): Promise<FreshSnapshot> {
   const started = await sendWithRetry(ctx, (signal) => net.start(signal));
@@ -405,7 +427,7 @@ async function fullSnapshot(
   if (failure !== null) throw failure;
   if (stop !== null) return stop;
   try {
-    await local.activateSnapshot(token);
+    await local.activateSnapshot(token, taskAnswers);
   } catch (error: unknown) {
     if (error instanceof LocalStorageError && error.kind === 'aborted')
       throw new SnapshotRestartNeeded('incomplete');
@@ -429,6 +451,7 @@ async function fetchAndApply(
   net: SnapshotNetwork,
   ctx: SyncContext,
   cursor: string,
+  taskAnswers: readonly TaskQueueEntry[],
 ): Promise<{ readonly outcome: PullOutcome; readonly more: boolean }> {
   const fed = await sendWithRetry(ctx, (signal) => net.changes(cursor, signal));
   if (fed === null) return { outcome: 'deferred', more: false };
@@ -468,6 +491,7 @@ async function fetchAndApply(
       files,
       fed.value.nextCursor,
       ctx.syncVersion ?? syncProtocolVersion,
+      fed.value.changes.length === 0 ? taskAnswers : [],
     );
   } catch (error: unknown) {
     // Accepted work that does not fit the document this device holds cannot
