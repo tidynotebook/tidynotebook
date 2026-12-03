@@ -36,6 +36,12 @@ import {
 import type { TaskRow } from './lists.ts';
 type Edit = Extract<UpdateTaskInput['command'], { kind: 'edit' }>['fields'];
 
+function taskRowButton(task: Task) {
+  return document.querySelector<HTMLButtonElement>(
+    `[data-task-row="${CSS.escape(task.workspaceId + task.id)}"] [data-task-list-row]`,
+  );
+}
+
 export function TaskDetails({
   task,
   createdAt,
@@ -111,6 +117,13 @@ export function TaskDetails({
   useLayoutEffect(() => {
     const { context, rows, knownCompletions, detailOpener, addButton } =
       selection;
+    if (!phone && location.state?.focusTaskAfterCompletion === true) {
+      const button = taskRowButton(task);
+      if (button && detailOpener.current !== button) {
+        detailOpener.current = button;
+        if (document.activeElement === document.body) button.focus();
+      }
+    }
     const intent = context.intent;
     if (!intent?.completionIds.some((id) => knownCompletions.has(id))) return;
     const next = taskAfterCompletion(
@@ -126,12 +139,7 @@ export function TaskDetails({
     blurText();
     if (textWrites.current.size) return;
     context.intent = null;
-    const button =
-      next &&
-      document.querySelector<HTMLButtonElement>(
-        `[data-task-row="${CSS.escape(next.workspaceId + next.id)}"] [data-task-list-row]`,
-      );
-    detailOpener.current = button || addButton.current;
+    detailOpener.current = (next && taskRowButton(next)) || addButton.current;
     if (!phone && (active === document.body || panel.current?.contains(active)))
       detailOpener.current?.focus();
     if (next && !phone)
@@ -139,6 +147,7 @@ export function TaskDetails({
         replace: true,
         state: {
           taskDetailsOpenedHere: location.state?.taskDetailsOpenedHere === true,
+          focusTaskAfterCompletion: next.workspaceId !== task.workspaceId,
         },
       });
     else close();

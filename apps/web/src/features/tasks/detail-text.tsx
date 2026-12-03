@@ -28,7 +28,7 @@ export function TaskDetailText({
   const input = useRef<HTMLTextAreaElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
-  const savingText = useRef<string | null>(null);
+  const savingText = useRef<{ text: string } | null>(null);
   const editing = draft !== null && !readOnly;
   useLayoutEffect(() => {
     if (editing) input.current?.focus({ preventScroll: true });
@@ -47,11 +47,12 @@ export function TaskDetailText({
   }
   async function finish(exit: 'enter' | 'blur' | 'escape', text: string) {
     restoreFocus.current = exit !== 'blur';
-    if (exit !== 'escape' && savingText.current === text) return;
-    savingText.current = text;
+    if (exit !== 'escape' && savingText.current?.text === text) return;
+    const attempt = { text };
+    savingText.current = attempt;
     const fields = taskTextEdit(field, before.current.value, text, exit);
     const saved = await save(fields, before.current.revision);
-    if (savingText.current !== text) return;
+    if (savingText.current !== attempt) return;
     savingText.current = null;
     if (saved) setDraft((current) => (current === text ? null : current));
   }
