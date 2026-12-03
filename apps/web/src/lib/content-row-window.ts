@@ -39,3 +39,22 @@ export function contentRowWindow(
     after: (offsets[count] ?? 0) - (offsets[end] ?? 0),
   };
 }
+
+export function scrollTopWithAnchor({
+  anchorTop,
+  previousTop,
+  rowTop,
+  rowBottom,
+  viewportHeight,
+}: {
+  readonly anchorTop: number;
+  readonly previousTop: number;
+  readonly rowTop: number;
+  readonly rowBottom: number;
+  readonly viewportHeight: number;
+}): number | null {
+  const next = anchorTop - previousTop;
+  return next >= 0 && rowTop >= next && rowBottom <= next + viewportHeight
+    ? next
+    : null;
+}

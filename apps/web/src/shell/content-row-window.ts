@@ -3,11 +3,13 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import {
   contentRowOffsets,
   contentRowWindow,
+  scrollTopWithAnchor,
 } from '../lib/content-row-window.ts';
 import { pinRow, sameRowWindow, type RowWindow } from '../lib/row-window.ts';
 import {
   defaultOverscan,
   scrollerOf,
+  type RowWindowAnchor,
   type RowWindowControl,
 } from './row-window.ts';
 
@@ -43,6 +45,11 @@ export function useContentRowWindow(
       ? estimate.current
       : (sizes.current.get(keys[pinned] ?? '') ?? estimate.current);
   const kept = pinRow(window, pinned, keys.length, pinnedHeight + gap.current);
+  const pendingAnchor = useRef<{
+    readonly keys: readonly string[];
+    readonly index: number;
+    readonly anchor: RowWindowAnchor;
+  } | null>(null);
   const rendered = useRef(kept.indexes);
   rendered.current = kept.indexes;
 
@@ -127,25 +134,61 @@ export function useContentRowWindow(
     };
   }, [window.start, window.end, keys, update]);
 
-  const reveal = useCallback((index: number) => {
-    const list = listRef.current;
-    if (!list) return;
-    const scroller = scrollerOf(list);
-    if (!scroller) return;
-    const measured = offsets();
-    const top =
-      list.getBoundingClientRect().top -
-      scroller.getBoundingClientRect().top +
-      scroller.scrollTop +
-      (measured[index] ?? 0);
-    const bottom =
-      top +
-      ((measured[index + 1] ?? top) - (measured[index] ?? 0)) -
-      gap.current;
-    if (top < scroller.scrollTop) scroller.scrollTop = top;
-    else if (bottom > scroller.scrollTop + scroller.clientHeight)
-      scroller.scrollTop = bottom - scroller.clientHeight;
-  }, []);
+  const reveal = useCallback(
+    (index: number, anchor?: RowWindowAnchor, retry = true) => {
+      const list = listRef.current;
+      if (!list) return;
+      const scroller = scrollerOf(list);
+      if (!scroller) return;
+      const viewportTop =
+        scroller.getBoundingClientRect().top + scroller.clientTop;
+      const viewportHeight = scroller.clientHeight;
+      const measured = offsets();
+      const origin =
+        list.getBoundingClientRect().top - viewportTop + scroller.scrollTop;
+      const top = origin + (measured[index] ?? 0);
+      const bottom =
+        origin + (measured[index + 1] ?? measured[index] ?? 0) - gap.current;
+
+      if (anchor !== undefined) {
+        const next = scrollTopWithAnchor({
+          anchorTop: origin + (measured[anchor.index] ?? 0),
+          previousTop: anchor.top,
+          rowTop: top,
+          rowBottom: bottom,
+          viewportHeight,
+        });
+        if (next !== null) {
+          if (next !== scroller.scrollTop) scroller.scrollTop = next;
+          // A new window can add scroll space in the next layout commit.
+          if (retry && scroller.scrollTop < next - 1)
+            pendingAnchor.current = { keys: keysRef.current, index, anchor };
+          return;
+        }
+      }
+
+      const row = list.children.item(rendered.current.indexOf(index));
+      if (row !== null) {
+        const box = row.getBoundingClientRect();
+        if (
+          box.height > 0 &&
+          box.top >= viewportTop &&
+          box.bottom <= viewportTop + viewportHeight
+        )
+          return;
+      }
+      if (top < scroller.scrollTop) scroller.scrollTop = top;
+      else if (bottom > scroller.scrollTop + viewportHeight)
+        scroller.scrollTop = bottom - viewportHeight;
+    },
+    [],
+  );
+  useLayoutEffect(() => {
+    const request = pendingAnchor.current;
+    pendingAnchor.current = null;
+    if (request?.keys === keys) reveal(request.index, request.anchor, false);
+  });
+
   const attach = useCallback((element: HTMLElement | null) => {
     listRef.current = element;
   }, []);

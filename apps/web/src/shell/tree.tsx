@@ -73,6 +73,7 @@ import { actionIcon } from './action-icons.tsx';
 import { useFiles, type OpenFoldersControl } from './files.tsx';
 import { useContentRowWindow } from './content-row-window.ts';
 import { scrollerOf } from './row-window.ts';
+import type { SidebarScrollAnchor } from './sidebar-scroll-anchor.ts';
 import type { CreatedFolderReveal } from '../features/folders/created-folder-reveal.ts';
 export type {
   CreatedFolderReveal,
@@ -153,6 +154,7 @@ export type NoteTreeProps = {
   /** Every folder the tree can show, which a rename must not take. */
   readonly knownFolders: readonly string[];
   readonly activeFileId: string | null;
+  readonly takeSidebarAnchor?: (() => SidebarScrollAnchor | null) | undefined;
   /** The folder that a create action uses as its parent (record 0029). */
   readonly selectedFolder: string;
   readonly folderReveal?: FolderRevealControl | undefined;
@@ -231,6 +233,7 @@ export function NoteTree({
   nodes,
   knownFolders,
   activeFileId,
+  takeSidebarAnchor,
   selectedFolder,
   folderReveal,
   folders,
@@ -386,17 +389,22 @@ export function NoteTree({
     return () => globalThis.clearTimeout(timer);
   }, [message]);
 
-  // The open note comes into view when it changes, so a note opened from the
-  // palette or a link is visible in the tree even when it was below the
-  // fold. Its row may not be in the window yet, so the box scrolls to it.
+  // Reveal the open note before painting the new tree. Its row may still
+  // be outside the rendered window.
   const activeIndex =
     activeKey === null ? -1 : (indexByKey.get(activeKey) ?? -1);
-  useEffect(() => {
+  const revealRow = rowsInView.reveal;
+  useLayoutEffect(() => {
     if (activeKey === null || activeIndex === -1) return;
     if (revealedFor.current === activeKey) return;
     revealedFor.current = activeKey;
-    rowsInView.reveal(activeIndex);
-  }, [activeKey, activeIndex, rowsInView]);
+    const anchor = takeSidebarAnchor?.();
+    const index = anchor ? indexByKey.get(anchor.key) : undefined;
+    revealRow(
+      activeIndex,
+      anchor && index !== undefined ? { index, top: anchor.top } : undefined,
+    );
+  }, [activeKey, activeIndex, indexByKey, revealRow, takeSidebarAnchor]);
 
   // A row that took the focus while it was outside the window takes it once
   // the window renders it.

@@ -39,6 +39,10 @@ import {
 } from '@notesapp/ui';
 
 import { useNavigationDrawer } from './use-navigation-drawer.ts';
+import {
+  captureSidebarAnchor,
+  type SidebarScrollAnchor,
+} from './sidebar-scroll-anchor.ts';
 /**
  * The application shell: one frame for every signed in screen.
  *
@@ -560,13 +564,42 @@ function Sidebar({
     [files.notes, layout],
   );
 
-  // Open the folders that hold the note, so a note opened from the palette or
-  // a link is shown in the tree. A collapse the person makes later stays,
-  // because this runs only when the open note or its path changes.
-  useEffect(() => {
-    if (openNotePath === null) return;
-    for (const folder of ancestorFolders(openNotePath)) openFolder(folder);
-  }, [openNotePath, openFolder]);
+  const treeScroll = useRef<HTMLDivElement>(null);
+  const followedNote = useRef<{
+    workspaceId: string;
+    path: string | null;
+  } | null>(null);
+  const savedAnchor = useRef<{
+    readonly workspaceId: string;
+    readonly fileId: string;
+    readonly anchor: SidebarScrollAnchor;
+  } | null>(null);
+  const takeSidebarAnchor = useCallback(() => {
+    const saved = savedAnchor.current;
+    savedAnchor.current = null;
+    return saved?.workspaceId === workspaceId && saved.fileId === fileId
+      ? saved.anchor
+      : null;
+  }, [workspaceId, fileId]);
+  useLayoutEffect(() => {
+    if (
+      followedNote.current?.workspaceId === workspaceId &&
+      followedNote.current.path === openNotePath
+    )
+      return;
+    followedNote.current = { workspaceId, path: openNotePath };
+    savedAnchor.current = null;
+    if (openNotePath === null || fileId === null) return;
+    const closed = ancestorFolders(openNotePath).filter(
+      (folder) => !openFolders.has(folder),
+    );
+    if (closed.length === 0) return;
+    // Keep the last visible row in place when the open note still fits.
+    const scroller = treeScroll.current;
+    const anchor = scroller === null ? null : captureSidebarAnchor(scroller);
+    if (anchor !== null) savedAnchor.current = { workspaceId, fileId, anchor };
+    for (const folder of closed) openFolder(folder);
+  }, [workspaceId, fileId, openNotePath, openFolders, openFolder]);
   const notesPath = `/w/${workspaceId}`;
   const overflowActions = useRef<HTMLDivElement | null>(null);
   const [sortAnchor, setSortAnchor] = useState<MenuAnchor | null>(null);
@@ -759,6 +792,7 @@ function Sidebar({
         edge="both"
         pad={{ fine: 2, coarse: 3 }}
         className={drawerTreeClassName}
+        elementRef={treeScroll}
         above={fixedTop}
         below={fixedBottom}
       >
@@ -885,6 +919,7 @@ function Sidebar({
                       nodes={tree}
                       knownFolders={knownFolders}
                       activeFileId={fileId}
+                      takeSidebarAnchor={takeSidebarAnchor}
                       selectedFolder={selectedFolder}
                       folderReveal={folderCreation}
                       folders={folders}
