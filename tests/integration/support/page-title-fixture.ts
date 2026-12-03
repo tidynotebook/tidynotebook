@@ -12,6 +12,9 @@ export function useFiles() {
     emptyFolders: [],
   };
 }
+export function useLocalLinkNotes() {
+  return useFiles().notes;
+}
 export function useRequestSync() {
   return () => {};
 }
