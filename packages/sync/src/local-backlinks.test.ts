@@ -83,6 +83,18 @@ await test('the device has no answer for a note it does not hold', () => {
   strictEqual(found, null);
 });
 
+await test('a known path resolves links in drafts even without the target body', () => {
+  const source = file('source', 'plan.md', '[Friend](friend.md)\n');
+  deepStrictEqual(paths(localBacklinks('target', [source], 'friend.md')), [
+    'plan.md',
+  ]);
+  const renamed = file('target', 'new-name.md', 'Friend');
+  deepStrictEqual(
+    paths(localBacklinks('target', [source, renamed], 'friend.md')),
+    [],
+  );
+});
+
 await test('a link reference definition makes a backlink', () => {
   const found = localBacklinks('target', [
     file('target', 'friend.md', '# Friend\n'),
