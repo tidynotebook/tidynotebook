@@ -310,9 +310,9 @@ The person types one line, and the app finds the parts of it:
 
 Open task lists sort by the default order, deadline, priority, date added,
 or title. The default order uses deadline, then priority. Inbox has no
-deadline option. A person can reverse each other option. Tasks without the
-selected deadline or priority stay last in either direction. Equal tasks use
-the oldest creation date first, then the task ID.
+deadline option. A person can reverse the sort by a field. Tasks without a
+deadline or priority stay last when that field is selected, in either direction.
+Equal tasks use the oldest creation date first, then the task ID.
 
 The sort applies within each section. Overdue comes before Today, and
 Upcoming days stay in date order. Completed stays in order of completion, with
@@ -498,7 +498,6 @@ edits.
 | Edit fields                          | Applies field by field. A field that changed after the seen revision keeps the newer value, and the answer lists it.                                                                                            |
 | Complete                             | Applies when the occurrence matches. Otherwise it changes nothing.                                                                                                                                              |
 | Reopen                               | Applies when the named completion is still the last one. Otherwise refused.                                                                                                                                     |
-| Reorder                              | Applies with a new position key.                                                                                                                                                                                |
 | Add or remove reminder               | Applies when the result is a valid task.                                                                                                                                                                        |
 | Move to Trash, Restore               | Applies.                                                                                                                                                                                                        |
 | Delete permanently                   | Applies to a task in Trash, for an Owner or Admin. A repeat after the purge replays the receipt.                                                                                                                |

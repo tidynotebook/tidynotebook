@@ -26863,28 +26863,6 @@ export const operations: readonly OperationEntry[] = [
                   "kind": {
                     "type": "string",
                     "enum": [
-                      "reorder"
-                    ]
-                  },
-                  "position": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 256
-                  }
-                },
-                "required": [
-                  "kind",
-                  "position"
-                ]
-              },
-              {
-                "type": "object",
-                "description": "A change to one task.",
-                "additionalProperties": false,
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "enum": [
                       "addReminder"
                     ]
                   },

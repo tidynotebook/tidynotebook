@@ -9,7 +9,6 @@ export type TaskCommand =
       readonly seenRevision: number;
       readonly nextOccurrenceId?: string;
     }
-  | { readonly kind: 'reorder'; readonly position: string }
   | { readonly kind: 'addReminder'; readonly reminder: TaskReminder }
   | { readonly kind: 'removeReminder'; readonly id: string }
   | { readonly kind: 'trash'; readonly trashToken: string }
@@ -135,12 +134,6 @@ export function applyTaskCommand(
   switch (command.kind) {
     case 'edit':
       return applyEdit(task, command, ctx);
-    case 'reorder':
-      return !command.position
-        ? { kind: 'refused', reason: 'invalid' }
-        : command.position === task.position
-          ? unchanged
-          : apply({ position: command.position });
     case 'addReminder':
       if (!reminderForOccurrence(command.reminder, task.occurrenceId))
         return { kind: 'refused', reason: 'invalid' };
@@ -163,5 +156,8 @@ export function applyTaskCommand(
       return task.trashedAt
         ? { kind: 'purged', taskId: task.id }
         : { kind: 'refused', reason: 'not_in_trash' };
+    default:
+      // The offline queue can contain commands from earlier versions.
+      return { kind: 'refused', reason: 'invalid' };
   }
 }

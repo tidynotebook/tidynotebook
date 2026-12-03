@@ -6476,16 +6476,10 @@ await test('the version 2 snapshot keeps local work and commits task changes wit
       body,
     });
     await assert.rejects(
-      local.tasks.enqueueBatch(account, workspace, [
-        {
-          operation: 'createTask',
-          body: { ...body, mutationId: 'first in batch' },
-        },
-        {
-          operation: 'createTask',
-          body: { ...body, title: 'Another command with the same ID' },
-        },
-      ]),
+      local.tasks.enqueue(account, workspace, {
+        operation: 'createTask',
+        body: { ...body, title: 'Another command with the same ID' },
+      }),
     );
     assert.deepEqual(
       (await local.tasks.list(account, workspace)).map(
@@ -6771,10 +6765,8 @@ await test('acknowledged quick actions stay visible while the task feed catches 
       today: ['first', 'second'],
       completed: [],
     });
-    await local.tasks.enqueueBatch(
-      account,
-      workspace,
-      [first, second].map((task) => ({
+    for (const task of [first, second]) {
+      await local.tasks.enqueue(account, workspace, {
         operation: 'completeTask',
         taskId: task.id,
         body: {
@@ -6784,8 +6776,8 @@ await test('acknowledged quick actions stay visible while the task feed catches 
           occurrenceId: task.occurrenceId,
           completionId: task === first ? completion.id : 'second-completion',
         },
-      })),
-    );
+      });
+    }
     const [completeFirst, completeSecond] = await local.tasks.list(
       account,
       workspace,

@@ -3977,9 +3977,6 @@ export type UpdateTaskInput = {
         };
         nextOccurrenceId?: Uuid;
     } | {
-        kind: 'reorder';
-        position: string;
-    } | {
         kind: 'addReminder';
         reminder: TaskReminder;
     } | {
