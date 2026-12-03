@@ -14,6 +14,10 @@ properties:
     description: Show task names on the lock screen. A change sets this choice for existing and new channels.
   allWorkspaces:
     type: boolean
+  listSorts:
+    $ref: ./TaskListSorts.yaml
+    description: Changes only the lists named in this object.
+    minProperties: 1
   automaticReminderMinutes:
     type: [integer, 'null']
     enum: [null, 0, 10, 30, 60]

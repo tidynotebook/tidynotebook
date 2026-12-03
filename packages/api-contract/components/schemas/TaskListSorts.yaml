@@ -1,0 +1,16 @@
+type: object
+description: The account sort choice for each open task list. A list without a choice uses the default order.
+additionalProperties: false
+properties:
+  inbox:
+    $ref: ./TaskListSort.yaml
+    not:
+      enum: [deadline-asc, deadline-desc]
+  today:
+    $ref: ./TaskListSort.yaml
+  upcoming:
+    $ref: ./TaskListSort.yaml
+  assigned-to-me:
+    $ref: ./TaskListSort.yaml
+  assigned-to-others:
+    $ref: ./TaskListSort.yaml

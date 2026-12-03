@@ -45,6 +45,7 @@ export type TaskQueueEntry = {
   readonly sequence: number;
   readonly mutationId: string;
   readonly command: QueuedTaskCommand;
+  readonly createdAt?: string;
   readonly digest: string;
   readonly refusal: string | null;
   readonly conflicts: readonly string[];

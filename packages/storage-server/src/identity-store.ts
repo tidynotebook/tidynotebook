@@ -85,6 +85,7 @@ import {
   defaultTaskPreferences,
   importedFamilyOf,
   installationRoles,
+  isTaskListSorts,
   isThemeFamilyId,
   OperationalError,
   registrationPolicies,
@@ -321,11 +322,13 @@ type PreferenceRow = {
   automatic_reminder_minutes: number | null;
   task_show_name: boolean | null;
   task_all_workspaces: boolean | null;
+  task_list_sorts: unknown;
   task_preference_version: number | null;
 };
 
 const preferenceColumns = `p.theme, p.theme_family, p.spell_check, p.time_zone,
-  p.time_zone_automatic, p.automatic_reminder_minutes, p.task_all_workspaces, p.task_show_name, p.task_preference_version`;
+  p.time_zone_automatic, p.automatic_reminder_minutes, p.task_all_workspaces,
+  p.task_list_sorts, p.task_show_name, p.task_preference_version`;
 
 function storedPreferences(row: PreferenceRow | undefined): Preferences {
   return {
@@ -340,6 +343,9 @@ function storedPreferences(row: PreferenceRow | undefined): Preferences {
             timeZoneAutomatic: row.time_zone_automatic ?? true,
             showTaskName: row.task_show_name ?? true,
             allWorkspaces: row.task_all_workspaces ?? false,
+            listSorts: isTaskListSorts(row.task_list_sorts)
+              ? row.task_list_sorts
+              : {},
             automaticReminderMinutes: row.automatic_reminder_minutes,
             version: row.task_preference_version,
           },
@@ -920,7 +926,8 @@ export function openIdentityStore(
         await client.query(
           `update account_preferences set theme=$2, theme_family=$3, spell_check=$4,
             time_zone=$5, time_zone_automatic=$6, automatic_reminder_minutes=$7,
-            task_all_workspaces=$8, task_show_name=$9, updated_at=now() where account_id=$1`,
+            task_all_workspaces=$8, task_show_name=$9, task_list_sorts=$10,
+            updated_at=now() where account_id=$1`,
           [
             accountId,
             preferences.appearance,
@@ -931,6 +938,7 @@ export function openIdentityStore(
             preferences.tasks.automaticReminderMinutes,
             preferences.tasks.allWorkspaces,
             preferences.tasks.showTaskName,
+            preferences.tasks.listSorts,
           ],
         );
         return true;

@@ -105,6 +105,9 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
       sequence: (previous?.sequence ?? 0) + 1,
       mutationId,
       command,
+      ...(command.operation === 'createTask' && {
+        createdAt: new Date(ctx.clock()).toISOString(),
+      }),
       digest,
       refusal: null,
       conflicts: [],

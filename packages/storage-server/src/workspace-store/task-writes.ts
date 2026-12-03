@@ -92,7 +92,11 @@ async function nextChange(
     });
     if (result.kind === 'created')
       return ok({
-        result: { kind: 'applied', task: result.task, conflicts: [] },
+        result: {
+          kind: 'applied',
+          task: { ...result.task, createdAt: at },
+          conflicts: [],
+        },
         changed: [
           'title',
           'description',
@@ -305,6 +309,10 @@ async function persistChange(
       deviceId: request.deviceId,
       command: request.command.kind,
       changedFields: changed,
+      at:
+        request.command.kind === 'create' && task.createdAt
+          ? new Date(task.createdAt)
+          : undefined,
     });
   }
   await emitSyncRows(client, {

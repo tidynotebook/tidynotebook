@@ -13,7 +13,6 @@ import type { newTaskDestination } from './input.ts';
 import {
   floatingTimeAt,
   generateUUID,
-  taskDueState,
   type Task,
   type TaskCompletion,
 } from '@notesapp/core';
@@ -42,14 +41,19 @@ import { TaskAvatar } from './task-avatar.tsx';
 import { TaskCheck, TaskFacts, dayLabel } from './task-facts.tsx';
 import { useTaskScope } from './scope.ts';
 import { useTasks } from './use-tasks.ts';
-import { rowsForList, taskLists, type TaskRow } from './lists.ts';
+import { groupTaskRows, rowsForList, taskLists } from './lists.ts';
 import { TaskActionMenu, taskPath } from './action-menu.tsx';
-import { useOlderCompletions } from './completed.ts';
+import { TaskSortMenu } from './sort-menu.tsx';
+import { useTaskListSort } from './use-list-sort.ts';
+import type { CompletionHistory } from './completed.ts';
 const TaskComposer = lazy(async () => ({
   default: (await import('./editor.tsx')).TaskComposer,
 }));
 const TaskDetails = lazy(async () => ({
   default: (await import('./details.tsx')).TaskDetails,
+}));
+const CompletedTaskHistory = lazy(async () => ({
+  default: (await import('./completed.ts')).CompletedTaskHistory,
 }));
 const TaskRefusalNotice = lazy(() => import('./task-refusal-notice.tsx'));
 
@@ -65,18 +69,47 @@ export function TasksView() {
     />
   );
 }
-function TaskListPage({
-  workspaceId,
-  list,
-}: {
+type TaskListProps = {
   workspaceId: string;
   list: (typeof taskLists)[number];
+};
+
+function TaskListPage(props: TaskListProps) {
+  const view = useTasks(props.workspaceId);
+  if (props.list.id !== 'completed')
+    return <TaskListContent {...props} view={view} />;
+  return (
+    <Suspense
+      fallback={<LoadingState shape="list" rows={4} label="Loading tasks" />}
+    >
+      <CompletedTaskHistory
+        store={view.store}
+        accountId={view.account?.accountId ?? ''}
+        workspaceId={props.workspaceId}
+        recent={view.completions}
+      >
+        {(history) => (
+          <TaskListContent {...props} view={view} history={history} />
+        )}
+      </CompletedTaskHistory>
+    </Suspense>
+  );
+}
+
+function TaskListContent({
+  workspaceId,
+  list,
+  view,
+  history,
+}: TaskListProps & {
+  view: ReturnType<typeof useTasks>;
+  history?: CompletionHistory;
 }) {
-  const view = useTasks(workspaceId),
-    now = useNow(),
+  const now = useNow(),
     side = useContext(FrameSideTarget),
     [query, setQuery] = useSearchParams();
   const completedList = list.id === 'completed';
+  const sort = useTaskListSort(list.id);
   const [adding, setAdding] = useState(
       () => !completedList && query.has('add'),
     ),
@@ -117,19 +150,13 @@ function TaskListPage({
       side.open(opener);
     }
   }, [requestedTask, location.key, side]);
-  const history = useOlderCompletions(
-    list.id === 'completed' ? view.store : null,
-    accountId,
-    workspaceId,
-    view.completions,
-  );
   const knownTasks = new Map(
     scope.tasks.map((task) => [task.workspaceId + task.id, task]),
   );
   const knownCompletions = new Map(
     view.completions.map((item) => [item.id, item]),
   );
-  if (list.id === 'completed') {
+  if (history) {
     for (const { task, completion } of history.items) {
       if (!knownTasks.has(task.workspaceId + task.id))
         knownTasks.set(task.workspaceId + task.id, task);
@@ -205,24 +232,10 @@ function TaskListPage({
       accountId,
       now,
       view.zoneOf,
+      sort.sort,
     ),
     today = floatingTimeAt(now, view.zone).date;
-  const groups = new Map<string, TaskRow[]>();
-  for (const row of rows) {
-    const group =
-      list.id === 'completed' && row.completion
-        ? floatingTimeAt(Date.parse(row.completion.completedAt), view.zone).date
-        : list.id === 'today'
-          ? taskDueState(row.task, now, view.zoneOf(row.task)) === 'overdue'
-            ? 'Overdue'
-            : 'Today'
-          : list.id === 'upcoming'
-            ? (row.task.due?.date ?? '')
-            : '';
-    const groupRows = groups.get(group) ?? [];
-    groupRows.push(row);
-    groups.set(group, groupRows);
-  }
+  const groups = groupTaskRows(list.id, rows, now, view.zone, view.zoneOf);
   const latest = new Map<string, string>();
   for (const { task, completion } of rows) {
     if (completion && !latest.has(task.id)) latest.set(task.id, completion.id);
@@ -464,17 +477,15 @@ function TaskListPage({
     />
   ) : null;
   const empty = !editor && !view.loading && !view.failed && rows.length === 0;
-  const olderCompletions = completedList &&
-    !view.loading &&
-    !history.finished && (
-      <Button
-        variant="ghost"
-        disabled={history.busy}
-        onClick={() => void history.more()}
-      >
-        {history.busy ? 'Loading completions' : 'Load older completions'}
-      </Button>
-    );
+  const olderCompletions = history && !view.loading && !history.finished && (
+    <Button
+      variant="ghost"
+      disabled={history.busy}
+      onClick={() => void history.more()}
+    >
+      {history.busy ? 'Loading completions' : 'Load older completions'}
+    </Button>
+  );
   return (
     <Page
       emptyState={
@@ -512,17 +523,27 @@ function TaskListPage({
         count={view.loading ? undefined : rows.length}
         actionLayout="inline"
         actions={
-          readOnly || completedList ? undefined : (
-            <Button
-              ref={addButton}
-              ariaControls="task-line"
-              ariaExpanded={adding}
-              disabled={!view.store}
-              onClick={openAdd}
-              icon={<PlusIcon />}
-            >
-              Add task
-            </Button>
+          list.id === 'completed' ? undefined : (
+            <>
+              <TaskSortMenu
+                list={list.id}
+                sort={sort.sort}
+                setSort={(choice) => void sort.choose(choice)}
+                busy={sort.busy}
+              />
+              {!readOnly && (
+                <Button
+                  ref={addButton}
+                  ariaControls="task-line"
+                  ariaExpanded={adding}
+                  disabled={!view.store}
+                  onClick={openAdd}
+                  icon={<PlusIcon />}
+                >
+                  Add task
+                </Button>
+              )}
+            </>
           )
         }
       />
@@ -548,6 +569,12 @@ function TaskListPage({
           message={failure || 'The tasks could not be read from this device.'}
         />
       )}
+      {sort.failed && (
+        <Notice
+          tone="problem"
+          message="The sort order could not be saved. Try again."
+        />
+      )}
       {linkMessage && <Notice message={linkMessage} />}
       {scope.refusals.length > 0 && (
         <Suspense fallback={null}>
@@ -566,9 +593,8 @@ function TaskListPage({
       {view.loading && (
         <LoadingState shape="list" rows={4} label="Loading tasks" />
       )}
-      {[...groups]
-        .sort(([a], [b]) => (a === 'Overdue' ? -1 : b === 'Overdue' ? 1 : 0))
-        .map(([group, items]) => (
+      {groups.map(([group, items]) => {
+        return (
           <Stack as="section" gap={1} key={group}>
             {group && (
               <SectionHeading
@@ -740,13 +766,14 @@ function TaskListPage({
               );
             })}
           </Stack>
-        ))}
+        );
+      })}
       {!empty && olderCompletions && (
         <Stack align="start" gap={0}>
           {olderCompletions}
         </Stack>
       )}
-      {history.failed && (
+      {history?.failed && (
         <Notice
           tone="problem"
           message="Older completions could not be read. Check the connection and try again."

@@ -106,13 +106,14 @@ notification.
 | `assigneeId`   | An account that is a member, or none. The creator by default.         |
 | `repeat`       | None, or a repeat rule. A repeat rule needs a `due`.                  |
 | `occurrenceId` | The identity of the current occurrence. See below.                    |
-| `position`     | A stored key that breaks ties in the default list order.              |
+| `position`     | A stored key used by existing paged API reads.                        |
 | `source`       | Optional URL and key, and the OAuth client of the grant.              |
 | `state`        | `open` or `completed`.                                                |
 | `trashedAt`    | Set when the task is in Trash.                                        |
 | `trashToken`   | A new UUID for each Move to Trash.                                    |
 | `revision`     | Goes up by one with each accepted change.                             |
 | `createdBy`    | The actor of the create: the account, and the grant for an agent.     |
+| `createdAt`    | The time of the original create event.                                |
 
 Overdue is not stored. A task is overdue when it is open and its deadline is
 in the past for its assignee. A date without a time is past at the end of
@@ -307,8 +308,16 @@ The person types one line, and the app finds the parts of it:
 | Assigned to me     | Open tasks assigned to the person.                       |
 | Assigned to others | Open tasks assigned to another member.                   |
 
-Inside a day, the order is time, then priority, then position. Inbox uses
-priority, then position.
+Open task lists sort by the default order, deadline, priority, date added,
+or title. The default order uses deadline, then priority. Inbox has no
+deadline option. A person can reverse the sort by a field. Tasks without a
+deadline or priority stay last when that field is selected, in either direction.
+Equal tasks use the oldest creation date first, then the task ID.
+
+The sort applies within each section. Overdue comes before Today, and
+Upcoming days stay in date order. Completed stays in order of completion, with
+the newest day first. Each account saves a choice for each open task list. The
+browser sorts the combined results after it reads all pages of an open list.
 
 Lists read the open workspace. The account setting "Show tasks from all
 workspaces" makes Today, Upcoming and the two Assigned lists read every
