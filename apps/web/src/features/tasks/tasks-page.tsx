@@ -57,6 +57,7 @@ import { useTasks } from './use-tasks.ts';
 import {
   groupTaskRows,
   rowsForList,
+  taskDestination,
   taskLists,
   type TaskRow,
 } from './lists.ts';
@@ -393,15 +394,13 @@ function TaskListContent({
       if (saved && completion && role) {
         const result = reopenTask(task, completion, completion.id, role);
         if (result.kind === 'reopened') {
-          const { taskDestination } = await import('./input.ts');
           const destination = taskDestination(
             result.task,
-            accountId,
             list.id,
             scope.all ? null : workspaceId,
-            view.zone,
-            view.zoneOf,
+            accountId,
             Date.now(),
+            view.zoneOf,
           );
           if (destination) {
             setChangeMessage({ text: `Reopened in ${destination.label}.` });

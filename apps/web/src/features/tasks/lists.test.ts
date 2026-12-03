@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createTask, type TaskDue } from '@notesapp/core';
+import {
+  completeTask,
+  createTask,
+  reopenTask,
+  type TaskDue,
+} from '@notesapp/core';
 import { taskAfterCompletion } from '../../lib/task-completion-selection.ts';
-import { groupTaskRows, rowsForList } from './lists.ts';
+import { groupTaskRows, rowsForList, taskDestination } from './lists.ts';
 
 const now = Date.parse('2026-12-03T10:00:00Z');
 const zoneOf = () => 'UTC';
@@ -29,6 +34,53 @@ function task(title: string, due: TaskDue | null, workspaceId = 'workspace') {
   assert.equal(result.kind, 'created');
   return result.task;
 }
+
+await test('a reopened occurrence names its destination when it leaves the current list', () => {
+  const original = task('Pack the compass', { date: '2026-12-04' });
+  const completed = completeTask(original, {
+    completionId: 'done',
+    occurrenceId: original.occurrenceId,
+    accountId: 'account',
+    role: 'owner',
+    at: new Date(now).toISOString(),
+    today: '2026-12-03',
+  });
+  assert.equal(completed.kind, 'completed');
+  const reopened = reopenTask(
+    completed.task,
+    completed.completion,
+    'done',
+    'owner',
+  );
+  assert.equal(reopened.kind, 'reopened');
+  assert.equal(
+    taskDestination(
+      reopened.task,
+      'completed',
+      'workspace',
+      'account',
+      now,
+      zoneOf,
+    )?.label,
+    'Upcoming',
+  );
+  assert.equal(
+    taskDestination(
+      reopened.task,
+      'upcoming',
+      'workspace',
+      'account',
+      now,
+      zoneOf,
+    ),
+    undefined,
+  );
+  assert.equal(
+    taskDestination(reopened.task, 'upcoming', 'other', 'account', now, zoneOf)
+      ?.label,
+    'Upcoming',
+  );
+});
 
 await test('Today keeps Overdue first and sorts inside each section', () => {
   const rows = rowsForList(

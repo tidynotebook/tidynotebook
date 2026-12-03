@@ -23,6 +23,23 @@ export function taskDeadlineList(task: Task, now: number, zone: string) {
   return state === 'overdue' ? 'today' : state;
 }
 
+export function taskDestination(
+  task: Task,
+  list: TaskListId,
+  viewedWorkspace: string | null,
+  account: string,
+  now: number,
+  zoneOf: (task: Task) => string,
+) {
+  if (
+    (viewedWorkspace === null || task.workspaceId === viewedWorkspace) &&
+    rowsForList(list, [task], [], account, now, zoneOf).length > 0
+  )
+    return undefined;
+  const destination = taskDeadlineList(task, now, zoneOf(task));
+  return taskLists.find(({ id }) => id === destination);
+}
+
 export function rowsForList(
   list: TaskListId,
   tasks: readonly Task[],

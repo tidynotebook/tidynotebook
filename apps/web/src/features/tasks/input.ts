@@ -6,12 +6,7 @@ import {
   type Task,
 } from '@notesapp/core';
 import type { CreateTaskInput, TaskRepeat } from '@notesapp/api-client';
-import {
-  rowsForList,
-  taskDeadlineList,
-  taskLists,
-  type TaskListId,
-} from './lists.ts';
+import { taskDestination, type TaskListId } from './lists.ts';
 import { deadlineLabel } from './date-labels.ts';
 
 export function newTaskDestination(
@@ -34,34 +29,15 @@ export function newTaskDestination(
     clientId: null,
   });
   if (result.kind !== 'created') return null;
-  return taskDestination(
-    result.task,
-    accountId,
+  const { task } = result;
+  const instant = Date.now();
+  const destination = taskDestination(
+    task,
     list,
     viewedWorkspace,
-    displayZone,
+    accountId,
+    instant,
     zoneOf,
-    Date.now(),
-  );
-}
-
-export function taskDestination(
-  task: Task,
-  accountId: string,
-  list: TaskListId,
-  viewedWorkspace: string | null,
-  displayZone: string,
-  zoneOf: (task: Task) => string,
-  instant: number,
-) {
-  const zone = zoneOf(task);
-  if (
-    (viewedWorkspace === null || task.workspaceId === viewedWorkspace) &&
-    rowsForList(list, [task], [], accountId, instant, zoneOf).length
-  )
-    return null;
-  const destination = taskLists.find(
-    ({ id }) => id === taskDeadlineList(task, instant, zone),
   );
   return destination
     ? {
@@ -69,7 +45,7 @@ export function taskDestination(
         path: '/w/' + task.workspaceId + '/tasks/' + destination.id,
         label: destination.label,
         deadline: task.due
-          ? deadlineLabel(task.due, instant, zone, displayZone)
+          ? deadlineLabel(task.due, instant, zoneOf(task), displayZone)
           : '',
       }
     : null;
