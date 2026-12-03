@@ -17,18 +17,24 @@
  * - The body reaches `compressionThresholdBytes`, below which the bytes that
  *   a coding saves do not pay for its work.
  *
- * Brotli at a low quality comes first and gzip second, in the order that
- * `acceptedEncodings` of `./static-assets.ts` gives, so the static files and
- * the API negotiate one way. The work runs in the thread pool of `node:zlib`,
- * so a large read does not hold the event loop. The entity tag stays as the
+ * Large answers use Zstandard when the caller explicitly accepts it.
+ * Other answers prefer Brotli at a low quality and then gzip. The work runs
+ * in the `node:zlib` thread pool so a large read does not hold the event loop. The entity tag stays as the
  * handler wrote it: it names the revision, which a write states as its
  * precondition, and no range of a JSON answer is served.
  */
 import { Buffer } from 'node:buffer';
 import { promisify } from 'node:util';
-import { brotliCompress, constants, gzip } from 'node:zlib';
+import { brotliCompress, constants, gzip, zstdCompress } from 'node:zlib';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { acceptedEncodings, type StaticEncoding } from './static-assets.ts';
+import {
+  acceptedEncodingNames,
+  acceptedEncodings,
+  type StaticEncoding,
+} from './static-assets.ts';
+
+type AnswerEncoding = StaticEncoding | 'zstd';
+const zstdThresholdBytes = 128 * 1024;
 
 /** The smallest JSON body that is compressed, in bytes. */
 export const compressionThresholdBytes = 1024;
@@ -44,6 +50,7 @@ const brotliQuality = 4;
 
 const brotli = promisify(brotliCompress);
 const deflate = promisify(gzip);
+const zstd = promisify(zstdCompress);
 
 /** What the rule reads of one request and its answer. */
 export type AnswerFacts = {
@@ -73,16 +80,22 @@ export function compressible(
 }
 
 /** The coding of one answer, or `null` when it is sent as it is. */
-export function answerEncoding(facts: AnswerFacts): StaticEncoding | null {
+export function answerEncoding(facts: AnswerFacts): AnswerEncoding | null {
   if (!compressible(facts)) return null;
+  if (
+    facts.size >= zstdThresholdBytes &&
+    acceptedEncodingNames(facts.acceptEncoding).has('zstd')
+  )
+    return 'zstd';
   return acceptedEncodings(facts.acceptEncoding)[0] ?? null;
 }
 
 /** The bytes of one body in one coding. */
 export function encodeBody(
   body: Buffer,
-  encoding: StaticEncoding,
+  encoding: AnswerEncoding,
 ): Promise<Buffer> {
+  if (encoding === 'zstd') return zstd(body);
   return encoding === 'br'
     ? brotli(body, {
         params: {

@@ -2,7 +2,11 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import test from 'node:test';
-import { brotliDecompressSync, gunzipSync } from 'node:zlib';
+import {
+  brotliDecompressSync,
+  gunzipSync,
+  zstdDecompressSync,
+} from 'node:zlib';
 import {
   answerEncoding,
   compressionThresholdBytes,
@@ -26,6 +30,16 @@ await test('a large JSON read takes Brotli first and gzip second', () => {
   assert.equal(answerEncoding({ ...read, acceptEncoding: 'gzip' }), 'gzip');
   assert.equal(
     answerEncoding({ ...read, acceptEncoding: 'br;q=0, gzip;q=0.5' }),
+    'gzip',
+  );
+});
+
+await test('a very large answer uses Zstandard only when the caller names it', () => {
+  const large = { ...read, size: 256 * 1024 };
+  assert.equal(answerEncoding(large), 'zstd');
+  assert.equal(answerEncoding({ ...large, acceptEncoding: '*' }), 'br');
+  assert.equal(
+    answerEncoding({ ...large, acceptEncoding: 'zstd;q=0, gzip' }),
     'gzip',
   );
 });
@@ -70,4 +84,5 @@ await test('each coding gives back the exact bytes', async () => {
   assert.ok(gz.length < body.length / 4);
   assert.deepEqual(brotliDecompressSync(br), body);
   assert.deepEqual(gunzipSync(gz), body);
+  assert.deepEqual(zstdDecompressSync(await encodeBody(body, 'zstd')), body);
 });
