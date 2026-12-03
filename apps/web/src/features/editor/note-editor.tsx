@@ -41,6 +41,7 @@ import { useEditorHistory } from './editor-history.ts';
 import { useNoteDraftFlush } from './note-draft-flush.ts';
 import {
   isLocalStorageError,
+  LocalStorageError,
   saveCheckpointMessage,
   type Draft,
   type LocalStore,
@@ -586,7 +587,9 @@ const NoteEditorBody = memo(function NoteEditorBody({
         saveDraft: (draft) => live.current.store.saveDraft(draft),
         checkpoint: (draft) =>
           readOnlyRef.current
-            ? Promise.resolve(null)
+            ? Promise.reject(
+                new LocalStorageError('stale', 'The note became read only.'),
+              )
             : live.current.store.checkpoint(draft, saveCheckpointMessage, {
                 kind: 'document',
                 epoch: openedEpochRef.current,
@@ -843,7 +846,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
       if (outcome.kind === 'written') {
         const { entry, draft } = outcome;
         checkpointTaken(draft.sequence);
-        if (entry !== null) draftTaken.current(draft);
+        draftTaken.current(draft);
         // The new checkpoint is the parent of the next one. Holding it here
         // keeps the editor right even when its draft row is removed, so a
         // later save never names a parent the file already passed.
@@ -1110,14 +1113,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
     if (view !== null) setEditorSpellCheck(view, spellCheck);
   }, [spellCheck]);
 
-  useNoteLinkSource(
-    store,
-    accountId,
-    workspaceId,
-    workingCopyId,
-    viewRef,
-    validPathRef,
-  );
+  useNoteLinkSource(workingCopyId, viewRef, validPathRef);
 
   // The window shortcut also saves when the note name field has focus.
   useEffect(() => {

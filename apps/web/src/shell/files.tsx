@@ -21,6 +21,7 @@ import {
   type ReactNode,
 } from 'react';
 import { listFiles, type WorkspaceFileSummary } from '@notesapp/api-client';
+import type { NoteChoice } from '@notesapp/editor';
 import type { HeldPath, LocalFileSummary, LocalStore } from '@notesapp/sync';
 import { problemMessage, useLocalStore, useSession } from '../app.tsx';
 import { useLocalQuery } from '../local-state.ts';
@@ -102,6 +103,11 @@ const FilesContext = createContext<FilesValue>({
   limitNotice: null,
   reload: () => {},
 });
+const LocalLinkNotes = createContext<readonly NoteChoice[]>([]);
+
+export function useLocalLinkNotes(): readonly NoteChoice[] {
+  return useContext(LocalLinkNotes);
+}
 
 /** Reads the notes of the open area. */
 export function useFiles(): FilesValue {
@@ -163,13 +169,26 @@ export function FilesProvider({
   const lastReadAt = useRef<number | null>(null);
   // The timer of a read that the quiet period holds, or `null` when none.
   const heldRead = useRef<number | null>(null);
-  const emptyLocalFiles = useMemo<readonly LocalFileSummary[]>(() => [], []);
+  const emptyLocalFiles = useMemo<{
+    store: LocalStore | null;
+    accountId: string | null;
+    workspaceId: string;
+    files: readonly LocalFileSummary[];
+  }>(() => ({ store: null, accountId: null, workspaceId: '', files: [] }), []);
   const localFiles = useLocalQuery(
     store.store,
     accountId,
     workspaceId,
-    (activeStore: LocalStore, accountId: string, activeWorkspace: string) =>
-      activeStore.listLocalFiles(accountId, activeWorkspace),
+    async (
+      activeStore: LocalStore,
+      accountId: string,
+      activeWorkspace: string,
+    ) => ({
+      store: activeStore,
+      accountId,
+      workspaceId: activeWorkspace,
+      files: await activeStore.listLocalFiles(accountId, activeWorkspace),
+    }),
     emptyLocalFiles,
     (change) =>
       change.kind === 'draft' ||
@@ -296,13 +315,25 @@ export function FilesProvider({
 
   const listed = serverFiles ?? noServerFiles;
   const notes = useMemo(
-    () => mergeNotes(listed.files, localFiles.value),
-    [listed.files, localFiles.value],
+    () => mergeNotes(listed.files, localFiles.value.files),
+    [listed.files, localFiles.value.files],
   );
   const names = useMemo(
     () => namesInUse(notes, heldPaths.value),
     [notes, heldPaths.value],
   );
+  const linkNotes = useMemo(() => {
+    const local = localFiles.value;
+    if (
+      local.accountId !== accountId ||
+      local.workspaceId !== workspaceId ||
+      local.store !== store.store
+    )
+      return [];
+    return local.files.flatMap((file) =>
+      file.kind === 'note' && !file.deleted ? [{ path: file.path }] : [],
+    );
+  }, [localFiles.value, accountId, workspaceId, store.store]);
 
   // The notice counts the server rows only. A note that this device holds and
   // the server does not is in the list whatever the bound is, so it is not a
@@ -338,7 +369,11 @@ export function FilesProvider({
   );
 
   return (
-    <FilesContext.Provider value={value}>{children}</FilesContext.Provider>
+    <FilesContext.Provider value={value}>
+      <LocalLinkNotes.Provider value={linkNotes}>
+        {children}
+      </LocalLinkNotes.Provider>
+    </FilesContext.Provider>
   );
 }
 

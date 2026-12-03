@@ -178,6 +178,14 @@ await test('a version that fails asks for the draft that it cancelled', async ()
   assert.equal(editor.draftsOwed, 1);
 });
 
+await test('a successful checkpoint keeps its draft without a second write', async () => {
+  const editor = new Editor();
+  const outcome = await editor.work.version();
+  assert.equal(outcome.kind, 'written');
+  assert.equal(outcome.entry, null);
+  assert.equal(editor.draftsOwed, 0);
+});
+
 await test('a version after a lost append writes the whole document first', async () => {
   const editor = new Editor();
   editor.appendFails = true;
