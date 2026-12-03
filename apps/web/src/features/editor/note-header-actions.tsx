@@ -169,7 +169,7 @@ export function NoteHeaderActions({
               ]
         }
         information={<NoteWordCount initialText={initialText} menu />}
-        fitTouchViewport
+        fitViewportHeight
         triggerClassName={noteMenuTriggerClassName}
         compact
       />

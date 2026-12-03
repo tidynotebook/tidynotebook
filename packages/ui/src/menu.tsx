@@ -106,7 +106,7 @@ function MenuList({
   header,
   pinned: rootPinned,
   information,
-  fitTouchViewport,
+  fitViewportHeight,
   anchor,
   align,
   matchWidth,
@@ -122,7 +122,7 @@ function MenuList({
   readonly items: readonly MenuItem[];
   readonly pinned: readonly MenuItem[];
   readonly information?: ReactNode;
-  readonly fitTouchViewport?: boolean | undefined;
+  readonly fitViewportHeight?: boolean | undefined;
   /** Reads the place the list opens beside, at the time it is placed. */
   readonly anchor: () => MenuAnchor | null;
   readonly align: MenuAlign;
@@ -216,16 +216,13 @@ function MenuList({
     if (matchWidth) list.style.width = `${String(spot.width)}px`;
     if (width < 224) list.style.minWidth = '0';
     const size = list.getBoundingClientRect();
-    const fit =
-      fitTouchViewport === true &&
-      window.matchMedia('(pointer: coarse)').matches;
     const placed = placeOverlay({
       anchor: spot,
       overlay: { width: size.width, height: size.height },
       screen,
       ...(spot.column && { column: spot.column }),
       align,
-      ...(fit
+      ...(fitViewportHeight
         ? {
             heightLimit: Infinity,
             bottomInset: safeArea.current?.offsetHeight ?? 0,
@@ -235,7 +232,7 @@ function MenuList({
     list.style.top = `${String(placed.top)}px`;
     list.style.left = `${String(placed.left)}px`;
     list.style.maxHeight = `${String(placed.maxHeight)}px`;
-  }, [align, matchWidth, anchor, fitTouchViewport]);
+  }, [align, matchWidth, anchor, fitViewportHeight]);
 
   useLayoutEffect(() => {
     place();
@@ -312,7 +309,7 @@ function MenuList({
       className={`fixed z-50 ${menuSurfaceClassName()} ${matchWidth ? '' : 'min-w-56'}`}
       role="menu"
       data-overlay-align={align}
-      data-menu-fit-viewport={fitTouchViewport ? '' : undefined}
+      data-menu-fit-viewport={fitViewportHeight ? '' : undefined}
       onPointerMove={() => setShowFocus(false)}
       onPointerDown={() => setShowFocus(false)}
       onFocus={(event) => {
@@ -351,7 +348,7 @@ function MenuList({
           {submenu?.label ?? header}
         </Inset>
       )}
-      {fitTouchViewport ? (
+      {fitViewportHeight ? (
         <span
           ref={safeArea}
           data-menu-safe-area=""
@@ -421,7 +418,7 @@ export function Menu({
   header,
   pinned = [],
   information,
-  fitTouchViewport,
+  fitViewportHeight,
   matchTrigger = false,
   trigger = 'default',
   align = trigger === 'property' ? 'start' : 'end',
@@ -436,7 +433,7 @@ export function Menu({
   readonly icon?: ReactNode | undefined;
   readonly header?: ReactNode;
   readonly information?: ReactNode;
-  readonly fitTouchViewport?: boolean;
+  readonly fitViewportHeight?: boolean;
   readonly items: readonly MenuItem[];
   /**
    * Rows that stay in view while `items` scrolls.
@@ -649,7 +646,7 @@ export function Menu({
           items={items}
           pinned={pinned}
           information={information}
-          fitTouchViewport={fitTouchViewport}
+          fitViewportHeight={fitViewportHeight}
           anchor={anchor}
           align={align}
           matchWidth={matchTrigger}

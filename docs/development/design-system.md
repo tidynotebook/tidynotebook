@@ -170,8 +170,8 @@ status line uses the panel inset and its own line height.
 The note scroll edges stay outside the text layout. Put the word count on the
 label edge of the right panel, with an empty disclosure slot. At widths that
 hide the panel, put the count on the label edge at the end of Note actions,
-below a divider. Use secondary text in both places. On touch screens, the
-menu can use the visible space below its trigger. Its scroll edge shows a
+below a divider. Use secondary text in both places. The menu uses the
+available height below its trigger. Its scroll edge shows a
 shadow while content is hidden. Use the sidebar status line for connection
 problems. Use a toast for a change to Viewer.
 
