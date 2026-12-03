@@ -45,6 +45,7 @@ export function useContentRowWindow(
       ? estimate.current
       : (sizes.current.get(keys[pinned] ?? '') ?? estimate.current);
   const kept = pinRow(window, pinned, keys.length, pinnedHeight + gap.current);
+  const [anchorRevision, setAnchorRevision] = useState(0);
   const pendingAnchor = useRef<{
     readonly keys: readonly string[];
     readonly index: number;
@@ -161,8 +162,10 @@ export function useContentRowWindow(
         if (next !== null) {
           if (next !== scroller.scrollTop) scroller.scrollTop = next;
           // A new window can add scroll space in the next layout commit.
-          if (retry && scroller.scrollTop < next - 1)
+          if (retry && scroller.scrollTop < next - 1) {
             pendingAnchor.current = { keys: keysRef.current, index, anchor };
+            setAnchorRevision((current) => current + 1);
+          }
           return;
         }
       }
@@ -187,7 +190,7 @@ export function useContentRowWindow(
     const request = pendingAnchor.current;
     pendingAnchor.current = null;
     if (request?.keys === keys) reveal(request.index, request.anchor, false);
-  });
+  }, [anchorRevision, keys, reveal]);
 
   const attach = useCallback((element: HTMLElement | null) => {
     listRef.current = element;
