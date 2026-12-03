@@ -1938,6 +1938,125 @@ await test('one snapshot of many files announces one change of the workspace', a
   await store.close();
 });
 
+await test('an interrupted activation keeps offline work and can commit on retry', async () => {
+  const backend = createBackend('snapshot-rollback');
+  const editor = await openLocalStore(origin, backend.options());
+  let interrupt = false;
+  const factory = createFailingFactory(backend.factory, () =>
+    interrupt
+      ? {
+          store: 'stagedSnapshots',
+          method: 'put',
+          error: new DOMException('tab closed before commit', 'AbortError'),
+        }
+      : null,
+  );
+  const sync = await openLocalStore(
+    origin,
+    backend.options({ indexedDB: factory }),
+  );
+  try {
+    const account = randomUUID();
+    const workspace = randomUUID();
+    const file = randomUUID();
+    const newFile = randomUUID();
+    const head = await cacheHeldNote(editor, account, workspace, file, 'one\n');
+    await editor.applyRemoteChanges(account, workspace, [], '1');
+    const serverText = 'server\none\n';
+    const server = typeInto(head, serverText);
+    const plans = [
+      { file, text: serverText, document: server.document },
+      {
+        file: newFile,
+        text: 'another note\n',
+        document: startDocument('another note\n'),
+      },
+    ];
+    await sync.stageSnapshot(
+      account,
+      workspace,
+      'snapshot',
+      ['rev-2', 'rev-3'],
+      '3',
+      'engine',
+    );
+    for (const [index, note] of plans.entries()) {
+      await sync.storeSnapshotRevision(account, workspace, {
+        token: 'snapshot',
+        revisionId: `rev-${String(index + 2)}`,
+        fileId: note.file,
+        path: `notes/${String(index)}.md`,
+        kind: 'note',
+        deleted: false,
+        digest: await contentDigest(note.text),
+        text: note.text,
+        document: note.document,
+        epoch: 1,
+        serverTime: null,
+      });
+    }
+    // A release without the prepared vector can also stage this revision.
+    await withRawDatabase(backend, async ({ snapshotItems }) => {
+      const key: [string, string, string, string, string] = [
+        origin,
+        account,
+        workspace,
+        'snapshot',
+        'rev-2',
+      ];
+      const row = await snapshotItems.get(key);
+      assert.ok(row);
+      const { documentVector: _, ...earlierRow } = row;
+      await snapshotItems.put(earlierRow);
+    });
+    const local = typeInto(head, 'one\nlocal\n');
+    await editor.mergeNoteWork(account, workspace, file, 1, local.update);
+    const tail = typeInto(local.document, 'one\nlocal\nkey\n');
+    await editor.appendNoteWork(
+      account,
+      workspace,
+      file,
+      1,
+      tail.update,
+      'editor',
+    );
+    const readText = async () => {
+      const row = await editor.readNoteDocument(account, workspace, file);
+      return row === null ? null : readDocumentText(row.bytes);
+    };
+
+    interrupt = true;
+    await assert.rejects(sync.activateSnapshot('snapshot'), {
+      name: 'LocalStorageError',
+      kind: 'aborted',
+    });
+    assert.equal(await editor.readCursor(account, workspace), '1');
+    assert.equal(await readText(), 'one\nlocal\nkey\n');
+    assert.equal(
+      await editor.readCachedNote(account, workspace, newFile),
+      null,
+    );
+    assert.deepEqual(
+      (await editor.listAcceptedFiles(account, workspace)).map(
+        ({ fileId }) => fileId,
+      ),
+      [file],
+    );
+
+    interrupt = false;
+    await sync.activateSnapshot('snapshot');
+    assert.equal(await editor.readCursor(account, workspace), '3');
+    assert.equal(await readText(), 'server\none\nlocal\nkey\n');
+    assert.equal(
+      (await editor.readCachedNote(account, workspace, newFile))?.text,
+      'another note\n',
+    );
+  } finally {
+    await sync.close();
+    await editor.close();
+  }
+});
+
 await test('a new staging keeps the revisions that an earlier one stored', async () => {
   // Record 0176. A reload during a first sync, or a save that went first,
   // staged a new snapshot that read every revision again.

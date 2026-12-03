@@ -10,7 +10,11 @@
 import { syncProtocolVersion, type TaskFeedRecord } from '@notesapp/core';
 import { applyTaskRecord, replaceTaskMirror } from './task-mirror.ts';
 import { confirmTaskAnswers, confirmTaskFeed } from './tasks.ts';
-import { applyServerWork, writeDocumentRow } from './documents.ts';
+import {
+  applyServerWork,
+  writeDocumentRow,
+  writeSnapshotDocuments,
+} from './documents.ts';
 import { stageSnapshot } from './snapshot-stage.ts';
 import { storeSnapshotRevisions } from './snapshot-content.ts';
 import { validateLegacySave } from '../legacy-records.ts';
@@ -279,6 +283,11 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
             const byFile = new Map<string, SnapshotItemRow>();
             for (const item of byRevision.values())
               byFile.set(item.fileId, item);
+            await writeSnapshotDocuments(
+              tables,
+              { serverOrigin, accountId, workspaceId },
+              byFile.values(),
+            );
             const range = partitionRange(serverOrigin, accountId, workspaceId);
             // Reuse the pre-snapshot file list when checking for purges. The
             // draft index lets files without drafts skip the head reads.
@@ -302,25 +311,8 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               if (Array.isArray(key) && typeof key[3] === 'string')
                 filesWithDrafts.add(key[3]);
             }
+            const acceptedRows: FileRow[] = [];
             for (const item of byFile.values()) {
-              // A snapshot is the whole state of the workspace at its cursor,
-              // so it carries the whole document of every note. The device
-              // starts from that document, which is what keeps its first save
-              // a merge of one text rather than two (record 0081).
-              if (item.document !== null && item.epoch !== null) {
-                const applied = await applyServerWork(
-                  tables,
-                  {
-                    serverOrigin,
-                    accountId,
-                    workspaceId,
-                    fileId: item.fileId,
-                  },
-                  item.epoch,
-                  { kind: 'document', document: item.document },
-                );
-                await writeDocumentRow(tables, applied.row);
-              }
               const file = knownFiles.get(item.fileId) ?? null;
               const hasDrafts = filesWithDrafts.has(item.fileId);
               const heads: HeadState[] = [];
@@ -354,7 +346,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                       heads,
                     ))));
               if (!dirty) {
-                await tables.acceptedFiles.put({
+                acceptedRows.push({
                   serverOrigin,
                   accountId,
                   workspaceId,
@@ -381,7 +373,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                 // The accepted head follows the snapshot, but the path, the
                 // deletion state, and the local head keep whatever local
                 // work set. A remote head never replaces a dirty copy.
-                await tables.acceptedFiles.put({
+                acceptedRows.push({
                   ...file,
                   acceptedHeadRevisionId: item.revisionId,
                   acceptedHeadDigest: item.digest,
@@ -392,6 +384,8 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                 });
               }
             }
+            if (acceptedRows.length > 0)
+              await tables.acceptedFiles.bulkPut(acceptedRows);
             // A full snapshot is the whole server state at its cursor. Any
             // file this device still holds that the snapshot leaves out was
             // removed on the server, so it is forgotten. A file with queued

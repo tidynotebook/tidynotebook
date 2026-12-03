@@ -38,6 +38,7 @@ import {
   partitionRange,
   type DocumentRow,
   type DocumentUpdateRow,
+  type SnapshotItemRow,
   type Tables,
 } from '../database.ts';
 import {
@@ -215,6 +216,102 @@ export async function writeDocumentRow(
       .equals([row.serverOrigin, row.accountId, row.workspaceId, row.fileId])
       .delete();
   return written;
+}
+
+export async function writeSnapshotDocuments(
+  tables: Tables,
+  partition: Omit<DocumentKey, 'fileId'>,
+  items: Iterable<SnapshotItemRow>,
+): Promise<void> {
+  const { serverOrigin, accountId, workspaceId } = partition;
+  const incoming: DocumentRow[] = [];
+  for (const { fileId, document, epoch, documentVector } of items) {
+    if (document === null || epoch === null) continue;
+    incoming.push({
+      ...partition,
+      fileId,
+      bytes: document,
+      epoch,
+      appliedVector: documentVector ?? documentStateVector(document),
+    });
+  }
+  if (incoming.length === 0) return;
+
+  const range = partitionRange(serverOrigin, accountId, workspaceId);
+  const fileIds = new Set(incoming.map((row) => row.fileId));
+  const pendingByFile = new Map<string, DocumentUpdateRow[]>();
+  for (const stored of await tables.documentUpdates
+    .where('[serverOrigin+accountId+workspaceId+fileId]')
+    .between(range.lower, range.upper, true, true)
+    .toArray()) {
+    if (!fileIds.has(stored.fileId)) continue;
+    const update = validateDocumentUpdate(stored);
+    const updates = pendingByFile.get(update.fileId);
+    if (updates === undefined) pendingByFile.set(update.fileId, [update]);
+    else updates.push(update);
+  }
+
+  const keysToDelete: [string, string, string, string, string][] = [];
+  const batchSize = 64;
+  for (let offset = 0; offset < incoming.length; offset += batchSize) {
+    const batch = incoming.slice(offset, offset + batchSize);
+    const existing = await tables.documents.bulkGet(
+      batch.map(({ fileId }) => [serverOrigin, accountId, workspaceId, fileId]),
+    );
+    const written = batch.map((row, index) => {
+      const stored = existing[index];
+      const current = stored === undefined ? null : validateDocument(stored);
+      const sameGeneration = current?.epoch === row.epoch ? current : null;
+      let bytes = row.bytes;
+      if (
+        sameGeneration !== null &&
+        !bytesEqual(bytes, sameGeneration.bytes) &&
+        stateVectorCovers(row.appliedVector, sameGeneration.appliedVector)
+      ) {
+        // Pending keys can depend on local work that another tab already folded.
+        const delta = encodeDocumentDelta(
+          sameGeneration.bytes,
+          sameGeneration.appliedVector,
+        );
+        const joined = applyDocumentUpdate(bytes, delta);
+        if (!joined.ok)
+          throw new LocalStorageError(
+            'stale',
+            `the snapshot cannot join local work: ${joined.refusal}`,
+          );
+        bytes = joined.value.document;
+      }
+      const pending = pendingByFile.get(row.fileId) ?? [];
+      for (const { updateId } of pending)
+        keysToDelete.push([
+          serverOrigin,
+          accountId,
+          workspaceId,
+          row.fileId,
+          updateId,
+        ]);
+      return keepAcknowledged(
+        {
+          ...row,
+          bytes: foldUpdates(
+            bytes,
+            pending.filter((update) => update.epoch === row.epoch),
+          ),
+        },
+        sameGeneration?.acknowledgedVector,
+      );
+    });
+    await tables.documents.bulkPut(written);
+  }
+  if (keysToDelete.length > 0)
+    await tables.documentUpdates.bulkDelete(keysToDelete);
+}
+
+function bytesEqual(left: Uint8Array, right: Uint8Array): boolean {
+  return (
+    left.length === right.length &&
+    left.every((value, index) => value === right[index])
+  );
 }
 
 /**

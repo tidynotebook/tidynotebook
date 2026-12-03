@@ -1,4 +1,5 @@
 import type { SnapshotRevision } from '@notesapp/sync';
+import { documentStateVector } from '@notesapp/note-document';
 import { guard, type ContentRow, type SnapshotItemRow } from '../database.ts';
 import { byteLength, type LocalStoreContext } from './shared.ts';
 
@@ -10,32 +11,40 @@ export function storeSnapshotRevisions(
   revisions: readonly SnapshotRevision[],
 ): Promise<void> {
   const { serverOrigin, db, tables, nowIso } = ctx;
-  return guard('storing snapshot revisions', () =>
-    db.transaction('rw', [tables.contents, tables.snapshotItems], async () => {
-      const contents: ContentRow[] = [];
-      const items: SnapshotItemRow[] = [];
-      const storedAt = nowIso();
-      for (const { text, ...revision } of revisions) {
-        if (text !== null)
-          contents.push({
-            serverOrigin,
-            accountId,
-            workspaceId,
-            digest: revision.digest,
-            text,
-            bytes: null,
-            size: byteLength(text),
-          });
-        items.push({
-          ...revision,
+  return guard('storing snapshot revisions', async () => {
+    const contents: ContentRow[] = [];
+    const items: SnapshotItemRow[] = [];
+    const storedAt = nowIso();
+    for (const { text, ...revision } of revisions) {
+      if (text !== null)
+        contents.push({
           serverOrigin,
           accountId,
           workspaceId,
-          storedAt,
+          digest: revision.digest,
+          text,
+          bytes: null,
+          size: byteLength(text),
         });
-      }
-      if (contents.length > 0) await tables.contents.bulkPut(contents);
-      await tables.snapshotItems.bulkPut(items);
-    }),
-  );
+      items.push({
+        ...revision,
+        serverOrigin,
+        accountId,
+        workspaceId,
+        storedAt,
+        documentVector:
+          revision.document === null || revision.epoch === null
+            ? null
+            : documentStateVector(revision.document),
+      });
+    }
+    await db.transaction(
+      'rw',
+      [tables.contents, tables.snapshotItems],
+      async () => {
+        if (contents.length > 0) await tables.contents.bulkPut(contents);
+        await tables.snapshotItems.bulkPut(items);
+      },
+    );
+  });
 }
