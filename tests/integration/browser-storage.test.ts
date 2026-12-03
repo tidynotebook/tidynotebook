@@ -6978,6 +6978,14 @@ await test('acknowledged quick actions stay visible while the task feed catches 
       { kind: 'task', task: first },
       { kind: 'task', task: second },
     );
+    const firstRead = local.tasks.readView(account, workspace);
+    assert.equal(local.tasks.readView(account, workspace), firstRead);
+    const otherRead = local.tasks.readView(account, 'other-workspace');
+    assert.notEqual(otherRead, firstRead);
+    await Promise.all([firstRead, otherRead]);
+    const laterRead = local.tasks.readView(account, workspace);
+    assert.notEqual(laterRead, firstRead);
+    await laterRead;
     assert.deepEqual(await view(), {
       today: ['first', 'second'],
       completed: [],
