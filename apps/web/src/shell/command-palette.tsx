@@ -1,5 +1,6 @@
 import { deadlineLabel } from '../features/tasks/task-facts.tsx';
 import { useTasks } from '../features/tasks/use-tasks.ts';
+import { taskDeadlineList } from '../features/tasks/lists.ts';
 import {
   fixedRegionClasses,
   observeElementScrollEdges,
@@ -70,6 +71,7 @@ import {
   rankActions,
   rankChoices,
   rankNotes,
+  rankTasks,
   type NoteMatch,
   type PaletteAction,
   type PaletteChoice,
@@ -105,9 +107,10 @@ type Row =
   | {
       readonly kind: 'task';
       readonly id: string;
-      readonly taskId: string;
+      readonly to: string;
       readonly due: string;
       readonly title: string;
+      readonly excerpt: string;
     }
   | { readonly kind: 'note'; readonly id: string; readonly match: NoteMatch }
   | {
@@ -383,24 +386,25 @@ function PaletteDialog({
         suggested: true,
       });
     }
-    const needle = query.trim().toLocaleLowerCase();
-    const taskRows: Row[] = needle
-      ? taskView.tasks
-          .filter(
-            (task) =>
-              !task.trashedAt &&
-              task.title.toLocaleLowerCase().includes(needle),
-          )
-          .slice(0, noteLimit)
-          .map((task) => ({
-            kind: 'task',
-            id: 'palette-task-' + task.id,
-            taskId: task.id,
-            title: task.title,
-            due: task.due
-              ? deadlineLabel(task.due, Date.now(), taskView.zoneOf(task))
-              : '',
-          }))
+    const now = Date.now();
+    const taskRows = taskView.role
+      ? rankTasks(query, taskView.tasks, noteLimit).map(
+          ({ task, excerpt }): Row => {
+            const zone = taskView.zoneOf(task);
+            const list =
+              task.state === 'completed'
+                ? 'completed'
+                : taskDeadlineList(task, now, zone);
+            return {
+              kind: 'task',
+              id: 'palette-task-' + task.id,
+              to: `/w/${workspaceId}/tasks/${list}/${encodeURIComponent(task.id)}`,
+              title: task.title,
+              excerpt,
+              due: task.due ? deadlineLabel(task.due, now, zone) : '',
+            };
+          },
+        )
       : [];
     return [...noteRows, ...taskRows, ...actionRows];
   }, [
@@ -409,6 +413,8 @@ function PaletteDialog({
     notes,
     content.hits,
     actions,
+    workspaceId,
+    taskView.role,
     taskView.tasks,
     taskView.zoneOf,
   ]);
@@ -433,12 +439,7 @@ function PaletteDialog({
     if (row === undefined) return;
     if (row.kind === 'task') {
       closeThen(() => {
-        void navigate(
-          '/w/' +
-            workspaceId +
-            '/tasks/today/' +
-            encodeURIComponent(row.taskId),
-        );
+        void navigate(row.to);
       });
       return;
     }
@@ -501,13 +502,18 @@ function PaletteDialog({
   const firstAction = rows.findIndex((row) => row.kind === 'action');
   const firstChoice = rows.findIndex((row) => row.kind === 'choice');
   const placeholder = step?.placeholder ?? 'Search notes, tasks, and actions';
-  const searchStatus = content.pending
-    ? 'Searching...'
-    : query.trim() !== '' && firstNote < 0 && firstTask < 0
-      ? 'No notes or tasks match.'
-      : rows.length === 0
-        ? 'No notes or actions are available.'
-        : '';
+  const searchStatus =
+    content.pending ||
+    (query.trim() !== '' &&
+      taskView.role &&
+      taskView.loading &&
+      !taskView.failed)
+      ? 'Searching...'
+      : query.trim() !== '' && firstNote < 0 && firstTask < 0
+        ? 'No notes or tasks match.'
+        : rows.length === 0
+          ? 'No notes or actions are available.'
+          : '';
   const announcement =
     step === null || stepAction === null || stepChoices === null
       ? ''
@@ -604,6 +610,13 @@ function PaletteDialog({
           >
             In {workspaceName}
             {content.offline ? ' · Offline, results from this device' : ''}
+            {query.trim() === '' ? null : (
+              <span className="block">
+                {taskView.failed
+                  ? 'Tasks could not be read from this device.'
+                  : 'Task results only include tasks saved on this device.'}
+              </span>
+            )}
           </Inset>
         ) : null}
         {step === null && searchStatus !== '' ? (
@@ -698,7 +711,14 @@ function PaletteDialog({
                 </span>
                 {row.kind === 'task' ? (
                   <>
-                    <span className="min-w-0 flex-1 truncate">{row.title}</span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate">{row.title}</span>
+                      {row.excerpt && (
+                        <span className="truncate text-secondary text-muted">
+                          {row.excerpt}
+                        </span>
+                      )}
+                    </span>
                     {row.due && (
                       <span className="shrink-0 text-secondary text-muted">
                         {row.due}
