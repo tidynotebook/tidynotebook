@@ -13,6 +13,7 @@ import {
   noteRequired,
   objectSchema,
   record,
+  rows,
   result,
   text,
   ToolFailure,
@@ -232,14 +233,88 @@ const createNote = writeTool(
     );
   },
 );
+async function restoreTarget(
+  call: ContractCall,
+  params: { workspaceId: string; fileId: string },
+  revisionId: string,
+  deleted: boolean,
+) {
+  const target = await writeContract(call, 'getRevision', {
+    params: { workspaceId: params.workspaceId, revisionId },
+    query: { content: 'text' },
+  });
+  if (
+    target.fileId !== params.fileId ||
+    target.kind !== 'note' ||
+    target.deleted !== deleted
+  )
+    throw new ToolFailure(
+      deleted
+        ? 'Use the deleted version of this note from list_notes with trash set to true.'
+        : 'Use a saved version of this note from list_note_history.',
+    );
+}
+
+async function restoreDeletedNote(
+  input: Record<string, unknown>,
+  call: ContractCall,
+) {
+  const params = {
+    workspaceId: text(input, 'workspaceId'),
+    fileId: text(input, 'fileId'),
+  };
+  const expectedHead = text(input, 'version');
+  await restoreTarget(call, params, expectedHead, true);
+  return accepted(
+    params.workspaceId,
+    await writeContract(call, 'restoreFile', {
+      params,
+      body: { ...ids(), expectedHead, clientTime: new Date().toISOString() },
+    }),
+  );
+}
+
+async function restoreNoteVersion(
+  head: Awaited<ReturnType<typeof current>>,
+  targetRevisionId: string,
+  call: ContractCall,
+) {
+  const expectedHead = text(head.head, 'revisionId');
+  if (expectedHead === targetRevisionId)
+    return unchanged(head.params.workspaceId, head.file, head.head);
+  await restoreTarget(call, head.params, targetRevisionId, false);
+  const answer = await writeContract(call, 'restoreRevision', {
+    params: head.params,
+    body: {
+      ...ids(),
+      expectedHead,
+      targetRevisionId,
+      path: text(head.file, 'path'),
+      clientTime: new Date().toISOString(),
+      message: null,
+    },
+  });
+  return accepted(head.params.workspaceId, {
+    revision: rows(answer, 'revisions')[0],
+  });
+}
+
 const editNote = writeTool(
   {
     name: 'edit_note',
     description:
-      'Edit the version of a note that you read. Supply text for a whole replacement, or oldText and newText for one exact match. Read the note again after a refused version or match.',
+      'Edit the version of a note that you read. Supply text for a whole replacement, or oldText and newText for one exact match. Use restoreVersion to restore earlier text while keeping the current path. To restore from Trash, set restoreFromTrash to true and pass the deleted version from list_notes with trash set to true.',
     inputSchema: {
       type: 'object',
       oneOf: [
+        objectSchema({ ...noteInput, restoreVersion: idSchema }, [
+          ...noteKeys,
+          'restoreVersion',
+        ]),
+        objectSchema({ ...noteInput, restoreFromTrash: { const: true } }, [
+          ...noteKeys,
+          'restoreFromTrash',
+        ]),
         objectSchema({ ...noteInput, text: textSchema }, [...noteKeys, 'text']),
         objectSchema(
           {
@@ -252,9 +327,12 @@ const editNote = writeTool(
       ],
     },
   },
-  ['getFile', 'updateFile'],
+  ['getFile', 'updateFile', 'getRevision', 'restoreFile', 'restoreRevision'],
   async (input, call) => {
+    if (input.restoreFromTrash === true) return restoreDeletedNote(input, call);
     const head = await current(input, call);
+    if (typeof input.restoreVersion === 'string')
+      return restoreNoteVersion(head, input.restoreVersion, call);
     let next: string;
     if (typeof input.text === 'string') next = input.text;
     else {
@@ -334,7 +412,7 @@ const trashNote = writeTool(
   {
     name: 'move_note_to_trash',
     description:
-      'Move the version of a note that you read to Trash. Restore in the application can undo this change. Read the note again when its version changes.',
+      'Move the version of a note that you read to Trash. Use edit_note with restoreFromTrash to undo this change. Read the note again when its version changes.',
     inputSchema: objectSchema(noteInput, noteKeys),
   },
   ['getFile', 'deleteFile'],

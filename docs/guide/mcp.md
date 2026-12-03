@@ -185,6 +185,18 @@ keep this version check. Ask the assistant to read the note again before
 it tries a refused change. An edit that starts before a concurrent move to
 Trash can bring the note back. Both versions stay in History.
 
+### Restore a note
+
+To restore earlier text and keep the current note name, use `edit_note`.
+Pass `version` for the current version and `restoreVersion` for the earlier
+version from `list_note_history`. The restored text becomes a new History
+version.
+
+To restore from Trash, set `trash` to true in `list_notes` to find the deleted
+note and its version. Use `edit_note` with that `version` and set
+`restoreFromTrash` to true. The restore returns the file ID and actual path.
+When the old name is already in use, the note gets a restored name.
+
 ## Work with tasks
 
 Task access is separate from note access. With **Read**, the assistant can

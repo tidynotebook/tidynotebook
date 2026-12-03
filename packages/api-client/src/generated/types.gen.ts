@@ -2922,6 +2922,10 @@ export type RestoreFileInput = {
     deviceId: DeviceId;
     clientTime: string;
     revisionId: Uuid;
+    /**
+     * The tombstone the caller saw. If absent, the server uses the current tombstone.
+     */
+    expectedHead?: Uuid;
 };
 
 /**

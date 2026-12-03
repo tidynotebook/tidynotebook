@@ -93,6 +93,7 @@ export function listDeletedFiles(
 export type RestoreFileInput = {
   readonly workspaceId: string;
   readonly fileId: string;
+  readonly expectedHead?: string;
   /** The identifier that the client assigns to the un-deleting revision. */
   readonly revisionId: string;
   readonly ids: SubmissionIds;
@@ -116,8 +117,7 @@ type RestorePlan = {
 async function planRestore(
   store: WorkspaceStore,
   actor: Actor,
-  workspaceId: string,
-  fileId: string,
+  { workspaceId, fileId, expectedHead }: RestoreFileInput,
 ): Promise<Result<RestorePlan>> {
   return store.transact<Result<RestorePlan>>(
     actor,
@@ -137,6 +137,9 @@ async function planRestore(
       // answer does not describe a state the caller may not act on.
       if (file === null || !file.deleted || file.headRevisionId === null)
         return fail('not_found', [fileId]);
+
+      if (expectedHead !== undefined && file.headRevisionId !== expectedHead)
+        return fail('stale_head', [fileId]);
 
       const tombstone = await tx.revision(file.headRevisionId);
       if (tombstone === null || !tombstone.deleted)
@@ -206,7 +209,7 @@ export async function restoreFile(
   input: RestoreFileInput,
   digest: string,
 ): Promise<Result<AcceptedChangeset>> {
-  const plan = await planRestore(store, actor, input.workspaceId, input.fileId);
+  const plan = await planRestore(store, actor, input);
   if (!plan.ok) return plan;
   return commitChangeset(
     store,

@@ -165,11 +165,12 @@ async function cursorPage(
         ? { sort: typeof input.sort === 'string' ? input.sort : 'updated' }
         : {}),
     };
-    const answer = await readContract(
-      call,
-      history ? 'listHistory' : 'listFiles',
-      { params, query },
-    );
+    const operation = history
+      ? 'listHistory'
+      : input.trash === true
+        ? 'listDeletedFiles'
+        : 'listFiles';
+    const answer = await readContract(call, operation, { params, query });
     const entries = rows(answer, history ? 'revisions' : 'files');
     const items = history
       ? entries
@@ -206,13 +207,14 @@ const listNotes = readTool(
   {
     name: 'list_notes',
     description:
-      'List one page of notes in a workspace by path or by latest change. Pass nextCursor as cursor with the same sort to continue. A page can be empty when it contains only attachments.',
+      'List one page of notes in a workspace by path or by latest change. Set trash to true to list deleted notes and their deleted versions. Pass nextCursor as cursor with the same sort and trash setting to continue. A page can be empty when it contains only attachments.',
     inputSchema: objectSchema(
       {
         workspaceId: idSchema,
         limit: limitSchema,
         cursor: cursorSchema,
         sort: { enum: ['path', 'updated'] },
+        trash: { type: 'boolean' },
       },
       ['workspaceId'],
     ),
@@ -221,7 +223,7 @@ const listNotes = readTool(
       ['notes', 'nextCursor'],
     ),
   },
-  ['listFiles'],
+  ['listFiles', 'listDeletedFiles'],
   (input, call) => cursorPage(input, call, false),
 );
 
