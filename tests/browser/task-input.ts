@@ -25,7 +25,7 @@ function browser(...args: string[]) {
 const inbox = new URL('/w/' + workspace + '/tasks/inbox', origin).href;
 browser('set', 'viewport', '1440', '900');
 browser('open', inbox);
-const headerAdd = '.ui-page-header button';
+const headerAdd = '.ui-page-header button[aria-controls="task-line"]';
 browser('wait', headerAdd);
 assert.equal(browser('get', 'text', headerAdd), 'Add task');
 browser('focus', headerAdd);
@@ -36,12 +36,16 @@ assert.equal(
   'true',
 );
 assert.equal(browser('get', 'attr', '#task-title', 'aria-required'), 'true');
+const submitAdd = '#task-line button[type="submit"]';
+assert.equal(browser('get', 'text', submitAdd), 'Add task');
+assert.equal(browser('is', 'enabled', submitAdd), 'false');
 const taskRowFill =
   'getComputedStyle(document.querySelector("#task-title").closest(".ui-tree-row")).backgroundColor';
 const composerFill = browser('eval', taskRowFill);
 assert.notEqual(composerFill, '"rgba(0, 0, 0, 0)"');
 browser('fill', '#task-title', 'p1');
 browser('wait', '#task-line [aria-label="Priority, P1"]');
+assert.equal(browser('is', 'enabled', submitAdd), 'false');
 browser('press', 'Enter');
 assert.equal(browser('get', 'value', '#task-title'), 'p1');
 browser('fill', '#task-title', title);
@@ -129,7 +133,9 @@ waitFor("!document.querySelector('#task-title')");
 browser('click', headerAdd);
 browser('press', 'Escape');
 waitFor(
-  "document.activeElement === document.querySelector('.ui-page-header button')",
+  'document.activeElement === document.querySelector(' +
+    JSON.stringify(headerAdd) +
+    ')',
 );
 const savedRow = '[data-task-row]:has(' + check + ') [data-task-list-row]';
 browser('wait', savedRow);
@@ -258,13 +264,14 @@ for (const selector of [
 
 browser('open', new URL('/w/' + workspace + '/tasks/inbox?add=1', origin).href);
 browser('wait', '#task-title');
-for (const rowTitle of [
+for (const [index, rowTitle] of [
   'Keyboard alpha ',
   'Keyboard beta ',
   'Keyboard gamma ',
-]) {
+].entries()) {
   browser('fill', '#task-title', rowTitle + title.slice(-8));
-  browser('press', 'Enter');
+  if (index === 0) browser('click', submitAdd);
+  else browser('press', 'Enter');
   waitFor(
     "document.activeElement?.id === 'task-title' && document.activeElement.value === ''",
   );
@@ -306,6 +313,54 @@ waitFor(
 );
 browser('find', 'role', 'button', 'click', '--name', 'Reopen', '--exact');
 waitFor(rows + '.length === ' + count);
+
+const checkLabel = 'Complete Keyboard alpha ' + title.slice(-8);
+const keyboardCheck = 'button[aria-label=' + JSON.stringify(checkLabel) + ']';
+const keyboardRowIndex = Number(
+  browser(
+    'eval',
+    rows +
+      '.findIndex(row => row.parentElement.querySelector(' +
+      JSON.stringify(keyboardCheck) +
+      '))',
+  ),
+);
+assert.ok(keyboardRowIndex >= 0);
+const checkFocus = browser(
+  'eval',
+  '(' +
+    rows +
+    '[' +
+    (keyboardRowIndex + 1) +
+    '] ?? ' +
+    rows +
+    '[' +
+    (keyboardRowIndex - 1) +
+    ']).textContent',
+);
+browser('focus', keyboardCheck);
+browser('press', 'Enter');
+waitFor(rows + '.length === ' + (count - 1));
+assert.equal(
+  browser('eval', 'document.activeElement?.textContent'),
+  checkFocus,
+);
+browser('open', new URL('/w/' + workspace + '/tasks/completed', origin).href);
+const reopenCheck =
+  'button[aria-label=' +
+  JSON.stringify('Reopen Keyboard alpha ' + title.slice(-8)) +
+  ']';
+browser('wait', reopenCheck);
+browser('focus', reopenCheck);
+browser('press', 'Enter');
+waitFor('!document.querySelector(' + JSON.stringify(reopenCheck) + ')');
+assert.equal(
+  browser(
+    'eval',
+    'document.activeElement.matches("[data-task-list-row], main h1")',
+  ),
+  'true',
+);
 
 const today = new URL('/w/' + workspace + '/tasks/today', origin).href;
 const upcoming = new URL('/w/' + workspace + '/tasks/upcoming', origin).href;

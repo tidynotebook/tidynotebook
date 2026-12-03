@@ -25,7 +25,7 @@ export async function completeTaskFromList(
     selected?.id === task.id &&
     selected.workspaceId === task.workspaceId
   ) {
-    if ((await context.flush?.()) === false) return;
+    if ((await context.flush?.()) === false) return false;
     context.intent = {
       task,
       before: groups.flatMap(([, items]) => items.map(({ task }) => task)),
@@ -42,4 +42,5 @@ export async function completeTaskFromList(
           body: { ...body, occurrenceId: task.occurrenceId },
         },
   );
+  return true;
 }

@@ -12,7 +12,7 @@ import {
   taskLists,
   type TaskListId,
 } from './lists.ts';
-import { deadlineLabel } from './task-facts.tsx';
+import { deadlineLabel } from './date-labels.ts';
 
 export function newTaskDestination(
   body: CreateTaskInput,
@@ -21,6 +21,7 @@ export function newTaskDestination(
   role: Role,
   list: TaskListId,
   viewedWorkspace: string | null,
+  displayZone: string,
   zoneOf: (task: Task) => string,
 ) {
   const result = createTask(body, {
@@ -49,7 +50,9 @@ export function newTaskDestination(
         taskId: task.id,
         path: '/w/' + workspaceId + '/tasks/' + destination.id,
         label: destination.label,
-        deadline: task.due ? deadlineLabel(task.due, instant, zone) : '',
+        deadline: task.due
+          ? deadlineLabel(task.due, instant, zone, displayZone)
+          : '',
       }
     : null;
 }

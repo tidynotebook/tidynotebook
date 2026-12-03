@@ -47,7 +47,8 @@ import {
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { useNow } from '../../shell/now.ts';
 import { TaskAvatar } from './task-avatar.tsx';
-import { TaskCheck, TaskFacts, dayLabel } from './task-facts.tsx';
+import { TaskCheck, TaskFacts } from './task-facts.tsx';
+import { dayLabel } from './date-labels.ts';
 import { useTaskScope } from './scope.ts';
 import { useTasks } from './use-tasks.ts';
 import { groupTaskRows, rowsForList, taskLists } from './lists.ts';
@@ -275,6 +276,7 @@ function TaskListContent({
         role,
         list.id,
         scope.all ? null : workspaceId,
+        view.zone,
         view.zoneOf,
       ),
     );
@@ -324,14 +326,35 @@ function TaskListContent({
       (removing ? addButton.current : null)
     );
   }
-  async function complete(task: Task, completion?: TaskCompletion) {
+  async function complete(
+    task: Task,
+    completion?: TaskCompletion,
+    trigger?: HTMLButtonElement,
+  ) {
+    const focused = trigger === document.activeElement ? trigger : undefined;
+    const next = focused && rowFocusTarget(focused, 1, 'row');
+    const heading = focused?.closest('main')?.querySelector('h1');
     try {
       const { completeTaskFromList } = await import('./complete.ts');
-      await completeTaskFromList(task, completion, ids(), enqueue, {
-        selected,
-        groups,
-        context: completionContext,
-      });
+      const saved = await completeTaskFromList(
+        task,
+        completion,
+        ids(),
+        enqueue,
+        { selected, groups, context: completionContext },
+      );
+      if (
+        saved &&
+        focused &&
+        (document.activeElement === focused ||
+          (!focused.isConnected && document.activeElement === document.body))
+      ) {
+        if (next?.isConnected && !next.disabled) next.focus();
+        else if (heading?.isConnected) {
+          heading.tabIndex = -1;
+          heading.focus();
+        }
+      }
     } catch {
       setFailure('The task change could not be saved on this device.');
     }
@@ -520,7 +543,11 @@ function TaskListContent({
         title={list.label}
         description={list.id === 'today' ? dayLabel(today, true) : undefined}
         count={view.loading ? undefined : rows.length}
-        actionLayout="inline"
+        actionLayout={
+          list.id === 'assigned-to-me' || list.id === 'assigned-to-others'
+            ? 'cluster'
+            : 'inline'
+        }
         actions={
           list.id === 'completed' ? undefined : (
             <>
@@ -675,7 +702,9 @@ function TaskListContent({
                       scope.roles.get(task.workspaceId) === 'viewer' ||
                       (!!completion && latest.get(task.id) !== completion.id)
                     }
-                    change={() => void complete(task, completion)}
+                    change={(event) =>
+                      void complete(task, completion, event.currentTarget)
+                    }
                   />
                   <button
                     type="button"
@@ -697,12 +726,7 @@ function TaskListContent({
                           scope.roles.get(task.workspaceId) !== 'viewer' &&
                           (!completion || latest.get(task.id) === completion.id)
                         ) {
-                          rowFocusTarget(
-                            event.currentTarget,
-                            1,
-                            'row',
-                          )?.focus();
-                          void complete(task, completion);
+                          void complete(task, completion, event.currentTarget);
                         }
                       }
                     }}
@@ -732,6 +756,8 @@ function TaskListContent({
                         completion={completion}
                         now={now}
                         zone={view.zoneOf(task)}
+                        displayZone={view.zone}
+                        overdueGroup={group === 'Overdue'}
                         workspace={
                           scope.all
                             ? scope.names.get(task.workspaceId)

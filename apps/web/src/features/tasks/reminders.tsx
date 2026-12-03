@@ -31,7 +31,7 @@ import {
   TextField,
   SelectField,
 } from '@notesapp/ui';
-import { dayLabel } from './task-facts.tsx';
+import { dayLabel } from './date-labels.ts';
 import { TaskFieldRow } from './task-choices.tsx';
 import { TaskCalendar } from './task-calendar.tsx';
 import { absoluteReminderTime } from './reminder-time.ts';

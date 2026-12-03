@@ -33,7 +33,7 @@ import {
   syncPushChannel,
 } from '../../pwa/push.ts';
 import { setChannelAttention } from '../../pwa/channel-attention.ts';
-import { NtfySettings } from './ntfy-settings.tsx';
+import { NtfySettings, ntfyTestSent } from './ntfy-settings.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { SettingsSection } from './settings-section.tsx';
 
@@ -142,7 +142,11 @@ export function NotificationSettings() {
                       throw new Error(
                         'The test notification did not reach the service.',
                       );
-                    setMessage('Test notification sent.');
+                    setMessage(
+                      c.kind === 'ntfy'
+                        ? ntfyTestSent
+                        : 'Test notification sent. If you do not see it, check notification settings in the browser and operating system on that device.',
+                    );
                   });
                 }}
               >

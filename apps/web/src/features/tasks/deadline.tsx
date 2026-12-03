@@ -25,7 +25,8 @@ import {
 } from '@notesapp/ui';
 import { writableRepeat } from './input.ts';
 import { localDateOrder, useTaskParser } from './parser.ts';
-import { dayLabel, deadlineLabel, repeatLabel } from './task-facts.tsx';
+import { repeatLabel } from './task-facts.tsx';
+import { dayLabel, deadlineLabel } from './date-labels.ts';
 import { TaskCalendar } from './task-calendar.tsx';
 import { RepeatFields } from './repeat-fields.tsx';
 
@@ -36,6 +37,8 @@ const shortWeekday = new Intl.DateTimeFormat(undefined, {
 });
 type Props = Deadline & {
   zone: string;
+  displayZone: string;
+  now: number;
   needsTime?: boolean;
   disabled?: boolean;
   row?: boolean;
@@ -46,6 +49,9 @@ export function TaskDeadline(props: Props) {
   const id = useId(),
     anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const label = props.due
+    ? deadlineLabel(props.due, props.now, props.zone, props.displayZone, true)
+    : null;
   const close = () => {
     setOpen(false);
     anchor.current?.focus();
@@ -56,12 +62,7 @@ export function TaskDeadline(props: Props) {
         className={!props.row && !props.due ? 'text-muted!' : undefined}
         variant="ghost"
         size={props.row ? 'field' : 'property'}
-        label={
-          'Deadline, ' +
-          (props.due
-            ? deadlineLabel(props.due, Date.now(), props.zone)
-            : 'None')
-        }
+        label={'Deadline, ' + (label ?? 'None')}
         icon={<CalendarIcon />}
         ref={anchor}
         ariaControls={id}
@@ -70,11 +71,7 @@ export function TaskDeadline(props: Props) {
         disabled={props.disabled}
         onClick={() => setOpen(!open)}
       >
-        {props.due
-          ? deadlineLabel(props.due, Date.now(), props.zone)
-          : props.row
-            ? 'None'
-            : 'Deadline'}
+        {label ?? (props.row ? 'None' : 'Deadline')}
       </Button>
       {open && (
         <DeadlineForm

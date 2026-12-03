@@ -1,3 +1,4 @@
+import type { MouseEventHandler } from 'react';
 import {
   BellIcon,
   CalendarIcon,
@@ -10,16 +11,14 @@ import {
   taskCheckTargetClassName,
 } from '@notesapp/ui';
 import {
-  addDays,
-  formatCalendarDate,
-  parseCalendarDate,
-  floatingTimeAt,
   taskDueState,
   type RepeatRule,
   type Task,
   type TaskCompletion,
-  type TaskDue,
 } from '@notesapp/core';
+import { deadlineLabel } from './date-labels.ts';
+
+export { deadlineLabel } from './date-labels.ts';
 
 export function TaskCheck({
   task,
@@ -30,7 +29,7 @@ export function TaskCheck({
   task: Task;
   completed: boolean;
   disabled: boolean;
-  change: () => void;
+  change: MouseEventHandler<HTMLButtonElement>;
 }) {
   return (
     <button
@@ -50,32 +49,6 @@ export function TaskCheck({
       </span>
     </button>
   );
-}
-const shortDay = new Intl.DateTimeFormat('en-GB', {
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-  timeZone: 'UTC',
-});
-const fullDay = new Intl.DateTimeFormat('en-GB', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  timeZone: 'UTC',
-});
-export function dayLabel(date: string, full = false) {
-  return (full ? fullDay : shortDay).format(new Date(date + 'T12:00:00Z'));
-}
-export function deadlineLabel(due: TaskDue, now: number, zone: string) {
-  const today = floatingTimeAt(now, zone).date;
-  const local = parseCalendarDate(today);
-  const day =
-    due.date === today
-      ? 'Today'
-      : local && due.date === formatCalendarDate(addDays(local, 1))
-        ? 'Tomorrow'
-        : dayLabel(due.date);
-  return due.time ? day + ', ' + due.time : day;
 }
 const weekdayNames = [
   '',
@@ -132,12 +105,16 @@ export function TaskFacts({
   task,
   now,
   zone,
+  displayZone,
+  overdueGroup,
   workspace,
   completion,
 }: {
   task: Task;
   now: number;
   zone: string;
+  displayZone: string;
+  overdueGroup: boolean;
   workspace?: string | undefined;
   completion?: TaskCompletion | undefined;
 }) {
@@ -164,7 +141,10 @@ export function TaskFacts({
           }
         >
           <CalendarIcon className="size-icon-property shrink-0" />
-          {deadlineLabel(due, now, zone)}
+          <span>
+            {state === 'overdue' && !overdueGroup && 'Overdue, '}
+            {deadlineLabel(due, now, zone, displayZone)}
+          </span>
         </Inline>
       )}
       {!!task.reminders.length && (
