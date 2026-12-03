@@ -868,7 +868,7 @@ export function Switch({
           aria-label={label}
           aria-checked={checked}
           disabled={disabled}
-          className="inline-flex h-7 w-11 items-center justify-center bg-transparent p-0 coarse:h-touch-target"
+          className={classes.compact}
           onClick={() => onChange(!checked)}
         >
           <span className={classes.track}>
