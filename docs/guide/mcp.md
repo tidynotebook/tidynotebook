@@ -138,8 +138,7 @@ and earlier versions, search, and read backlinks and History. It cannot
 change a note.
 
 **Read and write** also lets the assistant create, edit, rename and move
-notes, and move them to Trash. You can use **Restore** in Trash to bring a
-note back. See [Trash](trash.md).
+notes, and move them to Trash. It can restore notes and earlier versions.
 
 Neither kind of access lets the assistant delete a note for good, publish a
 link, or change accounts, workspaces, members, API keys or connected apps.
@@ -154,14 +153,19 @@ and `nextOffset` as `offset`.
 
 Use `append_to_note` to add whole lines at the end of a note or section. Use
 `patch_note` to insert or replace text, replace a section body, or replace a
-Markdown table row. For example:
+Markdown table row. Give the note's `workspaceId` and `fileId`, then put
+the operations in the `changes` array. For example:
 
 ```json
 {
-  "operation": "replace_table_row",
-  "heading": "## Tracker",
-  "firstCell": "T-54",
-  "text": "| T-54 | Done |"
+  "changes": [
+    {
+      "operation": "replace_table_row",
+      "heading": "## Tracker",
+      "firstCell": "T-54",
+      "text": "| T-54 | Done |"
+    }
+  ]
 }
 ```
 
@@ -223,16 +227,27 @@ use `list_tasks` to read a list, inspect one task or count tasks due today
 or earlier. **Read and write** also allows `create_task`, `update_task` and
 `complete_task`. These tools use structured deadlines, repeats and reminders.
 
-A task created without a workspace goes to your Personal workspace. A client
-can send a source link and a stable source key. A second creation with that key
-from the same client in the same workspace returns the existing task. To reopen
-a task, use the completion ID from the last completion.
+A task created without a workspace goes to your Personal workspace. The
+default list is Inbox. For future deadlines, set `list` to `upcoming`.
+Set `scope` to `all` to read upcoming tasks across workspaces. Pass
+`nextCursor` as `cursor` with the same list and scope to read more.
+
+For a timed deadline, use `due: { "date": "2030-12-04", "time": "09:00" }`.
+The time follows the assignee's account, or yours if you leave the task
+unassigned. Use UTC if that account has no saved time zone. Convert from a
+different zone before you send the time. For a deadline with no time, give
+only the date. The account can add an automatic reminder for a timed
+deadline. Find reminders by kind or ID.
+
+A stable `source.key` returns the existing task on a repeated creation from
+the same client in the same workspace. To reopen a task, use the revision and
+completion ID from the last completion.
 
 ## Revoke a connected app
 
 1. Select your avatar at the right end of the header, then select **Settings**.
-2. Go to **Connected apps**. Each row shows the name that the app claims,
-   its client identity, its access and the time since its last use.
+2. Open **API keys and apps**, then find **Connected apps**. Each row shows
+   the app's name, client identity, access and last use.
 3. Select **Revoke** for the app, then select **Revoke app** to confirm.
 
 The app loses access at once. You can connect it again later. Revoke cannot

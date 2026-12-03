@@ -143,3 +143,32 @@ await test('a registered handler gets no notification, progress or logging conte
   await runTool(tool, {}, () => Promise.resolve({ status: 200, body: {} }));
   assert.equal(ran, true);
 });
+
+await test('an invalid task cursor tells the caller how to restart the list', async () => {
+  const tool = mcpTools.find(
+    ({ definition }) => definition.name === 'list_tasks',
+  );
+  assert.ok(tool);
+  const cursor = 'invalid-cursor';
+  const reply = await runTool(
+    tool,
+    {
+      workspaceId: '14871a5a-da1a-4e90-94da-45c79ac85341',
+      list: 'upcoming',
+      cursor,
+    },
+    (operation, input) => {
+      assert.equal(operation, 'listTasks');
+      assert.equal(input?.query?.cursor, cursor);
+      return Promise.resolve({
+        status: 422,
+        body: { code: 'invalid_content' },
+      });
+    },
+  );
+  assert.equal(reply.isError, true);
+  assert.match(
+    JSON.stringify(reply.content),
+    /Start the list again without a cursor/,
+  );
+});
