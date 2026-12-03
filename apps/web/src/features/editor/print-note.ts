@@ -60,8 +60,15 @@ function renderDiagrams(
             framePath: diagramFramePath,
             expanded: true,
             onSize: (size) => {
-              const width = root.clientWidth - size.paddingX * 2;
-              frame.setScale(Math.min(1, width / size.width));
+              // A diagram frame must fit on one sheet of paper.
+              const room = root.clientWidth;
+              frame.setScale(
+                Math.min(
+                  1,
+                  (room - size.paddingX * 2) / size.width,
+                  (room - size.paddingY * 2) / size.height,
+                ),
+              );
               source.hidden = true;
               resolve();
             },
