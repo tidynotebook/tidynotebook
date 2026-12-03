@@ -91,16 +91,17 @@ function linksTo(file: LocalSearchFile, targetPath: string): boolean {
 export function localBacklinks(
   targetFileId: string,
   files: readonly LocalSearchFile[],
+  acceptedPath?: string,
 ): readonly LocalBacklink[] | null {
   const latest = new Map<string, LocalSearchFile>();
   for (const file of files) latest.set(file.fileId, file);
-  const target = latest.get(targetFileId);
+  const target = latest.get(targetFileId)?.path ?? acceptedPath;
   if (target === undefined) return null;
-  const names = spellings(baseName(target.path));
+  const names = spellings(baseName(target));
   const found: LocalBacklink[] = [];
   for (const file of latest.values()) {
     if (!canHoldLink(file.text, names)) continue;
-    if (!linksTo(file, target.path)) continue;
+    if (!linksTo(file, target)) continue;
     found.push({
       fileId: file.fileId,
       path: file.path,

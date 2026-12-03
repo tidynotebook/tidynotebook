@@ -1784,6 +1784,66 @@ await test('a restore from the server puts a deleted note back in the tree', asy
   await store.close();
 });
 
+await test('a draft-only search reads leading drafts from this workspace', async () => {
+  const backend = createBackend('search-drafts-only');
+  const store = await openLocalStore(origin, backend.options());
+  const account = randomUUID();
+  const workspace = randomUUID();
+  const fileId = randomUUID();
+  const text = '# Accepted note\n';
+  const digest = await contentDigest(text);
+  await store.applyRemoteChanges(
+    account,
+    workspace,
+    [
+      {
+        file: {
+          fileId,
+          path: 'accepted.md',
+          fileKind: 'note',
+          revisionId: 'accepted-revision',
+          digest,
+          text,
+          document: null,
+          deleted: false,
+        },
+        purgedFileId: null,
+      },
+    ],
+    '1',
+  );
+  try {
+    assert.deepEqual(await store.listSearchFiles(account, workspace, true), []);
+    const localId = randomUUID();
+    await store.saveDraft(
+      draftOf(account, workspace, localId, 'new-copy', 'Local work'),
+    );
+    await store.saveDraft(
+      draftOf(
+        account,
+        randomUUID(),
+        randomUUID(),
+        'other-copy',
+        'Other workspace',
+      ),
+    );
+    await store.saveDraft(
+      draftOf(account, workspace, fileId, 'old-copy', 'Old work', {
+        baseRevisionId: 'old-revision',
+        path: 'accepted.md',
+      }),
+    );
+    const drafts = await store.listSearchFiles(account, workspace, true);
+    assert.deepEqual(
+      drafts.map(({ fileId, text }) => ({ fileId, text })),
+      [{ fileId: localId, text: 'Local work' }],
+    );
+    assert.equal((await store.listSearchFiles(account, workspace)).length, 2);
+  } finally {
+    await store.close();
+  }
+});
+
 await test('a restore reaches a device whose deletion draft holds the text', async () => {
   const backend = createBackend('restored-with-draft');
   const store = await openLocalStore(origin, backend.options());

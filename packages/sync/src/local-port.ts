@@ -1221,10 +1221,11 @@ export type LocalStore = {
     update: Uint8Array,
   ): Promise<NoteDocument>;
 
-  /** Accepted local note bodies with current drafts applied over them. */
+  /** Local note bodies with current drafts applied, or the leading drafts alone. */
   listSearchFiles(
     accountId: string,
     workspaceId: string,
+    draftsOnly?: boolean,
   ): Promise<readonly LocalSearchFile[]>;
 
   /** Whether the content body of one digest is stored locally. */

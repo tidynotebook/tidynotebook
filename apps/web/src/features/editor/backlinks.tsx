@@ -39,44 +39,55 @@ function useBacklinks(
   workspaceId: string,
   fileId: string,
   read: ServerBacklinkRead,
+  notePath: string | undefined,
   attempt: number,
 ): BacklinksState {
   const [state, setState] = useState<BacklinksState>({ kind: 'loading' });
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     setState({ kind: 'loading' });
     if (read === 'wait') return;
-    const device = store
-      .listSearchFiles(accountId, workspaceId)
-      .then((files) => localBacklinks(fileId, files))
-      .catch((): readonly BacklinkRow[] | null => null);
     // A request with no connection cannot answer, so the device answers alone
     // and the list is marked. A note that the server does not hold has no
     // server link, so nothing is asked. The hook reads again when either
     // fact changes, because `read` is one of its inputs.
     const server =
       read === 'ask'
-        ? listBacklinks({ path: { workspaceId, fileId } }).then((answer) =>
-            serverBacklinkRows({
-              status: answer.response?.status ?? 0,
-              rows:
-                answer.error !== undefined || answer.data === undefined
-                  ? null
-                  : answer.data.backlinks.map((item): BacklinkRow => ({
-                      fileId: item.fileId,
-                      path: item.path,
-                    })),
-            }),
-          )
+        ? listBacklinks({
+            path: { workspaceId, fileId },
+            signal: controller.signal,
+          })
+            .then((answer) =>
+              serverBacklinkRows({
+                status: answer.response?.status ?? 0,
+                rows:
+                  answer.error !== undefined || answer.data === undefined
+                    ? null
+                    : answer.data.backlinks.map((item): BacklinkRow => ({
+                        fileId: item.fileId,
+                        path: item.path,
+                      })),
+              }),
+            )
+            .catch(() => null)
         : Promise.resolve(read === 'empty' ? [] : null);
-    void Promise.all([server, device]).then(([serverRows, deviceRows]) => {
-      if (!cancelled) setState(backlinksState(serverRows, deviceRows));
+    void server.then(async (serverRows) => {
+      if (controller.signal.aborted) return;
+      // Only drafts can add to the server's accepted link index.
+      const draftsOnly =
+        read === 'ask' && serverRows !== null && notePath !== undefined;
+      const deviceRows = await store
+        .listSearchFiles(accountId, workspaceId, draftsOnly)
+        .then((files) =>
+          localBacklinks(fileId, files, draftsOnly ? notePath : undefined),
+        )
+        .catch(() => null);
+      if (!controller.signal.aborted)
+        setState(backlinksState(serverRows, deviceRows));
     });
-    return () => {
-      cancelled = true;
-    };
-  }, [store, accountId, workspaceId, fileId, read, attempt]);
+    return () => controller.abort();
+  }, [store, accountId, workspaceId, fileId, read, notePath, attempt]);
 
   return state;
 }
@@ -108,6 +119,7 @@ export function Backlinks({
     workspaceId,
     fileId,
     read,
+    note?.path,
     attempt,
   );
 

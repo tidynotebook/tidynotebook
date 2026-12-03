@@ -289,17 +289,43 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
       );
     },
 
-    listSearchFiles(accountId: string, workspaceId: string) {
+    listSearchFiles(
+      accountId: string,
+      workspaceId: string,
+      draftsOnly = false,
+    ) {
       return guard('reading local search content', () =>
         db.transaction(
           'r',
-          [tables.acceptedFiles, tables.contents, tables.drafts],
+          draftsOnly
+            ? [tables.acceptedFiles, tables.drafts]
+            : [tables.acceptedFiles, tables.contents, tables.drafts],
           async () => {
             const range = partitionRange(serverOrigin, accountId, workspaceId);
-            const acceptedRows: unknown[] = await tables.acceptedFiles
+            const drafts: unknown[] = await tables.drafts
               .where('[serverOrigin+accountId+workspaceId+fileId]')
               .between(range.lower, range.upper, true, true)
               .toArray();
+            const latest = new Map<string, DraftRow>();
+            for (const raw of drafts) {
+              const draft = validateDraft(raw);
+              const seen = latest.get(draft.fileId);
+              if (seen === undefined || seen.sequence < draft.sequence)
+                latest.set(draft.fileId, draft);
+            }
+            const acceptedRows: unknown[] = draftsOnly
+              ? await tables.acceptedFiles.bulkGet(
+                  [...latest.keys()].map((id) => [
+                    serverOrigin,
+                    accountId,
+                    workspaceId,
+                    id,
+                  ]),
+                )
+              : await tables.acceptedFiles
+                  .where('[serverOrigin+accountId+workspaceId+fileId]')
+                  .between(range.lower, range.upper, true, true)
+                  .toArray();
             const result = new Map<
               string,
               {
@@ -311,9 +337,11 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
             >();
             const accepted = new Map<string, FileRow>();
             const searchable = acceptedRows.flatMap((raw) => {
+              if (raw === undefined) return [];
               const file = validateAcceptedFile(raw);
               accepted.set(file.fileId, file);
               if (
+                draftsOnly ||
                 file.deleted ||
                 file.kind !== 'note' ||
                 file.acceptedHeadRevisionId === null ||
@@ -328,14 +356,16 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
                 },
               ];
             });
-            const bodies = await tables.contents.bulkGet(
-              searchable.map(({ digest }) => [
-                serverOrigin,
-                accountId,
-                workspaceId,
-                digest,
-              ]),
-            );
+            const bodies = draftsOnly
+              ? []
+              : await tables.contents.bulkGet(
+                  searchable.map(({ digest }) => [
+                    serverOrigin,
+                    accountId,
+                    workspaceId,
+                    digest,
+                  ]),
+                );
             for (const [index, { file, revisionId }] of searchable.entries()) {
               const body: unknown = bodies[index];
               if (body === undefined) continue;
@@ -349,16 +379,6 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
               });
             }
 
-            const drafts: unknown[] = await tables.drafts.toArray();
-            const latest = new Map<string, DraftRow>();
-            for (const raw of drafts) {
-              const draft = validateDraft(raw);
-              if (!matchesPartition(ctx, draft, accountId, workspaceId))
-                continue;
-              const seen = latest.get(draft.fileId);
-              if (seen === undefined || seen.sequence < draft.sequence)
-                latest.set(draft.fileId, draft);
-            }
             for (const draft of latest.values()) {
               if (!draftLeads(accepted.get(draft.fileId), draft)) continue;
               if (draft.deleted) {
