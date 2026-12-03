@@ -40,9 +40,8 @@ import {
  *
  * Every row reads `rowClassName`, the one recipe of a row, and every action
  * carries the glyph it carries in the sidebar and in the menus, from
- * `./action-icons.tsx` (decision 0065). A note row states its folder as a
- * quiet fact at the end of the row, so two notes with one name are told
- * apart.
+ * `./action-icons.tsx` (decision 0065). The folder path distinguishes notes
+ * with the same name.
  *
  * An action with a second step, such as Insert from template, does not
  * close the palette: the one list turns into the choices of that action,
@@ -261,6 +260,45 @@ export function CommandPalette({
         }}
       />
     </Dialog>
+  );
+}
+
+function NoteResult({ match, sheet }: { match: NoteMatch; sheet: boolean }) {
+  const { name, folder } = paletteNoteLabel(match.path);
+  return (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate">{name}</span>
+        {folder !== null && (
+          <span
+            className={`break-words text-secondary text-muted ${sheet ? '' : 'md:hidden'}`}
+          >
+            {folder}
+          </span>
+        )}
+        {match.excerpt !== null && (
+          <span className="truncate text-muted">
+            {match.excerpt.map((part, index) =>
+              part.marked ? (
+                <mark
+                  key={index}
+                  className="bg-transparent text-label text-accent"
+                >
+                  {part.text}
+                </mark>
+              ) : (
+                <span key={index}>{part.text}</span>
+              ),
+            )}
+          </span>
+        )}
+      </span>
+      {folder !== null && !sheet && (
+        <span className="hidden max-w-1/3 shrink-0 truncate text-muted md:inline">
+          {folder}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -679,34 +717,7 @@ function PaletteDialog({
                     )}
                   </>
                 ) : row.kind === 'note' ? (
-                  <>
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate">
-                        {paletteNoteLabel(row.match.path).name}
-                      </span>
-                      {row.match.excerpt === null ? null : (
-                        <span className="truncate text-muted">
-                          {row.match.excerpt.map((part, at) =>
-                            part.marked ? (
-                              <mark
-                                key={at}
-                                className="bg-transparent text-label text-accent"
-                              >
-                                {part.text}
-                              </mark>
-                            ) : (
-                              <span key={at}>{part.text}</span>
-                            ),
-                          )}
-                        </span>
-                      )}
-                    </span>
-                    {paletteNoteLabel(row.match.path).folder === null ? null : (
-                      <span className="max-w-1/3 shrink-0 truncate text-muted">
-                        {paletteNoteLabel(row.match.path).folder}
-                      </span>
-                    )}
-                  </>
+                  <NoteResult match={row.match} sheet={contentInset === 4} />
                 ) : (
                   <>
                     <span className="min-w-0 flex-1 truncate">
