@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createTask, type TaskDue } from '@notesapp/core';
+import { taskAfterCompletion } from '../../lib/task-completion-selection.ts';
 import { groupTaskRows, rowsForList } from './lists.ts';
 
 const now = Date.parse('2026-12-03T10:00:00Z');
@@ -97,4 +98,28 @@ await test('Assigned to me can place a task from the second page before the firs
     rows.map(({ task }) => task.title),
     ['Add the receipt', 'Book a table', 'Call the dentist'],
   );
+});
+
+await test('Completion selects the next visible task across sections or falls back', () => {
+  const overdue = task('Wash the bike', { date: '2026-12-02' });
+  const first = task('Book a table', { date: '2026-12-03' });
+  const last = task('File the receipt', { date: '2026-12-03' });
+  const rows = rowsForList(
+    'today',
+    [last, overdue, first],
+    [],
+    'account',
+    now,
+    zoneOf,
+    'title-asc',
+  );
+  const before = groupTaskRows('today', rows, now, 'UTC', zoneOf).flatMap(
+    ([, items]) => items.map(({ task }) => task),
+  );
+  assert.equal(taskAfterCompletion(before, [first, last], overdue), first);
+  assert.equal(taskAfterCompletion(before, [overdue, first], last), first);
+  assert.equal(taskAfterCompletion(before, [overdue], first), overdue);
+  assert.equal(taskAfterCompletion([last], [], last), null);
+  assert.equal(taskAfterCompletion(before, before, overdue), undefined);
+  assert.equal(taskAfterCompletion([last], [last], overdue), undefined);
 });
