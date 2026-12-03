@@ -22,6 +22,8 @@ import type { newTaskDestination } from './input.ts';
 import {
   floatingTimeAt,
   generateUUID,
+  reopenTask,
+  taskDueState,
   type Task,
   type TaskCompletion,
 } from '@notesapp/core';
@@ -42,6 +44,7 @@ import {
   SectionHeading,
   Stack,
   TaskListIcon,
+  Toast,
   rowClassName,
 } from '@notesapp/ui';
 import { useDocumentTitle } from '../../shell/document-title.ts';
@@ -51,7 +54,12 @@ import { TaskCheck, TaskFacts } from './task-facts.tsx';
 import { dayLabel } from './date-labels.ts';
 import { useTaskScope } from './scope.ts';
 import { useTasks } from './use-tasks.ts';
-import { groupTaskRows, rowsForList, taskLists } from './lists.ts';
+import {
+  groupTaskRows,
+  rowsForList,
+  taskLists,
+  type TaskRow,
+} from './lists.ts';
 import { TaskActionMenu, taskPath } from './action-menu.tsx';
 import { TaskSortMenu } from './sort-menu.tsx';
 import { useTaskListSort } from './use-list-sort.ts';
@@ -127,6 +135,14 @@ function TaskListContent({
     [editorKey, resetEditor] = useState(0),
     [failure, setFailure] = useState('');
   const [linkMessage, setLinkMessage] = useState('');
+  const [changeMessage, setChangeMessage] = useState<{ text: string } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!changeMessage) return;
+    const timeout = window.setTimeout(() => setChangeMessage(null), 5000);
+    return () => window.clearTimeout(timeout);
+  }, [changeMessage]);
   const [addedTo, setAddedTo] =
     useState<ReturnType<typeof newTaskDestination>>(null);
   useEffect(() => {
@@ -302,6 +318,35 @@ function TaskListContent({
       body: { ...ids(), seenRevision, command },
     });
   }
+  async function moveToToday(items: readonly TaskRow[]) {
+    const instant = Date.now();
+    const moved = await Promise.all(
+      items.map(async ({ task }) => {
+        const role = scope.roles.get(task.workspaceId);
+        if (!role || role === 'viewer' || !task.due) return false;
+        const zone = view.zoneOf(task);
+        const due = { ...task.due, date: floatingTimeAt(instant, zone).date };
+        if (due.date === task.due.date) return false;
+        const saved = await update(task, {
+          kind: 'edit',
+          fields: { due },
+          ...(task.repeat ? { nextOccurrenceId: generateUUID() } : {}),
+        });
+        return (
+          saved && taskDueState({ ...task, due }, instant, zone) === 'today'
+        );
+      }),
+    );
+    const count = moved.filter(Boolean).length;
+    if (count > 0) {
+      setChangeMessage({
+        text:
+          count === 1
+            ? 'Moved 1 task to Today.'
+            : `Moved ${count} tasks to Today.`,
+      });
+    }
+  }
   function rowFocusTarget(
     button: HTMLElement,
     direction: number,
@@ -344,6 +389,25 @@ function TaskListContent({
         enqueue,
         { selected, groups, context: completionContext },
       );
+      const role = scope.roles.get(task.workspaceId);
+      if (saved && completion && role) {
+        const result = reopenTask(task, completion, completion.id, role);
+        if (result.kind === 'reopened') {
+          const { taskDestination } = await import('./input.ts');
+          const destination = taskDestination(
+            result.task,
+            accountId,
+            list.id,
+            scope.all ? null : workspaceId,
+            view.zone,
+            view.zoneOf,
+            Date.now(),
+          );
+          if (destination) {
+            setChangeMessage({ text: `Reopened in ${destination.label}.` });
+          }
+        }
+      }
       if (
         saved &&
         focused &&
@@ -592,6 +656,7 @@ function TaskListContent({
         }
       />
       {editor}
+      {changeMessage && <Toast message={changeMessage.text} />}
       {requestedTask && !localTask && verified && !selected && (
         <Notice
           message={
@@ -658,30 +723,7 @@ function TaskListContent({
                     <Button
                       variant="link"
                       textEdge="end"
-                      onClick={() => {
-                        void Promise.all(
-                          items
-                            .filter(
-                              ({ task }) =>
-                                scope.roles.get(task.workspaceId) !== 'viewer',
-                            )
-                            .map(({ task }) =>
-                              update(task, {
-                                kind: 'edit',
-                                fields: {
-                                  due: {
-                                    ...task.due,
-                                    date: floatingTimeAt(now, view.zoneOf(task))
-                                      .date,
-                                  },
-                                },
-                                ...(task.repeat
-                                  ? { nextOccurrenceId: generateUUID() }
-                                  : {}),
-                              }),
-                            ),
-                        );
-                      }}
+                      onClick={() => void moveToToday(items)}
                     >
                       Move to today
                     </Button>

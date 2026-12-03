@@ -34,8 +34,26 @@ export function newTaskDestination(
     clientId: null,
   });
   if (result.kind !== 'created') return null;
-  const { task } = result;
-  const instant = Date.now();
+  return taskDestination(
+    result.task,
+    accountId,
+    list,
+    viewedWorkspace,
+    displayZone,
+    zoneOf,
+    Date.now(),
+  );
+}
+
+export function taskDestination(
+  task: Task,
+  accountId: string,
+  list: TaskListId,
+  viewedWorkspace: string | null,
+  displayZone: string,
+  zoneOf: (task: Task) => string,
+  instant: number,
+) {
   const zone = zoneOf(task);
   if (
     (viewedWorkspace === null || task.workspaceId === viewedWorkspace) &&
@@ -48,7 +66,7 @@ export function newTaskDestination(
   return destination
     ? {
         taskId: task.id,
-        path: '/w/' + workspaceId + '/tasks/' + destination.id,
+        path: '/w/' + task.workspaceId + '/tasks/' + destination.id,
         label: destination.label,
         deadline: task.due
           ? deadlineLabel(task.due, instant, zone, displayZone)
