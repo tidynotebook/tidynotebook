@@ -24,12 +24,12 @@ await test('the production registry pins the scopes and operations of every note
       [
         'append_to_note',
         'notes:write',
-        ['getMutationReceipt', 'getFile', 'commitChangeset'],
+        ['getMutationReceipt', 'getFile', 'commitChangeset', 'getRevision'],
       ],
       [
         'patch_note',
         'notes:write',
-        ['getMutationReceipt', 'getFile', 'commitChangeset'],
+        ['getMutationReceipt', 'getFile', 'commitChangeset', 'getRevision'],
       ],
       [
         'list_tasks',
@@ -50,6 +50,8 @@ await test('the production registry pins the scopes and operations of every note
         'edit_note',
         'patch_note',
         'move_note_to_trash',
+        'update_task',
+        'complete_task',
       ].includes(tool.definition.name),
       idempotentHint: tool.definition.name !== 'create_task',
       openWorldHint: false,

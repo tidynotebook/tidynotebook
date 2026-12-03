@@ -48,13 +48,27 @@ post:
           schema:
             $ref: '../components/schemas/McpError.yaml'
     '401':
-      description: The protocol request is refused.
+      description: A valid OAuth access token is required.
+      headers:
+        WWW-Authenticate:
+          description: >-
+            The Bearer challenge names the resource metadata and the offered scopes.
+            It includes invalid_token when the supplied access token is refused.
+          schema:
+            type: string
       content:
         application/json:
           schema:
             $ref: '../components/schemas/OAuthError.yaml'
     '403':
-      description: The protocol request is refused.
+      description: The access token lacks the required scope, or the origin is refused.
+      headers:
+        WWW-Authenticate:
+          description: >-
+            A scope refusal includes a Bearer challenge with insufficient_scope and
+            the scope the tool requires.
+          schema:
+            type: string
       content:
         application/json:
           schema:
@@ -141,13 +155,27 @@ get:
           schema:
             $ref: '../components/schemas/McpError.yaml'
     '401':
-      description: The protocol request is refused.
+      description: A valid OAuth access token is required.
+      headers:
+        WWW-Authenticate:
+          description: >-
+            The Bearer challenge names the resource metadata and the offered scopes.
+            It includes invalid_token when the supplied access token is refused.
+          schema:
+            type: string
       content:
         application/json:
           schema:
             $ref: '../components/schemas/OAuthError.yaml'
     '403':
-      description: The protocol request is refused.
+      description: The access token lacks the required scope, or the origin is refused.
+      headers:
+        WWW-Authenticate:
+          description: >-
+            A scope refusal includes a Bearer challenge with insufficient_scope and
+            the scope the tool requires.
+          schema:
+            type: string
       content:
         application/json:
           schema:

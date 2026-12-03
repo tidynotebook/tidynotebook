@@ -25,6 +25,7 @@ import {
   getAccount,
   listWorkspaces,
   getFile,
+  getRevision,
   updateFile,
   listHistory,
   listDeletedFiles,
@@ -356,11 +357,17 @@ try {
       mcpOrigin: 'http://other.notes.invalid',
     });
     try {
+      const expired = await token();
+      await admin.query(
+        "update auth_oauth_access_token set expires_at = now() - interval '1 second' where token = $1",
+        [createHash('sha256').update(expired).digest('hex')],
+      );
       for (const [target, credential] of [
         [app, {}],
         [app, { cookie }],
         [app, { authorization: `Bearer ${key.data.token}` }],
         [app, { authorization: 'Bearer invalid' }],
+        [app, { authorization: `Bearer ${expired}` }],
         [foreign, { authorization: `Bearer ${read}` }],
       ] as const) {
         const answer = await target.inject({
@@ -371,13 +378,11 @@ try {
         });
         assert.equal(answer.statusCode, 401, answer.body);
         assert.deepEqual(json(answer), { error: 'invalid_token' });
-        assert.match(
-          String(answer.headers['www-authenticate']),
-          /scope="notes:read notes:write tasks:read tasks:write"/,
-        );
-        assert.match(
-          String(answer.headers['www-authenticate']),
-          /resource_metadata="http:\/\/(mcp|other)\.notes\.invalid\/\.well-known\/oauth-protected-resource\/mcp"/,
+        const origin =
+          target === foreign ? 'http://other.notes.invalid' : config.mcpOrigin;
+        assert.equal(
+          answer.headers['www-authenticate'],
+          `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp", scope="notes:read notes:write tasks:read tasks:write"${'authorization' in credential ? ', error="invalid_token"' : ''}`,
         );
       }
     } finally {
@@ -788,7 +793,28 @@ try {
             method: 'POST',
             url: '/mcp',
             headers: headers(credential),
-            payload: legacy(),
+            payload: legacy('tools/call', {
+              name: credential === write ? 'patch_note' : 'read_note',
+              arguments:
+                credential === write
+                  ? {
+                      workspaceId: randomUUID(),
+                      fileId: randomUUID(),
+                      requestId: randomUUID(),
+                      changes: [
+                        {
+                          operation: 'replace_section',
+                          heading: '# Tracker',
+                          text: 'Done',
+                        },
+                      ],
+                    }
+                  : {
+                      workspaceId: randomUUID(),
+                      fileId: randomUUID(),
+                      heading: '# Tracker',
+                    },
+            }),
           });
           assert.equal(answer.statusCode, n < 2 ? 200 : 429, answer.body);
           if (n === 2) errorBody(answer, -32000);
@@ -2045,6 +2071,88 @@ try {
     assert.deepEqual(await incrementalCounts(id), counts);
     assert.deepEqual(await noteState(id), before);
   });
+  await test('section reads and row patches use one saved version with a retry identity', async () => {
+    const workspaceId = writeWorkspaceId;
+    const overview = '## Overview\nKeep this.\n\n';
+    const beforeText =
+      '## Tracker\n\n| ID | State |\n| --- | --- |\n| A-1 | Open |\n\n';
+    const afterText = beforeText.replace('| A-1 | Open |', '| A-1 | Done |');
+    const fileId = await seedNote(
+      workspaceId,
+      'incremental/tracker.md',
+      overview + beforeText,
+    );
+    const before = await noteState(fileId);
+    const selection = { workspaceId, fileId, heading: '## Tracker' };
+    assert.equal(
+      success(await callRead('read_note', selection)).text,
+      beforeText,
+    );
+    const input = {
+      workspaceId,
+      fileId,
+      requestId: randomUUID(),
+      changes: [
+        {
+          operation: 'replace_table_row',
+          firstCell: 'A-1',
+          heading: selection.heading,
+          text: '| A-1 | Done |',
+        },
+      ],
+    };
+    const denied = await app.inject({
+      method: 'POST',
+      url: '/mcp',
+      headers: modernHeaders('tools/call', read, 'patch_note'),
+      payload: modern('tools/call', { name: 'patch_note', arguments: input }),
+    });
+    assert.equal(denied.statusCode, 403);
+    const patched = success(
+      await callWrite('patch_note', {
+        ...input,
+        returnText: { heading: selection.heading },
+      }),
+    );
+    const version = stringField(patched, 'version');
+    assert.deepEqual(
+      patched.savedText,
+      success(await callRead('read_note', { ...selection, version })),
+    );
+    assert.equal(stringField(object(patched.savedText), 'text'), afterText);
+    assert.equal(
+      success(await callWrite('patch_note', input)).earlierAttempt,
+      true,
+    );
+    assert.equal(
+      success(
+        await callRead('read_note', {
+          ...selection,
+          version: before.head.revisionId,
+        }),
+      ).text,
+      beforeText,
+    );
+    const after = await noteState(fileId);
+    assert.equal(after.head.text, overview + afterText);
+    assert.equal(
+      after.history.revisions.length,
+      before.history.revisions.length + 1,
+    );
+
+    const path = { workspaceId, revisionId: version };
+    const full = await getRevision({ headers: browserHeaders, path });
+    const projected = await getRevision({
+      headers: browserHeaders,
+      path,
+      query: { content: 'text' },
+    });
+    assert.equal(full.response?.status, 200);
+    assert.ok(full.data?.document);
+    assert.equal(projected.response?.status, 200);
+    assert.deepEqual(projected.data, { ...full.data, document: null });
+  });
+
   await test('incremental tools challenge a read grant before any write', async () => {
     for (const name of ['append_to_note', 'patch_note']) {
       const response = await app.inject({

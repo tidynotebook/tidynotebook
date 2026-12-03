@@ -4,7 +4,7 @@ get:
   description: >-
     Reports one accepted revision of the workspace with its parents, its
     path at that time, and its content. A Markdown revision carries its
-    text. An attachment revision carries the identity of its immutable
+    text. Use `content=text` to omit the document. An attachment revision carries the identity of its immutable
     object; its bytes are transferred through the attachment operations.
   tags:
     - files
@@ -12,6 +12,7 @@ get:
     - $ref: '../components/parameters/RequestId.yaml'
     - $ref: '../components/parameters/WorkspaceId.yaml'
     - $ref: '../components/parameters/RevisionId.yaml'
+    - $ref: '../components/parameters/FileReadContent.yaml'
   responses:
     '200':
       $ref: '../components/responses/Revision.yaml'

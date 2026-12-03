@@ -7,6 +7,7 @@ import {
   maxWorkspaceCursorLength,
 } from '../workspace-cursor.ts';
 import type { ContractCall, McpTool } from './registry.ts';
+import { headingSchema, noteSection } from './note-sections.ts';
 import {
   arraySchema,
   cursorSchema,
@@ -231,84 +232,103 @@ function splitPair(text: string, position: number): boolean {
     before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff
   );
 }
+export async function readNotePage(
+  input: Record<string, unknown>,
+  call: ContractCall,
+  fitsPage = fits,
+) {
+  const workspaceId = text(input, 'workspaceId');
+  const fileId = text(input, 'fileId');
+  const offset = number(input, 'offset', 0);
+  if (offset > 0 && input.version === undefined)
+    throw new ToolFailure(
+      'A text continuation needs its version. Pass the version of the first page.',
+    );
+  let revision: Record<string, unknown>;
+  let metadata: Record<string, unknown>;
+  if (typeof input.version === 'string') {
+    revision = await readContract(call, 'getRevision', {
+      params: { workspaceId, revisionId: input.version },
+      query: { content: 'text' },
+    });
+    metadata = revision;
+  } else {
+    const file = await readContract(call, 'getFile', {
+      params: { workspaceId, fileId },
+      query: { content: 'text' },
+    });
+    if (file.head === null)
+      throw new ToolFailure(
+        'This note has no saved text. Save it in the application and try again.',
+      );
+    revision = record(file.head);
+    metadata = file;
+  }
+  if (
+    revision.fileId !== fileId ||
+    revision.kind !== 'note' ||
+    revision.deleted === true ||
+    typeof revision.text !== 'string'
+  )
+    throw new ToolFailure(
+      'This version has no text for this note. Read the note list and try again.',
+    );
+  const heading = typeof input.heading === 'string' ? input.heading : undefined;
+  let source = revision.text;
+  if (heading !== undefined) {
+    const part = noteSection(source, heading);
+    source = source.slice(part.start, part.end);
+  }
+  if (offset > source.length || splitPair(source, offset))
+    throw new ToolFailure(
+      'This text position is not valid. Use the next position from the last page.',
+    );
+  let length = Math.min(notePageUnits, source.length - offset);
+  for (;;) {
+    let end = offset + length;
+    if (splitPair(source, end)) end += length === 1 ? 1 : -1;
+    const body = {
+      ...noteIdentity(workspaceId, metadata),
+      version: text(revision, 'revisionId'),
+      text: source.slice(offset, end),
+      offset,
+      nextOffset: end < source.length ? end : null,
+    };
+    if (fitsPage(body)) return body;
+    if (length <= 1) tooLarge();
+    length = Math.max(1, Math.floor(length / 2));
+  }
+}
+
+export const noteTextPageSchema = objectSchema(
+  {
+    ...noteProperties,
+    version: idSchema,
+    text: { type: 'string', maxLength: notePageUnits },
+    offset: offsetSchema,
+    nextOffset: nextOffsetSchema,
+  },
+  [...noteRequired, 'version', 'text', 'offset', 'nextOffset'],
+);
+
 const readNote = readTool(
   {
     name: 'read_note',
     description:
-      'Read a note or one of its versions. Each page names its version. Text positions count UTF-16 code units. To continue, pass the version as version and nextOffset as offset. This keeps the same text if the current note changes.',
+      'Read a note or one of its versions. Use heading to read one section by its exact Markdown heading, including its markers. Text positions count UTF-16 code units from the start of the selection. To continue, pass the returned version, nextOffset as offset, and the same heading if you used one.',
     inputSchema: objectSchema(
-      { ...noteInput, version: idSchema, offset: offsetSchema },
+      {
+        ...noteInput,
+        version: idSchema,
+        offset: offsetSchema,
+        heading: headingSchema,
+      },
       noteKeys,
     ),
-    outputSchema: objectSchema(
-      {
-        ...noteProperties,
-        version: idSchema,
-        text: { type: 'string', maxLength: notePageUnits },
-        offset: offsetSchema,
-        nextOffset: nextOffsetSchema,
-      },
-      [...noteRequired, 'version', 'text', 'offset', 'nextOffset'],
-    ),
+    outputSchema: noteTextPageSchema,
   },
   ['getFile', 'getRevision'],
-  async (input, call) => {
-    const workspaceId = text(input, 'workspaceId');
-    const fileId = text(input, 'fileId');
-    const offset = number(input, 'offset', 0);
-    if (offset > 0 && input.version === undefined)
-      throw new ToolFailure(
-        'A text continuation needs its version. Pass the version of the first page.',
-      );
-    let revision: Record<string, unknown>;
-    let metadata: Record<string, unknown>;
-    if (typeof input.version === 'string') {
-      revision = await readContract(call, 'getRevision', {
-        params: { workspaceId, revisionId: input.version },
-      });
-      metadata = revision;
-    } else {
-      const file = await readContract(call, 'getFile', {
-        params: { workspaceId, fileId },
-        query: { content: 'text' },
-      });
-      if (file.head === null)
-        throw new ToolFailure(
-          'This note has no saved text. Save it in the application and try again.',
-        );
-      revision = record(file.head);
-      metadata = file;
-    }
-    if (
-      revision.fileId !== fileId ||
-      revision.kind !== 'note' ||
-      revision.deleted === true ||
-      typeof revision.text !== 'string'
-    )
-      throw new ToolFailure(
-        'This version has no text for this note. Read the note list and try again.',
-      );
-    const source = revision.text;
-    if (offset > source.length || splitPair(source, offset))
-      throw new ToolFailure(
-        'This text position is not valid. Use the next position from the last page.',
-      );
-    let length = Math.min(notePageUnits, source.length - offset);
-    for (;;) {
-      let end = offset + length;
-      if (splitPair(source, end)) end -= 1;
-      const body = {
-        ...noteIdentity(workspaceId, metadata),
-        version: text(revision, 'revisionId'),
-        text: source.slice(offset, end),
-        offset,
-        nextOffset: end < source.length ? end : null,
-      };
-      if (fits(body)) return body;
-      if (length <= 1) tooLarge();
-      length = Math.max(1, Math.floor(length / 2));
-    }
-  },
+  (input, call) => readNotePage(input, call),
 );
 
 const listBacklinks = readTool(

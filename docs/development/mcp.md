@@ -26,8 +26,9 @@ an event stream.
 The MCP endpoint answers JSON. An authentication refusal uses the OAuth error
 body and the discovery challenge. A 401 challenge asks for
 `notes:read notes:write tasks:read tasks:write`. The person can reduce the request
-on the consent screen. A 403 scope challenge names only the scope the tool needs. Every other refusal uses the JSON-RPC error
-body. Metadata keeps Problem Details.
+on the consent screen. A refused Bearer token adds `error="invalid_token"`.
+A 403 scope challenge names the scope the tool needs and adds
+`error="insufficient_scope"`. Every other refusal uses the JSON-RPC error body. Metadata keeps Problem Details.
 `apps/server/src/plugins/register.ts` validates each answer before it sends it.
 A notification gets an empty accepted answer. The library validates the MCP
 message. The boundary keeps its body size and media checks.
@@ -52,8 +53,9 @@ A tool list does not filter by scope. The adapter checks the scope of each tool 
 Each answer contains text and structured data. Lists keep whole items. A paged
 operation keeps its own cursor. A large page repeats the same read with a
 smaller limit. Other lists use an offset. A text page names its immutable
-version, and its continuation requires that version. A text page keeps each
-Unicode pair together.
+version, and its continuation requires that version. A section page also
+requires the same heading on continuation. A text page keeps each Unicode pair
+together. The revision read asks the contract for `content=text`.
 
 Account search visits a bounded set of workspaces in list order. Its cursor
 keeps the workspace position and the match offset. Search reaches only the
@@ -71,12 +73,13 @@ again under the workspace lock before any rebase or write. Trash sends the
 observed state and no text update. Create relies on the contract refusal of an occupied path.
 
 `apps/server/src/mcp/incremental-tools.ts` adds `append_to_note` and
-`patch_note`. They use `getMutationReceipt`, `getFile` and `commitChangeset`.
-Each accepted call creates one revision of one note. The required version
-identifies the call and reports a moved head. It is not a write condition.
-Anchors resolve against the read head, with overlapping exact matches counted.
-Headings come from the Markdown parser. An append adds the line breaks that
-keep its text and the next heading on separate lines.
+`patch_note`. They use `getMutationReceipt`, `getFile` and `commitChangeset`. Each accepted
+call creates one revision of one note. The version identifies the call and
+reports a moved head. A caller can also supply a request ID. Anchors resolve
+against the read head, with overlapping exact matches counted. The Markdown
+parser supplies the ranges for section bodies and table rows. An optional
+`getRevision` call shows text from the accepted revision. If that read fails,
+the tool still returns the saved version and a read error.
 
 `editRanges` in the storage document service applies bounded original ranges
 through `packages/note-document`. It keeps the exact character identities of
@@ -84,8 +87,10 @@ each range. It never uses a whole-text diff. Concurrent inserted characters
 survive a replacement, but Yjs does not promise insert order or valid Markdown
 structure. Record 0083 still applies to concurrent Trash and rename.
 
-The mutation identity covers the grant, tool name and canonical input. An
-input-only digest for a reserved probe operation checks the receipt before
+With a version, the mutation identity covers the grant, tool name and
+canonical edit input. With a request ID, it covers the grant, tool, workspace,
+file and request ID. The text selection for the response has no effect on the
+mutation identity. An input-only digest for a reserved probe operation checks the receipt before
 any note read. A used identity returns an earlier-attempt answer with no
 version or text. A note-state refusal checks the receipt again, because a
 concurrent copy can commit after the first check. Authorization and locked

@@ -300,6 +300,7 @@ const updateTask = writeTool(
       [...targetKeys, 'command'],
     ),
     outputSchema: writeShape,
+    annotations: { destructiveHint: true },
   },
   ['updateTask'],
   async (input, call, grantId) => {
@@ -343,6 +344,7 @@ const completeTask = writeTool(
       ],
     },
     outputSchema: writeShape,
+    annotations: { destructiveHint: true },
   },
   ['completeTask', 'reopenTask'],
   async (input, call, grantId) => {

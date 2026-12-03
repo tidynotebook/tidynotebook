@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { INVALID_REQUEST, ProtocolError } from '@modelcontextprotocol/server';
+import Fastify from 'fastify';
 import type { OAuthTokenIdentity } from '@notesapp/storage-server';
-import { createToolHandler } from './protocol.ts';
+import { loadServerConfig } from '../config.ts';
+import { createMcpProtocol, createToolHandler } from './protocol.ts';
 import type { McpTool } from './registry.ts';
 
 const grant: OAuthTokenIdentity = {
@@ -12,6 +14,62 @@ const grant: OAuthTokenIdentity = {
   grantId: 'test-grant',
   scopes: ['notes:read'],
 };
+
+await test('Bearer discovery and token refusal have distinct challenges', async () => {
+  const app = Fastify();
+  const config = loadServerConfig({
+    NOTESAPP_ORIGIN: 'http://127.0.0.1',
+    NOTESAPP_MCP_ORIGIN: 'https://mcp.notes.invalid',
+    NOTESAPP_DATABASE_URL: 'postgres://test:test@127.0.0.1/test',
+    NOTESAPP_AUTH_DATABASE_URL: 'postgres://auth:auth@127.0.0.1/test',
+    NOTESAPP_STORAGE_ROOT: '/tmp',
+    NOTESAPP_AUTH_SECRET: 'mcp-challenge-test-value-0123456789',
+    NOTESAPP_MAX_BODY_BYTES: '1048576',
+    NOTESAPP_MAX_HEADER_BYTES: '16384',
+    NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
+  });
+  let lookups = 0;
+  const protocol = createMcpProtocol({
+    config,
+    app: () => app,
+    identity: {
+      oauthTokenIdentity: async () => {
+        lookups += 1;
+        return null;
+      },
+    },
+    attempts: {
+      count: () => assert.fail('A refusal must not count as a grant call.'),
+      read: () => assert.fail('A refusal must not read a grant counter.'),
+    },
+  });
+  app.get('/mcp', async (request, reply) => {
+    const answer = await protocol.handle(request);
+    for (const [key, value] of answer.headers) reply.header(key, value);
+    return reply.code(answer.status).send(answer.body);
+  });
+  try {
+    const discovery = await app.inject('/mcp');
+    const invalid = await app.inject({
+      url: '/mcp',
+      headers: { authorization: 'Bearer test-invalid-token' },
+    });
+    const header =
+      'Bearer resource_metadata="https://mcp.notes.invalid/.well-known/oauth-protected-resource/mcp", scope="notes:read notes:write tasks:read tasks:write"';
+    assert.equal(discovery.headers['www-authenticate'], header);
+    assert.equal(
+      invalid.headers['www-authenticate'],
+      `${header}, error="invalid_token"`,
+    );
+    for (const answer of [discovery, invalid]) {
+      assert.equal(answer.statusCode, 401);
+      assert.deepEqual(answer.json(), { error: 'invalid_token' });
+    }
+    assert.equal(lookups, 1);
+  } finally {
+    await app.close();
+  }
+});
 
 await test('the exact registered handler refuses a write before tool or contract execution', async () => {
   let executions = 0;

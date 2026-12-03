@@ -140,18 +140,44 @@ note back. See [Trash](trash.md).
 Neither kind of access lets the assistant delete a note for good, publish a
 link, or change accounts, workspaces, members, API keys or connected apps.
 
-The assistant can use `append_to_note` to add whole lines at the end of a
-note or a section. It can use `patch_note` to insert or replace exact text
-that occurs once. Each accepted call makes one version in History. These
-tools can merge while you type. They keep characters that you insert at the
-same time, but the result can need a text or Markdown correction. Two appends
-at the same point can arrive in either order, with no line break between them.
+### Read and update one section
 
-Both tools need the version that the assistant read. The same input and
-version through the same connection make one change. After a lost answer, a
-retry says that an earlier attempt made the change. That answer has no
-version. The assistant must read the note for its current version. To make
-the same change again on purpose, it must use the new version.
+Pass `heading` to `read_note` to get the section from that heading to the next
+heading of the same or higher level. Give the exact Markdown heading with its
+markers, such as `## Tracker`. Use a heading outside a list or quote. To
+continue a large section, pass the returned `version`, the same `heading`,
+and `nextOffset` as `offset`.
+
+Use `append_to_note` to add whole lines at the end of a note or section. Use
+`patch_note` to insert or replace text, replace a section body, or replace a
+Markdown table row. For example:
+
+```json
+{
+  "operation": "replace_table_row",
+  "heading": "## Tracker",
+  "firstCell": "T-54",
+  "text": "| T-54 | Done |"
+}
+```
+
+The first cell must match one data row. Give its exact Markdown text without
+the outer spaces or pipe separators. Set `operation` to `replace_section`
+with `heading` and `text` to replace the body and any child sections. The
+heading stays in place.
+
+For each edit, pass the last `version` you read or generate a new UUID as
+`requestId`. Reuse the same ID and edit if the answer is lost. If the tool
+reports an earlier attempt, read the current note before deciding what to do.
+Each accepted edit makes one History version. Concurrent typing can merge into
+the result and change the order of text.
+
+To verify the saved text in the same call, pass
+`returnText: { "heading": "## Tracker" }`. Pass an empty object to start at
+the beginning of the note. The response gives a page in `savedText`. To
+continue the page, use `read_note` with its version and offset. If the server
+cannot return the requested selection, it reports `savedTextError` with the
+saved version.
 
 The existing `edit_note` tool, which can replace the whole text, still
 refuses a write if the note changed. Rename, move and Move to Trash also

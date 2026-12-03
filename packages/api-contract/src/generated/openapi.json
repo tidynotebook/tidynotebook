@@ -6544,7 +6544,7 @@
       "get": {
         "operationId": "getRevision",
         "summary": "Read one immutable revision.",
-        "description": "Reports one accepted revision of the workspace with its parents, its path at that time, and its content. A Markdown revision carries its text. An attachment revision carries the identity of its immutable object; its bytes are transferred through the attachment operations.",
+        "description": "Reports one accepted revision of the workspace with its parents, its path at that time, and its content. A Markdown revision carries its text. Use `content=text` to omit the document. An attachment revision carries the identity of its immutable object; its bytes are transferred through the attachment operations.",
         "tags": [
           "files"
         ],
@@ -6557,6 +6557,9 @@
           },
           {
             "$ref": "#/components/parameters/RevisionId"
+          },
+          {
+            "$ref": "#/components/parameters/FileReadContent"
           }
         ],
         "responses": {
@@ -7852,7 +7855,15 @@
             }
           },
           "401": {
-            "description": "The protocol request is refused.",
+            "description": "A valid OAuth access token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The Bearer challenge names the resource metadata and the offered scopes. It includes invalid_token when the supplied access token is refused.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -7862,7 +7873,15 @@
             }
           },
           "403": {
-            "description": "The protocol request is refused.",
+            "description": "The access token lacks the required scope, or the origin is refused.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "A scope refusal includes a Bearer challenge with insufficient_scope and the scope the tool requires.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -8013,7 +8032,15 @@
             }
           },
           "401": {
-            "description": "The protocol request is refused.",
+            "description": "A valid OAuth access token is required.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The Bearer challenge names the resource metadata and the offered scopes. It includes invalid_token when the supplied access token is refused.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -8023,7 +8050,15 @@
             }
           },
           "403": {
-            "description": "The protocol request is refused.",
+            "description": "The access token lacks the required scope, or the origin is refused.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "A scope refusal includes a Bearer challenge with insufficient_scope and the scope the tool requires.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -8736,7 +8771,7 @@
         "required": false,
         "style": "form",
         "explode": true,
-        "description": "The parts of the head that the answer carries. `text` answers the Markdown and a null document. `full` also answers the document of the note, and it is the value when the parameter is absent, so a caller that names none reads what it read before.",
+        "description": "The parts of the revision that the answer carries. `text` answers the Markdown and a null document. `full` also answers the document of the note, and it is the value when the parameter is absent, so a caller that names none reads what it read before.",
         "schema": {
           "$ref": "#/components/schemas/FileReadContent"
         }
