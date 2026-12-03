@@ -251,8 +251,16 @@ async function expectNewNotesJoin(browser: Browser, note: string) {
         upload.resolve();
         assert.ok((await response).ok(), 'The server accepted the new note.');
         events.push('First upload accepted');
-        await delay(3_000);
-        process.stdout.write(`New note ${index}: ${events.join(', ')}\n`);
+        await page
+          .locator('body')
+          .filter({
+            has: page.locator('[data-live-connection="Live"]'),
+            hasNotText: reconnecting,
+          })
+          .waitFor({ timeout: 3_000 })
+          .finally(() => {
+            process.stdout.write(`New note ${index}: ${events.join(', ')}\n`);
+          });
         assert.equal(
           joinedBeforeUpload,
           false,
@@ -269,11 +277,6 @@ async function expectNewNotesJoin(browser: Browser, note: string) {
           'The new note joined its live room.',
         );
         assert.ok(!events.includes('< noteStopped:forbidden'));
-        assert.equal(await page.getByText(reconnecting).count(), 0);
-        assert.equal(
-          await page.locator('[data-live-connection="Live"]').count(),
-          1,
-        );
       } finally {
         upload.resolve();
       }
