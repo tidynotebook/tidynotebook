@@ -8,6 +8,12 @@ import process from 'node:process';
 import test from 'node:test';
 import { configureClient, getOAuthMetadata } from '@notesapp/api-client';
 import {
+  oauthAccessLifetimeSeconds,
+  oauthRefreshLifetimeSeconds,
+  oauthScopes,
+  productName,
+} from '@notesapp/core';
+import {
   bootstrapOwner,
   createApp,
   createAuth,
@@ -159,6 +165,56 @@ for (const second of ['app', 'bootstrap'] as const) {
       assert.equal((await admin.query('select id from accounts')).length, 1);
   });
 }
+
+await test('startup restores the configured policy on an existing resource', async (t) => {
+  const database = await createDisposableDatabase();
+  const root = await mkdtemp(join(tmpdir(), 'notesapp-oauth-policy-'));
+  const admin = await openSession(database.migrationUrl);
+  t.after(async () => {
+    await admin.close();
+    await database.destroy();
+    await rm(root, { recursive: true, force: true });
+  });
+  const createdAt = new Date('2026-01-01T00:00:00Z');
+  await admin.query(
+    `insert into auth_oauth_resource
+      (id, identifier, name, access_token_ttl, refresh_token_ttl, allowed_scopes,
+        signing_algorithm, signing_key_id, custom_claims, dpop_bound_access_tokens_required,
+        disabled, policy_version, metadata, created_at)
+     values ('existing', $1, 'Old policy', 45, 60, array['old:scope'],
+       'RS256', 'old-key', '{}', true, true, 2, '{}', $2)`,
+    [resource, createdAt],
+  );
+  const auth = await createAuth(loadServerConfig(environment(database, root)), {
+    mail: null,
+    sessionAllowed: () => Promise.resolve(false),
+  });
+  await auth.close();
+  assert.deepEqual(
+    await admin.query(`select id, identifier, name, access_token_ttl, refresh_token_ttl,
+      allowed_scopes, signing_algorithm, signing_key_id, custom_claims,
+      dpop_bound_access_tokens_required, disabled, policy_version, metadata, created_at
+      from auth_oauth_resource`),
+    [
+      {
+        id: 'existing',
+        identifier: resource,
+        name: productName,
+        access_token_ttl: oauthAccessLifetimeSeconds,
+        refresh_token_ttl: oauthRefreshLifetimeSeconds,
+        allowed_scopes: [...oauthScopes],
+        signing_algorithm: null,
+        signing_key_id: null,
+        custom_claims: null,
+        dpop_bound_access_tokens_required: false,
+        disabled: false,
+        policy_version: 1,
+        metadata: null,
+        created_at: createdAt,
+      },
+    ],
+  );
+});
 
 await test('a seed failure closes owned pools and stops startup', async (t) => {
   const database = await createDisposableDatabase();

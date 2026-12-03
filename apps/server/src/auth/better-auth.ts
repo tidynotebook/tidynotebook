@@ -79,6 +79,7 @@ import {
   oauthConsentTransaction,
   oauthConsentClientExists,
   isOAuthGrantLimit,
+  seedOAuthResource,
   authAccount,
   authRateLimit,
   authSession,
@@ -329,6 +330,16 @@ function authLogLevel(level: ServerConfig['logLevel']): {
   return { disabled: false, level: 'error' };
 }
 
+function configuredOAuthResource(origin: string) {
+  return {
+    identifier: `${origin}/mcp`,
+    name: productName,
+    accessTokenTtl: oauthAccessLifetimeSeconds,
+    refreshTokenTtl: oauthRefreshLifetimeSeconds,
+    allowedScopes: [...oauthScopes],
+  };
+}
+
 /**
  * Builds the configured instance over an open pool.
  *
@@ -341,7 +352,6 @@ function buildAuth(
   database: NodePgDatabase,
   pending: Set<Promise<void>>,
   tokenRequest = false,
-  seedResources = false,
 ) {
   const mail = options.mail ?? noMailer;
   // A message that the answer does not wait for. Its failure reaches the
@@ -403,18 +413,8 @@ function buildAuth(
                 disableJwtPlugin: true,
                 grantTypes: [...oauthGrantTypes],
                 scopes: [...oauthScopes],
-                resources: [
-                  {
-                    identifier: `${config.mcpOrigin}/mcp`,
-                    name: productName,
-                    accessTokenTtl: oauthAccessLifetimeSeconds,
-                    refreshTokenTtl: oauthRefreshLifetimeSeconds,
-                    allowedScopes: [...oauthScopes],
-                  },
-                ],
-                // Only the startup seed may replace the stored policy. The
-                // serving and request contexts only check an existing row.
-                resourceSeedMode: seedResources ? 'overwrite' : 'insertOnly',
+                resources: [configuredOAuthResource(config.mcpOrigin)],
+                resourceSeedMode: 'insertOnly',
                 clientRegistrationDefaultResources: [`${config.mcpOrigin}/mcp`],
                 enforcePerClientResources: true,
                 allowDynamicClientRegistration: true,
@@ -717,30 +717,21 @@ export async function createAuth(
   const pending = new Set<Promise<void>>();
   let auth;
   try {
-    if (config.mcpOrigin !== null) {
+    const origin = config.mcpOrigin;
+    if (origin !== null) {
       const coordination = openCoordination(config.databaseUrl, {
         poolSize: 1,
       });
       try {
-        await coordination.runSerialized('oauth-resource-seed', async () => {
-          // Provider init starts when the instance is built. Build inside the
-          // lock and await it here, before another process can read the row.
-          const seed = buildAuth(
-            config,
-            options,
-            drizzle({ client: pool }),
-            pending,
-            false,
-            true,
-          );
-          await seed.$context;
-        });
+        // The provider can defer a failed seed to the first request. Write
+        // the policy here so a failed write stops startup before we serve.
+        await coordination.runSerialized('oauth-resource-seed', () =>
+          seedOAuthResource(pool, configuredOAuthResource(origin)),
+        );
       } finally {
         await coordination.close();
       }
     }
-    // The provider also has a lazy seed path. This separate serving context
-    // uses insertOnly, so the first resource lookup cannot replace its policy.
     auth = buildAuth(config, options, drizzle({ client: pool }), pending);
     await auth.$context;
   } catch (error) {
@@ -1331,13 +1322,13 @@ export function createAuthProtocol(
           };
         if (
           path.endsWith('/token') &&
-          response.status === 401 &&
+          response.status === 400 &&
           parsed.value !== null &&
           typeof parsed.value === 'object'
         ) {
           const fields = Object.fromEntries(Object.entries(parsed.value));
           if (
-            fields.error === 'invalid_request' &&
+            fields.error === 'invalid_grant' &&
             fields.error_description === 'code verification failed'
           )
             return {
@@ -1629,9 +1620,8 @@ function oauthRequestRefusal(
 const refusedOAuthCreatePrompt = 'tidy\u0000unsupported-create';
 
 /**
- * Mirror parsePrompt in @better-auth/oauth-provider 1.7.7,
- * utils-D6Hp4Qd_.mjs:757-761: split on space, trim each token, then compare
- * the whole token. A provider update must re-read that pinned rule.
+ * Match the provider's parsePrompt rule. Split on spaces and trim each
+ * token before the comparison. Review this rule when the provider changes.
  */
 export function oauthCreateRequested(prompt: unknown): boolean {
   return (

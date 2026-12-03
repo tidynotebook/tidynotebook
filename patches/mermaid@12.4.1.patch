@@ -1,0 +1,14 @@
+diff --git a/dist/chunks/mermaid.core/chunk-A2MGBORI.mjs b/dist/chunks/mermaid.core/chunk-A2MGBORI.mjs
+index 5c48446f..82b667b2 100644
+--- a/dist/chunks/mermaid.core/chunk-A2MGBORI.mjs
++++ b/dist/chunks/mermaid.core/chunk-A2MGBORI.mjs
+@@ -98,8 +98,7 @@ var registerDefaultLayoutLoaders = /* @__PURE__ */ __name(() => {
+       {
+         name: "cose-bilkent",
+         loader: /* @__PURE__ */ __name(async () => await import("./cose-bilkent-JH36ORCC.mjs"), "loader")
+-      },
+-      ...elkLayoutLoaders()
++      }
+     ] : []
+   ]);
+ }, "registerDefaultLayoutLoaders");

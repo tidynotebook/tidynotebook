@@ -168,6 +168,7 @@ export {
   isOAuthGrantLimit,
   oauthStatementTimeoutMs,
   resolveOAuthToken,
+  seedOAuthResource,
   type OAuthTokenIdentity,
   type OAuthTokenLocator,
 } from './oauth-store.ts';

@@ -26,7 +26,7 @@
     "@notesapp/sync": "workspace:*",
     "@notesapp/ui": "workspace:*",
     "katex": "catalog:",
-    "mermaid": "12.0.0",
+    "mermaid": "12.4.1",
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-router": "catalog:"
