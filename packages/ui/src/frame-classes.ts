@@ -1,5 +1,4 @@
 /** Shared geometry for document frames and their controls. */
-import { fixedRegionClasses } from './scroll-classes.ts';
 import { pageRowClassName } from './layout-classes.ts';
 import { focusOutline } from './control-classes.ts';
 import { transitionSurface } from './motion.ts';
@@ -29,18 +28,6 @@ export function noteSideRegionClassName(): string {
 }
 export function noteOutlineScrollClassName(): string {
   return 'overflow-hidden overflow-y-auto overscroll-contain';
-}
-export function formatToolbarFrameClassName(): string {
-  return `flex shrink-0 ${fixedRegionClasses('bottom')}`;
-}
-export function formatToolbarColumnClassName(): string {
-  return 'flex min-w-0 max-w-note flex-1 ms-note-toolbar-edge me-2 coarse:ms-note-toolbar-touch-edge';
-}
-export function formatToolbarClassName(): string {
-  return 'flex flex-wrap items-center min-w-0 gap-1 py-2';
-}
-export function formatToolGroupClassName(): string {
-  return 'flex shrink-0 items-center gap-1';
 }
 export function noteNameFieldClassName(): string {
   return `absolute inset-0 w-full min-w-0 max-w-full truncate rounded-md border border-transparent focus:border-focus bg-transparent ${noteNameFieldText} text-strong outline-none ${transitionSurface} hover:bg-hover ${focusOutline}`;

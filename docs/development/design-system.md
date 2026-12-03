@@ -33,7 +33,7 @@ edge in each container. Nesting adds the shared indent step. A leaf keeps an
 empty disclosure slot. Calendar cells keep control height in equal columns. The shared checkout frame recipe uses `min-h-checkout-frame` to reserve the initial vendor frame height.
 
 Keep items closer than groups. The group gap equals the container padding.
-The note formatting toolbar uses the same item gap between all tools. Groups wrap when the tools exceed the column width.
+The note formatting toolbar uses the same item gap between all tools. Below 768 px, the tools stay in one horizontally scrollable row. At 768 px and above, groups wrap when the tools exceed the column width.
 The app header, sidebar and Settings headers keep their hairlines at rest.
 Other fixed regions show a hairline only if adjacent content overflows. Shadows show only under hidden content.
 Hairlines and shadows stay outside the layout. They must not add a flex or
@@ -100,7 +100,7 @@ One-line rows get their height from the line box and equal vertical padding. Ext
 | Button and input                      | 32 px height. Compact button uses 28 px                                                                  | 44 px height                                                                                                          |
 | Inline, row action and toolbar glyphs | 16 px                                                                                                    | 16 px                                                                                                                 |
 | Row action and toolbar target         | 28 px by 28 px                                                                                           | 44 px by 44 px                                                                                                        |
-| Leading editor toolbar target         | Align the glyph to the editor text column.                                                               | Use 2 px of leading padding to align the glyph while keeping the whole target in the viewport.                        |
+| Leading editor toolbar target         | Align the glyph to the editor text column on wide screens.                                               | Center the glyph in the full target below 768 px. Use 2 px of leading padding on wider screens.                       |
 
 ## Components
 

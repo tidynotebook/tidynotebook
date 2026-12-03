@@ -236,6 +236,37 @@ try {
           (element) => element.textContent,
         );
         await firstCell.click();
+        if (width < 768) {
+          const toolbar = page.getByRole('toolbar', { name: 'Formatting' });
+          await toolbar
+            .locator('button[aria-label="Heading 1"]:disabled')
+            .waitFor();
+          const up = toolbar.getByRole('button', { name: 'Move item up' });
+          const down = toolbar.getByRole('button', { name: 'Move item down' });
+          assert.ok(await up.isVisible());
+          assert.ok(await down.isVisible());
+          await toolbar.evaluate((row) => {
+            const tools = Array.from(row.querySelectorAll('button'));
+            const top = tools[0]?.getBoundingClientRect().top;
+            if (tools.some((tool) => tool.getBoundingClientRect().top !== top))
+              throw Error(
+                'Formatting tools wrap when the caret is in a table.',
+              );
+            row.scrollLeft = row.scrollWidth;
+            const last = tools.at(-1)?.getBoundingClientRect();
+            if (
+              !last ||
+              row.scrollLeft <= 0 ||
+              last.right > row.getBoundingClientRect().right
+            )
+              throw Error(
+                'The last formatting tool is outside the scrollable row.',
+              );
+            if (document.documentElement.scrollWidth > innerWidth)
+              throw Error('The formatting toolbar widens the page.');
+            row.scrollLeft = 0;
+          });
+        }
         await page.keyboard.press('q');
         assert.ok(
           (
