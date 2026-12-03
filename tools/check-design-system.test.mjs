@@ -77,7 +77,18 @@ await test('state utilities set only the approved inherited theme tokens', () =>
   assert.deepEqual(
     inspectDesignSource(
       'apps/web/src/tailwind.css',
-      '@utility state-overlay { --notes-surface-hover: var(--notes-overlay-hover); --notes-surface-active: var(--notes-overlay-selected); }',
+      `@utility state-overlay {
+        --notes-surface-hover: var(--notes-overlay-hover);
+        --notes-surface-active: var(--notes-overlay-selected);
+        --notes-row-hover-muted: var(--notes-overlay-hover-text-muted);
+        --notes-row-hover-accent: var(--notes-overlay-hover-text-accent);
+        --notes-row-hover-success: var(--notes-overlay-hover-text-success);
+        --notes-row-hover-danger: var(--notes-overlay-hover-text-danger);
+        --notes-row-active-muted: var(--notes-overlay-selected-text-muted);
+        --notes-row-active-accent: var(--notes-overlay-selected-text-accent);
+        --notes-row-active-success: var(--notes-overlay-selected-text-success);
+        --notes-row-active-danger: var(--notes-overlay-selected-text-danger);
+      }`,
     ),
     [],
   );

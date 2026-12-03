@@ -34,6 +34,7 @@ import {
   themePropertyName,
   themePropertyNames,
   toneSurfaceBlend,
+  themeProperties,
   type Theme,
 } from './theme.ts';
 import { themeProblems } from './theme-rules.ts';
@@ -321,12 +322,13 @@ await test('applying a theme writes every property and both attributes', () => {
   );
   assert.equal(attributes.get('data-theme'), 'dark');
   assert.equal(attributes.get('data-theme-id'), theme.id);
-  assert.equal(
-    properties.size,
-    themePropertyNames.length +
-      derivedPropertyNames.length +
-      syntaxPropertyNames.length +
-      2,
+  assert.deepEqual(
+    properties,
+    new Map([
+      ...themeProperties(theme),
+      [colourSchemeProperty, 'dark'],
+      [scrollbarProperty, scrollbarValue],
+    ]),
   );
   assert.equal(properties.get('--notes-bg'), theme.tokens.background);
   assert.equal(
@@ -432,6 +434,38 @@ await test('selected overlay rows keep strong text readable in every palette', (
         `${theme.id}: strong text on selected overlay row`,
       );
     }
+});
+
+await test('overlay and raised-card row text meets AA in every palette', () => {
+  const tones = {
+    muted: 'textMuted',
+    accent: 'accentText',
+    success: 'successText',
+    danger: 'dangerText',
+  } as const;
+  for (const theme of themes) {
+    const properties = new Map(themeProperties(theme));
+    for (const surface of [
+      'overlayHover',
+      'overlaySelected',
+      'cardRaisedHover',
+      'cardRaisedSelected',
+    ] as const) {
+      const fill = derivedValue(theme.tokens, surface);
+      const primary = contrastRatio(theme.tokens.textStrong, fill);
+      for (const [tone, token] of Object.entries(tones)) {
+        const name = `${derivedPropertyName(surface)}-text-${tone}`;
+        const colour = properties.get(name);
+        const state = `${theme.id} ${name}`;
+        assert.ok(colour, state);
+        const ratio = contrastRatio(colour, fill);
+        assert.ok(ratio >= 4.5, `${state} ${ratio}`);
+        if (tone === 'muted') assert.ok(ratio < primary, state);
+        if (contrastRatio(theme.tokens[token], fill) >= 4.5)
+          assert.equal(colour, theme.tokens[token], state);
+      }
+    }
+  }
 });
 
 await test('overlay and raised-card state fills have at least 1.2 contrast in every palette', () => {

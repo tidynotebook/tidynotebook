@@ -386,8 +386,11 @@
   --color-active: var(--notes-surface-active, #323232);
   --color-ink: var(--notes-text, #d0cfcc);
   --color-strong: var(--notes-text-strong, #f5f4f2);
-  --color-muted: var(--notes-text-muted, #a5a39e);
-  --color-accent: var(--notes-accent-text, #6fa8f5);
+  --color-muted: var(--notes-row-text-muted, var(--notes-text-muted, #a5a39e));
+  --color-accent: var(
+    --notes-row-text-accent,
+    var(--notes-accent-text, #6fa8f5)
+  );
   --color-accent-fill: var(--notes-accent-fill, #ececea);
   --color-accent-fill-hover: var(--notes-accent-fill-hover, #eeeeed);
   --color-on-accent: var(--notes-accent-on-fill, #141414);
@@ -402,9 +405,15 @@
     var(--color-accent) 65%,
     var(--task-match-contrast-base, #000)
   );
-  --color-success: var(--notes-success-text, #59b871);
+  --color-success: var(
+    --notes-row-text-success,
+    var(--notes-success-text, #59b871)
+  );
   --color-success-surface: var(--notes-success-surface, #1e2620);
-  --color-danger: var(--notes-danger-text, #f5817d);
+  --color-danger: var(
+    --notes-row-text-danger,
+    var(--notes-danger-text, #f5817d)
+  );
   --color-danger-fill: var(--notes-danger-fill, #e0524f);
   --color-danger-fill-hover: var(--notes-danger-fill-hover, #e46764);
   --color-danger-surface: var(--notes-danger-surface, #2b2121);
@@ -537,10 +546,38 @@
 @utility state-overlay {
   --notes-surface-hover: var(--notes-overlay-hover);
   --notes-surface-active: var(--notes-overlay-selected);
+  --notes-row-hover-muted: var(--notes-overlay-hover-text-muted);
+  --notes-row-hover-accent: var(--notes-overlay-hover-text-accent);
+  --notes-row-hover-success: var(--notes-overlay-hover-text-success);
+  --notes-row-hover-danger: var(--notes-overlay-hover-text-danger);
+  --notes-row-active-muted: var(--notes-overlay-selected-text-muted);
+  --notes-row-active-accent: var(--notes-overlay-selected-text-accent);
+  --notes-row-active-success: var(--notes-overlay-selected-text-success);
+  --notes-row-active-danger: var(--notes-overlay-selected-text-danger);
 }
 @utility state-raised {
   --notes-surface-hover: var(--notes-card-raised-hover);
   --notes-surface-active: var(--notes-card-raised-selected);
+  --notes-row-hover-muted: var(--notes-card-raised-hover-text-muted);
+  --notes-row-hover-accent: var(--notes-card-raised-hover-text-accent);
+  --notes-row-hover-success: var(--notes-card-raised-hover-text-success);
+  --notes-row-hover-danger: var(--notes-card-raised-hover-text-danger);
+  --notes-row-active-muted: var(--notes-card-raised-selected-text-muted);
+  --notes-row-active-accent: var(--notes-card-raised-selected-text-accent);
+  --notes-row-active-success: var(--notes-card-raised-selected-text-success);
+  --notes-row-active-danger: var(--notes-card-raised-selected-text-danger);
+}
+@utility row-hover-text {
+  --notes-row-text-muted: var(--notes-row-hover-muted);
+  --notes-row-text-accent: var(--notes-row-hover-accent);
+  --notes-row-text-success: var(--notes-row-hover-success);
+  --notes-row-text-danger: var(--notes-row-hover-danger);
+}
+@utility row-active-text {
+  --notes-row-text-muted: var(--notes-row-active-muted);
+  --notes-row-text-accent: var(--notes-row-active-accent);
+  --notes-row-text-success: var(--notes-row-active-success);
+  --notes-row-text-danger: var(--notes-row-active-danger);
 }
 
 @theme static {

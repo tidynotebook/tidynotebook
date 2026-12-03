@@ -620,19 +620,35 @@ export function rawTypeRole(path, source, typeNames = new Set()) {
 /** @param {string} source
  * @param {(rule:string, match:string)=>void} add */
 function spacingCss(source, add) {
-  const states = {
-    'state-overlay': ['--notes-overlay-hover', '--notes-overlay-selected'],
-    'state-raised': [
-      '--notes-card-raised-hover',
-      '--notes-card-raised-selected',
-    ],
+  const tones = ['muted', 'accent', 'success', 'danger'];
+  const context = (/** @type {string} */ surface) => {
+    const hover = `--notes-${surface}-hover`;
+    const active = `--notes-${surface}-selected`;
+    return [
+      `--notes-surface-hover: var(${hover})`,
+      `--notes-surface-active: var(${active})`,
+      ...tones.map(
+        (tone) => `--notes-row-hover-${tone}: var(${hover}-text-${tone})`,
+      ),
+      ...tones.map(
+        (tone) => `--notes-row-active-${tone}: var(${active}-text-${tone})`,
+      ),
+    ];
+  };
+  const rowText = (/** @type {string} */ state) =>
+    tones.map(
+      (tone) => `--notes-row-text-${tone}: var(--notes-row-${state}-${tone})`,
+    );
+  const utilities = {
+    'state-overlay': context('overlay'),
+    'state-raised': context('card-raised'),
+    'row-hover-text': rowText('hover'),
+    'row-active-text': rowText('active'),
   };
   for (const match of source.matchAll(/@utility\s+([\w-]+)\s*\{([^}]*)\}/g)) {
     const name = match[1] ?? '';
-    const values = Object.entries(states).find(([key]) => key === name)?.[1];
-    const expected = values
-      ? `--notes-surface-hover: var(${values[0]}); --notes-surface-active: var(${values[1]});`
-      : '';
+    const values = Object.entries(utilities).find(([key]) => key === name)?.[1];
+    const expected = values ? `${values.join('; ')};` : '';
     if (!expected || (match[2] ?? '').replace(/\s+/g, ' ').trim() !== expected)
       add('component-css', name);
   }

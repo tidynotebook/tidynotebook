@@ -471,6 +471,11 @@ export function rowClassName(
         : focusOutlineInset
       : '',
     state,
+    marked
+      ? 'row-active-text'
+      : interactive
+        ? 'hover:not-disabled:row-hover-text'
+        : '',
     marked ? forcedSelection : '',
     options.className ?? '',
   ]
