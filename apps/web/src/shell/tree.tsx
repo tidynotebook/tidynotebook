@@ -1053,8 +1053,7 @@ export function NoteTree({
                 : canPublish || row.id !== 'publish',
             )
             .map((row): MenuItem => ({
-              id: row.id,
-              label: row.label,
+              ...row,
               icon: actionIcon(row.icon),
               onIntent: () => {
                 if (row.id === 'move') void MoveItemsDialog.preload();

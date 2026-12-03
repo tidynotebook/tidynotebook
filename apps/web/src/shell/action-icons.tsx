@@ -80,7 +80,7 @@ const actionIcons: Readonly<
   'bullet-list': BulletListIcon,
   'collapse-all': CollapseAllIcon,
   'copy-link': ClipboardIcon,
-  'copy-markdown': CopyIcon,
+  'copy-markdown': ClipboardIcon,
   delete: TrashIcon,
   duplicate: CopyIcon,
   'expand-all': ExpandAllIcon,

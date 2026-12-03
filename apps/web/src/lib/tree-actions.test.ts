@@ -20,10 +20,10 @@ await test('the menu of a note row holds more than one row', () => {
     [
       'Open',
       'Version history',
-      'Publish',
       'Rename',
-      'Move',
+      'Move to folder',
       'Make a copy',
+      'Publish',
       'Copy link',
       'Export as Markdown',
     ],
