@@ -6,6 +6,7 @@ import {
 } from 'react';
 import { Stack, type SpaceValue } from './primitives.tsx';
 import { FormSubmittedContext } from './form-context.ts';
+import { useValidationFocus } from './validation-focus.ts';
 import { useSettingsSurface } from './settings-layout.tsx';
 import {
   DialogInsetContext,
@@ -32,6 +33,7 @@ export function Form({
   readonly gap?: SpaceValue;
 }): ReactNode {
   const [submitted, setSubmitted] = useState(false);
+  const focusInvalid = useValidationFocus();
   const dialogInset = useContext(DialogInsetContext);
   const settings = useSettingsSurface();
   const bounded = column ?? (settings || dialogInset);
@@ -44,15 +46,15 @@ export function Form({
           as="form"
           noValidate
           onSubmit={(event) => {
+            const form = event.currentTarget;
             setSubmitted(true);
-            if (!customValidation && !event.currentTarget.checkValidity()) {
+            if (!customValidation && !form.checkValidity()) {
               event.preventDefault();
-              event.currentTarget
-                .querySelector<HTMLElement>(':invalid')
-                ?.focus();
+              focusInvalid(form);
               return;
             }
             onSubmit?.(event);
+            if (regions && event.defaultPrevented) focusInvalid(form);
           }}
           gap={regions && dialogInset ? 6 : gap}
           fill={fill ?? regions}

@@ -5,6 +5,7 @@ import {
   DialogBody,
   DialogFooter,
   TextField,
+  useValidationFocus,
 } from '@notesapp/ui';
 
 import { SettingsDialog } from './settings-dialog.tsx';
@@ -42,8 +43,9 @@ export function RemoveOwnAccountDialog({
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const focusInvalid = useValidationFocus();
 
-  const submit = async (): Promise<void> => {
+  const submit = async (form: HTMLFormElement): Promise<void> => {
     setBusy(true);
     setError('');
     const result = await removeOwnAccount({ body: { password } });
@@ -54,6 +56,7 @@ export function RemoveOwnAccountDialog({
           ? 'That password is not the password of this account.'
           : problemMessage(result.error),
       );
+      focusInvalid(form);
       return;
     }
     // The refresh reads no account any more, and the loader then forgets
@@ -81,7 +84,7 @@ export function RemoveOwnAccountDialog({
         className="flex overflow-hidden flex-1 flex-col"
         onSubmit={(event): void => {
           event.preventDefault();
-          void submit();
+          void submit(event.currentTarget);
         }}
       >
         <DialogBody>

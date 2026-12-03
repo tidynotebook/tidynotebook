@@ -17,6 +17,7 @@ import {
   SelectField,
   TextField,
   SectionAddAction,
+  useValidationFocus,
 } from '@notesapp/ui';
 
 import { SettingsDialog } from './settings-dialog.tsx';
@@ -230,10 +231,11 @@ function CreateKeyDialog({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+  const focusInvalid = useValidationFocus();
   const close = (): void => {
     if (!pending.current) onClose();
   };
-  async function submit(): Promise<void> {
+  async function submit(form: HTMLFormElement): Promise<void> {
     if (pending.current) return;
     const problem = apiKeyNameProblem(name);
     if (problem !== null) {
@@ -247,12 +249,15 @@ function CreateKeyDialog({
       const result = await createApiKey({
         body: { name, expiresInDays: Number(days) },
       });
-      if (result.data === undefined) setError(problemMessage(result.error));
-      else {
+      if (result.data === undefined) {
+        setError(problemMessage(result.error));
+        focusInvalid(form);
+      } else {
         onCreated(result.data);
       }
     } catch {
       setError('The key could not be created. Try again.');
+      focusInvalid(form);
     } finally {
       pending.current = false;
       setBusy(false);
@@ -274,7 +279,7 @@ function CreateKeyDialog({
         className="flex overflow-hidden flex-1 flex-col"
         onSubmit={(event) => {
           event.preventDefault();
-          void submit();
+          void submit(event.currentTarget);
         }}
       >
         <DialogBody>
