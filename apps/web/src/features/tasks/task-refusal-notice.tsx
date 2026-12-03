@@ -1,7 +1,7 @@
 import { Notice } from '@notesapp/ui';
 import { AttentionLink } from '../attention/attention-link.tsx';
 
-export function TaskRefusalNotice({
+export default function TaskRefusalNotice({
   workspaceId,
   count,
   workspaceName,
@@ -10,7 +10,6 @@ export function TaskRefusalNotice({
   count: number;
   workspaceName?: string | undefined;
 }) {
-  if (count === 0) return null;
   return (
     <Notice
       tone="problem"

@@ -32,7 +32,15 @@ import {
  * Every server action uses a generated operation. There is no handwritten
  * request, URL, or response shape here.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useNavigate, useParams } from 'react-router';
 import {
   listDeletedFiles,
@@ -41,7 +49,6 @@ import {
 } from '@notesapp/api-client';
 import type { LocalStore } from '@notesapp/sync';
 import { useTasks } from '../tasks/use-tasks.ts';
-import { TaskRefusalNotice } from '../tasks/task-refusal-notice.tsx';
 import { generateUUID, type Task } from '@notesapp/core';
 
 import { emptyStateIcon } from '../../shell/action-icons.tsx';
@@ -63,6 +70,9 @@ import {
 } from '../../lib/trash-view.ts';
 import { useNow } from '../../shell/now.ts';
 import { restoreNote } from './trash.tsx';
+const TaskRefusalNotice = lazy(
+  () => import('../tasks/task-refusal-notice.tsx'),
+);
 
 /** The largest file set the purge operation accepts in one request. */
 const purgeBatchSize = 1000;
@@ -465,7 +475,14 @@ function TrashList({
           </p>
         )}
         {failure === null ? null : <Notice tone="problem" message={failure} />}
-        <TaskRefusalNotice workspaceId={workspaceId} count={taskView.refused} />
+        {taskView.refused > 0 && (
+          <Suspense fallback={null}>
+            <TaskRefusalNotice
+              workspaceId={workspaceId}
+              count={taskView.refused}
+            />
+          </Suspense>
+        )}
         {loading ? (
           <LoadingState shape="list" rows={4} label="Loading trash" />
         ) : items.length === 0 ? null : (
