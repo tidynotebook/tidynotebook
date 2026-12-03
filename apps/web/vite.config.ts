@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { build, defineConfig, type Plugin } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
@@ -491,6 +492,20 @@ export default defineConfig(({ command }) => ({
   },
   server: {
     port: 5173,
+  },
+  worker: {
+    plugins: () => [
+      {
+        name: 'notesapp-worker-markdown',
+        enforce: 'pre',
+        resolveId(source, importer): string | undefined {
+          if (source !== 'decode-named-character-reference' || !importer)
+            return undefined;
+          // The default decoder needs no DOM. The browser export uses one.
+          return createRequire(importer).resolve(source);
+        },
+      },
+    ],
   },
   plugins: [
     // First, so the Tailwind compiler reads the palette with the stylesheet.
