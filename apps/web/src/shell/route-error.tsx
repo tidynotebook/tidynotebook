@@ -1,5 +1,4 @@
 import {
-  Inset,
   Inline,
   Button,
   buttonClassName,
@@ -28,9 +27,9 @@ import {
   routeErrorScreen,
   type RouteErrorScope,
 } from '../lib/route-error.ts';
-import { AuthFrame } from '../features/accounts/auth-frame.tsx';
 import { webLogger } from '../logging.ts';
 import { useDocumentTitle } from './document-title.ts';
+import { StartupScreen } from './startup-screen.tsx';
 
 type BoundaryProps = {
   readonly scope: RouteErrorScope;
@@ -125,14 +124,16 @@ function RouteError({
     </>
   );
   return scope === 'application' ? (
-    <AuthFrame title={screen.title}>
-      <Inset as="p" className="text-secondary text-muted">
-        {screen.description}
-      </Inset>
-      <Inline gap={2} wrap as="div">
-        {actions}
-      </Inline>
-    </AuthFrame>
+    <StartupScreen
+      problem={{
+        ...screen,
+        actions: (
+          <Inline gap={2} wrap justify="center">
+            {actions}
+          </Inline>
+        ),
+      }}
+    />
   ) : (
     <Page>
       <PageHeader

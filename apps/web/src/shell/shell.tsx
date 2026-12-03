@@ -864,7 +864,9 @@ function Sidebar({
                 </div>
               ) : tree.length === 0 ? (
                 <p className="ui-sidebar-message text-secondary text-muted">
-                  No notes yet.
+                  {files.listUnavailable
+                    ? 'The note list did not load.'
+                    : 'No notes yet.'}
                 </p>
               ) : (
                 <Stack gap={0.5} pad={0} className={treeListClassName}>

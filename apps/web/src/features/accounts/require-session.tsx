@@ -5,6 +5,7 @@ import { useSession } from '../../app.tsx';
 import { waitsForConsent } from '../../lib/legal.ts';
 import { isLocked } from '../../lib/locked.ts';
 import { signInAddress } from '../../lib/sign-in-return.ts';
+import { StartupScreen } from '../../shell/startup-screen.tsx';
 const ConsentPage = lazy(async () => ({
   default: (await import('./accounts.tsx')).ConsentPage,
 }));
@@ -19,13 +20,7 @@ export function RequireSession({
 }): ReactNode {
   const session = useSession();
   const location = useLocation();
-  if (session.status === 'loading') {
-    return (
-      <Page>
-        <LoadingState label="Loading account" />
-      </Page>
-    );
-  }
+  if (session.status === 'loading') return <StartupScreen />;
   if (session.status === 'signed-out' || session.account === null) {
     return (
       <Navigate
