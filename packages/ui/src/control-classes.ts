@@ -788,6 +788,9 @@ export function badgeClassName(): string {
   return 'inline-flex items-center rounded-sm bg-active px-2 text-secondary text-muted';
 }
 
+export const railBadgeClassName =
+  'pointer-events-none absolute -top-2 -right-1 min-w-key-cap rounded-full bg-danger-fill text-center text-avatar text-on-danger tabular-nums coarse:top-0 coarse:right-0';
+
 /** The real fill percentage, clamped to the track. */
 export function meterFillPercent(value: number, max: number): number {
   if (!Number.isFinite(value) || value < 0 || !Number.isFinite(max) || max <= 0)

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Inset } from '@notesapp/ui';
+import { Inset, railBadgeClassName } from '@notesapp/ui';
 import { floatingTimeAt, type Task } from '@notesapp/core';
 import { useNow } from '../../shell/now.ts';
 import { useTasks } from './use-tasks.ts';
@@ -7,6 +7,8 @@ import { useTasks } from './use-tasks.ts';
 const AllWorkspacesCount = lazy(async () => ({
   default: (await import('./navigation.tsx')).AllWorkspacesCount,
 }));
+
+export const taskRailCountId = 'task-due-count';
 
 export function TaskRailCount({ workspaceId }: { workspaceId: string }) {
   const view = useTasks(workspaceId);
@@ -39,11 +41,14 @@ export function DueCount({
   return count > 0 ? (
     <Inset
       as="span"
-      padX={1}
-      className="pointer-events-none absolute right-0 top-0 -translate-y-0.5 translate-x-0.5 rounded-full bg-danger-fill text-secondary text-on-danger"
-      aria-label={count + ' tasks due'}
+      padX={0.5}
+      id={taskRailCountId}
+      className={railBadgeClassName}
+      role="img"
+      aria-label={count + (count === 1 ? ' task due' : ' tasks due')}
+      aria-hidden="true"
     >
-      {count}
+      {count > 99 ? '99+' : count}
     </Inset>
   ) : null;
 }

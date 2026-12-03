@@ -96,6 +96,7 @@ export {
   inlineFieldClassName,
   inlineTextAreaClassName,
   inlineTaskEditTarget,
+  railBadgeClassName,
   selectClassName,
   sidebarViewClassName,
   tabClassName,

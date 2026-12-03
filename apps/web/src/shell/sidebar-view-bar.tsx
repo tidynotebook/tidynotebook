@@ -18,7 +18,10 @@ import {
  */
 import { useCallback, useState, type ReactNode } from 'react';
 
-import { TaskRailCount } from '../features/tasks/rail-count.tsx';
+import {
+  TaskRailCount,
+  taskRailCountId,
+} from '../features/tasks/rail-count.tsx';
 import { Link, useLocation } from 'react-router';
 import { actionIcon } from './action-icons.tsx';
 import { trashPageGlyph } from '../lib/delete-label.ts';
@@ -36,6 +39,7 @@ const viewIcons: Readonly<Record<SidebarView, ReactNode>> = {
   notes: <FolderIcon />,
   calendar: <CalendarIcon />,
 };
+const taskRailButtonId = 'task-rail-button';
 
 /** The view of the sidebar on this device, kept across reloads. */
 export function useSidebarView(): readonly [
@@ -87,6 +91,12 @@ export function SidebarViewBar({
               size="rail"
               glyph={viewIcons[candidate]}
               label={sidebarViewLabels[candidate]}
+              id={candidate === 'tasks' ? taskRailButtonId : undefined}
+              aria-labelledby={
+                candidate === 'tasks'
+                  ? taskRailButtonId + ' ' + taskRailCountId
+                  : undefined
+              }
               current={
                 candidate === view &&
                 !/\/(trash|published)$/.test(location.pathname)
