@@ -957,6 +957,7 @@ export function historyButtonName(
 /** The parts of an offline choice. The full row is the control. */
 export function switchClassNames(checked: boolean): {
   readonly row: string;
+  readonly compact: string;
   readonly track: string;
   readonly thumb: string;
 } {
@@ -965,6 +966,7 @@ export function switchClassNames(checked: boolean): {
       flush: true,
       className: 'w-full text-left py-3 px-0 coarse:px-4',
     }),
+    compact: `inline-flex h-compact-control w-11 items-center justify-center rounded-md bg-transparent p-0 coarse:h-touch-target disabled:cursor-not-allowed ${focusOutlineInset}`,
     track: `inline-flex h-5 w-8 shrink-0 items-center rounded-full border border-edge p-0.5 ${checked ? 'justify-end bg-accent-fill' : 'justify-start bg-hover'}`,
     thumb: `size-3 rounded-full ${checked ? 'bg-on-accent' : 'bg-muted'}`,
   };

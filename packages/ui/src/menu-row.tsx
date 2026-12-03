@@ -82,13 +82,11 @@ export function MenuRow({
         </span>
       )}
       <span data-menu-label="" className="min-w-0 flex-1">
-        <span
-          className={item.submenu ? 'block wrap-anywhere' : 'block truncate'}
-        >
-          {item.label}
-        </span>
+        <span className="block wrap-anywhere">{item.label}</span>
         {item.detail === undefined ? null : (
-          <span className="block text-secondary text-muted">{item.detail}</span>
+          <span className="block wrap-anywhere text-secondary text-muted">
+            {item.detail}
+          </span>
         )}
       </span>
       {item.hint === undefined ? null : (

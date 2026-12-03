@@ -271,7 +271,7 @@ function AddReminder({
               {[0, 10, 60, 1440].map((value) => (
                 <Button
                   key={value}
-                  className="justify-start! aria-pressed:bg-accent-surface"
+                  className="justify-start! aria-pressed:bg-active aria-pressed:hover:bg-active"
                   variant="ghost"
                   size="compact"
                   ariaPressed={offset === String(value)}
@@ -281,7 +281,7 @@ function AddReminder({
                 </Button>
               ))}
               <Button
-                className="justify-start! aria-pressed:bg-accent-surface"
+                className="justify-start! aria-expanded:bg-active aria-expanded:hover:bg-active"
                 variant="ghost"
                 size="compact"
                 ariaExpanded={offset === 'custom'}

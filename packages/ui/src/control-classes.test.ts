@@ -1015,6 +1015,17 @@ await test('Settings switches share the content edge in both states', () => {
   );
 });
 
+await test('compact switches keep their target and use the shared inset focus outline', () => {
+  for (const checked of [false, true]) {
+    const { compact } = switchClassNames(checked);
+    assert.ok(compact.includes(focusOutlineInset));
+    const parts = compact.split(' ');
+    assert.ok(parts.includes('w-11'));
+    assert.ok(parts.includes('h-compact-control'));
+    assert.ok(parts.includes('coarse:h-touch-target'));
+  }
+});
+
 await test('required field copy preserves names and initial abbreviations', () => {
   assert.equal(
     requiredFieldMessage('Email address'),
