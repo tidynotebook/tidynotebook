@@ -72,9 +72,11 @@ open it. Press **Escape**, or tap outside the sidebar, to close it.
 
 ## Write your first note
 
-1. Select **Notes**. Check **Create in** in the sidebar, then select **New note**. On a computer,
-   the note opens with the cursor in it. On a touch screen, tap the note to
-   open the keyboard.
+1. Under **Write your first note** on **Today**, select **New note**. Select
+   **Dismiss** to hide the invitation on this device. You can also select
+   **Notes**, check **Create in** in the sidebar, then select **New note**.
+   On a computer, the note opens with the cursor in it. On a touch screen,
+   tap the note to open the keyboard.
 2. Start with a heading, for example `# My first note`, and write. Markdown
    works here. See [Markdown](markdown.md).
 3. Stop typing for a moment. The note saves itself and takes the heading as

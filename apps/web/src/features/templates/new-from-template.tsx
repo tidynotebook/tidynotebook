@@ -30,7 +30,7 @@ export function NewFromTemplate({
         }}
         onClick={() => setOpen(true)}
       >
-        Use template
+        From template
       </Button>
       <NewFromTemplateDialog
         workspaceId={workspaceId}
