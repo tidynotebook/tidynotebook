@@ -35,7 +35,7 @@ do not grant that choice from a copy of the license alone.
 - The image keeps the shared native libraries replaceable. It includes their
   preferred source archives, build scripts and patches. The full librsvg
   crate lock graph travels with them, including build and test dependencies.
-- The documentation search Wasm carries its own GPL terms and source bundle.
+- The documentation search Wasm carries its crate notices and source bundle.
   The bundle includes the Pagefind build scripts, its Wasm crate lock graph
   and the source of the generated Snowball algorithms.
 

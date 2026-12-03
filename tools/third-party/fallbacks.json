@@ -42,19 +42,19 @@
     "license": "MIT"
   },
   "@pagefind/darwin-arm64": {
-    "versions": ["1.5.2"],
+    "versions": ["1.6.0"],
     "file": "pagefind.txt",
     "repository": "https://github.com/Pagefind/pagefind",
     "license": "MIT"
   },
   "@pagefind/linux-arm64": {
-    "versions": ["1.5.2"],
+    "versions": ["1.6.0"],
     "file": "pagefind.txt",
     "repository": "https://github.com/Pagefind/pagefind",
     "license": "MIT"
   },
   "@pagefind/linux-x64": {
-    "versions": ["1.5.2"],
+    "versions": ["1.6.0"],
     "file": "pagefind.txt",
     "repository": "https://github.com/Pagefind/pagefind",
     "license": "MIT"

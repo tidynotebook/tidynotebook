@@ -17,7 +17,7 @@ RUN node tools/native-sources.mjs /licenses/sharp-source "" tools/sharp-sources.
 FROM base AS builder
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN npm install -g --ignore-scripts pnpm@12.3.4
+RUN npm install -g --ignore-scripts pnpm@12.25.1
 WORKDIR /app
 COPY pnpm-lock.yaml pnpm-workspace.yaml .npmrc .pnpmfile.cjs ./
 COPY patches ./patches
