@@ -29,6 +29,7 @@ await test('a new note cannot use the path of the note before it', () => {
       path: 'Deleted folder/Old name.md',
       text: 'old text',
       headRevisionId: 'old-revision',
+      acceptedRevisionId: 'old-revision',
       sequence: 4,
     },
   };
@@ -61,6 +62,7 @@ await test('the current note can use its completed loader state', () => {
       path: 'Selected folder/New note.md',
       text: '',
       headRevisionId: null,
+      acceptedRevisionId: null,
       sequence: 0,
     },
   };
@@ -80,6 +82,7 @@ await test('a note that this device holds opens with its content', () => {
       path: 'Last note.md',
       text: 'last text',
       headRevisionId: 'last-revision',
+      acceptedRevisionId: 'last-revision',
       sequence: 2,
     },
   };
@@ -88,6 +91,7 @@ await test('a note that this device holds opens with its content', () => {
     path: 'Next note.md',
     text: 'next text',
     headRevisionId: 'next-revision',
+    acceptedRevisionId: 'next-revision',
     sequence: 0,
     document: { bytes: new Uint8Array([1]), epoch: 1 },
   };

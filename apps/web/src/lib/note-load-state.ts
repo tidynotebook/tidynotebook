@@ -48,6 +48,7 @@ export type NoteLoadStatus =
       readonly path: string;
       readonly text: string;
       readonly headRevisionId: string | null;
+      readonly acceptedRevisionId: string | null;
       readonly workingCopyId?: string | undefined;
       readonly sequence: number;
       /** An older local draft needs a choice before an editor can save it. */

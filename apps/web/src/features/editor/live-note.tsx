@@ -7,6 +7,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import {
@@ -37,6 +38,7 @@ import { generateUUID, workspacePresenceColor } from '@notesapp/core';
 import type { Role } from '@notesapp/api-client';
 import { useSession, useTabNoticeStream, useWorkspace } from '../../app.tsx';
 import { initialOf } from '../../lib/initial.ts';
+import { createLiveNoteJoin, type NoteAcceptance } from './live-note-join.ts';
 function readProperty(value: unknown, key: string): unknown {
   return value === null || typeof value !== 'object'
     ? undefined
@@ -58,15 +60,17 @@ type Person = {
 };
 import type { LiveStatus } from './save-status.tsx';
 export type LiveState = {
-  readonly status: LiveStatus;
+  readonly status: LiveStatus | null;
   readonly others: readonly Person[];
   readonly access?: Role | 'removed';
 };
+const noLiveState: LiveState = { status: null, others: [] };
 
 export function useLiveNote(input: {
   readonly workspaceId: string;
   readonly fileId: string;
   readonly epoch: number | null;
+  readonly accepted: NoteAcceptance;
   readonly hold: () => { note: BoundNote; release: () => void };
   readonly persist: (update: Uint8Array) => Promise<unknown>;
   readonly flush: () => Promise<void>;
@@ -80,7 +84,17 @@ export function useLiveNote(input: {
     status: navigator.onLine ? 'Reconnecting' : 'Offline',
     others: [],
   });
-  const { workspaceId, fileId, epoch, hold, persist, flush, canEdit } = input;
+  const {
+    workspaceId,
+    fileId,
+    epoch,
+    accepted,
+    hold,
+    persist,
+    flush,
+    canEdit,
+  } = input;
+  const canOpenRoom = useSyncExternalStore(accepted.subscribe, accepted.get);
 
   useEffect(() => {
     if (stream === null || account === null || epoch === null) return;
@@ -89,9 +103,7 @@ export function useLiveNote(input: {
     const clientId = note.clientId();
     const others = new Map<number, Person>();
     let active = true;
-    let joined = false;
     let role: Role = 'viewer';
-    let retired = false;
     let sequence = 0;
     let status: LiveStatus = navigator.onLine ? 'Reconnecting' : 'Offline';
     let receiving = Promise.resolve();
@@ -115,17 +127,21 @@ export function useLiveNote(input: {
 
     const canSendText = (): boolean => role !== 'viewer' && canEdit();
 
-    function tryJoin(): void {
-      if (!active || joined || retired || !navigator.onLine) return;
-      stream?.sendLive({
-        kind: 'joinNote',
-        roomId,
-        workspaceId,
-        fileId,
-        epoch: epoch ?? 1,
-        clientId,
-      });
-    }
+    const join = createLiveNoteJoin(
+      accepted,
+      () => navigator.onLine,
+      () => {
+        if (active)
+          stream.sendLive({
+            kind: 'joinNote',
+            roomId,
+            workspaceId,
+            fileId,
+            epoch,
+            clientId,
+          });
+      },
+    );
 
     function sendSync(
       kind: 'state' | 'vector' | 'update',
@@ -141,7 +157,7 @@ export function useLiveNote(input: {
     }
 
     function reset(): void {
-      joined = false;
+      join.reset();
       sequence = 0;
       pending = [];
       nextAwareness = null;
@@ -159,7 +175,7 @@ export function useLiveNote(input: {
         const awareness = nextAwareness;
         pending = [];
         nextAwareness = null;
-        if (!joined) return;
+        if (!join.joined) return;
         if (awareness !== null && awareness.byteLength <= maxAwarenessBytes)
           stream.sendLive({
             kind: 'sendNoteAwareness',
@@ -169,7 +185,7 @@ export function useLiveNote(input: {
         if (updates.length > 0 && canSendText())
           void flush()
             .then(() => {
-              if (active && joined && canSendText())
+              if (active && join.joined && canSendText())
                 sendSync('update', mergeDocumentUpdates(updates));
             })
             .catch(() => {});
@@ -193,12 +209,12 @@ export function useLiveNote(input: {
     window.addEventListener('keydown', markActive);
 
     const offUpdates = note.onLiveLocal((update) => {
-      if (!joined || !canSendText()) return;
+      if (!join.joined || !canSendText()) return;
       pending.push(update);
       schedule();
     });
     const offAwareness = note.onAwarenessLocal((update) => {
-      if (!joined) return;
+      if (!join.joined) return;
       nextAwareness = update;
       schedule();
     });
@@ -211,12 +227,12 @@ export function useLiveNote(input: {
       }
       if (message.kind === 'ready') {
         reset();
-        tryJoin();
+        join.tryJoin();
         return;
       }
       if (!('roomId' in message) || message.roomId !== roomId) return;
       if (message.kind === 'noteJoined') {
-        joined = true;
+        join.markJoined();
         sequence = 0;
         role = message.role;
         updateState(role);
@@ -225,12 +241,12 @@ export function useLiveNote(input: {
       } else if (message.kind === 'noteStopped') {
         reset();
         if (message.reason === 'forbidden') {
-          retired = true;
+          join.retire();
           reload();
         }
       } else if (message.kind === 'noteAccess') {
         if (message.access === 'removed') {
-          retired = true;
+          join.retire();
           reset();
         } else role = message.access;
         updateState(message.access);
@@ -277,18 +293,18 @@ export function useLiveNote(input: {
         if (frame === null) return;
         receiving = receiving
           .then(async () => {
-            if (!active || !joined) return;
+            if (!active || !join.joined) return;
             if (frame.kind === 'vector') {
               if (!canSendText()) return;
               await flush();
-              if (!active || !joined || !canSendText()) return;
+              if (!active || !join.joined || !canSendText()) return;
               const update = note.liveDelta(frame.bytes);
               if (updateActors(update).clientIds.every((id) => id === clientId))
                 sendSync('state', update);
               return;
             }
             await persist(frame.bytes);
-            if (!active || !joined) return;
+            if (!active || !join.joined) return;
             note.applyLive(frame.bytes);
             if (frame.kind === 'state') {
               status = 'Live';
@@ -305,18 +321,20 @@ export function useLiveNote(input: {
     });
     const online = (): void => {
       reset();
-      tryJoin();
+      join.tryJoin();
     };
     const offline = (): void => {
       reset();
     };
     window.addEventListener('online', online);
     window.addEventListener('offline', offline);
-    const retry = window.setInterval(tryJoin, liveRetryMs);
-    tryJoin();
+    const stopWatching = join.watchAcceptance();
+    const retry = window.setInterval(join.tryJoin, liveRetryMs);
+    join.tryJoin();
     return () => {
       active = false;
-      stream.sendLive({ kind: 'leaveNote', roomId });
+      stopWatching();
+      if (accepted.get()) stream.sendLive({ kind: 'leaveNote', roomId });
       offUpdates();
       offAwareness();
       offMessage();
@@ -334,6 +352,7 @@ export function useLiveNote(input: {
     stream,
     account?.accountId,
     canEdit,
+    accepted,
     epoch,
     workspaceId,
     fileId,
@@ -343,7 +362,7 @@ export function useLiveNote(input: {
     reload,
   ]);
 
-  return state;
+  return canOpenRoom && epoch !== null ? state : noLiveState;
 }
 
 export function NotePresence({
@@ -478,6 +497,7 @@ export function useEditorLiveBinding(input: {
   readonly workspaceId: string;
   readonly fileId: string;
   readonly epoch: number | null;
+  readonly accepted: NoteAcceptance;
   readonly hold: () => { note: BoundNote; release: () => void };
   readonly store: LocalStore;
   readonly accountId: string;
@@ -490,6 +510,7 @@ export function useEditorLiveBinding(input: {
     workspaceId,
     fileId,
     epoch,
+    accepted,
     hold,
     store,
     accountId,
@@ -521,6 +542,7 @@ export function useEditorLiveBinding(input: {
     workspaceId,
     fileId,
     epoch,
+    accepted,
     hold,
     persist,
     flush: work.flush,

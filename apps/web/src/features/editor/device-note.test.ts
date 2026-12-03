@@ -81,6 +81,7 @@ await test('a note with its document opens from the device', async () => {
     path: 'Folder/Note one.md',
     text: 'held text',
     headRevisionId: 'revision-one',
+    acceptedRevisionId: 'revision-one',
     workingCopyId: 'copy-one',
     sequence: 3,
     document: { bytes, epoch: 2 },
@@ -105,7 +106,8 @@ await test('a note that only this device holds opens without a document', async 
     identity,
   );
 
-  assert.equal(typeof status === 'object' && status.kind, 'ready');
+  assert.ok(typeof status === 'object' && status.kind === 'ready');
+  assert.equal(status.acceptedRevisionId, null);
 });
 
 await test('a deleted note opens as deleted and an unknown one asks the server', async () => {
@@ -185,6 +187,7 @@ const heldNote: DeviceRead = {
   path: 'Note one.md',
   text: 'held text',
   headRevisionId: 'revision-one',
+  acceptedRevisionId: 'revision-one',
   sequence: 0,
 };
 
