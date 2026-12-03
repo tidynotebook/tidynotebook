@@ -14,7 +14,7 @@ export function useValidationFocus(): (scope: HTMLElement) => void {
         !element.matches(':disabled') &&
         element.closest('[inert]') === null &&
         element.getClientRects().length > 0 &&
-        getComputedStyle(element).visibility === 'visible',
+        !['hidden', 'collapse'].includes(getComputedStyle(element).visibility),
     );
     control?.focus({ preventScroll: true });
     control?.scrollIntoView({ block: 'nearest', inline: 'nearest' });

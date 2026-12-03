@@ -308,7 +308,7 @@ await test('New folder chooses its parent in the tree field and creates inside i
     create.click();
   });
   const name = fieldOf('Name');
-  assert.equal(document.activeElement, name);
+  assert.ok(document.activeElement === name, 'Focus must return to Name.');
   assert.equal(name.getAttribute('aria-invalid'), 'true');
   assert.equal(name.getAttribute('aria-describedby'), `${name.id}-error`);
   assert.equal(
