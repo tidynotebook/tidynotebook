@@ -16,11 +16,10 @@ import {
   defaultThemeFamilyId,
   defaultThemeFor,
   derivedPropertyName,
-  derivedPropertyNames,
   derivedValue,
   syntaxPropertyNames,
   themeFamilies,
-  themePropertyNames,
+  themeProperties,
   themes,
 } from '@notesapp/ui';
 import {
@@ -53,11 +52,9 @@ await test('the manifest text carries the document it was built from', () => {
 
 await test('the inline script carries every theme of the registry', () => {
   assert.equal(inline.fallback, defaultThemeFamilyId);
-  assert.equal(
-    inline.properties.length,
-    themePropertyNames.length +
-      derivedPropertyNames.length +
-      syntaxPropertyNames.length,
+  assert.deepEqual(
+    inline.properties,
+    themeProperties(defaultThemeFor('dark')).map(([name]) => name),
   );
   assert.deepEqual(
     Object.keys(inline.families).sort(),
@@ -72,7 +69,10 @@ await test('the inline script carries every theme of the registry', () => {
         variants[theme.appearance];
       assert.ok(variant !== undefined, theme.id);
       assert.equal(variant.id, theme.id);
-      assert.equal(variant.values.length, inline.properties.length);
+      assert.deepEqual(
+        variant.values,
+        themeProperties(theme).map(([, value]) => value),
+      );
       assert.equal(variant.values[0], theme.tokens.background);
       counted += 1;
     }
