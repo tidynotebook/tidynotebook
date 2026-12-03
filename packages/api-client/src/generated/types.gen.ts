@@ -3653,6 +3653,22 @@ export type TaskList = {
 };
 
 /**
+ * The sort order within a section of an open task list.
+ */
+export type TaskListSort = 'default' | 'deadline-asc' | 'deadline-desc' | 'priority-asc' | 'priority-desc' | 'added-asc' | 'added-desc' | 'title-asc' | 'title-desc';
+
+/**
+ * The account sort choice for each open task list. A list without a choice uses the default order.
+ */
+export type TaskListSorts = {
+    inbox?: TaskListSort;
+    today?: TaskListSort;
+    upcoming?: TaskListSort;
+    'assigned-to-me'?: TaskListSort;
+    'assigned-to-others'?: TaskListSort;
+};
+
+/**
  * The saved result of one task mutation.
  */
 export type TaskMutation = {
@@ -3703,6 +3719,7 @@ export type TaskPreferences = {
      * Whether task lists include the other workspaces of the account.
      */
     allWorkspaces: boolean;
+    listSorts?: TaskListSorts;
     /**
      * Minutes before a timed deadline, or null to turn the reminder off.
      */
@@ -3720,6 +3737,10 @@ export type TaskPreferencesChange = {
      */
     showTaskName?: boolean;
     allWorkspaces?: boolean;
+    /**
+     * Changes only the lists named in this object.
+     */
+    listSorts?: TaskListSorts;
     automaticReminderMinutes?: null | 0 | 10 | 30 | 60;
 };
 
@@ -3955,9 +3976,6 @@ export type UpdateTaskInput = {
             repeat?: TaskRepeat | null;
         };
         nextOccurrenceId?: Uuid;
-    } | {
-        kind: 'reorder';
-        position: string;
     } | {
         kind: 'addReminder';
         reminder: TaskReminder;
@@ -4873,6 +4891,7 @@ export type TaskPreferencesWritable = {
      * Whether task lists include the other workspaces of the account.
      */
     allWorkspaces: boolean;
+    listSorts?: TaskListSorts;
     /**
      * Minutes before a timed deadline, or null to turn the reminder off.
      */

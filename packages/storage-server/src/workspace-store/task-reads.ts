@@ -68,9 +68,7 @@ export function taskReads(
     async get(id) {
       if (!(await permitted(false))) return fail('forbidden');
       const rows = await client.query<{ task: Task }>(
-        `select ${taskProjection} || jsonb_strip_nulls(jsonb_build_object('createdAt', e.at)) as task
-        from tasks t
-        left join task_events e on e.workspace_id=t.workspace_id and e.task_id=t.id and e.revision=1 and e.command='create'
+        `select ${taskProjection} as task from tasks t
         where t.workspace_id=$1 and t.id=$2`,
         [workspaceId, id],
       );

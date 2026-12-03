@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Task, TaskCompletion } from '@notesapp/core';
 import type { LocalStore } from '@notesapp/sync';
 
 type Item = { task: Task; completion: TaskCompletion };
 
-export function useOlderCompletions(
+function useOlderCompletions(
   store: LocalStore | null,
   accountId: string,
   workspaceId: string,
@@ -76,4 +76,22 @@ export function useOlderCompletions(
     }
   }
   return { items, more, busy, finished, failed };
+}
+
+export type CompletionHistory = ReturnType<typeof useOlderCompletions>;
+
+export function CompletedTaskHistory({
+  store,
+  accountId,
+  workspaceId,
+  recent,
+  children,
+}: {
+  store: LocalStore | null;
+  accountId: string;
+  workspaceId: string;
+  recent: readonly TaskCompletion[];
+  children: (history: CompletionHistory) => ReactNode;
+}) {
+  return children(useOlderCompletions(store, accountId, workspaceId, recent));
 }

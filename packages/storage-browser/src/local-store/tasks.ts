@@ -105,30 +105,13 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
       sequence: (previous?.sequence ?? 0) + 1,
       mutationId,
       command,
+      ...(command.operation === 'createTask' && {
+        createdAt: new Date(ctx.clock()).toISOString(),
+      }),
       digest,
       refusal: null,
       conflicts: [],
     });
-  }
-  async function enqueueBatch(
-    accountId: string,
-    workspaceId: string,
-    inputs: readonly QueuedTaskCommand[],
-  ) {
-    if (inputs.length === 0) return;
-    const commands = await Promise.all(
-      structuredClone(inputs).map(async (command) => ({
-        command,
-        digest: await taskCommandDigest(workspaceId, command),
-      })),
-    );
-    await guard('storing task commands', () =>
-      db.transaction('rw', tables.taskQueue, tables.taskReceipts, async () => {
-        for (const { command, digest } of commands)
-          await insert(accountId, workspaceId, command, digest);
-      }),
-    );
-    changed(accountId, workspaceId);
   }
   async function readList(
     accountId: string,
@@ -272,10 +255,16 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
         ),
       );
     },
-    enqueue(accountId, workspaceId, input) {
-      return enqueueBatch(accountId, workspaceId, [input]);
+    async enqueue(accountId, workspaceId, input) {
+      const command = structuredClone(input);
+      const digest = await taskCommandDigest(workspaceId, command);
+      await guard('storing task commands', () =>
+        db.transaction('rw', tables.taskQueue, tables.taskReceipts, () =>
+          insert(accountId, workspaceId, command, digest),
+        ),
+      );
+      changed(accountId, workspaceId);
     },
-    enqueueBatch,
     async settle(accountId, workspaceId, entry, answer) {
       const key: [string, string, string, string] = [
         serverOrigin,

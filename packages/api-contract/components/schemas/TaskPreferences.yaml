@@ -28,6 +28,8 @@ properties:
   allWorkspaces:
     type: boolean
     description: Whether task lists include the other workspaces of the account.
+  listSorts:
+    $ref: ./TaskListSorts.yaml
   automaticReminderMinutes:
     type: [integer, 'null']
     enum: [null, 0, 10, 30, 60]

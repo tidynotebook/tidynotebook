@@ -846,6 +846,10 @@ components:
       $ref: './components/schemas/TaskPreferences.yaml'
     TaskPreferencesChange:
       $ref: './components/schemas/TaskPreferencesChange.yaml'
+    TaskListSort:
+      $ref: './components/schemas/TaskListSort.yaml'
+    TaskListSorts:
+      $ref: './components/schemas/TaskListSorts.yaml'
     DeviceTimeZoneReport:
       $ref: './components/schemas/DeviceTimeZoneReport.yaml'
     Preferences:

@@ -16,20 +16,18 @@ import {
   Inline,
   Stack,
   WorkspaceIcon,
-  MoreIcon,
   CloseIcon,
   IconButton,
-  Menu,
 } from '@notesapp/ui';
 import { TaskChoices, TaskFieldRow } from './task-choices.tsx';
 import { dayLabel, TaskCheck } from './task-facts.tsx';
 import { TaskRepeatChoice } from './repeat-fields.tsx';
 import { TaskReminders } from './reminders.tsx';
-import { copyText } from '../../platform.ts';
 import { useSession } from '../../app.tsx';
 import { TaskDetailText } from './detail-text.tsx';
 import { TaskDeadline } from './deadline.tsx';
 import { writableRepeat } from './input.ts';
+import { TaskActionMenu } from './action-menu.tsx';
 type Edit = Extract<UpdateTaskInput['command'], { kind: 'edit' }>['fields'];
 
 export function TaskDetails({
@@ -62,14 +60,14 @@ export function TaskDetails({
     command: UpdateTaskInput['command'],
     revision?: number,
   ) => Promise<void>;
-  trash: () => Promise<void>;
+  trash: () => void;
   readOnly: boolean;
   zone: string;
   workspaceName: string;
   accountId: string;
   completion: TaskCompletion | undefined;
   complete: () => Promise<void>;
-  copy: () => Promise<void>;
+  copy: () => void;
   phone: boolean;
   close: () => void;
   overlay: boolean;
@@ -107,38 +105,15 @@ export function TaskDetails({
         ? 'today'
         : dayLabel(finished))
     : 'Completed';
-  const [copyFailed, setCopyFailed] = useState(false);
-  const link =
-    window.location.origin +
-    '/w/' +
-    task.workspaceId +
-    '/tasks/' +
-    list +
-    '/' +
-    task.id;
+  const [linkMessage, setLinkMessage] = useState('');
   const actions = (
-    <Menu
-      trigger="toolbar"
-      label="Task actions"
-      icon={<MoreIcon />}
-      items={[
-        {
-          id: 'link',
-          label: 'Copy link to task',
-          onSelect: () => void copyText(link).then((ok) => setCopyFailed(!ok)),
-        },
-        ...(!readOnly
-          ? [
-              { id: 'copy', label: 'Make a copy', onSelect: () => void copy() },
-              {
-                id: 'trash',
-                label: 'Move to Trash',
-                danger: true,
-                onSelect: () => void trash().then(close),
-              },
-            ]
-          : []),
-      ]}
+    <TaskActionMenu
+      task={task}
+      list={list}
+      readOnly={readOnly}
+      copy={copy}
+      trash={trash}
+      reportLink={setLinkMessage}
     />
   );
   const content = (
@@ -167,7 +142,7 @@ export function TaskDetails({
         </Inline>
       )}
       {phone && <DialogHeaderAction>{actions}</DialogHeaderAction>}
-      {copyFailed && <Notice message={'Copy this link: ' + link} />}
+      {linkMessage && <Notice message={linkMessage} />}
       <Stack gap={1}>
         <Inline gap={2} align="start">
           {(!phone || done) && (

@@ -45,6 +45,7 @@ export type TaskQueueEntry = {
   readonly sequence: number;
   readonly mutationId: string;
   readonly command: QueuedTaskCommand;
+  readonly createdAt?: string;
   readonly digest: string;
   readonly refusal: string | null;
   readonly conflicts: readonly string[];
@@ -105,11 +106,6 @@ export type TaskQueueStore = {
     accountId: string,
     workspaceId: string,
     command: QueuedTaskCommand,
-  ): Promise<void>;
-  enqueueBatch(
-    accountId: string,
-    workspaceId: string,
-    commands: readonly QueuedTaskCommand[],
   ): Promise<void>;
   settle(
     accountId: string,

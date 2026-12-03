@@ -7,6 +7,11 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Changed
+
+- Use the same task actions in lists and task details. Remove manual task reordering.
+- **Breaking:** The HTTP `updateTask` operation and the MCP `update_task` tool no longer accept the `reorder` command. Clients must stop sending this command. Task positions and the default list order stay the same.
+
 ## 0.29.0 - 2026-12-02
 
 ### Added

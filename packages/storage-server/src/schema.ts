@@ -1621,6 +1621,7 @@ export const accountPreferences = pgTable('account_preferences', {
     .default(0),
   taskShowName: boolean('task_show_name').notNull().default(true),
   taskAllWorkspaces: boolean('task_all_workspaces').notNull().default(false),
+  taskListSorts: jsonb('task_list_sorts').notNull().default({}),
   automaticReminderMinutes: integer('automatic_reminder_minutes').default(0),
   theme: text('theme').notNull().default('system'),
   themeFamily: text('theme_family').notNull().default('default'),
