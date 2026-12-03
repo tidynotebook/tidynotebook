@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { FramePage } from './breadcrumb.ts';
+import type { FramePage } from '../lib/breadcrumb.ts';
 
 export const RoutePageContext = createContext<FramePage | null>(null);
 

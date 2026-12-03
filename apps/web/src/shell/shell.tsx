@@ -228,7 +228,7 @@ import {
   type BreadcrumbPart,
   type PageTitles,
 } from '../lib/breadcrumb.ts';
-import { useRoutePage } from '../lib/route-page.ts';
+import { useRoutePage } from './route-page.ts';
 import { settingsTitle } from '../lib/settings-address.ts';
 import { BackLink } from './back-link.tsx';
 import { notFoundTitle } from './not-found.tsx';

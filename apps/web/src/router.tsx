@@ -35,7 +35,7 @@ const LoginPage = lazy(async () => ({
   default: (await import('./features/accounts/accounts.tsx')).LoginPage,
 }));
 import { framePageOf, type FrameHandle } from './lib/breadcrumb.ts';
-import { RoutePageContext } from './lib/route-page.ts';
+import { RoutePageContext } from './shell/route-page.ts';
 import { createEarlyStart } from './lib/early-start.ts';
 import {
   forgotPasswordRoute,

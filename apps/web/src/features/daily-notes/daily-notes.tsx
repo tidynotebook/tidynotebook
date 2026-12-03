@@ -39,7 +39,7 @@ import { isLocalStorageError } from '@notesapp/sync';
 import { problemMessage, useLocalStore, useSession } from '../../app.tsx';
 import { useFiles } from '../../shell/files.tsx';
 import { useMemberSettings } from '../../shell/member-settings.ts';
-import { useRoutePage } from '../../lib/route-page.ts';
+import { useRoutePage } from '../../shell/route-page.ts';
 import {
   dateOfInstant,
   dailyNoteOf,

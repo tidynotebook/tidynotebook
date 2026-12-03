@@ -13,7 +13,7 @@ import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 
 import { backTarget } from '../lib/breadcrumb.ts';
-import { useRoutePage } from '../lib/route-page.ts';
+import { useRoutePage } from './route-page.ts';
 
 /** The caret back to the page above the open page. */
 export function BackLink(): ReactNode {
