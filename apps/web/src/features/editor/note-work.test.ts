@@ -93,11 +93,10 @@ class Editor {
       this.drafts.push(draft);
       return Promise.resolve();
     },
-    checkpoint: (draft) => {
+    checkpoint: () => {
       if (this.checkpointFails) return Promise.reject(new Error('quota'));
       // The version freezes the stored document, never the draft text.
       this.versions.push(this.stored.join(''));
-      void draft;
       return Promise.resolve(null);
     },
     draftOwed: () => {

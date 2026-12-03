@@ -309,10 +309,9 @@ function themeAssets(directory: string): Plugin {
  * The frame runs sandboxed without `allow-same-origin`, so its origin is
  * opaque and every request it makes is cross origin. A normal build splits
  * Mermaid into chunks that the frame then cannot load, which is exactly the
- * failure QA-04 recorded. This plugin therefore builds the frame entry on
- * its own with `inlineDynamicImports`, so Rollup produces one script, and
- * writes that script and the frame stylesheet straight into the HTML. The
- * frame needs no network at all afterwards.
+ * failure QA-04 recorded. This plugin builds the frame entry with code
+ * splitting disabled and writes the script and stylesheet into the HTML.
+ * The frame makes no further network requests.
  *
  * The frame entry imports `src/tailwind.css` as the application does, and
  * the nested build compiles it with the same Tailwind plugin, so the frame
@@ -343,7 +342,7 @@ function diagramFrame(directory: string): Plugin {
           cssCodeSplit: false,
           rollupOptions: {
             input: resolve(directory, 'src/diagram/frame-main.ts'),
-            output: { format: 'iife', inlineDynamicImports: true },
+            output: { format: 'iife', codeSplitting: false },
           },
         },
       });
@@ -396,7 +395,7 @@ export const publishedPageScriptName = 'published-page';
  *
  * The content policy of a published page names this one file by its address,
  * so the script cannot load a chunk of its own. This plugin builds the entry
- * alone with `inlineDynamicImports`, as `diagramFrame` does, and emits it
+ * alone with code splitting disabled, as `diagramFrame` does, and emits it
  * under a name that carries the hash of its bytes, so the browser keeps it as
  * long as it likes.
  */
@@ -415,7 +414,7 @@ function publishedPageScript(directory: string): Plugin {
           minify: true,
           rollupOptions: {
             input: resolve(directory, 'src/published/page.ts'),
-            output: { format: 'iife', inlineDynamicImports: true },
+            output: { format: 'iife', codeSplitting: false },
           },
         },
       });

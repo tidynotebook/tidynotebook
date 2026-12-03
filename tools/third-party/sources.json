@@ -11,7 +11,7 @@
   },
   {
     "file": "pagefind.txt",
-    "url": "https://raw.githubusercontent.com/Pagefind/pagefind/v1.5.2/LICENSE",
+    "url": "https://raw.githubusercontent.com/Pagefind/pagefind/v1.6.0/LICENSE",
     "sha256": "4736929bfded122bd969f0621a0d917484b126d981270d68a63ed42cb55503d5"
   },
   {
@@ -116,8 +116,8 @@
   },
   {
     "file": "pagefind-wasm-notices.txt",
-    "url": "https://github.com/Pagefind/pagefind/blob/v1.5.2/pagefind_web/Cargo.lock",
-    "sha256": "d6c393c9f9030e3bfcfeb2de42767da6604d84b85265a53dd6e180ccf0ce4a49"
+    "url": "https://github.com/Pagefind/pagefind/blob/v1.6.0/pagefind_web/Cargo.lock",
+    "sha256": "cfc966906743d1ea8379592e0964ba7bde71411ab21a650ea6b582467ba0fa56"
   },
   {
     "file": "npm-agent.txt",
@@ -157,17 +157,17 @@
   },
   {
     "file": "rust-runtime/COPYRIGHT",
-    "url": "https://raw.githubusercontent.com/rust-lang/rust/bf4fbfb7a18d74e7cd8eef93af7329c58fbb5344/COPYRIGHT",
+    "url": "https://raw.githubusercontent.com/rust-lang/rust/f9ceb4a4d45a471eed7bd8c40dddb7c38e749e21/COPYRIGHT",
     "sha256": "172020dbfd5b53a226dfde77616190a48dcff519b0bc0e6deb91a8450782c4af"
   },
   {
     "file": "rust-runtime/LICENSE-MIT",
-    "url": "https://raw.githubusercontent.com/rust-lang/rust/bf4fbfb7a18d74e7cd8eef93af7329c58fbb5344/LICENSE-MIT",
+    "url": "https://raw.githubusercontent.com/rust-lang/rust/f9ceb4a4d45a471eed7bd8c40dddb7c38e749e21/LICENSE-MIT",
     "sha256": "b71bd43a069ca0641a9ecfe585ca7b3c53b5cc1608f8b68321168698e28b5ea1"
   },
   {
     "file": "rust-runtime/LICENSE-APACHE",
-    "url": "https://raw.githubusercontent.com/rust-lang/rust/bf4fbfb7a18d74e7cd8eef93af7329c58fbb5344/LICENSE-APACHE",
+    "url": "https://raw.githubusercontent.com/rust-lang/rust/f9ceb4a4d45a471eed7bd8c40dddb7c38e749e21/LICENSE-APACHE",
     "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
   }
 ]
