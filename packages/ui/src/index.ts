@@ -170,6 +170,7 @@ export {
   transitionAction,
   transitionField,
   transitionPanel,
+  transitionPanelScrim,
   transitionRaise,
   transitionSurface,
 } from './motion.ts';
@@ -319,7 +320,7 @@ export {
 export { chevronDownParts, moreParts, replaceParts } from './glyph-parts.ts';
 export { ReplaceIcon } from './icons.tsx';
 
-export { phoneSheetMotion } from './motion.ts';
+export { panelMotion } from './motion.ts';
 
 export { WrapText, MetaFacts } from './inline-text.tsx';
 

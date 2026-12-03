@@ -40,8 +40,11 @@ export const transitionField =
  * The navigation drawer is the one panel of the product. It travels the whole
  * width of itself, so it takes the long step and the settling easing.
  */
-export const transitionPanel =
-  'motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-soft';
+const panelTiming = 'motion-safe:duration-panel motion-safe:ease-soft';
+
+export const transitionPanel = `motion-safe:transition-(--transition-property-panel) ${panelTiming}`;
+
+export const transitionPanelScrim = `motion-safe:transition-opacity ${panelTiming}`;
 
 /**
  * How a raised thing arrives.
@@ -64,12 +67,17 @@ export const transitionRaise =
 export const transitionAction =
   'motion-safe:transition motion-safe:duration-150 motion-safe:ease-soft motion-safe:starting:translate-x-2 motion-safe:starting:opacity-0';
 
-/** Direct sheet release motion, with a fade for reduced motion. */
-export const phoneSheetMotion = {
-  duration: 200,
-  fadeDuration: 80,
-  easing: 'ease-out',
-} as const;
+/** Pointer gestures use the same timing as the frame transition. */
+export function panelMotion(panel: HTMLElement): KeyframeAnimationOptions {
+  const style = getComputedStyle(panel);
+  const duration = Number.parseFloat(
+    style.getPropertyValue('--transition-duration-panel'),
+  );
+  return {
+    duration: Number.isFinite(duration) ? duration : 0,
+    easing: style.getPropertyValue('--ease-soft').trim() || 'ease',
+  };
+}
 
 /** Scroll shadows change while content passes under a fixed region. */
 export const transitionScrollEdge =

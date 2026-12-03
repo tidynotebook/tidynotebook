@@ -1,4 +1,4 @@
-import { phoneSheetMotion } from './motion.ts';
+import { panelMotion } from './motion.ts';
 
 /** Direct manipulation and lifecycle motion for the shared phone sheet. */
 export function followPhoneSheetDrag(
@@ -8,7 +8,7 @@ export function followPhoneSheetDrag(
 ): () => void {
   const scrim = root.querySelector<HTMLElement>('[data-sheet-scrim]');
   if (!scrim) return () => {};
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   let animations: Animation[] = [];
   let stopped = false;
   let settling = false;
@@ -60,7 +60,7 @@ export function followPhoneSheetDrag(
   };
   const settle = (dismiss: boolean, opening = false) => {
     cancelAnimations();
-    if (typeof panel.animate !== 'function') {
+    if (reduced.matches || typeof panel.animate !== 'function') {
       paint(0);
       if (dismiss) close();
       return;
@@ -71,40 +71,19 @@ export function followPhoneSheetDrag(
     const to = dismiss ? height : 0;
     const fromOpacity = opening ? 0 : Math.max(0, 1 - Math.max(0, y) / height);
     paint(to);
-    if (reduced) {
-      // Keep direct manipulation, but do not slide after the finger lifts.
-      panel.style.transform = dismiss
-        ? `translateY(${from}px)`
-        : 'translateY(0px)';
-      animations.push(
-        panel.animate(
-          [{ opacity: opening ? 0 : 1 }, { opacity: dismiss ? 0 : 1 }],
-          {
-            duration: phoneSheetMotion.fadeDuration,
-            easing: phoneSheetMotion.easing,
-          },
-        ),
-      );
-    } else
-      animations.push(
-        panel.animate(
-          [
-            { transform: `translateY(${from}px)` },
-            { transform: `translateY(${to}px)` },
-          ],
-          {
-            duration: phoneSheetMotion.duration,
-            easing: phoneSheetMotion.easing,
-          },
-        ),
-      );
+    const timing = panelMotion(panel);
     animations.push(
-      scrim.animate([{ opacity: fromOpacity }, { opacity: dismiss ? 0 : 1 }], {
-        duration: reduced
-          ? phoneSheetMotion.fadeDuration
-          : phoneSheetMotion.duration,
-        easing: phoneSheetMotion.easing,
-      }),
+      panel.animate(
+        [
+          { transform: `translateY(${from}px)` },
+          { transform: `translateY(${to}px)` },
+        ],
+        timing,
+      ),
+      scrim.animate(
+        [{ opacity: fromOpacity }, { opacity: dismiss ? 0 : 1 }],
+        timing,
+      ),
     );
     void Promise.all(animations.map((a) => a.finished))
       .then(() => {

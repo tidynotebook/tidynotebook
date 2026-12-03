@@ -2,6 +2,7 @@ import { WorkspaceToasts } from './workspace-toasts.tsx';
 import {
   Inline,
   ApplicationContent,
+  transitionPanelScrim,
   FrameNotices,
   Panel,
   PanelHeader,
@@ -1231,6 +1232,7 @@ function ShellFrame({
     scrim: drawerScrimRef,
     rememberOpener,
     modal: navigationModal,
+    usesDrawer,
   } = useNavigationDrawer(drawerOpen, setDrawerOpen, geometry.drawer);
   /** Collapses or shows the sidebar. Settings is a modal, so no page hides it. */
   const toggleLeft = geometry.left.toggle;
@@ -1946,9 +1948,7 @@ function ShellFrame({
           <div
             ref={drawerScrimRef}
             data-drawer-scrim=""
-            className={
-              navigationModal ? 'fixed inset-0 z-30 bg-scrim/70' : 'hidden'
-            }
+            className={`fixed inset-0 z-30 bg-scrim/70 ${transitionPanelScrim} ${navigationModal ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
             role="presentation"
             onClick={() => setDrawerOpen(false)}
           />
@@ -1962,6 +1962,7 @@ function ShellFrame({
               geometry.drawer,
             )}
             aria-label="Notes navigation"
+            inert={usesDrawer ? !drawerOpen : displayedSidebar.collapsed}
             aria-modal={navigationModal ? true : undefined}
             role={navigationModal ? 'dialog' : undefined}
             tabIndex={navigationModal ? -1 : undefined}

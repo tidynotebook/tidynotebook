@@ -338,11 +338,12 @@ export function Dialog({
     !phone && !screen && width !== 'settings' && width !== 'command';
   const root = dialogRootClassName(width, align, phone);
   const panel = dialogPanelClassName(width, phone, fillSheet);
+  const fadeIn = phone && !screen ? '' : transitionRaise;
 
   const rendered = (
     <div
       ref={rootRef}
-      className={`fixed inset-0 z-50 flex justify-center ${root} ${transitionRaise}`}
+      className={`fixed inset-0 z-50 flex justify-center ${root} ${fadeIn}`}
       data-notes-dialog-root=""
       role="presentation"
       onMouseDown={(event): void => {
@@ -359,7 +360,7 @@ export function Dialog({
       <div
         ref={panelRef}
         id={panelId ?? `${titleId}-panel`}
-        className={`${panel} ${transitionRaise}`}
+        className={`${panel} ${fadeIn}`}
         data-scroll-frame=""
         data-dialog-inset={ownsInset ? '' : undefined}
         role="dialog"

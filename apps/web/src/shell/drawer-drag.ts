@@ -1,12 +1,12 @@
 /** Direct horizontal close gesture for the phone navigation drawer. */
-import { phoneSheetMotion } from '@notesapp/ui';
+import { panelMotion } from '@notesapp/ui';
 
 export function followDrawerDrag(
   panel: HTMLElement,
   scrim: HTMLElement,
   close: () => void,
 ): () => void {
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let drag: {
     id: number;
     x: number;
@@ -18,8 +18,11 @@ export function followDrawerDrag(
   } | null = null;
   let x = 0;
   let settling = false;
+  let dismissed = false;
   let suppressClick = false;
   let animations: Animation[] = [];
+  const panelTransition = panel.style.transition;
+  const scrimTransition = scrim.style.transition;
   const paint = (next: number) => {
     x = next;
     panel.style.transform = `translateX(${next}px)`;
@@ -32,29 +35,35 @@ export function followDrawerDrag(
     const from = x,
       opacity = Math.max(0, 1 + Math.min(0, x) / panel.offsetWidth);
     paint(dismiss ? -panel.offsetWidth : 0);
-    const duration = reduced
-      ? phoneSheetMotion.fadeDuration
-      : phoneSheetMotion.duration;
+    const finish = () => {
+      settling = false;
+      if (dismiss) {
+        dismissed = true;
+        panel.style.transition = 'none';
+        close();
+      } else {
+        panel.style.transform = '';
+        scrim.style.opacity = '';
+        scrim.style.transition = scrimTransition;
+      }
+    };
+    if (reduced.matches) {
+      finish();
+      return;
+    }
+    const timing = panelMotion(panel);
     animations = [
       panel.animate(
-        reduced
-          ? [{ opacity: 1 }, { opacity: dismiss ? 0 : 1 }]
-          : [
-              { transform: `translateX(${from}px)` },
-              { transform: panel.style.transform },
-            ],
-        { duration, easing: phoneSheetMotion.easing },
+        [
+          { transform: `translateX(${from}px)` },
+          { transform: panel.style.transform },
+        ],
+        timing,
       ),
-      scrim.animate([{ opacity }, { opacity: dismiss ? 0 : 1 }], {
-        duration,
-        easing: phoneSheetMotion.easing,
-      }),
+      scrim.animate([{ opacity }, { opacity: dismiss ? 0 : 1 }], timing),
     ];
     void Promise.all(animations.map((a) => a.finished))
-      .then(() => {
-        settling = false;
-        if (dismiss) close();
-      })
+      .then(finish)
       .catch(() => {});
   };
   const down = (e: PointerEvent) => {
@@ -88,7 +97,7 @@ export function followDrawerDrag(
         return;
       }
       drag.active = true;
-      panel.style.transition = 'none';
+      scrim.style.transition = 'none';
       suppressClick = true;
       panel.setPointerCapture(e.pointerId);
     }
@@ -118,7 +127,6 @@ export function followDrawerDrag(
       suppressClick = false;
     }
   };
-  const transition = panel.style.transition;
   panel.dataset.drawerReady = '';
   panel.addEventListener('pointerdown', down);
   panel.addEventListener('pointermove', move, { passive: false });
@@ -134,7 +142,13 @@ export function followDrawerDrag(
     panel.removeEventListener('click', click, true);
     delete panel.dataset.drawerReady;
     panel.style.transform = '';
-    panel.style.transition = transition;
+    if (dismissed) {
+      // The swipe already moved the drawer off screen. Apply the closed
+      // styles before restoring the transition so it does not slide twice.
+      panel.getBoundingClientRect();
+      panel.style.transition = panelTransition;
+    }
     scrim.style.opacity = '';
+    scrim.style.transition = scrimTransition;
   };
 }
