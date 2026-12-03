@@ -401,9 +401,8 @@ function taskCheckMark(): SVGElement {
 /**
  * A real checkbox for one task item.
  *
- * The widget carries the document position of its own `[ ]`, so a click
- * toggles the task it belongs to and never the task of the current
- * selection.
+ * The widget uses its current document position so it can keep its input
+ * when edits move the task or change its state.
  *
  * The box is a drawn control (record 0033): the native box paints the accent
  * of the operating system and nothing in the palette reaches it, so the
@@ -413,23 +412,40 @@ function taskCheckMark(): SVGElement {
  *
  * The box owns its events (record 0132). The editor ignores every event
  * inside it, so a press never starts a selection or moves the caret. The
- * toggle runs on `click`, which the platform fires for a pointer click, for a
- * tap, and for Space on the focused box, and never for a touch that becomes a
- * scroll. The shell around the input takes the click, because its hit area is
- * larger than the drawn box.
+ * toggle runs on the native input's change event, or on a click in the
+ * larger hit area around it. A touch that becomes a scroll does neither.
  */
 class TaskCheckboxWidget extends WidgetType {
-  readonly position: number;
   readonly checked: boolean;
+  readonly label: string;
+  readonly disabled: boolean;
 
-  constructor(position: number, checked: boolean) {
+  constructor(checked: boolean, label: string, disabled: boolean) {
     super();
-    this.position = position;
     this.checked = checked;
+    this.label = label;
+    this.disabled = disabled;
   }
 
   override eq(other: TaskCheckboxWidget): boolean {
-    return other.position === this.position && other.checked === this.checked;
+    return (
+      other.checked === this.checked &&
+      other.label === this.label &&
+      other.disabled === this.disabled
+    );
+  }
+
+  private updateInput(box: HTMLInputElement): void {
+    box.checked = this.checked;
+    box.setAttribute('aria-label', this.label);
+    box.disabled = this.disabled;
+  }
+
+  override updateDOM(shell: HTMLElement): boolean {
+    const box = shell.querySelector('input');
+    if (box === null) return false;
+    this.updateInput(box);
+    return true;
   }
 
   override ignoreEvent(): boolean {
@@ -440,31 +456,24 @@ class TaskCheckboxWidget extends WidgetType {
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.className = 'cm-np-task';
-    box.checked = this.checked;
-    box.setAttribute(
-      'aria-label',
-      this.checked ? 'Task done' : 'Task not done',
-    );
-    box.disabled = view.state.readOnly;
-    const toggle = (): void => {
-      if (view.state.readOnly) return;
-      const spec = taskToggleAt(view.state, this.position);
-      if (spec === null) return;
-      view.dispatch(view.state.update(spec));
-    };
+    this.updateInput(box);
     const shell = document.createElement('span');
     shell.className = taskBoxClassName;
     shell.append(box, taskCheckMark());
+    const toggle = (): void => {
+      if (view.state.readOnly) return;
+      const spec = taskToggleAt(view.state, view.posAtDOM(shell));
+      if (spec === null) return;
+      view.dispatch(view.state.update(spec));
+    };
     // A press keeps the focus and the caret where they are, so a tap on the
     // box of a phone opens no keyboard and puts no caret beside the box.
     shell.addEventListener('mousedown', (event) => {
       event.preventDefault();
     });
-    // The document holds the state, so the platform never flips the input
-    // itself. The new state arrives as a new widget.
+    box.addEventListener('change', toggle);
     shell.addEventListener('click', (event) => {
-      event.preventDefault();
-      toggle();
+      if (event.target !== box) toggle();
     });
     // Enter does not click a checkbox, and a person expects it to act on the
     // focused box. Space already clicks it.
@@ -1242,9 +1251,14 @@ export function buildPreview(
         dim(node.from, node.to);
         return false;
       }
+      const text = contentText(state, node.to, node.node.parent?.to ?? node.to);
       items.push(
         Decoration.replace({
-          widget: new TaskCheckboxWidget(node.from, checked),
+          widget: new TaskCheckboxWidget(
+            checked,
+            text || 'Checklist item',
+            state.readOnly,
+          ),
         }).range(node.from, node.to),
       );
       return false;
@@ -1647,7 +1661,8 @@ export function livePreview(): Extension {
           treeChanged:
             syntaxTree(update.startState) !== syntaxTree(update.state),
         });
-        if (!rebuild) return;
+        if (!rebuild && update.startState.readOnly === update.state.readOnly)
+          return;
         const build = buildPreview(
           update.view.state,
           update.view.visibleRanges,

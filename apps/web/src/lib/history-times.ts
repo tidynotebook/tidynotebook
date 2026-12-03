@@ -5,8 +5,8 @@
  * minute all read "Saved just now" and a person could not tell two of them
  * apart (issue 254). The versions now group by the day of the device, and
  * each row names its time of day. A row shows the seconds when another row of
- * its day falls in the same minute, so two versions of one minute read as two
- * times (record 0166).
+ * its day falls in the same minute (record 0166). An ordinal identifies each
+ * version when multiple rows still have the same time.
  *
  * The time is the clock of the device in its own words, which is not a raw
  * timestamp. The functions are pure and take the instant of now, the locale
@@ -25,6 +25,7 @@ export type HistoryTime = {
   readonly id: string;
   /** The time of day, for example `14:32` or `14:32:05`, or empty. */
   readonly time: string;
+  readonly occurrence?: { readonly number: number; readonly total: number };
 };
 
 /** The versions of one day, newest first, under the label of that day. */
@@ -105,6 +106,12 @@ function clockOf(at: number, seconds: boolean, options: ClockOptions): string {
   }).format(at);
 }
 
+function countTimes(times: readonly string[]): ReadonlyMap<string, number> {
+  const counts = new Map<string, number>();
+  for (const time of times) counts.set(time, (counts.get(time) ?? 0) + 1);
+  return counts;
+}
+
 /**
  * Groups the versions by day and names the time of each one.
  *
@@ -140,23 +147,36 @@ export function historyDays(
     });
   }
   return days.map((day) => {
-    const minutes = day.items.map((entry) =>
-      Number.isFinite(entry.at) ? clockOf(entry.at, false, options) : '',
-    );
+    const minutes = day.items.map(({ id, at }) => ({
+      id,
+      at,
+      minute: Number.isFinite(at) ? clockOf(at, false, options) : '',
+    }));
+    const minuteCounts = countTimes(minutes.map(({ minute }) => minute));
+    const times = minutes.map(({ id, at, minute }) => {
+      const shared = minute !== '' && (minuteCounts.get(minute) ?? 0) > 1;
+      return { id, time: shared ? clockOf(at, true, options) : minute };
+    });
+    const totals = countTimes(times.map(({ time }) => time));
+    const seen = new Map<string, number>();
     return {
       key: day.key,
       label: day.label,
-      rows: day.items.map((entry, index) => {
-        if (!Number.isFinite(entry.at)) return { id: entry.id, time: '' };
-        const minute = minutes[index] ?? '';
-        const shared = minutes.filter((other) => other === minute).length > 1;
-        return { id: entry.id, time: clockOf(entry.at, shared, options) };
+      rows: times.map(({ id, time }) => {
+        const total = totals.get(time) ?? 0;
+        if (total < 2) return { id, time };
+        const number = (seen.get(time) ?? 0) + 1;
+        seen.set(time, number);
+        return { id, time, occurrence: { number, total } };
       }),
     };
   });
 }
 
 /** The words of a row: when the version was saved. */
-export function savedAtLabel(time: string): string {
-  return time === '' ? 'Saved' : `Saved at ${time}`;
+export function savedAtLabel({ time, occurrence }: HistoryTime): string {
+  const label = time === '' ? 'Saved' : `Saved at ${time}`;
+  return occurrence === undefined
+    ? label
+    : `${label} (${occurrence.number} of ${occurrence.total})`;
 }

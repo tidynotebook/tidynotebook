@@ -636,7 +636,7 @@ function HistoryDetail({
                     const selected = item.revisionId === selectedId;
                     const current = index === 0;
                     const panelId = `history-panel-${String(index)}`;
-                    const label = savedAtLabel(row.time);
+                    const label = savedAtLabel(row);
                     return (
                       <Fragment key={item.revisionId}>
                         <ListRow
@@ -704,7 +704,7 @@ function HistoryDetail({
                                 variant="secondary"
                                 size="compact"
                                 disabled={busy || !restorable}
-                                label={`Restore the version ${label.toLowerCase()}`}
+                                label={`Restore the version ${label.toLowerCase()}, ${day.label}`}
                                 onClick={() => {
                                   void restore(item.revisionId);
                                 }}

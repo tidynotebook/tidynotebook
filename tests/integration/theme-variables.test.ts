@@ -136,6 +136,10 @@ await test('the built stylesheet declares every variable the editor reads', () =
 });
 
 await test('the note surface keeps its designed typography', () => {
+  assert.match(
+    stylesheetSource,
+    /--alignment-note-task: calc\(0\.5cap - 2 \* var\(--spacing\)\);/,
+  );
   assert.match(css, /--text-note:\s*1rem/);
   assert.match(css, /--text-note--line-height:\s*1\.65/);
   assert.match(css, /--container-note:\s*40rem/);

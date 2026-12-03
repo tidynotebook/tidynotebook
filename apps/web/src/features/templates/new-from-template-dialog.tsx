@@ -24,6 +24,7 @@ import { useCreateNote } from '../notes/new-note.tsx';
 
 // The list and the details load when the dialog first opens.
 const TemplateChoices = lazy(() => import('./template-choices.tsx'));
+const title = 'New note from template';
 
 /** What Create note asks for once the dialog has closed. */
 export type Chosen = {
@@ -77,19 +78,26 @@ export function NewFromTemplateDialog({
       <Dialog
         open={open}
         onClose={onClose}
-        title="New note from template"
+        title={title}
         titleId={id}
+        customTitle
         width="template"
         align="sheet"
-        hideTitle
       >
         {open ? (
           <Suspense
             fallback={
-              <LoadingState shape="list" rows={3} label="Loading templates" />
+              <>
+                <h2 id={id} className="sr-only">
+                  {title}
+                </h2>
+                <LoadingState shape="list" rows={3} label="Loading templates" />
+              </>
             }
           >
             <TemplateChoices
+              title={title}
+              titleId={id}
               workspaceId={workspaceId}
               folder={folder}
               onClose={onClose}

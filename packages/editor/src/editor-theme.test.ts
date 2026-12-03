@@ -231,7 +231,7 @@ await test('the task box centres on the capital band of its line', () => {
   assert.equal(shell['--cm-np-task-size'], 'calc(var(--spacing) * 4)');
   assert.equal(shell.width, size, 'the box reads one name for its edge');
   assert.equal(shell.height, size, 'the box reads one name for its edge');
-  assert.equal(shell.verticalAlign, `calc(0.5cap - ${size} / 2)`);
+  assert.equal(shell.verticalAlign, 'var(--alignment-note-task)');
 });
 
 await test('a footnote label is raised and quiet, and a definition reads as a footnote', () => {
