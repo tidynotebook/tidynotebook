@@ -270,25 +270,30 @@ function TaskListPage({
       body: { ...ids(), seenRevision, command },
     });
   }
-  function moveRowFocus(
+  function rowFocusTarget(
     button: HTMLElement,
     direction: number,
-    removing = false,
+    removing?: 'row' | 'task',
   ) {
-    const main = button.closest('main');
-    const buttons = Array.from(
-      main?.querySelectorAll<HTMLButtonElement>('button[data-task-list-row]') ??
-        [],
+    const current = button.closest<HTMLElement>('[data-task-row]');
+    const rows = Array.from(
+      button
+        .closest('main')
+        ?.querySelectorAll<HTMLElement>('[data-task-row]') ?? [],
+    ).filter(
+      (row) =>
+        removing !== 'task' ||
+        row === current ||
+        row.dataset.taskRow !== current?.dataset.taskRow,
     );
-    const current = button
-      .closest('[data-task-row]')
-      ?.querySelector('button[data-task-list-row]');
-    const index = buttons.findIndex((row) => row === current);
+    const index = rows.findIndex((row) => row === current);
     const next =
-      buttons[index + direction] ??
-      (removing ? buttons[index - direction] : undefined);
-    if (next) next.focus();
-    else if (removing) addButton.current?.focus();
+      rows[index + direction] ??
+      (removing ? rows[index - direction] : undefined);
+    return (
+      next?.querySelector<HTMLButtonElement>('button[data-task-list-row]') ??
+      (removing ? addButton.current : null)
+    );
   }
   function complete(task: Task, completion?: TaskCompletion) {
     return act(
@@ -394,7 +399,11 @@ function TaskListPage({
       setFailure('The copy could not be saved on this device.');
     }
   }
-  async function trashTask(task: Task) {
+  async function trashTask(task: Task, trigger?: Element | null) {
+    const opener = trigger instanceof HTMLElement ? trigger : null;
+    const row = opener?.closest('[data-task-row]');
+    const next = opener && rowFocusTarget(opener, 1, 'task');
+    const heading = opener?.closest('main')?.querySelector('h1');
     try {
       await enqueue(task.workspaceId, {
         operation: 'trashTask',
@@ -407,6 +416,16 @@ function TaskListPage({
       });
       if (selected?.id === task.id && selected.workspaceId === task.workspaceId)
         closeDetails();
+      if (
+        row?.contains(document.activeElement) ||
+        (row && !row.isConnected && document.activeElement === document.body)
+      ) {
+        if (next?.isConnected) next.focus();
+        else if (heading?.isConnected) {
+          heading.tabIndex = -1;
+          heading.focus();
+        }
+      }
     } catch {
       setFailure('The task change could not be saved on this device.');
     }
@@ -595,7 +614,7 @@ function TaskListPage({
               return (
                 <Inline
                   key={task.workspaceId + (completion?.id ?? task.id)}
-                  data-task-row=""
+                  data-task-row={task.workspaceId + task.id}
                   gap={2}
                   className={
                     'group/item has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-focus ' +
@@ -628,17 +647,21 @@ function TaskListPage({
                         event.key === 'ArrowUp'
                       ) {
                         event.preventDefault();
-                        moveRowFocus(
+                        rowFocusTarget(
                           event.currentTarget,
                           event.key === 'ArrowDown' ? 1 : -1,
-                        );
+                        )?.focus();
                       } else if (event.key === ' ' && !event.repeat) {
                         event.preventDefault();
                         if (
                           scope.roles.get(task.workspaceId) !== 'viewer' &&
                           (!completion || latest.get(task.id) === completion.id)
                         ) {
-                          moveRowFocus(event.currentTarget, 1, true);
+                          rowFocusTarget(
+                            event.currentTarget,
+                            1,
+                            'row',
+                          )?.focus();
                           void complete(task, completion);
                         }
                       }
@@ -695,7 +718,7 @@ function TaskListPage({
                     list={list.id}
                     readOnly={taskReadOnly(task)}
                     copy={() => void copyTask(task, document.activeElement)}
-                    trash={() => void trashTask(task)}
+                    trash={() => void trashTask(task, document.activeElement)}
                     reportLink={setLinkMessage}
                   />
                 </Inline>
