@@ -33,6 +33,7 @@ edge in each container. Nesting adds the shared indent step. A leaf keeps an
 empty disclosure slot. Calendar cells keep control height in equal columns. The shared checkout frame recipe uses `min-h-checkout-frame` to reserve the initial vendor frame height.
 
 Use the page link density for a full-row link and the list density for rows with a separate touch control.
+The sidebar stops adding indent at level 4 to keep names readable. Tree order and disclosure controls show the structure, and assistive technology receives the full depth.
 
 Keep items closer than groups. The group gap equals the container padding.
 The note formatting toolbar uses the same item gap between all tools. Below 768 px, the tools stay in one horizontally scrollable row. At 768 px and above, groups wrap when the tools exceed the column width.
