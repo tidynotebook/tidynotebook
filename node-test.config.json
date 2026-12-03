@@ -1,5 +1,5 @@
 {
-  "$schema": "https://nodejs.org/dist/v26.13.0/docs/node-config-schema.json",
+  "$schema": "https://nodejs.org/dist/v26.14.0/docs/node-config-schema.json",
   "test": {
     "experimental-test-coverage": true,
     "test-coverage-exclude": [
