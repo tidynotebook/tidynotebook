@@ -109,27 +109,32 @@ export function OAuthConsentView({
                   ? 'Read, create, change and move notes to Trash.'
                   : 'Read, create, change and complete tasks, and set reminders.'}
               </p>
-              <div role="group" aria-labelledby={'consent-area-' + area}>
-                <Grid gap={0} className="grid-cols-3 rounded-md bg-hover">
-                  {oauthAccessChoices.map(({ value, label }) => (
-                    <Button
-                      key={value}
-                      size="segment"
-                      variant={access[area] === value ? 'primary' : 'ghost'}
-                      ariaPressed={access[area] === value}
-                      disabled={
-                        busy ||
-                        (value !== 'none' &&
-                          facts.requested[area] === 'none') ||
-                        (value === 'write' && facts.requested[area] !== 'write')
-                      }
-                      onClick={() => onAccess({ ...access, [area]: value })}
-                    >
-                      <span className="whitespace-normal">{label}</span>
-                    </Button>
-                  ))}
-                </Grid>
-              </div>
+              <Grid
+                role="group"
+                aria-labelledby={'consent-area-' + area}
+                gap={1}
+                pad={1}
+                className="grid-flow-col rounded-lg bg-hover"
+              >
+                {oauthAccessChoices.map(({ value, label }) => (
+                  <Button
+                    key={value}
+                    size="segment"
+                    variant={access[area] === value ? 'primary' : 'ghost'}
+                    ariaPressed={access[area] === value}
+                    disabled={
+                      busy ||
+                      (value !== 'none' && facts.requested[area] === 'none') ||
+                      (value === 'write' && facts.requested[area] !== 'write')
+                    }
+                    onClick={() => onAccess({ ...access, [area]: value })}
+                  >
+                    <span className="whitespace-normal wrap-anywhere">
+                      {label}
+                    </span>
+                  </Button>
+                ))}
+              </Grid>
             </Stack>
           </Inset>
         ))}
