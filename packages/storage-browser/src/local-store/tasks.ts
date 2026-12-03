@@ -6,6 +6,7 @@ import {
   type TaskQueueStore,
 } from '@notesapp/sync';
 import type { TaskFeedRecord } from '@notesapp/core';
+import { Dexie } from 'dexie';
 import { guard, type Tables } from '../database.ts';
 import type { LocalStoreContext } from './shared.ts';
 import type { TaskPartition } from './task-mirror.ts';
@@ -63,6 +64,7 @@ export async function confirmTaskFeed(
 
 export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
   const { serverOrigin, db, tables } = ctx;
+  const viewsInTurn = new Map<string, ReturnType<TaskQueueStore['readView']>>();
   const changed = (accountId: string, workspaceId: string) =>
     ctx.publish({ accountId, workspaceId, fileId: null, kind: 'queue' });
   async function insert(
@@ -229,7 +231,11 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
       );
     },
     readView(accountId, workspaceId, list) {
-      return guard('reading tasks and queued changes', () =>
+      const key = JSON.stringify([accountId, workspaceId, list]);
+      const share = Dexie.currentTransaction === null;
+      const pending = share ? viewsInTurn.get(key) : undefined;
+      if (pending !== undefined) return pending;
+      const view = guard('reading tasks and queued changes', () =>
         db.transaction(
           'r',
           [
@@ -254,6 +260,13 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
           },
         ),
       );
+      // The list and navigation react to the same store notification.
+      // A later turn can observe another write, so it starts its own read.
+      if (share) {
+        viewsInTurn.set(key, view);
+        queueMicrotask(() => viewsInTurn.delete(key));
+      }
+      return view;
     },
     async enqueue(accountId, workspaceId, input) {
       const command = structuredClone(input);
