@@ -38,7 +38,7 @@ const LoginPage = lazy(async () => ({
 import { framePageOf, type FrameHandle } from './lib/breadcrumb.ts';
 import { RoutePageContext } from './shell/route-page.ts';
 import { createEarlyStart } from './lib/early-start.ts';
-import { loadNoteView } from './lib/note-modules.ts';
+import { loadNoteView } from './note-modules.ts';
 import {
   forgotPasswordRoute,
   invitationRoute,

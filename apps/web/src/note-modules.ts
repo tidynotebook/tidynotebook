@@ -1,6 +1,5 @@
-export const loadNoteView = () => import('../features/notes/note-view.tsx');
-export const loadNoteEditor = () =>
-  import('../features/editor/note-loader.tsx');
+export const loadNoteView = () => import('./features/notes/note-view.tsx');
+export const loadNoteEditor = () => import('./features/editor/note-loader.tsx');
 
 let preloading: Promise<unknown> | undefined;
 

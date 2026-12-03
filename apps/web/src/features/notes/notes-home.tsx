@@ -65,7 +65,7 @@ import { noteRowMeta } from '../../lib/note-row.ts';
 import {
   preloadNoteOnFocus,
   preloadNoteOnPointer,
-} from '../../lib/note-modules.ts';
+} from '../../note-modules.ts';
 import { showNewNoteInHeader } from '../../lib/notes-home-action.ts';
 import type { NoteSummary } from '../../lib/note-list.ts';
 import { pinnedIndex } from '../../lib/row-window.ts';

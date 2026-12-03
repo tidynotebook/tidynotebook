@@ -82,10 +82,7 @@ import type { TreeDrag } from './tree-drag.ts';
 import type { DragItem } from '../lib/folder-moves.ts';
 import type { TreeNode } from '../lib/note-list.ts';
 import { baseNameOf, displayNoteName } from '../lib/note-name.ts';
-import {
-  preloadNoteOnFocus,
-  preloadNoteOnPointer,
-} from '../lib/note-modules.ts';
+import { preloadNoteOnFocus, preloadNoteOnPointer } from '../note-modules.ts';
 import { copyNoteLink, noteAddress } from '../lib/copy-link.ts';
 import { copyText } from '../platform.ts';
 import {
