@@ -30,6 +30,8 @@ await test('the menu groups its rows by what they act on', () => {
       'rename',
       'move',
       'duplicate',
+      'copy-link',
+      'copy-markdown',
       'attach-image',
       'export',
     ],
@@ -47,6 +49,8 @@ await test('a row with no dialog behind it is absent', () => {
     'history',
     'rename',
     'duplicate',
+    'copy-link',
+    'copy-markdown',
     'attach-image',
     'export',
   ]);

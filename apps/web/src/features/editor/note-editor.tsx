@@ -1368,7 +1368,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
     setNotice: setEditorNotice,
   });
 
-  const copyNote = useCopyNote(viewRef);
+  const copyNote = useCopyNote(viewRef, workspaceId, fileId);
 
   /** The editor view of this working copy, for the menu of a table. */
   const currentView = useCallback((): EditorView | null => viewRef.current, []);
@@ -1463,6 +1463,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
         presence={<NotePresence people={liveNote.others} />}
         initialText={initialText}
         onCopyText={copyNote.run}
+        onCopyLink={copyNote.link}
         onMoveToFolder={onMoveToFolder}
         onDuplicate={duplicateNote}
         onAttachImage={attachImage}

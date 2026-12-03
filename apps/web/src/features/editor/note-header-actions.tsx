@@ -13,8 +13,7 @@ import { MoveItemsDialog } from '../folders/folders.tsx';
  * the order is a rule a unit test reads and not a shape of this JSX. This
  * file turns one row into its handler and its glyph.
  *
- * Every action here is one the command palette already offers, and it runs
- * the same function, so a person meets one behaviour by two roads. Each row
+ * Actions shared with the command palette run the same functions. Each row
  * draws the one glyph of its action from `shell/action-icons.tsx`, so the
  * menu, the palette and the sidebar cannot show three marks for one thing
  * (record 0065).
@@ -45,6 +44,7 @@ export type NoteHeaderActionsProps = {
   readonly presence?: ReactNode;
   readonly initialText: string;
   readonly onCopyText: () => void;
+  readonly onCopyLink: () => void;
   readonly fileId: string;
   /** Moves the caret into the note name, so the person can write a new one. */
   readonly onRename: () => void;
@@ -79,6 +79,7 @@ export function NoteHeaderActions({
   fileId,
   onRename,
   onCopyText,
+  onCopyLink,
   onMoveToFolder,
   onDuplicate,
   onAttachImage,
@@ -88,11 +89,6 @@ export function NoteHeaderActions({
 }: NoteHeaderActionsProps): ReactNode {
   const navigate = useNavigate();
 
-  /**
-   * What each row of the menu runs. Open and Copy link are rows of the menu
-   * of a tree row and not of the header, because the header acts on the note
-   * that is open already (record 0164).
-   */
   const run: Readonly<Partial<Record<NoteMenuAction, () => void>>> = {
     history: () => {
       void navigate(`/w/${workspaceId}/notes/${fileId}/history`);
@@ -101,6 +97,8 @@ export function NoteHeaderActions({
     rename: onRename,
     move: () => onMoveToFolder?.(),
     duplicate: onDuplicate,
+    'copy-link': onCopyLink,
+    'copy-markdown': onCopyText,
     'attach-image': onAttachImage,
     export: onExport,
     'move-to-trash': onDelete,
@@ -110,7 +108,14 @@ export function NoteHeaderActions({
     canMove: onMoveToFolder !== undefined,
     canPublish: onPublish !== undefined,
   }).flatMap((row) => {
-    if (readOnly && row.id !== 'history' && row.id !== 'export') return [];
+    if (
+      readOnly &&
+      row.id !== 'history' &&
+      row.id !== 'export' &&
+      row.id !== 'copy-link' &&
+      row.id !== 'copy-markdown'
+    )
+      return [];
     const onSelect = run[row.id];
     return onSelect === undefined
       ? []

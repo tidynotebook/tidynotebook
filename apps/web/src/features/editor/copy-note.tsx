@@ -17,11 +17,17 @@ import {
 import type { EditorView } from '@notesapp/editor';
 import { Toast } from '@notesapp/ui';
 import { copyNote, copyNoticeMs } from '../../lib/copy-note.ts';
+import { copyNoteLink, noteAddress } from '../../lib/copy-link.ts';
 import { copyText } from '../../platform.ts';
 
 /** The copy action of the open note and the toast that states its result. */
-export function useCopyNote(viewRef: RefObject<EditorView | null>): {
+export function useCopyNote(
+  viewRef: RefObject<EditorView | null>,
+  workspaceId: string,
+  fileId: string,
+): {
   readonly run: () => void;
+  readonly link: () => void;
   readonly toast: ReactNode;
 } {
   // Each copy holds a new object, even when its sentence is the same as the
@@ -41,6 +47,13 @@ export function useCopyNote(viewRef: RefObject<EditorView | null>): {
     });
   }, [viewRef]);
 
+  const link = useCallback((): void => {
+    void copyNoteLink(
+      noteAddress(window.location.origin, workspaceId, fileId),
+      copyText,
+    ).then((message) => setNotice({ message }));
+  }, [workspaceId, fileId]);
+
   // A second copy starts the wait again, because it states its own result.
   useEffect(() => {
     if (notice === null) return;
@@ -54,6 +67,7 @@ export function useCopyNote(viewRef: RefObject<EditorView | null>): {
 
   return {
     run,
+    link,
     toast: notice === null ? null : <Toast message={notice.message} />,
   };
 }
