@@ -200,6 +200,18 @@ request ID to retry a lost response, even if the date has changed.
 The tools use the time zone saved in your account, or UTC if you have not
 saved one. Set `daily.timeZone` to an IANA time zone to choose a different one.
 
+### Restore a note
+
+To restore earlier text and keep the current note name, use `edit_note`.
+Pass `version` for the current version and `restoreVersion` for the earlier
+version from `list_note_history`. The restored text becomes a new History
+version.
+
+To restore from Trash, set `trash` to true in `list_notes` to find the deleted
+note and its version. Use `edit_note` with that `version` and set
+`restoreFromTrash` to true. The restore returns the file ID and actual path.
+When the old name is already in use, the note gets a restored name.
+
 ## Work with tasks
 
 Task access is separate from note access. With **Read**, the assistant can

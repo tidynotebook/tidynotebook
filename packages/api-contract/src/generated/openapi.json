@@ -7689,7 +7689,7 @@
       "post": {
         "operationId": "restoreFile",
         "summary": "Bring one deleted file back into the file tree.",
-        "description": "Writes one revision on top of the tombstone that un-deletes the file with the content of its last revision before the deletion. The tombstone is the expected head, so a change that arrived after the deletion answers 412 and nothing is written. The file keeps its identifier, so every link to it and its whole history stay valid. The file goes back to the path it held before the deletion. If a live file already holds that path, the answer restores the file beside it under the name plus \" (restored)\" in the same folder, so a restore never overwrites live work. A file that is not deleted answers 404, and a permanently purged one answers 410.",
+        "description": "Writes one revision on top of the tombstone that un-deletes the file with the content of its last revision before the deletion. The tombstone is the expected head, so a change that arrived after the deletion answers 412 and nothing is written. A caller can supply `expectedHead` to restore only the tombstone it saw. The file keeps its identifier, so every link to it and its whole history stay valid. The file goes back to the path it held before the deletion. If a live file already holds that path, the answer restores the file beside it under the name plus \" (restored)\" in the same folder, so a restore never overwrites live work. A file that is not deleted answers 404, and a permanently purged one answers 410.",
         "tags": [
           "files"
         ],
@@ -17292,6 +17292,14 @@
           },
           "revisionId": {
             "$ref": "#/components/schemas/Uuid"
+          },
+          "expectedHead": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ],
+            "description": "The tombstone the caller saw. If absent, the server uses the current tombstone."
           }
         }
       },

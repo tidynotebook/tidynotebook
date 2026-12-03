@@ -21573,6 +21573,14 @@ export const operations: readonly OperationEntry[] = [
           },
           "revisionId": {
             "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          },
+          "expectedHead": {
+            "allOf": [
+              {
+                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+              }
+            ],
+            "description": "The tombstone the caller saw. If absent, the server uses the current tombstone."
           }
         }
       },

@@ -12,7 +12,7 @@ await test('the production registry pins the scopes and operations of every note
     mcpTools.map((tool) => [tool.definition.name, tool.scope, tool.operations]),
     [
       ['list_workspaces', 'notes:read', ['listWorkspaces']],
-      ['list_notes', 'notes:read', ['listFiles']],
+      ['list_notes', 'notes:read', ['listFiles', 'listDeletedFiles']],
       ['read_note', 'notes:read', ['getFile', 'getRevision']],
       ['search_notes', 'notes:read', ['listWorkspaces', 'searchFiles']],
       ['list_backlinks', 'notes:read', ['listBacklinks']],
@@ -28,7 +28,17 @@ await test('the production registry pins the scopes and operations of every note
           'createFile',
         ],
       ],
-      ['edit_note', 'notes:write', ['getFile', 'updateFile']],
+      [
+        'edit_note',
+        'notes:write',
+        [
+          'getFile',
+          'updateFile',
+          'getRevision',
+          'restoreFile',
+          'restoreRevision',
+        ],
+      ],
       ['move_note', 'notes:write', ['getFile', 'updateFile']],
       ['move_note_to_trash', 'notes:write', ['getFile', 'deleteFile']],
       [

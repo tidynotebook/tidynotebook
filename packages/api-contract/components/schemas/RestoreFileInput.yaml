@@ -18,3 +18,7 @@ properties:
     maxLength: 64
   revisionId:
     $ref: './Uuid.yaml'
+  expectedHead:
+    allOf:
+      - $ref: './Uuid.yaml'
+    description: The tombstone the caller saw. If absent, the server uses the current tombstone.

@@ -652,9 +652,7 @@ export function createFileHandlers(store: WorkspaceStore): HandlerMap {
       const workspaceId = readText(request.params, 'workspaceId');
       const fileId = readText(request.params, 'fileId');
       const body = request.body;
-      // A restore carries no precondition header: the expected head is the
-      // tombstone that the use case reads, so the client does not have to know
-      // which revision deleted the file.
+      const expectedHead = readOptionalText(body, 'expectedHead');
       const digest = await requestDigest(
         'restoreFile',
         { workspaceId, fileId, ifMatch: null },
@@ -676,6 +674,7 @@ export function createFileHandlers(store: WorkspaceStore): HandlerMap {
           {
             workspaceId,
             fileId,
+            ...(expectedHead === null ? {} : { expectedHead }),
             revisionId: readText(body, 'revisionId'),
             ids: {
               mutationId: readText(body, 'mutationId'),

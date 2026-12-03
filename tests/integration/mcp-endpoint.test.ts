@@ -2288,6 +2288,99 @@ try {
     assert.equal(today.path, `Journal/${todayText.replaceAll('-', '/')}.md`);
   });
 
+  await test('agents restore earlier note text and undo Trash with the same History as the web app', async () => {
+    const workspaceId = writeWorkspaceId;
+    const fileId = await seedNote(
+      workspaceId,
+      'restore/Before.md',
+      'First text.',
+    );
+    const before = await noteState(fileId);
+    const moved = success(
+      await callWrite('move_note', {
+        workspaceId,
+        fileId,
+        version: before.head.revisionId,
+        path: 'restore/After.md',
+      }),
+    );
+    const edited = success(
+      await callWrite('edit_note', {
+        workspaceId,
+        fileId,
+        version: stringField(moved, 'version'),
+        text: 'Second text.',
+      }),
+    );
+    const body = {
+      workspaceId,
+      fileId,
+      version: stringField(edited, 'version'),
+      restoreVersion: before.head.revisionId,
+    };
+    const denied = await app.inject({
+      method: 'POST',
+      url: '/mcp',
+      headers: modernHeaders('tools/call', read, 'edit_note'),
+      payload: modern('tools/call', { name: 'edit_note', arguments: body }),
+    });
+    assert.equal(denied.statusCode, 403);
+    const restored = success(await callWrite('edit_note', body));
+    const history = await noteState(fileId);
+    assert.equal(history.head.text, 'First text.');
+    assert.equal(history.head.path, 'restore/After.md');
+    assert.equal(history.head.restoredFrom, before.head.revisionId);
+    assert.equal(
+      history.history.revisions.length,
+      before.history.revisions.length + 3,
+    );
+    failure(await callWrite('edit_note', body), /note changed/);
+
+    const version = stringField(restored, 'version');
+    const firstTrash = success(
+      await callWrite('move_note_to_trash', { workspaceId, fileId, version }),
+    );
+    const old = {
+      workspaceId,
+      fileId,
+      version: stringField(firstTrash, 'version'),
+      restoreFromTrash: true,
+    };
+    const trash = success(
+      await callRead('list_notes', { workspaceId, trash: true }),
+    );
+    assert.ok(
+      items(trash, 'notes').some(
+        (entry) => entry.fileId === fileId && entry.version === old.version,
+      ),
+    );
+    const undone = success(await callWrite('edit_note', old));
+    const secondTrash = success(
+      await callWrite('move_note_to_trash', {
+        workspaceId,
+        fileId,
+        version: stringField(undone, 'version'),
+      }),
+    );
+    failure(await callWrite('edit_note', old), /note changed/);
+
+    const other = await seedNote(workspaceId, 'restore/After.md', 'Occupied.');
+    const secondUndo = success(
+      await callWrite('edit_note', {
+        ...old,
+        version: stringField(secondTrash, 'version'),
+      }),
+    );
+    assert.equal(secondUndo.path, 'restore/After (restored).md');
+    const after = await noteState(fileId);
+    assert.equal(after.head.text, 'First text.');
+    assert.equal(
+      after.history.revisions.length,
+      history.history.revisions.length + 4,
+    );
+    assert.equal((await noteState(other)).head.text, 'Occupied.');
+  });
+
   await test('incremental tools challenge a read grant before any write', async () => {
     for (const name of ['append_to_note', 'patch_note']) {
       const response = await app.inject({

@@ -42,7 +42,16 @@ await test('each write maps only to the operations of plan 022', () => {
         'createFile',
       ],
     ],
-    ['edit_note', ['getFile', 'updateFile']],
+    [
+      'edit_note',
+      [
+        'getFile',
+        'updateFile',
+        'getRevision',
+        'restoreFile',
+        'restoreRevision',
+      ],
+    ],
     ['move_note', ['getFile', 'updateFile']],
     ['move_note_to_trash', ['getFile', 'deleteFile']],
   ] as const) {

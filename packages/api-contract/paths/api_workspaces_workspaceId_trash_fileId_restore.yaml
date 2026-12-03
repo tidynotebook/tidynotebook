@@ -5,7 +5,8 @@ post:
     Writes one revision on top of the tombstone that un-deletes the file
     with the content of its last revision before the deletion. The
     tombstone is the expected head, so a change that arrived after the
-    deletion answers 412 and nothing is written. The file keeps its
+    deletion answers 412 and nothing is written. A caller can supply
+    `expectedHead` to restore only the tombstone it saw. The file keeps its
     identifier, so every link to it and its whole history stay valid.
     The file goes back to the path it held before the deletion. If a live
     file already holds that path, the answer restores the file beside it
