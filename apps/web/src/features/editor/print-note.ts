@@ -2,8 +2,12 @@ import './print-note.css';
 import '../../lib/markdown.ts';
 import { renderMarkdown } from '@notesapp/markdown';
 import type { LocalStore } from '@notesapp/sync';
-import { applyTheme, defaultThemeFor } from '@notesapp/ui';
-import { createDiagramFrame, diagramFramePath } from '../../diagram/frame.ts';
+import { applyTheme, defaultThemeFor, themeProperties } from '@notesapp/ui';
+import {
+  createDiagramFrame,
+  diagramFramePath,
+  paletteNames,
+} from '../../diagram/frame.ts';
 import { createAttachmentLoader } from '../../lib/attachment-content.ts';
 import { baseNameOf, displayNoteName } from '../../lib/note-name.ts';
 import {
@@ -13,6 +17,9 @@ import {
 import { createAttachmentReader, type OwnedUrl } from './attachment-reader.ts';
 
 const imageWaitMs = 8000;
+const printTheme = defaultThemeFor('light');
+const printColors = new Map(themeProperties(printTheme));
+const diagramPalette = paletteNames.map((name) => printColors.get(name) ?? '');
 
 function waitForImages(root: HTMLElement, signal: AbortSignal): Promise<void> {
   const decode = Promise.all(
@@ -56,7 +63,8 @@ function renderDiagrams(
           }
           const frame = createDiagramFrame({
             source: text,
-            theme: 'light',
+            theme: printTheme.appearance,
+            palette: diagramPalette,
             framePath: diagramFramePath,
             expanded: true,
             onSize: (size) => {
@@ -162,7 +170,7 @@ export async function printNote(
         setAttribute: (name, value) => article.setAttribute(name, value),
         setProperty: (name, value) => article.style.setProperty(name, value),
       },
-      defaultThemeFor('light'),
+      printTheme,
     );
     const title = document.createElement('h1');
     title.textContent = displayNoteName(baseNameOf(input.path));
