@@ -39,7 +39,7 @@
     "@types/mdast": "catalog:",
     "hast-util-raw": "9.1.0",
     "katex": "catalog:",
-    "mdast-util-gfm-autolink-literal": "2.0.1",
+    "mdast-util-gfm-autolink-literal": "2.1.2",
     "mdast-util-to-string": "4.0.0",
     "micromark-extension-math": "3.1.0",
     "micromark-util-character": "2.1.1",
