@@ -218,6 +218,12 @@ export async function writeDocumentRow(
   return written;
 }
 
+export function snapshotDocumentVector(document: Uint8Array): Uint8Array {
+  // Reading the vector alone does not decode the document's deletions.
+  readDocumentText(document);
+  return documentStateVector(document);
+}
+
 export async function writeSnapshotDocuments(
   tables: Tables,
   partition: Omit<DocumentKey, 'fileId'>,
@@ -232,7 +238,7 @@ export async function writeSnapshotDocuments(
       fileId,
       bytes: document,
       epoch,
-      appliedVector: documentVector ?? documentStateVector(document),
+      appliedVector: documentVector ?? snapshotDocumentVector(document),
     });
   }
   if (incoming.length === 0) return;

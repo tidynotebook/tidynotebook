@@ -2057,6 +2057,44 @@ await test('an interrupted activation keeps offline work and can commit on retry
   }
 });
 
+await test('snapshot staging refuses a document whose deletion data is incomplete', async () => {
+  const backend = createBackend('snapshot-incomplete-document');
+  const store = await openLocalStore(origin, backend.options());
+  try {
+    const account = randomUUID();
+    const workspace = randomUUID();
+    const file = randomUUID();
+    await store.stageSnapshot(
+      account,
+      workspace,
+      'token',
+      ['rev'],
+      '1',
+      'engine',
+    );
+    await assert.rejects(
+      store.storeSnapshotRevision(account, workspace, {
+        token: 'token',
+        revisionId: 'rev',
+        fileId: file,
+        path: 'notes/empty.md',
+        kind: 'note',
+        deleted: false,
+        digest: await contentDigest(''),
+        text: '',
+        document: Uint8Array.of(0, 1),
+        epoch: 1,
+        serverTime: null,
+      }),
+    );
+    await assert.rejects(store.activateSnapshot('token'));
+    assert.equal(await store.readCursor(account, workspace), null);
+    assert.equal(await store.readCachedNote(account, workspace, file), null);
+  } finally {
+    await store.close();
+  }
+});
+
 await test('a new staging keeps the revisions that an earlier one stored', async () => {
   // Record 0176. A reload during a first sync, or a save that went first,
   // staged a new snapshot that read every revision again.

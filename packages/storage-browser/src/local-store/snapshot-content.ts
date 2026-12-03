@@ -1,6 +1,6 @@
 import type { SnapshotRevision } from '@notesapp/sync';
-import { documentStateVector } from '@notesapp/note-document';
 import { guard, type ContentRow, type SnapshotItemRow } from '../database.ts';
+import { snapshotDocumentVector } from './documents.ts';
 import { byteLength, type LocalStoreContext } from './shared.ts';
 
 /** Stores a batch of downloaded bodies and their staging rows atomically. */
@@ -35,7 +35,7 @@ export function storeSnapshotRevisions(
         documentVector:
           revision.document === null || revision.epoch === null
             ? null
-            : documentStateVector(revision.document),
+            : snapshotDocumentVector(revision.document),
       });
     }
     await db.transaction(
