@@ -18,8 +18,8 @@ import {
  * as the one primary action, and a link to the notes of the workspace when
  * that is another page. The failure goes to the log once for each error.
  */
-import { useEffect, type ReactNode } from 'react';
-import { Link, useLocation, useParams, useRouteError } from 'react-router';
+import { Component, useEffect, type ReactNode } from 'react';
+import { Link, useLocation, useParams } from 'react-router';
 
 import {
   openNotesLabel,
@@ -32,13 +32,63 @@ import { AuthFrame } from '../features/accounts/auth-frame.tsx';
 import { webLogger } from '../logging.ts';
 import { useDocumentTitle } from './document-title.ts';
 
+type BoundaryProps = {
+  readonly scope: RouteErrorScope;
+  readonly children: ReactNode;
+};
+
+type RenderBoundaryProps = BoundaryProps & { readonly locationKey: string };
+type RenderBoundaryState = {
+  readonly locationKey: string;
+  readonly failure: { readonly error: unknown } | null;
+};
+
+class RenderBoundary extends Component<
+  RenderBoundaryProps,
+  RenderBoundaryState
+> {
+  override state: RenderBoundaryState = {
+    locationKey: this.props.locationKey,
+    failure: null,
+  };
+
+  static getDerivedStateFromError(
+    error: unknown,
+  ): Pick<RenderBoundaryState, 'failure'> {
+    return { failure: { error } };
+  }
+
+  static getDerivedStateFromProps(
+    props: RenderBoundaryProps,
+    state: RenderBoundaryState,
+  ): RenderBoundaryState | null {
+    if (props.locationKey === state.locationKey) return null;
+    return { locationKey: props.locationKey, failure: null };
+  }
+
+  override render(): ReactNode {
+    const { failure } = this.state;
+    return failure === null ? (
+      this.props.children
+    ) : (
+      <RouteError scope={this.props.scope} error={failure.error} />
+    );
+  }
+}
+
+export function RouteBoundary(props: BoundaryProps): ReactNode {
+  const { key } = useLocation();
+  return <RenderBoundary {...props} locationKey={key} />;
+}
+
 /** What a boundary shows in place of the page that failed. */
-export function RouteError({
+function RouteError({
   scope,
+  error,
 }: {
   readonly scope: RouteErrorScope;
+  readonly error: unknown;
 }): ReactNode {
-  const error = useRouteError();
   const location = useLocation();
   const params = useParams();
   const workspaceId =

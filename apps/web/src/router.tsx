@@ -19,19 +19,23 @@
  * the note among them, leaves the sidebar and the header. A new route goes
  * under one of them.
  */
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, useMemo, type ReactNode } from 'react';
 import {
-  RouterProvider,
-  createBrowserRouter,
+  BrowserRouter,
+  matchRoutes,
+  Outlet,
+  useLocation,
+  useRoutes,
   type RouteObject,
 } from 'react-router';
 import { LoadingState, Page } from '@notesapp/ui';
-import { RouteError } from './shell/route-error.tsx';
+import { RouteBoundary } from './shell/route-error.tsx';
 import { RequireSession } from './features/accounts/require-session.tsx';
 const LoginPage = lazy(async () => ({
   default: (await import('./features/accounts/accounts.tsx')).LoginPage,
 }));
-import type { FrameHandle } from './lib/breadcrumb.ts';
+import { framePageOf, type FrameHandle } from './lib/breadcrumb.ts';
+import { RoutePageContext } from './shell/route-page.ts';
 import { createEarlyStart } from './lib/early-start.ts';
 import {
   forgotPasswordRoute,
@@ -150,7 +154,11 @@ function page(name: FrameHandle['page']): FrameHandle {
 const routes: RouteObject[] = [
   {
     // The application boundary: it holds every route below it.
-    errorElement: <RouteError scope="application" />,
+    element: (
+      <RouteBoundary scope="application">
+        <Outlet />
+      </RouteBoundary>
+    ),
     children: [
       { path: '/login', element: deferred(<LoginPage />) },
       { path: oauthSignInRoute, element: deferred(<OAuthSignInPage />) },
@@ -180,7 +188,11 @@ const routes: RouteObject[] = [
           children: [
             {
               // The page boundary: a page that fails leaves the frame.
-              errorElement: <RouteError scope="page" />,
+              element: (
+                <RouteBoundary scope="page">
+                  <Outlet />
+                </RouteBoundary>
+              ),
               children: [
                 startsEarly(
                   {
@@ -276,9 +288,24 @@ const routes: RouteObject[] = [
 // The first address starts the modules of the routes that it matches.
 early.start(routes, window.location.pathname);
 
-const router = createBrowserRouter(routes);
+function AppRoutes(): ReactNode {
+  const { pathname } = useLocation();
+  const page = useMemo(
+    () =>
+      framePageOf(
+        matchRoutes(routes, pathname)?.map(({ route }) => route.handle) ?? [],
+      ),
+    [pathname],
+  );
+  const content = useRoutes(routes);
+  return <RoutePageContext value={page}>{content}</RoutePageContext>;
+}
 
 /** The routed application. */
 export function AppRouter(): ReactNode {
-  return <RouterProvider router={router} />;
+  return (
+    <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
+  );
 }

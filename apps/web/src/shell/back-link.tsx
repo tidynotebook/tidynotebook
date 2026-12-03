@@ -10,22 +10,19 @@ import { IconButton, ChevronLeftIcon } from '@notesapp/ui';
  * nothing.
  */
 import type { ReactNode } from 'react';
-import { Link, useMatches, useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 
-import { backTarget, framePageOf } from '../lib/breadcrumb.ts';
+import { backTarget } from '../lib/breadcrumb.ts';
+import { useRoutePage } from './route-page.ts';
 
 /** The caret back to the page above the open page. */
 export function BackLink(): ReactNode {
-  const matches = useMatches();
+  const page = useRoutePage();
   const params = useParams();
   const workspaceId =
     typeof params.workspaceId === 'string' ? params.workspaceId : '';
   const fileId = typeof params.fileId === 'string' ? params.fileId : null;
-  const target = backTarget(
-    framePageOf(matches.map((match) => match.handle)),
-    workspaceId,
-    fileId,
-  );
+  const target = backTarget(page, workspaceId, fileId);
   if (target === null) return null;
   return (
     <IconButton
