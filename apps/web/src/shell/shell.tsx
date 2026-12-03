@@ -1153,11 +1153,11 @@ function ShellFrame({
   const focusSideOnOpen = useRef(false);
   const [openOverlayRoute, setOpenOverlayRoute] = useState<string | null>(null);
   const overlay = geometry.overlay;
-  const sideControls = sideAvailable && !geometry.drawer;
+  const sideControls = sideAvailable && (!geometry.drawer || !overlay);
   const sideVisible =
-    sideAvailable &&
+    sideControls &&
     (overlay
-      ? sideControls && openOverlayRoute === location.key
+      ? openOverlayRoute === location.key
       : !geometry.right.size.collapsed);
   useLayoutEffect(() => {
     setOpenOverlayRoute(null);
