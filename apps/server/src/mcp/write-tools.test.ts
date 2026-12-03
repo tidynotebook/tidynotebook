@@ -516,6 +516,42 @@ await test('missing or repeated parser headings refuse after a second receipt ch
     ]);
   }
 });
+await test('patch selects a section body and an escaped table key in its original scope', async () => {
+  const heading = '## Second';
+  const key = String.raw`A\|B`;
+  const table = `| Key | State |\n| --- | --- |\n| ${key} | Open |\n`;
+  const source = `# First\r\nOld text\r\n# Tables\n\n## First\n\n${table}\n${heading}\n\n${table}`;
+  const replacement = `| ${key} | Done |`;
+  const change = {
+    operation: 'replace_table_row',
+    firstCell: key,
+    text: replacement,
+  };
+  const ambiguous = await incremental(
+    'patch_note',
+    { changes: [change] },
+    source,
+  );
+  assert.equal(ambiguous.answer.isError, true);
+  assert.match(JSON.stringify(ambiguous.answer.content), /match one data row/);
+  assert.ok(!ambiguous.calls.includes('commitChangeset'));
+  const result = await incremental(
+    'patch_note',
+    {
+      changes: [
+        { ...change, heading },
+        { operation: 'replace_section', heading: '# First', text: 'New text' },
+      ],
+    },
+    source,
+  );
+  assert.equal(result.answer.isError, undefined, JSON.stringify(result.answer));
+  assert.equal(
+    result.saved,
+    `# First\r\nNew text\r\n\r\n# Tables\n\n## First\n\n${table}\n${heading}\n\n${table.replace('| Open |', '| Done |')}`,
+  );
+});
+
 await test('patch resolves original anchors once, preserves exact text and accepts disjoint ranges in input order', async () => {
   const { answer, saved } = await incremental(
     'patch_note',

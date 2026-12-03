@@ -386,7 +386,7 @@ await test('every guarded write refuses a published token with no session', asyn
       assert.deepEqual(response.json(), { error: 'invalid_token' });
       assert.equal(
         response.headers['www-authenticate'],
-        `Bearer resource_metadata="${config.mcpOrigin}/.well-known/oauth-protected-resource/mcp", scope="notes:read notes:write tasks:read tasks:write"`,
+        `Bearer resource_metadata="${config.mcpOrigin}/.well-known/oauth-protected-resource/mcp", scope="notes:read notes:write tasks:read tasks:write", error="invalid_token"`,
         operation.id,
       );
     } else {

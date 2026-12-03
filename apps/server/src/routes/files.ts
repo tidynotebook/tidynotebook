@@ -726,7 +726,7 @@ export function createFileHandlers(store: WorkspaceStore): HandlerMap {
       return {
         status: 200,
         mediaType: jsonMediaType,
-        body: revisionBody(revision),
+        body: revisionBody(revision, fileReadContent(request)),
       };
     },
 

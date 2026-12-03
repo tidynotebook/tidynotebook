@@ -2081,7 +2081,7 @@ export const previewPurge = <ThrowOnError extends boolean = false>(options: Opti
 /**
  * Read one immutable revision.
  *
- * Reports one accepted revision of the workspace with its parents, its path at that time, and its content. A Markdown revision carries its text. An attachment revision carries the identity of its immutable object; its bytes are transferred through the attachment operations.
+ * Reports one accepted revision of the workspace with its parents, its path at that time, and its content. A Markdown revision carries its text. Use `content=text` to omit the document. An attachment revision carries the identity of its immutable object; its bytes are transferred through the attachment operations.
  */
 export const getRevision = <ThrowOnError extends boolean = false>(options: Options<GetRevisionData, ThrowOnError>): RequestResult<GetRevisionResponses, GetRevisionErrors, ThrowOnError> => (options.client ?? client).get<GetRevisionResponses, GetRevisionErrors, ThrowOnError>({
     security: [{

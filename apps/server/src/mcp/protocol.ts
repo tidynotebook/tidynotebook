@@ -81,17 +81,18 @@ export function mcpProtocolError(status: number): ProtocolResult {
   });
 }
 
-function challenge(resource: string, missing?: OAuthAreaScope): ProtocolResult {
-  return answer(
-    missing ? 403 : 401,
-    { error: missing ? 'insufficient_scope' : 'invalid_token' },
+function challenge(
+  resource: string,
+  refusal: 'discovery' | 'invalid_token' | OAuthAreaScope,
+): ProtocolResult {
+  const missing = refusal !== 'discovery' && refusal !== 'invalid_token';
+  const error = missing ? 'insufficient_scope' : 'invalid_token';
+  return answer(missing ? 403 : 401, { error }, [
     [
-      [
-        'www-authenticate',
-        `Bearer resource_metadata="${new URL('/.well-known/oauth-protected-resource/mcp', resource).href}", scope="${missing ?? oauthAreaScopes.join(' ')}"${missing ? ', error="insufficient_scope"' : ''}`,
-      ],
+      'www-authenticate',
+      `Bearer resource_metadata="${new URL('/.well-known/oauth-protected-resource/mcp', resource).href}", scope="${missing ? refusal : oauthAreaScopes.join(' ')}"${refusal === 'discovery' ? '' : `, error="${error}"`}`,
     ],
-  );
+  ]);
 }
 
 /** Reject arrays before the legacy SDK can dispatch a batch past one call's scope check. */
@@ -213,7 +214,10 @@ export function createMcpProtocol(
               resource,
             );
       if (grant === null || !oauthScopeAllowed(grant.scopes.join(' ')))
-        return challenge(resource);
+        return challenge(
+          resource,
+          token === null ? 'discovery' : 'invalid_token',
+        );
       const counted = await Promise.all([
         attempts.count(
           `mcp-grant:${secretDigest.digest(grant.grantId)}`,

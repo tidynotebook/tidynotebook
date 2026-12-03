@@ -133,6 +133,7 @@ export function writeTool(
     grantId?: string,
   ) => Promise<Record<string, unknown>>,
   scope: 'notes:write' | 'tasks:write' = 'notes:write',
+  invalidInput = 'Check the input and try again.',
 ): McpTool {
   const outputSchema: NonNullable<Tool['outputSchema']> =
     definition.outputSchema ?? writeOutput;
@@ -150,11 +151,11 @@ export function writeTool(
       outputSchema,
       annotations: {
         readOnlyHint: false,
-        destructiveHint: [
-          'edit_note',
-          'patch_note',
-          'move_note_to_trash',
-        ].includes(definition.name),
+        destructiveHint:
+          definition.annotations?.destructiveHint ??
+          ['edit_note', 'patch_note', 'move_note_to_trash'].includes(
+            definition.name,
+          ),
         idempotentHint: definition.annotations?.idempotentHint ?? true,
         openWorldHint: false,
       },
@@ -164,9 +165,7 @@ export function writeTool(
     run: async (input, context) => {
       try {
         if (!validateInput(input))
-          throw new ToolFailure(
-            'The tool input is not valid. Check the input and try again.',
-          );
+          throw new ToolFailure(`The tool input is not valid. ${invalidInput}`);
         const body = await run(input, context.call, context.grantId);
         if (!validateOutput(body) || !fits(body))
           throw new Error('The tool answer is not valid.');

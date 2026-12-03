@@ -6,10 +6,10 @@ import {
   requestDigest,
   type DocumentRangeEdit,
 } from '@notesapp/core';
-import { parseMarkdown, MarkdownLimitError } from '@notesapp/markdown';
 import { createDocumentService } from '@notesapp/storage-server';
 import type { ContractCall, ContractAnswer } from './registry.ts';
 import {
+  fits,
   idSchema,
   objectSchema,
   record,
@@ -17,6 +17,13 @@ import {
   text,
   ToolFailure,
 } from './read-support.ts';
+import {
+  headingSchema,
+  noteSection,
+  NoteStateFailure,
+  noteSelections,
+} from './note-sections.ts';
+import { noteTextPageSchema, readNotePage } from './read-tools.ts';
 import {
   accepted,
   maxWriteTextUnits,
@@ -53,12 +60,13 @@ const outputSchema = {
         deleted: { const: false },
         changed: { const: true },
         headMoved: { type: 'boolean' },
+        savedText: noteTextPageSchema,
+        savedTextError: { type: 'string' },
       },
       [...identityKeys, 'path', 'name', 'deleted', 'changed', 'headMoved'],
     ),
   ],
 };
-class NoteStateFailure extends ToolFailure {}
 function cannotSave(): never {
   throw new NoteStateFailure(
     'The text cannot be saved. Use less text or check its characters and try again.',
@@ -142,66 +150,13 @@ function exactOffset(source: string, anchor: string): number {
     );
   return at;
 }
-type MarkdownNode = {
-  readonly type: string;
-  readonly depth?: number | undefined;
-  readonly position?:
-    | {
-        readonly start: { readonly offset?: number | undefined };
-        readonly end: { readonly offset?: number | undefined };
-      }
-    | undefined;
-  readonly children?: readonly MarkdownNode[] | undefined;
-};
-function sectionEnd(source: string, heading: string): number {
-  const headings: { start: number; depth: number; line: string }[] = [];
-  // Markdown offsets exclude one leading BOM. Document ranges include it.
-  const bomUnits = source.charCodeAt(0) === 0xfeff ? 1 : 0;
-  function visit(node: MarkdownNode) {
-    if (node.type === 'heading' && node.depth !== undefined) {
-      const start = node.position?.start.offset;
-      const end = node.position?.end.offset;
-      if (start === undefined || end === undefined)
-        throw new Error('The heading position is missing.');
-      const sourceStart = start + bomUnits;
-      const sourceEnd = end + bomUnits;
-      // A Markdown line can end with LF, CRLF or CR. Keep its original
-      // prefix, but exclude the initial BOM from the exact heading match.
-      let lineStart = sourceStart;
-      while (
-        lineStart > bomUnits &&
-        source[lineStart - 1] !== '\n' &&
-        source[lineStart - 1] !== '\r'
-      )
-        lineStart -= 1;
-      headings.push({
-        start: lineStart,
-        depth: node.depth,
-        line: source.slice(lineStart, sourceEnd),
-      });
-    }
-    for (const child of node.children ?? []) visit(child);
-  }
-  visit(parseMarkdown(source));
-  const matches = headings.filter((item) => item.line === heading);
-  const match = matches[0];
-  if (match === undefined || matches.length !== 1)
-    throw new NoteStateFailure(
-      'The heading must occur once. Read the note again and choose one heading.',
-    );
-  return (
-    headings.find(
-      (item) => item.start > match.start && item.depth <= match.depth,
-    )?.start ?? source.length
-  );
-}
 function appendRanges(
   input: Record<string, unknown>,
   source: string,
 ): DocumentRangeEdit[] {
   const offset =
     typeof input.heading === 'string'
-      ? sectionEnd(source, input.heading)
+      ? noteSection(source, input.heading, true).end
       : source.length;
   let value = text(input, 'text');
   if (offset > 0 && !/[\r\n]$/.test(source.slice(0, offset)))
@@ -213,6 +168,7 @@ function patchRanges(
   input: Record<string, unknown>,
   source: string,
 ): DocumentRangeEdit[] {
+  const selection = noteSelections(source);
   return rows(input, 'changes').map((change) => {
     const operation = text(change, 'operation');
     const value = text(change, 'text');
@@ -220,6 +176,30 @@ function patchRanges(
       return { offset: 0, length: 0, text: value };
     if (operation === 'insert_at_end')
       return { offset: source.length, length: 0, text: value };
+    if (operation === 'replace_section') {
+      const { headingEnd, end } = selection.section(text(change, 'heading'));
+      const newline =
+        /^\r\n|^[\r\n]/.exec(source.slice(headingEnd))?.[0] ?? '\n';
+      let body = newline + value;
+      if (end < source.length && value !== '') {
+        const trailing = /(?:\r\n|[\r\n])$/.exec(body);
+        if (trailing === null) body += newline + newline;
+        else if (!/[\r\n][\t ]*$/.test(body.slice(0, trailing.index)))
+          body += newline;
+      }
+      return { offset: headingEnd, length: end - headingEnd, text: body };
+    }
+    if (operation === 'replace_table_row') {
+      if (value.trim() === '' || /[\r\n]/.test(value))
+        throw new NoteStateFailure(
+          'Give the replacement table row as one line of Markdown.',
+        );
+      const { start, end } = selection.tableRow(
+        text(change, 'firstCell'),
+        typeof change.heading === 'string' ? change.heading : undefined,
+      );
+      return { offset: start, length: end - start, text: value };
+    }
     const anchor = text(change, 'anchor');
     const at = exactOffset(source, anchor);
     return {
@@ -243,20 +223,36 @@ function incrementalTool(
     {
       name,
       description,
-      inputSchema: objectSchema({ ...identity, ...properties }, [
-        ...identityKeys,
-        ...required,
-      ]),
+      inputSchema: {
+        ...objectSchema(
+          {
+            ...identity,
+            requestId: idSchema,
+            returnText: objectSchema({ heading: headingSchema }),
+            ...properties,
+          },
+          ['workspaceId', 'fileId', ...required],
+        ),
+        oneOf: [
+          { properties: { version: idSchema }, required: ['version'] },
+          { properties: { requestId: idSchema }, required: ['requestId'] },
+        ],
+      },
       outputSchema,
     },
-    ['getMutationReceipt', 'getFile', 'commitChangeset'],
+    ['getMutationReceipt', 'getFile', 'commitChangeset', 'getRevision'],
     async (input, call, grantId) => {
       if (grantId === undefined)
         throw new Error('The grant identity is missing.');
       const workspaceId = text(input, 'workspaceId');
       const fileId = text(input, 'fileId');
-      const mutationId = incrementalMutationId(grantId, name, input);
-      const probe = await incrementalProbe(name, input);
+      const { returnText, ...edit } = input;
+      const callIdentity =
+        edit.requestId === undefined
+          ? edit
+          : { workspaceId, fileId, requestId: edit.requestId };
+      const mutationId = incrementalMutationId(grantId, name, callIdentity);
+      const probe = await incrementalProbe(name, edit);
       const earlier = {
         workspaceId,
         fileId,
@@ -281,13 +277,7 @@ function incrementalTool(
       try {
         for (let attempt = 0; attempt < 2; attempt += 1) {
           const head = await readHead(input, call);
-          let edits: DocumentRangeEdit[];
-          try {
-            edits = ranges(input, head.source);
-          } catch (error) {
-            if (error instanceof MarkdownLimitError) cannotSave();
-            throw error;
-          }
+          const edits = ranges(input, head.source);
           const written = documents.editRanges(head.bytes, edits);
           if (!written.ok) {
             if (written.error.code === 'invalid_content')
@@ -345,12 +335,35 @@ function incrementalTool(
             revision.deleted !== false
           )
             throw new Error('The accepted revision is missing.');
-          return {
+          const saved = {
             ...accepted(workspaceId, { revision }),
             headMoved:
-              version !== text(input, 'version') ||
+              (typeof input.version === 'string' &&
+                version !== input.version) ||
               (Array.isArray(body.superseded) && body.superseded.length > 0),
           };
+          if (returnText === undefined) return saved;
+          try {
+            const savedText = await readNotePage(
+              {
+                ...record(returnText),
+                workspaceId,
+                fileId,
+                version: saved.version,
+              },
+              call,
+              (page) => fits({ ...saved, savedText: page }),
+            );
+            return { ...saved, savedText };
+          } catch (error) {
+            return {
+              ...saved,
+              savedTextError:
+                error instanceof ToolFailure
+                  ? error.message
+                  : 'The change is saved. Use read_note with the returned version to read it.',
+            };
+          }
         }
         throw new Error('The bounded edit did not end.');
       } catch (error) {
@@ -359,18 +372,22 @@ function incrementalTool(
         throw error;
       }
     },
+    'notes:write',
+    name === 'patch_note'
+      ? 'Give either version or requestId with workspaceId and fileId. Check the fields required by each change operation.'
+      : 'Give either version or requestId with workspaceId, fileId and text.',
   );
 }
 const append = incrementalTool(
   'append_to_note',
-  'Append whole lines to a note or a section named by its exact Markdown heading line. The version identifies the call, not a write condition. Concurrent text merges. The same input and version through this grant write once. Each accepted call creates one History version. Read the note for the current version after an earlier-attempt answer.',
+  'Append whole lines to a note or a section named by its exact Markdown heading. Give the last version you read or a new UUID as requestId. Reuse that identity only to retry this call. Concurrent text merges. Each accepted call creates one History version. Use returnText: {} for the first page of saved text, or set returnText.heading to read one saved section.',
   { text: textSchema, heading: anchorSchema },
   ['text'],
   appendRanges,
 );
 const patch = incrementalTool(
   'patch_note',
-  'Apply up to 100 exact text changes in one History version. Each anchor must occur once, including overlapping matches. All anchors refer to the note before the patch. Overlapping ranges and equal insert points refuse. No line breaks are added. Concurrent inserted characters survive, but their order and Markdown structure are not guaranteed. The version identifies the call. Use the returned version to repeat the same change on purpose.',
+  'Apply up to 100 changes in one History version. Exact text anchors, headings and row matches must each occur once before the patch. Overlapping ranges and equal insert points refuse. Give your last version or a new UUID as requestId. Use the same identity to retry. Use returnText: {} for the first page of saved text, or set returnText.heading for one saved section. Concurrent text merges.',
   {
     changes: {
       type: 'array',
@@ -393,6 +410,38 @@ const patch = incrementalTool(
               { operation: { const: operation }, text: textSchema },
               ['operation', 'text'],
             ),
+          ),
+          objectSchema(
+            {
+              operation: { const: 'replace_section' },
+              heading: headingSchema,
+              text: {
+                ...textSchema,
+                description:
+                  'New section body. The heading stays in place. This replaces any child headings and their text.',
+              },
+            },
+            ['operation', 'heading', 'text'],
+          ),
+          objectSchema(
+            {
+              operation: { const: 'replace_table_row' },
+              firstCell: {
+                ...anchorSchema,
+                description:
+                  'Exact Markdown in the first cell of one data row. Omit its surrounding spaces and pipe separators.',
+              },
+              heading: {
+                ...headingSchema,
+                description:
+                  'Optional exact heading to limit the search to one section.',
+              },
+              text: {
+                ...anchorSchema,
+                description: 'The complete new row as one line of Markdown.',
+              },
+            },
+            ['operation', 'firstCell', 'text'],
           ),
         ],
       },

@@ -5066,7 +5066,7 @@ export type IfMatch = EntityTagCondition;
 export type IfNoneMatch = EntityTagCondition;
 
 /**
- * The parts of the head that the answer carries. `text` answers the Markdown and a null document. `full` also answers the document of the note, and it is the value when the parameter is absent, so a caller that names none reads what it read before.
+ * The parts of the revision that the answer carries. `text` answers the Markdown and a null document. `full` also answers the document of the note, and it is the value when the parameter is absent, so a caller that names none reads what it read before.
  */
 export type FileReadContent2 = FileReadContent;
 
@@ -10678,7 +10678,7 @@ export type GetFileData = {
     };
     query?: {
         /**
-         * The parts of the head that the answer carries. `text` answers the Markdown and a null document. `full` also answers the document of the note, and it is the value when the parameter is absent, so a caller that names none reads what it read before.
+         * The parts of the revision that the answer carries. `text` answers the Markdown and a null document. `full` also answers the document of the note, and it is the value when the parameter is absent, so a caller that names none reads what it read before.
          */
         content?: FileReadContent;
     };
@@ -12393,7 +12393,12 @@ export type GetRevisionData = {
          */
         revisionId: Uuid;
     };
-    query?: never;
+    query?: {
+        /**
+         * The parts of the revision that the answer carries. `text` answers the Markdown and a null document. `full` also answers the document of the note, and it is the value when the parameter is absent, so a caller that names none reads what it read before.
+         */
+        content?: FileReadContent;
+    };
     url: '/api/workspaces/{workspaceId}/revisions/{revisionId}';
 };
 
@@ -14096,11 +14101,11 @@ export type OpenMcpErrors = {
      */
     400: McpError;
     /**
-     * The protocol request is refused.
+     * A valid OAuth access token is required.
      */
     401: OAuthError;
     /**
-     * The protocol request is refused.
+     * The access token lacks the required scope, or the origin is refused.
      */
     403: OAuthError | McpError;
     /**
@@ -14165,11 +14170,11 @@ export type ServeMcpErrors = {
      */
     400: McpError;
     /**
-     * The protocol request is refused.
+     * A valid OAuth access token is required.
      */
     401: OAuthError;
     /**
-     * The protocol request is refused.
+     * The access token lacks the required scope, or the origin is refused.
      */
     403: OAuthError | McpError;
     /**

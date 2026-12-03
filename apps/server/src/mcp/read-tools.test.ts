@@ -414,6 +414,46 @@ await test('bad input fails before a contract call and a bad answer has a safe e
   assert.match(await fails('list_workspaces', {}, call), /Try again later/);
   assert.equal(calls, 1);
 });
+await test('a section page starts at its Markdown heading and includes child sections', async () => {
+  const source =
+    '\ufeffTracker\r\n=======\r\nBody\r\n## Child\r\nChild text\r\n# Next';
+  const call: ContractCall = () =>
+    accepted({ fileId, path: identity.path, head: revision(source) });
+  const body = await invoke(
+    'read_note',
+    { workspaceId, fileId, heading: 'Tracker\r\n=======' },
+    call,
+  );
+  assert.equal(body.text, source.slice(1, source.indexOf('# Next')));
+  assert.equal(body.offset, 0);
+  assert.equal(body.nextOffset, null);
+  assert.match(
+    await fails(
+      'read_note',
+      { workspaceId, fileId, heading: '# Missing' },
+      call,
+    ),
+    /exact Markdown heading/,
+  );
+});
+
+await test('both MCP HTTP methods declare their Bearer challenges', () => {
+  const endpoint = record(record(record(openapi).paths)['/mcp']);
+  for (const method of ['get', 'post']) {
+    const responses = record(record(endpoint[method]).responses);
+    for (const [status, code] of [
+      ['401', 'invalid_token'],
+      ['403', 'insufficient_scope'],
+    ] as const) {
+      const challenge = record(
+        record(record(responses[status]).headers)['WWW-Authenticate'],
+      );
+      assert.match(text(challenge, 'description'), new RegExp(code));
+      assert.deepEqual(challenge.schema, { type: 'string' });
+    }
+  }
+});
+
 await test('long text pages keep every unit and the immutable version', async () => {
   for (const source of [
     'a'.repeat(notePageUnits - 1) + '😀' + 'b'.repeat(notePageUnits),
@@ -443,6 +483,7 @@ await test('long text pages keep every unit and the immutable version', async ()
           assert.equal(id, 'getRevision');
           assert.deepEqual(input, {
             params: { workspaceId, revisionId: version },
+            query: { content: 'text' },
           });
           return accepted(revision(source));
         },
