@@ -89,9 +89,9 @@ import {
  * the first search (record 0177).
  */
 function loadDeviceSearch(): Promise<
-  (typeof import('./device-search.ts'))['searchLocal']
+  (typeof import('./device-search.ts'))['searchDevice']
 > {
-  return import('./device-search.ts').then((module) => module.searchLocal);
+  return import('./device-search.ts').then((module) => module.searchDevice);
 }
 
 /** How many notes the list can hold at once. */
@@ -143,30 +143,34 @@ function useContentHits(
   useEffect(() => {
     const needle = query.trim();
     if (needle === '') return;
+    const controller = new AbortController();
     let cancel = (): void => {};
     const timer = window.setTimeout(() => {
       const search = startContentSearch(
         request,
-        () =>
+        (showEarly) =>
           searchContent(
-            async () =>
-              store === null || accountId === null
-                ? []
-                : (await loadDeviceSearch())(
-                    needle,
-                    await store.listSearchFiles(accountId, workspaceId),
-                  ),
+            async () => {
+              if (store === null || accountId === null) return [];
+              const [search, files] = await Promise.all([
+                loadDeviceSearch(),
+                store.listSearchFiles(accountId, workspaceId),
+              ]);
+              return search({ query: needle, files }, controller.signal);
+            },
             navigator.onLine
               ? async () => {
                   const result = await searchRemote({
                     path: { workspaceId },
                     query: { query: needle, limit: 50 },
+                    signal: controller.signal,
                   });
                   return result.error !== undefined || result.data === undefined
                     ? []
                     : result.data.hits;
                 }
               : null,
+            showEarly,
           ),
         setAnswer,
       );
@@ -175,6 +179,7 @@ function useContentHits(
     }, searchDelayMs);
     return () => {
       cancel();
+      controller.abort();
       window.clearTimeout(timer);
     };
   }, [query, store, accountId, workspaceId, request]);
@@ -183,7 +188,8 @@ function useContentHits(
   return {
     hits: current?.hits ?? [],
     offline: current?.offline ?? false,
-    pending: query.trim() !== '' && current === null,
+    pending:
+      query.trim() !== '' && (current === null || answer?.pending === true),
   };
 }
 
@@ -279,7 +285,7 @@ function PaletteDialog({
   const [query, setQuery] = useState('');
   const taskTitle =
     query.trim().toLowerCase() === 'add task' ? '' : query.trim();
-  const [selected, setSelected] = useState(0);
+  const [selected, setSelected] = useState<string | null>(null);
   // The action whose choices the palette lists, by its identifier, so the
   // step reads the newest choices of that action at every render: the list
   // can still be loading when the step opens.
@@ -364,7 +370,7 @@ function PaletteDialog({
   ]);
 
   useEffect(() => {
-    setSelected(0);
+    setSelected(null);
   }, [query, stepId]);
 
   // An action that leaves while its step is open, such as the actions of a
@@ -434,8 +440,12 @@ function PaletteDialog({
   };
 
   // The marked row, which is always a row of the list (`activeRowIndex`).
-  const active = activeRowIndex(selected, rows.length);
+  const active = activeRowIndex(
+    rows.findIndex((row) => row.id === selected),
+    rows.length,
+  );
   const activeId = rows[active]?.id;
+  const select = (index: number): void => setSelected(rows[index]?.id ?? null);
   // The first row of each kind carries a quiet section label, so notes and
   // actions read as two groups without leaving the one listbox. The choices
   // of a step carry the name of their action, so a person reads where they
@@ -485,20 +495,20 @@ function PaletteDialog({
           onKeyDown={(event): void => {
             if (event.key === 'ArrowDown') {
               event.preventDefault();
-              setSelected(rows.length === 0 ? 0 : (active + 1) % rows.length);
+              select(rows.length === 0 ? 0 : (active + 1) % rows.length);
             } else if (event.key === 'ArrowUp') {
               event.preventDefault();
-              setSelected(
+              select(
                 rows.length === 0
                   ? 0
                   : (active - 1 + rows.length) % rows.length,
               );
             } else if (event.key === 'Home') {
               event.preventDefault();
-              setSelected(0);
+              select(0);
             } else if (event.key === 'End') {
               event.preventDefault();
-              setSelected(Math.max(rows.length - 1, 0));
+              select(rows.length - 1);
             } else if (event.key === 'Enter') {
               event.preventDefault();
               run(rows[active]);
@@ -603,7 +613,7 @@ function PaletteDialog({
                   contentEdge: true,
                   className: '',
                 })}
-                onMouseEnter={() => setSelected(index)}
+                onMouseEnter={() => setSelected(row.id)}
                 onMouseDown={(event): void => {
                   event.preventDefault();
                   run(row);

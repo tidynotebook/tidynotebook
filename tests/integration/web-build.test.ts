@@ -209,6 +209,18 @@ await test('opening a plain note leaves optional fence parsers deferred', async 
   assert.ok(editor.every((script) => !script.bytes.includes(marker)));
 });
 
+await test('the built device search worker uses the DOM-free entity decoder', async () => {
+  const workers = (await readdir(join(distribution, 'assets'))).filter((name) =>
+    /^device-search-worker-.+\.js\.map$/.test(name),
+  );
+  assert.equal(workers.length, 1);
+  const worker = workers[0];
+  assert.ok(worker);
+  const map = await readFile(join(distribution, 'assets', worker), 'utf8');
+  assert.match(map, /decode-named-character-reference\/index\.js"/);
+  assert.doesNotMatch(map, /decode-named-character-reference\/index\.dom\.js"/);
+});
+
 await test('the build writes one self-contained diagram script for a published page', async () => {
   // Record 0158. The content policy of a published page names one script of
   // the build by its address, so the script loads no chunk, and the server

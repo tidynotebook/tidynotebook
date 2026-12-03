@@ -95,10 +95,20 @@ export type ContentSearch = {
 export async function searchContent(
   device: () => Promise<readonly PaletteHit[]>,
   server: (() => Promise<readonly PaletteHit[]>) | null,
+  showEarly?: (result: ContentSearch) => void,
 ): Promise<ContentSearch> {
+  const remoteRead =
+    server === null
+      ? Promise.resolve(null)
+      : Promise.resolve()
+          .then(server)
+          .then((hits) => {
+            if (hits.length > 0) showEarly?.({ hits, offline: false });
+            return hits;
+          });
   const [local, remote] = await Promise.allSettled([
     Promise.resolve().then(device),
-    server === null ? Promise.resolve(null) : Promise.resolve().then(server),
+    remoteRead,
   ]);
   const localHits = local.status === 'fulfilled' ? local.value : [];
   const remoteHits = remote.status === 'fulfilled' ? (remote.value ?? []) : [];
