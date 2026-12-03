@@ -62,8 +62,8 @@ it is always current.
 
 Four shortcuts help most people:
 
-- **Ctrl + P** or **Cmd + P** opens the command palette. It searches your
-  notes and runs the common actions.
+- **Ctrl + P** or **Cmd + P** opens the command palette. It finds notes,
+  tasks and common actions.
 - **Ctrl + K** or **Cmd + K** inserts a link in the note.
 - **Ctrl + S** or **Cmd + S** makes a version of the note at once. The note
   also saves itself. See [Saving and history](saving-and-history.md).

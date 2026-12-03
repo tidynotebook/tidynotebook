@@ -8,28 +8,57 @@ in Settings, and you give it to the program.
 ## Create a key
 
 1. Select your avatar at the right end of the header, then select **Settings**.
-2. Go to **API keys**, then select **Create API key**.
+2. Open **API keys and apps**. Under **API keys**, select **Create API key**.
 3. In **Program name**, type a name for the program. Use one key for each
    program.
 4. In **Expires after**, choose when the key stops.
 5. Select **Create key**, then select **Copy key**.
-6. Store the key in a secret store. After you close the dialog, you cannot read
-   the key again.
+6. Store the key in a secret store, then select **Done**. You can only read
+   the key before you leave this section.
 
 An account holds up to 25 keys.
 
 A key has all the current access of your account. It can read, change, and
 permanently delete your notes. The key of an administrator can also manage the
-installation. It cannot read the notes of another account.
+installation. Workspace access still follows the rights of your account.
 
 Keep a key as safe as its password. Do not share it. Do not store it in source
 code.
 
-## What a program can do
+## Make your first request
+
+Use the address where you sign in to tidy notebook. The cloud address is
+`https://app.tidynotebook.com`. Use HTTPS to send the key over a network.
+The API reads the key from the `Authorization: Bearer <key>` header.
+
+In Bash, set the address and paste your key at the hidden prompt. This
+example uses `curl` to list your workspaces.
+
+```bash
+NOTES_URL=https://app.tidynotebook.com
+read -rsp 'API key: ' NOTES_API_KEY
+printf '\n'
+printf 'Authorization: Bearer %s\n' "$NOTES_API_KEY" |
+  curl --silent --show-error --fail-with-body --header @- \
+    "$NOTES_URL/api/workspaces"
+```
+
+The JSON response has a `workspaces` array. Copy the `workspaceId` of a
+workspace from that array to list its files.
+
+```bash
+read -rp 'Workspace ID: ' NOTES_WORKSPACE_ID
+printf 'Authorization: Bearer %s\n' "$NOTES_API_KEY" |
+  curl --silent --show-error --fail-with-body --header @- \
+    "$NOTES_URL/api/workspaces/$NOTES_WORKSPACE_ID/files?limit=10"
+unset NOTES_API_KEY
+```
+
+If the response status is 401, check the address, the header and the key's
+expiry. If it is 403, check your rights in the workspace.
 
 The [API reference](../../packages/api-contract/openapi.yaml) lists the
-operations, the sign-in rules, the requests, the responses, and the schemas. The
-generated client uses the same reference.
+operations, their access rules, and the request and response fields.
 
 ## List workspaces
 

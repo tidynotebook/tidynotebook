@@ -65,7 +65,7 @@ The screen has three parts.
   note**, **New folder**, **Sort notes** and **Expand all folders**, and the
   tree of your notes under **All notes**. At the bottom it shows a line that
   says where your saves are, and **Trash**.
-- The rest of the screen shows the note that you have open.
+- The main area shows the page or note that you have open.
 
 On a phone, the sidebar is hidden. Select the menu button in the header to
 open it. Press **Escape**, or tap outside the sidebar, to close it.
@@ -118,5 +118,5 @@ your device, then select **Reload**.
 
 - Organize your notes: [Notes and folders](notes-and-folders.md).
 - Press **Ctrl + P**, or **Cmd + P** on a Mac, to open the command palette. It
-  searches your notes and runs the common actions.
+  finds notes, tasks and common actions.
 - Choose a theme: [Appearance and shortcuts](appearance-and-shortcuts.md).

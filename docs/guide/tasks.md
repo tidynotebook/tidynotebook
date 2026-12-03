@@ -17,6 +17,12 @@ name. **P4** is the default and leaves the priority off the list.
 A task belongs to the workspace in which you make it. Use **Assigned
 to me** or **Assigned to others** to find tasks by assignee.
 
+## Find a task
+
+Open **Search** in the header and enter words from the task name or
+description. Search finds tasks in the current workspace that this device
+has saved. You can use it offline.
+
 ## Sort tasks
 
 Select **Sort tasks** beside the list title. Choose **Default**, **Deadline**,
@@ -33,7 +39,8 @@ Your account keeps a separate sort choice for each list.
 Select the check box beside the task name. A repeating task moves to its next
 deadline. Open **Completed** to see the occurrences you completed. Select
 the check box on the most recent completion to reopen that occurrence. **Load
-older completions** needs a connection.
+older completions** needs a connection. If a reopened task leaves the list,
+the app shows where to find it.
 
 ## Change a task
 

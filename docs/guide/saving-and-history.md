@@ -37,10 +37,8 @@ the bottom of the sidebar tells you where your work is.
 4. Select **Restore** on that row. The message above the list gives the name
    of the note and the saved time of the version you restored.
 
-The old text comes back as a new newest version. The application rewinds
-nothing and removes no version, so you can go back again.
-
-**Restore** is not on the newest version, which is marked **Current version**.
+The old text becomes the **Current version**. Your previous text stays in
+History, so you can restore it again if necessary.
 
 ### Look at a version first
 

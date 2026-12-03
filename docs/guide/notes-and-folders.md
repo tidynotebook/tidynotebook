@@ -44,7 +44,7 @@ Rules for a name:
 - A name needs no `.md` ending. If you type one, the application removes it,
   because the application adds it when you export the note.
 - A name holds only the file name. It cannot contain a slash. To put a note in
-  a folder, use **Move to folder**. To make a note that starts in a folder, use
+  a folder, use **Move** in **Note actions**. To start a note in a folder, use
   **New note in this folder**.
 - The application refuses a backslash and a name that another note uses. One
   sentence on the note says why. The last good name stays.
@@ -72,8 +72,8 @@ you move its last note to Trash.
 Drag a note or a folder onto another folder. Drag it onto **All notes** to
 move it to the top.
 
-You can also use **Move to folder**. It is in the menu of a row, and in the
-note menu in the header, named **Note actions**.
+You can also use **Move** in the note menu, or **Move to folder** in the
+folder menu.
 
 A move is refused when a note or a folder of that name is already there, or
 when a folder would move into itself. One line at the foot of the tree says
@@ -172,10 +172,10 @@ source, and you can edit it. **Alt + Enter** opens the link at the cursor.
 
 ### Copy a link to a heading
 
-Open **Search** and select **Copy link to a heading**. Select a heading to
-copy its address. The link opens the note at that heading for a person with
-access. If the app cannot find the heading, it opens the top of the note.
-You can copy the link offline.
+Open the note, then open **Search** and select **Copy link to a heading**.
+Select a heading to copy its address. The link opens the note at that
+heading for a person with access. If the heading changes, the link can
+open the top of the note. You can copy the link offline.
 
 ## See what links to a note
 
@@ -195,6 +195,12 @@ editor, including edits you have not saved to the server. Select **Copy link**
 in the same menu to copy the address of the note. The person who opens the
 link needs access to the note. Both actions work offline.
 
+## Print the open note
+
+In **Note actions**, select **Print note**. The browser opens its print
+dialog with the formatted note, including your latest edits. Use that
+dialog to print or save a PDF.
+
 ## The menu of a row
 
 Each row of the tree has a menu. Open it in one of these ways:
@@ -203,24 +209,8 @@ Each row of the tree has a menu. Open it in one of these ways:
 - Right click the row.
 - Press **Shift + F10** or the **Menu** key.
 
-A note row offers these items:
-
-- **Open**
-- **History**
-- **Publish**
-- **Rename**
-- **Move to folder**
-- **Duplicate**
-- **Copy link**
-- **Export as Markdown**
-- **Move to Trash**
-
-**Copy link** puts the address of the note on the clipboard. The address opens
-the note for a person who signs in to your account. To share a note with other
-people, use **Publish**.
-
-A folder row offers **New note in this folder**, **New folder in this
-folder**, **Rename**, **Move to folder**, **Publish** and **Move to Trash**.
+Use **Make a copy** to make a new note with the same text. Use **Publish**
+to share a note with a person who has no account. See [Published links](published-links.md).
 
 ## Select several notes
 

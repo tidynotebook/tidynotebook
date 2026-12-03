@@ -63,6 +63,8 @@ Select **Published links** in the sidebar. The screen lists every link that is
 open now. Each row gives the name of the note or the folder, tells you if a
 password guards the link, and tells you when the link stops.
 
+Select the name to open the original note or show its folder in the sidebar.
+
 Select **Revoke** on a row to stop that link. The link stops at once. The next
 person who opens the address reads that the link is not available. A revoked
 link does not come back. Publish again to make a new link.
