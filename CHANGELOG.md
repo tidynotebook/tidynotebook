@@ -27,7 +27,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Operator changes
 
-- Make and verify a backup before you upgrade. The application container applies migration `0055_task_list_sorts.sql` at startup. The migration adds account sort preferences and adds task creation dates to the sync feed for devices that already have the tasks. It takes workspace write locks while it adds the sync records. ([PR 671](https://github.com/tidynotebook/tidynotebook/pull/671))
+- Make and verify a backup before you upgrade. The application container applies migration `0055_task_list_sorts.sql` at startup. The migration adds account sort preferences and adds task creation dates to the sync feed for open tasks, tasks in Trash, and tasks with a completion in the last 90 days. It takes workspace write locks while it adds the sync records. ([PR 671](https://github.com/tidynotebook/tidynotebook/pull/671))
 - Use the verified Sharp prebuilt binaries in core images. Linux amd64 hosts need SSE4.2. For a custom libvips mount, see `/app/licenses/SOURCE.txt` in the image for the new path. ([PR 660](https://github.com/tidynotebook/tidynotebook/pull/660))
 - Update Node.js to 26.14.0, pnpm to 12.25.1, and the runtime, build, and test dependencies. Compose updates PostgreSQL within version 18 and Caddy within version 2. CI skips redundant runs on same-repository PR events. The retired UI audit is removed. ([PR 669](https://github.com/tidynotebook/tidynotebook/pull/669), [PR 672](https://github.com/tidynotebook/tidynotebook/pull/672), [PR 675](https://github.com/tidynotebook/tidynotebook/pull/675), [PR 667](https://github.com/tidynotebook/tidynotebook/pull/667), [PR 666](https://github.com/tidynotebook/tidynotebook/pull/666))
 
