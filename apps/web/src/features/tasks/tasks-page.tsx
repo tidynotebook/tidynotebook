@@ -1,5 +1,14 @@
 import { taskMemberName } from '../../lib/task-member-name.ts';
-import { lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import type { TaskCompletionContext } from '../../lib/task-completion-selection.ts';
 import {
   createSearchParams,
   useLocation,
@@ -131,6 +140,10 @@ function TaskListContent({
   const requestedTask = useParams().taskId ?? query.get('task');
   const addButton = useRef<HTMLButtonElement>(null);
   const detailOpener = useRef<HTMLElement | null>(null);
+  const completionContext = useMemo<TaskCompletionContext>(
+    () => ({ intent: null, flush: null }),
+    [location.key],
+  );
   const opened = useRef<string | null>(null);
   useEffect(() => {
     if (!completedList && query.has('add')) {
@@ -269,8 +282,10 @@ function TaskListContent({
   async function act(target: string, command: QueuedTaskCommand) {
     try {
       await enqueue(target, command);
+      return true;
     } catch {
       setFailure('The task change could not be saved on this device.');
+      return false;
     }
   }
   function update(
@@ -309,30 +324,17 @@ function TaskListContent({
       (removing ? addButton.current : null)
     );
   }
-  function complete(task: Task, completion?: TaskCompletion) {
-    return act(
-      task.workspaceId,
-      completion
-        ? {
-            operation: 'reopenTask',
-            taskId: task.id,
-            body: {
-              ...ids(),
-              seenRevision: task.revision,
-              completionId: completion.id,
-            },
-          }
-        : {
-            operation: 'completeTask',
-            taskId: task.id,
-            body: {
-              ...ids(),
-              seenRevision: task.revision,
-              completionId: generateUUID(),
-              occurrenceId: task.occurrenceId,
-            },
-          },
-    );
+  async function complete(task: Task, completion?: TaskCompletion) {
+    try {
+      const { completeTaskFromList } = await import('./complete.ts');
+      await completeTaskFromList(task, completion, ids(), enqueue, {
+        selected,
+        groups,
+        context: completionContext,
+      });
+    } catch {
+      setFailure('The task change could not be saved on this device.');
+    }
   }
   const closeAdd = (restoreFocus: boolean) => {
     setAdding(false);
@@ -444,15 +446,6 @@ function TaskListContent({
       setFailure('The task change could not be saved on this device.');
     }
   }
-  const selectedCompletion =
-    selected?.state === 'completed'
-      ? Array.from(knownCompletions.values()).find(
-          (entry) =>
-            entry.workspaceId === selected.workspaceId &&
-            entry.taskId === selected.id &&
-            entry.occurrenceId === selected.occurrenceId,
-        )
-      : undefined;
   const details = selected ? (
     <TaskDetails
       list={list.id}
@@ -464,8 +457,14 @@ function TaskListContent({
       now={now}
       workspaceName={scope.names.get(selected.workspaceId) ?? ''}
       accountId={accountId}
-      completion={selectedCompletion}
-      complete={() => complete(selected, selectedCompletion)}
+      selection={{
+        context: completionContext,
+        rows,
+        knownCompletions,
+        detailOpener,
+        addButton,
+      }}
+      complete={(completion) => complete(selected, completion)}
       copy={() => void copyTask(selected)}
       phone={!!side.drawer}
       overlay={side.overlay}
@@ -785,6 +784,9 @@ function TaskListContent({
           narrowSheet
           headerActions
           onClose={closeDetails}
+          returnFocus={() =>
+            (detailOpener.current ?? addButton.current)?.focus()
+          }
           title="Task details"
           titleId="task-sheet-heading"
         >

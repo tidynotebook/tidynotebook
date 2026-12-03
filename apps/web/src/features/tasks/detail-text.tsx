@@ -19,15 +19,16 @@ export function TaskDetailText({
   revision: number;
   readOnly: boolean;
   save: (
-    fields: { title?: string; description?: string },
+    fields: { title?: string; description?: string } | undefined,
     revision: number,
-  ) => void;
+  ) => Promise<boolean>;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const before = useRef({ value, revision });
   const input = useRef<HTMLTextAreaElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
+  const savingText = useRef<{ text: string } | null>(null);
   const editing = draft !== null && !readOnly;
   useLayoutEffect(() => {
     if (editing) input.current?.focus({ preventScroll: true });
@@ -44,11 +45,16 @@ export function TaskDetailText({
     before.current = { value, revision };
     setDraft(value);
   }
-  function finish(exit: 'enter' | 'blur' | 'escape', text: string) {
+  async function finish(exit: 'enter' | 'blur' | 'escape', text: string) {
     restoreFocus.current = exit !== 'blur';
-    setDraft(null);
+    if (exit !== 'escape' && savingText.current?.text === text) return;
+    const attempt = { text };
+    savingText.current = attempt;
     const fields = taskTextEdit(field, before.current.value, text, exit);
-    if (fields) save(fields, before.current.revision);
+    const saved = await save(fields, before.current.revision);
+    if (savingText.current !== attempt) return;
+    savingText.current = null;
+    if (saved) setDraft((current) => (current === text ? null : current));
   }
 
   let content: ReactNode;
@@ -66,7 +72,7 @@ export function TaskDetailText({
         enterKeyHint="done"
         className={`${inlineTextAreaClassName(title ? 'detail-title' : 'description')} wrap-anywhere bg-hover ${focusOutlineInset}`}
         onChange={(event) => setDraft(event.currentTarget.value)}
-        onBlur={(event) => finish('blur', event.currentTarget.value)}
+        onBlur={(event) => void finish('blur', event.currentTarget.value)}
         onKeyDown={(event) => {
           if (
             event.nativeEvent.isComposing ||
@@ -76,7 +82,7 @@ export function TaskDetailText({
           if (event.key === 'Escape' || event.key === 'Enter') {
             event.preventDefault();
             event.stopPropagation();
-            finish(
+            void finish(
               event.key === 'Escape' ? 'escape' : 'enter',
               event.currentTarget.value,
             );
