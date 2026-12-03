@@ -1,11 +1,11 @@
-/** Keep the exact preferred source, build scripts and patches of libvips. */
+/** Keep and verify the source archives of distributed binaries. */
 import { createHash } from 'node:crypto';
 import { get } from 'node:https';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as wait } from 'node:timers/promises';
-import { record, root } from './workspace.mjs';
+import { record } from './workspace.mjs';
 
 import { distributionManifest } from './distribution-target.mjs';
 
@@ -255,11 +255,11 @@ export async function downloadNativeSource(row, mirrors, options = {}) {
   throw new Error('The native source list is empty.');
 }
 
-/** @param {string} output @param {string} [cache] @param {string} [manifestFile] @param {DownloadOptions} [options] */
+/** @param {string} output @param {string|undefined} cache @param {string} manifestFile @param {DownloadOptions} [options] */
 export async function prepareNativeSources(
   output,
   cache,
-  manifestFile = join(root, 'tools/native-sources.json'),
+  manifestFile,
   options = {},
 ) {
   const manifest = await distributionManifest(manifestFile);
@@ -312,11 +312,8 @@ if (
   process.argv[1] !== undefined &&
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
-  const output = process.argv[2];
-  if (output === undefined) throw new Error('Give the native source folder.');
-  await prepareNativeSources(
-    resolve(output),
-    process.argv[3] || undefined,
-    process.argv[4],
-  );
+  const [output, cache, manifest] = process.argv.slice(2);
+  if (!output || !manifest)
+    throw new Error('Give the source folder and manifest.');
+  await prepareNativeSources(resolve(output), cache || undefined, manifest);
 }

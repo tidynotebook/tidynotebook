@@ -7,11 +7,13 @@ import {
   readFile,
   realpath,
   readdir,
+  rename,
   rm,
+  symlink,
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
 
 /** @param {unknown} value @returns {Record<string, unknown>} */
@@ -43,64 +45,80 @@ const require = createRequire('/app/server/package.json');
 /** @type {unknown} */
 const sharp = require('sharp');
 assert.ok(typeof sharp === 'function' && 'versions' in sharp);
-const native = await json('/app/licenses/native-source/manifest.json');
-const prefix = '/opt/notesapp-native';
-const build = await json(`${prefix}/build.json`);
-assert.equal(native.package, 'tidynotebook-native');
-assert.equal(native.packageVersion, '1');
-assert.equal(native.platform, `linux-${arch}-glibc`);
-for (const key of ['package', 'packageVersion', 'platform', 'versions'])
-  assert.deepEqual(build[key], native[key]);
-const fixed = {
-  heif: '1.23.7',
-  png: '1.6.59',
-  expat: '2.10.0',
-  vips: '8.18.7',
-};
-const actual = record(
-  JSON.parse(
-    execFileSync(`${prefix}/bin/native-versions`, { encoding: 'utf8' }),
-  ),
+const native = await json('/app/licenses/sharp-source/manifest.json');
+const sharpRequire = createRequire(require.resolve('sharp'));
+const libvipsPackage = `@img/sharp-libvips-linux-${arch}`;
+const addonPackage = `@img/sharp-linux-${arch}`;
+const addonManifest = await json(
+  sharpRequire.resolve(`${addonPackage}/package`),
 );
-const loaded = process.report.getReport();
-assert.ok(loaded && typeof loaded === 'object');
-assert.ok('sharedObjects' in loaded && Array.isArray(loaded.sharedObjects));
-const sharedObjects = await Promise.all(
-  loaded.sharedObjects
-    .filter((file) => file.startsWith('/'))
-    .map((file) => realpath(file)),
+const libvipsManifest = await json(
+  sharpRequire.resolve(`${libvipsPackage}/package`),
 );
-for (const [name, version] of Object.entries(fixed)) {
-  const row = record(actual[name]);
-  assert.equal(row.version, version);
-  assert.equal(record(native.versions)[name], version);
-  const file = await realpath(text(row.path));
-  assert.ok(file.startsWith(`${prefix}/lib/`), file);
-  assert.ok(sharedObjects.includes(file), `Sharp does not load ${file}`);
+assert.equal(addonManifest.name, addonPackage);
+assert.equal(addonManifest.version, native.sharpVersion);
+assert.equal(libvipsManifest.name, libvipsPackage);
+assert.equal(libvipsManifest.version, native.libvipsPackageVersion);
+for (const manifest of [addonManifest, libvipsManifest]) {
+  assert.deepEqual(manifest.os, ['linux']);
+  assert.deepEqual(manifest.cpu, [arch]);
+  assert.deepEqual(manifest.libc, ['glibc']);
 }
-assert.equal(record(sharp.versions).vips, fixed.vips);
-const addonFiles = Object.keys(require.cache).filter(
-  (file) => file.endsWith('.node') && file.includes('/sharp/'),
+const versions = record(native.versions);
+const installedVersions = await json(
+  sharpRequire.resolve(`${libvipsPackage}/versions`),
 );
-assert.equal(addonFiles.length, 1);
-const addon = addonFiles[0];
-assert.ok(addon?.includes('/sharp/src/build/Release/sharp-'));
-assert.equal(require(addon).libvipsVersion().isGlobal, true);
+assert.deepEqual(installedVersions, versions);
+const runtimeVersions = record(sharp.versions);
+assert.equal(runtimeVersions.sharp, native.sharpVersion);
+for (const [name, version] of Object.entries(versions))
+  assert.equal(runtimeVersions[name], version, name);
+assert.equal(versions.heif, '1.23.7');
+assert.equal(versions.png, '1.6.59');
+assert.equal(versions.expat, '2.11.0');
+
+const addonFiles = Object.keys(require.cache).filter((file) =>
+  file.endsWith('.node'),
+);
+const addon = join(
+  dirname(sharpRequire.resolve(`${addonPackage}/package`)),
+  'lib',
+  `sharp-linux-${arch}-${text(native.sharpVersion)}.node`,
+);
+assert.deepEqual(addonFiles, [addon]);
+assert.deepEqual(require(addon).libvipsVersion(), {
+  semver: versions.vips,
+  isGlobal: false,
+  isWasm: false,
+});
+const libvips = sharpRequire.resolve(`${libvipsPackage}/binary`);
+const loaded = record(process.report.getReport());
+assert.ok(Array.isArray(loaded.sharedObjects));
+assert.deepEqual(
+  await Promise.all(
+    loaded.sharedObjects
+      .filter((file) => file.includes('/libvips-cpp.so.'))
+      .map((file) => realpath(file)),
+  ),
+  [libvips],
+);
+const binaryHashes = record(record(native.binaries)[arch]);
+assert.equal(
+  createHash('sha256')
+    .update(await readFile(addon))
+    .digest('hex'),
+  binaryHashes.addonSha256,
+);
+const libvipsBytes = await readFile(libvips);
+assert.equal(
+  createHash('sha256').update(libvipsBytes).digest('hex'),
+  binaryHashes.libvipsSha256,
+);
 const links = execFileSync('ldd', [addon], { encoding: 'utf8' });
 assert.ok(!links.includes('not found'), links);
-for (const row of rows(build.libraries)) {
-  const file = `${prefix}/lib/${text(row.file)}`;
-  assert.equal(
-    createHash('sha256')
-      .update(await readFile(file))
-      .digest('hex'),
-    row.sha256,
-  );
-  assert.ok(links.includes(`${prefix}/lib/${text(row.file)}`), links);
-  for (const dependency of row.needed)
-    assert.ok(links.includes(dependency), links);
-}
-// No prebuilt Sharp add-on or old embedded libvips is retained as a fallback.
+const linkedLibvips = links.match(/libvips-cpp\.so\.\S+ => (\S+)/)?.[1];
+assert.ok(linkedLibvips, links);
+assert.equal(await realpath(linkedLibvips), libvips);
 for (const item of await readdir('/app/server/node_modules', {
   recursive: true,
   withFileTypes: true,
@@ -109,15 +127,11 @@ for (const item of await readdir('/app/server/node_modules', {
   const file = join(item.parentPath, item.name);
   if (/sharp.*\.node$/.test(item.name))
     assert.equal(await realpath(file), addon);
-  assert.ok(!/^libvips.*\.so(?:\.|$)/.test(item.name), file);
+  if (/^libvips.*\.so(?:\.|$)/.test(item.name))
+    assert.equal(await realpath(file), libvips);
 }
-const nativeNotices = await readFile(
-  `${prefix}/THIRD-PARTY-NOTICES.txt`,
-  'utf8',
-);
-for (const name of ['heif', 'png', 'expat', 'vips'])
-  assert.ok(nativeNotices.includes(name));
-for (const folder of ['native-source', 'base-source', 'runner-source']) {
+
+for (const folder of ['sharp-source', 'base-source', 'runner-source']) {
   const manifest = await json(`/app/licenses/${folder}/manifest.json`);
   assert.ok(rows(manifest.sources).length > 0);
   for (const row of rows(manifest.sources)) {
@@ -130,6 +144,33 @@ for (const folder of ['native-source', 'base-source', 'runner-source']) {
     );
   }
 }
+const sharpSource = '/app/licenses/sharp-source';
+for (const [file, title] of [
+  ['LGPL-3.0.txt', 'GNU LESSER GENERAL PUBLIC LICENSE'],
+  ['GPL-3.0.txt', 'GNU GENERAL PUBLIC LICENSE'],
+]) {
+  assert.ok((await readFile(join(sharpSource, file), 'utf8')).includes(title));
+}
+const sourceFiles = rows(native.sources).map((row) => text(row.file));
+assert.ok(sourceFiles.includes(`sharp-${text(native.sharpVersion)}.tgz`));
+assert.ok(sourceFiles.some((file) => file.startsWith('sharp-libvips-')));
+assert.ok(sourceFiles.some((file) => file.endsWith('.patch')));
+assert.ok(sourceFiles.some((file) => file.endsWith('.crate')));
+const nativeInventory = await json('/app/licenses/inventory.json');
+for (const name of [addonPackage, libvipsPackage]) {
+  const entry = rows(nativeInventory.packages).find((row) => row.name === name);
+  assert.ok(entry, name);
+  assert.ok(rows(entry.notices).length, name);
+}
+const libvipsNotice = rows(nativeInventory.packages).find(
+  (row) => row.name === libvipsPackage,
+);
+assert.ok(libvipsNotice);
+assert.ok(
+  rows(libvipsNotice.notices).some((notice) =>
+    text(notice.text).includes('Mozilla Public License 1.1'),
+  ),
+);
 const original = await json('/app/licenses/base-source/original-binaries.json');
 const runner = await json('/app/licenses/runner-source/manifest.json');
 const base = await json('/app/licenses/base-source/manifest.json');
@@ -190,13 +231,15 @@ for (const folder of [
 process.stdout.write(
   JSON.stringify({
     architecture: arch,
-    loadedNative: actual,
-    libraries: build.libraries,
+    sharp: native.sharpVersion,
+    libvips: native.libvipsPackageVersion,
+    versions,
+    binaryHashes,
   }) + '\n',
 );
 process.stdout.write(`Distribution sources and notices pass: linux/${arch}\n`);
 
-// Exercise the shipped child, not the contributor's prebuilt Sharp package.
+// Exercise the production image inspection worker.
 const inspection = record(
   await import('/app/server/dist/jobs/inspect-image.js'),
 );
@@ -280,9 +323,42 @@ try {
     (await inspect(Buffer.from('89504e470d0a1a0a0000000d494844', 'hex'))).error,
     'invalid_image',
   );
+  // Run a new process so it must load the library from the replacement path.
+  const replacement = join(scratch, 'modified-libvips.so');
+  await writeFile(
+    replacement,
+    Buffer.concat([libvipsBytes, Buffer.from('replacement proof')]),
+  );
+  const originalLibrary = `${libvips}.original`;
+  await rename(libvips, originalLibrary);
+  try {
+    await symlink(replacement, libvips);
+    execFileSync(process.execPath, [
+      '--input-type=module',
+      '-e',
+      `
+import assert from 'node:assert/strict';
+import { realpathSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const sharp = createRequire('/app/server/package.json')('sharp');
+const [replacement] = process.argv.slice(1);
+assert.ok(process.report.getReport().sharedObjects.some(
+  (file) => file.includes('/libvips-cpp.so.') && realpathSync(file) === replacement
+));
+const { info } = await sharp({
+  create: { width: 2, height: 2, channels: 3, background: 'black' },
+}).resize(1, 1).png().toBuffer({ resolveWithObject: true });
+assert.equal(info.width, 1);
+assert.equal(info.height, 1);
+      `,
+      replacement,
+    ]);
+  } finally {
+    await rename(originalLibrary, libvips);
+  }
 } finally {
   await rm(scratch, { recursive: true, force: true });
 }
 process.stdout.write(
-  `Native image worker formats and limits pass: linux/${arch}\n`,
+  `Image worker formats, limits and libvips replacement pass: linux/${arch}\n`,
 );

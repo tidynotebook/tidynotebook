@@ -1,18 +1,16 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { dependencyNotices } from './distribution-notices.mjs';
 import {
   distributionArchitecture,
   distributionManifest,
-  validateNativeConsumer,
 } from './distribution-target.mjs';
 import { readJson, record, root } from './workspace.mjs';
 
 await test('reviewed targets preserve amd64 bytes and change only arm64 identities', async () => {
   for (const file of [
-    'native-sources.json',
     'base-packages.json',
     'runner-sources.json',
     'base-sources.json',
@@ -27,9 +25,7 @@ await test('reviewed targets preserve amd64 bytes and change only arm64 identiti
     const arm64 = await distributionManifest(path, 'arm64');
     /** @type {unknown} */
     const expected = JSON.parse(
-      JSON.stringify(baseline)
-        .replaceAll(':amd64', ':arm64')
-        .replaceAll('linux-x64', 'linux-arm64'),
+      JSON.stringify(baseline).replaceAll(':amd64', ':arm64'),
     );
     assert.deepEqual(arm64, expected);
   }
@@ -40,67 +36,6 @@ await test('reviewed targets preserve amd64 bytes and change only arm64 identiti
   );
   for (const architecture of ['amd64', 's390x', 'arm', 'unknown', ''])
     assert.throws(() => distributionArchitecture(architecture), /Unsupported/);
-});
-
-await test('both source-built targets refuse stale versions and target identities', async () => {
-  const directory = await mkdtemp(join(root, '.tooling/native-consumer-'));
-  try {
-    await mkdir(join(directory, 'node_modules/sharp'), { recursive: true });
-    await writeFile(
-      join(directory, 'node_modules/sharp/package.json'),
-      JSON.stringify({ name: 'sharp', main: 'index.cjs' }),
-    );
-    await writeFile(
-      join(directory, 'node_modules/sharp/index.cjs'),
-      "module.exports = {versions:{vips:'8.18.7'}};",
-    );
-    const buildFile = join(directory, 'build.json');
-    for (const arch of ['x64', 'arm64']) {
-      const manifest = await distributionManifest(
-        join(root, 'tools/native-sources.json'),
-        arch,
-      );
-      await writeFile(buildFile, JSON.stringify(manifest));
-      await validateNativeConsumer(directory, arch, buildFile);
-      for (const changed of [
-        { package: 'unreviewed' },
-        { packageVersion: '0' },
-        { platform: 'linux-unknown-glibc' },
-        { versions: { ...record(manifest.versions), heif: '1.23.5' } },
-        { versions: { ...record(manifest.versions), png: '1.6.58' } },
-        { versions: { ...record(manifest.versions), expat: '2.8.5' } },
-      ]) {
-        await writeFile(buildFile, JSON.stringify({ ...manifest, ...changed }));
-        await assert.rejects(
-          validateNativeConsumer(directory, arch, buildFile),
-          /does not match/,
-        );
-      }
-    }
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
-
-await test('native source manifests refuse an unreviewed package or platform', async () => {
-  const directory = await mkdtemp(join(root, '.tooling/native-target-'));
-  try {
-    const path = join(directory, 'native-sources.json');
-    const baseline = await readJson(join(root, 'tools/native-sources.json'));
-    for (const changed of [
-      { package: '@img/unreviewed' },
-      { platform: 'linux-arm64-glibc' },
-    ]) {
-      await writeFile(path, JSON.stringify({ ...baseline, ...changed }));
-      for (const architecture of ['x64', 'arm64'])
-        await assert.rejects(
-          distributionManifest(path, architecture),
-          /reviewed native source target differs/,
-        );
-    }
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
 });
 
 await test('arm64 notice fallbacks require the reviewed version, source and terms', async () => {

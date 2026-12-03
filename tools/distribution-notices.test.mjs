@@ -145,27 +145,16 @@ await test('source rows refuse reserved and duplicate names', () => {
   assert.throws(() => sourceRows([row, row]), /invalid/);
 });
 
-await test('custom native source keeps the Sharp API version and complete sources', async () => {
-  const manifest = await readJson(join(root, 'tools/native-sources.json'));
+await test('the Sharp source inventory matches the installed Sharp and libvips', async () => {
+  const manifest = await readJson(join(root, 'tools/sharp-sources.json'));
   const require = createRequire(join(root, 'apps/server/package.json'));
-  assert.equal(manifest.package, 'tidynotebook-native');
-  assert.equal(manifest.packageVersion, '1');
-  assert.equal(manifest.platform, 'linux-x64-glibc');
-  /** @type {unknown} */
-  const consumer = require('sharp');
-  if (typeof consumer !== 'function' || !('versions' in consumer))
-    throw new Error('The active sharp consumer has no version facts.');
-  assert.equal(record(consumer.versions).vips, record(manifest.versions).vips);
+  const sharp = record(require('sharp').versions);
+  assert.equal(sharp.sharp, manifest.sharpVersion);
+  assert.equal(sharp.vips, record(manifest.versions).vips);
   assert.ok(
-    sourceRows(manifest.sources).length >
-      Object.keys(manifest.versions ?? {}).length,
-  );
-  assert.match(
-    await readFile(
-      join(root, 'tools/third-party/sharp-libvips-notices.txt'),
-      'utf8',
+    sourceRows(manifest.sources).some(
+      (row) => row.file === 'sharp-' + manifest.sharpVersion + '.tgz',
     ),
-    /Mozilla Public License 1.1/,
   );
 });
 
@@ -196,10 +185,8 @@ await test('base source inputs match the pinned image and Node build input', asy
     (await readFile(join(root, '.node-version'), 'utf8')).trim(),
     manifest.nodeVersion,
   );
-  assert.equal(
-    dockerfile.split('FROM ' + manifest.image + ' AS ').length - 1,
-    2,
-  );
+  assert.ok(dockerfile.includes('FROM ' + manifest.image + ' AS base'));
+  assert.ok(dockerfile.includes('FROM base AS runner'));
   const rows = sourceRows(manifest.sources);
   assert.ok(
     rows.some(
