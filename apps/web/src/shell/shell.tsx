@@ -1410,6 +1410,11 @@ function ShellFrame({
       }
       if (key === ',') {
         event.preventDefault();
+        // Settings renders inside the app, which a portalled dialog makes inert.
+        if (
+          document.querySelector('body > [data-notes-dialog-root]:not([inert])')
+        )
+          return;
         openSettings();
       }
     };

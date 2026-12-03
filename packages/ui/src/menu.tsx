@@ -180,7 +180,7 @@ function MenuList({
     // Capture Escape before the containing drawer handles it, even during
     // the frame before focus reaches the menu.
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || listRef.current === null) return;
       event.preventDefault();
       event.stopPropagation();
       if (submenu) back();
@@ -592,6 +592,7 @@ export function Menu({
           aria-haspopup={sheet ? 'dialog' : 'menu'}
           aria-expanded={open}
           aria-controls={open ? menuId : undefined}
+          data-dialog-escape={open && !sheet ? 'local' : undefined}
           // `label` names the trigger whether or not it also shows text, because
           // visible text says what the menu is about and not what the control
           // does. A trigger reading `Personal` is a workspace name; its name has

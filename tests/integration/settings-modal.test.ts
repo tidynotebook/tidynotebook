@@ -1383,6 +1383,8 @@ await test('Settings opens over the note, and Escape closes it with the note and
   // The note under the modal stays mounted with its unsaved text.
   assert.ok(container.querySelector('#note-text'));
   assert.equal(field.value, 'Unsaved draft');
+  assert.ok(field.closest('[inert]'));
+  assert.equal(modal.closest('[inert]'), null);
   // Choosing a section replaces the entry, so Back still closes Settings.
   await click(sectionButton('devices'));
   assert.equal(address, '/w/one/notes/n1?settings=devices');
@@ -1392,6 +1394,7 @@ await test('Settings opens over the note, and Escape closes it with the note and
   assert.equal(mounts, 1, 'The note never mounted again');
   assertElement(container.querySelector('#note-text'), field);
   assert.equal(field.value, 'Unsaved draft');
+  assert.equal(field.closest('[inert]'), null);
   assertElement(document.activeElement, opener);
 });
 
@@ -1474,12 +1477,17 @@ await test('Delete account stays in Settings and Escape returns to Account', asy
     .querySelector('#remove-account-heading')
     ?.closest('section');
   assert.ok(danger);
-  await click(button('Delete account', danger));
+  const opener = button('Delete account', danger);
+  opener.focus();
+  await click(opener);
   assert.equal(document.querySelectorAll('[role="dialog"]').length, 2);
   assert.ok(document.querySelector('#remove-own-password'));
+  assert.ok(modal.closest('[inert]'));
   await escape();
   assertElement(document.querySelector('#remove-own-password'), null);
   assert.equal(document.querySelectorAll('[role="dialog"]').length, 1);
+  assert.equal(modal.closest('[inert]'), null);
+  assertElement(document.activeElement, opener);
   assert.equal(address, '/w/one/notes/n1?settings=account');
 });
 
