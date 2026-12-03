@@ -10,7 +10,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { menuSurfaceStyle } from '@notesapp/ui';
-import { gripPointerQuery, noteSurfaceStyle } from './editor-theme.ts';
+import {
+  editorTheme,
+  gripPointerQuery,
+  noteSurfaceStyle,
+} from './editor-theme.ts';
 import { layoutClasses } from './live-preview.ts';
 
 /** One rule of the surface style, as CodeMirror declares it. */
@@ -29,6 +33,14 @@ function rule(selector: string): SurfaceRule {
   assert.ok(found !== undefined, `the surface style has no ${selector} rule`);
   return found;
 }
+
+await test('editor instances share one style module for each appearance', () => {
+  const dark = editorTheme('dark');
+  const light = editorTheme('light');
+  assert.notEqual(dark, light);
+  assert.equal(editorTheme('dark'), dark);
+  assert.equal(editorTheme('light'), light);
+});
 
 await test('the block padding of the surface sits on the editable element', () => {
   assert.equal(rule('.cm-scroller').paddingBlock, undefined);

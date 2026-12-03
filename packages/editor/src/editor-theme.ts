@@ -369,15 +369,17 @@ export function panelRules(): Record<
   };
 }
 
-/**
- * The complete note surface style for one palette.
- *
- * The palette only decides whether CodeMirror treats the editor as dark;
- * every color comes from a runtime variable, so a palette change never
- * rebuilds this object.
- */
+const noteThemes = new Map<'light' | 'dark', Extension>();
+
+/** CodeMirror keeps mounted style modules for the life of the document. */
 export function editorTheme(theme: 'light' | 'dark'): Extension {
-  return EditorView.theme(noteSurfaceStyle(), { dark: theme === 'dark' });
+  const existing = noteThemes.get(theme);
+  if (existing !== undefined) return existing;
+  const created = EditorView.theme(noteSurfaceStyle(), {
+    dark: theme === 'dark',
+  });
+  noteThemes.set(theme, created);
+  return created;
 }
 
 /**
