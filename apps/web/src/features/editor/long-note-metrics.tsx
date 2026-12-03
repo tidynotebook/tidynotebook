@@ -4,12 +4,17 @@ import {
   startTransition,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
-import { useActiveNote } from './active-note.tsx';
-import { readNoteMetrics, type NoteMetrics } from './note-metrics.ts';
+import { useActiveNote, useSelectedNoteText } from './active-note.tsx';
+import {
+  readNoteMetrics,
+  wordCount,
+  type NoteMetrics,
+} from './note-metrics.ts';
 
 const longNoteThreshold = 64 * 1024;
 
@@ -22,23 +27,21 @@ type LongNoteMetrics = {
 };
 
 const Context = createContext<LongNoteMetrics | null>(null);
+const SelectedWordCount = createContext<number | null | undefined>(undefined);
 
 export function useLongNoteMetrics(): LongNoteMetrics | null {
   return useContext(Context);
 }
 
-/** Keeps the full parses for a long note off the editor thread. */
-export function LongNoteMetricsScope({
-  initialText,
-  children,
-}: {
-  readonly initialText: string;
-  readonly children: ReactNode;
-}): ReactNode {
-  const { view } = useActiveNote();
-  const source = view?.state.doc ?? initialText;
-  const outline = view === null || markdownGrammarOn(view.state);
-  const large = source.length >= longNoteThreshold;
+export function useSelectedWordCount(): number | null | undefined {
+  return useContext(SelectedWordCount);
+}
+
+function useLongMetrics(
+  source: Source | null,
+  outline: boolean,
+): LongNoteMetrics | null {
+  const large = source !== null && source.length >= longNoteThreshold;
   const post = useRef<(job: Job) => void>(() => {});
   const [result, setResult] = useState<Result | null>(null);
 
@@ -105,7 +108,7 @@ export function LongNoteMetricsScope({
   }, [large]);
 
   useEffect(() => {
-    if (!large) return;
+    if (!large || source === null) return;
     const timer = window.setTimeout(
       () => post.current({ source, outline }),
       100,
@@ -113,18 +116,39 @@ export function LongNoteMetricsScope({
     return () => window.clearTimeout(timer);
   }, [source, outline, large]);
 
+  const current = result?.source === source && result.outline === outline;
+  const metrics = result?.metrics;
+  return useMemo(
+    () => (large ? { metrics, current } : null),
+    [large, metrics, current],
+  );
+}
+
+/** Keeps long Markdown parses off the editor thread. */
+export function LongNoteMetricsScope({
+  initialText,
+  children,
+}: {
+  readonly initialText: string;
+  readonly children: ReactNode;
+}): ReactNode {
+  const { view } = useActiveNote();
+  const source = view?.state.doc ?? initialText;
+  const outline = view === null || markdownGrammarOn(view.state);
+  const metrics = useLongMetrics(source, outline);
+  const selection = useSelectedNoteText();
+  const selectedMetrics = useLongMetrics(selection, false);
+  const selectionCount = useMemo(() => {
+    if (selection === null) return undefined;
+    if (selectedMetrics === null) return wordCount(selection);
+    return selectedMetrics.current ? selectedMetrics.metrics?.count : undefined;
+  }, [selection, selectedMetrics]);
+
   return (
-    <Context.Provider
-      value={
-        large
-          ? {
-              metrics: result?.metrics,
-              current: result?.source === source && result.outline === outline,
-            }
-          : null
-      }
-    >
-      {children}
+    <Context.Provider value={metrics}>
+      <SelectedWordCount.Provider value={selectionCount}>
+        {children}
+      </SelectedWordCount.Provider>
     </Context.Provider>
   );
 }

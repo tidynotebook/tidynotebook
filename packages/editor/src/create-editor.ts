@@ -113,6 +113,9 @@ export type CreateEditorOptions = {
    * changes, so the row can show the tools that apply (record 0095).
    */
   readonly onFormatContext?: ((context: FormatContext) => void) | undefined;
+  /** Supplies the selected text on demand, or null when the selection clears. */
+  readonly onSelectedTextChange?:
+    ((read: (() => string) | null) => void) | undefined;
   /**
    * Opens the menu of a row or a column of a table, for its handle (record
    * 0097). The application renders the menu, and runs its actions with
@@ -255,6 +258,17 @@ export function createEditor(
       ]),
       EditorView.updateListener.of((update: ViewUpdate): void => {
         if (update.selectionSet || update.docChanged) {
+          if (options.onSelectedTextChange !== undefined) {
+            const selection = update.state.selection.main;
+            const previous = update.startState.selection.main;
+            if (selection.empty) {
+              if (!previous.empty) options.onSelectedTextChange(null);
+            } else if (update.docChanged || !selection.eq(previous)) {
+              options.onSelectedTextChange(() =>
+                update.state.sliceDoc(selection.from, selection.to),
+              );
+            }
+          }
           const context = formatContextOf(update.state);
           if (!sameFormatContext(context, formatContextOf(update.startState)))
             options.onFormatContext?.(context);

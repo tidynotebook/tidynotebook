@@ -1,8 +1,9 @@
 /** Real note controls with controlled geometry; native layout is checked separately. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { Window } from 'happy-dom';
-import { act, createElement } from 'react';
+import { act, createElement, useLayoutEffect } from 'react';
 
 const browser = new Window({ url: 'http://localhost/' });
 const originals = new Map<string, PropertyDescriptor | undefined>();
@@ -40,10 +41,12 @@ Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
 });
 const { createRoot } = await import('react-dom/client');
 const { EditorState } = await import('@codemirror/state');
-const { EditorView, formatActionOf, plainTextContext } =
+const { createEditor, EditorView, formatActionOf, plainTextContext } =
   await import('@notesapp/editor');
-const { ActiveNoteScope, revealInNote } =
+const { ActiveNoteScope, revealInNote, useActiveNoteControl } =
   await import('../../apps/web/dist/features/editor/active-note.js');
+const { LongNoteMetricsScope } =
+  await import('../../apps/web/dist/features/editor/long-note-metrics.js');
 const { NoteWordCount } =
   await import('../../apps/web/dist/features/editor/note-word-count.js');
 const { wordCount } =
@@ -84,6 +87,71 @@ try {
     } finally {
       await act(async () => root.unmount());
       container.remove();
+    }
+  });
+
+  await test('both word counts follow an editor selection and return to the note total', async () => {
+    const parent = document.createElement('div');
+    const counts = document.createElement('div');
+    document.body.append(parent, counts);
+    const root = createRoot(counts);
+    let selectionChanged: ((read: (() => string) | null) => void) | undefined;
+    const text = '# Market\n\nBuy apples and pears';
+    const view = createEditor(parent, text, () => {}, {
+      onSelectedTextChange: (read) => selectionChanged?.(read),
+    });
+    function SelectionCounts() {
+      const control = useActiveNoteControl();
+      useLayoutEffect(() => {
+        selectionChanged = control.selectText;
+        control.register(view);
+        return () => {
+          selectionChanged = undefined;
+        };
+      }, [control]);
+      return createElement(LongNoteMetricsScope, {
+        initialText: text,
+        children: [
+          createElement(NoteWordCount, { initialText: text, key: 'panel' }),
+          createElement(NoteWordCount, {
+            initialText: text,
+            key: 'menu',
+            menu: true,
+          }),
+        ],
+      });
+    }
+    function labels() {
+      return [...counts.querySelectorAll('[data-note-word-count]')].map(
+        (element) => element.textContent,
+      );
+    }
+    try {
+      await act(async () =>
+        root.render(
+          createElement(ActiveNoteScope, {
+            children: createElement(SelectionCounts),
+          }),
+        ),
+      );
+      assert.deepEqual(labels(), ['5 words', '5 words']);
+      await act(async () => {
+        view.dispatch({ selection: { anchor: 20, head: 10 } });
+        await delay(150);
+      });
+      assert.deepEqual(labels(), ['2 words selected', '2 words selected']);
+      await act(async () => {
+        view.dispatch({ selection: { anchor: 10, head: 14 } });
+        await delay(150);
+      });
+      assert.deepEqual(labels(), ['1 word selected', '1 word selected']);
+      await act(async () => view.dispatch({ selection: { anchor: 13 } }));
+      assert.deepEqual(labels(), ['5 words', '5 words']);
+    } finally {
+      await act(async () => root.unmount());
+      view.destroy();
+      parent.remove();
+      counts.remove();
     }
   });
 

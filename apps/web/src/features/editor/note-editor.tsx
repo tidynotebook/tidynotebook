@@ -1016,6 +1016,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
         document: bound,
         readOnly: readOnlyRef.current,
         onFormatContext: setFormatContext,
+        onSelectedTextChange: activeNote.current.selectText,
         onTableMenu: setTableMenu,
         // The slash menu offers the block tools of the row (issue 259).
         slashCommands: toolSlashCommands,
