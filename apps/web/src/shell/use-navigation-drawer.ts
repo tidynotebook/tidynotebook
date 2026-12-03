@@ -74,7 +74,9 @@ export function useNavigationDrawer(
           !target.matches(':disabled') &&
           target.closest('[inert]') === null &&
           target.getClientRects().length > 0 &&
-          getComputedStyle(target).visibility === 'visible',
+          !['hidden', 'collapse'].includes(
+            window.getComputedStyle(target).visibility,
+          ),
       );
     const frame = modal
       ? window.requestAnimationFrame(() =>

@@ -29,7 +29,7 @@ import {
 } from '../lib/route-error.ts';
 import { webLogger } from '../logging.ts';
 import { useDocumentTitle } from './document-title.ts';
-import { StartupScreen } from './startup-screen.tsx';
+import { StartupScreen } from './startup-screen.ts';
 
 type BoundaryProps = {
   readonly scope: RouteErrorScope;

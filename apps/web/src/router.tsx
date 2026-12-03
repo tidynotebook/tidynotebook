@@ -30,7 +30,7 @@ import {
 } from 'react-router';
 import { LoadingState, Page } from '@notesapp/ui';
 import { RouteBoundary } from './shell/route-error.tsx';
-import { StartupScreen } from './shell/startup-screen.tsx';
+import { StartupScreen } from './shell/startup-screen.ts';
 import { RequireSession } from './features/accounts/require-session.tsx';
 const LoginPage = lazy(async () => ({
   default: (await import('./features/accounts/accounts.tsx')).LoginPage,

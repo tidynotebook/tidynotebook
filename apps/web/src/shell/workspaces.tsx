@@ -44,7 +44,7 @@ import { addressInWorkspace, isMemberOf } from '../lib/workspace-choice.ts';
 import { initialOf } from '../lib/initial.ts';
 import { actionIcon } from './action-icons.tsx';
 import { useOpenSettings } from './settings-modal.tsx';
-import { StartupScreen } from './startup-screen.tsx';
+import { StartupScreen } from './startup-screen.ts';
 
 function roleName(role: string): string {
   return role.charAt(0).toUpperCase() + role.slice(1);
@@ -104,7 +104,7 @@ function WorkspaceStatus({
       problem={{
         title: 'Your workspace did not open',
         description: message,
-        actions: <Button onClick={onRetry}>Try again</Button>,
+        actions: <Button onClick={() => onRetry()}>Try again</Button>,
       }}
     />
   );

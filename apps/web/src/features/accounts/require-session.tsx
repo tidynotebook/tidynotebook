@@ -5,7 +5,7 @@ import { useSession } from '../../app.tsx';
 import { waitsForConsent } from '../../lib/legal.ts';
 import { isLocked } from '../../lib/locked.ts';
 import { signInAddress } from '../../lib/sign-in-return.ts';
-import { StartupScreen } from '../../shell/startup-screen.tsx';
+import { StartupScreen } from '../../shell/startup-screen.ts';
 const ConsentPage = lazy(async () => ({
   default: (await import('./accounts.tsx')).ConsentPage,
 }));

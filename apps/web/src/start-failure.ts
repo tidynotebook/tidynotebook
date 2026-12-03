@@ -15,7 +15,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Button } from '@notesapp/ui';
-import { StartupScreen } from './shell/startup-screen.tsx';
+import { StartupScreen } from './shell/startup-screen.ts';
 import {
   reloadLabel,
   routeErrorScreen,
