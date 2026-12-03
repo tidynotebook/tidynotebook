@@ -560,12 +560,16 @@ function PaletteDialog({
             } else if (event.key === 'ArrowUp') {
               event.preventDefault();
               select(active <= 0 ? rows.length - 1 : active - 1);
-            } else if (event.key === 'Home') {
+            } else if (
+              (event.key === 'Home' || event.key === 'End') &&
+              query === '' &&
+              !event.shiftKey &&
+              !event.ctrlKey &&
+              !event.metaKey &&
+              !event.altKey
+            ) {
               event.preventDefault();
-              select(0);
-            } else if (event.key === 'End') {
-              event.preventDefault();
-              select(rows.length - 1);
+              select(event.key === 'Home' ? 0 : rows.length - 1);
             } else if (event.key === 'Enter') {
               event.preventDefault();
               run(rows[active]);

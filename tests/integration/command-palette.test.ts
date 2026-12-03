@@ -309,13 +309,22 @@ await test('the actual command palette exposes its list and keeps its interactio
           input.getAttribute('aria-activedescendant'),
           'palette-note-beta',
         );
-        await key('Home');
+        assert.equal((await key('Home', true)).defaultPrevented, false);
+        assert.equal((await key('Home')).defaultPrevented, true);
+        assert.equal(
+          input.getAttribute('aria-activedescendant'),
+          'palette-note-alpha',
+        );
         await type('Beta');
         listState(1);
         assert.equal(
           input.getAttribute('aria-activedescendant'),
           'palette-note-beta',
         );
+        for (const edge of ['Home', 'End']) {
+          assert.equal((await key(edge)).defaultPrevented, false);
+          assert.equal((await key(edge, true)).defaultPrevented, false);
+        }
         input.setSelectionRange(1, 3);
         await render(notes, () => [], false);
         assert.equal(field(), input);
