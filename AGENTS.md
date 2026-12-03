@@ -13,7 +13,6 @@ Skills are optional Markdown instructions for repeated tasks. They contain no sc
 - If the change affects the shipped application or its deployment, commit the change and test it in a fresh local Docker deployment.
 - Keep only one local core application deployment active. Local data is disposable.
 - For visible UI changes, inspect the running application at phone and desktop widths. Include screenshots in the PR.
-- For UI changes, run `pnpm test:ui-audit` against the local Docker deployment. Inspect the light and dark captures and include the changed states in the PR.
 - Run local checks that cover the change before you push.
 - Fix a failed check and run that check again. Do not skip failures or weaken assertions.
 - Push, open a PR, and review your own diff. Include test results and relevant screenshots.

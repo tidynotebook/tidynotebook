@@ -25,7 +25,7 @@ try {
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
       await page.goto(
-        (process.env.UI_AUDIT_ORIGIN ?? 'http://127.0.0.1:3019') +
+        (process.env.BROWSER_TEST_ORIGIN ?? 'http://127.0.0.1:3019') +
           '/tests/browser/fixtures/table-viewport.html?theme=' +
           theme,
       );

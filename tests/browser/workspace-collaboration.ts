@@ -9,13 +9,12 @@ import {
 } from './collaboration-fixture.ts';
 
 const loaded: unknown = await import(
-  pathToFileURL(
-    process.env.PLAYWRIGHT_MODULE ??
-      '.local-app/node_modules/playwright-core/index.mjs',
-  ).href
+  process.env.PLAYWRIGHT_MODULE
+    ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href
+    : 'playwright-core'
 );
 assert.ok(hasChromium(loaded));
-const origin = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3000';
+const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
 const runId = randomUUID().slice(0, 6);
 const output = '.local-app/collaboration-screenshots';
 mkdirSync(output, { recursive: true });

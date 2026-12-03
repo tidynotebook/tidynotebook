@@ -5,25 +5,24 @@ import { pathToFileURL } from 'node:url';
 import { setTimeout as pause } from 'node:timers/promises';
 import {
   screenshotDirectory,
-  routeAuditAssets,
+  routeLocalAssets,
   hasChromium,
   isRecord,
 } from './browser.ts';
 const loaded: unknown = await import(
-  pathToFileURL(
-    process.env.PLAYWRIGHT_MODULE ??
-      '.local-app/node_modules/playwright-core/index.mjs',
-  ).href
+  process.env.PLAYWRIGHT_MODULE
+    ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href
+    : 'playwright-core'
 );
 assert.ok(hasChromium(loaded));
 const fixture: unknown = JSON.parse(
   readFileSync(
-    process.env.UI_AUDIT_FIXTURE ?? '.local-app/review-fixture.json',
+    process.env.BROWSER_TEST_FIXTURE ?? '.local-app/review-fixture.json',
     'utf8',
   ),
 );
 assert.ok(isRecord(fixture) && typeof fixture.workspaceId === 'string');
-const home = `${process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3517'}/w/${fixture.workspaceId}`;
+const home = `${process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000'}/w/${fixture.workspaceId}`;
 const browser = await loaded.chromium.launch();
 const results: string[] = [];
 try {
@@ -33,14 +32,14 @@ try {
         process.stdout.write(`CASE ${kind} reduced=${reduced} ${scheme}\n`);
         const c = await browser.newContext({
           storageState:
-            process.env.UI_AUDIT_STATE ?? '.local-app/review-session.json',
+            process.env.BROWSER_TEST_STATE ?? '.local-app/review-session.json',
           viewport: { width: 390, height: 844 },
           hasTouch: true,
           isMobile: true,
           colorScheme: scheme,
           reducedMotion: reduced ? 'reduce' : 'no-preference',
         });
-        await routeAuditAssets(c);
+        await routeLocalAssets(c);
 
         await c.addInitScript(
           (s) => localStorage.setItem('notesapp.theme', s),
@@ -51,7 +50,7 @@ try {
         await p.goto(home);
         await p
           .getByRole('button', {
-            name: `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
+            name: `Account: ${process.env.BROWSER_TEST_DISPLAY_NAME ?? 'UI review'}`,
             exact: true,
           })
           .waitFor();
@@ -59,7 +58,7 @@ try {
           if (kind === 'Settings') {
             await p
               .getByRole('button', {
-                name: `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
+                name: `Account: ${process.env.BROWSER_TEST_DISPLAY_NAME ?? 'UI review'}`,
                 exact: true,
               })
               .click();
