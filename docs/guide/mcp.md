@@ -101,6 +101,10 @@ Replace `offset` and `nextOffset` with cursors. If you still have an
 account-wide `search_notes` cursor from an earlier version, start the search
 again with the same query.
 
+To page through all backlinks, pass `cursor: null` on the first
+`list_backlinks` call. Use the returned `nextCursor` as `cursor` to continue.
+The older `offset` mode reads the first 100 backlinks.
+
 ## If sign-in fails
 
 - If the browser does not open, open the sign-in URL that the client shows.

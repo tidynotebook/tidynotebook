@@ -23,7 +23,7 @@ import type {
 import type { DailyNoteSettings } from '../daily-notes/model.ts';
 import type { TemplateSettings } from '../templates/model.ts';
 import type { SearchHit } from '../search/service.ts';
-import type { Backlink } from './backlinks.ts';
+import type { Backlink, BacklinkBoundary } from './backlinks.ts';
 import type { TextSlot } from './task-boxes.ts';
 
 /**
@@ -388,7 +388,11 @@ export type WorkspaceTransaction = {
   /** Searches the accepted live note index of this workspace. */
   search(query: string, limit: number): Promise<readonly SearchHit[]>;
   /** Lists accepted live notes that link to one resolved target path. */
-  backlinks(targetPath: string, limit: number): Promise<readonly Backlink[]>;
+  backlinks(
+    targetPath: string,
+    limit: number,
+    after?: BacklinkBoundary,
+  ): Promise<readonly Backlink[]>;
   /** True when the revision is in the current accepted history of the file. */
   isAcceptedRevision(fileId: string, revisionId: string): Promise<boolean>;
   /**

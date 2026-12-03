@@ -5334,7 +5334,7 @@
       "get": {
         "operationId": "listBacklinks",
         "summary": "List notes that link to one live file.",
-        "description": "Reads the accepted path-based link index. Each result names the live note and revision that contains at least one link to this file.",
+        "description": "Reads the accepted path-based link index. Each result names the live note and revision that contains at least one link to this file. To page beyond the first 100 backlinks, send limit, then pass nextCursor as cursor.",
         "tags": [
           "files"
         ],
@@ -5347,6 +5347,32 @@
           },
           {
             "$ref": "#/components/parameters/FileId"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "description": "Start a page with at most this many backlinks.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "description": "The opaque cursor from the previous page for this file.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
           }
         ],
         "responses": {
@@ -12500,6 +12526,15 @@
             "items": {
               "$ref": "#/components/schemas/Backlink"
             }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "readOnly": true,
+            "maxLength": 4096,
+            "description": "The position for the next page, or null at the end of a paged listing."
           }
         }
       },

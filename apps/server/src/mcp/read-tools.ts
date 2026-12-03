@@ -335,8 +335,15 @@ const listBacklinks = readTool(
   {
     name: 'list_backlinks',
     description:
-      'List notes that link to a note. Pass nextOffset as offset to read the next page.',
-    inputSchema: objectSchema({ ...noteInput, ...pageInput }, noteKeys),
+      'List notes that link to a note. Send cursor: null for the first cursor page, then pass nextCursor as cursor until it is null. An offset page sees up to 100 backlinks. Pass nextOffset as offset to continue an offset page.',
+    inputSchema: objectSchema(
+      {
+        ...noteInput,
+        ...pageInput,
+        cursor: { anyOf: [...nextCursorSchema.anyOf] },
+      },
+      noteKeys,
+    ),
     outputSchema: objectSchema(
       {
         backlinks: arraySchema(
@@ -346,6 +353,7 @@ const listBacklinks = readTool(
           ]),
         ),
         nextOffset: nextOffsetSchema,
+        nextCursor: nextCursorSchema,
       },
       ['backlinks', 'nextOffset'],
     ),
@@ -353,19 +361,48 @@ const listBacklinks = readTool(
   ['listBacklinks'],
   async (input, call) => {
     const workspaceId = text(input, 'workspaceId');
-    const answer = await readContract(call, 'listBacklinks', {
-      params: { workspaceId, fileId: text(input, 'fileId') },
-    });
-    const backlinks = rows(answer, 'backlinks').map((entry) => ({
-      ...noteIdentity(workspaceId, entry),
-      version: text(entry, 'revisionId'),
-    }));
-    return offsetPage(
-      backlinks,
-      number(input, 'offset', 0),
-      number(input, 'limit', defaultToolPageSize),
-      'backlinks',
-    );
+    const params = { workspaceId, fileId: text(input, 'fileId') };
+    const limit = number(input, 'limit', defaultToolPageSize);
+    function summaries(answer: Record<string, unknown>) {
+      return rows(answer, 'backlinks').map((entry) => ({
+        ...noteIdentity(workspaceId, entry),
+        version: text(entry, 'revisionId'),
+      }));
+    }
+    if (input.cursor === undefined) {
+      const answer = await readContract(call, 'listBacklinks', { params });
+      return offsetPage(
+        summaries(answer),
+        number(input, 'offset', 0),
+        limit,
+        'backlinks',
+      );
+    }
+    if (input.offset !== undefined)
+      throw new ToolFailure(
+        'Use cursor or offset. For a cursor page, omit offset.',
+      );
+    let size = limit;
+    for (;;) {
+      const query = {
+        limit: size,
+        ...(typeof input.cursor === 'string' ? { cursor: input.cursor } : {}),
+      };
+      const answer = await call('listBacklinks', { params, query });
+      if (answer.status === 400)
+        throw new ToolFailure(
+          'This backlink cursor is not valid. Start again with cursor set to null.',
+        );
+      const page = readContractAnswer(answer);
+      const body = {
+        backlinks: summaries(page),
+        nextOffset: null,
+        nextCursor: nullableText(page, 'nextCursor'),
+      };
+      if (fits(body)) return body;
+      if (size === 1) tooLarge();
+      size = Math.max(1, Math.floor(size / 2));
+    }
   },
 );
 const listNoteHistory = readTool(

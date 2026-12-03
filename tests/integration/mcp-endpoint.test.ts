@@ -28,6 +28,7 @@ import {
   getRevision,
   updateFile,
   listHistory,
+  listBacklinks,
   listDeletedFiles,
   restoreFile,
   deleteFile,
@@ -1346,6 +1347,79 @@ try {
       assert.equal(object(object(json(result)).error).code, -32601);
     }
   });
+  await test('backlink cursors reach every backlink from 105 daily notes and keep old offsets', async () => {
+    const root = 'Journal/Index.md';
+    const fileId = await seedNote(workspaceId, root, 'Journal index.');
+    const notes = Array.from({ length: 105 }, (_, index) =>
+      revision({
+        id: randomUUID(),
+        fileId: randomUUID(),
+        path: `Journal/Day-${String(index).padStart(3, '0')}.md`,
+        text: '[Journal index](Index.md)',
+      }),
+    );
+    const input = changeset(workspaceId, notes);
+    const saved = await commitChangeset(
+      contentStore,
+      memberActor(grantIdentity.accountId, workspaceId),
+      input,
+      `backlink-page-${input.mutationId}`,
+    );
+    assert.equal(saved.ok, true, JSON.stringify(saved));
+
+    const path = { workspaceId, fileId };
+    const original = await listBacklinks({ headers: browserHeaders, path });
+    assert.equal(original.response?.status, 200);
+    assert.equal(original.data?.backlinks.length, 100);
+    assert.equal(original.data?.nextCursor, undefined);
+
+    const first = await listBacklinks({
+      headers: browserHeaders,
+      path,
+      query: { limit: 100 },
+    });
+    assert.equal(first.response?.status, 200);
+    assert.ok(first.data?.nextCursor);
+    const last = await listBacklinks({
+      headers: browserHeaders,
+      path,
+      query: { cursor: first.data.nextCursor, limit: 100 },
+    });
+    assert.deepEqual(
+      last.data?.backlinks.map((link) => link.fileId),
+      notes.slice(100).map((note) => note.fileId),
+    );
+    assert.equal(last.data?.nextCursor, null);
+    const bad = await listBacklinks({
+      headers: browserHeaders,
+      path: { workspaceId, fileId: backlinkId },
+      query: { cursor: first.data.nextCursor },
+    });
+    assert.equal(bad.response?.status, 400);
+
+    const oldMcp = success(
+      await callRead('list_backlinks', { ...path, offset: 95 }),
+    );
+    assert.equal(items(oldMcp, 'backlinks').length, 5);
+    assert.equal(oldMcp.nextOffset, null);
+    assert.equal(oldMcp.nextCursor, undefined);
+    const collected: unknown[] = [];
+    let cursor: unknown = null;
+    for (let page = 0; page < 3; page += 1) {
+      const result = success(
+        await callRead('list_backlinks', { ...path, cursor, limit: 50 }),
+      );
+      collected.push(...items(result, 'backlinks').map((link) => link.fileId));
+      assert.equal(result.nextOffset, null);
+      cursor = result.nextCursor;
+    }
+    assert.equal(cursor, null);
+    assert.deepEqual(
+      collected,
+      notes.map((note) => note.fileId),
+    );
+  });
+
   await test('account search continues past ten workspaces with each workspace identity', async () => {
     const wanted: string[] = [];
     for (let i = 0; i < 12; i += 1) {

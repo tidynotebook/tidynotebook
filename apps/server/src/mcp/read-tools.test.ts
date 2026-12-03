@@ -270,7 +270,7 @@ await test('each MCP read tool projects valid REST responses', async () => {
     getFile: { ...file, head: { ...noteHead, document: null } },
     getRevision: noteHead,
     searchFiles: { hits: [{ ...reference, excerpt }] },
-    listBacklinks: { backlinks: [reference] },
+    listBacklinks: { backlinks: [reference], nextCursor: null },
     listHistory: {
       revisions: [
         {

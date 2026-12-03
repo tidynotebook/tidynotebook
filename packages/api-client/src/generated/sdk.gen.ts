@@ -1643,7 +1643,7 @@ export const updateFile = <ThrowOnError extends boolean = false>(options: Option
 /**
  * List notes that link to one live file.
  *
- * Reads the accepted path-based link index. Each result names the live note and revision that contains at least one link to this file.
+ * Reads the accepted path-based link index. Each result names the live note and revision that contains at least one link to this file. To page beyond the first 100 backlinks, send limit, then pass nextCursor as cursor.
  */
 export const listBacklinks = <ThrowOnError extends boolean = false>(options: Options<ListBacklinksData, ThrowOnError>): RequestResult<ListBacklinksResponses, ListBacklinksErrors, ThrowOnError> => (options.client ?? client).get<ListBacklinksResponses, ListBacklinksErrors, ThrowOnError>({
     security: [{

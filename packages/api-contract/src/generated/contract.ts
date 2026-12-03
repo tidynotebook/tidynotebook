@@ -14834,6 +14834,20 @@ export const operations: readonly OperationEntry[] = [
         "required": true,
         "style": "simple",
         "explode": false
+      },
+      {
+        "name": "limit",
+        "location": "query",
+        "required": false,
+        "style": "form",
+        "explode": true
+      },
+      {
+        "name": "cursor",
+        "location": "query",
+        "required": false,
+        "style": "form",
+        "explode": true
       }
     ],
     "request": {
@@ -14844,7 +14858,18 @@ export const operations: readonly OperationEntry[] = [
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {},
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        },
         "additionalProperties": false
       },
       "headers": {
@@ -14892,6 +14917,15 @@ export const operations: readonly OperationEntry[] = [
                   }
                 }
               }
+            },
+            "nextCursor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "readOnly": true,
+              "maxLength": 4096,
+              "description": "The position for the next page, or null at the end of a paged listing."
             }
           }
         }
