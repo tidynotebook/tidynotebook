@@ -12,42 +12,19 @@ import {
   verifyActor,
   type WelcomeNoteStore,
   productName,
+  welcomeNotePath,
 } from '@notesapp/core';
-
-/** The stored path of the welcome note, with the one Markdown suffix. */
-export const welcomeNotePath = `Welcome to ${productName}.md`;
 
 /** The Markdown of the welcome note. */
 export const welcomeNoteText = `# Welcome to ${productName}
 
-This is a Markdown note. Type in it and the text stays editable while it
-shows the result.
+Select **New note** to start with a blank note. Start with a Markdown heading
+to give it a name. The app saves your changes as you write.
 
-## What you can write
-
-- **Bold** and _italic_ text
-- A list, like this one
-- [ ] A task box. Press Cmd or Ctrl and Enter on this line.
-- A [link](https://commonmark.org) to a page
-- \`inline code\`, and a fenced block:
-
-\`\`\`ts
-const greeting = 'hello';
-\`\`\`
-
-> A quote reads like this.
-
-| Action | Result            |
-| ------ | ----------------- |
-| Type   | Keeps a draft     |
-| Pause  | Creates a version |
-
-## How saving works
-
-Typing writes a draft on this device. A short pause creates a version on the
-server. History lists each version.
-
-Press Cmd or Ctrl and P to search your notes or to run an action.
+- Type \`[[\` and select a note to link to it.
+- Select **From template** on **All notes** to preview and reuse saved text.
+- In **Calendar**, select **Open today's note** to write or add to today's note.
+- Open **Search** (Ctrl or Cmd and P) to find words inside your notes.
 `;
 
 /**

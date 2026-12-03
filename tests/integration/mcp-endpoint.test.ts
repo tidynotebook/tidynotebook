@@ -3,7 +3,12 @@ import { readArchive } from './support/zip.ts';
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import { createHash, randomUUID } from 'node:crypto';
-import { commitChangeset, type WorkspaceStore } from '@notesapp/core';
+import {
+  calendarClockAt,
+  commitChangeset,
+  formatCalendarDate,
+  type WorkspaceStore,
+} from '@notesapp/core';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,6 +32,9 @@ import {
   getFile,
   getRevision,
   updateFile,
+  updateDailyNoteSettings,
+  updatePreferences,
+  listFiles,
   listHistory,
   listBacklinks,
   listDeletedFiles,
@@ -2245,6 +2253,113 @@ try {
     assert.ok(full.data?.document);
     assert.equal(projected.response?.status, 200);
     assert.deepEqual(projected.data, { ...full.data, document: null });
+  });
+
+  await test('agents open and append to the daily note with the saved layout, template and time zone', async () => {
+    const workspaceId = writeWorkspaceId;
+    const templateFileId = await seedNote(
+      workspaceId,
+      'Templates/Journal.md',
+      '# {{title}}\n{{date}}',
+    );
+    const settings = await updateDailyNoteSettings({
+      headers: browserHeaders,
+      path: { workspaceId },
+      body: {
+        templateFileId,
+        openOnStart: false,
+        folder: 'Journal',
+        format: 'YYYY/MM/DD',
+      },
+    });
+    assert.equal(
+      settings.response?.status,
+      200,
+      JSON.stringify(settings.error),
+    );
+
+    const date = { date: '2030-12-04', timeZone: 'UTC' };
+    const input = {
+      workspaceId,
+      daily: date,
+      requestId: randomUUID(),
+      text: 'First entry.',
+      returnText: {},
+    };
+    const refused = await app.inject({
+      method: 'POST',
+      url: '/mcp',
+      headers: modernHeaders('tools/call', read, 'append_to_note'),
+      payload: modern('tools/call', {
+        name: 'append_to_note',
+        arguments: input,
+      }),
+    });
+    assert.equal(refused.statusCode, 403);
+    const created = success(await callWrite('append_to_note', input));
+    assert.equal(created.path, 'Journal/2030/12/04.md');
+    assert.equal(
+      object(created.savedText).text,
+      '# 04\n2030-12-04\nFirst entry.',
+    );
+    const fileId = stringField(created, 'fileId');
+    assert.equal((await noteState(fileId)).history.revisions.length, 1);
+    assert.equal(
+      success(
+        await callWrite('append_to_note', {
+          ...input,
+          daily: { date: '2030-12-05' },
+        }),
+      ).earlierAttempt,
+      true,
+    );
+    const missing = await listFiles({
+      headers: browserHeaders,
+      path: { workspaceId },
+      query: { path: 'Journal/2030/12/05.md' },
+    });
+    assert.equal(missing.response?.status, 200);
+    assert.deepEqual(missing.data?.files, []);
+    const opened = success(
+      await callWrite('create_note', { workspaceId, daily: date }, 'legacy'),
+    );
+    assert.equal(opened.fileId, fileId);
+    assert.equal(opened.changed, false);
+
+    const next = success(
+      await callWrite('append_to_note', {
+        ...input,
+        requestId: randomUUID(),
+        text: 'Second entry.',
+      }),
+    );
+    assert.equal(next.fileId, fileId);
+    assert.equal(
+      object(next.savedText).text,
+      '# 04\n2030-12-04\nFirst entry.\nSecond entry.',
+    );
+    assert.equal((await noteState(fileId)).history.revisions.length, 2);
+
+    const timeZone = 'Pacific/Kiritimati';
+    const preferences = await updatePreferences({
+      headers: browserHeaders,
+      body: { tasks: { timeZoneAutomatic: false, timeZone } },
+    });
+    assert.equal(
+      preferences.response?.status,
+      200,
+      JSON.stringify(preferences.error),
+    );
+    const dateInZone = () =>
+      formatCalendarDate(calendarClockAt(new Date(), timeZone).date);
+    const before = dateInZone();
+    const today = success(
+      await callWrite('create_note', { workspaceId, daily: {} }),
+    );
+    const actual = await noteState(stringField(today, 'fileId'));
+    const todayText = actual.head.text?.split('\n')[1];
+    assert.ok(todayText === before || todayText === dateInZone());
+    assert.equal(today.path, `Journal/${todayText.replaceAll('-', '/')}.md`);
   });
 
   await test('incremental tools challenge a read grant before any write', async () => {

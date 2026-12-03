@@ -629,6 +629,16 @@ function writeStored(key: string, value: string): void {
   }
 }
 
+async function readWorkspaceList() {
+  const first = await listWorkspaces({ query: { limit: 500 } });
+  return first.data?.nextCursor || first.response?.status === 400
+    ? await import('./lib/workspace-pages.ts').then(
+        ({ readAllWorkspaces }) => readAllWorkspaces(first),
+        () => ({ data: undefined, error: undefined, response: undefined }),
+      )
+    : first;
+}
+
 /**
  * Loads the workspaces of the signed-in account and the one to open.
  *
@@ -664,6 +674,13 @@ function useWorkspaceLoader(
   const mutation = useRef<{ readonly accountId: string | null }>({
     accountId: null,
   });
+  const listRead = useRef<{
+    readonly mutation: typeof mutation.current;
+    readonly generation: number;
+    readonly retryGeneration: number;
+    readonly result: ReturnType<typeof readWorkspaceList>;
+    published: boolean;
+  } | null>(null);
   const state: WorkspaceState =
     status === 'signed-in' && snapshot.accountId === accountId
       ? snapshot.state
@@ -672,6 +689,7 @@ function useWorkspaceLoader(
   useEffect(() => {
     if (status !== 'signed-in' || accountId === null) {
       mutation.current = { accountId: null };
+      listRead.current = null;
       recoveryBaseline.current = null;
       setRecoveryNotice(null);
       setSnapshot({
@@ -691,35 +709,44 @@ function useWorkspaceLoader(
     if (mutation.current.accountId !== activeAccount)
       mutation.current = { accountId: activeAccount };
     const requestedMutation = mutation.current;
-    setSnapshot((current) =>
-      current.accountId === activeAccount
-        ? {
-            ...current,
-            state:
-              current.state.status === 'ready'
-                ? { ...current.state, failure: null }
-                : { status: 'loading' },
-          }
-        : {
-            accountId: activeAccount,
-            revision: 0,
-            state: { status: 'loading' },
-          },
-    );
+    let read = listRead.current;
+    if (
+      read === null ||
+      read.mutation !== requestedMutation ||
+      read.generation !== generation ||
+      read.retryGeneration !== retryGeneration
+    ) {
+      read = {
+        mutation: requestedMutation,
+        generation,
+        retryGeneration,
+        result: readWorkspaceList(),
+        published: false,
+      };
+      listRead.current = read;
+      setSnapshot((current) =>
+        current.accountId === activeAccount
+          ? {
+              ...current,
+              state:
+                current.state.status === 'ready'
+                  ? { ...current.state, failure: null }
+                  : { status: 'loading' },
+            }
+          : {
+              accountId: activeAccount,
+              revision: 0,
+              state: { status: 'loading' },
+            },
+      );
+    }
 
-    async function load(): Promise<void> {
-      const first = await listWorkspaces({ query: { limit: 500 } });
-      const result =
-        first.data?.nextCursor || first.response?.status === 400
-          ? await import('./lib/workspace-pages.ts').then(
-              ({ readAllWorkspaces }) => readAllWorkspaces(first),
-              () => ({
-                data: undefined,
-                error: undefined,
-                response: undefined,
-              }),
-            )
-          : first;
+    // Opening the local store can enable recovery from this answer. Only a
+    // fresh server request can settle a new list revision.
+    async function load(
+      request: NonNullable<typeof listRead.current>,
+    ): Promise<void> {
+      const result = await request.result;
       if (cancelled) return;
       if (mutation.current !== requestedMutation) {
         // An adopt or forget completed after this read started. Ask again
@@ -781,20 +808,23 @@ function useWorkspaceLoader(
               ),
             );
       // Keep completion numbers across loading, failures and repeated reads.
-      setSnapshot((current) => {
-        if (current.accountId !== activeAccount) return current;
-        const previous =
-          current.state.status === 'ready' ? current.state : null;
-        const list =
-          (allowPrevious ? previous?.workspaces : null) ?? workspaces ?? [];
-        return settleWorkspaceList(
-          current,
-          activeAccount,
-          list,
-          failure,
-          failure === null ? 'server' : 'fallback',
-        );
-      });
+      if (!request.published) {
+        request.published = true;
+        setSnapshot((current) => {
+          if (current.accountId !== activeAccount) return current;
+          const previous =
+            current.state.status === 'ready' ? current.state : null;
+          const list =
+            (allowPrevious ? previous?.workspaces : null) ?? workspaces ?? [];
+          return settleWorkspaceList(
+            current,
+            activeAccount,
+            list,
+            failure,
+            failure === null ? 'server' : 'fallback',
+          );
+        });
+      }
       if (needsRecovery) {
         const results = await Promise.allSettled(recovery);
         if (recoveryAccount.current !== activeAccount) return;
@@ -818,7 +848,7 @@ function useWorkspaceLoader(
           rememberAccess(available);
       }
     }
-    void load();
+    void load(read);
     return () => {
       cancelled = true;
     };

@@ -62,6 +62,10 @@ import {
   noteGroupSections,
 } from '../../lib/page-sections.ts';
 import { noteRowMeta } from '../../lib/note-row.ts';
+import {
+  preloadNoteOnFocus,
+  preloadNoteOnPointer,
+} from '../../note-modules.ts';
 import { showNewNoteInHeader } from '../../lib/notes-home-action.ts';
 import type { NoteSummary } from '../../lib/note-list.ts';
 import { pinnedIndex } from '../../lib/row-window.ts';
@@ -160,6 +164,8 @@ function NoteGroupList({
                 className: 'ui-list-row min-w-0 flex-1',
               })}
               to={`/w/${workspaceId}/notes/${note.fileId}`}
+              onFocus={preloadNoteOnFocus}
+              onPointerEnter={preloadNoteOnPointer}
               aria-label={
                 meta.folder === null
                   ? meta.name

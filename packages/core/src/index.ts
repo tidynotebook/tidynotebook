@@ -507,7 +507,7 @@ export {
   weekdayOf,
   weekdays,
 } from './dates/calendar.ts';
-export type { ClockTime } from './dates/clock.ts';
+export { calendarClockAt, type ClockTime } from './dates/clock.ts';
 export type { DateFormatProblem } from './dates/format.ts';
 export {
   dateFormatProblem,
@@ -518,7 +518,12 @@ export {
   parseDate,
 } from './dates/format.ts';
 export type { TemplateContext } from './templates/template.ts';
-export { fillTemplate, templateVariableNames } from './templates/template.ts';
+export {
+  fillTemplate,
+  newNoteTemplateText,
+  templateContextAt,
+  templateVariableNames,
+} from './templates/template.ts';
 export type {
   TemplateFolderProblem,
   TemplateSettings,
@@ -678,7 +683,10 @@ export type {
   OAuthClientIdentity,
   OAuthRedirectAddress,
 } from './identity/oauth.ts';
-export { completeWelcomeNote } from './workspaces/welcome-note.ts';
+export {
+  completeWelcomeNote,
+  welcomeNotePath,
+} from './workspaces/welcome-note.ts';
 export type {
   WelcomeNoteStore,
   WelcomeNoteTransaction,

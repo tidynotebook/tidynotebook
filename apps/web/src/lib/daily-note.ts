@@ -10,6 +10,7 @@
  * too. Everything is pure, so the rules are tested without a browser.
  */
 import {
+  calendarClockAt,
   cleanFolderPath,
   dailyNoteDate,
   dailyNoteLayoutProblem,
@@ -25,11 +26,7 @@ import { baseNameOf, displayNoteName, folderOf } from './note-name.ts';
 
 /** The date of an instant in the calendar of this device. */
 export function dateOfInstant(instant: Date): CalendarDate {
-  return {
-    year: instant.getFullYear(),
-    month: instant.getMonth() + 1,
-    day: instant.getDate(),
-  };
+  return calendarClockAt(instant).date;
 }
 
 /** The facts of a note that these rules read. */

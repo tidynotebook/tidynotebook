@@ -71,7 +71,7 @@ const hooks = registerHooks({
       };
     const parent = context.parentURL ?? '';
     if (
-      parent.endsWith('/notes/note-view.js') &&
+      parent.endsWith('/apps/web/dist/note-modules.js') &&
       specifier.endsWith('/editor/note-loader.js')
     )
       return { url: loaderModuleUrl, shortCircuit: true };

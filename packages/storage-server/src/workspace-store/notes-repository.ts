@@ -122,6 +122,18 @@ export function notesRepository(
       // page exists without a second count query.
       const limit = Math.min(Math.max(1, Math.trunc(page.limit)), maxPageSize);
       const from = listingCursor(page);
+      const target =
+        page.path === undefined
+          ? undefined
+          : db
+              .select({ fileId: livePaths.fileId })
+              .from(livePaths)
+              .where(
+                and(
+                  eq(livePaths.workspaceId, workspaceId),
+                  eq(livePaths.path, page.path),
+                ),
+              );
       const rows = await db
         .select({
           id: files.id,
@@ -140,6 +152,7 @@ export function notesRepository(
             eq(files.deleted, false),
             isNotNull(files.headRevisionId),
             listingBound(from),
+            target === undefined ? undefined : inArray(files.id, target),
           ),
         )
         .orderBy(...listingOrder(page.sort))

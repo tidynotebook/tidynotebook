@@ -24,9 +24,11 @@ import {
   noteSelections,
 } from './note-sections.ts';
 import { noteTextPageSchema, readNotePage } from './read-tools.ts';
+import { dailyNoteOperations, dailyTargetSchema } from './daily-note.ts';
 import {
   accepted,
   maxWriteTextUnits,
+  openDailyNote,
   writeContract,
   writeTool,
 } from './write-tools.ts';
@@ -50,7 +52,7 @@ const outputSchema = {
         earlierAttempt: { const: true },
         message: { const: earlierMessage },
       },
-      ['workspaceId', 'fileId', 'changed', 'earlierAttempt', 'message'],
+      ['workspaceId', 'changed', 'earlierAttempt', 'message'],
     ),
     objectSchema(
       {
@@ -219,43 +221,70 @@ function incrementalTool(
     source: string,
   ) => DocumentRangeEdit[],
 ) {
+  const replyOptions = { returnText: objectSchema({ heading: headingSchema }) };
+  const inputSchema = {
+    ...objectSchema(
+      { ...identity, requestId: idSchema, ...replyOptions, ...properties },
+      ['workspaceId', 'fileId', ...required],
+    ),
+    oneOf: [
+      { properties: { version: idSchema }, required: ['version'] },
+      { properties: { requestId: idSchema }, required: ['requestId'] },
+    ],
+  };
+  const append = name === 'append_to_note';
   return writeTool(
     {
       name,
       description,
-      inputSchema: {
-        ...objectSchema(
-          {
-            ...identity,
-            requestId: idSchema,
-            returnText: objectSchema({ heading: headingSchema }),
-            ...properties,
-          },
-          ['workspaceId', 'fileId', ...required],
-        ),
-        oneOf: [
-          { properties: { version: idSchema }, required: ['version'] },
-          { properties: { requestId: idSchema }, required: ['requestId'] },
-        ],
-      },
+      inputSchema: append
+        ? {
+            type: 'object',
+            oneOf: [
+              inputSchema,
+              objectSchema(
+                {
+                  workspaceId: idSchema,
+                  daily: dailyTargetSchema,
+                  requestId: idSchema,
+                  ...replyOptions,
+                  ...properties,
+                },
+                ['workspaceId', 'daily', 'requestId', ...required],
+              ),
+            ],
+          }
+        : inputSchema,
       outputSchema,
     },
-    ['getMutationReceipt', 'getFile', 'commitChangeset', 'getRevision'],
+    [
+      'getMutationReceipt',
+      'getFile',
+      'commitChangeset',
+      'getRevision',
+      ...(append
+        ? dailyNoteOperations.filter((operation) => operation !== 'getFile')
+        : []),
+    ],
     async (input, call, grantId) => {
       if (grantId === undefined)
         throw new Error('The grant identity is missing.');
       const workspaceId = text(input, 'workspaceId');
-      const fileId = text(input, 'fileId');
+      let fileId = typeof input.fileId === 'string' ? input.fileId : undefined;
       const { returnText, ...edit } = input;
       const callIdentity =
         edit.requestId === undefined
           ? edit
-          : { workspaceId, fileId, requestId: edit.requestId };
+          : {
+              workspaceId,
+              ...(fileId === undefined ? { daily: true } : { fileId }),
+              requestId: edit.requestId,
+            };
       const mutationId = incrementalMutationId(grantId, name, callIdentity);
       const probe = await incrementalProbe(name, edit);
       const earlier = {
         workspaceId,
-        fileId,
+        ...(fileId === undefined ? {} : { fileId }),
         changed: false,
         earlierAttempt: true,
         message: earlierMessage,
@@ -273,10 +302,56 @@ function incrementalTool(
           throw new Error('The receipt state is missing.');
         return receipt.status !== 'absent';
       }
+      async function withSavedText(
+        saved: ReturnType<typeof accepted> & { headMoved: boolean },
+      ) {
+        if (returnText === undefined) return saved;
+        try {
+          const savedText = await readNotePage(
+            {
+              ...record(returnText),
+              workspaceId,
+              fileId: saved.fileId,
+              version: saved.version,
+            },
+            call,
+            (page) => fits({ ...saved, savedText: page }),
+          );
+          return { ...saved, savedText };
+        } catch (error) {
+          return {
+            ...saved,
+            savedTextError:
+              error instanceof ToolFailure
+                ? error.message
+                : 'The change is saved. Use read_note with the returned version to read it.',
+          };
+        }
+      }
       if (await wasAccepted()) return earlier;
       try {
+        if (input.daily !== undefined) {
+          const daily = await openDailyNote(call, workspaceId, input.daily, {
+            mutationId,
+            append: (source) => {
+              const edit = ranges(input, source)[0];
+              if (edit === undefined)
+                throw new Error('The append range is missing.');
+              return (
+                source.slice(0, edit.offset) +
+                edit.text +
+                source.slice(edit.offset)
+              );
+            },
+          });
+          if (daily.changed)
+            return withSavedText({ ...daily, headMoved: false });
+          fileId = daily.fileId;
+        }
+        if (fileId === undefined)
+          throw new Error('The file identifier is missing.');
         for (let attempt = 0; attempt < 2; attempt += 1) {
-          const head = await readHead(input, call);
+          const head = await readHead({ ...input, fileId }, call);
           const edits = ranges(input, head.source);
           const written = documents.editRanges(head.bytes, edits);
           if (!written.ok) {
@@ -342,28 +417,7 @@ function incrementalTool(
                 version !== input.version) ||
               (Array.isArray(body.superseded) && body.superseded.length > 0),
           };
-          if (returnText === undefined) return saved;
-          try {
-            const savedText = await readNotePage(
-              {
-                ...record(returnText),
-                workspaceId,
-                fileId,
-                version: saved.version,
-              },
-              call,
-              (page) => fits({ ...saved, savedText: page }),
-            );
-            return { ...saved, savedText };
-          } catch (error) {
-            return {
-              ...saved,
-              savedTextError:
-                error instanceof ToolFailure
-                  ? error.message
-                  : 'The change is saved. Use read_note with the returned version to read it.',
-            };
-          }
+          return withSavedText(saved);
         }
         throw new Error('The bounded edit did not end.');
       } catch (error) {
@@ -375,12 +429,12 @@ function incrementalTool(
     'notes:write',
     name === 'patch_note'
       ? 'Give either version or requestId with workspaceId and fileId. Check the fields required by each change operation.'
-      : 'Give either version or requestId with workspaceId, fileId and text.',
+      : 'Give workspaceId and text. Pass fileId with version or requestId, or pass daily with requestId.',
   );
 }
 const append = incrementalTool(
   'append_to_note',
-  'Append whole lines to a note or a section named by its exact Markdown heading. Give the last version you read or a new UUID as requestId. Reuse that identity only to retry this call. Concurrent text merges. Each accepted call creates one History version. Use returnText: {} for the first page of saved text, or set returnText.heading to read one saved section.',
+  'Append whole lines to a note or section. Pass daily instead of fileId to append to a daily note, creating it from its template when needed. Give a new UUID as requestId, or the last version if you target a fileId. Reuse that identity only to retry this call. Concurrent text merges. Each accepted call creates one History version. Use returnText: {} for the first page of saved text, or set returnText.heading to read one saved section.',
   { text: textSchema, heading: anchorSchema },
   ['text'],
   appendRanges,

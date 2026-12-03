@@ -10438,6 +10438,10 @@ export type ListFilesData = {
          * Order of the listing. `updated` puts the newest accepted change first and is the default. `path` orders by the stored path, which is the order of the folder tree.
          */
         sort?: FileSortOrder;
+        /**
+         * Return only a live file with this exact stored path.
+         */
+        path?: FilePath;
     };
     url: '/api/workspaces/{workspaceId}/files';
 };

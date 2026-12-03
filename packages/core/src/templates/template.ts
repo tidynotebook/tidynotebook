@@ -14,7 +14,7 @@
  * reading of the text does not change.
  */
 import type { CalendarDate } from '../dates/calendar.ts';
-import type { ClockTime } from '../dates/clock.ts';
+import { calendarClockAt, type ClockTime } from '../dates/clock.ts';
 import {
   formatDate,
   formatDateTime,
@@ -90,5 +90,32 @@ export function fillTemplate(text: string, context: TemplateContext): string {
   return text.replace(
     placeholder,
     (whole, expression: string) => valueOf(expression, context) ?? whole,
+  );
+}
+
+export function templateContextAt(
+  instant: Date,
+  title: string,
+  date?: CalendarDate,
+  timeZone?: string,
+): TemplateContext {
+  const local = calendarClockAt(instant, timeZone);
+  return { date: date ?? local.date, time: local.time, title };
+}
+
+/** Fill a new note template with the name from its stored path. */
+export function newNoteTemplateText(
+  template: string | undefined,
+  path: string,
+  instant: Date,
+  date?: CalendarDate,
+  timeZone?: string,
+): string {
+  if (template === undefined) return '';
+  const basename = path.slice(path.lastIndexOf('/') + 1);
+  const title = /\.md$/i.test(basename) ? basename.slice(0, -3) : basename;
+  return fillTemplate(
+    template,
+    templateContextAt(instant, title, date, timeZone),
   );
 }

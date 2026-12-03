@@ -1,7 +1,10 @@
 import { useMemo, type ReactNode } from 'react';
 import { DisclosureRow, MenuInformation } from '@notesapp/ui';
 import { useActiveNote } from './active-note.tsx';
-import { useLongNoteMetrics } from './long-note-metrics.tsx';
+import {
+  useLongNoteMetrics,
+  useSelectedWordCount,
+} from './long-note-metrics.tsx';
 import { wordCount } from './note-metrics.ts';
 
 export function NoteWordCount({
@@ -13,19 +16,23 @@ export function NoteWordCount({
 }): ReactNode {
   const { view, revision } = useActiveNote();
   const long = useLongNoteMetrics();
-  const count = useMemo(
+  const selected = useSelectedWordCount();
+  const total = useMemo(
     () =>
       long === null
         ? wordCount(view === null ? initialText : view.state.doc.toString())
         : long.metrics?.count,
     [view, revision, initialText, long],
   );
+  const count = selected === undefined ? total : selected;
   if (count === undefined) return null;
   const line = (
     <p className="text-secondary text-muted" data-note-word-count="">
       {count === null
-        ? 'Word count unavailable'
-        : `${count} ${count === 1 ? 'word' : 'words'}`}
+        ? selected === undefined
+          ? 'Word count unavailable'
+          : 'Selected word count unavailable'
+        : `${count} ${count === 1 ? 'word' : 'words'}${selected === undefined ? '' : ' selected'}`}
     </p>
   );
   return menu ? (
