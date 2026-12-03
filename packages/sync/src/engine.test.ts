@@ -2503,42 +2503,41 @@ await test('a server that rolled back makes the client wait, then resume', async
   );
 });
 
-await test('a stop answer of 503 keeps a queued save queued', async () => {
-  // Record 0086. A new server stops a client from before the compatibility
-  // release with an answer that its engine already handles. A 503 is retried
-  // with a bound and then deferred, so the save stays in the queue and never
-  // reaches the recovery area. A new refusal code would park it instead; see
-  // the test above for an unknown code.
-  const store = new FakeStore();
-  store.enqueue(queuedEntry('file-a', 'rev-b', '# B\n', 'rev-a', 'mutation-2'));
-  const delays: number[] = [];
-  const ops = stubOperations({
-    commit: () =>
-      Promise.resolve({
-        ok: false as const,
-        problem: {
-          status: 503,
-          code: 'sync_protocol_unsupported',
-          fileIds: [],
-        },
-      }),
+// The retry path keeps edits even when an older client does not know the code.
+for (const code of ['sync_protocol_unsupported', 'storage_unavailable'])
+  await test(`a 503 for ${code} keeps a queued save queued`, async () => {
+    const store = new FakeStore();
+    store.enqueue(
+      queuedEntry('file-a', 'rev-b', '# B\n', 'rev-a', 'mutation-2'),
+    );
+    const delays: number[] = [];
+    const ops = stubOperations({
+      commit: () =>
+        Promise.resolve({
+          ok: false as const,
+          problem: {
+            status: 503,
+            code,
+            fileIds: [],
+          },
+        }),
+    });
+    const outcome = await pushQueue(
+      store,
+      accountId,
+      workspaceId,
+      ops,
+      testContext([], delays),
+      noPull,
+    );
+    assert.equal(outcome, 'deferred');
+    assert.equal(ops.commitCalls.length, 4);
+    assert.equal(delays.length, 3);
+    assert.notEqual(store.queued(), null);
+    assert.notEqual(store.queued()?.state, 'conflict');
+    assert.equal(store.recovery.length, 0);
+    assert.equal(store.discarded.length, 0);
   });
-  const outcome = await pushQueue(
-    store,
-    accountId,
-    workspaceId,
-    ops,
-    testContext([], delays),
-    noPull,
-  );
-  assert.equal(outcome, 'deferred');
-  assert.equal(ops.commitCalls.length, 4);
-  assert.equal(delays.length, 3);
-  assert.notEqual(store.queued(), null);
-  assert.notEqual(store.queued()?.state, 'conflict');
-  assert.equal(store.recovery.length, 0);
-  assert.equal(store.discarded.length, 0);
-});
 
 await test('a save refused for a locked account stays queued and goes once it is active', async () => {
   // Record 0201. A locked account keeps a refused save in its queue, as a

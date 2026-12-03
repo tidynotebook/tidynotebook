@@ -5531,7 +5531,7 @@ export type GetRootMcpMetadataErrors = {
      */
     500: ProblemDetails;
     /**
-     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. Nothing changed.
+     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
      */
     503: ProblemDetails;
 };
@@ -5588,7 +5588,7 @@ export type GetMcpMetadataErrors = {
      */
     500: ProblemDetails;
     /**
-     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. Nothing changed.
+     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
      */
     503: ProblemDetails;
 };
@@ -5634,6 +5634,10 @@ export type GetAccountErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type GetAccountError = GetAccountErrors[keyof GetAccountErrors];
@@ -5681,6 +5685,10 @@ export type ListConnectedAppsErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ListConnectedAppsError = ListConnectedAppsErrors[keyof ListConnectedAppsErrors];
@@ -5733,6 +5741,10 @@ export type RevokeConnectedAppErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type RevokeConnectedAppError = RevokeConnectedAppErrors[keyof RevokeConnectedAppErrors];
@@ -5791,6 +5803,10 @@ export type AcceptLegalDocumentsErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type AcceptLegalDocumentsError = AcceptLegalDocumentsErrors[keyof AcceptLegalDocumentsErrors];
@@ -5834,6 +5850,10 @@ export type ListApiKeysErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ListApiKeysError = ListApiKeysErrors[keyof ListApiKeysErrors];
@@ -5896,6 +5916,10 @@ export type CreateApiKeyErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type CreateApiKeyError = CreateApiKeyErrors[keyof CreateApiKeyErrors];
@@ -5948,6 +5972,10 @@ export type RevokeApiKeyErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type RevokeApiKeyError = RevokeApiKeyErrors[keyof RevokeApiKeyErrors];
@@ -5995,6 +6023,10 @@ export type ListNotificationChannelsErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ListNotificationChannelsError = ListNotificationChannelsErrors[keyof ListNotificationChannelsErrors];
@@ -6053,6 +6085,10 @@ export type CreateNotificationChannelErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type CreateNotificationChannelError = CreateNotificationChannelErrors[keyof CreateNotificationChannelErrors];
@@ -6115,6 +6151,10 @@ export type RegisterPushChannelErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type RegisterPushChannelError = RegisterPushChannelErrors[keyof RegisterPushChannelErrors];
@@ -6162,6 +6202,10 @@ export type GetPushKeyErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type GetPushKeyError = GetPushKeyErrors[keyof GetPushKeyErrors];
@@ -6224,6 +6268,10 @@ export type TestNotificationChannelErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type TestNotificationChannelError = TestNotificationChannelErrors[keyof TestNotificationChannelErrors];
@@ -6280,6 +6328,10 @@ export type DeleteNotificationChannelErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type DeleteNotificationChannelError = DeleteNotificationChannelErrors[keyof DeleteNotificationChannelErrors];
@@ -6347,6 +6399,10 @@ export type UpdateNotificationChannelErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type UpdateNotificationChannelError = UpdateNotificationChannelErrors[keyof UpdateNotificationChannelErrors];
@@ -6405,6 +6461,10 @@ export type OpenAccountPortalErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type OpenAccountPortalError = OpenAccountPortalErrors[keyof OpenAccountPortalErrors];
@@ -6463,6 +6523,10 @@ export type UpdatePreferencesErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type UpdatePreferencesError = UpdatePreferencesErrors[keyof UpdatePreferencesErrors];
@@ -6525,6 +6589,10 @@ export type RemoveOwnAccountErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type RemoveOwnAccountError = RemoveOwnAccountErrors[keyof RemoveOwnAccountErrors];
@@ -6568,6 +6636,10 @@ export type ListSessionsErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ListSessionsError = ListSessionsErrors[keyof ListSessionsErrors];
@@ -6611,6 +6683,10 @@ export type RevokeOtherSessionsErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type RevokeOtherSessionsError = RevokeOtherSessionsErrors[keyof RevokeOtherSessionsErrors];
@@ -6663,6 +6739,10 @@ export type RevokeSessionErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type RevokeSessionError = RevokeSessionErrors[keyof RevokeSessionErrors];
@@ -6725,6 +6805,10 @@ export type ImportThemeErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ImportThemeError = ImportThemeErrors[keyof ImportThemeErrors];
@@ -6781,6 +6865,10 @@ export type DeleteThemeErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type DeleteThemeError = DeleteThemeErrors[keyof DeleteThemeErrors];
@@ -6833,6 +6921,10 @@ export type ListMyWorkspaceInvitesErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ListMyWorkspaceInvitesError = ListMyWorkspaceInvitesErrors[keyof ListMyWorkspaceInvitesErrors];
@@ -6889,6 +6981,10 @@ export type AcceptWorkspaceInviteErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type AcceptWorkspaceInviteError = AcceptWorkspaceInviteErrors[keyof AcceptWorkspaceInviteErrors];
@@ -6945,6 +7041,10 @@ export type DeclineWorkspaceInviteErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type DeclineWorkspaceInviteError = DeclineWorkspaceInviteErrors[keyof DeclineWorkspaceInviteErrors];
@@ -6992,6 +7092,10 @@ export type ListAccountsErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ListAccountsError = ListAccountsErrors[keyof ListAccountsErrors];
@@ -7052,6 +7156,10 @@ export type RemoveAccountErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type RemoveAccountError = RemoveAccountErrors[keyof RemoveAccountErrors];
@@ -7123,6 +7231,10 @@ export type UpdateAccountErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type UpdateAccountError = UpdateAccountErrors[keyof UpdateAccountErrors];
@@ -7810,6 +7922,10 @@ export type UpdateProfileErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type UpdateProfileError = UpdateProfileErrors[keyof UpdateProfileErrors];
@@ -7845,6 +7961,10 @@ export type GetHealthErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type GetHealthError = GetHealthErrors[keyof GetHealthErrors];
@@ -7892,6 +8012,10 @@ export type GetInstallationErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type GetInstallationError = GetInstallationErrors[keyof GetInstallationErrors];
@@ -7958,6 +8082,10 @@ export type UpdateInstallationErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type UpdateInstallationError = UpdateInstallationErrors[keyof UpdateInstallationErrors];
@@ -8014,6 +8142,10 @@ export type RemoveLegalDocumentErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type RemoveLegalDocumentError = RemoveLegalDocumentErrors[keyof RemoveLegalDocumentErrors];
@@ -8066,6 +8198,10 @@ export type GetLegalDocumentSettingsErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type GetLegalDocumentSettingsError = GetLegalDocumentSettingsErrors[keyof GetLegalDocumentSettingsErrors];
@@ -8137,6 +8273,10 @@ export type UpdateLegalDocumentErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type UpdateLegalDocumentError = UpdateLegalDocumentErrors[keyof UpdateLegalDocumentErrors];
@@ -8188,6 +8328,10 @@ export type RemoveMailSettingsErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type RemoveMailSettingsError = RemoveMailSettingsErrors[keyof RemoveMailSettingsErrors];
@@ -8250,6 +8394,10 @@ export type UpdateMailSettingsErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type UpdateMailSettingsError = UpdateMailSettingsErrors[keyof UpdateMailSettingsErrors];
@@ -8301,6 +8449,10 @@ export type SendTestMessageErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type SendTestMessageError = SendTestMessageErrors[keyof SendTestMessageErrors];
@@ -8348,6 +8500,10 @@ export type ListInvitationsErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ListInvitationsError = ListInvitationsErrors[keyof ListInvitationsErrors];
@@ -8410,6 +8566,10 @@ export type CreateInvitationErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type CreateInvitationError = CreateInvitationErrors[keyof CreateInvitationErrors];
@@ -8466,6 +8626,10 @@ export type RevokeInvitationErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type RevokeInvitationError = RevokeInvitationErrors[keyof RevokeInvitationErrors];
@@ -8518,6 +8682,10 @@ export type FindOperatorAccountErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type FindOperatorAccountError = FindOperatorAccountErrors[keyof FindOperatorAccountErrors];
@@ -8574,6 +8742,10 @@ export type RemoveOperatorAccountErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type RemoveOperatorAccountError = RemoveOperatorAccountErrors[keyof RemoveOperatorAccountErrors];
@@ -8626,6 +8798,10 @@ export type ReadOperatorAccountErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ReadOperatorAccountError = ReadOperatorAccountErrors[keyof ReadOperatorAccountErrors];
@@ -8697,6 +8873,10 @@ export type SetOperatorAccountControlsErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type SetOperatorAccountControlsError = SetOperatorAccountControlsErrors[keyof SetOperatorAccountControlsErrors];
@@ -8749,6 +8929,10 @@ export type ReadOperatorAccountSeatsErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ReadOperatorAccountSeatsError = ReadOperatorAccountSeatsErrors[keyof ReadOperatorAccountSeatsErrors];
@@ -8805,6 +8989,10 @@ export type ListOperatorAccountEventsErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ListOperatorAccountEventsError = ListOperatorAccountEventsErrors[keyof ListOperatorAccountEventsErrors];
@@ -8863,6 +9051,10 @@ export type RedeemAccountHandoffErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type RedeemAccountHandoffError = RedeemAccountHandoffErrors[keyof RedeemAccountHandoffErrors];
@@ -8915,6 +9107,10 @@ export type ReadOperatorTotalsErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ReadOperatorTotalsError = ReadOperatorTotalsErrors[keyof ReadOperatorTotalsErrors];
@@ -9011,6 +9207,10 @@ export type RegisterAccountErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type RegisterAccountError = RegisterAccountErrors[keyof RegisterAccountErrors];
@@ -9048,6 +9248,10 @@ export type GetSignUpChallengeErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type GetSignUpChallengeError = GetSignUpChallengeErrors[keyof GetSignUpChallengeErrors];
@@ -9096,6 +9300,10 @@ export type ReadInvitationErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ReadInvitationError = ReadInvitationErrors[keyof ReadInvitationErrors];
@@ -9148,6 +9356,10 @@ export type SignUpAccountErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type SignUpAccountError = SignUpAccountErrors[keyof SignUpAccountErrors];
@@ -9196,6 +9408,10 @@ export type VerifyAddressErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type VerifyAddressError = VerifyAddressErrors[keyof VerifyAddressErrors];
@@ -9250,6 +9466,10 @@ export type ReadWorkspaceInviteErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ReadWorkspaceInviteError = ReadWorkspaceInviteErrors[keyof ReadWorkspaceInviteErrors];
@@ -9297,6 +9517,10 @@ export type ListReportsErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ListReportsError = ListReportsErrors[keyof ListReportsErrors];
@@ -9353,6 +9577,10 @@ export type DismissReportErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type DismissReportError = DismissReportErrors[keyof DismissReportErrors];
@@ -9409,6 +9637,10 @@ export type TakeDownReportedLinkErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type TakeDownReportedLinkError = TakeDownReportedLinkErrors[keyof TakeDownReportedLinkErrors];
@@ -9442,6 +9674,10 @@ export type GetSetupStatusErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type GetSetupStatusError = GetSetupStatusErrors[keyof GetSetupStatusErrors];
@@ -9511,6 +9747,10 @@ export type CreateOwnerErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type CreateOwnerError = CreateOwnerErrors[keyof CreateOwnerErrors];
@@ -9595,6 +9835,10 @@ export type GetSyncProtocolErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type GetSyncProtocolError = GetSyncProtocolErrors[keyof GetSyncProtocolErrors];
@@ -9647,6 +9891,10 @@ export type ListWorkspacesErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ListWorkspacesError = ListWorkspacesErrors[keyof ListWorkspacesErrors];
@@ -9705,6 +9953,10 @@ export type CreateWorkspaceErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type CreateWorkspaceError = CreateWorkspaceErrors[keyof CreateWorkspaceErrors];
@@ -9761,6 +10013,10 @@ export type DeleteWorkspaceErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type DeleteWorkspaceError = DeleteWorkspaceErrors[keyof DeleteWorkspaceErrors];
@@ -9828,6 +10084,10 @@ export type UpdateWorkspaceErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type UpdateWorkspaceError = UpdateWorkspaceErrors[keyof UpdateWorkspaceErrors];
@@ -9904,7 +10164,7 @@ export type UploadAttachmentErrors = {
      */
     500: ProblemDetails;
     /**
-     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. Nothing changed.
+     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
      */
     503: ProblemDetails;
 };
@@ -10002,6 +10262,10 @@ export type FinalizeAttachmentErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type FinalizeAttachmentError = FinalizeAttachmentErrors[keyof FinalizeAttachmentErrors];
@@ -10066,6 +10330,10 @@ export type GetAttachmentRevisionErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type GetAttachmentRevisionError = GetAttachmentRevisionErrors[keyof GetAttachmentRevisionErrors];
@@ -10150,7 +10418,7 @@ export type CommitChangesetErrors = {
      */
     500: ProblemDetails;
     /**
-     * This deployment does not serve the sync protocol version of the caller. The code is sync_protocol_unsupported. The request changed nothing, so the caller keeps its work, reads the served versions, and sends again after it holds a version that this deployment serves.
+     * The code is sync_protocol_unsupported when the deployment does not serve the sync protocol version of the caller. That refusal changes nothing. The caller keeps its work and reads the served versions before it sends again. The code is storage_unavailable when a storage dependency is temporarily unavailable.
      */
     503: ProblemDetails;
 };
@@ -10209,6 +10477,10 @@ export type GetDailyNoteSettingsErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type GetDailyNoteSettingsError = GetDailyNoteSettingsErrors[keyof GetDailyNoteSettingsErrors];
@@ -10280,6 +10552,10 @@ export type UpdateDailyNoteSettingsErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type UpdateDailyNoteSettingsError = UpdateDailyNoteSettingsErrors[keyof UpdateDailyNoteSettingsErrors];
@@ -10341,7 +10617,7 @@ export type ExportWorkspaceErrors = {
      */
     500: ProblemDetails;
     /**
-     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. Nothing changed.
+     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
      */
     503: ProblemDetails;
 };
@@ -10404,6 +10680,10 @@ export type InspectWorkspaceExportErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type InspectWorkspaceExportError = InspectWorkspaceExportErrors[keyof InspectWorkspaceExportErrors];
@@ -10475,6 +10755,10 @@ export type ListFilesErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ListFilesError = ListFilesErrors[keyof ListFilesErrors];
@@ -10558,6 +10842,10 @@ export type CreateFileErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type CreateFileError = CreateFileErrors[keyof CreateFileErrors];
@@ -10653,6 +10941,10 @@ export type DeleteFileErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type DeleteFileError = DeleteFileErrors[keyof DeleteFileErrors];
@@ -10726,6 +11018,10 @@ export type GetFileErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type GetFileError = GetFileErrors[keyof GetFileErrors];
@@ -10821,6 +11117,10 @@ export type UpdateFileErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type UpdateFileError = UpdateFileErrors[keyof UpdateFileErrors];
@@ -10890,6 +11190,10 @@ export type ListBacklinksErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ListBacklinksError = ListBacklinksErrors[keyof ListBacklinksErrors];
@@ -10958,6 +11262,10 @@ export type ExportNoteErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ExportNoteError = ExportNoteErrors[keyof ExportNoteErrors];
@@ -11031,6 +11339,10 @@ export type ListHistoryErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ListHistoryError = ListHistoryErrors[keyof ListHistoryErrors];
@@ -11118,6 +11430,10 @@ export type RestoreRevisionErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type RestoreRevisionError = RestoreRevisionErrors[keyof RestoreRevisionErrors];
@@ -11190,7 +11506,7 @@ export type StartWorkspaceImportErrors = {
      */
     500: ProblemDetails;
     /**
-     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. Nothing changed.
+     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
      */
     503: ProblemDetails;
     /**
@@ -11253,6 +11569,10 @@ export type AbortWorkspaceImportErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type AbortWorkspaceImportError = AbortWorkspaceImportErrors[keyof AbortWorkspaceImportErrors];
@@ -11330,7 +11650,7 @@ export type CompleteWorkspaceImportErrors = {
      */
     500: ProblemDetails;
     /**
-     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. Nothing changed.
+     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
      */
     503: ProblemDetails;
     /**
@@ -11417,7 +11737,7 @@ export type SendWorkspaceImportPartErrors = {
      */
     500: ProblemDetails;
     /**
-     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. Nothing changed.
+     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
      */
     503: ProblemDetails;
     /**
@@ -11480,6 +11800,10 @@ export type ListWorkspaceInvitesErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ListWorkspaceInvitesError = ListWorkspaceInvitesErrors[keyof ListWorkspaceInvitesErrors];
@@ -11551,6 +11875,10 @@ export type CreateWorkspaceInvitesErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type CreateWorkspaceInvitesError = CreateWorkspaceInvitesErrors[keyof CreateWorkspaceInvitesErrors];
@@ -11614,6 +11942,10 @@ export type PreviewWorkspaceInvitesErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type PreviewWorkspaceInvitesError = PreviewWorkspaceInvitesErrors[keyof PreviewWorkspaceInvitesErrors];
@@ -11677,6 +12009,10 @@ export type RevokeWorkspaceInviteErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type RevokeWorkspaceInviteError = RevokeWorkspaceInviteErrors[keyof RevokeWorkspaceInviteErrors];
@@ -11737,6 +12073,10 @@ export type ReadWorkspaceInviteLinkErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ReadWorkspaceInviteLinkError = ReadWorkspaceInviteLinkErrors[keyof ReadWorkspaceInviteLinkErrors];
@@ -11798,6 +12138,10 @@ export type ListWorkspaceMembersErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ListWorkspaceMembersError = ListWorkspaceMembersErrors[keyof ListWorkspaceMembersErrors];
@@ -11858,6 +12202,10 @@ export type RemoveWorkspaceMemberErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type RemoveWorkspaceMemberError = RemoveWorkspaceMemberErrors[keyof RemoveWorkspaceMemberErrors];
@@ -11929,6 +12277,10 @@ export type UpdateWorkspaceMemberRoleErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type UpdateWorkspaceMemberRoleError = UpdateWorkspaceMemberRoleErrors[keyof UpdateWorkspaceMemberRoleErrors];
@@ -11989,6 +12341,10 @@ export type LeaveWorkspaceErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type LeaveWorkspaceError = LeaveWorkspaceErrors[keyof LeaveWorkspaceErrors];
@@ -12058,6 +12414,10 @@ export type GetMutationReceiptErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type GetMutationReceiptError = GetMutationReceiptErrors[keyof GetMutationReceiptErrors];
@@ -12114,6 +12474,10 @@ export type ListPublishedLinksErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ListPublishedLinksError = ListPublishedLinksErrors[keyof ListPublishedLinksErrors];
@@ -12185,6 +12549,10 @@ export type CreatePublishedLinkErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type CreatePublishedLinkError = CreatePublishedLinkErrors[keyof CreatePublishedLinkErrors];
@@ -12245,6 +12613,10 @@ export type RevokePublishedLinkErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type RevokePublishedLinkError = RevokePublishedLinkErrors[keyof RevokePublishedLinkErrors];
@@ -12316,6 +12688,10 @@ export type PurgeFilesErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type PurgeFilesError = PurgeFilesErrors[keyof PurgeFilesErrors];
@@ -12383,6 +12759,10 @@ export type PreviewPurgeErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type PreviewPurgeError = PreviewPurgeErrors[keyof PreviewPurgeErrors];
@@ -12448,6 +12828,10 @@ export type GetRevisionErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type GetRevisionError = GetRevisionErrors[keyof GetRevisionErrors];
@@ -12513,6 +12897,10 @@ export type SearchFilesErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type SearchFilesError = SearchFilesErrors[keyof SearchFilesErrors];
@@ -12591,7 +12979,7 @@ export type GetChangesErrors = {
      */
     500: ProblemDetails;
     /**
-     * This deployment does not serve the sync protocol version of the caller. The code is sync_protocol_unsupported. The request changed nothing, so the caller keeps its work, reads the served versions, and sends again after it holds a version that this deployment serves.
+     * The code is sync_protocol_unsupported when the deployment does not serve the sync protocol version of the caller. That refusal changes nothing. The caller keeps its work and reads the served versions before it sends again. The code is storage_unavailable when a storage dependency is temporarily unavailable.
      */
     503: ProblemDetails;
 };
@@ -12659,6 +13047,10 @@ export type GetSnapshotRevisionsErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type GetSnapshotRevisionsError = GetSnapshotRevisionsErrors[keyof GetSnapshotRevisionsErrors];
@@ -12735,7 +13127,7 @@ export type StartSnapshotErrors = {
      */
     500: ProblemDetails;
     /**
-     * This deployment does not serve the sync protocol version of the caller. The code is sync_protocol_unsupported. The request changed nothing, so the caller keeps its work, reads the served versions, and sends again after it holds a version that this deployment serves.
+     * The code is sync_protocol_unsupported when the deployment does not serve the sync protocol version of the caller. That refusal changes nothing. The caller keeps its work and reads the served versions before it sends again. The code is storage_unavailable when a storage dependency is temporarily unavailable.
      */
     503: ProblemDetails;
 };
@@ -12816,7 +13208,7 @@ export type GetSnapshotPageErrors = {
      */
     500: ProblemDetails;
     /**
-     * This deployment does not serve the sync protocol version of the caller. The code is sync_protocol_unsupported. The request changed nothing, so the caller keeps its work, reads the served versions, and sends again after it holds a version that this deployment serves.
+     * The code is sync_protocol_unsupported when the deployment does not serve the sync protocol version of the caller. That refusal changes nothing. The caller keeps its work and reads the served versions before it sends again. The code is storage_unavailable when a storage dependency is temporarily unavailable.
      */
     503: ProblemDetails;
 };
@@ -12900,6 +13292,10 @@ export type ListTasksErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ListTasksError = ListTasksErrors[keyof ListTasksErrors];
@@ -12975,6 +13371,10 @@ export type CreateTaskErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type CreateTaskError = CreateTaskErrors[keyof CreateTaskErrors];
@@ -13048,6 +13448,10 @@ export type ListCompletionsErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ListCompletionsError = ListCompletionsErrors[keyof ListCompletionsErrors];
@@ -13117,6 +13521,10 @@ export type CountTasksErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type CountTasksError = CountTasksErrors[keyof CountTasksErrors];
@@ -13192,6 +13600,10 @@ export type EmptyTaskTrashErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type EmptyTaskTrashError = EmptyTaskTrashErrors[keyof EmptyTaskTrashErrors];
@@ -13260,6 +13672,10 @@ export type GetTaskErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type GetTaskError = GetTaskErrors[keyof GetTaskErrors];
@@ -13339,6 +13755,10 @@ export type UpdateTaskErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type UpdateTaskError = UpdateTaskErrors[keyof UpdateTaskErrors];
@@ -13418,6 +13838,10 @@ export type CompleteTaskErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type CompleteTaskError = CompleteTaskErrors[keyof CompleteTaskErrors];
@@ -13497,6 +13921,10 @@ export type PurgeTaskErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type PurgeTaskError = PurgeTaskErrors[keyof PurgeTaskErrors];
@@ -13576,6 +14004,10 @@ export type ReopenTaskErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ReopenTaskError = ReopenTaskErrors[keyof ReopenTaskErrors];
@@ -13655,6 +14087,10 @@ export type RestoreTaskErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type RestoreTaskError = RestoreTaskErrors[keyof RestoreTaskErrors];
@@ -13734,6 +14170,10 @@ export type TrashTaskErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type TrashTaskError = TrashTaskErrors[keyof TrashTaskErrors];
@@ -13790,6 +14230,10 @@ export type GetTemplateSettingsErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type GetTemplateSettingsError = GetTemplateSettingsErrors[keyof GetTemplateSettingsErrors];
@@ -13861,6 +14305,10 @@ export type UpdateTemplateSettingsErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type UpdateTemplateSettingsError = UpdateTemplateSettingsErrors[keyof UpdateTemplateSettingsErrors];
@@ -13930,6 +14378,10 @@ export type ListDeletedFilesErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ListDeletedFilesError = ListDeletedFilesErrors[keyof ListDeletedFilesErrors];
@@ -14017,6 +14469,10 @@ export type RestoreFileErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type RestoreFileError = RestoreFileErrors[keyof RestoreFileErrors];
@@ -14052,6 +14508,10 @@ export type GetRootHealthErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type GetRootHealthError = GetRootHealthErrors[keyof GetRootHealthErrors];
@@ -14096,6 +14556,10 @@ export type GetLegalDocumentErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type GetLegalDocumentError = GetLegalDocumentErrors[keyof GetLegalDocumentErrors];
@@ -14283,6 +14747,10 @@ export type GetPublishedPageErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type GetPublishedPageError = GetPublishedPageErrors[keyof GetPublishedPageErrors];
@@ -14343,6 +14811,10 @@ export type OpenPublishedPageErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type OpenPublishedPageError = OpenPublishedPageErrors[keyof OpenPublishedPageErrors];
@@ -14400,6 +14872,10 @@ export type GetPublishedAttachmentErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type GetPublishedAttachmentError = GetPublishedAttachmentErrors[keyof GetPublishedAttachmentErrors];
@@ -14440,6 +14916,10 @@ export type GetReportPageErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type GetReportPageError = GetReportPageErrors[keyof GetReportPageErrors];
@@ -14495,6 +14975,10 @@ export type ReportPublishedLinkErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ReportPublishedLinkError = ReportPublishedLinkErrors[keyof ReportPublishedLinkErrors];
@@ -14554,6 +15038,10 @@ export type UnlockPublishedLinkErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type UnlockPublishedLinkError = UnlockPublishedLinkErrors[keyof UnlockPublishedLinkErrors];

@@ -73,8 +73,8 @@ export async function runTransaction<Built, T>(
   }
   try {
     const db = drizzle({ client });
-    await client.query('begin');
     try {
+      await client.query('begin');
       // A snapshot capture reads the files and the high-water cursor from
       // one stable view, so concurrent commits land after its cursor.
       if (options.isolation === 'repeatable-read') {

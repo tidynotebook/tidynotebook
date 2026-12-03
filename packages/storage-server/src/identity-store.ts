@@ -106,7 +106,7 @@ import {
   defaultConnectionTimeoutMs,
   WorkspaceUnavailableError,
 } from './workspace-store/index.ts';
-import { postgresFailure } from './workspace-store/errors.ts';
+import { operational, postgresFailure } from './workspace-store/errors.ts';
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -563,6 +563,9 @@ export function openIdentityStore(
         if (code === 'NA005') throw new WorkspaceInvitationsOff();
         throw error;
       }
+    } catch (error) {
+      const failure = operational(error);
+      throw failure.kind === 'unavailable' ? failure : error;
     } finally {
       client.release();
     }
