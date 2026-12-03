@@ -42,6 +42,7 @@ export type NoteMenuAction =
   | 'move'
   | 'duplicate'
   | 'copy-link'
+  | 'copy-markdown'
   | 'attach-image'
   | 'export'
   | 'move-to-trash';
@@ -59,8 +60,8 @@ export type NoteMenuRow = {
  * `header` is the menu of the open note in the frame header (record 0069).
  * `tree` is the menu of a note row of the tree, which the action button, a
  * right click and the keys open (record 0164). The tree menu acts on a note
- * that may not be open, so it offers Open and Copy link and not Attach an
- * image, which needs the editor of the note.
+ * that may not be open, so it offers Open. Copy as Markdown and Attach an
+ * image need the editor of the open note.
  */
 export type NoteMenuSurface = 'header' | 'tree';
 
@@ -113,7 +114,13 @@ const allRows: readonly (NoteMenuRow & {
     id: 'copy-link',
     label: 'Copy link',
     icon: 'copy-link',
-    surfaces: ['tree'],
+    surfaces: ['header', 'tree'],
+  },
+  {
+    id: 'copy-markdown',
+    label: 'Copy as Markdown',
+    icon: 'copy-markdown',
+    surfaces: ['header'],
   },
   {
     id: 'attach-image',

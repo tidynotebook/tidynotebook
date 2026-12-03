@@ -188,6 +188,13 @@ The list works without a connection, because this device reads your notes and
 answers. It then says that the links come from this device. A link that you
 type is in the list before you save it.
 
+## Copy the open note
+
+Open **Note actions** and select **Copy as Markdown** to copy the text in the
+editor, including edits you have not saved to the server. Select **Copy link**
+in the same menu to copy the address of the note. The person who opens the
+link needs access to the note. Both actions work offline.
+
 ## The menu of a row
 
 Each row of the tree has a menu. Open it in one of these ways:
