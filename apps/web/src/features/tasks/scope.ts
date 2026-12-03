@@ -3,7 +3,7 @@ import { listTasks, type ListTasksData } from '@notesapp/api-client';
 import { useWorkspace } from '../../app.tsx';
 import type { Task } from '@notesapp/core';
 import type { TaskListId } from './lists.ts';
-import { tasksWithPending } from './pending.ts';
+import { tasksWithPending, unappliedCompletions } from './pending.ts';
 import type { useTasks } from './use-tasks.ts';
 
 type RemoteList = NonNullable<NonNullable<ListTasksData['query']>['list']>;
@@ -39,6 +39,7 @@ export function useTaskScope(
     key: string;
     tasks: readonly Task[];
     refusals: readonly { workspaceId: string; count: number }[];
+    unapplied: ReadonlyMap<string, ReturnType<typeof unappliedCompletions>>;
   } | null>(null);
   useEffect(() => {
     if (!request || !store || !accountId || !spaces.length) return;
@@ -72,6 +73,7 @@ export function useTaskScope(
               tasks: view.tasks,
               workspaceId: space.workspaceId,
               count: queue.filter((entry) => entry.refusal !== null).length,
+              unapplied: unappliedCompletions(queue),
             };
           }),
       );
@@ -81,6 +83,9 @@ export function useTaskScope(
           tasks: pages.flatMap(({ tasks }) => tasks),
           refusals: pages.flatMap(({ workspaceId, count }) =>
             count ? [{ workspaceId, count }] : [],
+          ),
+          unapplied: new Map(
+            pages.map(({ workspaceId, unapplied }) => [workspaceId, unapplied]),
           ),
         });
     }
@@ -163,6 +168,13 @@ export function useTaskScope(
       ...(local.refused ? [{ workspaceId, count: local.refused }] : []),
       ...(request && page?.key === key ? page.refusals : []),
     ],
+    unapplied: (task: Task) =>
+      (task.workspaceId === workspaceId
+        ? local.unapplied
+        : request && page?.key === key
+          ? page.unapplied.get(task.workspaceId)
+          : undefined
+      )?.get(task.id),
     all: !!request,
   };
 }

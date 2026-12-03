@@ -270,8 +270,8 @@ function TaskListContent({
   for (const { task, completion } of rows) {
     if (completion && !latest.has(task.id)) latest.set(task.id, completion.id);
   }
-  const ids = () => ({
-    mutationId: generateUUID(),
+  const ids = (mutationId = generateUUID()) => ({
+    mutationId,
     deviceId: view.store?.deviceId ?? '',
   });
   async function enqueue(target: string, command: QueuedTaskCommand) {
@@ -375,6 +375,7 @@ function TaskListContent({
     task: Task,
     completion?: TaskCompletion,
     trigger?: HTMLButtonElement,
+    mutationId?: string,
   ) {
     const focused = trigger === document.activeElement ? trigger : undefined;
     const next = focused && rowFocusTarget(focused, 1, 'row');
@@ -384,7 +385,7 @@ function TaskListContent({
       const saved = await completeTaskFromList(
         task,
         completion,
-        ids(),
+        ids(mutationId),
         enqueue,
         { selected, groups, context: completionContext },
       );
@@ -417,8 +418,10 @@ function TaskListContent({
           heading.focus();
         }
       }
+      return saved;
     } catch {
       setFailure('The task change could not be saved on this device.');
+      return false;
     }
   }
   const closeAdd = (restoreFocus: boolean) => {
@@ -567,7 +570,9 @@ function TaskListContent({
         detailOpener,
         addButton,
       }}
-      complete={(completion) => complete(selected, completion)}
+      complete={async (completion) => {
+        await complete(selected, completion);
+      }}
       copy={() => void copyTask(selected)}
       phone={!!side.drawer}
       overlay={side.overlay}
@@ -765,6 +770,7 @@ function TaskListContent({
                   scope.roles.get(task.workspaceId) !== 'viewer' &&
                   (!completion || latest.get(task.id) === completion.id)
                 }
+                unapplied={scope.unapplied(task)}
                 readOnly={taskReadOnly(task)}
                 now={(completion ? completion.due : task.due) ? now : 0}
                 zone={view.zoneOf(task)}
