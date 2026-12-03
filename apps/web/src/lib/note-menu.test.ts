@@ -34,6 +34,7 @@ await test('the menu groups its rows by what they act on', () => {
       'copy-markdown',
       'attach-image',
       'export',
+      'print',
     ],
   );
 });
@@ -53,6 +54,7 @@ await test('a row with no dialog behind it is absent', () => {
     'copy-markdown',
     'attach-image',
     'export',
+    'print',
   ]);
 });
 

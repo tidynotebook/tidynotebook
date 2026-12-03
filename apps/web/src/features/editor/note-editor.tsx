@@ -85,6 +85,7 @@ import { TableMenu } from './table-menu.tsx';
 import { NoteScrollEdges } from './note-scroll-edges.tsx';
 import { NoteHeader } from './note-header.tsx';
 import { NoteHeaderActions } from './note-header-actions.tsx';
+import { usePrintNote } from './use-print-note.ts';
 import { useInsertTemplate } from './insert-template.ts';
 import { useImageUpload } from './image-upload.ts';
 import { useNoteLinkSource } from './note-link-source.ts';
@@ -1385,6 +1386,12 @@ const NoteEditorBody = memo(function NoteEditorBody({
     });
   }, [workspaceId, fileId]);
 
+  const printNote = usePrintNote(
+    { fileId, workspaceId, store, accountId, recentAttachments },
+    textReaderRef,
+    validPathRef,
+    setEditorNotice,
+  );
   const headingLinks = useHeadingLinks(viewRef, workspaceId, fileId);
 
   // Register note actions without replacing them on each keystroke.
@@ -1396,6 +1403,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
       duplicate: duplicateNote,
       attachImage,
       exportMarkdown,
+      printNote,
       copyMarkdown: copyNote.run,
       publish: publishNote,
       format: runFormat,
@@ -1413,6 +1421,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
       duplicateNote,
       attachImage,
       exportMarkdown,
+      printNote,
       copyNote.run,
       headingLinks.action,
       publishNote,
@@ -1474,6 +1483,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
         onDuplicate={duplicateNote}
         onAttachImage={attachImage}
         onExport={exportMarkdown}
+        onPrint={printNote}
         onPublish={onPublish}
         onDelete={deleteNoteAndLeave}
       />

@@ -438,6 +438,8 @@ export type DiagramFrameOptions = {
   readonly onStatus?: (status: 'pending' | 'ready' | 'source') => void;
   /** The palette the frame renders with. */
   readonly theme: DiagramTheme;
+  /** A separate surface can supply its own colours in palette order. */
+  readonly palette?: readonly string[];
   /**
    * The path of the built frame document, for example `diagram/frame.html`.
    * A plain path string on purpose: application URL construction belongs to
@@ -661,7 +663,7 @@ export function createDiagramFrame(options: DiagramFrameOptions): {
         requestId,
         source: options.source,
         theme: options.theme,
-        palette: activePalette(),
+        palette: options.palette ?? activePalette(),
         expanded: options.expanded ?? false,
       };
       // The frame runs with an opaque origin (`sandbox` without

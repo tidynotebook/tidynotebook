@@ -52,6 +52,7 @@ export type NoteHeaderActionsProps = {
   readonly onDuplicate: () => void;
   readonly onAttachImage: () => void;
   readonly onExport: () => void;
+  readonly onPrint: () => void;
   readonly onPublish: (() => void) | undefined;
   readonly onDelete: () => void;
 };
@@ -84,6 +85,7 @@ export function NoteHeaderActions({
   onDuplicate,
   onAttachImage,
   onExport,
+  onPrint,
   onPublish,
   onDelete,
 }: NoteHeaderActionsProps): ReactNode {
@@ -101,6 +103,7 @@ export function NoteHeaderActions({
     'copy-markdown': onCopyText,
     'attach-image': onAttachImage,
     export: onExport,
+    print: onPrint,
     'move-to-trash': onDelete,
   };
 
@@ -112,6 +115,7 @@ export function NoteHeaderActions({
       readOnly &&
       row.id !== 'history' &&
       row.id !== 'export' &&
+      row.id !== 'print' &&
       row.id !== 'copy-link' &&
       row.id !== 'copy-markdown'
     )

@@ -1,0 +1,72 @@
+[data-note-print] {
+  position: fixed;
+  inset: 0 auto auto 100%;
+  width: 170mm;
+  visibility: hidden;
+  color: var(--notes-text-strong);
+  overflow-wrap: anywhere;
+}
+
+@media print {
+  body:has(> [data-note-print]) > :not([data-note-print]) {
+    display: none;
+  }
+
+  [data-note-print] {
+    position: static;
+    visibility: visible;
+    width: auto;
+  }
+
+  [data-note-print] :is(h1, h2, h3, h4, h5, h6) {
+    break-after: avoid;
+    margin-block: 1em 0.4em;
+  }
+
+  [data-note-print] :is(p, ul, ol, figure, table, blockquote, pre) {
+    margin-block: 0.55em;
+  }
+
+  [data-note-print] :is(ul, ol, blockquote) {
+    padding-inline-start: 1.5em;
+  }
+  [data-note-print] ul {
+    list-style: disc;
+  }
+  [data-note-print] ol {
+    list-style: decimal;
+  }
+  [data-note-print] .task-list-item {
+    list-style: none;
+  }
+  [data-note-print] .notes-task-mark {
+    display: none;
+  }
+  [data-note-print] a {
+    text-decoration: underline;
+  }
+  [data-note-print] pre {
+    white-space: pre-wrap;
+  }
+
+  [data-note-print] table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+  }
+
+  [data-note-print] :is(th, td) {
+    border: 1px solid var(--notes-border);
+    padding: 0.3em 0.5em;
+    vertical-align: top;
+  }
+
+  [data-note-print] :is(img, .notes-diagram) {
+    max-width: 100%;
+    break-inside: avoid;
+  }
+
+  [data-note-print] img {
+    max-height: 230mm;
+  }
+}
