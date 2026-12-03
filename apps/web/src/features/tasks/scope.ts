@@ -38,6 +38,7 @@ export function useTaskScope(
   const [page, setPage] = useState<{
     key: string;
     tasks: readonly Task[];
+    refusals: readonly { workspaceId: string; count: number }[];
   } | null>(null);
   useEffect(() => {
     if (!request || !store || !accountId || !spaces.length) return;
@@ -52,26 +53,36 @@ export function useTaskScope(
         spaces
           .filter((s) => s.workspaceId !== workspaceId)
           .map(async (space) => {
-            const [tasks, queue] = await Promise.all([
-              cache.tasks.readList(account, space.workspaceId, remoteList),
-              cache.tasks.list(account, space.workspaceId),
-            ]);
-            return (
-              await tasksWithPending(
-                tasks,
-                [],
-                queue,
-                account,
-                space.workspaceId,
-                space.role,
-                zoneOf,
-                Date.now(),
-              )
-            ).tasks;
+            const { tasks, completions, queue } = await cache.tasks.readView(
+              account,
+              space.workspaceId,
+              remoteList,
+            );
+            const view = await tasksWithPending(
+              tasks,
+              completions,
+              queue,
+              account,
+              space.workspaceId,
+              space.role,
+              zoneOf,
+              Date.now(),
+            );
+            return {
+              tasks: view.tasks,
+              workspaceId: space.workspaceId,
+              count: queue.filter((entry) => entry.refusal !== null).length,
+            };
           }),
       );
       if (!controller.signal.aborted && pass === generation)
-        setPage({ key, tasks: pages.flat() });
+        setPage({
+          key,
+          tasks: pages.flatMap(({ tasks }) => tasks),
+          refusals: pages.flatMap(({ workspaceId, count }) =>
+            count ? [{ workspaceId, count }] : [],
+          ),
+        });
     }
     let refreshing = false;
     let refreshAgain = false;
@@ -148,6 +159,10 @@ export function useTaskScope(
     ],
     names: new Map(spaces.map((s) => [s.workspaceId, s.name])),
     roles: new Map(spaces.map((s) => [s.workspaceId, s.role])),
+    refusals: [
+      ...(local.refused ? [{ workspaceId, count: local.refused }] : []),
+      ...(request && page?.key === key ? page.refusals : []),
+    ],
     all: !!request,
   };
 }

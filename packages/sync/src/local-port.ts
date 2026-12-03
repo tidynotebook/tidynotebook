@@ -1408,7 +1408,10 @@ export type LocalStore = {
    * replaces a dirty working copy. A draft that differs from the snapshot
    * head counts as local work.
    */
-  activateSnapshot(token: string): Promise<void>;
+  activateSnapshot(
+    token: string,
+    taskAnswers?: readonly import('./task-queue.ts').TaskQueueEntry[],
+  ): Promise<void>;
 
   /** The commit ordered position this device consumed, or `null`. */
   readCursor(
@@ -1434,6 +1437,7 @@ export type LocalStore = {
     changes: readonly RemoteChange[],
     nextCursor: string,
     syncVersion?: number,
+    taskAnswers?: readonly import('./task-queue.ts').TaskQueueEntry[],
   ): Promise<void>;
 
   /**

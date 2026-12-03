@@ -15,14 +15,13 @@ import {
   type RestoreTaskInput,
   type TrashTaskInput,
   type UpdateTaskInput,
-  type TaskMutation,
-  type EmptiedTaskTrash,
 } from '@notesapp/api-client';
 import {
   requestDigest,
   type Task,
   type TaskCompletion,
   type TaskMember,
+  type TaskWriteResult,
 } from '@notesapp/core';
 import { toProblem } from './problem.ts';
 import {
@@ -49,6 +48,7 @@ export type TaskQueueEntry = {
   readonly digest: string;
   readonly refusal: string | null;
   readonly conflicts: readonly string[];
+  readonly accepted?: AcceptedTaskAnswer;
 };
 
 export type TaskDirectoryMember = TaskMember & {
@@ -56,7 +56,9 @@ export type TaskDirectoryMember = TaskMember & {
   readonly colorSlot?: number;
 };
 
-export type TaskAnswer = TaskMutation | EmptiedTaskTrash;
+export type TaskAnswer =
+  TaskWriteResult | { readonly taskIds: readonly string[] };
+type AcceptedTaskAnswer = Exclude<TaskAnswer, { kind: 'refused' }>;
 export type TaskQueueStore = {
   readMembers(
     accountId: string,
@@ -89,6 +91,15 @@ export type TaskQueueStore = {
   ): Promise<{
     tasks: readonly Task[];
     completions: readonly TaskCompletion[];
+  }>;
+  readView(
+    accountId: string,
+    workspaceId: string,
+    list?: string,
+  ): Promise<{
+    tasks: readonly Task[];
+    completions: readonly TaskCompletion[];
+    queue: readonly TaskQueueEntry[];
   }>;
   enqueue(
     accountId: string,
@@ -177,7 +188,7 @@ export async function pushTaskQueue(
 ): Promise<PushOutcome> {
   const entries = await store.list(accountId, workspaceId);
   for (const entry of entries) {
-    if (entry.refusal !== null) continue;
+    if (entry.refusal !== null || entry.accepted) continue;
     const outcome = await sendWithRetry(ctx, (signal) =>
       send(entry.command, signal),
     );

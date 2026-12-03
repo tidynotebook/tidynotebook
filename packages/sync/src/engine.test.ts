@@ -74,6 +74,7 @@ class FakeStore implements LocalStore {
     cacheList: () => Promise.resolve(),
     list: () => Promise.resolve([]),
     read: () => Promise.resolve({ tasks: [], completions: [] }),
+    readView: () => Promise.resolve({ tasks: [], completions: [], queue: [] }),
     enqueue: () => {
       throw new Error('Unexpected task command');
     },
