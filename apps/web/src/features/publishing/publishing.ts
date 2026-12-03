@@ -169,6 +169,29 @@ export function linkTitle(
     : displayNoteName(note.path);
 }
 
+export function openableLinkScope(
+  link: OwnedLink,
+  notes: readonly { readonly fileId: string; readonly path: string }[],
+  emptyFolders: readonly string[],
+  now: number,
+): PublicationScope | null {
+  if (
+    link.takenDown ||
+    (link.expiresAt !== null && Date.parse(link.expiresAt) <= now)
+  )
+    return null;
+  const { scope } = link;
+  if (scope.kind === 'note')
+    return notes.some((note) => note.fileId === scope.fileId) ? scope : null;
+  const prefix = scope.path + '/';
+  return notes.some((note) => note.path.startsWith(prefix)) ||
+    emptyFolders.some(
+      (folder) => folder === scope.path || folder.startsWith(prefix),
+    )
+    ? scope
+    : null;
+}
+
 /**
  * The facts about one link, in the order the row states them.
  *

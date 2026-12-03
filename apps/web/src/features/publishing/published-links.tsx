@@ -3,6 +3,7 @@ import {
   Inline,
   Button,
   EmptyState,
+  focusOutline,
   LinkIcon,
   ListRow,
   MetaFacts,
@@ -22,8 +23,8 @@ import {
  * stay there while the workspace holds no link.
  *
  * No entry of this screen holds a token. The create answer is the one answer
- * of the whole interface that carries one, so a row here names what the link
- * opens and never how to open it. The screen reports no reader count, because
+ * of the whole interface that carries one. A row can open the original inside
+ * the workspace. The screen reports no reader count, because
  * the reader path counts nothing, as decision 0031 states.
  *
  * Revoke acts at once and asks nothing. A person revokes a link because it
@@ -45,7 +46,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import {
   listPublishedLinks,
   revokePublishedLink,
@@ -60,6 +61,7 @@ import {
   linkFacts,
   linkTitle,
   notesInScope,
+  openableLinkScope,
   shownLinkFacts,
   sortLinks,
 } from './publishing.ts';
@@ -208,6 +210,13 @@ function PublishedLinksList({
             <ul className={pageListClassName()}>
               {rows.map((link) => {
                 const name = linkTitle(link.scope, notes);
+                const target = openableLinkScope(
+                  link,
+                  notes,
+                  files.emptyFolders,
+                  now,
+                );
+                const home = `/w/${workspaceId}`;
                 const facts = linkFacts(
                   link,
                   notesInScope(link.scope, notes),
@@ -226,9 +235,32 @@ function PublishedLinksList({
                       <LinkIcon />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="m-0 truncate text-body text-strong">
-                        {name}
-                      </p>
+                      {target === null ? (
+                        <p className="m-0 truncate text-body text-strong">
+                          {name}
+                        </p>
+                      ) : (
+                        <Link
+                          to={
+                            target.kind === 'note'
+                              ? `${home}/notes/${target.fileId}`
+                              : home
+                          }
+                          state={
+                            target.kind === 'folder'
+                              ? { revealFolder: target.path }
+                              : undefined
+                          }
+                          className={`block truncate text-body text-accent underline ${focusOutline}`}
+                          aria-label={
+                            target.kind === 'note'
+                              ? `Open note ${name}`
+                              : `Show folder ${name}`
+                          }
+                        >
+                          {name}
+                        </Link>
+                      )}
                       <MetaFacts facts={facts.slice(0, shownLinkFacts)} />
                     </div>
                     {link.takenDown ? null : (

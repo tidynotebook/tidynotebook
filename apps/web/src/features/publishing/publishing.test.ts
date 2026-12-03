@@ -9,6 +9,7 @@ import {
   linkTitle,
   noteCountPhrase,
   notesInScope,
+  openableLinkScope,
   parseExpiryChoice,
   publishedLinkAddress,
   publishFailureSentence,
@@ -104,6 +105,46 @@ await test('a link to a note that left the list says so', () => {
 
 await test('a folder link takes its folder', () => {
   assert.equal(linkTitle({ kind: 'folder', path: 'trip' }, []), 'trip');
+});
+
+await test('only active links with an original in the workspace can open it', () => {
+  const link: OwnedLink = {
+    publicationId: 'publication',
+    scope: { kind: 'note', fileId: 'a' },
+    createdAt: new Date(now).toISOString(),
+    expiresAt: null,
+    passwordProtected: true,
+    takenDown: false,
+  };
+  const notes = [{ fileId: 'a', path: 'New folder/journal.md' }];
+  assert.deepEqual(openableLinkScope(link, notes, [], now), link.scope);
+  assert.equal(openableLinkScope(link, [], [], now), null);
+  assert.equal(
+    openableLinkScope({ ...link, takenDown: true }, notes, [], now),
+    null,
+  );
+  assert.equal(
+    openableLinkScope(
+      { ...link, expiresAt: new Date(now).toISOString() },
+      notes,
+      [],
+      now,
+    ),
+    null,
+  );
+  const folder: OwnedLink = {
+    ...link,
+    scope: { kind: 'folder', path: 'New folder' },
+  };
+  assert.deepEqual(openableLinkScope(folder, notes, [], now), folder.scope);
+  assert.deepEqual(
+    openableLinkScope(folder, [], ['New folder/Empty'], now),
+    folder.scope,
+  );
+  assert.equal(
+    openableLinkScope(folder, [], ['New folder named similar'], now),
+    null,
+  );
 });
 
 await test('an expiry reads as words and never as a stored instant', () => {
