@@ -170,6 +170,13 @@ one click does. To change the text of a link, move the cursor into it with an
 arrow key, or select the text next to it. The link then shows its Markdown
 source, and you can edit it. **Alt + Enter** opens the link at the cursor.
 
+### Copy a link to a heading
+
+Open **Search** and select **Copy link to a heading**. Select a heading to
+copy its address. The link opens the note at that heading for a person with
+access. If the app cannot find the heading, it opens the top of the note.
+You can copy the link offline.
+
 ## See what links to a note
 
 **Links to this note** is at the side of the open note. It lists the notes that

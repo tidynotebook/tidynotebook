@@ -1581,6 +1581,7 @@ function ShellFrame({
                 );
               },
             },
+            noteActions.headingLinkAction,
             ...(noteActions.moveToFolder === null
               ? []
               : [

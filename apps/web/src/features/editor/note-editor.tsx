@@ -102,6 +102,7 @@ import {
   nameStillPending,
 } from '../../lib/note-name-commit.ts';
 import { shouldFocusNewNoteOnOpen } from '../../lib/note-name-input.ts';
+import { HeadingLinkTarget, useHeadingLinks } from './heading-links.tsx';
 import { useHeadingName } from './heading-name.ts';
 import { duplicateNote as makeCopy } from '../notes/duplicate-note.ts';
 import { NoteSide } from './note-side.tsx';
@@ -239,6 +240,7 @@ export function NoteEditor(props: NoteEditorProps): ReactNode {
   );
   return (
     <ActiveNoteScope>
+      <HeadingLinkTarget />
       <LongNoteMetricsScope initialText={props.initialText}>
         <NoteEditorBody
           {...props}
@@ -1383,6 +1385,8 @@ const NoteEditorBody = memo(function NoteEditorBody({
     });
   }, [workspaceId, fileId]);
 
+  const headingLinks = useHeadingLinks(viewRef, workspaceId, fileId);
+
   // Register note actions without replacing them on each keystroke.
   const noteScreenActions = useMemo<NoteScreenActions>(
     () => ({
@@ -1399,6 +1403,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
       // registers nothing, and the frame imports no editor code (record
       // 0177).
       formatRows: () => formatPaletteRows(formatContextRef.current),
+      headingLinkAction: headingLinks.action,
       insertTemplate,
     }),
     [
@@ -1409,6 +1414,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
       attachImage,
       exportMarkdown,
       copyNote.run,
+      headingLinks.action,
       publishNote,
       runFormat,
       insertTemplate,
@@ -1570,7 +1576,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
           />
         </div>
       </div>
-      {imageUndo.toast ?? copyNote.toast}
+      {imageUndo.toast ?? headingLinks.toast ?? copyNote.toast}
     </Inset>
   );
 });
