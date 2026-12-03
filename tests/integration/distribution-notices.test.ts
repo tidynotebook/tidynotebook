@@ -63,14 +63,7 @@ await test('documentation search retains its Wasm terms and locked preferred sou
       join(licenses, 'borrowed-work/pagefind-wasm-notices.txt'),
       'utf8',
     ),
-    /pagefind_microjson@0\.1\.4[\s\S]*GPL-3\.0-only/,
-  );
-  assert.match(
-    await readFile(
-      join(licenses, 'borrowed-work/pagefind-wasm-notices.txt'),
-      'utf8',
-    ),
-    /GNU GENERAL PUBLIC LICENSE/,
+    /hifijson@0\.5\.0\nLicense: MIT\n[^\n]+\n[^\n]+\n\n[^\n]+\nPermission is hereby granted/,
   );
   assert.match(
     await readFile(join(licenses, 'PAGEFIND-SOURCE.txt'), 'utf8'),
@@ -81,7 +74,7 @@ await test('documentation search retains its Wasm terms and locked preferred sou
       join(licenses, 'borrowed-work/rust-runtime/THIRD-PARTY-RUST-NOTICES.txt'),
       'utf8',
     ),
-    /addr2line 0\.25\.1/,
+    /addr2line 0\.27\.1/,
   );
   const expected = await readFile(
     join(repository, 'tools/pagefind-sources.json'),
@@ -143,8 +136,8 @@ await test('readers can request full notices and Pagefind source from the built 
           'licenses/borrowed-work/pagefind-wasm-notices.txt',
           'licenses/PAGEFIND-SOURCE.txt',
           'licenses/pagefind-source/manifest.json',
-          'licenses/pagefind-source/pagefind-v1.5.2.tar.gz',
-          'licenses/pagefind-source/pagefind_microjson-0.1.4.crate',
+          'licenses/pagefind-source/pagefind-v1.6.0.tar.gz',
+          'licenses/pagefind-source/hifijson-0.5.0.crate',
         ],
       },
     ];

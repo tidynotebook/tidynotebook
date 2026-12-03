@@ -121,8 +121,8 @@ function rootSchemas(operation: OperationEntry): Json[] {
  * keeps it next to the `$ref` that replaces the rest.
  */
 function withoutMeta(schema: Json): Json {
-  const { $schema, ...rest } = schema;
-  void $schema;
+  const rest = { ...schema };
+  delete rest['$schema'];
   return rest;
 }
 
