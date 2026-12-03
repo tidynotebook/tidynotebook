@@ -262,6 +262,11 @@ await test('the marked row is always a row of the list', () => {
   assert.equal(activeRowIndex(4, 0), -1);
 });
 
+await test('an unselected suggestion does not become the default action', () => {
+  assert.equal(activeRowIndex(-1, 1, false), -1);
+  assert.equal(activeRowIndex(0, 1, false), 0);
+});
+
 await test('a note row names the note once and its folder once', () => {
   // The defect this covers: a row showed the whole path as its title and the
   // folder again at its end, so a result read `Work/Plan ... Work`.

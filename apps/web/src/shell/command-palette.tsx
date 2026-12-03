@@ -8,6 +8,7 @@ import {
   bareFieldClassName,
   Button,
   Dialog,
+  DialogClose,
   useDialogListInset,
   DialogList,
   DialogListGroup,
@@ -114,6 +115,7 @@ type Row =
       readonly kind: 'action';
       readonly id: string;
       readonly action: PaletteAction;
+      readonly suggested?: true;
     }
   | {
       readonly kind: 'choice';
@@ -252,6 +254,7 @@ export function CommandPalette({
     >
       <PaletteDialog
         {...props}
+        onClose={() => onOpenChange(false)}
         closeThen={(work) => {
           setChosen({ run: work });
           onOpenChange(false);
@@ -270,7 +273,9 @@ function PaletteDialog({
   accountId,
   actions: readActions,
   closeThen,
+  onClose,
 }: PaletteProps & {
+  readonly onClose: () => void;
   /** Closes the palette, then runs one piece of work. */
   readonly closeThen: (work: () => void) => void;
 }): ReactNode {
@@ -337,6 +342,7 @@ function PaletteDialog({
         kind: 'action',
         id: 'palette-action-add-task',
         action: addTask,
+        suggested: true,
       });
     }
     const needle = query.trim().toLocaleLowerCase();
@@ -439,10 +445,12 @@ function PaletteDialog({
     closeThen(action.run);
   };
 
-  // The marked row, which is always a row of the list (`activeRowIndex`).
+  // A suggested task needs a selection before Enter can open it.
+  const first = rows[0];
   const active = activeRowIndex(
     rows.findIndex((row) => row.id === selected),
     rows.length,
+    first?.kind !== 'action' || !first.suggested,
   );
   const activeId = rows[active]?.id;
   const select = (index: number): void => setSelected(rows[index]?.id ?? null);
@@ -454,7 +462,14 @@ function PaletteDialog({
   const firstNote = rows.findIndex((row) => row.kind === 'note');
   const firstAction = rows.findIndex((row) => row.kind === 'action');
   const firstChoice = rows.findIndex((row) => row.kind === 'choice');
-  const placeholder = step?.placeholder ?? 'Search notes, or type an action';
+  const placeholder = step?.placeholder ?? 'Search notes, tasks, and actions';
+  const searchStatus = content.pending
+    ? 'Searching...'
+    : query.trim() !== '' && firstNote < 0 && firstTask < 0
+      ? 'No notes or tasks match.'
+      : rows.length === 0
+        ? 'No notes or actions are available.'
+        : '';
   const announcement =
     step === null || stepAction === null || stepChoices === null
       ? ''
@@ -483,7 +498,9 @@ function PaletteDialog({
           type="text"
           className={bareFieldClassName()}
           value={query}
-          placeholder={placeholder}
+          placeholder={
+            step === null && contentInset === 4 ? 'Search' : placeholder
+          }
           aria-label={placeholder}
           role="combobox"
           aria-autocomplete="list"
@@ -498,11 +515,7 @@ function PaletteDialog({
               select(rows.length === 0 ? 0 : (active + 1) % rows.length);
             } else if (event.key === 'ArrowUp') {
               event.preventDefault();
-              select(
-                rows.length === 0
-                  ? 0
-                  : (active - 1 + rows.length) % rows.length,
-              );
+              select(active <= 0 ? rows.length - 1 : active - 1);
             } else if (event.key === 'Home') {
               event.preventDefault();
               select(0);
@@ -522,9 +535,13 @@ function PaletteDialog({
             }
           }}
         />
-        <span className="hidden shrink-0 sm:inline">
-          <KeyHint keys="Escape" />
-        </span>
+        {contentInset === 4 ? (
+          <DialogClose label="Close search" onClose={onClose} />
+        ) : (
+          <span className="hidden shrink-0 sm:inline">
+            <KeyHint keys="Escape" />
+          </span>
+        )}
       </Inline>
       <p className="sr-only" aria-live="polite">
         {announcement}
@@ -549,6 +566,16 @@ function PaletteDialog({
           >
             In {workspaceName}
             {content.offline ? ' · Offline, results from this device' : ''}
+          </Inset>
+        ) : null}
+        {step === null && searchStatus !== '' ? (
+          <Inset
+            padX={contentInset}
+            as="p"
+            className="text-secondary text-muted"
+            role="status"
+          >
+            {searchStatus}
           </Inset>
         ) : null}
         <DialogList
@@ -699,28 +726,8 @@ function PaletteDialog({
           ))}
         </DialogList>
       </Stack>
-      {step === null || stepChoices === null ? (
-        content.pending ? (
-          <Inset
-            padX={contentInset}
-            as="p"
-            className="text-secondary text-muted"
-            role="status"
-          >
-            Searching...
-          </Inset>
-        ) : rows.length === 0 ? (
-          <Inset
-            padX={contentInset}
-            as="p"
-            className="text-secondary text-muted"
-            role="status"
-          >
-            No note and no action matches that.
-          </Inset>
-        ) : null
-      ) : stepChoices.status === 'loading' ||
-        stepChoices.status === 'unavailable' ? (
+      {step === null || stepChoices === null ? null : stepChoices.status ===
+          'loading' || stepChoices.status === 'unavailable' ? (
         <Inset padX={contentInset} as="div">
           {stepChoices.status === 'loading' ? (
             <LoadingState shape="list" rows={3} label={stepChoices.label} />
