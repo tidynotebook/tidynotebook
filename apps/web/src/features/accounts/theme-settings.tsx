@@ -276,6 +276,11 @@ export function ThemeSettings(): ReactNode {
               );
             })}
           </Grid>
+          {theme.theme.appearance === theme.resolved ? null : (
+            <Notice
+              message={`${theme.theme.name} uses ${theme.theme.appearance === 'dark' ? 'Dark' : 'Light'} mode. Your mode setting applies to themes with both modes.`}
+            />
+          )}
         </Stack>
         <Stack gap={2} pad={0} className="border-0">
           <legend className="sr-only">Theme</legend>

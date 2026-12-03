@@ -405,8 +405,15 @@ export default function FolderTreeView({
           </Inset>
         ) : null}
         {creating === '' && !includeRoot ? inlineRow : null}
-        {rows.map((row) => {
+        {rows.map((row, index) => {
           const chosen = row.path === selected;
+          const description =
+            row.path === currentFolder
+              ? 'Current folder'
+              : row.disabled
+                ? disabledNote?.(row.path)
+                : null;
+          const descriptionId = `${id}-folder-${String(index)}-description`;
           return (
             <Fragment key={row.path === '' ? '\u0000root' : row.path}>
               <div
@@ -415,6 +422,8 @@ export default function FolderTreeView({
                   else rowRefs.current.set(row.path, element);
                 }}
                 role="treeitem"
+                aria-label={row.name}
+                aria-describedby={description ? descriptionId : undefined}
                 aria-level={row.level}
                 aria-selected={chosen}
                 aria-expanded={row.hasChildren ? row.expanded : undefined}
@@ -480,15 +489,14 @@ export default function FolderTreeView({
                       >
                         {row.name}
                       </span>
-                      {row.path === currentFolder || row.disabled ? (
+                      {description ? (
                         <Inset
+                          id={descriptionId}
                           padX={{ fine: 0, coarse: 6 }}
                           as="span"
                           className="shrink-0 text-secondary text-muted pointer-coarse:basis-full"
                         >
-                          {row.path === currentFolder
-                            ? 'Current folder'
-                            : disabledNote?.(row.path)}
+                          {description}
                         </Inset>
                       ) : null}
                     </Inline>

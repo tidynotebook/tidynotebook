@@ -32,6 +32,7 @@ import { useDocumentTitle } from '../../shell/document-title.ts';
 import { AuthFrame } from './accounts.tsx';
 import { AccountFeature } from './account-feature.tsx';
 import type { LegalDocuments } from '@notesapp/api-client';
+import { useAuthValidationFocus } from './auth-validation-focus.ts';
 
 /** The one sentence of a reset link that opens nothing. */
 const invalidLink =
@@ -139,27 +140,36 @@ function ForgotPasswordForm({
 export function ResetPasswordPage(): ReactNode {
   const location = useLocation();
   const session = useSession();
+  const focusInvalid = useAuthValidationFocus();
   const token = resetTokenOf(location.hash);
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [reveal, setReveal] = useState(false);
-  const [fieldError, setFieldError] = useState('');
+  const [fieldError, setFieldError] = useState<{
+    readonly field: 'password' | 'confirmation';
+    readonly message: string;
+  } | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [expired, setExpired] = useState(token === null);
   useDocumentTitle('Choose a new password');
 
-  const submit = async (): Promise<void> => {
+  const submit = async (form: HTMLFormElement): Promise<void> => {
     if (token === null) return;
-    setFieldError('');
+    setFieldError(null);
     const problem = passwordProblem(password);
     if (problem !== null) {
-      setFieldError(problem);
+      setFieldError({ field: 'password', message: problem });
+      focusInvalid(form);
       return;
     }
     if (confirmation !== password) {
-      setFieldError('The two passwords are not the same.');
+      setFieldError({
+        field: 'confirmation',
+        message: 'The two passwords are not the same.',
+      });
+      focusInvalid(form);
       return;
     }
     setBusy(true);
@@ -176,7 +186,11 @@ export function ResetPasswordPage(): ReactNode {
     // other refusal of the request means that the link does not work.
     const code = problemCode(result.error);
     if (code === 'password_breached') {
-      setFieldError(problemMessage(result.error));
+      setFieldError({
+        field: 'password',
+        message: problemMessage(result.error),
+      });
+      focusInvalid(form);
       return;
     }
     if ((result.response?.status ?? 0) === 400) {
@@ -245,7 +259,7 @@ export function ResetPasswordPage(): ReactNode {
       <Form
         onSubmit={(event): void => {
           event.preventDefault();
-          void submit();
+          void submit(event.currentTarget);
         }}
       >
         <TextField
@@ -257,7 +271,9 @@ export function ResetPasswordPage(): ReactNode {
           hint={passwordRule}
           required
           autoFocus
-          error={fieldError}
+          error={
+            fieldError?.field === 'password' ? fieldError.message : undefined
+          }
           onChange={setPassword}
         />
         <TextField
@@ -267,6 +283,11 @@ export function ResetPasswordPage(): ReactNode {
           inputType={reveal ? 'text' : 'password'}
           autoComplete="new-password"
           required
+          error={
+            fieldError?.field === 'confirmation'
+              ? fieldError.message
+              : undefined
+          }
           onChange={setConfirmation}
         />
         <Inset as="div">
