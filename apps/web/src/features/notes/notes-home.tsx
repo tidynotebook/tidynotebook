@@ -154,6 +154,7 @@ function NoteGroupList({
           >
             <Link
               className={rowClassName({
+                density: 'pageLink',
                 inset: false,
                 contentEdge: true,
                 className: 'ui-list-row min-w-0 flex-1',

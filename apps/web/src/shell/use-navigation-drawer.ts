@@ -62,41 +62,53 @@ export function useNavigationDrawer(
     }
     drawerWasOpenRef.current = true;
     const sidebar = panel.current;
-    /** Preserve native keyboard order inside the phone overlay. */
-    const focusable = (): HTMLElement[] =>
-      sidebar === null
-        ? []
-        : Array.from(
-            sidebar.querySelectorAll<HTMLElement>(
-              'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-            ),
-          );
+    if (sidebar === null) return;
+    const tabStops = (): HTMLElement[] =>
+      Array.from(
+        sidebar.querySelectorAll<HTMLElement>(
+          'a[href], button, input, select, textarea, [tabindex]',
+        ),
+      ).filter(
+        (target) =>
+          target.tabIndex >= 0 &&
+          !target.matches(':disabled') &&
+          target.closest('[inert]') === null &&
+          target.getClientRects().length > 0 &&
+          getComputedStyle(target).visibility === 'visible',
+      );
     const frame = modal
       ? window.requestAnimationFrame(() =>
-          focusable()[0]?.focus({ preventScroll: true }),
+          (tabStops()[0] ?? sidebar).focus({ preventScroll: true }),
         )
       : null;
     const previousOverflow = document.body.style.overflow;
     if (modal) document.body.style.overflow = 'hidden';
     /** Close on Escape. Only the phone overlay keeps Tab inside the drawer. */
     const onKey = (event: KeyboardEvent): void => {
+      if (event.defaultPrevented || sidebar.closest('[inert]') !== null) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         setOpen(false);
         return;
       }
       if (!modal || event.key !== 'Tab') return;
-      const targets = focusable();
-      const first = targets[0];
-      const last = targets.at(-1);
-      if (first === undefined || last === undefined) return;
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
+      const active = document.activeElement;
+      if (!sidebar.contains(active) && active !== document.body) return;
+      const targets = tabStops();
+      const direction = event.shiftKey
+        ? Node.DOCUMENT_POSITION_PRECEDING
+        : Node.DOCUMENT_POSITION_FOLLOWING;
+      if (
+        active !== null &&
+        active !== sidebar &&
+        sidebar.contains(active) &&
+        targets.some(
+          (target) => active.compareDocumentPosition(target) & direction,
+        )
+      )
+        return;
+      event.preventDefault();
+      ((event.shiftKey ? targets.at(-1) : targets[0]) ?? sidebar).focus();
     };
     window.addEventListener('keydown', onKey);
     return () => {

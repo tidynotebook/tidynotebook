@@ -129,6 +129,10 @@ export function treeIndentClassName(level: number): string {
   return level > 0 ? 'ui-sidebar-indent' : '';
 }
 
+export function sidebarTreeIndentCount(level: number): number {
+  return Math.min(treeIndentCount(level), 3);
+}
+
 /** Small gaps keep sibling rows distinct without using extra list height. */
 export const treeItemsClassName = 'ui-sidebar-tree-items list-none';
 
