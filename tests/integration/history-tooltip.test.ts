@@ -69,18 +69,14 @@ await test('history tooltips permit hover transfer and Escape without moving edi
   );
   const trigger = host.querySelector('button');
   assert.ok(trigger);
-  let hovered: Element | null = trigger;
-  const trackHover = (element: Element): void => {
-    const matches = element.matches.bind(element);
-    t.mock.method(
-      element,
-      'matches',
-      (selector: string) =>
-        (selector.includes(':hover') && hovered === element) ||
-        matches(selector),
-    );
-  };
-  trackHover(trigger);
+  let triggerHovered = true;
+  const matches = trigger.matches.bind(trigger);
+  t.mock.method(
+    trigger,
+    'matches',
+    (selector: string) =>
+      (selector.includes(':hover') && triggerHovered) || matches(selector),
+  );
   editor.focus();
   await act(async () => {
     trigger.dispatchEvent(
@@ -90,29 +86,34 @@ await test('history tooltips permit hover transfer and Escape without moving edi
   });
   const tooltip = document.querySelector('[role="tooltip"]');
   assert.ok(tooltip);
-  trackHover(tooltip);
+  assert.ok(tooltip.classList.contains('pointer-events-none'));
+  t.mock.method(
+    tooltip,
+    'getBoundingClientRect',
+    () => new browser.DOMRect(80, 80, 110, 40),
+  );
   assert.equal(tooltip.textContent, 'Undo (Ctrl+Z)');
   assert.equal(document.activeElement, editor);
   await act(async () => {
-    hovered = tooltip;
+    triggerHovered = false;
     trigger.dispatchEvent(
       new PointerEvent('pointerleave', {
-        relatedTarget: tooltip,
+        relatedTarget: editor,
         pointerType: 'mouse',
       }),
     );
-    tooltip.dispatchEvent(
-      new PointerEvent('pointerover', {
+    editor.dispatchEvent(
+      new PointerEvent('pointermove', {
         bubbles: true,
-        relatedTarget: trigger,
+        clientX: 100,
+        clientY: 100,
         pointerType: 'mouse',
       }),
     );
     await delay(180);
   });
-  assert.equal(
-    document.querySelector('[role="tooltip"]'),
-    tooltip,
+  assert.ok(
+    document.querySelector('[role="tooltip"]') === tooltip,
     'Hovering the tooltip keeps it open.',
   );
   await act(async () =>
@@ -123,7 +124,6 @@ await test('history tooltips permit hover transfer and Escape without moving edi
   assert.equal(document.querySelector('[role="tooltip"]'), null);
   assert.equal(document.activeElement, editor);
   assert.equal(runs, 0);
-  hovered = null;
   // A repeated enter within the same hover/focus session must not reopen it.
   await act(async () => {
     trigger.focus();

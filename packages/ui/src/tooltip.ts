@@ -6,12 +6,20 @@ import {
 } from './overlay-position.ts';
 import { followVisibleArea, readVisibleArea } from './visible-area.ts';
 
-let active: { anchor: HTMLElement; close: () => void } | undefined;
+type PointerPosition = Pick<PointerEvent, 'clientX' | 'clientY'>;
+
+let active:
+  | {
+      anchor: HTMLElement;
+      close: () => void;
+      contains: (position: PointerPosition) => boolean;
+    }
+  | undefined;
 
 export function showTooltip(
   anchor: HTMLElement,
   text: string,
-  keyboard: boolean,
+  pointer: PointerPosition | null,
 ): void {
   const popupOpen = (): boolean =>
     anchor.hasAttribute('aria-haspopup') &&
@@ -19,9 +27,9 @@ export function showTooltip(
   if (
     !anchor.isConnected ||
     popupOpen() ||
-    (keyboard
+    (pointer === null
       ? !anchor.matches(':focus-visible')
-      : !anchor.matches(':hover')) ||
+      : !anchor.matches(':hover') || active?.contains(pointer)) ||
     active?.anchor === anchor
   )
     return;
@@ -33,12 +41,10 @@ export function showTooltip(
     : null;
   tip.setAttribute('role', 'tooltip');
   tip.setAttribute('aria-hidden', 'true');
-  tip.className = disclosureTree
-    ? 'pointer-events-none fixed inset-auto z-70 m-0 w-max bg-transparent'
-    : 'fixed inset-auto z-70 m-0 py-1';
+  tip.className = `pointer-events-none fixed inset-auto z-70 m-0 ${disclosureTree ? 'w-max bg-transparent' : 'py-1'}`;
   const surface = document.createElement('span');
   surface.className =
-    'pointer-events-auto block wrap-anywhere rounded-lg border border-overlay-edge bg-overlay p-2 text-secondary text-strong shadow-overlay';
+    'block wrap-anywhere rounded-lg border border-overlay-edge bg-overlay p-2 text-secondary text-strong shadow-overlay';
   surface.textContent = text;
   tip.append(surface);
   (anchor.closest('[data-notes-dialog-root]') ?? document.body).append(tip);
@@ -53,6 +59,16 @@ export function showTooltip(
   anchor.setAttribute('data-dialog-escape', 'local');
   let timer: number | undefined;
   let dismissed = false;
+  let tipHovered = false;
+
+  // Use geometry so readers can hover the tooltip while clicks reach the page.
+  const contains = ({ clientX, clientY }: PointerPosition): boolean => {
+    if (dismissed) return false;
+    const { left, right, top, bottom } = tip.getBoundingClientRect();
+    return (
+      clientX >= left && clientX < right && clientY >= top && clientY < bottom
+    );
+  };
 
   const events = new window.AbortController();
   const { signal } = events;
@@ -107,7 +123,7 @@ export function showTooltip(
     if (!dismissed) releaseEscape();
     active = undefined;
   };
-  active = { anchor, close };
+  active = { anchor, close, contains };
   observe.observe(document.body, { childList: true, subtree: true });
   observe.observe(anchor, {
     attributes: true,
@@ -116,14 +132,24 @@ export function showTooltip(
   const closeOutside = (): void => {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => {
-      if (!anchor.matches(':hover, :focus-visible') && !tip.matches(':hover'))
-        close();
+      if (!anchor.matches(':hover, :focus-visible') && !tipHovered) close();
     }, 120);
   };
   anchor.addEventListener('pointerleave', closeOutside, { signal });
   anchor.addEventListener('blur', closeOutside, { signal });
-  anchor.addEventListener('click', close, { signal });
-  tip.addEventListener('pointerleave', closeOutside, { signal });
+  const setTipHovered = (hovered: boolean): void => {
+    if (tipHovered && !hovered) closeOutside();
+    tipHovered = hovered;
+  };
+  window.addEventListener(
+    'pointermove',
+    (event) => setTipHovered(contains(event)),
+    { capture: true, passive: true, signal },
+  );
+  document.addEventListener('pointerleave', () => setTipHovered(false), {
+    signal,
+  });
+  window.addEventListener('click', close, { capture: true, signal });
   window.addEventListener('scroll', place, { capture: true, signal });
   window.addEventListener(
     'keydown',
@@ -134,6 +160,7 @@ export function showTooltip(
         event.stopImmediatePropagation();
       }
       dismissed = true;
+      tipHovered = false;
       tip.remove();
       releaseEscape();
       closeOutside();

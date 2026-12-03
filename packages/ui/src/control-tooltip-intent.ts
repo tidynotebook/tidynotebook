@@ -1,19 +1,19 @@
-import type { SyntheticEvent } from 'react';
+import type { FocusEvent, PointerEvent } from 'react';
 
 export function showControlTooltip(
-  event: SyntheticEvent<HTMLElement>,
+  event: FocusEvent<HTMLElement> | PointerEvent<HTMLElement>,
   text = event.currentTarget.title,
 ): void {
   const anchor = event.currentTarget;
-  const keyboard = event.type === 'focus';
+  const pointer = 'pointerType' in event ? event.nativeEvent : null;
   if (
     text &&
-    (keyboard
+    (pointer === null
       ? anchor.matches(':focus-visible')
-      : 'pointerType' in event && event.pointerType !== 'touch')
+      : pointer.pointerType !== 'touch')
   )
     void import('./tooltip.ts').then(
-      ({ showTooltip }) => showTooltip(anchor, text, keyboard),
+      ({ showTooltip }) => showTooltip(anchor, text, pointer),
       () => {},
     );
 }
