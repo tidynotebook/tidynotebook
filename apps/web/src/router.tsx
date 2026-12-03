@@ -30,6 +30,7 @@ import {
 } from 'react-router';
 import { LoadingState, Page } from '@notesapp/ui';
 import { RouteBoundary } from './shell/route-error.tsx';
+import { StartupScreen } from './shell/startup-screen.ts';
 import { RequireSession } from './features/accounts/require-session.tsx';
 const LoginPage = lazy(async () => ({
   default: (await import('./features/accounts/accounts.tsx')).LoginPage,
@@ -133,13 +134,15 @@ const early = createEarlyStart();
 const startsEarly = early.mark;
 
 /** Holds a route while its deferred module loads. */
-function deferred(element: ReactNode): ReactNode {
+function deferred(element: ReactNode, fallback?: ReactNode): ReactNode {
   return (
     <Suspense
       fallback={
-        <Page>
-          <LoadingState label="Loading screen" />
-        </Page>
+        fallback ?? (
+          <Page>
+            <LoadingState label="Loading screen" />
+          </Page>
+        )
       }
     >
       {element}
@@ -153,7 +156,9 @@ function page(name: FrameHandle['page']): FrameHandle {
 }
 
 const workspaceHome = (
-  <RequireSession>{deferred(<WorkspaceHome />)}</RequireSession>
+  <RequireSession>
+    {deferred(<WorkspaceHome />, <StartupScreen />)}
+  </RequireSession>
 );
 
 const routes: RouteObject[] = [
@@ -165,7 +170,7 @@ const routes: RouteObject[] = [
       </RouteBoundary>
     ),
     children: [
-      { path: '/login', element: deferred(<LoginPage />) },
+      { path: '/login', element: deferred(<LoginPage />, <StartupScreen />) },
       { path: oauthSignInRoute, element: deferred(<OAuthSignInPage />) },
       { path: oauthConsentRoute, element: deferred(<OAuthConsentPage />) },
       // The page that an invitation link opens. It needs no session, and the
@@ -189,7 +194,11 @@ const routes: RouteObject[] = [
       startsEarly(
         {
           path: '/w/:workspaceId',
-          element: <RequireSession>{deferred(<Shell />)}</RequireSession>,
+          element: (
+            <RequireSession>
+              {deferred(<Shell />, <StartupScreen />)}
+            </RequireSession>
+          ),
           children: [
             {
               // The page boundary: a page that fails leaves the frame.

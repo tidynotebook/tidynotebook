@@ -4,8 +4,8 @@
  * A route boundary holds a failure once React runs. A start can fail before
  * that: a module of the entry that does not arrive, or an error while the
  * entry runs. React never draws then, so the page stayed white. The build
- * draws the application screen of `lib/route-error.ts` here, with the page
- * and the button of `@notesapp/ui`, and writes it into two templates of
+ * draws the application screen of `lib/route-error.ts` here and writes it
+ * into two templates of
  * `index.html`. The script of that page can replace the loading screen with
  * either failure screen before React takes the root.
  *
@@ -14,7 +14,8 @@
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Button, LoadingState, Page, PageHeader } from '@notesapp/ui';
+import { Button } from '@notesapp/ui';
+import { StartupScreen } from './shell/startup-screen.ts';
 import {
   reloadLabel,
   routeErrorScreen,
@@ -22,13 +23,7 @@ import {
 } from './lib/route-error.ts';
 
 export function startLoadingMarkup(): string {
-  return renderToStaticMarkup(
-    createElement(
-      Page,
-      null,
-      createElement(LoadingState, { label: 'Loading tidy notebook' }),
-    ),
-  );
+  return renderToStaticMarkup(createElement(StartupScreen));
 }
 
 /** The error that each cause stands for, for the one rule of the words. */
@@ -47,14 +42,12 @@ export function startFailureMarkup(cause: RouteErrorCause): string {
     workspaceId: null,
   });
   return renderToStaticMarkup(
-    createElement(
-      Page,
-      null,
-      createElement(PageHeader, {
+    createElement(StartupScreen, {
+      problem: {
         title: screen.title,
         description: screen.description,
         actions: createElement(Button, { type: 'button' }, reloadLabel),
-      }),
-    ),
+      },
+    }),
   );
 }

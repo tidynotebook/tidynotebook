@@ -405,6 +405,7 @@ export const rowPadding = {
   compact: 'py-menu-row coarse:py-touch-row',
   menu: 'py-menu-row coarse:py-touch-row',
   list: 'py-list-row coarse:py-menu-row',
+  pageLink: 'py-list-row coarse:py-touch-row',
 } as const;
 
 export function rowClassName(
