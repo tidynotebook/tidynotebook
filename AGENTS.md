@@ -10,10 +10,11 @@ Skills are optional Markdown instructions for repeated tasks. They contain no sc
 - Agree on the solution with the owner before implementation.
 - Work on a short-lived branch in a git worktree. Do not edit the main checkout.
 - Use conventional commits. Never force push or push directly to main.
-- Commit the change, then test it in a fresh local Docker deployment.
+- If the change affects the shipped application or its deployment, commit the change and test it in a fresh local Docker deployment.
 - Keep only one local core application deployment active. Local data is disposable.
+- For visible UI changes, inspect the running application at phone and desktop widths. Include screenshots in the PR.
 - For UI changes, run `pnpm test:ui-audit` against the local Docker deployment. Inspect the light and dark captures and include the changed states in the PR.
-- Run `pnpm verify` once at the end. It includes lint, builds, unit tests, and integration tests.
+- Run local checks that cover the change before you push.
 - Fix a failed check and run that check again. Do not skip failures or weaken assertions.
 - Push, open a PR, and review your own diff. Include test results and relevant screenshots.
 - Follow the review and approval policy in [CONTRIBUTING.md](CONTRIBUTING.md#review-and-merge).

@@ -209,6 +209,64 @@ await test('proof wait keeps the ten second cadence and accepts timely exact-sou
   assert.equal(clock.calls(), 4);
 });
 
+await test('main proof wait fails immediately on its trusted failed Check', async (t) => {
+  const clock = proofClock(t, async (path) => {
+    if (path.endsWith('/commits/main')) return Response.json({ sha });
+    return Response.json(
+      path.includes('/actions/')
+        ? { workflow_runs: [run] }
+        : { check_runs: [{ ...check, conclusion: 'failure' }] },
+    );
+  });
+  await assert.rejects(waitForProof(sha, true), /latest push CI Check failed/);
+  assert.equal(clock.calls(), 3);
+});
+
+await test('main proof wait skips a replaced commit even if its Check failed', async (t) => {
+  let polls = 0;
+  const clock = proofClock(t, async (path) => {
+    if (path.endsWith('/commits/main'))
+      return Response.json({ sha: ++polls === 1 ? sha : 'b'.repeat(40) });
+    return Response.json(
+      path.includes('/actions/')
+        ? { workflow_runs: [run] }
+        : {
+            check_runs: [
+              { ...check, conclusion: 'failure', id: 201, app: { id: 1 } },
+              ...(polls > 0 ? [{ ...check, conclusion: 'failure' }] : []),
+            ],
+          },
+    );
+  });
+  const result = waitForProof(sha, true);
+  await setImmediate();
+  assert.equal(clock.calls(), 3);
+  await clock.advance(10000);
+  assert.equal(await result, false);
+  assert.equal(clock.calls(), 6);
+});
+
+await test('tag proof wait accepts a later successful rerun after a failed Check', async (t) => {
+  let polls = 0;
+  const clock = proofClock(t, async (path) =>
+    Response.json(
+      path.includes('/actions/')
+        ? { workflow_runs: [run] }
+        : {
+            check_runs: [
+              ++polls === 1 ? { ...check, conclusion: 'failure' } : check,
+            ],
+          },
+    ),
+  );
+  const result = waitForProof(sha);
+  await setImmediate();
+  assert.equal(clock.calls(), 2);
+  await clock.advance(10000);
+  assert.equal(await result, true);
+  assert.equal(clock.calls(), 4);
+});
+
 await test('slow proof requests consume the budget and cap the last sleep', async (t) => {
   const clock = proofClock(t, async (path) => {
     if (path.includes('/actions/')) {
