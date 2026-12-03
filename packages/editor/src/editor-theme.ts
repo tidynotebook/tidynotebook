@@ -51,6 +51,7 @@ export const editorThemeVariables: readonly string[] = [
   '--text-secondary--font-weight',
   '--spacing-compact-control',
   '--spacing-touch-target',
+  '--alignment-note-task',
   '--text-note-reference',
   '--text-note-definition',
   '--text-note',
@@ -717,21 +718,15 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // selector below, so nothing has to write it a second time.
     '.cm-np-task-box': {
       position: 'relative',
-      display: 'inline-flex',
-      // One name holds the edge of the box, so the size and the alignment
-      // below cannot state two different boxes.
+      display: 'inline-grid',
       '--cm-np-task-size': 'calc(var(--spacing) * 4)',
+      gridTemplateColumns: 'var(--cm-np-task-size)',
+      gridTemplateRows: 'var(--cm-np-task-size)',
+      justifyContent: 'center',
       width: 'var(--cm-np-task-size)',
       height: 'var(--cm-np-task-size)',
       marginInlineEnd: 'calc(var(--spacing) * 1.5)',
-      // The box centres on the capital band of the text beside it, which is
-      // the band a person reads the line by. `cap` is the cap height of the
-      // font in use, so the centre follows the face and the note type step
-      // and no number states a metric of Geist a second time. `text-bottom`
-      // set the foot of the box on the foot of the descender instead, which
-      // put the centre of a 16 px box about 2 px under the centre of the
-      // word and read as a box that had slipped off the line.
-      verticalAlign: 'calc(0.5cap - var(--cm-np-task-size) / 2)',
+      verticalAlign: 'var(--alignment-note-task)',
       cursor: 'pointer',
     },
     // The drawn box is 16 px, which is small for a finger. The shell takes
@@ -742,8 +737,23 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       position: 'absolute',
       inset: 'calc(var(--spacing) * -1)',
     },
+    '@media (pointer: coarse) and (width < 48rem)': {
+      '.cm-np-list-lead:has(.cm-np-task-box)': { position: 'relative' },
+      '.cm-np-task-box': {
+        position: 'static',
+        width: 'var(--spacing-touch-target)',
+      },
+      // The lead cell bounds the target so it cannot cover the next row or
+      // take taps away from the item text.
+      '.cm-np-task-box::after': {
+        insetBlock: '0',
+        insetInline: 'auto 0',
+        width: 'var(--spacing-touch-target)',
+      },
+    },
     '.cm-np-task': {
       appearance: 'none',
+      gridArea: '1 / 1',
       width: '100%',
       height: '100%',
       margin: '0',
@@ -762,8 +772,9 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       outlineOffset: '2px',
     },
     '.cm-np-task-mark': {
-      position: 'absolute',
-      inset: '0',
+      gridArea: '1 / 1',
+      width: '100%',
+      height: '100%',
       display: 'none',
       color: 'var(--notes-accent-on-fill)',
       pointerEvents: 'none',
@@ -834,6 +845,16 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       // never its margin. A margin put every row lower than the editor knew,
       // so a click or the Home key found the wrong row.
       paddingBlock: 'var(--spacing-note-block)',
+    },
+    '.cm-np-table:is([data-scroll-start], [data-scroll-end])': {
+      maskImage:
+        'linear-gradient(to right, transparent, currentColor var(--cm-np-table-fade-start, 0px), currentColor calc(100% - var(--cm-np-table-fade-end, 0px)), transparent)',
+    },
+    '.cm-np-table[data-scroll-start]': {
+      '--cm-np-table-fade-start': 'calc(var(--spacing) * 3)',
+    },
+    '.cm-np-table[data-scroll-end]': {
+      '--cm-np-table-fade-end': 'calc(var(--spacing) * 3)',
     },
     '.cm-np-table-line': {
       display: 'grid',

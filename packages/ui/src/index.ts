@@ -400,6 +400,7 @@ export { deferredDialog, DialogLoading } from './deferred-dialog.tsx';
 export { SettingsLoading } from './settings-loading.tsx';
 
 export { observeElementScrollEdges } from './native-scroll-edges.ts';
+export { horizontalScrollEdges } from './scroll-edges.ts';
 
 export { ScrollCueRegion } from './scroll-cue-region.tsx';
 export {

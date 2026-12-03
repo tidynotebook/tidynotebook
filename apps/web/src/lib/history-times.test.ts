@@ -24,8 +24,25 @@ await test('two versions of one minute read as two times', () => {
     { id: 'b', time: '14:32:41' },
     { id: 'a', time: '14:32:05' },
   ]);
-  const labels = days[0]?.rows.map((row) => savedAtLabel(row.time)) ?? [];
+  const labels = days[0]?.rows.map(savedAtLabel) ?? [];
   assert.notEqual(labels[0], labels[1]);
+});
+
+await test('versions with the same displayed second get distinct labels', () => {
+  const days = historyDays(
+    [
+      { id: 'c', instant: '2026-10-02T13:32:06Z' },
+      { id: 'b', instant: '2026-10-02T13:32:05.900Z' },
+      { id: 'a', instant: '2026-10-02T13:32:05.100Z' },
+    ],
+    now,
+    clock,
+  );
+  assert.deepEqual(days[0]?.rows.map(savedAtLabel), [
+    'Saved at 14:32:06',
+    'Saved at 14:32:05 (1 of 2)',
+    'Saved at 14:32:05 (2 of 2)',
+  ]);
 });
 
 await test('a version alone in its minute reads hours and minutes', () => {
@@ -109,11 +126,11 @@ await test('an instant that does not read gets no time and no error', () => {
   assert.deepEqual(days, [
     { key: 'unknown', label: 'Saved', rows: [{ id: 'a', time: '' }] },
   ]);
-  assert.equal(savedAtLabel(''), 'Saved');
+  assert.equal(savedAtLabel({ id: 'a', time: '' }), 'Saved');
 });
 
 await test('a row reads Saved at its time', () => {
-  assert.equal(savedAtLabel('14:32'), 'Saved at 14:32');
+  assert.equal(savedAtLabel({ id: 'a', time: '14:32' }), 'Saved at 14:32');
 });
 
 await test('every day has a key of its own', () => {

@@ -47,7 +47,7 @@ import {
 } from '@codemirror/view';
 import { getSearchQuery, setSearchQuery } from '@codemirror/search';
 import type { SyntaxNode, Tree } from '@lezer/common';
-import { readVisibleArea } from '@notesapp/ui';
+import { horizontalScrollEdges, readVisibleArea } from '@notesapp/ui';
 import { diffArrays, diffChars } from 'diff';
 import { TableScrollRecords } from './table-scroll.ts';
 import { fitTableColumns } from './table-widths.ts';
@@ -2168,6 +2168,16 @@ const tableCaretView = ViewPlugin.fromClass(TableCaretReveal, {
   },
 });
 
+function showTableScrollEdges(
+  element: HTMLElement,
+  left: number,
+  maximum: number,
+): void {
+  const edges = horizontalScrollEdges(left, maximum);
+  element.toggleAttribute('data-scroll-start', edges.start);
+  element.toggleAttribute('data-scroll-end', edges.end);
+}
+
 /** Measures text with the loaded editor fonts, independently of visible rows. */
 const gridView = ViewPlugin.fromClass(
   class {
@@ -2179,11 +2189,17 @@ const gridView = ViewPlugin.fromClass(
       const element = event.target;
       if (!(element instanceof HTMLElement) || !element.matches('.cm-np-table'))
         return;
+      const left = element.scrollLeft;
+      showTableScrollEdges(
+        element,
+        left,
+        element.scrollWidth - element.clientWidth,
+      );
       const record = this.tables.get(
         element.getAttribute('data-notes-table') ?? '',
       );
       if (record?.element === element && !record.needsRestore)
-        record.left = element.scrollLeft;
+        record.left = left;
     };
     private readonly manualScroll = (event: Event): void => {
       const element =
@@ -2340,15 +2356,17 @@ const gridView = ViewPlugin.fromClass(
             const record = this.tables.get(
               element.getAttribute('data-notes-table') ?? '',
             );
-            if (record !== undefined)
+            if (record !== undefined) {
+              const maximum = Math.max(
+                0,
+                element.scrollWidth - element.clientWidth,
+              );
               visible.push({
                 element,
                 record,
-                left: Math.min(
-                  record.left,
-                  Math.max(0, element.scrollWidth - element.clientWidth),
-                ),
+                maximum,
               });
+            }
           }
           return visible;
         },
@@ -2357,7 +2375,7 @@ const gridView = ViewPlugin.fromClass(
           const seen = new Set(visible.map(({ record }) => record.id));
           for (const record of this.tables.values())
             if (!seen.has(record.id)) record.element = null;
-          for (const { element, record, left } of visible) {
+          for (const { element, record, maximum } of visible) {
             if (
               this.tables.get(record.id) !== record ||
               !view.contentDOM.contains(element)
@@ -2366,10 +2384,11 @@ const gridView = ViewPlugin.fromClass(
             // A new wrapper's default zero is not reader intent. Real input
             // binds its current element and clears needsRestore before here.
             if (record.element !== element || record.needsRestore)
-              element.scrollLeft = left;
+              element.scrollLeft = Math.min(record.left, maximum);
             record.element = element;
             record.left = element.scrollLeft;
             record.needsRestore = false;
+            showTableScrollEdges(element, record.left, maximum);
           }
           view.plugin(tableCaretView)?.columnsReady();
         },

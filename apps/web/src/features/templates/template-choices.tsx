@@ -15,7 +15,6 @@ import {
   TextField,
   ChevronLeftIcon,
   ChevronRightIcon,
-  CloseIcon,
   SettingsIcon,
   buttonClassName,
   isTouchInput,
@@ -67,11 +66,15 @@ const NotePreview = lazy(() => import('./template-preview.tsx'));
 
 /** The list and the details: two columns on desktop, two levels on a phone. */
 export default function TemplateChoices({
+  title,
+  titleId,
   workspaceId,
   folder,
   onClose,
   onChoose,
 }: {
+  readonly title: string;
+  readonly titleId: string;
   readonly workspaceId: string;
   readonly folder: string;
   readonly onClose: () => void;
@@ -106,14 +109,7 @@ export default function TemplateChoices({
   // The values of the preview are those of the moment the details opened.
   const [instant, setInstant] = useState(() => new Date());
   const listRef = useRef<HTMLDivElement | null>(null);
-  const phoneTitle = useRef<HTMLHeadingElement | null>(null);
-  const focusTitle = (): void => {
-    (window.matchMedia('(min-width: 1024px)').matches
-      ? detailTitle.current
-      : phoneTitle.current
-    )?.focus();
-  };
-  const detailTitle = useRef<HTMLHeadingElement | null>(null);
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
   const returning = useRef(false);
   const settings = templates.settings;
   const templateFolder =
@@ -177,11 +173,11 @@ export default function TemplateChoices({
     }
     setSelected(firstTemplate(choices, last));
     initialized.current = true;
-    if (isTouchInput()) focusTitle();
+    if (isTouchInput()) titleRef.current?.focus();
     else searchRef.current?.focus();
   }, [choices, settings.status, files.loading, accountId, workspaceId]);
   useEffect(() => {
-    if (details) focusTitle();
+    if (details) titleRef.current?.focus();
     else if (returning.current) {
       returning.current = false;
       const row = [
@@ -280,10 +276,35 @@ export default function TemplateChoices({
         submit();
       }}
     >
-      <div data-scroll-edge="above" className="lg:hidden">
+      {desktop ? (
+        <ContentHeader
+          data-scroll-edge="above"
+          className="ui-dialog-heading shrink-0 items-center"
+        >
+          <h2
+            id={titleId}
+            ref={titleRef}
+            tabIndex={-1}
+            className="m-0 min-w-0 flex-1 truncate text-title-header text-strong outline-none"
+          >
+            {title}
+          </h2>
+          <button
+            type="button"
+            title="Manage templates"
+            onClick={manage}
+            className={buttonClassName({ variant: 'ghost', size: 'compact' })}
+          >
+            <SettingsIcon />
+            Manage templates
+          </button>
+          <DialogClose label="Close template dialog" onClose={onClose} />
+        </ContentHeader>
+      ) : (
         <PhoneSheetHeader
-          titleRef={phoneTitle}
-          title={details ? selectedLabel : 'New note from template'}
+          titleId={titleId}
+          titleRef={titleRef}
+          title={details ? (selectedLabel ?? title) : title}
           onClose={onClose}
           closeLabel="Close template dialog"
           leading={
@@ -309,45 +330,7 @@ export default function TemplateChoices({
             )
           }
         />
-      </div>
-      <ContentHeader
-        data-scroll-edge="above"
-        className="ui-dialog-heading hidden shrink-0 items-center lg:flex"
-      >
-        <span className="lg:hidden">
-          <IconButton
-            variant="ghost"
-            glyph={details ? <ChevronLeftIcon /> : <CloseIcon />}
-            label={details ? 'Back to templates' : 'Close template dialog'}
-            onClick={details ? back : onClose}
-          />
-        </span>
-        <h3
-          ref={detailTitle}
-          tabIndex={-1}
-          className="m-0 min-w-0 flex-1 truncate text-title-header text-strong outline-none max-lg:text-center"
-        >
-          <span className="hidden lg:inline">New note from template</span>
-          <span className="lg:hidden">
-            {details ? selectedLabel : 'New note from template'}
-          </span>
-        </h3>
-        <span className={details ? 'hidden lg:inline-flex' : 'inline-flex'}>
-          <button
-            type="button"
-            aria-label="Manage templates"
-            title="Manage templates"
-            onClick={manage}
-            className={buttonClassName({ variant: 'ghost', size: 'compact' })}
-          >
-            <SettingsIcon />
-            <span className="hidden lg:inline">Manage templates</span>
-          </button>
-        </span>
-        <span className={details ? 'inline-flex' : 'hidden lg:inline-flex'}>
-          <DialogClose label="Close template dialog" onClose={onClose} />
-        </span>
-      </ContentHeader>
+      )}
       {empty ? (
         <Stack
           fill

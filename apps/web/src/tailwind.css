@@ -159,6 +159,8 @@
   --spacing: 0.25rem;
   --spacing-header: 2.75rem;
   --spacing-touch-target: 2.75rem;
+  /* Center the 16 px checklist mark on the letters beside it. */
+  --alignment-note-task: calc(0.5cap - 2 * var(--spacing));
   --spacing-touch-header: calc(
     var(--spacing-touch-target) + 3 * var(--spacing)
   );

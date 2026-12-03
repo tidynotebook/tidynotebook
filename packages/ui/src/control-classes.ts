@@ -503,7 +503,7 @@ export function taskBoxClassName(completed = false): string {
   const state = completed
     ? 'border-accent-fill bg-accent-fill text-on-accent'
     : 'border-edge bg-app';
-  return `size-4 appearance-none rounded-sm border align-middle ${state}`;
+  return `size-4 appearance-none rounded-sm border align-(--alignment-note-task) ${state}`;
 }
 
 /**

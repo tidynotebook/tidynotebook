@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { scrollEdgesFrom } from './scroll-edges.ts';
+import { horizontalScrollEdges, scrollEdgesFrom } from './scroll-edges.ts';
+
+await test('horizontal cues mark only edges with hidden content', () => {
+  assert.deepEqual(horizontalScrollEdges(0, 0), { start: false, end: false });
+  assert.deepEqual(horizontalScrollEdges(0, 190), { start: false, end: true });
+  assert.deepEqual(horizontalScrollEdges(60, 190), { start: true, end: true });
+  assert.deepEqual(horizontalScrollEdges(189.5, 190), {
+    start: true,
+    end: false,
+  });
+});
+
 await test('scroll edges follow the top, middle and end sentinels', () => {
   const start = {},
     end = {};
