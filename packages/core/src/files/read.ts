@@ -89,6 +89,7 @@ export function listFiles(
         cursor: page.cursor,
         limit: pageSize(page.limit),
         sort: page.sort,
+        ...(page.path === undefined ? {} : { path: page.path }),
       }),
     );
   });
