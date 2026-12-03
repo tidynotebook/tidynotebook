@@ -133,16 +133,11 @@ export const encodingSuffix: Readonly<Record<StaticEncoding, string>> = {
   gzip: '.gz',
 };
 
-/**
- * The encodings that one `Accept-Encoding` header permits.
- *
- * A `q=0` weight is a refusal, so it is honoured. Order of preference is the
- * server's own: Brotli first, because the build spends its time there.
- */
-export function acceptedEncodings(
+/** The codings named in Accept-Encoding, with explicit refusals removed. */
+export function acceptedEncodingNames(
   header: string | undefined,
-): readonly StaticEncoding[] {
-  if (header === undefined || header.trim() === '') return [];
+): ReadonlySet<string> {
+  if (header === undefined || header.trim() === '') return new Set();
   const permitted = new Set<string>();
   for (const part of header.split(',')) {
     const [rawName, ...parameters] = part.split(';');
@@ -154,6 +149,14 @@ export function acceptedEncodings(
     if (weight !== undefined && Number(weight.slice(2)) === 0) continue;
     permitted.add(name);
   }
+  return permitted;
+}
+
+/** Prefer Brotli for static files, which are encoded once at build time. */
+export function acceptedEncodings(
+  header: string | undefined,
+): readonly StaticEncoding[] {
+  const permitted = acceptedEncodingNames(header);
   const order: StaticEncoding[] = ['br', 'gzip'];
   return order.filter(
     (encoding) => permitted.has(encoding) || permitted.has('*'),
