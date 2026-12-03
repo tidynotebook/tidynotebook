@@ -310,7 +310,7 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
               }
             >();
             const accepted = new Map<string, FileRow>();
-            for (const raw of acceptedRows) {
+            const searchable = acceptedRows.flatMap((raw) => {
               const file = validateAcceptedFile(raw);
               accepted.set(file.fileId, file);
               if (
@@ -319,20 +319,32 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
                 file.acceptedHeadRevisionId === null ||
                 file.acceptedHeadDigest === null
               )
-                continue;
-              const body: unknown = await tables.contents.get([
+                return [];
+              return [
+                {
+                  file,
+                  revisionId: file.acceptedHeadRevisionId,
+                  digest: file.acceptedHeadDigest,
+                },
+              ];
+            });
+            const bodies = await tables.contents.bulkGet(
+              searchable.map(({ digest }) => [
                 serverOrigin,
                 accountId,
                 workspaceId,
-                file.acceptedHeadDigest,
-              ]);
+                digest,
+              ]),
+            );
+            for (const [index, { file, revisionId }] of searchable.entries()) {
+              const body: unknown = bodies[index];
               if (body === undefined) continue;
               const content = validateContent(body);
               if (content.text === null) continue;
               result.set(file.fileId, {
                 fileId: file.fileId,
                 path: file.path,
-                revisionId: file.acceptedHeadRevisionId,
+                revisionId,
                 text: content.text,
               });
             }
