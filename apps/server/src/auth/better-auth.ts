@@ -1540,7 +1540,11 @@ function oauthRequestFields(request: FastifyRequest): URLSearchParams {
     return new URLSearchParams();
   const fields = new URLSearchParams();
   for (const [key, value] of Object.entries(parsed.value))
-    if (typeof value === 'string') fields.set(key, value);
+    if (
+      typeof value === 'string' ||
+      (key === 'accept' && typeof value === 'boolean')
+    )
+      fields.set(key, String(value));
   return fields;
 }
 

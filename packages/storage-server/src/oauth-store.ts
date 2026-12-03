@@ -179,6 +179,7 @@ export function oauthConsentTransaction<T>(
     (client) => run(client),
     () => true,
     (value) => !accepted(value),
+    oauthStatementTimeoutMs,
   );
 }
 
@@ -189,12 +190,13 @@ async function oauthPairTransaction<T>(
   run: (client: pg.PoolClient, accountAllowed: boolean) => Promise<T>,
   commitWhen: (value: T) => boolean,
   rollbackWhen: (value: T) => boolean = () => false,
+  pairLockTimeoutMs = oauthLockTimeoutMs,
 ): Promise<T> {
   const client = await pool.connect();
   try {
     await client.query('begin');
     await client.query(
-      `set local lock_timeout = '${String(oauthLockTimeoutMs)}ms'`,
+      `set local lock_timeout = '${String(pairLockTimeoutMs)}ms'`,
     );
     await client.query(
       `set local statement_timeout = '${String(oauthStatementTimeoutMs)}ms'`,
@@ -205,6 +207,12 @@ async function oauthPairTransaction<T>(
         pair.client_id,
         pair.user_id,
       ]);
+      // Other consent requests can wait for the holder's database statement.
+      // Keep the shorter lock bound for database work after the pair is held.
+      if (pairLockTimeoutMs !== oauthLockTimeoutMs)
+        await client.query(
+          `set local lock_timeout = '${String(oauthLockTimeoutMs)}ms'`,
+        );
       const current =
         locator === null ? pair : await tokenPair(client, locator);
       const active = await client.query<{ allowed: boolean }>(
