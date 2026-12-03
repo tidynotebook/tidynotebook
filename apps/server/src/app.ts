@@ -646,9 +646,8 @@ export async function createAppWithHandlers(
       );
     // `setErrorHandler` replaces Fastify's own error logging, so a fault that
     // the client never sees in detail would otherwise leave no trace at all.
-    // Every answer that classifies as an unexpected server error is logged
-    // with the failure itself, under the request id that the caller received.
-    if (code === 'internal_error')
+    // Record server faults and storage outages under the caller's request id.
+    if (code === 'internal_error' || code === 'storage_unavailable')
       logger.bind({ requestId: request.id }).emit('http.request.failed', {
         operationId: id ?? null,
         errorName: errorName(error),

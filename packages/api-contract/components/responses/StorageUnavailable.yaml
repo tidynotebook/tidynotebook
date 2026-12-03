@@ -1,0 +1,5 @@
+description: A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+content:
+  application/problem+json:
+    schema:
+      $ref: '../schemas/ProblemDetails.yaml'

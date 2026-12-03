@@ -3,7 +3,7 @@ description: >-
   it can, a failure of the service stopped the work, or the object store of
   the installation took the most writes that one calendar month in UTC
   allows (record 0193). The code names the cause, for example
-  storage_busy. Nothing changed.
+  storage_busy. For a temporary storage outage the code is storage_unavailable.
 headers:
   retry-after:
     description: The seconds after which the caller may try again.

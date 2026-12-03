@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { OperationalError } from '@notesapp/core';
 import { MarkdownLimitError } from '@notesapp/markdown';
 import { DatabaseFailure } from '@notesapp/storage-server';
 import {
@@ -29,6 +30,16 @@ await test('a response contract failure becomes a 500 without issues', () => {
   );
   assert.equal(classified.status, 500);
   assert.equal(classified.code, 'invalid_response');
+  assert.deepEqual(classified.issues, []);
+});
+
+await test('storage unavailability becomes a 503 without the cause', () => {
+  const classified = classifyError(
+    new OperationalError('unavailable', 'test driver detail'),
+  );
+  assert.equal(classified.status, 503);
+  assert.equal(classified.code, 'storage_unavailable');
+  assert.doesNotMatch(classified.detail, /driver/);
   assert.deepEqual(classified.issues, []);
 });
 

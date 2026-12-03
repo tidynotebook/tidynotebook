@@ -15,6 +15,9 @@ info:
     name: notesapp maintainers
     url: https://notesapp.invalid/support
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+# The generator adds this response to native operations that use ServerError
+# and do not declare a 503. Their existing protocol-specific responses take precedence.
+x-notesapp-storage-unavailable-response: StorageUnavailable
 servers:
   - url: https://notes.invalid
     description: >-
@@ -535,6 +538,8 @@ components:
       $ref: './components/responses/RateLimited.yaml'
     ServiceBusy:
       $ref: './components/responses/ServiceBusy.yaml'
+    StorageUnavailable:
+      $ref: './components/responses/StorageUnavailable.yaml'
     WorkspaceArchivePlanned:
       $ref: './components/responses/WorkspaceArchivePlanned.yaml'
     InsufficientStorage:

@@ -957,6 +957,49 @@ await test('the owner identity used for the operator seat read cannot write', as
   }
 });
 
+await test('the operator API reports temporary database resource failure', async () => {
+  const seed = await openSession(database.migrationUrl);
+  try {
+    const [original] = await seed.query<{ definition: string }>(
+      "select pg_get_functiondef('notesapp_operator_totals(date)'::regprocedure) as definition",
+    );
+    assert.ok(original);
+    try {
+      await seed.query(`
+        create or replace function public.notesapp_operator_totals(p_month date)
+        returns table(published_transfer_bytes bigint, download_bytes bigint,
+          object_writes bigint, object_reads bigint)
+        language plpgsql as $$
+        begin
+          raise exception 'test database failure' using errcode = '53300';
+        end $$`);
+      const result = await readOperatorTotals({ headers: operator });
+      const response = responseOf(result.response);
+      assert.equal(response.status, 503);
+      assert.match(
+        response.headers.get('content-type') ?? '',
+        /^application\/problem\+json/,
+      );
+      assert.equal(result.error?.status, 503);
+      assert.equal(result.error?.code, 'storage_unavailable');
+      assert.equal(
+        result.error?.requestId,
+        response.headers.get('x-request-id'),
+      );
+      assert.doesNotMatch(
+        JSON.stringify(result.error),
+        /53300|test database failure/,
+      );
+    } finally {
+      await seed.query(original.definition);
+    }
+    const recovered = await readOperatorTotals({ headers: operator });
+    assert.equal(responseOf(recovered.response).status, 200);
+  } finally {
+    await seed.close();
+  }
+});
+
 await app.close();
 await offApp.close();
 await limitedApp.close();

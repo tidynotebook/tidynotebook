@@ -8,6 +8,7 @@
 import type { ValidationIssue } from '@notesapp/api-contract';
 import {
   isNoteRefusal,
+  isOperationalError,
   type DomainError,
   type DomainErrorCode,
   type NoteRefusal,
@@ -97,7 +98,8 @@ export type ProblemCode =
   | 'controls_changed'
   | 'operator_off'
   | 'download_limit'
-  | 'storage_busy';
+  | 'storage_busy'
+  | 'storage_unavailable';
 
 /** Problem details body. Extra members are permitted by RFC 9457. */
 export type Problem = {
@@ -206,6 +208,7 @@ const titles: Readonly<Record<ProblemCode, string>> = {
   operator_off: 'This installation serves no operator API.',
   download_limit: 'A limit of this month stops this download.',
   storage_busy: 'The object store takes no more writes this month.',
+  storage_unavailable: 'Storage is temporarily unavailable.',
   route_not_found: 'No operation serves this method and path.',
   not_ready: 'The service cannot accept traffic yet.',
   shutting_down: 'The service is stopping and accepts no new traffic.',
@@ -930,6 +933,13 @@ export function classifyError(error: unknown): {
       status: 404,
       code: 'not_found',
       detail: titles.not_found,
+      issues: [],
+    };
+  if (isOperationalError(error) && error.kind === 'unavailable')
+    return {
+      status: 503,
+      code: 'storage_unavailable',
+      detail: titles.storage_unavailable,
       issues: [],
     };
   if (error instanceof RequestContractError)

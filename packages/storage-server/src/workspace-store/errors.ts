@@ -139,17 +139,21 @@ function failureName(value: unknown): string {
  * The first four are Node socket codes that the driver reports in the same
  * `code` field as a SQLSTATE. `3D000` is a missing database, `28000` and
  * `28P01` are a refused login, `08*` is a broken connection, and `57P03` is a
- * server that is still starting. Class `53` means the database has too few
+ * server that is still starting. `57P01` and `57P02` report shutdown.
+ * Class `53` means the database has too few
  * resources, including a full connection limit, to serve the request now.
  */
 const unavailableCodes = new Set([
   'ECONNREFUSED',
+  'ECONNRESET',
   'ENOTFOUND',
   'ETIMEDOUT',
   'EHOSTUNREACH',
   '3D000',
   '28000',
   '28P01',
+  '57P01',
+  '57P02',
   '57P03',
 ]);
 

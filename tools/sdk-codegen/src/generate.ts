@@ -13,7 +13,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createClient } from '@hey-api/openapi-ts';
 import { mergeAuthContract } from './auth-contract.ts';
-import { buildContractIndex } from './contract-index.ts';
+import {
+  addStorageUnavailableResponse,
+  buildContractIndex,
+} from './contract-index.ts';
 import { assertContractLayout } from './contract-layout.ts';
 import { shareDefinitions, type ChannelSchemas } from './definitions.ts';
 import { emitAddressModule, readBrowserAddresses } from './addresses.ts';
@@ -154,6 +157,7 @@ async function generateFrom(
   // the fragment below adds paths and schemas that no file holds.
   await assertContractLayout(source, messages);
   const merged = mergeAuthContract(source);
+  addStorageUnavailableResponse(merged);
   // A component that nothing reaches would still reach the shipped client, so
   // it is a generation failure rather than a review matter.
   assertNoOrphanComponents(merged, messages);

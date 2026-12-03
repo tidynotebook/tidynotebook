@@ -74,6 +74,45 @@ export type OperationEntry = {
 /** Extension that names the protocol library behind an operation. */
 export const protocolExtension = 'x-notesapp-protocol';
 
+/** Adds the shared 503 before either the runtime or client contract is built. */
+export function addStorageUnavailableResponse(
+  document: Record<string, unknown>,
+): void {
+  const extension = 'x-notesapp-storage-unavailable-response';
+  const name = asString(document[extension], extension);
+  const components = asRecord(document.components, 'components');
+  const shared = asRecord(components.responses, 'components.responses');
+  asRecord(shared[name], `components.responses.${name}`);
+  const paths = asRecord(document.paths, 'paths');
+  for (const [path, value] of Object.entries(paths)) {
+    const item = asRecord(value, `path ${path}`);
+    for (const method of httpMethods) {
+      if (item[method] === undefined) continue;
+      const operation = asRecord(item[method], `${method} ${path}`);
+      if (operation[protocolExtension] !== undefined) continue;
+      const responses = asRecord(
+        operation.responses,
+        `${method} ${path} responses`,
+      );
+      if (
+        '503' in responses ||
+        optionalRecord(responses['500'])?.$ref !==
+          '#/components/responses/ServerError'
+      )
+        continue;
+      item[method] = {
+        ...operation,
+        responses: {
+          ...responses,
+          '503': { $ref: `#/components/responses/${name}` },
+        },
+      };
+    }
+    paths[path] = item;
+  }
+  document.paths = paths;
+}
+
 export type ContractIndex = {
   version: string;
   operations: OperationEntry[];

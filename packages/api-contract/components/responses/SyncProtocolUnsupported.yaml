@@ -1,8 +1,8 @@
 description: >-
-  This deployment does not serve the sync protocol version of the
-  caller. The code is sync_protocol_unsupported. The request changed
-  nothing, so the caller keeps its work, reads the served versions, and
-  sends again after it holds a version that this deployment serves.
+  The code is sync_protocol_unsupported when the deployment does not serve the
+  sync protocol version of the caller. That refusal changes nothing. The caller
+  keeps its work and reads the served versions before it sends again.
+  The code is storage_unavailable when a storage dependency is temporarily unavailable.
 headers:
   Retry-After:
     description: Seconds to wait before the caller asks again.
