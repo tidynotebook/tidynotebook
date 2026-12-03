@@ -17,9 +17,17 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
-import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { serverVariables } from '@notesapp/server';
@@ -403,17 +411,40 @@ await test('the built documentation site', async (t) => {
 
   await t.test(
     'a delayed index write finishes before the build returns',
-    () => {
+    async () => {
       const delayedOutput = join(output, 'delayed-write');
       const entry = join(delayedOutput, 'pagefind/pagefind-entry.json');
+      const trace = join(output, 'delayed-write.trace');
+      // The full site above covers the published guide. This build only needs
+      // enough content to exercise the Pagefind write and close.
+      const fixture = join(output, 'search-fixture');
+      const fixtureGuide = join(fixture, 'guide');
+      const contract = join(fixture, apiDocumentFile);
+      await mkdir(fixtureGuide, { recursive: true });
+      await mkdir(dirname(contract), { recursive: true });
+      await writeFile(
+        join(fixtureGuide, 'README.md'),
+        '# Search guide\n\nFind a note.\n',
+      );
+      await writeFile(
+        contract,
+        JSON.stringify({
+          openapi: '3.1.2',
+          info: { description: 'API for the search fixture.' },
+          tags: [],
+          paths: {},
+          components: { schemas: {} },
+        }),
+      );
       // Delay the real filesystem write in Node and the Pagefind service.
       // Pagefind's old writeFiles path returned early, then close killed it.
       const checked = spawnSync(
         'strace',
         [
           '-f',
+          '--seccomp-bpf',
           '-o',
-          join(output, 'delayed-write.trace'),
+          trace,
           '-e',
           'trace=write,writev',
           '-P',
@@ -430,23 +461,26 @@ await test('the built documentation site', async (t) => {
           import {readFile} from 'node:fs/promises';
           import {join} from 'node:path';
           import {buildSite} from './apps/docs/src/build.ts';
-          const output = process.argv[1];
+          const [output, repository] = process.argv.slice(1);
           const result = await buildSite({
             settings: {base: '/notesapp/', origin: 'https://docs.example.test'},
-            guide: join(process.cwd(), 'docs/guide'),
+            guide: join(repository, 'guide'),
             web: join(process.cwd(), 'apps/web/dist/web'),
             output,
-            repository: process.cwd(),
+            repository,
           });
           const entry = JSON.parse(await readFile(join(output, 'pagefind/pagefind-entry.json'), 'utf8'));
+          assert.equal(result.pages.length, 3);
           assert.equal(entry.languages.en.page_count, result.pages.length);
         `,
           delayedOutput,
+          fixture,
         ],
         { cwd: root, encoding: 'utf8', timeout: 30_000 },
       );
       assert.ifError(checked.error);
       assert.equal(checked.status, 0, checked.stderr);
+      assert.match(await readFile(trace, 'utf8'), /\(DELAYED\)/);
     },
   );
 
