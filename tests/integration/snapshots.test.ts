@@ -805,7 +805,8 @@ await test('v0.29.0 task reorder requests let the rest of the offline queue appl
   });
   assert.equal(created.data?.kind, 'applied', JSON.stringify(created.error));
   const saved = await getTask({ headers, path });
-  assert.ok(saved.data?.task, JSON.stringify(saved.error));
+  const savedTask = saved.data?.task;
+  assert.ok(savedTask, JSON.stringify(saved.error));
   const cursor = await highWater();
   const sendReorder = (payload: unknown) =>
     server.app.inject({
@@ -839,7 +840,7 @@ await test('v0.29.0 task reorder requests let the rest of the offline queue appl
     assert.equal(answer.statusCode, 200, answer.body);
     assert.deepEqual(answer.json(), {
       kind: 'applied',
-      task: { ...saved.data.task, revision },
+      task: { ...savedTask, revision },
       conflicts: [],
     });
   }
@@ -852,7 +853,7 @@ await test('v0.29.0 task reorder requests let the rest of the offline queue appl
     synced.data?.changes,
     [2, 3].map((revision) => ({
       kind: 'task',
-      task: { ...saved.data.task, revision },
+      task: { ...savedTask, revision },
       cursor: (BigInt(cursor) + BigInt(revision - 1)).toString(),
     })),
   );
@@ -861,7 +862,7 @@ await test('v0.29.0 task reorder requests let the rest of the offline queue appl
   assert.equal(replay.statusCode, 200, replay.body);
   assert.deepEqual(replay.json(), {
     kind: 'applied',
-    task: { ...saved.data.task, revision: 2 },
+    task: { ...savedTask, revision: 2 },
     conflicts: [],
   });
   const changed = await sendReorder({
