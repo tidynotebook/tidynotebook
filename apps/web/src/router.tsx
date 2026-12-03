@@ -38,6 +38,7 @@ const LoginPage = lazy(async () => ({
 import { framePageOf, type FrameHandle } from './lib/breadcrumb.ts';
 import { RoutePageContext } from './shell/route-page.ts';
 import { createEarlyStart } from './lib/early-start.ts';
+import { loadNoteView } from './lib/note-modules.ts';
 import {
   forgotPasswordRoute,
   invitationRoute,
@@ -48,7 +49,6 @@ import {
 import { portalRoute } from './lib/portal.ts';
 import { oauthConsentRoute, oauthSignInRoute } from './lib/oauth-entry.ts';
 const loadShell = () => import('./shell/shell.tsx');
-const loadNoteView = () => import('./features/notes/note-view.tsx');
 const loadNotesHome = () => import('./features/notes/notes-home.tsx');
 const loadTasks = () => import('./features/tasks/tasks-page.tsx');
 const Shell = lazy(async () => ({ default: (await loadShell()).Shell }));

@@ -82,6 +82,10 @@ import type { TreeDrag } from './tree-drag.ts';
 import type { DragItem } from '../lib/folder-moves.ts';
 import type { TreeNode } from '../lib/note-list.ts';
 import { baseNameOf, displayNoteName } from '../lib/note-name.ts';
+import {
+  preloadNoteOnFocus,
+  preloadNoteOnPointer,
+} from '../lib/note-modules.ts';
 import { copyNoteLink, noteAddress } from '../lib/copy-link.ts';
 import { copyText } from '../platform.ts';
 import {
@@ -1239,7 +1243,12 @@ function TreeRow({
       className={`flex ${treeItemClassName}`}
 
       draggable={!readOnly && renaming === null}
-      onFocus={(event) => onFocus(event.currentTarget)}
+      onFocus={(event) => {
+        onFocus(event.currentTarget);
+        if (row.kind === 'note' && event.target === event.currentTarget)
+          preloadNoteOnFocus(event);
+      }}
+      onPointerEnter={row.kind === 'note' ? preloadNoteOnPointer : undefined}
       onBlur={(event) => {
         const next = event.relatedTarget;
         const to =

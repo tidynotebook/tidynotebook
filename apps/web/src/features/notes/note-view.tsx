@@ -21,9 +21,10 @@ import { MoveItemsDialog } from '../folders/folders.tsx';
 import { PublishDialog } from '../publishing/publish-dialog.tsx';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { noteScreenClassName } from '../../lib/note-column.ts';
+import { loadNoteEditor } from '../../lib/note-modules.ts';
 
 const NoteEditorLoader = lazy(async () => ({
-  default: (await import('../editor/note-loader.tsx')).NoteEditorLoader,
+  default: (await loadNoteEditor()).NoteEditorLoader,
 }));
 
 /** A committed route fallback owns its title until the loader is ready. */
