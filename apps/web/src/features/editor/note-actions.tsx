@@ -17,11 +17,13 @@ import {
   type ReactNode,
 } from 'react';
 import type { FormatActionId } from '@notesapp/editor';
+import type { PaletteAction } from '../../lib/palette-items.ts';
 import type { FormatPaletteRow } from '../../lib/format-toolbar.ts';
 
 /** What the open note screen can do on request. */
 export type NoteScreenActions = {
   readonly fileId: string;
+  readonly headingLinkAction: PaletteAction;
   /** Deletes the open note, tells the person, and leaves for the note list. */
   readonly deleteAndLeave: (() => void) | null;
   /** Opens the Move to folder dialog of the open note. */
