@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Task, TaskCompletion } from '@notesapp/core';
 import { useSession, useLocalStore, useWorkspaceRole } from '../../app.tsx';
 import { deadlineZone, useTaskDirectory } from './members.tsx';
-import { tasksWithPending } from './pending.ts';
+import { tasksWithPending, unappliedCompletions } from './pending.ts';
 
 function keepUnchanged<T extends { readonly id: string }>(
   previous: readonly T[],
@@ -37,6 +37,7 @@ export function useTasks(workspaceId: string) {
     tasks: readonly Task[];
     completions: readonly TaskCompletion[];
     refused: number;
+    unapplied: ReturnType<typeof unappliedCompletions>;
   } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   useEffect(() => {
@@ -70,6 +71,7 @@ export function useTasks(workspaceId: string) {
                 ? keepUnchanged(previous.completions, value.completions)
                 : value.completions,
             refused: queue.filter((entry) => entry.refusal !== null).length,
+            unapplied: unappliedCompletions(queue),
           }));
           setFailure(null);
         })
@@ -97,6 +99,7 @@ export function useTasks(workspaceId: string) {
     loading: view?.key !== key,
     failed: failure === key,
     refused: view?.key === key ? view.refused : 0,
+    unapplied: view?.key === key ? view.unapplied : undefined,
     account,
     role,
     zone,
