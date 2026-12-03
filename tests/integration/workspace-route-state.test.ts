@@ -7,6 +7,9 @@ import { Window } from 'happy-dom';
 import { act, createElement, StrictMode, useEffect, useState } from 'react';
 import type { Root } from 'react-dom/client';
 import type { Workspace } from '@notesapp/api-client';
+import { openLocalStore } from '@notesapp/storage-browser';
+import type { LocalStore } from '@notesapp/sync';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import type { SessionStatus, WorkspaceValue } from '../../apps/web/dist/app.js';
 import {
   MemoryRouter,
@@ -138,6 +141,7 @@ await test('workspace membership reload and route lifecycle', async (t) => {
   let navigate: ReturnType<typeof useNavigate> = unavailable;
   let account: string | null = 'account-a';
   let status: SessionStatus = 'signed-in';
+  let localStore: LocalStore | null = null;
   let address = '';
   const currentRoot = (): Root => {
     assert.ok(root);
@@ -188,7 +192,7 @@ await test('workspace membership reload and route lifecycle', async (t) => {
   function Host() {
     const [generation, setGeneration] = useState(0);
     value = {
-      ...useWorkspaceLoader(status, account, generation),
+      ...useWorkspaceLoader(status, account, generation, localStore),
       reload: () => setGeneration((n) => n + 1),
     };
     return createElement(
@@ -214,6 +218,7 @@ await test('workspace membership reload and route lifecycle', async (t) => {
     protectedRequests = 0;
     account = 'account-a';
     status = 'signed-in';
+    localStore = null;
     address = path;
     root = createRoot(container);
     await renderHost();
@@ -324,6 +329,32 @@ await test('workspace membership reload and route lifecycle', async (t) => {
       assert.ok(ready().revision > revision);
     });
     await t.test(
+      'opening local storage reuses the workspace list and leaves access rechecks active',
+      async () => {
+        const store = await openLocalStore('http://localhost', {
+          indexedDB: new IDBFactory(),
+          IDBKeyRange,
+        });
+        try {
+          await start('/w/personal');
+          await answer(0);
+          const revision = ready().revision;
+          localStore = store;
+          await renderHost();
+          assert.equal(requests.length, 1);
+          assert.equal(ready().revision, revision);
+
+          await go('/w/added');
+          assert.equal(requests.length, 2);
+          await answer(1, [personal, added]);
+          assert.equal(address, '/w/added');
+          assert.equal(protectedRequests, 2);
+        } finally {
+          await store.close();
+        }
+      },
+    );
+    await t.test(
       'a workspace made on another device opens after refresh',
       async () => {
         await start('/w/added');
@@ -391,7 +422,7 @@ await test('workspace membership reload and route lifecycle', async (t) => {
       'Strict Mode reads failed-refresh cache once and keeps ready memory over invalid disk',
       async () => {
         await start('/w/personal', true);
-        await answer(1);
+        await answer(0);
         const child = container.querySelector('[data-create]');
         const serverRevision = ready().serverRevision;
         const storage = browser.localStorage;
@@ -408,7 +439,7 @@ await test('workspace membership reload and route lifecycle', async (t) => {
         });
         try {
           await act(async () => value.reload());
-          await fail(2, 503);
+          await fail(1, 503);
           assert.deepEqual(
             reads.filter((key) => key === 'notesapp.workspaces:account-a'),
             ['notesapp.workspaces:account-a'],
@@ -802,17 +833,15 @@ await test('workspace membership reload and route lifecycle', async (t) => {
       },
     );
     await t.test(
-      'Strict Mode replay cancels the first request and settles the active request',
+      'Strict Mode replay shares the startup request and keeps the access recheck',
       async () => {
         await start('/w/unknown', true);
         noProtectedChild();
+        assert.equal(requests.length, 1);
+        await answer(0);
+        noProtectedChild();
         assert.equal(requests.length, 2);
-        await answer(0, [personal, added]);
-        noProtectedChild();
-        assert.equal(value.state.status, 'loading');
         await answer(1);
-        noProtectedChild();
-        await answer(2);
         assert.equal(address, '/w/personal');
       },
     );
