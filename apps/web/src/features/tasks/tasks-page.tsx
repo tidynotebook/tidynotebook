@@ -55,6 +55,7 @@ import { groupTaskRows, rowsForList, taskLists } from './lists.ts';
 import { TaskActionMenu, taskPath } from './action-menu.tsx';
 import { TaskSortMenu } from './sort-menu.tsx';
 import { useTaskListSort } from './use-list-sort.ts';
+import { FirstNoteInvitation } from '../notes/first-note-invitation.tsx';
 import type { CompletionHistory } from './completed.ts';
 const TaskComposer = lazy(async () => ({
   default: (await import('./editor.tsx')).TaskComposer,
@@ -508,35 +509,52 @@ function TaskListContent({
       {history.busy ? 'Loading completions' : 'Load older completions'}
     </Button>
   );
+  const emptyState = (
+    <EmptyState
+      icon={
+        list.id === 'today' || completedList ? (
+          <CheckCircleIcon size={20} />
+        ) : (
+          <TaskListIcon />
+        )
+      }
+      title={
+        list.id === 'today'
+          ? 'Nothing left for today'
+          : completedList
+            ? 'No completed tasks'
+            : 'No tasks in this list'
+      }
+      description={
+        list.id === 'today'
+          ? 'Tasks with a deadline today show here. Tasks without a deadline go to Inbox.'
+          : completedList
+            ? 'Tasks you complete show here.'
+            : undefined
+      }
+      action={olderCompletions}
+    />
+  );
   return (
     <Page
       emptyState={
-        empty ? (
-          <EmptyState
-            icon={
-              list.id === 'today' || completedList ? (
-                <CheckCircleIcon size={20} />
-              ) : (
-                <TaskListIcon />
-              )
-            }
-            title={
-              list.id === 'today'
-                ? 'Nothing left for today'
-                : completedList
-                  ? 'No completed tasks'
-                  : 'No tasks in this list'
-            }
-            description={
-              list.id === 'today'
-                ? 'Tasks with a deadline today show here. Tasks without a deadline go to Inbox.'
-                : completedList
-                  ? 'Tasks you complete show here.'
-                  : undefined
-            }
-            action={olderCompletions}
-          />
-        ) : null
+        !empty ? null : list.id === 'today' &&
+          location.state?.applicationStart === true &&
+          view.role === 'owner' &&
+          view.store !== null &&
+          accountId !== '' ? (
+          <FirstNoteInvitation
+            key={accountId + workspaceId}
+            workspaceId={workspaceId}
+            accountId={accountId}
+            store={view.store}
+            onDismiss={() => addButton.current?.focus()}
+          >
+            {emptyState}
+          </FirstNoteInvitation>
+        ) : (
+          emptyState
+        )
       }
     >
       <PageHeader
