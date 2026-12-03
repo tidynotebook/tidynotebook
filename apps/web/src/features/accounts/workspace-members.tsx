@@ -48,6 +48,7 @@ import {
   buttonClassName,
   type MenuItem,
   SectionAddAction,
+  useValidationFocus,
 } from '@notesapp/ui';
 import { problemMessage, useSession, useWorkspace } from '../../app.tsx';
 import { normalizeEmail, workspacePresenceColor } from '@notesapp/core';
@@ -775,7 +776,8 @@ function InvitePeople({
   const checking = memberLimit !== null && key !== '' && currentQuote === null;
   const created =
     results?.filter((result) => result.outcome === 'created').length ?? 0;
-  async function submit() {
+  const focusInvalid = useValidationFocus();
+  async function submit(form: HTMLFormElement) {
     setChecked(true);
     if (key === '' || shortage !== '' || checking) return;
     setBusy(true);
@@ -793,8 +795,10 @@ function InvitePeople({
         const needed =
           currentQuote?.needed ??
           new Set(emails.map((email) => normalizeEmail(email))).size;
-        if (needed > free) setQuote({ key, free, needed, refused: true });
-        else setProblem(result.error.title);
+        if (needed > free) {
+          setQuote({ key, free, needed, refused: true });
+          focusInvalid(form);
+        } else setProblem(result.error.title);
       } else if (result.data === undefined)
         setProblem(
           result.error?.code === 'collaboration_off'
@@ -829,7 +833,7 @@ function InvitePeople({
         regions
         onSubmit={(event) => {
           event.preventDefault();
-          void submit();
+          void submit(event.currentTarget);
         }}
       >
         <DialogBody>

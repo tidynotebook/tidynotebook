@@ -7,7 +7,6 @@ import {
   DialogFooter,
   Notice,
   TextField,
-  useValidationFocus,
 } from '@notesapp/ui';
 /**
  * The folder dialogs: new folder and move to folder.
@@ -95,7 +94,6 @@ export function NewFolderDialog({
   const [inside, setInside] = useState(parent);
   const [error, setError] = useState<string | null>(null);
   const nameRef = useRef('');
-  const focusInvalid = useValidationFocus();
 
   useEffect(() => {
     if (!open) return;
@@ -106,10 +104,9 @@ export function NewFolderDialog({
   }, [open, parent]);
 
   /** Check the typed name and create the folder under the current parent. */
-  const create = (form: HTMLFormElement): void => {
+  const create = (): void => {
     const reject = (message: string): void => {
       setError(message);
-      focusInvalid(form);
     };
     const child = cleanNoteBaseName(nameRef.current);
     if (child.includes('/')) {
@@ -147,7 +144,7 @@ export function NewFolderDialog({
         regions
         onSubmit={(event): void => {
           event.preventDefault();
-          create(event.currentTarget);
+          create();
         }}
       >
         <DialogBody>

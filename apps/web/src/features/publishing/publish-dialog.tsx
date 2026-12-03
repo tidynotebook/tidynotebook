@@ -6,6 +6,7 @@ import {
   Dialog,
   DialogBody,
   DialogFooter,
+  Form,
   Notice,
   ReadOnlyField,
   SelectField,
@@ -175,7 +176,13 @@ export function PublishDialog({
       describedBy={scopeId}
     >
       {address === '' ? (
-        <>
+        <Form
+          regions
+          onSubmit={(event) => {
+            event.preventDefault();
+            publish();
+          }}
+        >
           <DialogBody>
             <Stack gap={3} as="div" id={scopeId}>
               {sentences.map((sentence) => (
@@ -218,12 +225,12 @@ export function PublishDialog({
               variant="primary"
               size="compact"
               disabled={busy}
-              onClick={publish}
+              type="submit"
             >
               {busy ? 'Publishing' : 'Publish'}
             </Button>
           </DialogFooter>
-        </>
+        </Form>
       ) : (
         <>
           <DialogBody>

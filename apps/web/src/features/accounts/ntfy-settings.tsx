@@ -13,6 +13,7 @@ import {
   Switch,
   TextField,
   Notice,
+  useValidationFocus,
 } from '@notesapp/ui';
 import { SettingsDialog } from './settings-dialog.tsx';
 
@@ -51,14 +52,23 @@ export function NtfySettings({
     channel?.showTaskName ?? defaultShowName,
   );
   const [busy, setBusy] = useState(false);
+  const focusInvalid = useValidationFocus();
   const [problem, setProblem] = useState(''),
     [result, setResult] = useState('');
+  const [invalid, setInvalid] = useState<{
+    field: 'name' | 'server' | 'topic';
+    message: string;
+  } | null>(null);
   async function submit(test: boolean) {
     setProblem('');
     setResult('');
+    setInvalid(null);
     const url = URL.parse(server.trim());
     if (!name.trim() || name.trim().length > 120)
-      return setProblem('Enter a channel name of 1 to 120 characters.');
+      return setInvalid({
+        field: 'name',
+        message: 'Enter a channel name of 1 to 120 characters.',
+      });
     if (
       !url ||
       url.protocol !== 'https:' ||
@@ -66,11 +76,16 @@ export function NtfySettings({
       url.password ||
       url.href !== url.origin + '/'
     )
-      return setProblem('Enter the root HTTPS address of the ntfy server.');
+      return setInvalid({
+        field: 'server',
+        message: 'Enter the root HTTPS address of the ntfy server.',
+      });
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(topic.trim()))
-      return setProblem(
-        'Use 1 to 64 letters, numbers, underscores or hyphens for the topic.',
-      );
+      return setInvalid({
+        field: 'topic',
+        message:
+          'Use 1 to 64 letters, numbers, underscores or hyphens for the topic.',
+      });
     const input = {
       kind: 'ntfy' as const,
       name: name.trim(),
@@ -148,7 +163,11 @@ export function NtfySettings({
             id="ntfy-name"
             label="Name"
             value={name}
-            onChange={setName}
+            error={invalid?.field === 'name' ? invalid.message : undefined}
+            onChange={(value) => {
+              if (invalid?.field === 'name') setInvalid(null);
+              setName(value);
+            }}
             required
             autoFocus
           />
@@ -156,7 +175,11 @@ export function NtfySettings({
             id="ntfy-server"
             label="Server"
             value={server}
-            onChange={setServer}
+            error={invalid?.field === 'server' ? invalid.message : undefined}
+            onChange={(value) => {
+              if (invalid?.field === 'server') setInvalid(null);
+              setServer(value);
+            }}
             required
             hint="A server on your home network needs the operator setting for private hosts."
           />
@@ -164,7 +187,11 @@ export function NtfySettings({
             id="ntfy-topic"
             label="Topic"
             value={topic}
-            onChange={setTopic}
+            error={invalid?.field === 'topic' ? invalid.message : undefined}
+            onChange={(value) => {
+              if (invalid?.field === 'topic') setInvalid(null);
+              setTopic(value);
+            }}
             required
             hint="Anyone who knows a public topic can read it. Use a long random name or protect the topic on the server."
           />
@@ -207,7 +234,11 @@ export function NtfySettings({
               variant="secondary"
               type="button"
               disabled={busy}
-              onClick={() => void submit(true)}
+              onClick={(event) => {
+                void submit(true);
+                if (event.currentTarget.form)
+                  focusInvalid(event.currentTarget.form);
+              }}
             >
               Send a test
             </Button>

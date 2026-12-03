@@ -27,6 +27,7 @@ import {
   TextField,
   UsersIcon,
   SectionAddAction,
+  useValidationFocus,
 } from '@notesapp/ui';
 
 /**
@@ -865,7 +866,8 @@ function InviteDialog({
       ? `${String(days)} ${days === 1 ? 'day' : 'days'}`
       : `${String(lifetimeHours)} ${lifetimeHours === 1 ? 'hour' : 'hours'}`;
 
-  const submit = (): void => {
+  const focusInvalid = useValidationFocus();
+  const submit = (form: HTMLFormElement): void => {
     if (busy) return;
     setBusy(true);
     setError('');
@@ -873,6 +875,7 @@ function InviteDialog({
       setBusy(false);
       if (result.data === undefined) {
         setError(problemMessage(result.error));
+        focusInvalid(form);
         return;
       }
       setMade({ email: result.data.invitation.email, link: result.data.link });
@@ -893,7 +896,7 @@ function InviteDialog({
           className="ui-dialog-form"
           onSubmit={(event): void => {
             event.preventDefault();
-            submit();
+            submit(event.currentTarget);
           }}
         >
           <DialogBody>
