@@ -644,8 +644,11 @@ await test('an unchanged working copy retains its version receipt without a new 
   );
   assert.deepEqual(await store.pending(account, workspace), []);
   assert.equal(await store.checkpoint(reopened, null, 'text'), null);
-  // The editor asks for a recovery write after a no-op checkpoint. The
-  // proven version must survive that write and another save-state read.
+  assert.equal(
+    (await store.readFileSaveSnapshot(account, workspace, file))
+      .hasUncheckpointedDraft,
+    false,
+  );
   await store.saveDraft(reopened);
   assert.equal(
     (await store.readFileSaveSnapshot(account, workspace, file))
@@ -673,6 +676,43 @@ await test('an unchanged working copy retains its version receipt without a new 
     'An unchanged file needs no file notification.',
   );
   stop();
+  await store.close();
+});
+
+await test('leaving a clean accepted document does not replace another draft', async () => {
+  const backend = createBackend('clean-document-open');
+  const store = await openLocalStore(origin, backend.options());
+  const account = randomUUID();
+  const workspace = randomUUID();
+  const file = randomUUID();
+  await cacheHeldNote(store, account, workspace, file, 'accepted body\n');
+
+  const otherDraft = draftOf(
+    account,
+    workspace,
+    file,
+    'copy-a',
+    'unsaved body\n',
+    {
+      baseRevisionId: 'rev-1',
+    },
+  );
+  const clean = draftOf(account, workspace, file, 'copy-b', 'accepted body\n', {
+    baseRevisionId: 'rev-1',
+    sequence: otherDraft.sequence + 1,
+  });
+  await store.saveDraft(otherDraft);
+  const source = { kind: 'document', epoch: 1 } as const;
+  assert.equal(await store.checkpoint(clean, null, source), null);
+  assert.equal(
+    await store.readDraft(account, workspace, clean.workingCopyId),
+    null,
+  );
+  assert.equal(
+    (await store.readCachedNote(account, workspace, file))?.text,
+    otherDraft.text,
+  );
+  assert.deepEqual(await store.pending(account, workspace), []);
   await store.close();
 });
 

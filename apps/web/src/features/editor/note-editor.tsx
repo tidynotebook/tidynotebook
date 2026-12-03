@@ -41,6 +41,7 @@ import { useEditorHistory } from './editor-history.ts';
 import { useNoteDraftFlush } from './note-draft-flush.ts';
 import {
   isLocalStorageError,
+  LocalStorageError,
   saveCheckpointMessage,
   type Draft,
   type LocalStore,
@@ -586,7 +587,9 @@ const NoteEditorBody = memo(function NoteEditorBody({
         saveDraft: (draft) => live.current.store.saveDraft(draft),
         checkpoint: (draft) =>
           readOnlyRef.current
-            ? Promise.resolve(null)
+            ? Promise.reject(
+                new LocalStorageError('stale', 'The note became read only.'),
+              )
             : live.current.store.checkpoint(draft, saveCheckpointMessage, {
                 kind: 'document',
                 epoch: openedEpochRef.current,
@@ -746,7 +749,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
     }
   };
 
-  /** States that the store holds a draft: from a draft write or a checkpoint. */
+  /** Records the buffer that is safe in local storage. */
   const draftTaken = useRef((_draft: Draft): void => {});
   draftTaken.current = (draft: Draft): void => {
     writtenSequenceRef.current = Math.max(
@@ -828,9 +831,9 @@ const NoteEditorBody = memo(function NoteEditorBody({
       checkpointAgainRef.current = true;
       return existing;
     }
-    // The checkpoint writes the draft in its own transaction, so the draft
-    // write that waits is not needed first. A checkpoint that writes no
-    // draft asks for it again. The work that waits is appended now, and the
+    // The checkpoint keeps the work in its own transaction, so the draft
+    // write that waits is not needed first. A failed checkpoint asks for
+    // that write again. The work that waits is appended now, and the
     // checkpoint starts at once: an explicit save waits for no timer and for
     // no read (record 0176).
     localWrite.cancel();
@@ -843,7 +846,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
       if (outcome.kind === 'written') {
         const { entry, draft } = outcome;
         checkpointTaken(draft.sequence);
-        if (entry !== null) draftTaken.current(draft);
+        draftTaken.current(draft);
         // The new checkpoint is the parent of the next one. Holding it here
         // keeps the editor right even when its draft row is removed, so a
         // later save never names a parent the file already passed.
@@ -1110,14 +1113,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
     if (view !== null) setEditorSpellCheck(view, spellCheck);
   }, [spellCheck]);
 
-  useNoteLinkSource(
-    store,
-    accountId,
-    workspaceId,
-    workingCopyId,
-    viewRef,
-    validPathRef,
-  );
+  useNoteLinkSource(workingCopyId, viewRef, validPathRef);
 
   // The window shortcut also saves when the note name field has focus.
   useEffect(() => {

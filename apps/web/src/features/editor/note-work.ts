@@ -20,9 +20,8 @@
  *
  * A version freezes the stored document, so it writes the work first and
  * claims only the changes whose work it wrote. A key that arrives while it
- * runs gets a version of its own. A version that writes no draft, because it
- * failed or wrote nothing, asks for the draft at once: the draft write that
- * waited was cancelled for it.
+ * runs gets a version of its own. A failed checkpoint asks for the draft at
+ * once because it cancelled the draft write that was waiting.
  *
  * The ports are injected, so a unit test drives the store and the frames.
  */
@@ -239,8 +238,6 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
       try {
         const entry = await ports.checkpoint(stated);
         versioned = claimed;
-        // A checkpoint that wrote no version wrote no draft either.
-        if (entry === null) ports.draftOwed();
         return { kind: 'written', entry, draft: stated };
       } catch (failure: unknown) {
         ports.draftOwed();
