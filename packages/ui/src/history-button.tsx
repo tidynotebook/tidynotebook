@@ -1,6 +1,5 @@
-import { useRef, type ReactNode } from 'react';
-import { useHistoryTooltip } from './history-tooltip.ts';
-import { Tooltip } from './tooltip.tsx';
+import type { ReactNode } from 'react';
+import { showControlTooltip } from './control-tooltip-intent.ts';
 import {
   historyButtonClassName,
   historyButtonName,
@@ -23,16 +22,12 @@ export function HistoryButton({
   readonly onClick: () => void;
 }): ReactNode {
   const name = historyButtonName(action, apple);
-  const buttonRef = useRef<HTMLButtonElement | null>(null);
-  const tip = useHistoryTooltip();
   return (
     <span className="group relative inline-flex shrink-0">
       <button
-        ref={buttonRef}
-        onPointerEnter={() => tip.enter('trigger')}
-        onPointerLeave={() => tip.leave('trigger')}
-        onFocus={() => tip.enter('focus')}
-        onBlur={() => tip.leave('focus')}
+        title={name.tooltip}
+        onPointerEnter={showControlTooltip}
+        onFocus={showControlTooltip}
         type="button"
         data-toolbar-leading={action === 'undo' ? '' : undefined}
         className={`${historyButtonClassName()} ${action === 'undo' ? 'wide-coarse:justify-start wide-coarse:ps-0.5' : ''}`}
@@ -52,14 +47,6 @@ export function HistoryButton({
           </span>
         </span>
       </button>
-      {tip.visible && buttonRef.current !== null ? (
-        <Tooltip
-          text={name.tooltip}
-          anchor={buttonRef.current}
-          onPointerEnter={() => tip.enter('tooltip')}
-          onPointerLeave={() => tip.leave('tooltip')}
-        />
-      ) : null}
     </span>
   );
 }

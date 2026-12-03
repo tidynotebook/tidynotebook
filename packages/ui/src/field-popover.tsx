@@ -1,10 +1,9 @@
-/** A field popup: over the content on desktop, in the sheet on a phone. */
+/** A field popup that stays over the content when the dialog scrolls. */
 import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
   useRef,
-  useState,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -32,27 +31,14 @@ export function FieldPopover({
   readonly id: string;
   readonly roomy?: boolean;
   readonly align?: 'start' | 'end';
-  readonly label?: string;
+  readonly label?: string | undefined;
   readonly anchor: RefObject<HTMLElement | null>;
   readonly onClose: () => void;
   readonly children: ReactNode;
   readonly footer?: ReactNode;
 }): ReactNode {
   const surface = useRef<HTMLDivElement | null>(null);
-  const [wide, setWide] = useState(
-    () =>
-      roomy ||
-      (typeof window !== 'undefined' &&
-        window.matchMedia('(min-width: 64rem)').matches),
-  );
-  useEffect(() => {
-    const media = window.matchMedia('(min-width: 64rem)');
-    const change = (): void => setWide(roomy || media.matches);
-    media.addEventListener('change', change);
-    return () => media.removeEventListener('change', change);
-  }, [roomy]);
   useLayoutEffect(() => {
-    if (!wide) return;
     const panel = surface.current;
     if (panel === null) return;
     const topLayer = typeof panel.showPopover === 'function';
@@ -97,7 +83,7 @@ export function FieldPopover({
       window.removeEventListener('scroll', followAnchor, true);
       if (topLayer) panel.hidePopover();
     };
-  }, [wide, anchor, align, roomy]);
+  }, [anchor, align, roomy]);
   const close = useEffectEvent(() => onClose());
   useLayoutEffect(() => {
     const panel = surface.current;
@@ -176,10 +162,10 @@ export function FieldPopover({
       role={label === undefined ? undefined : 'dialog'}
       aria-label={label}
       tabIndex={label === undefined ? undefined : -1}
-      popover={wide ? 'manual' : undefined}
+      popover="manual"
       data-dialog-escape="local"
       data-overlay-align={align}
-      className={`${menuSurfaceClassName(roomy)} text-strong outline-none ${wide ? 'fixed inset-auto z-50 m-0 max-h-none max-w-none' : ''} ${footer ? 'flex flex-col overflow-hidden' : wide ? 'overflow-x-hidden overflow-y-auto' : ''}`}
+      className={`${menuSurfaceClassName(roomy)} fixed inset-auto z-50 m-0 max-h-none max-w-none text-strong outline-none ${footer ? 'flex flex-col overflow-hidden' : 'overflow-x-hidden overflow-y-auto'}`}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -203,7 +189,6 @@ export function FieldPopover({
       )}
     </div>
   );
-  if (!wide) return panel;
   const target = anchor.current?.closest('[role="dialog"]') ?? document.body;
   return createPortal(panel, target);
 }

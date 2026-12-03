@@ -1,2 +1,2 @@
-/** Load popup placement only when the folder field opens. */
-export { FieldPopover as default } from '@notesapp/ui';
+/** Load the picker only when the folder field opens. */
+export { Picker as default } from '@notesapp/ui';

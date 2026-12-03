@@ -22,6 +22,7 @@ import {
   useContext,
   useLayoutEffect,
   useRef,
+  type ComponentPropsWithRef,
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -69,7 +70,11 @@ export function ToastStack({
 export function Toast({
   message,
   children,
-}: {
+  ...interaction
+}: Pick<
+  ComponentPropsWithRef<'div'>,
+  'ref' | 'onFocus' | 'onBlur' | 'onPointerEnter' | 'onPointerLeave'
+> & {
   readonly message: string;
   /** The one action of the toast, such as Undo. */
   readonly children?: ReactNode | undefined;
@@ -77,6 +82,7 @@ export function Toast({
   const stacked = useContext(ToastStackContext);
   const card = (
     <div
+      {...interaction}
       role="status"
       className={`pointer-events-auto flex w-full max-w-md flex-wrap items-center gap-4 rounded-lg border border-overlay-edge bg-overlay p-3 coarse:p-4 text-body text-strong shadow-overlay ${transitionRaise}`}
     >

@@ -6,7 +6,6 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { Button } from './controls.tsx';
 import { Dialog, DialogBody, DialogFooter } from './dialog.tsx';
 import {
   menuSheetKeyIndex,
@@ -88,6 +87,7 @@ export default function MenuSheet({
       titleId={id + '-title'}
       panelId={id}
       onClose={() => onClose(true)}
+      onBack={submenu ? back : undefined}
     >
       <DialogBody>
         {submenu === undefined ? header : null}
@@ -118,13 +118,7 @@ export default function MenuSheet({
           ))}
         </Stack>
       </DialogBody>
-      {submenu ? (
-        <DialogFooter>
-          <Button variant="secondary" onClick={back}>
-            Back
-          </Button>
-        </DialogFooter>
-      ) : pinned.length > 0 ? (
+      {!submenu && pinned.length > 0 ? (
         <DialogFooter>
           <Stack
             ref={actions}

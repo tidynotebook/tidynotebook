@@ -54,6 +54,8 @@ import { createPortal } from 'react-dom';
 import { isTouchInput } from './input-focus.ts';
 import { giveFocusBack } from './dialog-focus.ts';
 import { DialogClose, PhoneSheetHeader } from './phone-sheet.tsx';
+import { IconButton } from './icon-button.tsx';
+import { ChevronLeftIcon } from './icons.tsx';
 import { followPhoneSheetViewport } from './phone-sheet-viewport.ts';
 import { Button } from './controls.tsx';
 import { Region } from './scroll-region.tsx';
@@ -65,6 +67,8 @@ export type { DialogWidth } from './dialog-classes.ts';
 const focusableSelector =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const toastLayerSelector = '[data-toast-layer]';
+let dialogsOpen = 0;
+let previousBodyOverflow = '';
 
 /** Whether an element is on the screen, where the browser can tell. */
 function shown(element: HTMLElement): boolean {
@@ -104,6 +108,7 @@ function setPageInert(panel: HTMLElement | null, inert: boolean): () => void {
 export function Dialog({
   open,
   onClose,
+  onBack,
   title,
   titleId,
   panelId,
@@ -129,6 +134,7 @@ export function Dialog({
   readonly headerActions?: boolean | undefined;
   readonly open: boolean;
   readonly onClose: () => void;
+  readonly onBack?: (() => void) | undefined;
   readonly title: string;
   readonly titleId: string;
   readonly panelId?: string;
@@ -184,8 +190,10 @@ export function Dialog({
     if (!open) return;
     const panel = panelRef.current;
     const releaseInert = setPageInert(panel, true);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    if (dialogsOpen++ === 0) {
+      previousBodyOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
     // A control that a responsive class hides takes no focus, so the trap
     // and the first focus skip it. A browser with no visibility check keeps
     // every control.
@@ -280,7 +288,8 @@ export function Dialog({
     return () => {
       window.removeEventListener('keydown', onKeyDown, true);
       releaseInert();
-      document.body.style.overflow = previousOverflow;
+      if (--dialogsOpen === 0)
+        document.body.style.overflow = previousBodyOverflow;
       giveFocusBack(opener, returnRef.current);
     };
   }, [open, opener]);
@@ -372,6 +381,15 @@ export function Dialog({
             title={title}
             titleId={titleId}
             onClose={onClose}
+            leading={
+              onBack === undefined ? null : (
+                <IconButton
+                  label="Back"
+                  glyph={<ChevronLeftIcon />}
+                  onClick={onBack}
+                />
+              )
+            }
             trailing={
               <>
                 {actions}

@@ -606,7 +606,7 @@ export function checkboxClassNames(
   options: { readonly disabled?: boolean | undefined } = {},
 ): CheckboxClassNames {
   return {
-    label: `inline-flex py-3 items-center gap-2 text-body fine:py-2 ${options.disabled === true ? 'cursor-not-allowed text-muted' : 'cursor-pointer text-strong'}`,
+    label: `inline-flex items-center gap-2 py-2 text-body coarse:py-touch-row ${options.disabled === true ? 'cursor-not-allowed text-muted' : 'cursor-pointer text-strong'}`,
     frame: 'relative inline-flex size-4 shrink-0 items-center justify-center',
     box: `peer size-4 cursor-pointer appearance-none rounded-sm border border-edge bg-app ${transitionSurface} checked:border-accent-fill checked:bg-accent-fill disabled:cursor-not-allowed disabled:checked:border-edge disabled:checked:bg-hover ${focusOutline}`,
     mark: 'pointer-events-none absolute inset-0 hidden text-on-accent peer-checked:block peer-disabled:text-muted',

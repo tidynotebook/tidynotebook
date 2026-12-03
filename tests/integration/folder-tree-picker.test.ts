@@ -302,6 +302,19 @@ await test('New folder chooses its parent in the tree field and creates inside i
     }),
   );
   assert.equal(document.body.querySelector('[role="tree"]'), null);
+  const create = button('Create folder');
+  await act(async () => {
+    create.focus();
+    create.click();
+  });
+  const name = fieldOf('Name');
+  assert.equal(document.activeElement, name);
+  assert.equal(name.getAttribute('aria-invalid'), 'true');
+  assert.equal(name.getAttribute('aria-describedby'), `${name.id}-error`);
+  assert.equal(
+    document.getElementById(`${name.id}-error`)?.textContent,
+    'Type a folder name.',
+  );
   const inside =
     document.body.querySelector<HTMLButtonElement>('#new-folder-inside');
   assert.ok(inside);
@@ -310,6 +323,7 @@ await test('New folder chooses its parent in the tree field and creates inside i
   assert.equal(document.body.querySelectorAll('[role="dialog"]').length, 1);
   await act(async () => row('Research').click());
   assert.equal(document.body.querySelector('[role="tree"]'), null);
+  assert.equal(document.activeElement, inside);
   assert.ok(!document.body.textContent?.includes('Done'));
   await type('new-folder-name', 'Q4');
   const form = document.body.querySelector('[role="dialog"] form');

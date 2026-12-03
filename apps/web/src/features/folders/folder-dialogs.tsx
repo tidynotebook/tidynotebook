@@ -7,6 +7,7 @@ import {
   DialogFooter,
   Notice,
   TextField,
+  useValidationFocus,
 } from '@notesapp/ui';
 /**
  * The folder dialogs: new folder and move to folder.
@@ -94,6 +95,7 @@ export function NewFolderDialog({
   const [inside, setInside] = useState(parent);
   const [error, setError] = useState<string | null>(null);
   const nameRef = useRef('');
+  const focusInvalid = useValidationFocus();
 
   useEffect(() => {
     if (!open) return;
@@ -104,25 +106,29 @@ export function NewFolderDialog({
   }, [open, parent]);
 
   /** Check the typed name and create the folder under the current parent. */
-  const create = (): void => {
+  const create = (form: HTMLFormElement): void => {
+    const reject = (message: string): void => {
+      setError(message);
+      focusInvalid(form);
+    };
     const child = cleanNoteBaseName(nameRef.current);
     if (child.includes('/')) {
-      setError('A folder name cannot contain a slash.');
+      reject('A folder name cannot contain a slash.');
       return;
     }
     const problem = noteBaseNameProblem(child);
     if (problem !== null) {
-      setError(problem.replaceAll('note name', 'folder name'));
+      reject(problem.replaceAll('note name', 'folder name'));
       return;
     }
     const folder = childFolderPath(inside, child);
     const pathProblem = noteNameProblem(folder);
     if (pathProblem !== null) {
-      setError(pathProblem.replaceAll('note name', 'folder name'));
+      reject(pathProblem.replaceAll('note name', 'folder name'));
       return;
     }
     if (folders.some((one) => one.toLowerCase() === folder.toLowerCase())) {
-      setError(`A folder named ${folder} already exists.`);
+      reject(`A folder named ${folder} already exists.`);
       return;
     }
     onClose();
@@ -141,7 +147,7 @@ export function NewFolderDialog({
         regions
         onSubmit={(event): void => {
           event.preventDefault();
-          create();
+          create(event.currentTarget);
         }}
       >
         <DialogBody>
