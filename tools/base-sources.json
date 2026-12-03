@@ -1,5 +1,5 @@
 {
-  "image": "node:26.13.0-bookworm-slim@sha256:bc0a2afd3b74ce12222fc8bab99271e66257f021078f5f4a5d687a77d280c1d9",
+  "image": "node:26.14.0-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c",
   "scope": "Exact Debian base source packages, source descriptors and archives, plus the matching Node source, release sums and signature.",
   "packages": [
     {
@@ -19,8 +19,8 @@
     },
     {
       "name": "apt",
-      "version": "2.6.1",
-      "files": ["apt_2.6.1.tar.xz", "apt_2.6.1.dsc"]
+      "version": "2.6.2",
+      "files": ["apt_2.6.2.tar.xz", "apt_2.6.2.dsc"]
     },
     {
       "name": "attr",
@@ -510,12 +510,12 @@
     },
     {
       "name": "tzdata",
-      "version": "2026e-0+deb12u1",
+      "version": "2026f-0+deb12u1",
       "files": [
-        "tzdata_2026e.orig.tar.gz",
-        "tzdata_2026e.orig.tar.gz.asc",
-        "tzdata_2026e-0+deb12u1.dsc",
-        "tzdata_2026e-0+deb12u1.debian.tar.xz"
+        "tzdata_2026f.orig.tar.gz",
+        "tzdata_2026f.orig.tar.gz.asc",
+        "tzdata_2026f-0+deb12u1.dsc",
+        "tzdata_2026f-0+deb12u1.debian.tar.xz"
       ]
     },
     {
@@ -592,14 +592,14 @@
       "sha256": "608ed02073381a8af28f29c3a2e390ddff7caee6b013a533fffc16b660fa80a4"
     },
     {
-      "file": "apt_2.6.1.tar.xz",
-      "url": "https://snapshot.debian.org/file/113e0b53926dc2f520a1844bd4477b369cd2d7b0",
-      "sha256": "86b888c901fa2e78f1bf52a2aaa2f400ff82a472b94ff0ac6631939ee68fa6fd"
+      "file": "apt_2.6.2.tar.xz",
+      "url": "https://snapshot.debian.org/file/c4dece42dfb495eadcff757517c2367f33cbc362",
+      "sha256": "12c38c9b2b8159bc1780eb17acff0adf6d6b2dff3d560f557b9ad9f60b3cc63f"
     },
     {
-      "file": "apt_2.6.1.dsc",
-      "url": "https://snapshot.debian.org/file/ef96c3fc184f8aebaa3db34fb6fc282fd117333b",
-      "sha256": "e258c1b9c24e1747100271db9d6e5af7127bd3ef812a69bdf63de263abfdc6fd"
+      "file": "apt_2.6.2.dsc",
+      "url": "https://snapshot.debian.org/file/96b089aa0ac84c2339293d766f8b918efb8f4747",
+      "sha256": "63490cc85118a0eb7a3109696311920ffa70f3f9ad718bcaf126445496049c74"
     },
     {
       "file": "attr_2.5.1-4.dsc",
@@ -1487,24 +1487,24 @@
       "sha256": "c092b25be17ab3b138aabb756497b038516a3f7d23604ccd4bf76ebbabff7a27"
     },
     {
-      "file": "tzdata_2026e.orig.tar.gz",
-      "url": "https://snapshot.debian.org/file/119a62cdde6126115c42c733be1db12d0ee8d11e",
-      "sha256": "b26882805f26aac59d5b222978e6580484b834ccdc98be89df2f05a6dc53a652"
+      "file": "tzdata_2026f.orig.tar.gz",
+      "url": "https://snapshot.debian.org/file/18ef1f36d1704f1613b31b56eeada48e16c9a3e7",
+      "sha256": "01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d"
     },
     {
-      "file": "tzdata_2026e.orig.tar.gz.asc",
-      "url": "https://snapshot.debian.org/file/77d5204f862de12e83acf3a891274f8ebfa185cf",
-      "sha256": "91b37052145786c4a238115bc69f5edb947d9cdd19164910c40c249be27a7eda"
+      "file": "tzdata_2026f.orig.tar.gz.asc",
+      "url": "https://snapshot.debian.org/file/a3c920bd1fec58a6071ae932df5ecbd02bbb35cf",
+      "sha256": "21d673c017910cf47e392e2e8e23a855ed22456da16a9a26ae714bd1e723255d"
     },
     {
-      "file": "tzdata_2026e-0+deb12u1.dsc",
-      "url": "https://snapshot.debian.org/file/a9d5c94c696e230b53940dadc4313d922a84b041",
-      "sha256": "0883b9834f3e60b701f792d4ee67b527d5d5f044298c877606a3b01cded76d30"
+      "file": "tzdata_2026f-0+deb12u1.dsc",
+      "url": "https://snapshot.debian.org/file/e1f74c6911e9328299d9486ccde3cffb710f34bc",
+      "sha256": "e9047474a52c30cf914c8b11bbc0f9ceb289c0711c81b5fff277e1f8a4b9ce2e"
     },
     {
-      "file": "tzdata_2026e-0+deb12u1.debian.tar.xz",
-      "url": "https://snapshot.debian.org/file/55a25247ceb6c1bb736d7b82fe8ccf85299dfb60",
-      "sha256": "709ac2c36ac1e49349e99a536c467dcce36937e4609d2abe8e25e891428a7602"
+      "file": "tzdata_2026f-0+deb12u1.debian.tar.xz",
+      "url": "https://snapshot.debian.org/file/9ba6e04d140839eb811a79666b1f31c819a1982f",
+      "sha256": "03a51a7f1daac87d927a47eccf1465ea61f896c37295f41601862c8665edfc84"
     },
     {
       "file": "usrmerge_37~deb12u1.tar.xz",
@@ -1577,19 +1577,19 @@
       "sha256": "71feb7947e3c00ef125f83b79a4e529bde31171e5babe48b391f06758d1ab0a1"
     },
     {
-      "file": "node-v26.13.0.tar.xz",
-      "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0.tar.xz",
-      "sha256": "263f639ecfa7a17b49438d76cdbf9aff73179e3c7cb789da69b900718427fa2e"
+      "file": "node-v26.14.0.tar.xz",
+      "url": "https://nodejs.org/dist/v26.14.0/node-v26.14.0.tar.xz",
+      "sha256": "41986f2c0cca26730f1861865b4f2ef51b15abc16865f564ca20f87010aad622"
     },
     {
       "file": "node-SHASUMS256.txt",
-      "url": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt",
-      "sha256": "9b0d4aa4d20a4f1afaf2cdcf99175ad90d1856d24c7d31dc46f72369b73e2d35"
+      "url": "https://nodejs.org/dist/v26.14.0/SHASUMS256.txt",
+      "sha256": "f882e48803b3998d4719332e62cb744d16bed12ccafe58670c7a44942900ae47"
     },
     {
       "file": "node-SHASUMS256.txt.sig",
-      "url": "https://nodejs.org/dist/v26.13.0/SHASUMS256.txt.sig",
-      "sha256": "38b4b9f70ed8890f7b19aacceb1cf842842fdbe1b619c0325353a22eb717aee5"
+      "url": "https://nodejs.org/dist/v26.14.0/SHASUMS256.txt.sig",
+      "sha256": "7982a439434629365b7fc586a604ed49125b18fccb25852a8bb9ae4bc9d7f1c6"
     },
     {
       "file": "node-release-pubring.kbx",
@@ -1597,12 +1597,12 @@
       "sha256": "610b8d249da3d5733f5a128def2dd0294dbbf5b5713e6ca2529db8db419dee00"
     },
     {
-      "file": "docker-node-34e1b003.tar.gz",
-      "url": "https://github.com/nodejs/docker-node/archive/34e1b0030b415bdea959ccb15afda976a0761346.tar.gz",
-      "sha256": "1982e9eb4121f2a6cc2245f3f2590d93c590a87e6beeb26f69a8ac3c3a53ffcf"
+      "file": "docker-node-124c1507.tar.gz",
+      "url": "https://github.com/nodejs/docker-node/archive/124c15078a1583bc7507428f416af056abb0ee2b.tar.gz",
+      "sha256": "d802b42f2eb0144a27ea0e5cabe06bf3ca901bebca805b94f04961455c9d10e3"
     }
   ],
-  "nodeVersion": "26.13.0",
+  "nodeVersion": "26.14.0",
   "dockerEntrypointSha256": "a15ac9589c04baf9da95b08e0e79b5cf1d75ab8dc64e06a5e68e4ceb0ad7c8ea",
-  "npmVersion": "11.20.0"
+  "npmVersion": "11.21.3"
 }

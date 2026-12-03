@@ -1,6 +1,6 @@
 {
   "keyringSource": "Debian bookworm debian-keyring package, authenticated by apt archive signatures. Additional official developer keys are from keyring.debian.org. The Perl signer is also in the reviewed runner keyring.",
-  "keyringSha256": "97c15386410d673cfa634bd2265868b88442baf99e7226d6f5d227128adb6a47",
+  "keyringSha256": "c77a155c81711adfce6e1f4dbdc5175fa53175a66f1b97903112023363c9cc3e",
   "signatures": [
     {
       "file": "glibc_2.36-9+deb12u14.dsc",
@@ -238,7 +238,7 @@
       "verified": true
     },
     {
-      "file": "apt_2.6.1.dsc",
+      "file": "apt_2.6.2.dsc",
       "fingerprint": "4FB588A84C2DDE79A74C77876FA458DD1DB03F71",
       "verified": true
     },
@@ -298,7 +298,7 @@
       "verified": true
     },
     {
-      "file": "tzdata_2026c-0+deb12u1.dsc",
+      "file": "tzdata_2026f-0+deb12u1.dsc",
       "fingerprint": "709CA6C7EBE6259C5DF7643E9D46C488E4368302",
       "verified": true
     },
