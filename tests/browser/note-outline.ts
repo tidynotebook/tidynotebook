@@ -5,10 +5,9 @@ import { pathToFileURL } from 'node:url';
 import { screenshotDirectory, hasChromium, type Page } from './browser.ts';
 
 const loaded: unknown = await import(
-  pathToFileURL(
-    process.env.PLAYWRIGHT_MODULE ??
-      '.local-app/node_modules/playwright-core/index.mjs',
-  ).href
+  process.env.PLAYWRIGHT_MODULE
+    ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href
+    : 'playwright-core'
 );
 assert.ok(hasChromium(loaded));
 const notePath = process.env.OUTLINE_NOTE_PATH;
@@ -21,7 +20,7 @@ assert.ok(
   otherPath?.startsWith('/w/'),
   'Set OUTLINE_OTHER_PATH to a second disposable note.',
 );
-const origin = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3000';
+const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
 const output = screenshotDirectory;
 mkdirSync(output, { recursive: true });
 const source = Array.from(
@@ -93,7 +92,7 @@ try {
     for (const scheme of ['light', 'dark'] as const) {
       const context = await browser.newContext({
         storageState:
-          process.env.UI_AUDIT_STATE ?? '.local-app/review-session.json',
+          process.env.BROWSER_TEST_STATE ?? '.local-app/review-session.json',
         viewport: { width, height: 900 },
         hasTouch: width < 1024,
         isMobile: width < 1024,

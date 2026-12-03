@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
-  routeAuditAssets,
+  routeLocalAssets,
   hasChromium,
   isRecord,
   type Locator,
@@ -12,18 +12,17 @@ import {
 } from './browser.ts';
 
 const loaded: unknown = await import(
-  pathToFileURL(
-    process.env.PLAYWRIGHT_MODULE ??
-      '.local-app/node_modules/playwright-core/index.mjs',
-  ).href
+  process.env.PLAYWRIGHT_MODULE
+    ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href
+    : 'playwright-core'
 );
 assert.ok(hasChromium(loaded));
-const base = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3517';
+const base = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
 const statePath =
-  process.env.UI_AUDIT_STATE ?? '.local-app/review-session.json';
+  process.env.BROWSER_TEST_STATE ?? '.local-app/review-session.json';
 const fixture: unknown = JSON.parse(
   readFileSync(
-    process.env.UI_AUDIT_FIXTURE ?? '.local-app/review-fixture.json',
+    process.env.BROWSER_TEST_FIXTURE ?? '.local-app/review-fixture.json',
     'utf8',
   ),
 );
@@ -106,7 +105,7 @@ try {
         isMobile: phone,
         colorScheme: scheme,
       });
-      await routeAuditAssets(context);
+      await routeLocalAssets(context);
 
       await context.addInitScript(
         (value) => localStorage.setItem('notesapp.theme', value),
@@ -305,7 +304,7 @@ try {
         assert.equal(box?.x, 0);
         assert.equal(box?.width, Math.min(width - 56, 320));
         const welcome = drawer.getByText(
-          process.env.UI_AUDIT_TREE_NOTE ?? 'Welcome to tidy notebook',
+          process.env.BROWSER_TEST_TREE_NOTE ?? 'Welcome to tidy notebook',
           {
             exact: true,
           },
@@ -319,7 +318,8 @@ try {
             whiteSpace: getComputedStyle(e).whiteSpace,
           })),
           {
-            name: process.env.UI_AUDIT_TREE_NOTE ?? 'Welcome to tidy notebook',
+            name:
+              process.env.BROWSER_TEST_TREE_NOTE ?? 'Welcome to tidy notebook',
             height: 20,
             overflow: 'ellipsis',
             whiteSpace: 'nowrap',

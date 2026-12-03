@@ -23,7 +23,7 @@ const browser = await loaded.chromium.launch();
 const output =
   process.env.SEARCH_CASES_OUTPUT ?? '.local-app/search-vertical-cases';
 mkdirSync(output, { recursive: true });
-const origin = process.env.UI_AUDIT_ORIGIN ?? 'http://127.0.0.1:3019';
+const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://127.0.0.1:3019';
 
 type Rect = { left: number; right: number; top: number; bottom: number };
 type Result = { name: string; pass: boolean; detail: string };

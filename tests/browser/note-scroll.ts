@@ -5,10 +5,9 @@ import { pathToFileURL } from 'node:url';
 import { screenshotDirectory, hasChromium } from './browser.ts';
 
 const loaded: unknown = await import(
-  pathToFileURL(
-    process.env.PLAYWRIGHT_MODULE ??
-      '.local-app/node_modules/playwright-core/index.mjs',
-  ).href
+  process.env.PLAYWRIGHT_MODULE
+    ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href
+    : 'playwright-core'
 );
 assert.ok(hasChromium(loaded));
 const notePath = process.env.SCROLL_NOTE_PATH;
@@ -16,7 +15,7 @@ assert.ok(
   notePath?.startsWith('/w/'),
   'Set SCROLL_NOTE_PATH to a long test note.',
 );
-const origin = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3000';
+const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
 const output = screenshotDirectory;
 mkdirSync(output, { recursive: true });
 const browser = await loaded.chromium.launch();
@@ -26,7 +25,7 @@ try {
       const phone = width < 1024;
       const context = await browser.newContext({
         storageState:
-          process.env.UI_AUDIT_STATE ?? '.local-app/review-session.json',
+          process.env.BROWSER_TEST_STATE ?? '.local-app/review-session.json',
         viewport: { width, height: 844 },
         hasTouch: phone,
         isMobile: phone,

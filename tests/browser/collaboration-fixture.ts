@@ -27,7 +27,7 @@ import { firstSave } from '../integration/support/documents.ts';
 
 type FixtureHeaders = { origin: string; cookie: string };
 
-/** The disposable installation needs the owner account before the audit. */
+/** The disposable installation needs the owner account before the test. */
 export async function collaborationFixture(
   origin: string,
   cleanup: (() => Promise<void>)[],
@@ -42,7 +42,7 @@ export async function collaborationFixture(
   const viewer = `viewer-${tag}@example.com`;
   const pendingEmail = signupEmail ?? `pending-${tag}@example.com`;
   const password =
-    process.env.UI_AUDIT_PASSWORD ?? 'Workspace notes test 2026!';
+    process.env.BROWSER_TEST_PASSWORD ?? 'Workspace notes test 2026!';
 
   async function signInHeaders(email: string): Promise<FixtureHeaders | null> {
     const result = await signInWithPassword({
