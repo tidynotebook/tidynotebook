@@ -1020,6 +1020,7 @@ function ShellFrame({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const openSettings = useOpenSettings();
   const signOut = useSignOut(workspaceId);
+  const searchButton = useRef<HTMLButtonElement | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteView, setPaletteView] = useState<{
     readonly view: typeof CommandPalette;
@@ -1857,7 +1858,11 @@ function ShellFrame({
               icon={<SearchIcon />}
               label="Search"
               title="Search"
-              onClick={openPalette}
+              buttonRef={searchButton}
+              onClick={() => {
+                searchButton.current?.focus({ preventScroll: true });
+                openPalette();
+              }}
             >
               <Inline gap={2}>
                 <span className="max-md:hidden">Search</span>

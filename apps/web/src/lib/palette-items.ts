@@ -409,10 +409,13 @@ export function pickAnnouncement(
  *
  * The list changes under the pointer and under each keystroke, so the chosen
  * place can stand past the end of a shorter list. The mark then falls on the
- * last row, and Enter always runs a row that the person sees. An empty list
- * marks no row, `-1`.
+ * last row. A suggestion only takes the mark after the person selects it.
  */
-export function activeRowIndex(selected: number, rowCount: number): number {
-  if (rowCount === 0) return -1;
+export function activeRowIndex(
+  selected: number,
+  rowCount: number,
+  selectFirst = true,
+): number {
+  if (rowCount === 0 || (selected < 0 && !selectFirst)) return -1;
   return Math.min(Math.max(selected, 0), rowCount - 1);
 }
