@@ -402,6 +402,7 @@ export function NoteEditorLoader({
           ? kept.text
           : (paired?.text ?? result.data.head?.text ?? ''),
         headRevisionId: result.data.headRevisionId,
+        acceptedRevisionId: result.data.headRevisionId,
         sequence: kept?.sequence ?? 0,
         ...(recovery === null ? {} : { recovery }),
         document:
@@ -601,6 +602,7 @@ export function NoteEditorLoader({
       workspaceId={workspaceId}
       fileId={fileId}
       baseRevisionId={status.headRevisionId}
+      initiallyAccepted={status.acceptedRevisionId !== null}
       initialText={status.text}
       readOnly={role === 'viewer'}
       initialDocument={status.document ?? null}

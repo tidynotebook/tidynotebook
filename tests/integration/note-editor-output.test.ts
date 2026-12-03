@@ -66,6 +66,7 @@ await test('the built loader rejects state from another note', async () => {
         path: 'Deleted folder/Old name.md',
         text: 'old text',
         headRevisionId: 'old-revision',
+        acceptedRevisionId: 'old-revision',
         sequence: 4,
       },
     },
@@ -111,6 +112,7 @@ await test('the built note screen opens a held note in one commit', async () => 
     path: 'Next note.md',
     text: 'next text',
     headRevisionId: 'next-revision',
+    acceptedRevisionId: 'next-revision',
     sequence: 0,
   };
   const status = state.noteLoadStatusFor(

@@ -64,6 +64,7 @@ export async function readDeviceNote(
       path: cached.path,
       text: cached.text,
       headRevisionId: cached.baseRevisionId,
+      acceptedRevisionId: held.acceptedHeadRevisionId,
       workingCopyId: cached.workingCopyId,
       sequence: cached.sequence,
       ...(recovery === null ? {} : { recovery }),

@@ -116,6 +116,7 @@ import { createWriteSchedule } from './write-schedule.ts';
 import { createNoteWork, readAfterChange } from './note-work.ts';
 import { useScreenNote } from './screen-note.ts';
 import { createMountedRead } from '../../lib/coalesced-read.ts';
+import { createFactStore } from '../../lib/fact-store.ts';
 import { formatPaletteRows } from '../../lib/format-toolbar.ts';
 import {
   headToAdopt,
@@ -163,6 +164,7 @@ export type NoteEditorProps = {
   readonly workspaceId: string;
   readonly fileId: string;
   readonly baseRevisionId: string | null;
+  readonly initiallyAccepted?: boolean | undefined;
   readonly initialText: string;
   readonly readOnly?: boolean | undefined;
   readonly linkNotice?: ReactNode;
@@ -272,6 +274,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
   workspaceId,
   fileId,
   baseRevisionId,
+  initiallyAccepted = false,
   initialText,
   readOnly: viewerRole = false,
   linkNotice,
@@ -423,6 +426,9 @@ const NoteEditorBody = memo(function NoteEditorBody({
   // the server just accepted. Until the first save it is the one the loader
   // read.
   const baseRef = useRef<string | null>(baseRevisionId);
+  const [accepted] = useState(() =>
+    createFactStore(initiallyAccepted, Object.is),
+  );
   const workingCopyId = useMemo(
     () => initialWorkingCopyId ?? generateUUID(),
     [initialWorkingCopyId],
@@ -670,6 +676,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
       // the store, so no later save writes either one back.
       if (snapshot.deleted) isDeletedRef.current = true;
       else {
+        if (snapshot.acceptedHeadRevisionId !== null) accepted.set(true);
         adoptStoredPath.current(snapshot.path);
         // Another device moved the head and nothing of this device waits.
         // The join above brought the new text, so the next save of this
@@ -1410,6 +1417,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
     workspaceId,
     fileId,
     epoch: initialDocument?.epoch ?? null,
+    accepted,
     hold: holdSession,
     store,
     accountId,
@@ -1425,14 +1433,14 @@ const NoteEditorBody = memo(function NoteEditorBody({
     onAccess: access.setLiveRole,
   });
   useRegisterNoteActions(useNoteActionsForRole(noteScreenActions, readOnly));
-  useReportLiveConnection(initialDocument === null ? null : liveNote.status);
+  useReportLiveConnection(liveNote.status);
 
   return (
     <Inset
       as="div"
       className="flex h-full min-w-0 flex-col"
       ref={rootRef}
-      data-live-connection={liveNote.status}
+      data-live-connection={liveNote.status ?? undefined}
     >
       <NoteHeader
         fileId={fileId}

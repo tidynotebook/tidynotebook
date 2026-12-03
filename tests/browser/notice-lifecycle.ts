@@ -15,6 +15,7 @@ import {
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { syncTabKey } from '../../apps/web/src/pwa/sync-tab.ts';
 import { firstSave } from '../integration/support/documents.ts';
+import { isRecord } from './browser.ts';
 import {
   data,
   email,
@@ -170,6 +171,120 @@ assert.ok(personal);
 const { workspaceId } = personal;
 const fileId = randomUUID();
 const path = { workspaceId };
+const newFileIds: string[] = [];
+
+async function expectNewNotesJoin(browser: Browser, note: string) {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  try {
+    const page = await context.newPage();
+    observeNotices(page);
+    const events: string[] = [];
+    const rooms = new Map<string, string>();
+    const joined = new Set<string>();
+    page.on('websocket', (socket) => {
+      if (new URL(socket.url()).pathname !== syncNoticesPath) return;
+      socket.on('framesent', ({ payload }) => {
+        if (typeof payload !== 'string') return;
+        const frame: unknown = JSON.parse(payload);
+        if (!isRecord(frame)) return;
+        if (frame.kind === 'leaveNote') events.push('> leaveNote');
+        if (
+          frame.kind === 'joinNote' &&
+          typeof frame.fileId === 'string' &&
+          typeof frame.roomId === 'string'
+        ) {
+          rooms.set(frame.fileId, frame.roomId);
+          events.push('> joinNote');
+        }
+      });
+      socket.on('framereceived', ({ payload }) => {
+        if (typeof payload !== 'string') return;
+        const message = readSyncNoticesMessage(payload);
+        if (message?.kind === 'noteJoined') {
+          joined.add(message.roomId);
+          events.push('< noteJoined');
+        } else if (message?.kind === 'noteStopped') {
+          events.push(`< noteStopped:${message.reason}`);
+        } else if (message?.kind === 'changed') events.push('< changed');
+      });
+    });
+    await signIn(page);
+    await page.goto(note);
+    await expectLive(page);
+
+    const changeset = new URL(
+      `/api/workspaces/${workspaceId}/changesets`,
+      origin,
+    ).href;
+    for (let index = 1; index <= 3; index += 1) {
+      events.length = 0;
+      const previous = page.url();
+      const upload = Promise.withResolvers<void>();
+      await page.route(
+        changeset,
+        async (route) => {
+          await upload.promise;
+          await route.continue();
+        },
+        { times: 1 },
+      );
+      try {
+        await page
+          .getByRole('button', { name: 'New note', exact: true })
+          .click();
+        await page.waitForURL(
+          (url) => url.href !== previous && url.pathname.includes('/notes/'),
+        );
+        const created = new URL(page.url()).pathname.split('/').at(-1);
+        assert.ok(created);
+        newFileIds.push(created);
+        await page.locator(`#notes-path-${created}`).waitFor();
+        await page.locator('[data-save-state="syncing"]').waitFor();
+        const joinedBeforeUpload = rooms.has(created);
+        const reconnectedBeforeUpload = await page
+          .getByText(reconnecting)
+          .count();
+        const response = page.waitForResponse(
+          (item) => item.url() === changeset,
+        );
+        events.push('First upload released');
+        upload.resolve();
+        assert.ok((await response).ok(), 'The server accepted the new note.');
+        events.push('First upload accepted');
+        await page
+          .locator('body')
+          .filter({
+            has: page.locator('[data-live-connection="Live"]'),
+            hasNotText: reconnecting,
+          })
+          .waitFor({ timeout: 3_000 })
+          .finally(() => {
+            process.stdout.write(`New note ${index}: ${events.join(', ')}\n`);
+          });
+        assert.equal(
+          joinedBeforeUpload,
+          false,
+          'Joining waits for the first upload.',
+        );
+        assert.equal(
+          reconnectedBeforeUpload,
+          0,
+          'The first upload uses save status.',
+        );
+        const room = rooms.get(created);
+        assert.ok(
+          room && joined.has(room),
+          'The new note joined its live room.',
+        );
+        assert.ok(!events.includes('< noteStopped:forbidden'));
+      } finally {
+        upload.resolve();
+      }
+    }
+  } finally {
+    await context.close();
+  }
+}
 
 async function expectHttpSyncWithoutStream(browser: Browser, note: string) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
@@ -240,6 +355,7 @@ try {
     ignoreDefaultArgs: ['--disable-back-forward-cache'],
   });
   const note = new URL(`/w/${workspaceId}/notes/${fileId}`, origin);
+  await expectNewNotesJoin(browser, note.href);
   await expectHttpSyncWithoutStream(browser, note.href);
   await expectUnclaimedTabIsNotCopied(browser, note.href);
   const context = await browser.newContext();
@@ -436,7 +552,7 @@ try {
         await purgeFiles({
           headers,
           path,
-          body: { mutationId: randomUUID(), fileIds: [fileId] },
+          body: { mutationId: randomUUID(), fileIds: [fileId, ...newFileIds] },
         }),
       );
     } finally {
