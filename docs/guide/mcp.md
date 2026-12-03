@@ -185,6 +185,21 @@ keep this version check. Ask the assistant to read the note again before
 it tries a refused change. An edit that starts before a concurrent move to
 Trash can bring the note back. Both versions stay in History.
 
+### Open or append to a daily note
+
+Pass `daily: {}` and `workspaceId` to `create_note` to open today's daily
+note. If it does not exist, the tool uses your daily note folder, name format
+and template to create it. Pass `daily: { "date": "2026-12-04" }` to open
+another date. The result includes the file ID and version for `read_note`.
+
+Pass the same daily selector to `append_to_note` with your text and a new
+`requestId` UUID. If there is no note for that date, its first History
+version contains the filled template and the appended text. Use the same
+request ID to retry a lost response, even if the date has changed.
+
+The tools use the time zone saved in your account, or UTC if you have not
+saved one. Set `daily.timeZone` to an IANA time zone to choose a different one.
+
 ### Restore a note
 
 To restore earlier text and keep the current note name, use `edit_note`.

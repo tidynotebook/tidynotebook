@@ -5030,7 +5030,7 @@
       "get": {
         "operationId": "listFiles",
         "summary": "List the live files of a workspace.",
-        "description": "Lists the accepted files of the workspace in the requested order, paged with a keyset cursor. `updated` is the newest accepted change first and is the default; `path` is the order of the folder tree. A deleted file is not listed, because it holds no place in the file tree; its history stays readable through its revisions. The answer carries metadata only, so a file tree can be drawn without downloading any note.",
+        "description": "Lists the accepted files of the workspace in the requested order, paged with a keyset cursor. `updated` is the newest accepted change first and is the default; `path` is the order of the folder tree. A deleted file is not listed, because it holds no place in the file tree; its history stays readable through its revisions. The answer carries metadata only, so a file tree can be drawn without downloading any note. To look up one live file, pass its exact stored path.",
         "tags": [
           "files"
         ],
@@ -5049,6 +5049,17 @@
           },
           {
             "$ref": "#/components/parameters/FileSort"
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "description": "Return only a live file with this exact stored path.",
+            "schema": {
+              "$ref": "#/components/schemas/FilePath"
+            }
           }
         ],
         "responses": {

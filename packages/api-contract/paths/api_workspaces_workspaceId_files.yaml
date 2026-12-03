@@ -8,7 +8,7 @@ get:
     deleted file is not listed, because it holds no place in the file
     tree; its history stays readable through its revisions. The answer
     carries metadata only, so a file tree can be drawn without downloading
-    any note.
+    any note. To look up one live file, pass its exact stored path.
   tags:
     - files
   parameters:
@@ -17,6 +17,14 @@ get:
     - $ref: '../components/parameters/FilePageCursor.yaml'
     - $ref: '../components/parameters/PageLimit.yaml'
     - $ref: '../components/parameters/FileSort.yaml'
+    - name: path
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: Return only a live file with this exact stored path.
+      schema:
+        $ref: '../components/schemas/FilePath.yaml'
   responses:
     '200':
       $ref: '../components/responses/FileList.yaml'

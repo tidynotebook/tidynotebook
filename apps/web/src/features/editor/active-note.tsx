@@ -17,6 +17,7 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -29,6 +30,7 @@ import {
   withActiveNoteView,
   type ActiveNote,
 } from '../../lib/active-note.ts';
+import { createDocumentWorkQueue } from './document-work.ts';
 
 export type { ActiveNote } from '../../lib/active-note.ts';
 
@@ -38,10 +40,12 @@ export type ActiveNoteControl = {
   readonly register: (view: EditorView | null) => void;
   /** Reports that the text of the open note changed. */
   readonly announce: () => void;
+  readonly selectText: (read: (() => string) | null) => void;
 };
 
 const ActiveNoteContext = createContext<ActiveNote<EditorView> | null>(null);
 const ActiveNoteControlContext = createContext<ActiveNoteControl | null>(null);
+const SelectedNoteTextContext = createContext<string | null>(null);
 
 /** Holds the editor of one open note while that note is on the screen. */
 export function ActiveNoteScope({
@@ -50,21 +54,44 @@ export function ActiveNoteScope({
   readonly children: ReactNode;
 }): ReactNode {
   const [note, setNote] = useState(() => emptyActiveNote<EditorView>());
-  const control = useMemo<ActiveNoteControl>(
-    () => ({
+  const [selectedText, setSelectedText] = useState<string | null>(null);
+  const selectionWork = useMemo(
+    () =>
+      createDocumentWorkQueue<number, () => string>({
+        delayMs: 100,
+        defer: (run, delay) => window.setTimeout(run, delay),
+        cancel: (timer) => window.clearTimeout(timer),
+        run: (read) => setSelectedText(read()),
+      }),
+    [],
+  );
+  useEffect(() => selectionWork.cancel, [selectionWork]);
+  const control = useMemo<ActiveNoteControl>(() => {
+    const selectText = (read: (() => string) | null): void => {
+      if (read === null) {
+        selectionWork.cancel();
+        setSelectedText(null);
+      } else {
+        selectionWork.schedule(read);
+      }
+    };
+    return {
       register: (view: EditorView | null): void => {
         setNote((current) => withActiveNoteView(current, view));
+        selectText(null);
       },
       announce: (): void => {
         setNote(withActiveNoteChange);
       },
-    }),
-    [],
-  );
+      selectText,
+    };
+  }, [selectionWork]);
   return (
     <ActiveNoteControlContext.Provider value={control}>
       <ActiveNoteContext.Provider value={note}>
-        {children}
+        <SelectedNoteTextContext.Provider value={selectedText}>
+          {children}
+        </SelectedNoteTextContext.Provider>
       </ActiveNoteContext.Provider>
     </ActiveNoteControlContext.Provider>
   );
@@ -76,6 +103,10 @@ export function useActiveNote(): ActiveNote<EditorView> {
   if (note === null)
     throw new Error('A panel of the open note needs an active note scope.');
   return note;
+}
+
+export function useSelectedNoteText(): string | null {
+  return useContext(SelectedNoteTextContext);
 }
 
 /** Takes the channel of the open note. A screen outside the scope fails here. */

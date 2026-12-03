@@ -1,4 +1,12 @@
 /** The four write mappings of plan 022, through the contract as the grant actor. */
+import { NoteStateFailure } from './note-sections.ts';
+import {
+  dailyNoteOperations,
+  dailyNoteTarget,
+  dailyNoteText,
+  dailyTargetSchema,
+  findDailyNote,
+} from './daily-note.ts';
 import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 import { compileSchema, type OperationId } from '@notesapp/api-contract';
@@ -191,45 +199,101 @@ export function writeTool(
   };
 }
 
+async function createNoteAt(
+  call: ContractCall,
+  workspaceId: string,
+  path: string,
+  sourceText: string,
+  reread?: () => ReturnType<typeof findDailyNote>,
+  mutationId?: string,
+) {
+  const source = documents.start('');
+  const written = documents.replaceText(source, sourceText);
+  if (!written.ok)
+    throw new ToolFailure(
+      'The text cannot be saved. Use less text or check its characters and try again.',
+    );
+  const answer = await call('createFile', {
+    params: { workspaceId },
+    body: {
+      ...ids(),
+      ...(mutationId === undefined ? {} : { mutationId }),
+      fileId: randomUUID(),
+      path,
+      document: {
+        update: base64(
+          documents.delta(written.value.bytes, documents.stateVector(source)),
+        ),
+        epoch: 1,
+        observed: base64(documents.observe(source)),
+      },
+    },
+  });
+  if (reread !== undefined && answer.status === 409) {
+    const code = record(answer.body).code;
+    if (code === 'mutation_reused' && mutationId !== undefined)
+      throw new NoteStateFailure('This request ID has already been used.');
+    if (code === 'path_conflict') {
+      const existing = await reread();
+      if (existing !== null) return existing;
+    }
+  }
+  return accepted(
+    workspaceId,
+    await writeContract(async () => answer, 'createFile', {}),
+  );
+}
+
+export async function openDailyNote(
+  call: ContractCall,
+  workspaceId: string,
+  selector: unknown,
+  initial?: { mutationId: string; append: (source: string) => string },
+) {
+  const target = await dailyNoteTarget(call, workspaceId, selector);
+  const find = () => findDailyNote(call, workspaceId, target.path);
+  const existing = await find();
+  if (existing !== null) return existing;
+  const source = await dailyNoteText(call, workspaceId, target);
+  return createNoteAt(
+    call,
+    workspaceId,
+    target.path,
+    initial === undefined ? source : initial.append(source),
+    find,
+    initial?.mutationId,
+  );
+}
+
 const createNote = writeTool(
   {
     name: 'create_note',
     description:
-      'Create a note at a free path with its whole text. A path that holds a note refuses the call.',
-    inputSchema: objectSchema(
-      { workspaceId: idSchema, path: pathSchema, text: textSchema },
-      ['workspaceId', 'path', 'text'],
-    ),
+      'Create a note at a free path with its whole text. To open a daily note, pass daily instead of path and text. An empty daily object opens today. If the daily note is missing, the server creates it from the daily note settings and template.',
+    inputSchema: {
+      type: 'object',
+      oneOf: [
+        objectSchema(
+          { workspaceId: idSchema, path: pathSchema, text: textSchema },
+          ['workspaceId', 'path', 'text'],
+        ),
+        objectSchema({ workspaceId: idSchema, daily: dailyTargetSchema }, [
+          'workspaceId',
+          'daily',
+        ]),
+      ],
+    },
   },
-  ['createFile'],
+  dailyNoteOperations,
   async (input, call) => {
     const workspaceId = text(input, 'workspaceId');
-    const source = documents.start('');
-    const written = documents.replaceText(source, text(input, 'text'));
-    if (!written.ok)
-      throw new ToolFailure(
-        'The text cannot be saved. Use less text or check its characters and try again.',
-      );
-    return accepted(
+    if (input.daily !== undefined)
+      return openDailyNote(call, workspaceId, input.daily);
+    return createNoteAt(
+      call,
       workspaceId,
-      await writeContract(call, 'createFile', {
-        params: { workspaceId },
-        body: {
-          ...ids(),
-          fileId: randomUUID(),
-          path: text(input, 'path'),
-          document: {
-            update: base64(
-              documents.delta(
-                written.value.bytes,
-                documents.stateVector(source),
-              ),
-            ),
-            epoch: 1,
-            observed: base64(documents.observe(source)),
-          },
-        },
-      }),
+      text(input, 'path'),
+      text(input, 'text'),
     );
   },
 );

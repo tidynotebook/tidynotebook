@@ -17,7 +17,17 @@ await test('the production registry pins the scopes and operations of every note
       ['search_notes', 'notes:read', ['listWorkspaces', 'searchFiles']],
       ['list_backlinks', 'notes:read', ['listBacklinks']],
       ['list_note_history', 'notes:read', ['listHistory']],
-      ['create_note', 'notes:write', ['createFile']],
+      [
+        'create_note',
+        'notes:write',
+        [
+          'getDailyNoteSettings',
+          'getAccount',
+          'listFiles',
+          'getFile',
+          'createFile',
+        ],
+      ],
       [
         'edit_note',
         'notes:write',
@@ -34,7 +44,16 @@ await test('the production registry pins the scopes and operations of every note
       [
         'append_to_note',
         'notes:write',
-        ['getMutationReceipt', 'getFile', 'commitChangeset', 'getRevision'],
+        [
+          'getMutationReceipt',
+          'getFile',
+          'commitChangeset',
+          'getRevision',
+          'getDailyNoteSettings',
+          'getAccount',
+          'listFiles',
+          'createFile',
+        ],
       ],
       [
         'patch_note',
