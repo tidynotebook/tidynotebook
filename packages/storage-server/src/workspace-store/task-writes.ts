@@ -35,53 +35,34 @@ interface TaskRow {
   field_revisions: Partial<Record<keyof TaskFields, number>>;
 }
 type Change = { result: TaskWriteResult; changed: readonly string[] };
-type LegacyTaskRevision = {
-  taskId: string;
-  deviceId: string;
-  nextSeenRevision: number;
-  baseRevision: number;
-};
-
-async function taskSeenRevision(
-  ctx: RepositoryContext,
-  request: TaskWriteRequest,
-  task: Task,
-  seenRevision: number,
-) {
-  if (seenRevision <= task.revision) return seenRevision;
-  // The old client advanced its local revision when it queued a reorder.
-  // Use that device's receipt to remove the skipped revisions from later edits.
-  const { client, workspaceId, actor } = ctx;
-  const { rows } = await client.query<{ revision: LegacyTaskRevision }>(
-    `select outcome->'legacyTaskRevision' as revision
-       from mutation_receipts
-      where workspace_id=$1 and actor_account_id=$2
-        and outcome->'legacyTaskRevision'->>'taskId'=$3
-        and outcome->'legacyTaskRevision'->>'deviceId'=$4
-      order by created_at desc, mutation_id desc limit 1`,
-    [workspaceId, actor.accountId, task.id, request.deviceId],
-  );
-  const previous = rows[0]?.revision;
-  return previous && seenRevision >= previous.nextSeenRevision
-    ? seenRevision - previous.nextSeenRevision + previous.baseRevision
-    : seenRevision;
-}
 
 async function nextChange(
   ctx: RepositoryContext,
   request: TaskWriteRequest,
-  command: Exclude<TaskWriteRequest['command'], { kind: 'legacyReorder' }>,
   role: Role,
   row: TaskRow | undefined,
   sourceClientId: string | null,
 ): Promise<Result<Change>> {
-  const { taskId } = request,
+  const { command, taskId } = request,
     { actor, workspaceId, client } = ctx;
   if (!row && command.kind !== 'create') return fail('not_found');
   if (row && command.kind === 'create') {
     return ok({ result: { kind: 'refused', reason: 'invalid' }, changed: [] });
   }
   const task = row?.task;
+  if (command.kind === 'legacyReorder') {
+    if (!task) return fail('not_found');
+    // v0.29.0 counts this write in later queued edits. Advance only the revision
+    // so those edits still detect fields another device changed in the meantime.
+    return ok({
+      result: {
+        kind: 'applied',
+        task: { ...task, revision: task.revision + 1 },
+        conflicts: [],
+      },
+      changed: [],
+    });
+  }
   const candidate =
     command.kind === 'create'
       ? command.task
@@ -391,16 +372,13 @@ export async function writeTask(
     return receipt.request_digest === request.digest && receipt.value
       ? ok(receipt.value)
       : fail('mutation_reused');
-  const remember = async (
-    value: TaskWriteResult,
-    legacyTaskRevision?: LegacyTaskRevision,
-  ) => {
+  const remember = async (value: TaskWriteResult) => {
     await db.insert(mutationReceipts).values({
       workspaceId,
       actorAccountId: actor.accountId,
       mutationId: request.mutationId,
       requestDigest: request.digest,
-      outcome: { taskResult: value, legacyTaskRevision },
+      outcome: { taskResult: value },
     });
     return ok(value);
   };
@@ -431,47 +409,9 @@ export async function writeTask(
     [workspaceId, request.taskId],
   );
   const previous = rows.rows[0];
-  if (command.kind === 'legacyReorder') {
-    if (!previous) return remember({ kind: 'purged', taskId: request.taskId });
-    const { task } = previous;
-    const baseRevision = await taskSeenRevision(
-      ctx,
-      request,
-      task,
-      command.seenRevision,
-    );
-    return remember(
-      { kind: 'unchanged', task, conflicts: [] },
-      baseRevision <= task.revision
-        ? {
-            taskId: task.id,
-            deviceId: request.deviceId,
-            nextSeenRevision: command.seenRevision + 1,
-            baseRevision,
-          }
-        : undefined,
-    );
-  }
-  const edit =
-    command.kind === 'edit' && previous
-      ? {
-          ...command,
-          seenRevision: await taskSeenRevision(
-            ctx,
-            request,
-            previous.task,
-            command.seenRevision,
-          ),
-        }
-      : command;
-  const change = await nextChange(
-    ctx,
-    request,
-    edit,
-    role,
-    previous,
-    sourceClientId,
-  );
+  if (!previous && command.kind === 'legacyReorder')
+    return remember({ kind: 'purged', taskId: request.taskId });
+  const change = await nextChange(ctx, request, role, previous, sourceClientId);
   if (!change.ok) return change;
   await persistChange(ctx, request, change.value, previous);
   return remember(change.value.result);

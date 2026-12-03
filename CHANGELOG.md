@@ -7,6 +7,12 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.30.1 - 2026-12-04
+
+### Fixed
+
+- Preserve edit conflicts when a v0.29.0 browser sends a queued task reorder. The server advances the task revision without moving the task so a later queued edit can detect changes from another device.
+
 ## 0.30.0 - 2026-12-04
 
 ### Added

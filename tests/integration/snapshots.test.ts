@@ -718,6 +718,75 @@ await test('the largest commit arrives whole at every page size', async () => {
   assert.deepEqual(byLargest.pageSizes, [1, maxFilesPerChangeset]);
 });
 
+await test('a v0.29.0 reorder cannot hide a later title conflict', async () => {
+  const headers = browser(ownerCookie);
+  const path = { workspaceId, taskId: randomUUID() };
+  const oldDevice = randomUUID();
+  const otherDevice = randomUUID();
+  const created = await createTask({
+    headers,
+    path: { workspaceId },
+    body: {
+      id: path.taskId,
+      mutationId: randomUUID(),
+      deviceId: oldDevice,
+      occurrenceId: randomUUID(),
+      position: 'a',
+      title: 'Original title',
+    },
+  });
+  assert.equal(created.data?.kind, 'applied', JSON.stringify(created.error));
+  const reorder = await server.app.inject({
+    method: 'PATCH',
+    url: '/api/workspaces/' + workspaceId + '/tasks/' + path.taskId,
+    headers,
+    payload: {
+      mutationId: randomUUID(),
+      deviceId: oldDevice,
+      seenRevision: 1,
+      command: { kind: 'reorder', position: 'aM' },
+    },
+  });
+  assert.equal(reorder.statusCode, 200, reorder.body);
+
+  const afterReorder = await getTask({ headers, path });
+  assert.ok(afterReorder.data?.task, JSON.stringify(afterReorder.error));
+  const competing = await updateTask({
+    headers,
+    path,
+    body: {
+      mutationId: randomUUID(),
+      deviceId: otherDevice,
+      seenRevision: afterReorder.data.task.revision,
+      command: {
+        kind: 'edit',
+        fields: { title: 'Title from the other device' },
+      },
+    },
+  });
+  assert.equal(
+    competing.data?.kind,
+    'applied',
+    JSON.stringify(competing.error),
+  );
+
+  const queued = await updateTask({
+    headers,
+    path,
+    body: {
+      mutationId: randomUUID(),
+      deviceId: oldDevice,
+      seenRevision: 2,
+      command: { kind: 'edit', fields: { title: 'Title from the old queue' } },
+    },
+  });
+  assert.equal(queued.data?.kind, 'unchanged', JSON.stringify(queued.data));
+  assert.deepEqual(queued.data.conflicts, ['title']);
+  const saved = await getTask({ headers, path });
+  assert.equal(saved.data?.task.title, 'Title from the other device');
+  assert.equal(saved.data.task.position, 'a');
+});
+
 await test('v0.29.0 task reorder requests let the rest of the offline queue apply', async () => {
   const headers = browser(ownerCookie);
   const path = { workspaceId, taskId: randomUUID() };
@@ -762,21 +831,45 @@ await test('v0.29.0 task reorder requests let the rest of the offline queue appl
   });
   assert.equal(bad.statusCode, 400, bad.body);
 
-  for (const payload of [first, second, first]) {
+  for (const [payload, revision] of [
+    [first, 2],
+    [second, 3],
+  ] as const) {
     const answer = await sendReorder(payload);
     assert.equal(answer.statusCode, 200, answer.body);
     assert.deepEqual(answer.json(), {
-      kind: 'unchanged',
-      task: saved.data.task,
+      kind: 'applied',
+      task: { ...saved.data.task, revision },
       conflicts: [],
     });
   }
+  const synced = await getChanges({
+    headers,
+    path: { workspaceId },
+    query: { cursor, version: 2 },
+  });
+  assert.deepEqual(
+    synced.data?.changes,
+    [2, 3].map((revision) => ({
+      kind: 'task',
+      task: { ...saved.data.task, revision },
+      cursor: (BigInt(cursor) + BigInt(revision - 1)).toString(),
+    })),
+  );
+  const afterReorders = await highWater();
+  const replay = await sendReorder(first);
+  assert.equal(replay.statusCode, 200, replay.body);
+  assert.deepEqual(replay.json(), {
+    kind: 'applied',
+    task: { ...saved.data.task, revision: 2 },
+    conflicts: [],
+  });
   const changed = await sendReorder({
     ...first,
     command: { ...first.command, position: 'b' },
   });
   assert.equal(changed.statusCode, 409, changed.body);
-  assert.equal(await highWater(), cursor);
+  assert.equal(await highWater(), afterReorders);
 
   const edit = (
     seenRevision: number,
@@ -793,7 +886,7 @@ await test('v0.29.0 task reorder requests let the rest of the offline queue appl
     body: {
       ...mutation(),
       deviceId: randomUUID(),
-      seenRevision: 3,
+      seenRevision: 4,
       command: { kind: 'edit', fields: { title: 'Another device' } },
     },
   });
@@ -807,7 +900,72 @@ await test('v0.29.0 task reorder requests let the rest of the offline queue appl
   assert.equal(detail.data?.task.position, 'a');
   assert.equal(detail.data.task.title, 'Save the queued edit');
   assert.equal(detail.data.task.priority, 1);
-  assert.equal(detail.data.task.revision, 3);
+  assert.equal(detail.data.task.revision, 5);
+
+  const completed = await completeTask({
+    headers,
+    path,
+    body: {
+      ...mutation(),
+      seenRevision: 5,
+      occurrenceId: detail.data.task.occurrenceId,
+      completionId: randomUUID(),
+    },
+  });
+  assert.equal(completed.data?.kind, 'completed', JSON.stringify(completed));
+  const completedReorder = await sendReorder({
+    ...mutation(),
+    seenRevision: 6,
+    command: first.command,
+  });
+  assert.equal(completedReorder.statusCode, 200, completedReorder.body);
+  assert.deepEqual(completedReorder.json(), {
+    kind: 'applied',
+    task: { ...completed.data.task, revision: 7 },
+    conflicts: [],
+  });
+
+  const trashToken = randomUUID();
+  const trashed = await trashTask({
+    headers,
+    path,
+    body: { ...mutation(), seenRevision: 7, trashToken },
+  });
+  assert.equal(trashed.data?.kind, 'applied', JSON.stringify(trashed));
+  const trashedTask = await getTask({ headers, path });
+  assert.equal(trashedTask.data?.task.trashToken, trashToken);
+  const trashedReorder = await sendReorder({
+    ...mutation(),
+    seenRevision: 8,
+    command: first.command,
+  });
+  assert.equal(trashedReorder.statusCode, 200, trashedReorder.body);
+  assert.deepEqual(trashedReorder.json(), {
+    kind: 'applied',
+    task: { ...trashedTask.data.task, revision: 9 },
+    conflicts: [],
+  });
+
+  const purged = await purgeTask({
+    headers,
+    path,
+    body: { ...mutation(), seenRevision: 9 },
+  });
+  assert.equal(purged.data?.kind, 'purged', JSON.stringify(purged));
+  const afterPurge = await highWater();
+  const deletedReorder = {
+    ...mutation(),
+    seenRevision: 9,
+    command: first.command,
+  };
+  for (const answer of [
+    await sendReorder(deletedReorder),
+    await sendReorder(deletedReorder),
+  ]) {
+    assert.equal(answer.statusCode, 200, answer.body);
+    assert.deepEqual(answer.json(), purged.data);
+  }
+  assert.equal(await highWater(), afterPurge);
 });
 
 await test('task commands replay their receipts and version one passes task-only commits', async () => {
