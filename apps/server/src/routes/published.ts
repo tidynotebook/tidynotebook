@@ -357,6 +357,7 @@ export function createPublishedHandlers(
     ticket: string | null,
     note: string | null,
     host: string | undefined,
+    accessFailed = false,
   ): Promise<HandlerResult> => {
     const scripted = pageScriptOf(view, host, parts.pageScript);
     let footer: PublicFooterOptions | undefined;
@@ -382,6 +383,7 @@ export function createPublishedHandlers(
         // The form returns to the address that the reader is on, so an unlock
         // of a folder link opens the note that the reader asked for.
         formAction: pageAddress(token, null, note),
+        accessFailed,
         reportHref: reportAddress(token),
         pageScript: scripted?.script ?? null,
       }),
@@ -463,7 +465,6 @@ export function createPublishedHandlers(
       });
       if (!unlocked.ok) {
         parts.recordRefusal(unlocked.cause);
-        // The same words and the same form as a link that was never opened.
         const page = await limitPage(
           request,
           await readPage(token, null, note),
@@ -474,6 +475,7 @@ export function createPublishedHandlers(
           null,
           note,
           request.headers.host,
+          true,
         );
       }
       const page = await limitPage(

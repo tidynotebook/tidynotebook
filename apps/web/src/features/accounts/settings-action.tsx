@@ -26,7 +26,7 @@ export default function SettingsAction({
 }): ReactNode {
   const phone = usePhoneSettings();
   const id = useId();
-  const panel = useRef<HTMLElement | null>(null);
+  const panel = useRef<HTMLDivElement | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -90,9 +90,8 @@ export default function SettingsAction({
   return createPortal(
     <Inset
       ref={panel}
-      as="section"
+      as="div"
       className="ui-settings-action flex overflow-hidden flex-1 flex-col"
-      aria-label={title}
       data-dialog-escape="local"
       tabIndex={-1}
       onKeyDown={(event) => {

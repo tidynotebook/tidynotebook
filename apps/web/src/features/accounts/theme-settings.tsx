@@ -211,6 +211,7 @@ export function ThemeSettings(): ReactNode {
     );
   const light = themeOfFamily(current, 'light');
   const dark = themeOfFamily(current, 'dark');
+  const onlyMode = onlyModeOf(current);
 
   return (
     <SettingsSection
@@ -276,6 +277,11 @@ export function ThemeSettings(): ReactNode {
               );
             })}
           </Grid>
+          {onlyMode !== null && onlyMode !== theme.resolved ? (
+            <Notice
+              message={`${current.name} uses ${onlyMode === 'dark' ? 'Dark' : 'Light'} mode. Your mode setting applies to themes with both modes.`}
+            />
+          ) : null}
         </Stack>
         <Stack gap={2} pad={0} className="border-0">
           <legend className="sr-only">Theme</legend>

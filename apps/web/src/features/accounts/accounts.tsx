@@ -13,6 +13,7 @@ import {
   Notice,
   SignOutIcon,
   TextField,
+  focusOutline,
 } from '@notesapp/ui';
 
 /**
@@ -34,7 +35,7 @@ import {
  * locally first and sync in the background through the provider in
  * `app.tsx`.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import {
   acceptLegalDocuments,
@@ -457,6 +458,7 @@ export function LoginPage({
   const [fieldError, setFieldError] = useState('');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<SetupStatus>({ kind: 'loading' });
+  const pending = useRef(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -487,6 +489,7 @@ export function LoginPage({
   const setup = status.kind === 'ready' && !status.initialized;
 
   async function submitPassword(form: HTMLFormElement): Promise<void> {
+    if (pending.current) return;
     setFieldError('');
     const problem = setup ? passwordProblem(password) : null;
     if (problem !== null) {
@@ -499,18 +502,23 @@ export function LoginPage({
       focusInvalid(form);
       return;
     }
+    pending.current = true;
     setBusy(true);
     setError('');
-    const result = setup
-      ? await createOwner({ body: { email, password } })
-      : await signInWithPassword({
-          body: {
-            email,
-            password,
-            ...(oauthQuery === undefined ? {} : { oauth_query: oauthQuery }),
-          },
-        });
-    setBusy(false);
+    const result = await (
+      setup
+        ? createOwner({ body: { email, password } })
+        : signInWithPassword({
+            body: {
+              email,
+              password,
+              ...(oauthQuery === undefined ? {} : { oauth_query: oauthQuery }),
+            },
+          })
+    ).finally(() => {
+      pending.current = false;
+      setBusy(false);
+    });
     if (result.error !== undefined || result.data === undefined) {
       if (hasEmailProblem(result.error)) {
         setEmailError('Enter an email address.');
@@ -557,6 +565,7 @@ export function LoginPage({
 
   const title = setup ? 'Create your account' : 'Sign in';
   const documents = status.kind === 'ready' ? status.legalDocuments : null;
+  const footerLinkClass = `inline-flex items-center coarse:h-touch-target text-secondary text-accent underline ${focusOutline}`;
   return (
     <AuthFrame
       title={status.kind === 'loading' ? productName : title}
@@ -573,10 +582,7 @@ export function LoginPage({
           {' '}
           {status.kind === 'ready' && !setup && status.passwordReset ? (
             <>
-              <Link
-                className="text-secondary text-accent underline"
-                to={forgotPasswordRoute}
-              >
+              <Link className={footerLinkClass} to={forgotPasswordRoute}>
                 Forgot password
               </Link>
               {oauthQuery === undefined ? null : (
@@ -587,10 +593,7 @@ export function LoginPage({
             </>
           ) : null}
           {status.kind === 'ready' && !setup && status.openRegistration ? (
-            <Link
-              className="text-secondary text-accent underline"
-              to={signUpRoute}
-            >
+            <Link className={footerLinkClass} to={signUpRoute}>
               Create an account
             </Link>
           ) : null}
@@ -619,8 +622,11 @@ export function LoginPage({
         <>
           <Form
             noValidate
+            aria-label={title}
+            aria-describedby={error === '' ? undefined : 'login-form-error'}
             onSubmit={(event): void => {
               event.preventDefault();
+              if (pending.current) return;
               setEmailError(
                 email.trim() !== '' &&
                   (normalizeEmail(email) === null ||
@@ -679,8 +685,12 @@ export function LoginPage({
                 onChange={setReveal}
               />
             </Inset>
-            {error === '' ? null : <Notice tone="problem" message={error} />}
-            <Button type="submit" disabled={busy} className="w-full">
+            {error === '' ? null : (
+              <div id="login-form-error">
+                <Notice tone="problem" message={error} />
+              </div>
+            )}
+            <Button type="submit" aria-disabled={busy} className="w-full">
               {busy
                 ? setup
                   ? 'Creating your account'

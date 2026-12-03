@@ -87,7 +87,7 @@ export type PublishedListEntry = {
 export type PublishedPageView =
   /** The link opens nothing now, whatever the cause. */
   | { readonly kind: 'unavailable' }
-  /** The link asks for a password. The words never state whether one failed. */
+  /** The link asks for a password. */
   | { readonly kind: 'locked' }
   /** One note, with the way back to the list of a folder link. */
   | {
@@ -118,6 +118,7 @@ export type PublishedDocumentInput = {
   readonly stylesheets: readonly string[];
   /** Where the form of this state sends its fields. */
   readonly formAction: string;
+  readonly accessFailed?: boolean;
   /**
    * The address of the report page of this link, or `null`. A note and a
    * list carry it, so a reader can report what the link shows.
@@ -161,11 +162,9 @@ export const lockedSentence = 'This link needs a password.';
 export const unavailableHint =
   'Ask the person who sent you the link for a new one.';
 
-/**
- * The words under the heading of a link that asks for a password. A wrong
- * password answers them again, unchanged (record 0146).
- */
+/** The words under the heading of a link that asks for a password. */
 export const lockedHint = 'Enter the password that you got with the link.';
+export const accessFailedMessage = 'Could not open this link.';
 
 /** The words of the empty list of a folder link. */
 export const emptyListSentence = 'This folder holds no notes.';
@@ -363,6 +362,7 @@ const passwordFormClasses = 'mt-6 flex flex-col gap-4';
 
 /** The classes of the password field and its label, as `TextField` sets them. */
 const passwordFieldGroupClasses = 'flex flex-col gap-1.5';
+const accessFailureClasses = 'text-secondary text-danger';
 
 /** The classes of the label above the password field. */
 const labelClasses = 'text-label text-strong';
@@ -402,6 +402,7 @@ export const publishedDocumentClasses: readonly string[] = [
   formClasses,
   passwordFormClasses,
   passwordFieldGroupClasses,
+  accessFailureClasses,
   labelClasses,
   reasonGroupClasses,
   reasonClasses,
@@ -441,8 +442,12 @@ function gateHeading(heading: string, hint: string): string {
 function mainOf(input: PublishedDocumentInput): string {
   const view = input.view;
   if (view.kind === 'unavailable')
-    return gateHeading(unavailableSentence, unavailableHint);
-  if (view.kind === 'locked') return passwordForm(input.formAction);
+    return (
+      gateHeading(unavailableSentence, unavailableHint) +
+      (input.accessFailed ? accessFailure() : '')
+    );
+  if (view.kind === 'locked')
+    return passwordForm(input.formAction, input.accessFailed === true);
   if (view.kind === 'report') return reportForm(input.formAction, view.reasons);
   if (view.kind === 'reported') return `<p>${escapeText(reportedSentence)}</p>`;
   if (view.kind === 'list') {
@@ -475,20 +480,24 @@ function mainOf(input: PublishedDocumentInput): string {
  * The password form.
  *
  * It holds no script, so it sends the form encoding of HTML to the address of
- * the page itself. A wrong password answers this same form and these same
- * words, so the answer states nothing about the password or about the link.
+ * the page itself.
  */
-function passwordForm(action: string): string {
+function passwordForm(action: string, failed: boolean): string {
   return [
     gateHeading(lockedSentence, lockedHint),
     `<form class="${passwordFormClasses}" method="post" action="${escapeAttribute(action)}">`,
     `<div class="${passwordFieldGroupClasses}">`,
     `<label class="${labelClasses}" for="published-password">Password</label>`,
-    `<input class="${publishedFieldClasses}" id="published-password" name="password" type="password" autocomplete="off" autofocus required maxlength="512">`,
+    `<input class="${publishedFieldClasses}" id="published-password" name="password" type="password" autocomplete="off" autofocus required maxlength="512"${failed ? ' aria-invalid="true" aria-describedby="published-access-error"' : ''}>`,
+    failed ? accessFailure() : '',
     '</div>',
     `<button class="${publishedButtonClasses}" type="submit">Open</button>`,
     '</form>',
   ].join('\n');
+}
+
+function accessFailure(): string {
+  return `<p id="published-access-error" class="${accessFailureClasses}" role="alert">${accessFailedMessage}</p>`;
 }
 
 /**

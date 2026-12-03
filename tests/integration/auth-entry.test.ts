@@ -74,7 +74,7 @@ const { useAuthValidationFocus } =
 const { Checkbox } = await import('@notesapp/ui');
 const { SignUpPage, VerifyPage } =
   await import('../../apps/web/dist/features/accounts/sign-up.js');
-const { ForgotPasswordPage } =
+const { ForgotPasswordPage, ResetPasswordPage } =
   await import('../../apps/web/dist/features/accounts/password-reset.js');
 
 await test(
@@ -248,6 +248,65 @@ await test(
           );
           assert.equal(document.activeElement?.id, 'login-email');
           noWrites();
+        },
+      );
+      await t.test(
+        'a rejected sign-in keeps focus and describes the form with the generic error',
+        async () => {
+          await mount(createElement(LoginPage));
+          fixture.setSignInReply({
+            error: { code: 'unauthenticated' },
+            response: { status: 401 },
+          });
+          await type('login-email', 'audit@example.invalid');
+          await type('login-password', 'incorrect');
+          await submit();
+          assert.equal(
+            document.activeElement,
+            container.querySelector('button[type=submit]'),
+          );
+          const errorId = container
+            .querySelector('form')
+            ?.getAttribute('aria-describedby');
+          assert.ok(errorId);
+          assert.equal(
+            document.getElementById(errorId)?.querySelector('[role=alert]')
+              ?.textContent,
+            'That address and password do not match an account.',
+          );
+          assert.equal(fixture.calls.signIn.length, 1);
+        },
+      );
+      await t.test(
+        'password reset focuses the field that needs correction',
+        async () => {
+          await mount(
+            createElement(ResetPasswordPage),
+            '/reset-password#synthetic',
+          );
+          await type('reset-password', 'short');
+          await type('reset-password-again', 'different password long enough');
+          await submit();
+          assert.equal(document.activeElement, input('reset-password'));
+          assert.equal(
+            input('reset-password').getAttribute('aria-invalid'),
+            'true',
+          );
+          await type('reset-password', 'synthetic password long enough');
+          await submit();
+          const confirmation = input('reset-password-again');
+          assert.equal(document.activeElement, confirmation);
+          assert.equal(confirmation.getAttribute('aria-invalid'), 'true');
+          assert.notEqual(
+            input('reset-password').getAttribute('aria-invalid'),
+            'true',
+          );
+          const errorId = confirmation.getAttribute('aria-describedby');
+          assert.ok(errorId);
+          assert.equal(
+            document.getElementById(errorId)?.textContent,
+            'The two passwords are not the same.',
+          );
         },
       );
       await t.test(
