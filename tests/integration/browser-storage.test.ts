@@ -6822,11 +6822,15 @@ await test('acknowledged quick actions stay visible while the task feed catches 
       today: ['second'],
       completed: ['completion'],
     });
+    const changes: LocalChange[] = [];
+    const unsubscribe = local.subscribe((change) => changes.push(change));
     await apply(
       '3',
       { kind: 'task', task: completed },
       { kind: 'task_completion', completion },
     );
+    unsubscribe();
+    assert.ok(changes.some((change) => change.kind === 'queue'));
     assert.deepEqual(await view(), {
       today: ['second'],
       completed: ['completion'],

@@ -24,9 +24,9 @@ export async function confirmTaskAnswers(
   partition: TaskPartition,
   entries: readonly TaskQueueEntry[],
 ) {
-  if (entries.length === 0) return;
+  if (entries.length === 0) return 0;
   const digests = new Map(entries.map((row) => [row.mutationId, row.digest]));
-  await queuedTasks(tables, partition)
+  return queuedTasks(tables, partition)
     .filter(
       (row) => !!row.accepted && digests.get(row.mutationId) === row.digest,
     )
@@ -45,8 +45,8 @@ export async function confirmTaskFeed(
       revisions.set(record.task.id, record.task.revision);
     if (record.kind === 'task_purge') purged.add(record.taskId);
   }
-  if (revisions.size === 0 && purged.size === 0) return;
-  await queuedTasks(tables, partition)
+  if (revisions.size === 0 && purged.size === 0) return 0;
+  return queuedTasks(tables, partition)
     .filter(({ accepted }) => {
       if (!accepted) return false;
       if ('task' in accepted)

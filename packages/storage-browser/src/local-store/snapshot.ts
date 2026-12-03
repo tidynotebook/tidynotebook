@@ -443,6 +443,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               } else await forgetFile(accountId, workspaceId, file.fileId);
               forgotten.push(file.fileId);
             }
+            let taskAnswersRemoved = 0;
             if (plan.syncVersion === 2) {
               const partition = { serverOrigin, accountId, workspaceId };
               await replaceTaskMirror(
@@ -451,7 +452,11 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                 token,
                 plan.taskCount ?? 0,
               );
-              await confirmTaskAnswers(tables, partition, taskAnswers);
+              taskAnswersRemoved = await confirmTaskAnswers(
+                tables,
+                partition,
+                taskAnswers,
+              );
             }
             await tables.cursors.put({
               syncVersion: plan.syncVersion ?? 1,
@@ -467,6 +472,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               workspaceId,
               fileIds: [...byFile.keys(), ...forgotten],
               tasks: plan.syncVersion === 2,
+              taskAnswersRemoved,
             };
           },
         ),
@@ -478,6 +484,13 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
           workspaceId: activated.workspaceId,
           fileId: null,
           kind: 'task',
+        });
+      if (activated.taskAnswersRemoved > 0)
+        publish({
+          accountId: activated.accountId,
+          workspaceId: activated.workspaceId,
+          fileId: null,
+          kind: 'queue',
         });
       // One transaction wrote every file of the workspace, so it announces
       // one change of the workspace and not one for each file. A listener
@@ -621,7 +634,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
     ): Promise<void> {
       const partition = { serverOrigin, accountId, workspaceId };
       const taskRecords: TaskFeedRecord[] = [];
-      await guard('applying remote changes', () =>
+      const taskAnswersRemoved = await guard('applying remote changes', () =>
         db.transaction(
           'rw',
           [
@@ -764,8 +777,16 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                 });
               }
             }
-            await confirmTaskFeed(tables, partition, taskRecords);
-            await confirmTaskAnswers(tables, partition, taskAnswers);
+            const matched = await confirmTaskFeed(
+              tables,
+              partition,
+              taskRecords,
+            );
+            const confirmed = await confirmTaskAnswers(
+              tables,
+              partition,
+              taskAnswers,
+            );
             await tables.cursors.put({
               syncVersion,
               serverOrigin,
@@ -774,6 +795,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               cursor: nextCursor,
               updatedAt: nowIso(),
             });
+            return matched + confirmed;
           },
         ),
       );
@@ -789,8 +811,10 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
             fileId: change.purgedFileId,
             kind: 'purge',
           });
-      if (taskRecords.length > 0 || taskAnswers.length > 0)
+      if (taskRecords.length > 0)
         publish({ accountId, workspaceId, fileId: null, kind: 'task' });
+      if (taskAnswersRemoved > 0)
+        publish({ accountId, workspaceId, fileId: null, kind: 'queue' });
       const written = changes.flatMap((change) =>
         change.file === null ? [] : [change.file.fileId],
       );
