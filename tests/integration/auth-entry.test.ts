@@ -192,6 +192,21 @@ await test(
       );
     }
     try {
+      await t.test('account pages expose one main landmark', async () => {
+        for (const [page, path] of [
+          [LoginPage, '/login'],
+          [SignUpPage, '/signup'],
+          [ForgotPasswordPage, '/forgot-password'],
+          [ResetPasswordPage, '/reset-password'],
+          [VerifyPage, '/verify'],
+        ] as const) {
+          await mount(createElement(page), path);
+          const regions = container.querySelectorAll('main, [role="main"]');
+          assert.equal(regions.length, 1, path);
+          assert.ok(regions[0]?.querySelector('h1'), path);
+          assert.equal(regions[0]?.querySelector('footer'), null, path);
+        }
+      });
       await t.test(
         'signed-out route keeps its local query/hash and returns after ordinary sign-in',
         async () => {

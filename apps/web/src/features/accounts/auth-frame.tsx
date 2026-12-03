@@ -62,7 +62,7 @@ export function AuthFrame({
         </IdentityMark>
         <span>{productName}</span>
       </Inline>
-      <Card className="w-full max-w-sm">
+      <Card as="main" className="w-full max-w-sm">
         <Stack pad={{ fine: 6, coarse: 4 }} gap={{ fine: 6, coarse: 4 }}>
           <Stack gap={1}>
             <Inset
