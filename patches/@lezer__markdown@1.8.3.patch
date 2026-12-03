@@ -1,8 +1,8 @@
 diff --git a/dist/index.cjs b/dist/index.cjs
-index a7f1502ce9663cff433857f3e353acff9b381a98..44d3f20d47d2072ca7650ccc73dd2426d4223226 100644
+index 5b8b87c9..6596747f 100644
 --- a/dist/index.cjs
 +++ b/dist/index.cjs
-@@ -1656,6 +1656,16 @@ class InlineContext {
+@@ -1673,6 +1673,16 @@ class InlineContext {
          @internal
          */
          this.parts = [];
@@ -19,7 +19,7 @@ index a7f1502ce9663cff433857f3e353acff9b381a98..44d3f20d47d2072ca7650ccc73dd2426
      }
      /**
      Get the character code at the given (document-relative)
-@@ -1692,11 +1702,20 @@ class InlineContext {
+@@ -1709,11 +1719,20 @@ class InlineContext {
      token before the current position.
      */
      get hasOpenLink() {
@@ -43,7 +43,7 @@ index a7f1502ce9663cff433857f3e353acff9b381a98..44d3f20d47d2072ca7650ccc73dd2426
          return false;
      }
      /**
-@@ -1793,6 +1812,8 @@ class InlineContext {
+@@ -1810,6 +1829,8 @@ class InlineContext {
      takeContent(startIndex) {
          let content = this.resolveMarkers(startIndex);
          this.parts.length = startIndex;
@@ -53,10 +53,10 @@ index a7f1502ce9663cff433857f3e353acff9b381a98..44d3f20d47d2072ca7650ccc73dd2426
      }
      /**
 diff --git a/dist/index.js b/dist/index.js
-index e5725e7b76c21832da1a3d2ed188ae042c06224c..9d5783fb5e6ec24ab1e8a916c5baeef2f1171a46 100644
+index 43211968..182299d4 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -1654,6 +1654,16 @@ class InlineContext {
+@@ -1671,6 +1671,16 @@ class InlineContext {
          @internal
          */
          this.parts = [];
@@ -73,7 +73,7 @@ index e5725e7b76c21832da1a3d2ed188ae042c06224c..9d5783fb5e6ec24ab1e8a916c5baeef2
      }
      /**
      Get the character code at the given (document-relative)
-@@ -1690,11 +1700,20 @@ class InlineContext {
+@@ -1707,11 +1717,20 @@ class InlineContext {
      token before the current position.
      */
      get hasOpenLink() {
@@ -97,7 +97,7 @@ index e5725e7b76c21832da1a3d2ed188ae042c06224c..9d5783fb5e6ec24ab1e8a916c5baeef2
          return false;
      }
      /**
-@@ -1791,6 +1810,8 @@ class InlineContext {
+@@ -1808,6 +1827,8 @@ class InlineContext {
      takeContent(startIndex) {
          let content = this.resolveMarkers(startIndex);
          this.parts.length = startIndex;

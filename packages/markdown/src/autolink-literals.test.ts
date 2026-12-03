@@ -63,6 +63,9 @@ const pieces = [
   'http',
   'HTTPS://',
   'http://',
+  'mailto:',
+  'xmpp:',
+  '/room',
   's',
   ' ',
   '\t',
@@ -117,6 +120,9 @@ await test('the rules of web and mail addresses hold one by one', () => {
     '(www.a.b)) and HTTP://A.B',
     'http://...',
     '😀a@b.co',
+    'mailto:host@example.org and xmpp:room@example.org/work.group',
+    'xmpp:room@example.org/room2 and xmpp:room@example.org/room@host.org',
+    'xmailto:me@example.org and /me@example.org',
   ];
   for (const value of cases)
     assert.deepEqual(literalLinks(value), gfmLinks(value), value);
@@ -231,6 +237,7 @@ await test('each text costs reads in proportion to its size', () => {
     'a@b.co,',
     'a.b@c.d-',
     '(http://a.b))',
+    ' xmpp:a@b.co/room ',
   ];
   const size = 4000;
   for (const unit of shapes) {

@@ -2,30 +2,13 @@
  * The literal links of GFM, found in time that grows with the note (record
  * 0185).
  *
- * remark-gfm finds `www.example.com`, `https://example.com` and
- * `name@example.com` in a step that runs after the parse, over every text of
- * the tree (`mdast-util-gfm-autolink-literal`). That step costs the square of
- * its input in three ways:
+ * The GFM step searches the sibling list for each replacement and passes
+ * all parts of a text to splice in one call. A large note can cost quadratic
+ * time or exceed the argument limit. This step scans each text a fixed
+ * number of times and writes each sibling list once.
  *
- * - It looks up the place of each text among its siblings, and of each
- *   parent among its own, with a search from the start of the list. A note
- *   of many paragraphs, or a paragraph of many texts, costs its square.
- * - Its two regular expressions scan again from each place where a match
- *   may start. A long word of dots, dashes or underscores costs its square
- *   in the expression of a mail address, even with no `@` in the note, and a
- *   long word with many `www` in it costs its square in the one of a web
- *   address.
- * - It puts every match of one text into one list of arguments, and a text
- *   of a hundred thousand matches runs the call out of stack.
- *
- * This module is the same step, with the same rules, written so that each
- * text is read a fixed number of times. `literalLinks` gives the nodes that
- * the step gives for one text: first the web addresses, then the mail
- * addresses in the texts between them. The rules of the step are kept one
- * for one: `webAddress` is `findUrl`, `mailAddress` is `findEmail`,
- * `domainCheck` is `isCorrectDomain`, `splitAddress` is `splitUrl`, and
- * `allowedBefore` is `previous`. `autolink-literals.test.ts` holds the result
- * equal to the result of the step on generated texts and on the corpus.
+ * The web pass runs first, followed by XMPP, mailto, and plain mail.
+ * Each pass examines the text between links.
  */
 import type { Link, Nodes, PhrasingContent, Text } from 'mdast';
 import { gfmAutolinkLiteralFromMarkdown } from 'mdast-util-gfm-autolink-literal';
@@ -70,40 +53,11 @@ function addressEnd(code: number): boolean {
   return code === 0x20 || code === 0x09 || code === 0x0d || code === 0x0a;
 }
 
-/**
- * Whether a match at `index` follows white space or punctuation, as the step
- * reads the code unit before it. A mail address after a `/` is no match.
- */
-function allowedBefore(text: string, index: number, mail: boolean): boolean {
+/** Whether a web address follows white space or punctuation. */
+function allowedBeforeWeb(text: string, index: number): boolean {
   if (index === 0) return true;
   const code = text.charCodeAt(index - 1);
-  return (
-    (unicodeWhitespace(code) || unicodePunctuation(code)) &&
-    (!mail || code !== 0x2f)
-  );
-}
-
-/** White space, punctuation or a symbol, as one code point. */
-const spaceOrPunctuation = /^(?:\s|\p{P}|\p{S})$/u;
-
-/**
- * Whether a mail address may start at `index`: at the start of the text, or
- * after a code point of white space, punctuation or a symbol. This is the
- * look behind of the expression of the step, which reads a whole code point
- * where `allowedBefore` reads one code unit.
- */
-function mayStartMail(text: string, index: number): boolean {
-  if (index === 0) return true;
-  const low = text.charCodeAt(index - 1);
-  const pair =
-    index >= 2 &&
-    low >= 0xdc00 &&
-    low <= 0xdfff &&
-    text.charCodeAt(index - 2) >= 0xd800 &&
-    text.charCodeAt(index - 2) <= 0xdbff;
-  return spaceOrPunctuation.test(
-    text.slice(pair ? index - 2 : index - 1, index),
-  );
+  return unicodeWhitespace(code) || unicodePunctuation(code);
 }
 
 /** Whether a part of a domain is wrong: it has `_` or no letter or digit. */
@@ -221,7 +175,13 @@ function textNode(value: string): Text {
 
 /** A link of the step, with its address and its text. */
 function linkNode(url: string, value: string): Link {
-  return { type: 'link', title: null, url, children: [textNode(value)] };
+  return {
+    type: 'link',
+    title: null,
+    url,
+    children: [{ type: 'text', value, position: undefined }],
+    position: undefined,
+  };
 }
 
 /**
@@ -274,18 +234,24 @@ function webAddress(
   end: number,
   correctDomain: (from: number, to: number) => boolean,
 ): PhrasingContent[] | null {
-  if (!allowedBefore(text, index, false)) return null;
+  if (!allowedBeforeWeb(text, index)) return null;
   const www = letterAt(text, index, 'w');
   const protocol = www ? '' : text.slice(index, index + prefix);
   const domainFrom = www ? index : index + prefix;
-  if (!correctDomain(domainFrom, domainTo)) return null;
+  if (
+    unicodePunctuation(text.charCodeAt(domainFrom)) ||
+    !correctDomain(domainFrom, domainTo)
+  )
+    return null;
   const [address, trail] = splitAddress(text.slice(domainFrom, end));
   if (address === '') return null;
   const link = linkNode(
     `${www ? 'http://' : ''}${protocol}${address}`,
     `${protocol}${address}`,
   );
-  return trail === undefined || trail === '' ? [link] : [link, textNode(trail)];
+  return trail === undefined || trail === ''
+    ? [link]
+    : [link, { type: 'text', value: trail, position: undefined }];
 }
 
 /**
@@ -309,60 +275,94 @@ function mailDomainEnd(text: string, index: number): number {
   return parts >= 2 ? end : -1;
 }
 
-/**
- * The mail addresses of `text`, as the step finds them, or `null` when it
- * finds none. Each address holds one `@`, so the search goes from one `@` to
- * the next: the name is the run of name characters before it, from its
- * first place where an address may start, and the domain the run after it.
- */
-function mailAddresses(text: string): PhrasingContent[] | null {
+const mailSchemes = ['xmpp:', 'mailto:'] as const;
+type MailScheme = (typeof mailSchemes)[number] | '';
+
+/** The place of the scheme before an address name, or -1 if it is absent. */
+function schemeStart(text: string, name: number, scheme: MailScheme): number {
+  const start = name - scheme.length;
+  return start >= 0 && text.startsWith(scheme, start) ? start : -1;
+}
+
+/** Whether the prefixed form takes precedence over the bare mail address. */
+function hasMailPrefix(text: string, name: number): boolean {
+  return mailSchemes.some((scheme) => {
+    const prefix = schemeStart(text, name, scheme);
+    return (
+      prefix === 0 ||
+      (prefix > 0 && !/[\d@A-Za-z]/.test(text.charAt(prefix - 1)))
+    );
+  });
+}
+
+/** The end of an XMPP resource, or -1 if it invalidates the address. */
+function xmppResourceEnd(text: string, start: number): number {
+  if (text.charAt(start) !== '/') return start;
+  let end = start + 1;
+  while (
+    /[\w\-/]/.test(text.charAt(end)) ||
+    (text.charAt(end) === '.' && /[\dA-Za-z]/.test(text.charAt(end + 1)))
+  )
+    end += 1;
+  return /[A-Za-z]/.test(text.charAt(end - 1)) && text.charAt(end) !== '@'
+    ? end
+    : -1;
+}
+
+/** Find addresses with one scheme by scanning from one at sign to the next. */
+function mailAddresses(
+  text: string,
+  scheme: MailScheme,
+): PhrasingContent[] | null {
   const nodes: PhrasingContent[] = [];
   let start = 0;
-  let searched = 0;
   for (let at = text.indexOf('@'); at !== -1; at = text.indexOf('@', at + 1)) {
-    if (at <= searched) continue;
+    if (at <= start) continue;
     let nameFrom = at;
-    while (nameFrom > searched && nameCharacter(text.charCodeAt(nameFrom - 1)))
+    while (nameFrom > start && nameCharacter(text.charCodeAt(nameFrom - 1)))
       nameFrom -= 1;
     if (nameFrom === at) continue;
-    const end = mailDomainEnd(text, at + 1);
-    if (end === -1) continue;
-    const label = text.slice(at + 1, end);
-    if (/[-\d_]$/.test(label)) continue;
-    for (let from = nameFrom; from < at; from += 1) {
-      if (!mayStartMail(text, from) || !allowedBefore(text, from, true))
-        continue;
-      if (start !== from) nodes.push(textNode(text.slice(start, from)));
-      const address = text.slice(from, end);
-      nodes.push(linkNode(`mailto:${address}`, address));
-      start = end;
-      searched = end;
-      break;
+    const from = schemeStart(text, nameFrom, scheme);
+    if (from < start) continue;
+    if (scheme === '') {
+      if (hasMailPrefix(text, nameFrom)) continue;
+    } else if (
+      nameCharacter(text.charCodeAt(from - 1)) ||
+      text.charAt(from - 1) === '@'
+    ) {
+      continue;
     }
+    const domain = mailDomainEnd(text, at + 1);
+    if (domain === -1 || /[-\d_]/.test(text.charAt(domain - 1))) continue;
+    const end = scheme === 'xmpp:' ? xmppResourceEnd(text, domain) : domain;
+    if (end === -1) continue;
+    if (start !== from) nodes.push(textNode(text.slice(start, from)));
+    const address = text.slice(from, end);
+    nodes.push(
+      linkNode(scheme === '' ? 'mailto:' + address : address, address),
+    );
+    start = end;
   }
   if (nodes.length === 0) return null;
   if (start < text.length) nodes.push(textNode(text.slice(start)));
   return nodes;
 }
 
-/**
- * The nodes that the literal link step of GFM makes of one text, or `null`
- * when it leaves the text as it is.
- */
+/** The nodes the GFM step makes of one text, or null if it leaves it as is. */
 export function literalLinks(text: string): PhrasingContent[] | null {
   const web = webAddresses(text);
-  const pieces = web ?? [textNode(text)];
-  const nodes: PhrasingContent[] = [];
+  let pieces = web ?? [textNode(text)];
   let changed = web !== null;
-  for (const piece of pieces) {
-    const mail = piece.type === 'text' ? mailAddresses(piece.value) : null;
-    if (mail === null) nodes.push(piece);
-    else {
+  for (const scheme of [...mailSchemes, ''] as const) {
+    pieces = pieces.flatMap((piece) => {
+      const mail =
+        piece.type === 'text' ? mailAddresses(piece.value, scheme) : null;
+      if (mail === null) return [piece];
       changed = true;
-      for (const node of mail) nodes.push(node);
-    }
+      return mail;
+    });
   }
-  return changed ? nodes : null;
+  return changed ? pieces : null;
 }
 
 /** The children of a node, or `null` for a node that holds none. */

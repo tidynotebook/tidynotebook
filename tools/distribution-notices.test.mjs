@@ -161,7 +161,7 @@ await test('the Sharp source inventory matches the installed Sharp and libvips',
 await test('the installed Mermaid registry retains standard layouts and falls back for ELK', async () => {
   const require = createRequire(join(root, 'apps/web/package.json'));
   const module = record(
-    require('mermaid/dist/chunks/mermaid.core/chunk-GNY47TPC.mjs'),
+    require('mermaid/dist/chunks/mermaid.core/chunk-A2MGBORI.mjs'),
   );
   const select = module.getRegisteredLayoutAlgorithm;
   if (typeof select !== 'function')

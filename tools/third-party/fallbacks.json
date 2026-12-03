@@ -72,19 +72,19 @@
     "license": "LGPL-3.0-or-later"
   },
   "@aws-sdk/credential-provider-http": {
-    "versions": ["3.972.77"],
+    "versions": ["3.972.89"],
     "file": "aws-sdk.txt",
     "repository": "https://github.com/aws/aws-sdk-js-v3",
     "license": "Apache-2.0"
   },
   "@aws-sdk/credential-provider-login": {
-    "versions": ["3.972.82"],
+    "versions": ["3.972.94"],
     "file": "aws-sdk.txt",
     "repository": "https://github.com/aws/aws-sdk-js-v3",
     "license": "Apache-2.0"
   },
   "@aws-sdk/nested-clients": {
-    "versions": ["3.997.49"],
+    "versions": ["3.998.5"],
     "file": "aws-sdk.txt",
     "repository": "https://github.com/aws/aws-sdk-js-v3",
     "license": "Apache-2.0"

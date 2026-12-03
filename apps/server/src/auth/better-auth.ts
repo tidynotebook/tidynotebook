@@ -1331,13 +1331,13 @@ export function createAuthProtocol(
           };
         if (
           path.endsWith('/token') &&
-          response.status === 401 &&
+          response.status === 400 &&
           parsed.value !== null &&
           typeof parsed.value === 'object'
         ) {
           const fields = Object.fromEntries(Object.entries(parsed.value));
           if (
-            fields.error === 'invalid_request' &&
+            fields.error === 'invalid_grant' &&
             fields.error_description === 'code verification failed'
           )
             return {
@@ -1629,9 +1629,8 @@ function oauthRequestRefusal(
 const refusedOAuthCreatePrompt = 'tidy\u0000unsupported-create';
 
 /**
- * Mirror parsePrompt in @better-auth/oauth-provider 1.7.7,
- * utils-D6Hp4Qd_.mjs:757-761: split on space, trim each token, then compare
- * the whole token. A provider update must re-read that pinned rule.
+ * Match the provider's parsePrompt rule. Split on spaces and trim each
+ * token before the comparison. Review this rule when the provider changes.
  */
 export function oauthCreateRequested(prompt: unknown): boolean {
   return (
