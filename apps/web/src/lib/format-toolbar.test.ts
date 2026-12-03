@@ -136,6 +136,8 @@ await test('the row stays above the text on a phone', () => {
 await test('the toolbar scrolls on narrow screens and wraps on wide screens', () => {
   const row = formatToolbarClassName().split(' ');
   assert.ok(row.includes('max-md:overflow-x-auto'));
+  assert.ok(row.includes('max-md:not-coarse:px-1'));
+  assert.ok(row.includes('max-md:not-coarse:scroll-px-1'));
   assert.deepEqual(
     row.filter((rule) => rule.endsWith('flex-wrap')),
     ['md:flex-wrap'],
