@@ -565,7 +565,7 @@ export function LoginPage({
 
   const title = setup ? 'Create your account' : 'Sign in';
   const documents = status.kind === 'ready' ? status.legalDocuments : null;
-  const footerLinkClass = `inline-flex items-center coarse:min-h-touch-target text-secondary text-accent underline ${focusOutline}`;
+  const footerLinkClass = `inline-flex items-center coarse:h-touch-target text-secondary text-accent underline ${focusOutline}`;
   return (
     <AuthFrame
       title={status.kind === 'loading' ? productName : title}
