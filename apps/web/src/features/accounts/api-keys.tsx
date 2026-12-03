@@ -38,7 +38,11 @@ import { problemCode } from '../../lib/problem-text.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { useNow } from '../../shell/now.ts';
 import { relativeTime } from '../../lib/relative-time.ts';
-import { usePhoneSettings, SettingsSection } from './settings-section.tsx';
+import {
+  SettingMessage,
+  SettingsSection,
+  usePhoneSettings,
+} from './settings-section.tsx';
 
 export function ApiKeySettings(): ReactNode {
   const phone = usePhoneSettings();
@@ -117,16 +121,7 @@ export function ApiKeySettings(): ReactNode {
             />
           )}
           {keys.length === 0 ? (
-            <Inset
-              padY={{ fine: 3, coarse: 4 }}
-              padX={{ fine: 0, coarse: 4 }}
-              as="p"
-              className="text-secondary text-muted"
-            >
-              {phone
-                ? 'No API keys. Create a key for your program.'
-                : 'No API keys yet.'}
-            </Inset>
+            <SettingMessage>No API keys yet.</SettingMessage>
           ) : (
             <Stack gap={0} pad={0} as="ul">
               {keys.map((key) => (
@@ -162,15 +157,10 @@ export function ApiKeySettings(): ReactNode {
             </Stack>
           )}
           {keys.length >= maxApiKeys ? (
-            <Inset
-              padY={3}
-              padX={{ fine: 0, coarse: 4 }}
-              as="p"
-              className="text-secondary text-muted"
-            >
+            <SettingMessage>
               Your account has 25 API keys. Revoke a key before you create
               another.
-            </Inset>
+            </SettingMessage>
           ) : null}
           {phone ? (
             <ListRow

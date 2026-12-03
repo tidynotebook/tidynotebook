@@ -14,7 +14,7 @@ import {
   IconButton,
   Inline,
   DialogBody,
-  Inset,
+  LoadingState,
   MoreIcon,
   MailIcon,
   ListRow,
@@ -35,12 +35,12 @@ import {
 import { setChannelAttention } from '../../pwa/channel-attention.ts';
 import { NtfySettings, ntfyTestSent } from './ntfy-settings.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
-import { SettingsSection } from './settings-section.tsx';
+import { SettingMessage, SettingsSection } from './settings-section.tsx';
 
 export function NotificationSettings() {
   const account = useSession().account;
   const accountId = account?.accountId;
-  const [channels, setChannels] = useState<NotificationChannel[]>([]),
+  const [channels, setChannels] = useState<NotificationChannel[] | null>(null),
     [key, setKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState(''),
@@ -307,11 +307,12 @@ export function NotificationSettings() {
           returnFocus={() => addButton.current?.focus()}
           onClose={() => setNtfy(null)}
           onSave={(saved) => {
-            setChannels((previous) =>
-              previous.some((c) => c.id === saved.id)
-                ? previous.map((c) => (c.id === saved.id ? saved : c))
-                : [...previous, saved],
-            );
+            setChannels((previous) => {
+              const current = previous ?? [];
+              return current.some((c) => c.id === saved.id)
+                ? current.map((c) => (c.id === saved.id ? saved : c))
+                : [...current, saved];
+            });
             setProblem('');
             void load().catch(() =>
               setProblem(
@@ -321,28 +322,16 @@ export function NotificationSettings() {
           }}
         />
       )}
-      {channels.length === 0 && (
-        <Inset
-          as="p"
-          padY={{ fine: 3, coarse: 4 }}
-          padX={{ fine: 0, coarse: 4 }}
-          className="text-secondary text-muted"
-        >
-          No channels yet. Add this browser to get task reminders.
-        </Inset>
+      {channels === null ? (
+        problem === '' ? (
+          <LoadingState shape="list" rows={1} label="Loading channels" />
+        ) : null
+      ) : channels.length === 0 ? (
+        <SettingMessage>No channels yet.</SettingMessage>
+      ) : (
+        channels.map(row)
       )}
-      {channels.map(row)}
-      {message && (
-        <Inset
-          as="p"
-          padY={2}
-          padX={{ fine: 0, coarse: 4 }}
-          role="status"
-          className="text-body text-muted"
-        >
-          {message}
-        </Inset>
-      )}
+      {message && <SettingMessage status>{message}</SettingMessage>}
       {!adding && !edit && problem && (
         <Notice tone="problem" message={problem} />
       )}

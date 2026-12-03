@@ -181,6 +181,27 @@ export function SettingsSection({
   );
 }
 
+export function SettingMessage({
+  as,
+  status = false,
+  children,
+}: {
+  readonly as?: 'li';
+  readonly status?: boolean;
+  readonly children: string;
+}): ReactNode {
+  return (
+    <ListRow as={as ?? 'div'} density="setting">
+      <p
+        role={status ? 'status' : undefined}
+        className="text-secondary text-muted"
+      >
+        {children}
+      </p>
+    </ListRow>
+  );
+}
+
 /**
  * One compact row of the Settings modal (issue 517, item 8): the label and
  * help on the left and the control on the right. Phone help can use two lines.

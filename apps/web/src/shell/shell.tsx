@@ -2076,13 +2076,15 @@ function ShellFrame({
             </Stack>
           </aside>
 
-          {!geometry.drawer && !navigationModal && (
-            <FrameSeparator
-              edge="left"
-              controls="notes-sidebar"
-              {...geometry.left}
-            />
-          )}
+          <div className="contents">
+            {!geometry.drawer && !navigationModal && (
+              <FrameSeparator
+                edge="left"
+                controls="notes-sidebar"
+                {...geometry.left}
+              />
+            )}
+          </div>
           <ApplicationContent
             id="notes-content"
             inert={navigationModal}
@@ -2185,22 +2187,25 @@ function ShellFrame({
             )}
             <div ref={setSideTarget} className="flex-1 overflow-y-auto" />
           </aside>
-          {sideControls && !navigationModal && (!overlay || sideVisible) && (
-            <FrameSeparator
-              edge="right"
-              controls="frame-side"
-              {...geometry.right}
-              size={
-                overlay
-                  ? { ...geometry.right.size, collapsed: false }
-                  : geometry.right.size
-              }
-              commit={(next) => {
-                geometry.right.commit(next);
-                if (overlay && next.collapsed) closeOverlay();
-              }}
-            />
-          )}
+          {/* A dialog keeps this container inert while a separator mounts. */}
+          <div className="contents">
+            {sideControls && !navigationModal && (!overlay || sideVisible) && (
+              <FrameSeparator
+                edge="right"
+                controls="frame-side"
+                {...geometry.right}
+                size={
+                  overlay
+                    ? { ...geometry.right.size, collapsed: false }
+                    : geometry.right.size
+                }
+                commit={(next) => {
+                  geometry.right.commit(next);
+                  if (overlay && next.collapsed) closeOverlay();
+                }}
+              />
+            )}
+          </div>
 
           <DeleteNoticeBar />
 

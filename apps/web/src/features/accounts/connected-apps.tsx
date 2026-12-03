@@ -31,7 +31,11 @@ import {
 import { problemCode } from '../../lib/problem-text.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { useNow } from '../../shell/now.ts';
-import { usePhoneSettings, SettingsSection } from './settings-section.tsx';
+import {
+  SettingMessage,
+  SettingsSection,
+  usePhoneSettings,
+} from './settings-section.tsx';
 
 export function ConnectedAppSettings(): ReactNode {
   const phone = usePhoneSettings();
@@ -81,14 +85,9 @@ export function ConnectedAppSettings(): ReactNode {
             </Button>
           )
         ) : apps.length === 0 ? (
-          <Inset
-            padY={3}
-            padX={{ fine: 0, coarse: 4 }}
-            as="p"
-            className="text-secondary text-muted"
-          >
+          <SettingMessage>
             No connected apps. Connect an app from its settings.
-          </Inset>
+          </SettingMessage>
         ) : (
           <Stack gap={0} pad={0} as="ul">
             {apps.map((app) => (
