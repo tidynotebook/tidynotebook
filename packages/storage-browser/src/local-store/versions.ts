@@ -293,10 +293,20 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
               source === 'text' ||
               !(await holdsUnsentWork(tables, key)))
           ) {
-            // A no-op still proves which version holds this work. Keep that
-            // receipt on the draft, including the first draft of a clean
-            // open. A later recovery write must not lose the proof and
-            // report already versioned text as uncheckpointed work.
+            // Leaving an accepted document needs no recovery row. A draft
+            // that already exists still needs the receipt of its version.
+            if (
+              current === null &&
+              source !== 'text' &&
+              !draft.deleted &&
+              file !== null &&
+              previous !== null &&
+              file.localHeadRevisionId === previous.revisionId &&
+              file.acceptedHeadRevisionId === previous.revisionId &&
+              draft.baseRevisionId === previous.revisionId &&
+              revisionText === draft.text
+            )
+              return null;
             await tables.drafts.put(
               draftRow(ctx, draft, previous?.revisionId ?? lastCheckpointId),
             );

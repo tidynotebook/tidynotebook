@@ -749,7 +749,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
     }
   };
 
-  /** States that the store holds a draft: from a draft write or a checkpoint. */
+  /** Records the buffer that is safe in local storage. */
   const draftTaken = useRef((_draft: Draft): void => {});
   draftTaken.current = (draft: Draft): void => {
     writtenSequenceRef.current = Math.max(
@@ -831,9 +831,9 @@ const NoteEditorBody = memo(function NoteEditorBody({
       checkpointAgainRef.current = true;
       return existing;
     }
-    // The checkpoint writes the draft in its own transaction, so the draft
-    // write that waits is not needed first. A checkpoint that writes no
-    // draft asks for it again. The work that waits is appended now, and the
+    // The checkpoint keeps the work in its own transaction, so the draft
+    // write that waits is not needed first. A failed checkpoint asks for
+    // that write again. The work that waits is appended now, and the
     // checkpoint starts at once: an explicit save waits for no timer and for
     // no read (record 0176).
     localWrite.cancel();
