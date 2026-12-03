@@ -52,8 +52,7 @@ function commandOf(operation: TaskWriteOperation, body: unknown): TaskWrite {
         return body.command.kind === 'edit'
           ? { ...body.command, seenRevision: body.seenRevision }
           : body.command;
-      if (validateLegacyTaskReorder(body))
-        return { kind: 'legacyReorder', seenRevision: body.seenRevision };
+      if (validateLegacyTaskReorder(body)) return { kind: 'legacyReorder' };
       break;
     case 'completeTask':
       return {
