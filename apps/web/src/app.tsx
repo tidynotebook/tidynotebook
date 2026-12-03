@@ -312,7 +312,7 @@ export function useSession(): SessionValue {
 /** Loads the account once and reloads it whenever `generation` changes. */
 function useSessionLoader(
   generation: number,
-  initialAccount: ReturnType<typeof getAccount>,
+  initialAccount: ReturnType<typeof getAccount<false>>,
 ): {
   readonly status: SessionStatus;
   readonly account: Account | null;
@@ -1570,7 +1570,7 @@ export function AppProviders({
   readonly children: ReactNode;
   readonly tabId: string;
   readonly currentTabId: () => Promise<string>;
-  readonly initialAccount: ReturnType<typeof getAccount>;
+  readonly initialAccount: ReturnType<typeof getAccount<false>>;
 }): ReactNode {
   const origin = useMemo(() => window.location.origin, []);
   const syncSession = useMemo(() => createSyncSession(tabId), [tabId]);
