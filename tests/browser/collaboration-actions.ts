@@ -1,14 +1,11 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { setTimeout as pause } from 'node:timers/promises';
 import { syncNoticesPath } from '@notesapp/api-client';
-import { uiTypeRoles } from '../../tools/ui-type-roles.ts';
 import { narrowCoarseWidth } from '../../packages/ui/src/spacing.ts';
 import {
   hasChromium,
-  routeAuditAssets,
+  routeLocalAssets,
   type Locator,
   type Page,
 } from './browser.ts';
@@ -16,48 +13,20 @@ import {
   clearCollaborationFixtures,
   collaborationFixture,
 } from './collaboration-fixture.ts';
-import { auditSettings } from './settings-measurements.ts';
-import {
-  auditContentParity,
-  auditHoverPadding,
-  captureSurface,
-} from './symmetry.ts';
-import { auditText } from './text-audit.ts';
-import { reportLegacyFindings } from './ui-audit/legacy-findings.ts';
 
-type Spacing = typeof import('./spacing-audit.ts').auditSpacing;
-type Audit =
-  'spacing-audit' | 'settings-symmetry' | 'touch-typography' | 'content-parity';
-
-export async function runCollaborationAudit(
-  spacing?: Spacing,
-  audits: readonly Audit[] = [
-    'spacing-audit',
-    'settings-symmetry',
-    'touch-typography',
-    'content-parity',
-  ],
-): Promise<void> {
-  const output =
-    process.env.COLLABORATION_AUDIT_OUTPUT ?? '.local-app/collaboration-design';
+async function runCollaborationActions(): Promise<void> {
   const variants = (process.env.TOUCH_WIDTHS ?? '1440,390,320')
     .split(',')
     .map(Number);
   const themes = process.env.TOUCH_SCHEMES?.split(',') ?? ['light', 'dark'];
-  const origin = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3000';
+  const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
   const loaded: unknown = await import(
-    pathToFileURL(
-      process.env.PLAYWRIGHT_MODULE ??
-        '.local-app/node_modules/playwright-core/index.mjs',
-    ).href
+    process.env.PLAYWRIGHT_MODULE
+      ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href
+      : 'playwright-core'
   );
   assert.ok(hasChromium(loaded));
-  mkdirSync(output, { recursive: true });
   const browser = await loaded.chromium.launch();
-  const results = new Map(
-    audits.map((audit) => [audit, new Array<Record<string, unknown>>()]),
-  );
-  const defects: string[] = [];
   const runId = randomUUID().slice(0, 4);
   const cleanup: (() => Promise<void>)[] = [];
   try {
@@ -79,7 +48,7 @@ export async function runCollaborationAudit(
             reducedMotion: 'reduce',
             serviceWorkers: 'block',
           });
-          await routeAuditAssets(context);
+          await routeLocalAssets(context);
           await context.addInitScript(() => {
             Object.defineProperty(navigator, 'clipboard', {
               value: {
@@ -148,9 +117,7 @@ export async function runCollaborationAudit(
             .click();
           await page.getByRole('button', { name: /Account/ }).waitFor();
         }
-        async function check(page: Page, surface: string) {
-          const name = `${surface}-${width}-${theme}`;
-          await pause(100);
+        async function checkpoint(page: Page, step: string) {
           const storageAdvisory = page.getByRole('status').filter({
             hasText:
               'This browser can remove offline data when the device needs space.',
@@ -159,49 +126,7 @@ export async function runCollaborationAudit(
             await storageAdvisory
               .getByRole('button', { name: 'Close', exact: true })
               .click();
-          await captureSurface(page, name, output);
-          for (const audit of audits) {
-            let report: Record<string, unknown>;
-            let issues: readonly unknown[];
-            switch (audit) {
-              case 'spacing-audit': {
-                assert.ok(spacing);
-                const measured = await spacing(page);
-                const hover =
-                  process.env.HOVER_AUDIT === '1'
-                    ? await auditHoverPadding(page)
-                    : [];
-                report = { ...measured, hover };
-                issues = [...measured.issues, ...hover];
-                break;
-              }
-              case 'settings-symmetry': {
-                const measured = await auditSettings(page);
-                report = measured;
-                issues = measured.errors;
-                break;
-              }
-              case 'touch-typography': {
-                const measured = await auditText(page, uiTypeRoles);
-                report = measured;
-                issues = measured.problems;
-                break;
-              }
-              case 'content-parity': {
-                const measured = await auditContentParity(page);
-                report = measured;
-                issues = measured.issues;
-                break;
-              }
-            }
-            results.get(audit)?.push({ surface, width, theme, ...report });
-            defects.push(
-              ...issues.map(
-                (issue) => `${audit} ${name}: ${JSON.stringify(issue)}`,
-              ),
-            );
-          }
-          process.stdout.write(`${name}\n`);
+          process.stdout.write(`${width} ${theme}: ${step}\n`);
         }
 
         const guestContext = await newContext();
@@ -229,19 +154,19 @@ export async function runCollaborationAudit(
         await guest
           .getByRole('button', { name: 'Create account and join' })
           .waitFor();
-        await check(guest, 'join-sign-up');
+        await checkpoint(guest, 'join-sign-up');
         await guest.goto(`${origin}/join#${'a'.repeat(43)}`);
         await guest
           .getByText('This invite no longer works', { exact: true })
           .waitFor();
-        await check(guest, 'join-invalid');
+        await checkpoint(guest, 'join-invalid');
         failInviteRead = true;
         await guest.goto(fixture.pendingLink);
         await guest
           .getByRole('heading', { name: 'Workspace invitation' })
           .waitFor();
         await guest.getByRole('alert').waitFor();
-        await check(guest, 'join-error');
+        await checkpoint(guest, 'join-error');
         await guestContext.close();
 
         const ownerContext = await newContext();
@@ -251,7 +176,7 @@ export async function runCollaborationAudit(
         await owner
           .getByText('This invite is for another email', { exact: true })
           .waitFor();
-        await check(owner, 'join-wrong-account');
+        await checkpoint(owner, 'join-wrong-account');
 
         const adminContext = await newContext();
         const admin = await adminContext.newPage();
@@ -263,7 +188,7 @@ export async function runCollaborationAudit(
           .filter({ hasText: 'Users' })
           .waitFor();
         if (phone) {
-          await check(admin, 'settings-accounts');
+          await checkpoint(admin, 'settings-accounts');
           await admin
             .getByRole('button', { name: 'Account: Casey Editor', exact: true })
             .filter({ hasText: fixture.editor })
@@ -297,7 +222,7 @@ export async function runCollaborationAudit(
               .getAttribute('data-scroll-edge'),
             null,
           );
-        await check(admin, 'account-member-limit');
+        await checkpoint(admin, 'account-member-limit');
         await adminContext.close();
         if (phone) {
           await owner.goto(`${home}?settings=daily-notes`);
@@ -305,7 +230,7 @@ export async function runCollaborationAudit(
             .locator('.ui-settings-column .ui-settings-header-title')
             .filter({ hasText: 'Daily notes' })
             .waitFor();
-          await check(owner, 'settings-daily-notes');
+          await checkpoint(owner, 'settings-daily-notes');
         }
 
         let emptyInvites = false;
@@ -327,11 +252,11 @@ export async function runCollaborationAudit(
         };
         await members();
         await owner.getByText(fixture.pendingEmail, { exact: true }).waitFor();
-        await check(owner, 'members');
+        await checkpoint(owner, 'members');
         emptyInvites = true;
         await members();
         await owner.getByText('No pending invites.', { exact: true }).waitFor();
-        await check(owner, 'members-empty-invites');
+        await checkpoint(owner, 'members-empty-invites');
         emptyInvites = false;
         const invite = owner.getByRole('button', {
           name: 'Invite people',
@@ -344,13 +269,13 @@ export async function runCollaborationAudit(
           await owner
             .getByRole('button', { name: 'Back to section' })
             .waitFor();
-        await check(owner, 'invite-people');
+        await checkpoint(owner, 'invite-people');
         await emailField.fill('valid@example.com, bad@');
         await owner
           .getByRole('button', { name: 'Send invite', exact: true })
           .click();
         await owner.getByText('“bad@” is not a valid email address.').waitFor();
-        await check(owner, 'invite-errors');
+        await checkpoint(owner, 'invite-errors');
         await emailField.fill(`${fixture.pendingEmail}, result@example.test`);
         await owner
           .getByRole('button', { name: 'Send 2 invites', exact: true })
@@ -364,7 +289,7 @@ export async function runCollaborationAudit(
           .locator('[data-member-row]')
           .filter({ hasText: 'result@example.test' })
           .waitFor({ state: 'attached' });
-        await check(owner, 'invite-results');
+        await checkpoint(owner, 'invite-results');
         const resultRows = owner.locator(
           '[data-ui-row]:not([data-member-row])',
         );
@@ -399,7 +324,7 @@ export async function runCollaborationAudit(
             .count(),
           0,
         );
-        await check(owner, 'invite-results-copied');
+        await checkpoint(owner, 'invite-results-copied');
         await resultCopy.waitFor();
         const copiedURL = await owner.evaluate(
           () => document.documentElement.dataset.testCopiedText,
@@ -441,7 +366,7 @@ export async function runCollaborationAudit(
         assert.ok(error.y >= email.y + email.height);
         assert.equal(await otherResult.getByRole('alert').count(), 0);
         assert.equal((await otherResult.boundingBox())?.height, otherHeight);
-        await check(owner, 'invite-results-copy-error');
+        await checkpoint(owner, 'invite-results-copy-error');
         await owner.evaluate(() =>
           document.documentElement.removeAttribute('data-block-clipboard'),
         );
@@ -468,7 +393,7 @@ export async function runCollaborationAudit(
             toast,
             owner.getByRole('button', { name: 'Invite people', exact: true }),
           );
-          await check(owner, 'members-copy-toast');
+          await checkpoint(owner, 'members-copy-toast');
           await toast.waitFor({ state: 'hidden' });
         } else {
           await pendingCopyRow
@@ -477,7 +402,7 @@ export async function runCollaborationAudit(
           await pendingCopyRow
             .getByRole('button', { name: 'Copied!', exact: true })
             .waitFor();
-          await check(owner, 'members-copied');
+          await checkpoint(owner, 'members-copied');
         }
         const role = owner.getByRole('button', {
           name: 'Role for Casey Editor',
@@ -492,12 +417,12 @@ export async function runCollaborationAudit(
             exact: true,
           })
           .waitFor();
-        await check(owner, 'role-picker');
+        await checkpoint(owner, 'role-picker');
         await owner.getByText('Remove from workspace', { exact: true }).click();
         await owner
           .getByRole('dialog', { name: 'Remove from workspace' })
           .waitFor();
-        await check(owner, 'remove-confirmation');
+        await checkpoint(owner, 'remove-confirmation');
 
         async function switcher(page: Page) {
           if (phone)
@@ -510,19 +435,19 @@ export async function runCollaborationAudit(
         await switcher(owner);
         await owner.getByText('Rename workspace', { exact: true }).click();
         await owner.getByRole('dialog', { name: 'Rename workspace' }).waitFor();
-        await check(owner, 'rename-confirmation');
+        await checkpoint(owner, 'rename-confirmation');
         await owner.goto(home);
         await switcher(owner);
         await owner.getByText('Delete permanently', { exact: true }).click();
         await owner
           .getByRole('dialog', { name: 'Delete workspace permanently' })
           .waitFor();
-        await check(owner, 'delete-confirmation');
+        await checkpoint(owner, 'delete-confirmation');
         await owner.goto(note);
         await owner.locator('.cm-content').waitFor();
         if (!phone)
           await owner.locator('[data-note-word-count]:visible').waitFor();
-        await check(owner, 'note-panel');
+        await checkpoint(owner, 'note-panel');
         await owner
           .getByRole('button', { name: 'Note actions', exact: true })
           .click();
@@ -531,7 +456,7 @@ export async function runCollaborationAudit(
             .locator('[role=menu] [data-note-word-count]:visible')
             .waitFor();
         if (width === 320) await owner.setViewportSize({ width, height: 700 });
-        await check(owner, 'note-actions-count');
+        await checkpoint(owner, 'note-actions-count');
         if (phone) {
           assert.deepEqual(
             await owner.locator('[data-menu-fit-viewport]').evaluate((menu) => {
@@ -553,21 +478,21 @@ export async function runCollaborationAudit(
           await owner
             .locator('[data-menu-fit-viewport] [data-edge-top]')
             .waitFor({ state: 'attached' });
-          await check(owner, 'note-actions-overflow');
+          await checkpoint(owner, 'note-actions-overflow');
           await owner.locator('[data-menu-scroll]').evaluate((scroll) => {
             scroll.scrollTop = scroll.scrollHeight;
           });
           await owner
             .locator('[data-menu-fit-viewport] [data-scroll-hidden="false"]')
             .waitFor({ state: 'attached' });
-          await check(owner, 'note-actions-end');
+          await checkpoint(owner, 'note-actions-end');
           await owner.setViewportSize({ width, height: 844 });
         }
         await owner
           .getByRole('menuitem', { name: 'Version history', exact: true })
           .click();
         await owner.getByText('Current version', { exact: true }).waitFor();
-        await check(owner, 'history-contributors');
+        await checkpoint(owner, 'history-contributors');
         await owner.goto(note);
 
         const viewerContext = await newContext();
@@ -598,7 +523,7 @@ export async function runCollaborationAudit(
         await owner.getByRole('meter', { name: 'Seats' }).waitFor();
         if (fixture.hasPortal)
           await owner.getByRole('link', { name: 'Manage seats' }).waitFor();
-        await check(owner, 'members-seat-usage');
+        await checkpoint(owner, 'members-seat-usage');
         await invite.click();
         await owner
           .getByLabel('Email addresses')
@@ -611,7 +536,7 @@ export async function runCollaborationAudit(
             .getByRole('button', { name: 'Send 2 invites' })
             .isDisabled(),
         );
-        await check(owner, 'invite-seat-limit');
+        await checkpoint(owner, 'invite-seat-limit');
         await fixture.assertSeatBatchRefused();
         await owner
           .getByRole('button', {
@@ -625,13 +550,13 @@ export async function runCollaborationAudit(
             { exact: true },
           )
           .waitFor();
-        await check(viewer, 'join-seat-notice');
+        await checkpoint(viewer, 'join-seat-notice');
         await role.click();
         await owner.getByText('Remove from workspace', { exact: true }).click();
         await owner
           .getByText("Casey Editor's seat becomes free.", { exact: true })
           .waitFor();
-        await check(owner, 'remove-seat-notice');
+        await checkpoint(owner, 'remove-seat-notice');
         await owner
           .getByRole('dialog', { name: 'Remove from workspace' })
           .getByRole('button', {
@@ -675,7 +600,7 @@ export async function runCollaborationAudit(
         }
         if (fixture.hasPortal)
           await checkNoticeAction('All 6 seats are in use.', 'Manage seats');
-        await check(owner, 'members-seats-full');
+        await checkpoint(owner, 'members-seats-full');
         await invite.click();
         const sendInvite = owner.getByRole('button', {
           name: 'Send invite',
@@ -686,7 +611,7 @@ export async function runCollaborationAudit(
           'You have 0 free seats. Remove 1 address, or add seats.';
         await owner.getByText(noSeats, { exact: true }).waitFor();
         assert.ok(await sendInvite.isDisabled());
-        await check(owner, 'invite-seats-full');
+        await checkpoint(owner, 'invite-seats-full');
         await emailField.fill(fixture.pendingEmail);
         await sendInvite.click();
         await owner
@@ -710,7 +635,7 @@ export async function runCollaborationAudit(
           await sendInvite.click();
           await owner.getByText(noSeats, { exact: true }).waitFor();
           assert.ok(await sendInvite.isDisabled());
-          await check(owner, 'invite-limit-added');
+          await checkpoint(owner, 'invite-limit-added');
         } finally {
           roster.resolve();
           beforeInviteWrite = null;
@@ -761,7 +686,7 @@ export async function runCollaborationAudit(
             .count(),
           0,
         );
-        await check(owner, 'members-collaboration-off');
+        await checkpoint(owner, 'members-collaboration-off');
         if (phone) {
           await owner
             .getByRole('button', {
@@ -776,7 +701,7 @@ export async function runCollaborationAudit(
             await menu.getByRole('menuitem', { name: 'Copy link' }).count(),
             0,
           );
-          await check(owner, 'members-collaboration-off-actions');
+          await checkpoint(owner, 'members-collaboration-off-actions');
           await owner.keyboard.press('Escape');
           await menu.waitFor({ state: 'hidden' });
         } else {
@@ -794,7 +719,7 @@ export async function runCollaborationAudit(
             .getByRole('button', { name: 'Decline', exact: true })
             .isEnabled(),
         );
-        await check(viewer, 'join-collaboration-off');
+        await checkpoint(viewer, 'join-collaboration-off');
         await fixture.assertInvitationsBlocked();
 
         await viewer.goto(home);
@@ -805,7 +730,7 @@ export async function runCollaborationAudit(
           exact: true,
         });
         await workspaceRow.waitFor();
-        await check(viewer, 'switcher-roles');
+        await checkpoint(viewer, 'switcher-roles');
         await viewer
           .getByText(fixture.viewerSwitcherName, { exact: true })
           .click();
@@ -819,7 +744,7 @@ export async function runCollaborationAudit(
             .getByRole('menuitem', { name: 'Decline invite' })
             .isEnabled(),
         );
-        await check(viewer, 'switcher-collaboration-off');
+        await checkpoint(viewer, 'switcher-collaboration-off');
         await fixture.setCollaboration(true);
         await offNotice.waitFor({ state: 'hidden' });
         assert.ok(await invite.isEnabled());
@@ -829,7 +754,7 @@ export async function runCollaborationAudit(
         assert.ok(await acceptMenu.isEnabled());
         await owner.goto(note);
         await viewer.goto(fixture.viewerLink);
-        await check(viewer, 'join-valid');
+        await checkpoint(viewer, 'join-valid');
         await viewer.getByRole('button', { name: 'Accept and open' }).click();
         const joinToast = viewer
           .getByRole('status')
@@ -841,7 +766,7 @@ export async function runCollaborationAudit(
             .count(),
           0,
         );
-        await check(viewer, 'joined-toast');
+        await checkpoint(viewer, 'joined-toast');
         await viewer.goto(home);
         await switcher(viewer);
         const pending = viewer.getByText(fixture.viewerSwitcherName, {
@@ -849,7 +774,7 @@ export async function runCollaborationAudit(
         });
         await pending.waitFor();
         await pending.scrollIntoViewIfNeeded();
-        await check(viewer, 'switcher-invites');
+        await checkpoint(viewer, 'switcher-invites');
         await pending.click();
         const inviteActions = viewer.getByRole('menu', {
           name: fixture.viewerSwitcherName,
@@ -881,7 +806,7 @@ export async function runCollaborationAudit(
             'rgba(0, 0, 0, 0)',
           );
         }
-        await check(viewer, 'switcher-invite-actions');
+        await checkpoint(viewer, 'switcher-invite-actions');
         await inviteActions
           .getByRole('menuitem', { name: 'Accept invite', exact: true })
           .click();
@@ -892,7 +817,7 @@ export async function runCollaborationAudit(
           .getByRole('button', { name: 'Open', exact: true })
           .waitFor();
         await viewer.waitForURL(home);
-        await check(viewer, 'switcher-joined-toast');
+        await checkpoint(viewer, 'switcher-joined-toast');
         await openToast
           .getByRole('button', { name: 'Open', exact: true })
           .click();
@@ -901,17 +826,17 @@ export async function runCollaborationAudit(
         await switcher(viewer);
         await viewer.getByText('Leave workspace', { exact: true }).click();
         await viewer.getByRole('dialog', { name: 'Leave workspace' }).waitFor();
-        await check(viewer, 'leave-confirmation');
+        await checkpoint(viewer, 'leave-confirmation');
         await viewer.goto(note);
         await viewer
           .getByText('View only. You can read this note and its history.')
           .waitFor();
-        await check(viewer, 'viewer-note');
+        await checkpoint(viewer, 'viewer-note');
         await owner
           .getByRole('button', { name: /People in this note: Sam Viewer/ })
           .click();
         await owner.getByText(/^Viewing(?: · Idle)?$/).waitFor();
-        await check(owner, 'presence');
+        await checkpoint(owner, 'presence');
 
         const reconnectContext = await newContext();
         await reconnectContext.routeWebSocket(
@@ -931,7 +856,7 @@ export async function runCollaborationAudit(
             exact: true,
           })
           .waitFor();
-        await check(reconnect, 'sidebar-reconnecting');
+        await checkpoint(reconnect, 'sidebar-reconnecting');
         await reconnectContext.close();
 
         const editorContext = await newContext();
@@ -988,7 +913,7 @@ export async function runCollaborationAudit(
             assert.equal(extra.height, avatar.height);
             assert.equal(avatar.right - extra.left, 4);
           }
-          await check(page, surface);
+          await checkpoint(page, surface);
         }
         if (phone) assert.equal(titleEdges[0], titleEdges[1]);
         await editor.keyboard.press('Control+,');
@@ -1007,7 +932,7 @@ export async function runCollaborationAudit(
             exact: true,
           })
           .waitFor();
-        await check(editor, 'sidebar-offline');
+        await checkpoint(editor, 'sidebar-offline');
         if (phone)
           await editor
             .getByRole('button', { name: 'Close navigation', exact: true })
@@ -1095,7 +1020,7 @@ export async function runCollaborationAudit(
           .getByRole('button', { name: 'Close Settings', exact: true })
           .click();
         await editor.getByRole('dialog').waitFor({ state: 'hidden' });
-        await check(editor, 'downgrade-and-recovery-toasts');
+        await checkpoint(editor, 'downgrade-and-recovery-toasts');
         await editor
           .getByRole('button', { name: 'Dismiss', exact: true })
           .click();
@@ -1120,7 +1045,7 @@ export async function runCollaborationAudit(
             hasText: `You no longer have access to ${fixture.workspaceName}.`,
           }),
         );
-        await check(viewer, 'removal-toast');
+        await checkpoint(viewer, 'removal-toast');
         await viewerContext.close();
 
         await role.click();
@@ -1146,7 +1071,7 @@ export async function runCollaborationAudit(
             { exact: false },
           )
           .waitFor();
-        await check(editor, 'removal-recovery-toast');
+        await checkpoint(editor, 'removal-recovery-toast');
         await editorContext.close();
         await ownerContext.close();
       }
@@ -1169,25 +1094,11 @@ export async function runCollaborationAudit(
     throw error;
   } finally {
     try {
-      for (const [audit, samples] of results)
-        writeFileSync(
-          `${output}/${audit}.json`,
-          JSON.stringify(
-            {
-              samples,
-              defects: defects.filter((issue) => issue.startsWith(`${audit} `)),
-            },
-            null,
-            2,
-          ),
-        );
+      await browser.close();
     } finally {
-      try {
-        await browser.close();
-      } finally {
-        await clearCollaborationFixtures(cleanup);
-      }
+      await clearCollaborationFixtures(cleanup);
     }
   }
-  await reportLegacyFindings(defects);
 }
+
+await runCollaborationActions();

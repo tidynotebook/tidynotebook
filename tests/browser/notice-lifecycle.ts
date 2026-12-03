@@ -21,9 +21,9 @@ import {
   email,
   password,
   signIn as signInFixture,
-} from './ui-audit/fixture.ts';
+} from './account-fixture.ts';
 
-const origin = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3000';
+const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
 const postgres =
   process.env.NOTICE_TEST_POSTGRES_CONTAINER ?? 'notesapp-local-postgres-1';
 const reconnecting = 'Reconnecting. Your edits are safe on this device.';

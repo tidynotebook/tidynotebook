@@ -5,22 +5,20 @@ import { resolve, extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as pause } from 'node:timers/promises';
 import { hasChromium, isRecord, type Page } from './browser.ts';
-import { reportLegacyFindings } from './ui-audit/legacy-findings.ts';
 const loaded: unknown = await import(
-  pathToFileURL(
-    process.env.PLAYWRIGHT_MODULE ??
-      '.local-app/node_modules/playwright-core/index.mjs',
-  ).href
+  process.env.PLAYWRIGHT_MODULE
+    ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href
+    : 'playwright-core'
 );
 assert.ok(hasChromium(loaded));
 const fixture: unknown = JSON.parse(
   readFileSync(
-    process.env.UI_AUDIT_FIXTURE ?? '.local-app/review-fixture.json',
+    process.env.BROWSER_TEST_FIXTURE ?? '.local-app/review-fixture.json',
     'utf8',
   ),
 );
 assert.ok(isRecord(fixture) && typeof fixture.workspaceId === 'string');
-const base = process.env.UI_AUDIT_ORIGIN ?? 'http://10.20.30.98:3517',
+const base = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000',
   out = process.env.S2_SCREENSHOTS ?? '/tmp/review517/s2';
 mkdirSync(out, { recursive: true });
 const b = await loaded.chromium.launch(),
@@ -86,7 +84,7 @@ try {
       const phone = width < 1024,
         c = await b.newContext({
           storageState:
-            process.env.UI_AUDIT_STATE ?? '.local-app/review-session.json',
+            process.env.BROWSER_TEST_STATE ?? '.local-app/review-session.json',
           viewport: { width, height: 420 },
           hasTouch: phone,
           isMobile: phone,
@@ -97,14 +95,14 @@ try {
         (s) => localStorage.setItem('notesapp.theme', s),
         scheme,
       );
-      if (process.env.UI_AUDIT_ASSETS)
+      if (process.env.BROWSER_TEST_ASSETS)
         await c.route(base + '/**', async (route) => {
           try {
             const req = route.request(),
               url = new URL(req.url());
             if (url.pathname.startsWith('/api/'))
               return await route.fulfill({ response: await route.fetch() });
-            const root = resolve(process.env.UI_AUDIT_ASSETS ?? ''),
+            const root = resolve(process.env.BROWSER_TEST_ASSETS ?? ''),
               file = req.isNavigationRequest()
                 ? resolve(root, 'index.html')
                 : resolve(root, '.' + url.pathname);
@@ -165,7 +163,7 @@ try {
       await p.goto(`${base}/w/${fixture.workspaceId}`);
       await p
         .getByRole('button', {
-          name: `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`,
+          name: `Account: ${process.env.BROWSER_TEST_DISPLAY_NAME ?? 'UI review'}`,
           exact: true,
         })
         .waitFor();
@@ -361,7 +359,7 @@ try {
   );
 }
 assert.deepEqual(writes, []);
-await reportLegacyFindings(findings);
+assert.equal(findings.length, 0, findings.join('\n'));
 if (findings.length === 0)
   process.stdout.write(
     `PASS ${results.length} scroll edge states; no review writes\n`,

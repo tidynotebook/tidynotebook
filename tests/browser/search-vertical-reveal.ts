@@ -129,7 +129,7 @@ try {
             errors.push(message.text());
         });
         await page.goto(
-          (process.env.UI_AUDIT_ORIGIN ?? 'http://127.0.0.1:3019') +
+          (process.env.BROWSER_TEST_ORIGIN ?? 'http://127.0.0.1:3019') +
             '/tests/browser/fixtures/search-table-reveal.html?theme=' +
             theme,
         );
