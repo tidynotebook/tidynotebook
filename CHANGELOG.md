@@ -7,10 +7,29 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.30.0 - 2026-12-04
+
+### Added
+
+- Sort open task lists by deadline, priority, date added, or title. Reverse the order from the sort menu. Your account saves the choice for each list. ([PR 671](https://github.com/tidynotebook/tidynotebook/pull/671))
+
 ### Changed
 
-- Use the same task actions in lists and task details. Remove manual task reordering.
-- **Breaking:** The HTTP `updateTask` operation and the MCP `update_task` tool no longer accept the `reorder` command. Clients must stop sending this command. Task positions and the default list order stay the same.
+- Use the same task actions in lists and task details. Remove manual task reordering from the app. ([PR 671](https://github.com/tidynotebook/tidynotebook/pull/671))
+- **Breaking API change.** Remove `reorder` from the HTTP `updateTask` and MCP `update_task` command lists. The HTTP server accepts the deprecated v0.29.0 request without moving the task so older browsers can clear their queues and send later edits. Existing positions still set the default order. ([PR 671](https://github.com/tidynotebook/tidynotebook/pull/671), [PR 679](https://github.com/tidynotebook/tidynotebook/pull/679))
+
+### Fixed
+
+- Keep confirmed task changes visible while sync catches up. Notify other tabs when the queue clears. ([PR 670](https://github.com/tidynotebook/tidynotebook/pull/670), [PR 671](https://github.com/tidynotebook/tidynotebook/pull/671))
+- Keep focus in the task list after moving a task to Trash. After you complete an open task, select the next task in the list, including one from another workspace. Improve the Tasks sidebar count display. ([PR 668](https://github.com/tidynotebook/tidynotebook/pull/668), [PR 678](https://github.com/tidynotebook/tidynotebook/pull/678), [PR 676](https://github.com/tidynotebook/tidynotebook/pull/676))
+- Start live editing after a new note exists on the server. Restore bullet spacing in notes and horizontal scrolling in the phone formatting toolbar. ([PR 661](https://github.com/tidynotebook/tidynotebook/pull/661), [PR 664](https://github.com/tidynotebook/tidynotebook/pull/664), [PR 665](https://github.com/tidynotebook/tidynotebook/pull/665))
+- Fit the labels on the connected app consent buttons. Stop server startup if it cannot save the configured OAuth policy. ([PR 663](https://github.com/tidynotebook/tidynotebook/pull/663), [PR 672](https://github.com/tidynotebook/tidynotebook/pull/672))
+
+### Operator changes
+
+- Make and verify a backup before you upgrade. The application container applies migration `0055_task_list_sorts.sql` at startup. The migration adds account sort preferences and adds task creation dates to the sync feed for open tasks, tasks in Trash, and tasks with a completion in the last 90 days. It takes workspace write locks while it adds the sync records. ([PR 671](https://github.com/tidynotebook/tidynotebook/pull/671))
+- Use the verified Sharp prebuilt binaries in core images. Linux amd64 hosts need SSE4.2. For a custom libvips mount, see `/app/licenses/SOURCE.txt` in the image for the new path. ([PR 660](https://github.com/tidynotebook/tidynotebook/pull/660))
+- Update Node.js to 26.14.0, pnpm to 12.25.1, and the runtime, build, and test dependencies. Compose updates PostgreSQL within version 18 and Caddy within version 2. CI skips redundant runs on same-repository PR events. The retired UI audit is removed. ([PR 669](https://github.com/tidynotebook/tidynotebook/pull/669), [PR 672](https://github.com/tidynotebook/tidynotebook/pull/672), [PR 675](https://github.com/tidynotebook/tidynotebook/pull/675), [PR 667](https://github.com/tidynotebook/tidynotebook/pull/667), [PR 666](https://github.com/tidynotebook/tidynotebook/pull/666))
 
 ## 0.29.0 - 2026-12-02
 
