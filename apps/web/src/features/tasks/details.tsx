@@ -21,7 +21,8 @@ import {
   IconButton,
 } from '@notesapp/ui';
 import { TaskChoices, TaskFieldRow } from './task-choices.tsx';
-import { dayLabel, TaskCheck } from './task-facts.tsx';
+import { TaskCheck } from './task-facts.tsx';
+import { dayLabel } from './date-labels.ts';
 import { TaskRepeatChoice } from './repeat-fields.tsx';
 import { TaskReminders } from './reminders.tsx';
 import { useSession } from '../../app.tsx';
@@ -205,10 +206,11 @@ export function TaskDetails({
     : null;
   const addedToday = created?.date === floatingTimeAt(now, displayZone).date;
   const finished =
-    completion && floatingTimeAt(Date.parse(completion.completedAt), zone).date;
+    completion &&
+    floatingTimeAt(Date.parse(completion.completedAt), displayZone).date;
   const stateLabel = finished
     ? 'Completed ' +
-      (finished === floatingTimeAt(now, zone).date
+      (finished === floatingTimeAt(now, displayZone).date
         ? 'today'
         : dayLabel(finished))
     : 'Completed';
@@ -237,7 +239,7 @@ export function TaskDetails({
             <WorkspaceIcon />
             <span className="truncate">{workspaceName}</span>
           </Inline>
-          <Inline gap={0}>
+          <Inline gap={1}>
             {actions}
             {!overlay && (
               <IconButton
@@ -291,6 +293,8 @@ export function TaskDetails({
               repeat={task.repeat ? writableRepeat(task.repeat) : null}
               disabled={readOnly}
               zone={zone}
+              displayZone={displayZone}
+              now={now}
               needsTime={task.reminders.some((r) => r.kind !== 'absolute')}
               change={({ due, repeat }) => void edit({ due, repeat })}
             />

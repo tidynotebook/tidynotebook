@@ -2,7 +2,8 @@ import { Fragment, useLayoutEffect, type RefObject } from 'react';
 import type { TaskPart } from '@notesapp/core';
 import { inlineTextAreaClassName, taskTitleMatchClasses } from '@notesapp/ui';
 import { taskTitleMatches } from '../../lib/task-title-matches.ts';
-import { dayLabel, repeatLabel } from './task-facts.tsx';
+import { repeatLabel } from './task-facts.tsx';
+import { dayLabel } from './date-labels.ts';
 
 function matchValue(part: TaskPart, memberName: (id: string) => string) {
   switch (part.kind) {

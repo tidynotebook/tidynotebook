@@ -16,6 +16,9 @@ import {
 } from '@notesapp/ui';
 import { SettingsDialog } from './settings-dialog.tsx';
 
+export const ntfyTestSent =
+  'Test notification sent. If you do not see it, check notification settings in your browser or ntfy app and in your operating system.';
+
 function newTopic() {
   const alphabet = 'abcdefghijklmnopqrstuvwxyz234567';
   const bytes = crypto.getRandomValues(new Uint8Array(20));
@@ -83,7 +86,7 @@ export function NtfySettings({
           throw new Error(
             'The test notification did not reach the service. Check the server, topic and token.',
           );
-        setResult('Test notification sent.');
+        setResult(ntfyTestSent);
       } else {
         const reply = channel
           ? await updateNotificationChannel({

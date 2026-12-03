@@ -72,7 +72,7 @@ export function PhoneSheetHeader({
         </h2>
       </HeaderTitle>
       <Inline
-        gap={0}
+        gap={1}
         justify="end"
         className="-me-sheet-close-offset shrink-0 coarse:-me-touch-sheet-close-offset"
       >

@@ -15,6 +15,7 @@ import type {
   TaskReminder,
 } from '@notesapp/api-client';
 import {
+  Button,
   Inline,
   Stack,
   WorkspaceIcon,
@@ -120,6 +121,7 @@ function TaskEditor({
   const ambiguous = parsed?.issues.find(
     (issue) => issue.reason === 'ambiguous_member',
   );
+  const canAdd = !!parsed?.title.trim() && !ambiguous && !busy;
   const parts = parsed?.parts ?? [];
   const relative = parts.find((part) => part.kind === 'relativeTime'),
     repeat = parts.find((part) => part.kind === 'repeat');
@@ -183,9 +185,8 @@ function TaskEditor({
     }
   }
   async function add() {
-    if (!parsed?.title.trim() || busy) return;
-    if (parsed.issues.some((issue) => issue.reason === 'ambiguous_member'))
-      return;
+    if (!parsed || !canAdd) return;
+    setFailure('');
     setBusy(true);
     try {
       const body: CreateTaskInput = {
@@ -218,7 +219,7 @@ function TaskEditor({
       setBusy(false);
     }
   }
-  const editor = useRef<HTMLDivElement>(null);
+  const editor = useRef<HTMLFormElement>(null);
   useEffect(() => {
     const root = editor.current;
     if (!root) return;
@@ -241,9 +242,16 @@ function TaskEditor({
     return <LoadingState shape="list" rows={1} label="Loading task editor" />;
   return (
     <Stack
+      as="form"
       id="task-line"
+      aria-label="New task"
       ref={editor}
       gap={1}
+      onSubmit={(event) => {
+        if (event.target !== event.currentTarget) return;
+        event.preventDefault();
+        void add();
+      }}
       onPointerDownCapture={(event) => {
         insidePress.current = event.nativeEvent;
       }}
@@ -373,69 +381,78 @@ function TaskEditor({
                   : 'One part conflicts with another part.'}
               </p>
             ))}
-          <Inline gap={1} wrap className={taskPropertyRowClassName}>
-            <TaskDeadline
-              due={due}
-              needsTime={reminders.some((r) => r.kind !== 'absolute')}
-              repeat={repeatRule}
-              zone={dueZone}
-              change={({ due, repeat }) => {
-                setDate(due?.date ?? '');
-                setTime(due?.time ?? '');
-                setRepeat(repeat);
-              }}
-            />
-            <TaskRepeatChoice
-              inLine
-              date={day}
-              repeat={repeatRule}
-              change={(first, rule) => {
-                if (!day) setDate(first);
-                setRepeat(rule);
-              }}
-            />
-            <TaskChoices
-              priority={level}
-              assignee={person}
-              members={people}
-              accountId={accountId}
-              setPriority={setPriority}
-              setAssignee={setAssignee}
-            >
-              <ReminderButton
-                draft={{
-                  reminders,
-                  remove: (id) =>
-                    setReminders((values) => values.filter((r) => r.id !== id)),
-                }}
+          <Inline gap={2} wrap justify="end">
+            <Inline gap={1} wrap className={taskPropertyRowClassName + ' grow'}>
+              <TaskDeadline
                 due={due}
+                needsTime={reminders.some((r) => r.kind !== 'absolute')}
+                repeat={repeatRule}
                 zone={dueZone}
-                occurrenceId={occurrenceId}
-                save={async (reminder) =>
-                  setReminders((values) => [...values, reminder])
-                }
+                displayZone={zone}
+                now={instant}
+                change={({ due, repeat }) => {
+                  setDate(due?.date ?? '');
+                  setTime(due?.time ?? '');
+                  setRepeat(repeat);
+                }}
               />
-            </TaskChoices>
-            {workspaces.length > 0 && (
-              <Menu
-                trigger="property"
-                label={'Workspace, ' + workspaceName}
-                icon={<WorkspaceIcon />}
-                items={workspaces.map(({ id, name }) => ({
-                  id,
-                  label: name,
-                  selected: workspace === id,
-                  onSelect: () => {
-                    setWorkspace(id);
-                    setAssignee(null);
-                    setAssigneeChoices([]);
-                    setHideChoices(false);
-                  },
-                }))}
+              <TaskRepeatChoice
+                inLine
+                date={day}
+                repeat={repeatRule}
+                change={(first, rule) => {
+                  if (!day) setDate(first);
+                  setRepeat(rule);
+                }}
+              />
+              <TaskChoices
+                priority={level}
+                assignee={person}
+                members={people}
+                accountId={accountId}
+                setPriority={setPriority}
+                setAssignee={setAssignee}
               >
-                {workspaceName}
-              </Menu>
-            )}
+                <ReminderButton
+                  draft={{
+                    reminders,
+                    remove: (id) =>
+                      setReminders((values) =>
+                        values.filter((r) => r.id !== id),
+                      ),
+                  }}
+                  due={due}
+                  zone={dueZone}
+                  occurrenceId={occurrenceId}
+                  save={async (reminder) =>
+                    setReminders((values) => [...values, reminder])
+                  }
+                />
+              </TaskChoices>
+              {workspaces.length > 0 && (
+                <Menu
+                  trigger="property"
+                  label={'Workspace, ' + workspaceName}
+                  icon={<WorkspaceIcon />}
+                  items={workspaces.map(({ id, name }) => ({
+                    id,
+                    label: name,
+                    selected: workspace === id,
+                    onSelect: () => {
+                      setWorkspace(id);
+                      setAssignee(null);
+                      setAssigneeChoices([]);
+                      setHideChoices(false);
+                    },
+                  }))}
+                >
+                  {workspaceName}
+                </Menu>
+              )}
+            </Inline>
+            <Button type="submit" disabled={!canAdd}>
+              Add task
+            </Button>
           </Inline>
           {parserFailed && (
             <Notice
