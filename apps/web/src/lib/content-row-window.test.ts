@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { contentRowOffsets, contentRowWindow } from './content-row-window.ts';
+import {
+  contentRowOffsets,
+  contentRowWindow,
+  scrollTopWithAnchor,
+} from './content-row-window.ts';
 
 await test('content rows reserve the measured height of each name', () => {
   const offsets = contentRowOffsets([44, 64, 44, 64, 44], 4);
@@ -26,4 +30,17 @@ await test('content windows keep neighbours without losing variable space', () =
     before: 0,
     after: 0,
   });
+});
+
+await test('anchoring keeps the next click target in place when the open note fits', () => {
+  const view = {
+    anchorTop: 878,
+    previousTop: 818,
+    rowTop: 788,
+    rowBottom: 816,
+    viewportHeight: 856,
+  };
+  assert.equal(scrollTopWithAnchor(view), 60);
+  assert.equal(scrollTopWithAnchor({ ...view, rowTop: 59 }), null);
+  assert.equal(scrollTopWithAnchor({ ...view, rowBottom: 917 }), null);
 });

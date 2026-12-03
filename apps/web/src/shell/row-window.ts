@@ -8,6 +8,11 @@ export const defaultOverscan = 8;
  * A list renders the rows of `indexes` and no other range, so the row that it
  * keeps for the focus is always among the rows it renders.
  */
+export type RowWindowAnchor = {
+  readonly index: number;
+  readonly top: number;
+};
+
 export type RowWindowControl = {
   /**
    * The indexes of the rendered rows in document order: the window, and the
@@ -17,7 +22,7 @@ export type RowWindowControl = {
   /** The list element. Its direct children are the rendered rows. */
   readonly listRef: (element: HTMLElement | null) => void;
   /** Scrolls the box that holds the list, so the row is in view. */
-  readonly reveal: (index: number) => void;
+  readonly reveal: (index: number, anchor?: RowWindowAnchor) => void;
 };
 
 /** The nearest ancestor that scrolls, which is where a list sits. */
