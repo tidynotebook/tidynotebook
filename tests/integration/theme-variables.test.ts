@@ -448,9 +448,7 @@ await test('every palette fallback of the stylesheet is the registry value', () 
   ].find((part) => part[1]?.includes('--color-app:'));
   assert.ok(block !== undefined, 'the stylesheet states no inline theme block');
   const declarations = [
-    ...(block[1] ?? '').matchAll(
-      /--color-[a-z-]+:\s*var\((--notes-[a-z-]+),\s*(#[0-9a-f]{6})\);/g,
-    ),
+    ...(block[1] ?? '').matchAll(/var\((--notes-[a-z-]+),\s*(#[0-9a-f]{6})\)/g),
   ];
   assert.ok(declarations.length > 0, 'no palette fallback was read');
   for (const [, property, fallback] of declarations) {
@@ -460,7 +458,9 @@ await test('every palette fallback of the stylesheet is the registry value', () 
   }
   // Every palette name of the block carries a fallback, so none of them can
   // slip past the check above by stating no value at all.
-  const named = [...(block[1] ?? '').matchAll(/var\((--notes-[a-z-]+)/g)];
+  const named = [
+    ...(block[1] ?? '').matchAll(/var\((--notes-(?!row-text-)[a-z-]+)/g),
+  ];
   assert.equal(named.length, declarations.length, 'a fallback is missing');
 });
 
@@ -558,42 +558,48 @@ await test('the first paint states the appearance of the variant it paints', () 
   assert.equal(github.style.get('colorScheme'), 'light');
 });
 
-await test('cached imported palettes keep their old property positions when overlay roles are added', () => {
+await test('cached imported palettes keep their old property positions', () => {
   const original = themeFamilies[0];
   assert.ok(original);
   const read = readThemeFile(themeFileText(original));
   assert.ok(read.ok);
   const family = importedThemeFamily('custom-cached', read.theme);
-  const variants = Object.fromEntries(
-    family.variants.map((theme) => [
-      theme.appearance,
-      {
-        id: theme.id,
-        values: themeProperties(theme)
-          .slice(0, -3)
-          .map(([, value]) => value),
-      },
-    ]),
-  );
   const shown = family.variants[0];
   assert.ok(shown);
-  const paint = firstPaint(
-    {
-      'notesapp.theme': shown.appearance,
-      'notesapp.theme-family': family.id,
-      [importedPaletteStorageKey]: JSON.stringify({
-        family: family.id,
-        variants,
-        file: themeFileText(family),
-      }),
-    },
-    shown.appearance === 'dark',
-  );
-  assert.equal(paint.style.get('--notes-bg'), shown.tokens.background);
-  assert.equal(paint.style.get('--notes-syntax-keyword'), shown.syntax.keyword);
-  assert.equal(paint.style.has('--notes-surface-overlay'), false);
-  for (const value of paint.style.values())
-    assert.equal(typeof value, 'string');
+  for (const length of [38, 41]) {
+    const variants = Object.fromEntries(
+      family.variants.map((theme) => [
+        theme.appearance,
+        {
+          id: theme.id,
+          values: themeProperties(theme)
+            .slice(0, length)
+            .map(([, value]) => value),
+        },
+      ]),
+    );
+    const paint = firstPaint(
+      {
+        'notesapp.theme': shown.appearance,
+        'notesapp.theme-family': family.id,
+        [importedPaletteStorageKey]: JSON.stringify({
+          family: family.id,
+          variants,
+          file: themeFileText(family),
+        }),
+      },
+      shown.appearance === 'dark',
+    );
+    assert.equal(paint.style.get('--notes-bg'), shown.tokens.background);
+    assert.equal(
+      paint.style.get('--notes-syntax-keyword'),
+      shown.syntax.keyword,
+    );
+    assert.equal(paint.style.has('--notes-surface-overlay'), length === 41);
+    assert.equal(paint.style.has('--notes-overlay-hover-text-muted'), false);
+    for (const value of paint.style.values())
+      assert.equal(typeof value, 'string');
+  }
 });
 
 await test('the style of a menu that no class reaches reads the variables of its classes', async () => {

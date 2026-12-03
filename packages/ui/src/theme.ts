@@ -561,6 +561,40 @@ export function derivedValue(
   return derivedValues[name](tokens);
 }
 
+const rowSurfaces = [
+  'overlayHover',
+  'overlaySelected',
+  'cardRaisedHover',
+  'cardRaisedSelected',
+] as const;
+
+const rowText = {
+  muted: 'textMuted',
+  accent: 'accentText',
+  success: 'successText',
+  danger: 'dangerText',
+} as const;
+
+function readableRowText(text: string, fill: string): string {
+  if (contrastRatio(text, fill) >= textContrastMinimum) return text;
+  const direction = Number(relativeLuminance(text) > relativeLuminance(fill));
+  const preferred = `#${channelHex(direction).repeat(3)}`;
+  const neutral =
+    contrastRatio(preferred, fill) >= textContrastMinimum
+      ? preferred
+      : `#${channelHex(1 - direction).repeat(3)}`;
+  let low = 0;
+  let high = 256;
+  // Mixing with a neutral keeps the hue. Find the first step that passes.
+  while (high - low > 1) {
+    const step = Math.floor((low + high) / 2);
+    const mixed = mixHexColors(neutral, text, step / 256) ?? text;
+    if (contrastRatio(mixed, fill) >= textContrastMinimum) high = step;
+    else low = step;
+  }
+  return mixHexColors(neutral, text, high / 256) ?? text;
+}
+
 /** Every custom property of one theme, as name and value pairs. */
 export function themeProperties(
   theme: Theme,
@@ -580,6 +614,14 @@ export function themeProperties(
   // Append new values so a cached imported palette keeps its existing order.
   for (const name of ['surfaceOverlay', 'cardRaised', 'borderOverlay'] as const)
     pairs.push([derivedPropertyName(name), derivedValue(theme.tokens, name)]);
+  for (const surface of rowSurfaces) {
+    const fill = derivedValue(theme.tokens, surface);
+    for (const [tone, name] of Object.entries(rowText))
+      pairs.push([
+        `${derivedPropertyName(surface)}-text-${tone}`,
+        readableRowText(theme.tokens[name], fill),
+      ]);
+  }
   return pairs;
 }
 
