@@ -199,7 +199,7 @@ await test('an HTML tag reads as a quiet mark and never in the code colours', ()
   assert.equal(rule('.cm-np-marker').color, tag.color);
 });
 
-await test('the task box is drawn from the theme and never by the system', () => {
+await test('the task box normally uses the note theme', () => {
   // Record 0033. The native box paints the accent of the operating system,
   // which no palette reaches, so the appearance is removed and the box, its
   // fill and its mark all read theme names.
@@ -215,6 +215,14 @@ await test('the task box is drawn from the theme and never by the system', () =>
   assert.equal(rule('.cm-np-task-mark').color, 'var(--notes-accent-on-fill)');
   assert.equal(rule('.cm-np-task-mark').display, 'none');
   assert.equal(rule('.cm-np-task:checked + .cm-np-task-mark').display, 'block');
+});
+
+await test('forced colors use the native task checkbox and its check mark', () => {
+  const forced = rule('@media (forced-colors: active)');
+  assert.deepEqual(forced['.cm-np-task'], { appearance: 'auto' });
+  assert.deepEqual(forced['.cm-np-task:checked + .cm-np-task-mark'], {
+    display: 'none',
+  });
 });
 
 await test('the task box centres on the capital band of its line', () => {
