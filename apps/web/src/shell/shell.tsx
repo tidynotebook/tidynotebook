@@ -1343,9 +1343,14 @@ function ShellFrame({
     setDrawerOpen(false);
   }, [location.pathname]);
 
+  const navigationState: unknown = location.state;
   const folderToReveal =
-    framePage === 'notes' && typeof location.state?.revealFolder === 'string'
-      ? location.state.revealFolder
+    framePage === 'notes' &&
+    typeof navigationState === 'object' &&
+    navigationState !== null &&
+    'revealFolder' in navigationState &&
+    typeof navigationState.revealFolder === 'string'
+      ? navigationState.revealFolder
       : null;
   const revealFolder = folderCreation.reveal;
   const revealedFolderAt = useRef<string | null>(null);
