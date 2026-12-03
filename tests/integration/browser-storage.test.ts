@@ -6471,16 +6471,10 @@ await test('the version 2 snapshot keeps local work and commits task changes wit
       body,
     });
     await assert.rejects(
-      local.tasks.enqueueBatch(account, workspace, [
-        {
-          operation: 'createTask',
-          body: { ...body, mutationId: 'first in batch' },
-        },
-        {
-          operation: 'createTask',
-          body: { ...body, title: 'Another command with the same ID' },
-        },
-      ]),
+      local.tasks.enqueue(account, workspace, {
+        operation: 'createTask',
+        body: { ...body, title: 'Another command with the same ID' },
+      }),
     );
     assert.deepEqual(
       (await local.tasks.list(account, workspace)).map(

@@ -106,7 +106,7 @@ notification.
 | `assigneeId`   | An account that is a member, or none. The creator by default.         |
 | `repeat`       | None, or a repeat rule. A repeat rule needs a `due`.                  |
 | `occurrenceId` | The identity of the current occurrence. See below.                    |
-| `position`     | A fractional key for manual order inside a day or Inbox.              |
+| `position`     | A stored key that breaks ties in the default list order.              |
 | `source`       | Optional URL and key, and the OAuth client of the grant.              |
 | `state`        | `open` or `completed`.                                                |
 | `trashedAt`    | Set when the task is in Trash.                                        |
@@ -308,8 +308,7 @@ The person types one line, and the app finds the parts of it:
 | Assigned to others | Open tasks assigned to another member.                   |
 
 Inside a day, the order is time, then priority, then position. Inbox uses
-priority, then position. A person can drag a task to change its position in
-a day or in Inbox, which is the Reorder command.
+priority, then position.
 
 Lists read the open workspace. The account setting "Show tasks from all
 workspaces" makes Today, Upcoming and the two Assigned lists read every
@@ -490,7 +489,6 @@ edits.
 | Edit fields                          | Applies field by field. A field that changed after the seen revision keeps the newer value, and the answer lists it.                                                                                            |
 | Complete                             | Applies when the occurrence matches. Otherwise it changes nothing.                                                                                                                                              |
 | Reopen                               | Applies when the named completion is still the last one. Otherwise refused.                                                                                                                                     |
-| Reorder                              | Applies with a new position key.                                                                                                                                                                                |
 | Add or remove reminder               | Applies when the result is a valid task.                                                                                                                                                                        |
 | Move to Trash, Restore               | Applies.                                                                                                                                                                                                        |
 | Delete permanently                   | Applies to a task in Trash, for an Owner or Admin. A repeat after the purge replays the receipt.                                                                                                                |

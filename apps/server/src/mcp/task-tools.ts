@@ -294,7 +294,7 @@ const updateTask = writeTool(
   {
     name: 'update_task',
     description:
-      'Change specific task fields, its position, or one reminder at the revision you read. Read the task again if the result names conflicting fields.',
+      'Change specific task fields or one reminder at the revision you read. Read the task again if the result names conflicting fields.',
     inputSchema: objectSchema(
       { ...target, command: field(updateFields, 'command') },
       [...targetKeys, 'command'],

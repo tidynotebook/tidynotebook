@@ -961,6 +961,33 @@ try {
       ),
     );
     assert.ok(items(listed, 'tasks').some((t) => t.id === made.taskId));
+    const oldUpdate = {
+      seenRevision: made.revision,
+      command: { kind: 'reorder', position: 'first' },
+    };
+    const rejected = await app.inject({
+      method: 'PATCH',
+      url: `/api/workspaces/${workspaceId}/tasks/${stringField(made, 'taskId')}`,
+      headers: browserHeaders,
+      payload: { ...oldUpdate, mutationId: randomUUID(), deviceId: 'browser' },
+    });
+    assert.equal(rejected.statusCode, 400, rejected.body);
+    assert.match(
+      String(rejected.headers['content-type']),
+      /^application\/problem\+json/,
+    );
+    assert.equal(object(rejected.json()).code, 'invalid_request');
+    const rejectedTool = await callRead(
+      'update_task',
+      { ...params, ...oldUpdate },
+      'modern',
+      tasks,
+    );
+    assert.equal(rejectedTool.isError, true);
+    assert.match(
+      JSON.stringify(rejectedTool.content),
+      /tool input is not valid/i,
+    );
     const changed = success(
       await callRead(
         'update_task',

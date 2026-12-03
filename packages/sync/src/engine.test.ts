@@ -70,7 +70,6 @@ class FakeStore implements LocalStore {
   readonly tasks: LocalStore['tasks'] = {
     readMembers: () => Promise.resolve([]),
     cacheMembers: () => Promise.resolve(),
-    enqueueBatch: () => Promise.resolve(),
     readList: () => Promise.resolve([]),
     cacheList: () => Promise.resolve(),
     list: () => Promise.resolve([]),

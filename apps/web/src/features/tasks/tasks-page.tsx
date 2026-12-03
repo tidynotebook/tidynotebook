@@ -27,8 +27,6 @@ import {
   FrameSideTarget,
   Inline,
   LoadingState,
-  Menu,
-  MoreIcon,
   Notice,
   Page,
   PageHeader,
@@ -45,7 +43,7 @@ import { TaskCheck, TaskFacts, dayLabel } from './task-facts.tsx';
 import { useTaskScope } from './scope.ts';
 import { useTasks } from './use-tasks.ts';
 import { rowsForList, taskLists, type TaskRow } from './lists.ts';
-import { orderNeighbours, sameOrderGroup } from './order-neighbours.ts';
+import { TaskActionMenu, taskPath } from './action-menu.tsx';
 import { useOlderCompletions } from './completed.ts';
 const TaskComposer = lazy(async () => ({
   default: (await import('./editor.tsx')).TaskComposer,
@@ -83,6 +81,7 @@ function TaskListPage({
     ),
     [editorKey, resetEditor] = useState(0),
     [failure, setFailure] = useState('');
+  const [linkMessage, setLinkMessage] = useState('');
   const [addedTo, setAddedTo] =
     useState<ReturnType<typeof newTaskDestination>>(null);
   useEffect(() => {
@@ -223,7 +222,6 @@ function TaskListPage({
     groupRows.push(row);
     groups.set(group, groupRows);
   }
-  const neighbours = orderNeighbours(rows.map(({ task }) => task));
   const latest = new Map<string, string>();
   for (const { task, completion } of rows) {
     if (completion && !latest.has(task.id)) latest.set(task.id, completion.id);
@@ -317,32 +315,6 @@ function TaskListPage({
           },
     );
   }
-  const dragging = useRef<Task | null>(null);
-  const orderedList = ['today', 'upcoming', 'inbox'].includes(list.id);
-  const canMove = (task: Task) =>
-    orderedList &&
-    !!scope.roles.get(task.workspaceId) &&
-    scope.roles.get(task.workspaceId) !== 'viewer';
-  async function move(source: Task, target: Task) {
-    if (!view.store || !canMove(source) || !sameOrderGroup(source, target))
-      return;
-    try {
-      const { reorderCommands } = await import('./order.ts');
-      const commands = reorderCommands(
-        rows.map(({ task }) => task),
-        source,
-        target,
-        view.store.deviceId,
-      );
-      await view.store.tasks.enqueueBatch(
-        accountId,
-        source.workspaceId,
-        commands,
-      );
-    } catch {
-      setFailure('The new order could not be saved on this device.');
-    }
-  }
   const closeAdd = (restoreFocus: boolean) => {
     setAdding(false);
     setAddedTo(null);
@@ -401,6 +373,44 @@ function TaskListPage({
       });
     detailOpener.current?.focus();
   };
+  const taskReadOnly = (task: Task) => {
+    const role = scope.roles.get(task.workspaceId);
+    return !role || role === 'viewer';
+  };
+  async function copyTask(task: Task, opener?: Element | null) {
+    try {
+      const { copyTaskInput } = await import('./input.ts');
+      const body = copyTaskInput(task, ids());
+      await enqueue(task.workspaceId, { operation: 'createTask', body });
+      if (opener instanceof HTMLElement) detailOpener.current = opener;
+      void navigate(taskPath(task.workspaceId, list.id, body.id), {
+        replace: !!requestedTask,
+        state: {
+          taskDetailsOpenedHere:
+            !requestedTask || location.state?.taskDetailsOpenedHere === true,
+        },
+      });
+    } catch {
+      setFailure('The copy could not be saved on this device.');
+    }
+  }
+  async function trashTask(task: Task) {
+    try {
+      await enqueue(task.workspaceId, {
+        operation: 'trashTask',
+        taskId: task.id,
+        body: {
+          ...ids(),
+          seenRevision: task.revision,
+          trashToken: generateUUID(),
+        },
+      });
+      if (selected?.id === task.id && selected.workspaceId === task.workspaceId)
+        closeDetails();
+    } catch {
+      setFailure('The task change could not be saved on this device.');
+    }
+  }
   const selectedCompletion =
     selected?.state === 'completed'
       ? Array.from(knownCompletions.values()).find(
@@ -423,48 +433,14 @@ function TaskListPage({
       accountId={accountId}
       completion={selectedCompletion}
       complete={() => complete(selected, selectedCompletion)}
-      copy={async () => {
-        try {
-          const { copyTaskInput } = await import('./input.ts');
-          const body = copyTaskInput(selected, ids());
-          await enqueue(selected.workspaceId, {
-            operation: 'createTask',
-            body,
-          });
-          void navigate(
-            '/w/' + selected.workspaceId + '/tasks/' + list.id + '/' + body.id,
-            {
-              replace: true,
-              state: {
-                taskDetailsOpenedHere:
-                  location.state?.taskDetailsOpenedHere === true,
-              },
-            },
-          );
-        } catch {
-          setFailure('The copy could not be saved on this device.');
-        }
-      }}
+      copy={() => void copyTask(selected)}
       phone={!!side.drawer}
       overlay={side.overlay}
       close={closeDetails}
       members={detailMembers}
-      readOnly={
-        !scope.roles.get(selected.workspaceId) ||
-        scope.roles.get(selected.workspaceId) === 'viewer'
-      }
+      readOnly={taskReadOnly(selected)}
       write={(c, revision) => update(selected, c, revision)}
-      trash={() =>
-        act(selected.workspaceId, {
-          operation: 'trashTask',
-          taskId: selected.id,
-          body: {
-            ...ids(),
-            seenRevision: selected.revision,
-            trashToken: generateUUID(),
-          },
-        })
-      }
+      trash={() => void trashTask(selected)}
     />
   ) : null;
   const empty = !editor && !view.loading && !view.failed && rows.length === 0;
@@ -552,6 +528,7 @@ function TaskListPage({
           message={failure || 'The tasks could not be read from this device.'}
         />
       )}
+      {linkMessage && <Notice message={linkMessage} />}
       {view.loading && (
         <LoadingState shape="list" rows={4} label="Loading tasks" />
       )}
@@ -609,9 +586,6 @@ function TaskListPage({
               />
             )}
             {items.map(({ task, completion }) => {
-              const movable = canMove(task);
-              const adjacent = movable ? neighbours.get(task) : undefined;
-              const { before, after } = adjacent ?? {};
               const assignee = directory
                 .get(task.workspaceId)
                 ?.find((member) => member.accountId === task.assigneeId);
@@ -622,34 +596,6 @@ function TaskListPage({
                 <Inline
                   key={task.workspaceId + (completion?.id ?? task.id)}
                   data-task-row=""
-                  draggable={!!adjacent}
-                  onDragStart={(event) => {
-                    dragging.current = task;
-                    event.dataTransfer.effectAllowed = 'move';
-                    event.dataTransfer.setData(
-                      'application/x-notesapp-task',
-                      task.id,
-                    );
-                  }}
-                  onDragEnd={() => {
-                    dragging.current = null;
-                  }}
-                  onDragOver={(event) => {
-                    if (
-                      dragging.current &&
-                      canMove(task) &&
-                      sameOrderGroup(dragging.current, task)
-                    )
-                      event.preventDefault();
-                  }}
-                  onDrop={(event) => {
-                    const source = dragging.current;
-                    dragging.current = null;
-                    if (source) {
-                      event.preventDefault();
-                      void move(source, task);
-                    }
-                  }}
                   gap={2}
                   className={
                     'group/item has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-focus ' +
@@ -701,12 +647,7 @@ function TaskListPage({
                       detailOpener.current = e.currentTarget;
                       if (requestedTask !== task.id)
                         void navigate(
-                          '/w/' +
-                            task.workspaceId +
-                            '/tasks/' +
-                            list.id +
-                            '/' +
-                            task.id,
+                          taskPath(task.workspaceId, list.id, task.id),
                           {
                             state: { taskDetailsOpenedHere: true },
                             replace: !!requestedTask,
@@ -748,43 +689,15 @@ function TaskListPage({
                       />
                     </span>
                   )}
-                  {movable && (
-                    <Menu
-                      trigger="row-action"
-                      label={'Change order of ' + task.title}
-                      icon={<MoreIcon />}
-                      items={
-                        adjacent
-                          ? [
-                              {
-                                id: 'up',
-                                label: 'Move up',
-                                disabled: !before,
-                                onSelect: () => {
-                                  if (before) void move(task, before);
-                                },
-                              },
-                              {
-                                id: 'down',
-                                label: 'Move down',
-                                disabled: !after,
-                                onSelect: () => {
-                                  if (after) void move(task, after);
-                                },
-                              },
-                            ]
-                          : [
-                              {
-                                id: 'order-rule',
-                                label: 'No tasks to move past',
-                                detail:
-                                  'Tasks can move past tasks in the same workspace with the same deadline and priority.',
-                                disabled: true,
-                              },
-                            ]
-                      }
-                    />
-                  )}
+                  <TaskActionMenu
+                    row
+                    task={task}
+                    list={list.id}
+                    readOnly={taskReadOnly(task)}
+                    copy={() => void copyTask(task, document.activeElement)}
+                    trash={() => void trashTask(task)}
+                    reportLink={setLinkMessage}
+                  />
                 </Inline>
               );
             })}
