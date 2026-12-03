@@ -1282,10 +1282,13 @@ await test('visible toolbar controls undo and redo the open editor text', async 
   await act(async () => redoButton.click());
   assert.equal(current.state.doc.toString(), `${text}Toolbar edit`);
   assert.equal(current.hasFocus, true);
+  const matches = undoButton.matches.bind(undoButton);
+  undoButton.matches = (selector) => selector === ':hover' || matches(selector);
   await act(async () => {
     undoButton.dispatchEvent(
       new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }),
     );
+    await import('../../packages/ui/dist/tooltip.js');
   });
   assert.ok(document.querySelector('[role="tooltip"]'));
   assert.equal(current.hasFocus, true);

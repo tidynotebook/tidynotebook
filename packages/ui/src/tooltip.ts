@@ -42,8 +42,9 @@ export function showTooltip(
   anchor.removeAttribute('title');
   anchor.setAttribute('data-dialog-escape', 'local');
   let timer: number | undefined;
+  let dismissed = false;
 
-  const events = new AbortController();
+  const events = new window.AbortController();
   const { signal } = events;
   const place = (): void => {
     const screen = readVisibleArea();
@@ -58,10 +59,14 @@ export function showTooltip(
     tip.style.left = `${String(position.left)}px`;
   };
   const stop = followVisibleArea(place);
-  const observe = new MutationObserver(() => {
+  const observe = new window.MutationObserver(() => {
     if (!anchor.isConnected || anchor.closest('[inert]') || popupOpen())
       close();
   });
+  const releaseEscape = (): void => {
+    if (escape === null) anchor.removeAttribute('data-dialog-escape');
+    else anchor.setAttribute('data-dialog-escape', escape);
+  };
   const close = (): void => {
     window.clearTimeout(timer);
     events.abort();
@@ -70,8 +75,7 @@ export function showTooltip(
     tip.remove();
     if (title !== null && !anchor.hasAttribute('title'))
       anchor.setAttribute('title', title);
-    if (escape === null) anchor.removeAttribute('data-dialog-escape');
-    else anchor.setAttribute('data-dialog-escape', escape);
+    if (!dismissed) releaseEscape();
     active = undefined;
   };
   active = { anchor, close };
@@ -95,12 +99,15 @@ export function showTooltip(
   window.addEventListener(
     'keydown',
     (event) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || dismissed) return;
       if (document.activeElement === anchor) {
         event.preventDefault();
         event.stopImmediatePropagation();
       }
-      close();
+      dismissed = true;
+      tip.remove();
+      releaseEscape();
+      closeOutside();
     },
     { capture: true, signal },
   );

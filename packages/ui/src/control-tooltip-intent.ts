@@ -10,7 +10,7 @@ export function showControlTooltip(
     text &&
     (keyboard
       ? anchor.matches(':focus-visible')
-      : window.matchMedia('(hover: hover) and (pointer: fine)').matches)
+      : 'pointerType' in event && event.pointerType !== 'touch')
   )
     void import('./tooltip.ts').then(
       ({ showTooltip }) => showTooltip(anchor, text, keyboard),

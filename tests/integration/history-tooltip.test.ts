@@ -69,20 +69,29 @@ await test('history tooltips permit hover transfer and Escape without moving edi
   );
   const trigger = host.querySelector('button');
   assert.ok(trigger);
+  let hovered: Element | null = trigger;
+  const trackHover = (element: Element): void => {
+    const matches = element.matches.bind(element);
+    element.matches = (selector) =>
+      (selector.includes(':hover') && hovered === element) || matches(selector);
+  };
+  trackHover(trigger);
   editor.focus();
-  await act(async () =>
+  await act(async () => {
     trigger.dispatchEvent(
       new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }),
-    ),
-  );
+    );
+    await import('../../packages/ui/dist/tooltip.js');
+  });
   const tooltip = document.querySelector('[role="tooltip"]');
   assert.ok(tooltip);
+  trackHover(tooltip);
   assert.equal(tooltip.textContent, 'Undo (Ctrl+Z)');
   assert.equal(document.activeElement, editor);
   await act(async () => {
+    hovered = tooltip;
     trigger.dispatchEvent(
-      new PointerEvent('pointerout', {
-        bubbles: true,
+      new PointerEvent('pointerleave', {
         relatedTarget: tooltip,
         pointerType: 'mouse',
       }),
@@ -109,6 +118,7 @@ await test('history tooltips permit hover transfer and Escape without moving edi
   assert.equal(document.querySelector('[role="tooltip"]'), null);
   assert.equal(document.activeElement, editor);
   assert.equal(runs, 0);
+  hovered = null;
   // A repeated enter within the same hover/focus session must not reopen it.
   await act(async () => {
     trigger.focus();
@@ -119,8 +129,7 @@ await test('history tooltips permit hover transfer and Escape without moving edi
   assert.equal(document.querySelector('[role="tooltip"]'), null);
   await act(async () => {
     trigger.dispatchEvent(
-      new PointerEvent('pointerout', {
-        bubbles: true,
+      new PointerEvent('pointerleave', {
         relatedTarget: editor,
         pointerType: 'mouse',
       }),
