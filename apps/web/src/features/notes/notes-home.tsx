@@ -4,7 +4,6 @@ import {
   Button,
   EmptyState,
   FileTextIcon,
-  LoadingState,
   Notice,
   Page,
   PageHeader,
@@ -52,6 +51,7 @@ import { Link, useParams } from 'react-router';
 
 import { useLocalStore, useSession, useWorkspaceRole } from '../../app.tsx';
 import { useDocumentTitle } from '../../shell/document-title.ts';
+import { useOnline } from '../editor/save-status.tsx';
 import { useNow } from '../../shell/now.ts';
 import { useFiles } from '../../shell/files.tsx';
 import { NewFromTemplate } from '../templates/new-from-template.tsx';
@@ -154,6 +154,7 @@ function NoteGroupList({
           >
             <Link
               className={rowClassName({
+                density: 'pageLink',
                 inset: false,
                 contentEdge: true,
                 className: 'ui-list-row min-w-0 flex-1',
@@ -191,6 +192,40 @@ function NoteGroupList({
   );
 }
 
+const placeholderNames = ['w-2/5', 'w-1/3', 'w-1/2', 'w-2/5', 'w-1/4'];
+
+function NotesLoading(): ReactNode {
+  return (
+    <Stack gap={2} role="status">
+      <span className="sr-only">Loading notes</span>
+      <span className="h-4 w-8 rounded-md bg-hover" aria-hidden="true" />
+      <ul
+        className={`${pageListClassName()} motion-safe:animate-pulse`}
+        aria-hidden="true"
+      >
+        {placeholderNames.map((width, index) => (
+          <li
+            key={index}
+            className={rowClassName({
+              density: 'pageLink',
+              contentEdge: true,
+              interactive: false,
+            })}
+          >
+            <span className="flex h-lh shrink-0 items-center">
+              <span className="size-icon-inline rounded-md bg-hover" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className={`block h-3 rounded-md bg-hover ${width}`} />
+            </span>
+            <span className="h-3 w-12 rounded-md bg-hover" />
+          </li>
+        ))}
+      </ul>
+    </Stack>
+  );
+}
+
 /** The note list of the open area. */
 export function NotesHomeView(): ReactNode {
   const params = useParams();
@@ -208,6 +243,12 @@ export function NotesHomeView(): ReactNode {
     [files.notes, now],
   );
   const total = files.notes.length;
+  const online = useOnline();
+  const unavailable = files.listUnavailable;
+  const offlineMessage =
+    unavailable && total === 0
+      ? 'Offline. Connect to the internet to load your notes.'
+      : 'Offline. Some notes may need a connection to open.';
   const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
   const actions = readOnly ? null : (
     <Inline
@@ -233,13 +274,13 @@ export function NotesHomeView(): ReactNode {
   return (
     <Page
       emptyState={
-        !files.loading && total === 0 ? (
+        !files.loading && !unavailable && total === 0 ? (
           <EmptyState
             icon={<FileTextIcon size={20} />}
             title="No notes yet"
             description={
               readOnly
-                ? 'This workspace has no notes.'
+                ? 'New notes appear here when a workspace member adds them.'
                 : 'Write your first note.'
             }
             action={actions}
@@ -253,14 +294,34 @@ export function NotesHomeView(): ReactNode {
       <Stack gap={4} as="div" ref={keepOffset}>
         <PageHeader
           title="All notes"
-          count={files.loading ? undefined : total}
-          actions={showNewNoteInHeader(files.loading, total) ? actions : null}
+          count={files.loading || unavailable ? undefined : total}
+          actions={
+            unavailable || showNewNoteInHeader(files.loading, total)
+              ? actions
+              : null
+          }
         />
+        {!online ? (
+          <Notice tone="info" message={offlineMessage} />
+        ) : unavailable ? (
+          <Notice
+            tone="problem"
+            message={
+              total > 0
+                ? 'The full note list did not load. Showing notes from this device.'
+                : 'The note list did not load.'
+            }
+          >
+            <Button variant="secondary" size="compact" onClick={files.reload}>
+              Try again
+            </Button>
+          </Notice>
+        ) : null}
         {newNote.error === null ? null : (
           <Notice tone="problem" message={newNote.error} />
         )}
         {files.loading ? (
-          <LoadingState shape="list" rows={6} label="Loading notes" />
+          <NotesLoading />
         ) : total === 0 ? null : (
           <Stack gap={{ fine: 6, coarse: 4 }}>
             {groups.map((group) => (

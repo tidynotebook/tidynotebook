@@ -630,16 +630,13 @@ function Sidebar({
           <span className="text-title-header text-strong">
             {sidebarViewLabels[view]}
           </span>
-          <IconSlot className="ui-sidebar-slot">
-            <IconButton
-              size="header"
-              className="ui-sidebar-header-close"
-              label="Close navigation"
-              title="Close navigation"
-              glyph={<CloseIcon />}
-              onClick={onClose}
-            />
-          </IconSlot>
+          <IconButton
+            size="toolbar"
+            label="Close navigation"
+            title="Close navigation"
+            glyph={<CloseIcon />}
+            onClick={onClose}
+          />
         </PanelHeader>
         <WorkspaceSwitcher
           workspaceId={workspaceId}
@@ -901,7 +898,9 @@ function Sidebar({
                 </div>
               ) : tree.length === 0 ? (
                 <p className="ui-sidebar-message text-secondary text-muted">
-                  No notes yet.
+                  {files.listUnavailable
+                    ? 'The note list did not load.'
+                    : 'No notes yet.'}
                 </p>
               ) : (
                 <Stack gap={0.5} pad={0} className={treeListClassName}>
@@ -1055,6 +1054,7 @@ function ShellFrame({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const openSettings = useOpenSettings();
   const signOut = useSignOut(workspaceId);
+  const searchButton = useRef<HTMLButtonElement | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteView, setPaletteView] = useState<{
     readonly view: typeof CommandPalette;
@@ -1791,6 +1791,7 @@ function ShellFrame({
             className={`absolute invisible pointer-events-none box-content w-frame-measure h-0 right-full ${pageGutter}`}
           />
           <a
+            inert={navigationModal}
             className={buttonClassName({
               variant: 'primary',
               size: 'compact',
@@ -1818,6 +1819,7 @@ function ShellFrame({
           */}
           <Inline
             as="header"
+            inert={navigationModal}
             data-scroll-edge="above"
             data-edge-always=""
             gap={{ fine: 2, coarse: 1 }}
@@ -1892,7 +1894,11 @@ function ShellFrame({
               icon={<SearchIcon />}
               label="Search"
               title="Search"
-              onClick={openPalette}
+              buttonRef={searchButton}
+              onClick={() => {
+                searchButton.current?.focus({ preventScroll: true });
+                openPalette();
+              }}
             >
               <Inline gap={2}>
                 <span className="max-md:hidden">Search</span>
@@ -1957,6 +1963,7 @@ function ShellFrame({
             aria-label="Notes navigation"
             aria-modal={navigationModal ? true : undefined}
             role={navigationModal ? 'dialog' : undefined}
+            tabIndex={navigationModal ? -1 : undefined}
           >
             <SidebarViewBar
               workspaceId={workspaceId}
@@ -1998,7 +2005,7 @@ function ShellFrame({
             </Stack>
           </aside>
 
-          {!geometry.drawer && (
+          {!geometry.drawer && !navigationModal && (
             <FrameSeparator
               edge="left"
               controls="notes-sidebar"
@@ -2007,6 +2014,7 @@ function ShellFrame({
           )}
           <ApplicationContent
             id="notes-content"
+            inert={navigationModal}
             sideRegion={sideVisible && !overlay}
             sidebar={!displayedSidebar.collapsed && !geometry.drawer}
           >
@@ -2085,6 +2093,7 @@ function ShellFrame({
           <aside
             id="frame-side"
             aria-label="Side region"
+            inert={navigationModal}
             hidden={!sideVisible}
             className={`${frameSideClass} ${sideVisible ? 'flex' : 'hidden'} ${overlay ? 'shadow-edge-left' : ''}`}
           >
@@ -2105,7 +2114,7 @@ function ShellFrame({
             )}
             <div ref={setSideTarget} className="flex-1 overflow-y-auto" />
           </aside>
-          {sideControls && (!overlay || sideVisible) && (
+          {sideControls && !navigationModal && (!overlay || sideVisible) && (
             <FrameSeparator
               edge="right"
               controls="frame-side"

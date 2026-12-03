@@ -21,16 +21,16 @@ export function NotFoundView(): ReactNode {
     <Page>
       <PageHeader
         title={notFoundTitle}
-        description="The address names no page of this application."
+        description="The link may be out of date."
+        actions={
+          <Link
+            className={buttonClassName({ variant: 'primary' })}
+            to={workspaceId === undefined ? '/' : `/w/${workspaceId}`}
+          >
+            Open all notes
+          </Link>
+        }
       />
-      <div>
-        <Link
-          className={buttonClassName({ variant: 'secondary' })}
-          to={workspaceId === undefined ? '/' : `/w/${workspaceId}`}
-        >
-          Go to All notes
-        </Link>
-      </div>
     </Page>
   );
 }

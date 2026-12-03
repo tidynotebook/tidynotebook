@@ -888,7 +888,10 @@ await test('workspace membership reload and route lifecycle', async (t) => {
         const path = '/settings?settings=appearance#section';
         root = createRoot(container);
         await renderHome({ status: 'loading' }, path);
-        assert.match(container.textContent ?? '', /Your notes are opening\./);
+        assert.equal(
+          container.querySelector('[role=status] p')?.textContent,
+          'Starting the app',
+        );
         assert.equal(container.querySelector('[role=alert]'), null);
         assert.equal(container.querySelector('button'), null);
         assert.equal(homeAddress, path);
@@ -898,10 +901,10 @@ await test('workspace membership reload and route lifecycle', async (t) => {
         );
         assert.equal(
           container.querySelector('h1')?.textContent,
-          'Your notes did not open',
+          'Your workspace did not open',
         );
         assert.equal(
-          container.querySelector('[role=alert]')?.textContent,
+          container.querySelector('[role=alert] p')?.textContent,
           'Read failed. Try again.',
         );
         const retry = container.querySelector('button');
@@ -912,7 +915,10 @@ await test('workspace membership reload and route lifecycle', async (t) => {
         assert.equal(homeAddress, path);
         await renderHome({ status: 'loading' }, path);
         assert.equal(container.querySelector('[role=alert]'), null);
-        assert.match(container.textContent ?? '', /Your notes are opening\./);
+        assert.equal(
+          container.querySelector('[role=status] p')?.textContent,
+          'Starting the app',
+        );
         await renderHome({ status: 'error', message: '' }, path);
         assert.ok(container.querySelector('[role=alert]'));
         assert.ok(container.querySelector('button'));

@@ -191,7 +191,7 @@ await test('the actual command palette exposes its list and keeps its interactio
     return [...document.querySelectorAll<HTMLElement>('[role="option"]')];
   }
   /** Check semantic state against the actual rendered rows, not test data. */
-  function listState(count: number) {
+  function listState(count: number, active = count > 0) {
     const input = field();
     const list = document.getElementById(
       input.getAttribute('aria-controls') ?? '',
@@ -208,7 +208,7 @@ await test('the actual command palette exposes its list and keeps its interactio
       'Listbox is implicit.',
     );
     const id = input.getAttribute('aria-activedescendant');
-    if (count === 0) {
+    if (!active) {
       assert.equal(id, null);
       assert.equal(list.querySelector('[aria-selected="true"]'), null);
     } else {
@@ -290,7 +290,7 @@ await test('the actual command palette exposes its list and keeps its interactio
         const input = listState(2);
         assert.equal(
           input.getAttribute('aria-label'),
-          'Search notes, or type an action',
+          'Search notes, tasks, and actions',
         );
         assert.equal(
           input.getAttribute('aria-activedescendant'),
@@ -333,7 +333,7 @@ await test('the actual command palette exposes its list and keeps its interactio
         listState(0);
         assert.match(
           document.body.textContent ?? '',
-          /No note and no action matches/,
+          /No notes or actions are available/,
         );
         for (const keyName of [
           'ArrowDown',
@@ -360,10 +360,43 @@ await test('the actual command palette exposes its list and keeps its interactio
         listState(0);
         assert.match(
           document.body.textContent ?? '',
-          /No note and no action matches/,
+          /No notes or tasks match/,
         );
         await type('');
         listState(2);
+      },
+    );
+    await t.test(
+      'an unmatched query shows an empty message above the optional task',
+      async () => {
+        await render([], () => [
+          {
+            id: 'add-task',
+            label: 'Add task',
+            icon: 'new-note',
+            run: () => {},
+          },
+        ]);
+        await open();
+        await search('no-match-with-task');
+        listState(1, false);
+        assert.doesNotMatch(
+          document.body.textContent ?? '',
+          /No notes or tasks match/,
+        );
+        await act(async () => fixture.answer('no-match-with-task'));
+        listState(1, false);
+        assert.match(
+          document.body.textContent ?? '',
+          /No notes or tasks match.*Actions.*Add task/,
+        );
+        await key('Enter');
+        listState(1, false);
+        await key('ArrowDown');
+        assert.equal(
+          listState(1).getAttribute('aria-activedescendant'),
+          'palette-action-add-task',
+        );
       },
     );
     await t.test(
@@ -445,7 +478,7 @@ await test('the actual command palette exposes its list and keeps its interactio
         await type('');
         await key('Backspace');
         listState(1);
-        assert.equal(field().placeholder, 'Search notes, or type an action');
+        assert.equal(field().placeholder, 'Search notes, tasks, and actions');
       },
     );
     await t.test(
@@ -457,7 +490,7 @@ await test('the actual command palette exposes its list and keeps its interactio
         listState(2);
         await render([], () => [], false);
         listState(0);
-        assert.equal(field().placeholder, 'Search notes, or type an action');
+        assert.equal(field().placeholder, 'Search notes, tasks, and actions');
       },
     );
     await t.test(

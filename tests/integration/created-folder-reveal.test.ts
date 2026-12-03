@@ -278,6 +278,7 @@ function Harness() {
     notes,
     namesInUse: notes,
     loading: false,
+    listUnavailable: false,
     folders: shown,
     ...empty,
     emptyFolders: shown,

@@ -113,6 +113,7 @@ export function Dialog({
   titleId,
   panelId,
   hideTitle = false,
+  customTitle = false,
   width = 'medium',
   align = 'center',
   children,
@@ -140,6 +141,8 @@ export function Dialog({
   readonly panelId?: string;
   /** Keeps the title for assistive technology only. */
   readonly hideTitle?: boolean | undefined;
+  /** A heading in children supplies the title via titleId. */
+  readonly customTitle?: boolean;
   readonly width?: DialogWidth | undefined;
   readonly align?: DialogAlign | undefined;
   readonly children: ReactNode;
@@ -374,7 +377,7 @@ export function Dialog({
             <span className="h-1 w-9 rounded-full bg-edge-line" />
           </div>
         ) : null}
-        {phone && !hideTitle && !screen ? (
+        {customTitle ? null : phone && !hideTitle && !screen ? (
           <PhoneSheetHeader
             compactLeading={narrowSheet}
             bodyInset={narrowSheet}

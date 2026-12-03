@@ -1,5 +1,14 @@
 /** The sentinels report whether content is hidden at either end. */
 export type ScrollEdges = { readonly start: boolean; readonly end: boolean };
+
+/** Allows for the fractional offset of a scroller with integer widths. */
+export function horizontalScrollEdges(
+  left: number,
+  maximum: number,
+): ScrollEdges {
+  return { start: left > 1, end: left < maximum - 1 };
+}
+
 export function scrollEdgesFrom(
   previous: ScrollEdges,
   entries: readonly {

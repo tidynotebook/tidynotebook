@@ -7,14 +7,11 @@ import {
   Button,
   CheckIcon,
   ChevronsUpDownIcon,
-  LoadingState,
   MailIcon,
   Menu,
   Notice,
   UsersIcon,
   type MenuItem,
-  Page,
-  PageHeader,
   rowClassName,
   SignOutIcon,
 } from '@notesapp/ui';
@@ -47,6 +44,7 @@ import { addressInWorkspace, isMemberOf } from '../lib/workspace-choice.ts';
 import { initialOf } from '../lib/initial.ts';
 import { actionIcon } from './action-icons.tsx';
 import { useOpenSettings } from './settings-modal.tsx';
+import { StartupScreen } from './startup-screen.ts';
 
 function roleName(role: string): string {
   return role.charAt(0).toUpperCase() + role.slice(1);
@@ -99,22 +97,16 @@ function WorkspaceStatus({
   readonly message: string | null;
   readonly onRetry: () => void;
 }): ReactNode {
-  return (
-    <Page>
-      {message !== null ? (
-        <>
-          <PageHeader title="Your notes did not open" />
-          <p className="text-secondary text-danger" role="alert">
-            {message}
-          </p>
-          <Button variant="secondary" onClick={() => onRetry()}>
-            Try again
-          </Button>
-        </>
-      ) : (
-        <LoadingState label="Your notes are opening." />
-      )}
-    </Page>
+  return message === null ? (
+    <StartupScreen />
+  ) : (
+    <StartupScreen
+      problem={{
+        title: 'Your workspace did not open',
+        description: message,
+        actions: <Button onClick={() => onRetry()}>Try again</Button>,
+      }}
+    />
   );
 }
 

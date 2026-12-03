@@ -188,6 +188,7 @@ export type RichWidgetResolvers = {
 
 /** The picture that a press on an image widget asks the host to open. */
 export type ImageOpenRequest = {
+  readonly opener: HTMLButtonElement;
   /** Removes only the selected reference, when the note permits editing. */
   readonly remove?: (() => boolean) | undefined;
   /** The address the widget shows: a local blob address or an HTTPS one. */
@@ -811,6 +812,7 @@ class RichWidgetType extends WidgetType {
       open.title = label;
       open.addEventListener('click', (): void => {
         this.resolvers.onOpenImage?.({
+          opener: open,
           remove:
             this.editor === null
               ? undefined

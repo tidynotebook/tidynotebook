@@ -280,7 +280,7 @@ export const noteBodyClasses = [
   '[&_.task-list-item_input]:-ml-6 [&_.task-list-item_input]:mr-1.5',
   publishedTaskBoxClasses,
   '[&_.task-list-item_input:checked]:border-accent-fill [&_.task-list-item_input:checked]:bg-accent-fill',
-  '[&_.notes-task-mark]:-ml-5.5 [&_.notes-task-mark]:mr-1.5 [&_.notes-task-mark]:hidden [&_.notes-task-mark]:size-4 [&_.notes-task-mark]:align-middle [&_.notes-task-mark]:text-on-accent',
+  '[&_.notes-task-mark]:-ml-5.5 [&_.notes-task-mark]:mr-1.5 [&_.notes-task-mark]:hidden [&_.notes-task-mark]:size-4 [&_.notes-task-mark]:align-(--alignment-note-task) [&_.notes-task-mark]:text-on-accent',
   '[&_input:checked+.notes-task-mark]:inline-block',
   '[&_a]:text-accent [&_a]:underline',
   '[&_strong]:font-semibold [&_b]:font-semibold',

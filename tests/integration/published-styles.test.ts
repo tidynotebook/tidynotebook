@@ -358,7 +358,7 @@ await test('the button of the published page is the primary recipe', () => {
   );
 });
 
-await test('the task box of the published page is the task box recipe', () => {
+await test('the task box of the published page is the task box recipe', async () => {
   // The review of the merged branch: the published task box named the
   // component edge under an exception of the design gate. It is the one
   // recipe of the task box, written under the variant of a task item.
@@ -369,6 +369,13 @@ await test('the task box of the published page is the task box recipe', () => {
     new Set(classes.map((name) => name.slice(variant.length))),
     classesOf(taskBoxClassName()),
   );
+  const document = join(distribution, 'index.html');
+  const [href] = documentStylesheetHrefs(document, statSync(document));
+  const css = await readFile(join(distribution, (href ?? '').slice(1)), 'utf8');
+  for (const name of classes) {
+    const escaped = name.replace(/[:()]/g, '\\$&');
+    assert.ok(css.includes(`.${escaped}`), `Missing style for ${name}`);
+  }
 });
 
 await test('the field of the published page is the field recipe', () => {

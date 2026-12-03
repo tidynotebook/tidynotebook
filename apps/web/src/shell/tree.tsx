@@ -99,7 +99,7 @@ import {
 } from '../lib/tree-rename.ts';
 import {
   rowSpacerClassName,
-  treeIndentClassName,
+  sidebarTreeIndentCount,
   treeItemClassName,
   treeItemsClassName,
   treeMessageClassName,
@@ -966,16 +966,16 @@ export function NoteTree({
               aria-level={row.level}
               aria-disabled="true"
               aria-selected="false"
-              className={treeIndentClassName(row.level)}
+              className="flex"
             >
+              <SidebarTreeIndent level={row.level} />
               <ListRow
                 as="div"
                 density="tree"
-                indent={row.level - 1}
                 className={treeRowClassName({ wrapOnPhone: true })}
               >
                 <IconSlot className={rowSpacerClassName} aria-hidden="true" />
-                <span className="min-w-0 truncate text-muted">
+                <span className="min-w-0 wrap-anywhere text-muted">
                   This folder is empty.
                 </span>
               </ListRow>
@@ -1089,6 +1089,16 @@ export function NoteTree({
 }
 
 /** One row of the tree: a note or a folder, its actions and its marks. */
+function SidebarTreeIndent({ level }: { readonly level: number }): ReactNode {
+  return Array.from({ length: sidebarTreeIndentCount(level) }, (_, index) => (
+    <span
+      key={index}
+      aria-hidden="true"
+      className="w-5 shrink-0 max-md:w-2 coarse:w-2 frame-drawer:w-2"
+    />
+  ));
+}
+
 function TreeRow({
   row,
   occupied,
@@ -1164,7 +1174,11 @@ function TreeRow({
   );
   const name =
     renaming === null ? (
-      <span data-tree-name className="min-w-0 flex-1 truncate" title={row.name}>
+      <span
+        data-tree-name
+        className="min-w-0 max-w-full flex-1 truncate max-md:whitespace-normal max-md:wrap-anywhere coarse:whitespace-normal coarse:wrap-anywhere frame-drawer:whitespace-normal frame-drawer:wrap-anywhere"
+        title={row.name}
+      >
         {row.name}
       </span>
     ) : (
@@ -1230,7 +1244,7 @@ function TreeRow({
       }
       aria-haspopup="menu"
       tabIndex={tabbable ? 0 : -1}
-      className={`${treeIndentClassName(row.level)} ${treeItemClassName}`}
+      className={`flex ${treeItemClassName}`}
 
       draggable={!readOnly && renaming === null}
       onFocus={(event) => onFocus(event.currentTarget)}
@@ -1286,10 +1300,10 @@ function TreeRow({
         drag.drop(row.path);
       }}
     >
+      <SidebarTreeIndent level={row.level} />
       <ListRow
         as="div"
         density="tree"
-        indent={row.level - 1}
         className={treeRowClassName({
           wrapOnPhone: true,
           open,
@@ -1327,8 +1341,17 @@ function TreeRow({
           )}
           <Inline gap={2} className="ui-sidebar-name min-w-0 flex-1">
             {icon}
-            {name}
-            {badge}
+            {badge === null ? (
+              name
+            ) : (
+              <Inline
+                gap={2}
+                className="min-w-0 flex-1 max-md:flex-col max-md:items-start coarse:flex-col coarse:items-start frame-drawer:flex-col frame-drawer:items-start"
+              >
+                {name}
+                {badge}
+              </Inline>
+            )}
           </Inline>
         </Inline>
         {/*

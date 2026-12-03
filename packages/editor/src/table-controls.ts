@@ -29,7 +29,12 @@
 import { Facet, type Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { editingTransaction } from './commands.ts';
-import { glyph, gripParts, plusParts } from '@notesapp/ui';
+import {
+  glyph,
+  gripParts,
+  horizontalScrollEdges,
+  plusParts,
+} from '@notesapp/ui';
 import { dragStep, followPointer, type DragInput } from './pointer-drag.ts';
 import { cellFormatContext, type FormatContext } from './format-context.ts';
 import {
@@ -378,6 +383,7 @@ type OpenMenu = {
 /** Builds the layer of the controls and keeps it on the active table. */
 class TableControls {
   private readonly layer: HTMLElement;
+  private readonly scrollCues: HTMLElement;
   private readonly rowHandle: HTMLButtonElement;
   private readonly columnHandle: HTMLButtonElement;
   private readonly addRow: HTMLButtonElement;
@@ -405,6 +411,8 @@ class TableControls {
     this.view = view;
     this.layer = document.createElement('div');
     this.layer.className = 'cm-np-table-controls';
+    this.scrollCues = document.createElement('div');
+    this.scrollCues.setAttribute('aria-hidden', 'true');
     this.rowHandle = handle('row');
     this.columnHandle = handle('column');
     this.addRow = addBar('row');
@@ -414,6 +422,7 @@ class TableControls {
     this.marked = document.createElement('div');
     this.marked.className = 'cm-np-table-marked';
     this.layer.append(
+      this.scrollCues,
       this.marked,
       this.addRow,
       this.addColumn,
@@ -475,14 +484,23 @@ class TableControls {
     // the layer hears it in the capture phase and follows it.
     this.onScroll = (): void => {
       this.schedule();
+      this.scheduleScrollCues();
     };
     view.dom.addEventListener('pointermove', this.onPointer);
     view.dom.addEventListener('pointerleave', this.onLeave);
     view.scrollDOM.addEventListener('scroll', this.onScroll, true);
     this.schedule();
+    this.scheduleScrollCues();
   }
 
   update(update: ViewUpdate): void {
+    if (
+      update.docChanged ||
+      update.geometryChanged ||
+      update.viewportChanged ||
+      update.transactions.some((transaction) => transaction.effects.length > 0)
+    )
+      this.scheduleScrollCues();
     if (update.docChanged) {
       // A place names its table by where it starts, which an edit above the
       // table moves.
@@ -513,6 +531,60 @@ class TableControls {
     this.view.scrollDOM.removeEventListener('scroll', this.onScroll, true);
     this.stopListening?.();
     this.layer.remove();
+  }
+
+  private scheduleScrollCues(): void {
+    // Keep the cues in the controls layer. CodeMirror owns the table wrapper
+    // and can replace it or reset its attributes during a view update.
+    this.view.requestMeasure({
+      key: this.scrollCues,
+      read: (view) => {
+        const scroller = view.scrollDOM;
+        const bounds = scroller.getBoundingClientRect();
+        return Array.from(
+          view.contentDOM.querySelectorAll<HTMLElement>('.cm-np-table'),
+        ).flatMap((table) => {
+          const edges = horizontalScrollEdges(
+            table.scrollLeft,
+            table.scrollWidth - table.clientWidth,
+          );
+          if (!edges.start && !edges.end) return [];
+          const grid = gridBox(table);
+          if (grid === null) return [];
+          const box = table.getBoundingClientRect();
+          return [
+            {
+              ...edges,
+              top: grid.top - bounds.top + scroller.scrollTop,
+              left: box.left - bounds.left + scroller.scrollLeft,
+              width: table.clientWidth,
+              height: grid.bottom - grid.top,
+            },
+          ];
+        });
+      },
+      write: (cues, view) => {
+        while (this.scrollCues.childElementCount > cues.length)
+          this.scrollCues.lastElementChild?.remove();
+        cues.forEach((cue, index) => {
+          const existing = this.scrollCues.children[index];
+          const element =
+            existing instanceof HTMLElement
+              ? existing
+              : view.dom.ownerDocument.createElement('div');
+          if (element !== existing) {
+            element.className = 'cm-np-table-scroll-cue';
+            this.scrollCues.append(element);
+          }
+          element.toggleAttribute('data-scroll-start', cue.start);
+          element.toggleAttribute('data-scroll-end', cue.end);
+          element.style.top = `${cue.top}px`;
+          element.style.left = `${cue.left}px`;
+          element.style.width = `${cue.width}px`;
+          element.style.height = `${cue.height}px`;
+        });
+      },
+    });
   }
 
   /** Adds a row or a column at the end of the active table. */

@@ -60,6 +60,7 @@ export type FilesValue = {
    */
   readonly namesInUse: readonly NameInUse[];
   readonly loading: boolean;
+  readonly listUnavailable: boolean;
   /** Every folder that the note paths imply, sorted by path. */
   readonly folders: readonly string[];
   /**
@@ -92,6 +93,7 @@ const FilesContext = createContext<FilesValue>({
   notes: [],
   namesInUse: [],
   loading: true,
+  listUnavailable: false,
   folders: [],
   emptyFolders: [],
   addEmptyFolder: () => {},
@@ -152,7 +154,7 @@ export function FilesProvider({
   const store = useLocalStore();
   const accountId = session.account?.accountId ?? null;
   const [serverFiles, setServerFiles] =
-    useState<BoundedFiles<WorkspaceFileSummary>>(noServerFiles);
+    useState<BoundedFiles<WorkspaceFileSummary> | null>(null);
   // The list of this area has been read at least once. Only the first read
   // shows a placeholder; every later read is a background refresh that keeps
   // the rows a person is looking at.
@@ -233,7 +235,7 @@ export function FilesProvider({
   // one moment the list is emptied and the placeholder comes back.
   useEffect(() => {
     setAnswered(false);
-    setServerFiles(noServerFiles);
+    setServerFiles(null);
     lastReadAt.current = null;
   }, [workspaceId]);
 
@@ -242,8 +244,7 @@ export function FilesProvider({
   // focus or reconnect is the safety path when another tab missed the event.
   useEffect(() => {
     const activeStore = store.store;
-    if (activeStore === null || accountId === null) return;
-    const unsubscribe = activeStore.subscribe((change) => {
+    const unsubscribe = activeStore?.subscribe((change) => {
       if (
         change.accountId === accountId &&
         change.workspaceId === workspaceId &&
@@ -260,7 +261,7 @@ export function FilesProvider({
     window.addEventListener('online', revalidate);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
-      unsubscribe();
+      unsubscribe?.();
       window.removeEventListener('focus', revalidate);
       window.removeEventListener('online', revalidate);
       document.removeEventListener('visibilitychange', onVisible);
@@ -280,7 +281,7 @@ export function FilesProvider({
         if (!cancelled) setServerFiles(loaded);
       })
       .catch(() => {
-        // The local rows stay. The sync state line reports the connection.
+        // Keep the last successful list and the local rows.
       })
       .finally(() => {
         if (!cancelled) {
@@ -293,9 +294,10 @@ export function FilesProvider({
     };
   }, [workspaceId, generation]);
 
+  const listed = serverFiles ?? noServerFiles;
   const notes = useMemo(
-    () => mergeNotes(serverFiles.files, localFiles.value),
-    [serverFiles.files, localFiles.value],
+    () => mergeNotes(listed.files, localFiles.value),
+    [listed.files, localFiles.value],
   );
   const names = useMemo(
     () => namesInUse(notes, heldPaths.value),
@@ -306,9 +308,8 @@ export function FilesProvider({
   // the server does not is in the list whatever the bound is, so it is not a
   // part of the size that the sentence states.
   const limitNotice = useMemo(
-    () =>
-      fileListLimitNotice(serverFiles.files.length, serverFiles.reachedLimit),
-    [serverFiles],
+    () => fileListLimitNotice(listed.files.length, listed.reachedLimit),
+    [listed],
   );
 
   const empty = useEmptyFolders(
@@ -317,12 +318,14 @@ export function FilesProvider({
   );
 
   const loading = !answered;
+  const listUnavailable = answered && serverFiles === null;
 
   const value = useMemo<FilesValue>(
     () => ({
       notes,
       namesInUse: names,
       loading,
+      listUnavailable,
       folders: folderPaths(notes.map((note) => note.path)),
       emptyFolders: empty.emptyFolders,
       addEmptyFolder: empty.addEmptyFolder,
@@ -331,7 +334,7 @@ export function FilesProvider({
       limitNotice,
       reload,
     }),
-    [notes, names, loading, empty, limitNotice, reload],
+    [notes, names, loading, listUnavailable, empty, limitNotice, reload],
   );
 
   return (

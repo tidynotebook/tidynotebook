@@ -11,6 +11,7 @@ await test('desktop drawer Escape restores its visible opener, keyboard and pale
     window: browser,
     document: browser.document,
     HTMLElement: browser.HTMLElement,
+    Node: browser.Node,
     IS_REACT_ACT_ENVIRONMENT: true,
   })) {
     originals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
@@ -82,6 +83,9 @@ await test('desktop drawer Escape restores its visible opener, keyboard and pale
           'aria-modal': drawer.modal ? true : undefined,
         },
         createElement('button', null, 'Inside'),
+        createElement('button', null, 'Last stop'),
+        createElement('button', { tabIndex: -1 }, 'Row action'),
+        createElement('button', { style: { visibility: 'hidden' } }, 'Hidden'),
       ),
     );
   }
@@ -103,13 +107,23 @@ await test('desktop drawer Escape restores its visible opener, keyboard and pale
   }
   /** Press Tab on the last drawer control and report if the hook trapped it. */
   function tab() {
-    button('Inside').focus();
+    button('Last stop').focus();
     const event = new browser.KeyboardEvent('keydown', {
       key: 'Tab',
       cancelable: true,
     });
     browser.dispatchEvent(event);
     return event.defaultPrevented;
+  }
+  function backTab() {
+    const event = new browser.KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: true,
+      cancelable: true,
+    });
+    browser.dispatchEvent(event);
+    assert.equal(event.defaultPrevented, true);
+    assert.equal(document.activeElement, button('Last stop'));
   }
   /** Check that the desktop drawer has no dialog semantics, scroll lock or Tab trap. */
   function assertDesktop() {
@@ -144,6 +158,10 @@ await test('desktop drawer Escape restores its visible opener, keyboard and pale
             ? [new browser.DOMRect(0, 0, 44, 44)]
             : [],
       });
+    for (const label of ['Inside', 'Last stop', 'Row action', 'Hidden'])
+      Object.defineProperty(button(label), 'getClientRects', {
+        value: () => [new browser.DOMRect(0, 0, 44, 44)],
+      });
     button('Desktop').focus();
     await act(async () => button('Desktop').click());
     await frame();
@@ -175,7 +193,9 @@ await test('desktop drawer Escape restores its visible opener, keyboard and pale
       container.querySelector('aside')?.getAttribute('aria-modal'),
       'true',
     );
+    backTab();
     assert.equal(tab(), true);
+    assert.equal(document.activeElement, button('Inside'));
     await escape();
     assert.equal(document.body.style.overflow, 'auto');
     assert.equal(document.activeElement, button('Phone'));

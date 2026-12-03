@@ -1545,7 +1545,14 @@ const NoteEditorBody = memo(function NoteEditorBody({
               image={openImage}
               onRemoved={imageUndo.removed}
               onClose={() => setOpenImage(null)}
-              returnFocus={() => currentView()?.focus()}
+              returnFocus={() => {
+                const opener = openImage?.opener;
+                if (opener?.isConnected) {
+                  opener.focus({ preventScroll: true });
+                  if (opener.ownerDocument.activeElement === opener) return;
+                }
+                currentView()?.focus();
+              }}
             />
           </div>
           {/*
