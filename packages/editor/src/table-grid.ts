@@ -1858,6 +1858,37 @@ function selectsSearchMatch(transaction: Transaction): boolean {
   );
 }
 
+function isKeyboardMove(transaction: Transaction): boolean {
+  return (
+    transaction.isUserEvent('select.table') ||
+    transaction.isUserEvent('input.format.table') ||
+    (transaction.annotation(Transaction.userEvent) === 'select' &&
+      transaction.newSelection.main.empty)
+  );
+}
+
+function announceTableColumn(
+  transaction: Transaction,
+): { effects: StateEffect<string> } | null {
+  if (!isKeyboardMove(transaction)) return null;
+  const head = transaction.newSelection.main.head;
+  const previous = transaction.changes.mapPos(
+    transaction.startState.selection.main.head,
+  );
+  if (head === previous) return null;
+  const table = tableAt(transaction.state, head);
+  if (table === null) return null;
+  const at = cellAt(table, head);
+  if (at === null || cellAt(table, previous)?.column === at.column) return null;
+  const cell = table.rows[0]?.cells[at.column];
+  const label = cell
+    ? contentText(transaction.state, cell.textFrom, cell.textTo)
+    : '';
+  return {
+    effects: EditorView.announce.of(label || `Column ${String(at.column + 1)}`),
+  };
+}
+
 /**
  * Reveal only the active table after input and its column measurement.
  *
@@ -1867,7 +1898,10 @@ function selectsSearchMatch(transaction: Transaction): boolean {
  */
 class TableCaretReveal {
   private readonly view: EditorView;
-  private pendingDoc: EditorState['doc'] | null = null;
+  private pending: {
+    doc: EditorState['doc'];
+    keyboard: boolean;
+  } | null = null;
   private sequence = 0;
   // A match of Find far down the note has no table yet when the text first
   // scrolls to it, and a new table takes its remembered offset when it
@@ -1894,6 +1928,8 @@ class TableCaretReveal {
         transaction.isUserEvent('redo'),
     );
     const search = update.transactions.some(selectsSearchMatch);
+    const keyboard =
+      update.selectionSet && update.transactions.some(isKeyboardMove);
     // A new query ends what an older one asked for.
     if (
       update.transactions.some((transaction) =>
@@ -1908,27 +1944,28 @@ class TableCaretReveal {
       // measured in this state now, and again after the grid measures the
       // changed columns.
       if (search) {
-        this.pendingDoc = null;
+        this.pending = null;
         this.schedule(true);
         return;
       }
-      this.pendingDoc =
+      this.pending =
         local && inTableCell(update.state, update.state.selection.main.head)
-          ? update.state.doc
+          ? { doc: update.state.doc, keyboard }
           : null;
       return;
     }
     if (
       (update.focusChanged || update.selectionSet || local) &&
-      this.pendingDoc !== update.state.doc
+      this.pending?.doc !== update.state.doc
     )
-      this.schedule(search);
+      this.schedule(search, false, keyboard);
   }
 
   columnsReady(): void {
-    if (this.pendingDoc === this.view.state.doc) {
-      this.pendingDoc = null;
-      this.schedule();
+    if (this.pending?.doc === this.view.state.doc) {
+      const { keyboard } = this.pending;
+      this.pending = null;
+      this.schedule(false, false, keyboard);
       return;
     }
     if (this.searchRetry === this.sequence && this.searchTries < 4) {
@@ -1938,11 +1975,11 @@ class TableCaretReveal {
   }
 
   cancel(): void {
-    this.pendingDoc = null;
+    this.pending = null;
     this.sequence++;
   }
 
-  private schedule(search = false, retry = false): void {
+  private schedule(search = false, retry = false, keyboard = false): void {
     const sequence = ++this.sequence;
     if (search) {
       this.searchRetry = sequence;
@@ -1963,10 +2000,8 @@ class TableCaretReveal {
         const horizontal =
           at === null
             ? null
-            : this.horizontal(view, table, at, head, anchor, search);
-        return horizontal === null && vertical === null
-          ? null
-          : { horizontal, vertical };
+            : this.horizontal(view, table, at, head, anchor, search, keyboard);
+        return { horizontal, vertical };
       },
       write: (result) => {
         if (sequence !== this.sequence || result === null) return;
@@ -1981,6 +2016,13 @@ class TableCaretReveal {
         }
         if (result.vertical !== null && this.searchRetry === sequence)
           this.scrollTo(sequence, result.vertical);
+        if (keyboard && !retry) {
+          // CodeMirror also scrolls to the caret after it measures the view.
+          queueMicrotask(() => {
+            if (this.alive && sequence === this.sequence)
+              this.schedule(false, true, true);
+          });
+        }
       },
     });
   }
@@ -2078,6 +2120,7 @@ class TableCaretReveal {
     head: number,
     anchor: number,
     search: boolean,
+    keyboard: boolean,
   ): { readonly wrapper: HTMLElement; readonly delta: number } | null {
     const row = table.rows.filter((row) => row.kind !== 'delimiter')[at.row];
     const cell = row?.cells[at.column];
@@ -2100,6 +2143,21 @@ class TableCaretReveal {
     const wrapper = line.closest('.cm-np-table');
     if (!(wrapper instanceof HTMLElement) || cellElement === undefined)
       return null;
+    const bounds = wrapper.getBoundingClientRect();
+    if (keyboard) {
+      const cellBox = cellElement.getBoundingClientRect();
+      const left = bounds.left + wrapper.clientLeft;
+      const right = left + wrapper.clientWidth;
+      if (cellBox.width <= wrapper.clientWidth) {
+        return {
+          wrapper,
+          delta:
+            cellBox.left < left
+              ? cellBox.left - left
+              : Math.max(0, cellBox.right - right),
+        };
+      }
+    }
     let caret = view.coordsAtPos(head);
     if (caret === null || caret.bottom <= caret.top)
       caret = view.coordsAtPos(head, -1);
@@ -2134,7 +2192,6 @@ class TableCaretReveal {
       right = left;
       start = left;
     }
-    const bounds = wrapper.getBoundingClientRect();
     const margin = view.defaultCharacterWidth;
     // A match that fits shows whole. A wider match shows where it
     // starts, a margin from the left edge, so its first words read in
@@ -2506,7 +2563,11 @@ const gridView = ViewPlugin.fromClass(
 
 /** How a table looks: one scrolling grid for each table (record 0095). */
 export function tableGridView(): Extension {
-  return [gridView, tableCaretView];
+  return [
+    gridView,
+    tableCaretView,
+    EditorState.transactionExtender.of(announceTableColumn),
+  ];
 }
 
 /** How a table is edited: the caret, the protected text, and the input. */

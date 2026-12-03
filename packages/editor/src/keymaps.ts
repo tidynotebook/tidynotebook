@@ -1046,7 +1046,15 @@ export const insertLink: Command = (view: EditorView): boolean => {
 
 /** A table command, which declines outside a table. */
 function tableCommand(edit: Parameters<typeof tableEditSpec>[1]): Command {
-  return dispatching((state) => tableEditSpec(state, edit));
+  return dispatching((state) => {
+    const spec = tableEditSpec(state, edit);
+    if (spec === null) return null;
+    return {
+      ...spec,
+      userEvent:
+        spec.changes === undefined ? 'select.table' : 'input.format.table',
+    };
+  });
 }
 
 /** Moves to the next cell of a table, and adds a row after the last one. */
