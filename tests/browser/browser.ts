@@ -1,7 +1,7 @@
 export const screenshotDirectory =
-  process.env.UI_AUDIT_SCREENSHOTS ?? '.local-app/screenshots';
+  process.env.BROWSER_TEST_SCREENSHOTS ?? '.local-app/screenshots';
 
-/** The Playwright API used by the local browser audit. No browser is bundled. */
+/** The Playwright API used by the manual browser tests. No browser is bundled. */
 export type Locator = {
   screenshot(options: {
     path: string;
@@ -151,8 +151,8 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** Read local compiled assets during source checks, before the one image build. */
-export async function routeAuditAssets(context: Context): Promise<void> {
-  const assets = process.env.UI_AUDIT_ASSETS;
+export async function routeLocalAssets(context: Context): Promise<void> {
+  const assets = process.env.BROWSER_TEST_ASSETS;
   if (!assets) return;
   const { resolve, extname } = await import('node:path'),
     { existsSync, readFileSync } = await import('node:fs');

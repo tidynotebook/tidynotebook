@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 
-const session = process.env.UI_AUDIT_SESSION;
+const session = process.env.BROWSER_TEST_SESSION;
 const workspace = process.env.TASK_WORKSPACE_ID;
-assert.ok(session && workspace, 'Set UI_AUDIT_SESSION and TASK_WORKSPACE_ID.');
-const origin = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3000';
+assert.ok(
+  session && workspace,
+  'Set BROWSER_TEST_SESSION and TASK_WORKSPACE_ID.',
+);
+const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
 
 function browser(...args: string[]) {
   return execFileSync(

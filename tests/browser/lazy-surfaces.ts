@@ -4,22 +4,20 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as pause } from 'node:timers/promises';
 import { hasChromium, isRecord } from './browser.ts';
-import { reportLegacyFindings } from './ui-audit/legacy-findings.ts';
 const loaded: unknown = await import(
-  pathToFileURL(
-    process.env.PLAYWRIGHT_MODULE ??
-      '.local-app/node_modules/playwright-core/index.mjs',
-  ).href
+  process.env.PLAYWRIGHT_MODULE
+    ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href
+    : 'playwright-core'
 );
 assert.ok(hasChromium(loaded));
 const fixture: unknown = JSON.parse(
   readFileSync(
-    process.env.UI_AUDIT_FIXTURE ?? '.local-app/review-fixture.json',
+    process.env.BROWSER_TEST_FIXTURE ?? '.local-app/review-fixture.json',
     'utf8',
   ),
 );
 assert.ok(isRecord(fixture) && typeof fixture.workspaceId === 'string');
-const base = process.env.UI_AUDIT_ORIGIN ?? 'http://10.20.30.98:3517';
+const base = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
 const browser = await loaded.chromium.launch();
 const results: string[] = [];
 const findings: string[] = [];
@@ -29,7 +27,7 @@ try {
       const phone = width < 1024;
       const context = await browser.newContext({
         storageState:
-          process.env.UI_AUDIT_STATE ?? '.local-app/review-session.json',
+          process.env.BROWSER_TEST_STATE ?? '.local-app/review-session.json',
         viewport: { width, height: phone ? 844 : 900 },
         hasTouch: phone,
         isMobile: phone,
@@ -83,7 +81,7 @@ try {
           findings.push(`${width} ${scheme} first screen requests ${chunk}`);
         }
         const content = await page.locator('main').boundingBox();
-        const accountLabel = `Account: ${process.env.UI_AUDIT_DISPLAY_NAME ?? 'UI review'}`;
+        const accountLabel = `Account: ${process.env.BROWSER_TEST_DISPLAY_NAME ?? 'UI review'}`;
         const account = page.getByRole('button', {
           name: accountLabel,
           exact: true,
@@ -209,4 +207,4 @@ try {
 } finally {
   await browser.close();
 }
-await reportLegacyFindings(findings);
+assert.equal(findings.length, 0, findings.join('\n'));

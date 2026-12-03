@@ -16,7 +16,7 @@ import {
   collaborationFixture,
 } from './collaboration-fixture.ts';
 
-const origin = process.env.UI_AUDIT_ORIGIN ?? 'http://localhost:3000';
+const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
 const output = resolve(screenshotDirectory);
 const marker = '- [ ] ';
 const lines = [
@@ -319,10 +319,9 @@ try {
   let browser: Browser | null = null;
   if (webkit) {
     const loaded: unknown = await import(
-      pathToFileURL(
-        process.env.PLAYWRIGHT_MODULE ??
-          '.local-app/node_modules/playwright-core/index.mjs',
-      ).href
+      process.env.PLAYWRIGHT_MODULE
+        ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href
+        : 'playwright-core'
     );
     const driver = { chromium: isRecord(loaded) ? loaded.webkit : undefined };
     assert.ok(hasChromium(driver), 'Playwright must provide WebKit.');
