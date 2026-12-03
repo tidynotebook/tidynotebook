@@ -23,6 +23,9 @@ Use [verification](docs/development/verification.md) for focused test commands.
 
 ## Review and merge
 
+CodeRabbit posts review comments. Automatic approvals and requests for
+changes are disabled.
+
 The owner merges PRs with GitHub's **Create a merge commit** option after
 `Check` passes and all review threads are resolved. Merge commits keep the
 branch commits and record the PR merge in `main`. Squash and rebase merges

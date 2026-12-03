@@ -1,6 +1,6 @@
 # 0235. Authors may request approval after clean reviews
 
-- Status: Accepted
+- Status: Superseded by [0258](0258-coderabbit-posts-review-comments.md)
 - Date: 2026-10-23
 
 ## Context
