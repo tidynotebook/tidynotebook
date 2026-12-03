@@ -23,6 +23,13 @@ export const faults: readonly {
     rule: 'C8 column alignment',
   },
   {
+    name: 'phone-editor-toolbar-wraps',
+    state: 'note-plan',
+    mode: 'phone-light',
+    css: '[data-note-toolbar-column] [role=toolbar] { flex-wrap: wrap; overflow-x: visible }',
+    rule: 'C1 editor toolbar row',
+  },
+  {
     name: 'scrolling-desktop-picker-footer',
     state: 'short-reminder-picker',
     mode: 'desktop-light',

@@ -2,6 +2,7 @@ export type Rule =
   | 'C1 overlap'
   | 'C1 ellipsis'
   | 'C1 curved divider'
+  | 'C1 editor toolbar row'
   | 'C1 toolbar overflow'
   | 'C2 mark spacing'
   | 'C3 duplicate dismiss'
@@ -44,6 +45,7 @@ export type Alignment = {
   reference: string;
   targets: string;
   edge: 'left' | 'right';
+  minWidth?: number;
   text?: string;
   targetInk?: boolean;
 };
@@ -694,9 +696,11 @@ export function checkLayout(options: CheckOptions) {
     reference,
     targets: selector,
     edge,
+    minWidth = 0,
     text,
     targetInk,
   } of options.alignment ?? []) {
+    if (width < minWidth) continue;
     for (const parent of document.querySelectorAll(scope)) {
       if (!visible(parent) || !inActiveLayer(parent)) continue;
       const anchor = parent.querySelector(reference);
@@ -723,6 +727,53 @@ export function checkLayout(options: CheckOptions) {
   }
 
   for (const column of shown(document, '[data-note-toolbar-column]')) {
+    const toolbar = column.querySelector('[role="toolbar"]');
+    if (toolbar && width < 768) {
+      const style = getComputedStyle(toolbar);
+      const buttons = Array.from(toolbar.querySelectorAll('button'));
+      const boxes = buttons.map(bounds);
+      const first = boxes[0];
+      const issue = (measurement: string) =>
+        add('C1 editor toolbar row', label(toolbar), measurement);
+      if (!/^(auto|scroll)$/.test(style.overflowX))
+        issue('Horizontal scrolling is unavailable');
+      if (
+        first &&
+        boxes.some((box) => Math.abs(box.top - first.top) > tolerance)
+      )
+        issue('Tools wrap to another row');
+      else if (
+        boxes.slice(1).some((box, index) => {
+          const previous = boxes[index];
+          return (
+            previous &&
+            Math.abs(box.left - previous.right - parseFloat(style.columnGap)) >
+              tolerance
+          );
+        })
+      )
+        issue('Gaps between tools differ');
+      if (
+        coarse &&
+        boxes.some((box) => box.width < touch || box.height < touch)
+      )
+        issue('A tool has a touch target smaller than 44 px');
+      if (
+        buttons.some((button, index) => {
+          const box = boxes[index];
+          const icon = button.querySelector('svg');
+          if (!box || !icon) return false;
+          const glyph = bounds(icon);
+          return (
+            Math.abs(glyph.x + glyph.width / 2 - box.x - box.width / 2) >
+              tolerance ||
+            Math.abs(glyph.y + glyph.height / 2 - box.y - box.height / 2) >
+              tolerance
+          );
+        })
+      )
+        issue('An icon is off center');
+    }
     const line = column
       .closest('main')
       ?.querySelector('.cm-content > .cm-line');
@@ -855,6 +906,7 @@ export function checkLayout(options: CheckOptions) {
     if (
       element.matches('[role="toolbar"]') &&
       coarse &&
+      !(width < 768 && element.closest('[data-note-toolbar-column]')) &&
       element.scrollWidth > element.clientWidth + tolerance
     )
       add(

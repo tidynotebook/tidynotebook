@@ -283,10 +283,8 @@ export { formatToolbarColumnClassName } from '@notesapp/ui';
 /**
  * The classes of the row itself.
  *
- * The row is a strip that scrolls sideways when it holds more tools than the
- * width of the screen (`controlStripClassName`), so a phone reaches every tool
- * in the row and a new tool never needs a menu. Every pair of tools has the
- * same item gap, including the pairs at group boundaries, at every width.
+ * On narrow screens the row scrolls sideways so every tool stays reachable.
+ * The gap between tools is the same within and between groups at every width.
  */
 export { formatToolbarClassName } from '@notesapp/ui';
 

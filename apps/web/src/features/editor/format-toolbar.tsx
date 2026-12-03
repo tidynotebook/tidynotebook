@@ -12,8 +12,8 @@ import { IconButton, HistoryButton } from '@notesapp/ui';
  * The row is one `toolbar` with one tab stop. The arrow keys, Home and End
  * move inside it, and the tab stop follows the focus, so Tab and Shift and
  * Tab leave the row from the tool a person is on. When the focus leaves, the
- * stop goes back to the first tool that applies. Every tool is a button of
- * the row. Groups wrap to keep all tools visible above the text.
+ * stop goes back to the first tool that applies. On narrow screens the row
+ * scrolls sideways. On wider screens the groups wrap when they need room.
  *
  * Where the caret stands decides which tools apply. In a table a block tool
  * is disabled, because a table line is a row. A table carries its own

@@ -690,7 +690,9 @@ export async function auditComposition(page: Page) {
         const inset =
           e.hasAttribute('data-row-disclosure') && !coarse
             ? 4
-            : coarse && e.hasAttribute('data-toolbar-leading')
+            : coarse &&
+                innerWidth >= 768 &&
+                e.hasAttribute('data-toolbar-leading')
               ? 2
               : 0;
         check(e, 'icon button left inset', parseFloat(s.paddingLeft), inset);

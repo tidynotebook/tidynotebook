@@ -155,6 +155,7 @@ const noteAlignment: Alignment[] = [
     reference: '.cm-content > .cm-line',
     targets: '[role="toolbar"] button[aria-label="Undo"] svg',
     edge: 'left',
+    minWidth: 768,
   },
 ];
 
