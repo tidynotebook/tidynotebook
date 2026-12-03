@@ -61,13 +61,23 @@ async function taskCall(
   input: ContractInput,
 ) {
   const reply = await call(id, input);
+  if (
+    id === 'listTasks' &&
+    input.query?.cursor &&
+    (reply.status === 400 || reply.status === 422)
+  )
+    throw new ToolFailure(
+      'The task list cursor is invalid. Start the list again without a cursor. Use nextCursor with the same workspace, list and scope.',
+    );
   if (reply.status !== 200)
     throw new ToolFailure(
-      reply.status === 403 || reply.status === 404
+      reply.status === 401 || reply.status === 403 || reply.status === 404
         ? 'The task or workspace is unavailable. Check your access.'
         : reply.status === 423
           ? 'This account is locked. Open the application to unlock it.'
-          : 'The request did not finish. Check the task fields and the current revision.',
+          : reply.status === 429 || reply.status >= 500
+            ? 'The server cannot finish the task request. Try again later.'
+            : 'The request did not finish. Check the task fields and the current revision.',
     );
   return record(reply.body);
 }
@@ -91,7 +101,7 @@ const listTasks = readTool(
   {
     name: 'list_tasks',
     description:
-      'Read a task by taskId, count tasks due today or earlier, or read a page of a list. An omitted workspace selects your Personal workspace. Use scope all for lists across workspaces.',
+      'Use mode get with taskId to read one task and its revision. Use mode count for open tasks assigned to you that are due today or earlier. Without mode or list, read Inbox. Use list upcoming for future deadlines. An omitted workspaceId selects Personal. Set scope to all for counts, Today, Upcoming, and assigned lists across workspaces. Inbox and Trash use one workspace. Pass nextCursor as cursor with the same workspace, list and scope.',
     inputSchema: {
       type: 'object',
       oneOf: [
@@ -226,7 +236,7 @@ const createTask = writeTool(
   {
     name: 'create_task',
     description:
-      'Create a task with structured fields. Without a workspaceId the task goes to your Personal workspace. Use a stable source.key to get the same task on subsequent calls.',
+      'Create a task in Personal unless you give workspaceId. Omit due for Inbox. Give due.date as YYYY-MM-DD and optional due.time as HH:mm in the assignee account time zone. For an unassigned task, use your account time zone. If no zone is saved, use UTC. Convert times from other zones before you send them. The account can add an automatic reminder for a timed deadline. Find reminders by kind or ID. Use a stable source.key to get the same task on subsequent calls.',
     inputSchema: objectSchema(
       {
         workspaceId: idSchema,
@@ -274,6 +284,7 @@ const createTask = writeTool(
     return writeResult(answer);
   },
   'tasks:write',
+  'Give a title. For a deadline, give due.date as YYYY-MM-DD and optional due.time as HH:mm. Use the local time for the task and leave out zone names and offsets.',
 );
 
 function mutation(
@@ -294,7 +305,7 @@ const updateTask = writeTool(
   {
     name: 'update_task',
     description:
-      'Change specific task fields or one reminder at the revision you read. Read the task again if the result names conflicting fields.',
+      'Change fields with command.kind set to edit and the changes in command.fields. Change one reminder with a reminder command. Get seenRevision from list_tasks in get mode. Read the task again if the result names conflicting fields.',
     inputSchema: objectSchema(
       { ...target, command: field(updateFields, 'command') },
       [...targetKeys, 'command'],
@@ -324,12 +335,13 @@ const updateTask = writeTool(
     return writeResult(answer);
   },
   'tasks:write',
+  'Give workspaceId, taskId, seenRevision and command. To edit fields, use command: {kind: "edit", fields: {...}}.',
 );
 const completeTask = writeTool(
   {
     name: 'complete_task',
     description:
-      'Complete the occurrence you read. To reopen the last completion, give its completionId and set action to reopen.',
+      'Complete the occurrence you read with list_tasks in get mode. Pass its revision as seenRevision and give its occurrenceId. To reopen the last completion, pass the resulting revision and completionId and set action to reopen.',
     inputSchema: {
       type: 'object',
       oneOf: [
@@ -371,5 +383,6 @@ const completeTask = writeTool(
     return writeResult(answer);
   },
   'tasks:write',
+  'Give workspaceId, taskId and seenRevision. To complete, give occurrenceId. To reopen, set action to reopen and give completionId.',
 );
 export const taskTools = [listTasks, createTask, updateTask, completeTask];

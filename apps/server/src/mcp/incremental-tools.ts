@@ -428,7 +428,7 @@ function incrementalTool(
     },
     'notes:write',
     name === 'patch_note'
-      ? 'Give either version or requestId with workspaceId and fileId. Check the fields required by each change operation.'
+      ? 'Give workspaceId, fileId, and either version or requestId. Put each operation and its fields inside the changes array.'
       : 'Give workspaceId and text. Pass fileId with version or requestId, or pass daily with requestId.',
   );
 }
@@ -441,7 +441,7 @@ const append = incrementalTool(
 );
 const patch = incrementalTool(
   'patch_note',
-  'Apply up to 100 changes in one History version. Exact text anchors, headings and row matches must each occur once before the patch. Overlapping ranges and equal insert points refuse. Give your last version or a new UUID as requestId. Use the same identity to retry. Use returnText: {} for the first page of saved text, or set returnText.heading for one saved section. Concurrent text merges.',
+  'Apply up to 100 changes in one History version. Put each operation in the changes array, for example changes: [{operation: "replace_table_row", firstCell: "T-54", text: "| T-54 | Done |"}]. Each exact anchor, heading or row must match once. Ranges and insert points must be separate. Give the last version you read or a new UUID as requestId. Use the same identity to retry. Set returnText to {} to read the first page of saved text, or give returnText.heading for one saved section. Concurrent text merges.',
   {
     changes: {
       type: 'array',

@@ -317,7 +317,7 @@ const readNote = readTool(
   {
     name: 'read_note',
     description:
-      'Read a note or one of its versions. Use heading to read one section by its exact Markdown heading, including its markers. Text positions count UTF-16 code units from the start of the selection. To continue, pass the returned version, nextOffset as offset, and the same heading if you used one.',
+      'Read the current note text and version by workspaceId and fileId. Give version to read earlier text. Use heading to read one section by its exact Markdown heading, including its markers. Text positions count UTF-16 code units from the start of the selection. To continue, pass the returned version, nextOffset as offset, and the same heading if you used one.',
     inputSchema: objectSchema(
       {
         ...noteInput,
@@ -536,7 +536,7 @@ async function searchHits(
 const searchNotes = readTool(
   {
     name: 'search_notes',
-    description: `Find the best matches in one workspace or across the account. Each workspace returns at most ${searchMatchLimit} matches. Use a narrower query to find more. For one workspace pass nextOffset as offset. For the account pass nextCursor as cursor with the same query. An account page can be empty and still have a nextCursor.`,
+    description: `Find notes by name or body text. Give workspaceId to search one workspace, or omit it to search the account. Each workspace returns at most ${searchMatchLimit} matches. Use a narrower query to find more. For one workspace pass nextOffset as offset. For the account pass nextCursor as cursor with the same query. An account page can be empty and still have a nextCursor.`,
     inputSchema: objectSchema(
       {
         workspaceId: idSchema,
