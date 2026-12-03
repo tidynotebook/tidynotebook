@@ -123,13 +123,14 @@ type LegacyTaskReorder = {
 
 const updateTaskBody = operations.find(({ id }) => id === 'updateTask')?.request
   .body;
-if (!updateTaskBody?.properties)
+const updateTaskProperties: unknown = updateTaskBody?.properties;
+if (!updateTaskProperties || typeof updateTaskProperties !== 'object')
   throw new Error('The updateTask request body is required.');
 
 export const validateLegacyTaskReorder = ajv.compile<LegacyTaskReorder>({
   ...updateTaskBody,
   properties: {
-    ...updateTaskBody.properties,
+    ...updateTaskProperties,
     command: {
       type: 'object',
       deprecated: true,
