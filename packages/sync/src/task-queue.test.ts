@@ -31,7 +31,7 @@ await test('a lost create answer replays the same body before the next occurrenc
       completionId: 'completion',
     },
   };
-  const entries: TaskQueueEntry[] = await Promise.all(
+  const pending: TaskQueueEntry[] = await Promise.all(
     [create, complete].map(async (command, index) => ({
       command,
       digest: await taskCommandDigest('workspace', command),
@@ -41,6 +41,26 @@ await test('a lost create answer replays the same body before the next occurrenc
       conflicts: [],
     })),
   );
+  const entries: TaskQueueEntry[] = [
+    {
+      sequence: -1,
+      mutationId: 'acknowledged',
+      digest: 'acknowledged-digest',
+      command: {
+        operation: 'purgeTask',
+        taskId: 'old-task',
+        body: {
+          mutationId: 'acknowledged',
+          deviceId: 'device',
+          seenRevision: 2,
+        },
+      },
+      refusal: null,
+      conflicts: [],
+      accepted: { kind: 'purged', taskId: 'old-task' },
+    },
+    ...pending,
+  ];
   const sent: string[] = [],
     settled: string[] = [];
   const context: SyncContext = {
@@ -72,9 +92,9 @@ await test('a lost create answer replays the same body before the next occurrenc
     'done',
   );
   assert.deepEqual(sent, [
-    entries[0]?.digest,
-    entries[0]?.digest,
-    entries[1]?.digest,
+    pending[0]?.digest,
+    pending[0]?.digest,
+    pending[1]?.digest,
   ]);
   assert.deepEqual(settled, ['first', 'second']);
 });

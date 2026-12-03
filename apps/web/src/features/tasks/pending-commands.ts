@@ -28,8 +28,21 @@ export function applyPendingTasks(
     for (const completion of done.values())
       if (completion.taskId === id) done.delete(completion.id);
   };
-  for (const { command, refusal, createdAt } of entries) {
+  for (const { command, refusal, accepted, createdAt } of entries) {
     if (refusal !== null) continue;
+    if (accepted) {
+      if ('task' in accepted) {
+        const task = accepted.task;
+        if ((byId.get(task.id)?.revision ?? 0) > task.revision) continue;
+        byId.set(task.id, task);
+        if (accepted.kind === 'completed')
+          done.set(accepted.completion.id, accepted.completion);
+        if (accepted.kind === 'reopened') done.delete(accepted.completionId);
+      } else if ('taskIds' in accepted) {
+        for (const id of accepted.taskIds) purge(id);
+      } else purge(accepted.taskId);
+      continue;
+    }
     if (command.operation === 'createTask') {
       if (byId.has(command.body.id)) continue;
       const outcome = createTask(command.body, {

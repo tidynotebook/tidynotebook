@@ -396,6 +396,7 @@ await test('the first screen meets the shared CI budget and defers action implem
     'features/history/history.tsx',
     'features/tasks/editor.tsx',
     'features/tasks/details.tsx',
+    'features/tasks/task-refusal-notice.tsx',
     'pwa/notice-stream.ts',
     'packages/sync/dist/notice-coordinator.js',
     'packages/ui/dist/menu-sheet.js',

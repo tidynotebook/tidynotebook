@@ -57,6 +57,7 @@ const TaskDetails = lazy(async () => ({
 const CompletedTaskHistory = lazy(async () => ({
   default: (await import('./completed.ts')).CompletedTaskHistory,
 }));
+const TaskRefusalNotice = lazy(() => import('./task-refusal-notice.tsx'));
 
 export function TasksView() {
   const params = useParams(),
@@ -578,6 +579,20 @@ function TaskListContent({
           tone="problem"
           message="The sort order could not be saved. Try again."
         />
+      )}
+      {scope.refusals.length > 0 && (
+        <Suspense fallback={null}>
+          {scope.refusals.map(({ workspaceId: target, count }) => (
+            <TaskRefusalNotice
+              key={target}
+              workspaceId={target}
+              count={count}
+              workspaceName={
+                target === workspaceId ? undefined : scope.names.get(target)
+              }
+            />
+          ))}
+        </Suspense>
       )}
       {view.loading && (
         <LoadingState shape="list" rows={4} label="Loading tasks" />
