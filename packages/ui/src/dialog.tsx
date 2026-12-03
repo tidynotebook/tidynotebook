@@ -77,21 +77,28 @@ function shown(element: HTMLElement): boolean {
 }
 
 /** Marks the page behind the dialog inert where the browser supports it. */
-function setPageInert(panel: HTMLElement | null, inert: boolean): () => void {
-  const body = document.body;
-  const container = panel?.closest('[data-notes-dialog-root]') ?? null;
+function makeDialogBackgroundInert(root: Element | null): () => void {
   const changed: HTMLElement[] = [];
-  for (const child of Array.from(body.children)) {
-    if (!(child instanceof HTMLElement) || child.matches(toastLayerSelector))
-      continue;
-    if (container !== null && child.contains(container)) continue;
-    if (!('inert' in child)) continue;
-    if (child.inert === inert) continue;
-    child.inert = inert;
-    changed.push(child);
+  for (
+    let branch = root;
+    branch && branch !== document.body;
+    branch = branch.parentElement
+  ) {
+    for (const sibling of Array.from(branch.parentElement?.children ?? [])) {
+      if (
+        sibling === branch ||
+        !(sibling instanceof HTMLElement) ||
+        sibling.matches(toastLayerSelector) ||
+        !('inert' in sibling) ||
+        sibling.inert
+      )
+        continue;
+      sibling.inert = true;
+      changed.push(sibling);
+    }
   }
   return () => {
-    for (const element of changed) element.inert = !inert;
+    for (const element of changed) element.inert = false;
   };
 }
 
@@ -192,7 +199,8 @@ export function Dialog({
   useEffect(() => {
     if (!open) return;
     const panel = panelRef.current;
-    const releaseInert = setPageInert(panel, true);
+    const root = panel?.closest('[data-notes-dialog-root]') ?? null;
+    const releaseInert = makeDialogBackgroundInert(root);
     if (dialogsOpen++ === 0) {
       previousBodyOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
@@ -206,7 +214,6 @@ export function Dialog({
         : Array.from(
             panel.querySelectorAll<HTMLElement>(focusableSelector),
           ).filter((element) => shown(element));
-    const root = panel?.closest('[data-notes-dialog-root]') ?? null;
     window.requestAnimationFrame(() => {
       const targets = focusables();
       if (panel !== null && !panel.contains(document.activeElement))
