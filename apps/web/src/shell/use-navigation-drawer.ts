@@ -32,7 +32,8 @@ export function useNavigationDrawer(
     () => viewport.matches,
     () => false,
   );
-  const modal = drawerOpen && (phone || narrowFrame);
+  const usesDrawer = phone || narrowFrame;
+  const modal = drawerOpen && usesDrawer;
   const phoneButton = useRef<HTMLButtonElement | null>(null);
   const desktopButton = useRef<HTMLButtonElement | null>(null);
   const panel = useRef<HTMLElement | null>(null);
@@ -145,5 +146,13 @@ export function useNavigationDrawer(
       stop?.();
     };
   }, [modal, setOpen]);
-  return { phoneButton, desktopButton, panel, scrim, rememberOpener, modal };
+  return {
+    phoneButton,
+    desktopButton,
+    panel,
+    scrim,
+    rememberOpener,
+    modal,
+    usesDrawer,
+  };
 }

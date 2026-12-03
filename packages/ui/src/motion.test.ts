@@ -14,6 +14,7 @@ import {
   transitionAction,
   transitionField,
   transitionPanel,
+  transitionPanelScrim,
   transitionRaise,
   transitionSurface,
 } from './motion.ts';
@@ -24,6 +25,7 @@ const names: readonly (readonly [string, string])[] = [
   ['transitionSurface', transitionSurface],
   ['transitionField', transitionField],
   ['transitionPanel', transitionPanel],
+  ['transitionPanelScrim', transitionPanelScrim],
   ['transitionRaise', transitionRaise],
 ];
 
@@ -38,7 +40,7 @@ await test('every transition states its duration and its easing', () => {
   for (const [name, value] of names) {
     const parts = value.split(' ');
     assert.ok(
-      parts.some((part) => /^motion-safe:duration-\d+$/.test(part)),
+      parts.some((part) => /^motion-safe:duration-(?:\d+|panel)$/.test(part)),
       `${name} states no duration`,
     );
     assert.ok(
