@@ -827,6 +827,10 @@ export type Backlink = {
  */
 export type BacklinkList = {
     readonly backlinks: Array<Backlink>;
+    /**
+     * The position for the next page, or null at the end of a paged listing.
+     */
+    readonly nextCursor?: string | null;
 };
 
 /**
@@ -10848,7 +10852,16 @@ export type ListBacklinksData = {
          */
         fileId: Uuid;
     };
-    query?: never;
+    query?: {
+        /**
+         * Start a page with at most this many backlinks.
+         */
+        limit?: number;
+        /**
+         * The opaque cursor from the previous page for this file.
+         */
+        cursor?: string;
+    };
     url: '/api/workspaces/{workspaceId}/files/{fileId}/backlinks';
 };
 

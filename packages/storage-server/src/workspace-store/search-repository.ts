@@ -6,8 +6,13 @@
  * index holds the readable text of each note, so an excerpt is plain text
  * when it leaves the database (records 0162, 0167).
  */
-import { and, eq, inArray } from 'drizzle-orm';
-import type { Backlink, SearchHit, WorkspaceTransaction } from '@notesapp/core';
+import { and, eq, gt, inArray, or } from 'drizzle-orm';
+import type {
+  Backlink,
+  BacklinkBoundary,
+  SearchHit,
+  WorkspaceTransaction,
+} from '@notesapp/core';
 import { noteLinks, searchIndex } from '../schema.ts';
 import { splitExcerpt } from '../excerpt.ts';
 import { assertUuid } from './errors.ts';
@@ -40,6 +45,7 @@ export function searchRepository(
     async backlinks(
       targetPath: string,
       limit: number,
+      after?: BacklinkBoundary,
     ): Promise<readonly Backlink[]> {
       const rows = await db
         .select({
@@ -52,9 +58,18 @@ export function searchRepository(
           and(
             eq(noteLinks.workspaceId, workspaceId),
             eq(noteLinks.targetPath, targetPath),
+            after === undefined
+              ? undefined
+              : or(
+                  gt(noteLinks.sourcePath, after.path),
+                  and(
+                    eq(noteLinks.sourcePath, after.path),
+                    gt(noteLinks.sourceFileId, after.fileId),
+                  ),
+                ),
           ),
         )
-        .orderBy(noteLinks.sourcePath)
+        .orderBy(noteLinks.sourcePath, noteLinks.sourceFileId)
         .limit(limit);
       return rows;
     },
