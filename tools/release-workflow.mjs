@@ -20,8 +20,9 @@ export function versionFromRef(ref) {
 }
 
 /** Only same-repository push CI can supply the required Check.
- * @param {unknown[]} runs @param {unknown[]} checks @param {string} sha */
-export function requireProof(runs, checks, sha) {
+ * @param {unknown[]} runs @param {unknown[]} checks @param {string} sha
+ * @param {boolean} failOnFailedCheck */
+export function requireProof(runs, checks, sha, failOnFailedCheck = false) {
   const run = runs
     .map(record)
     .filter(
@@ -43,6 +44,14 @@ export function requireProof(runs, checks, sha) {
         record(item.check_suite).id === run.check_suite_id,
     )
     .sort((a, b) => Number(b.id) - Number(a.id))[0];
+  if (
+    failOnFailedCheck &&
+    check?.status === 'completed' &&
+    check.conclusion === 'failure'
+  )
+    throw new Error(
+      'The latest push CI Check failed on this exact source SHA.',
+    );
   assert.ok(
     check?.status === 'completed' && check.conclusion === 'success',
     'The latest push CI Check must pass on this exact source SHA.',
@@ -131,8 +140,8 @@ async function pages(path, key, request = api) {
 }
 
 /** Wait for exact-source push proof within one monotonic forty-minute budget.
- * @param {string} sha */
-export async function waitForProof(sha) {
+ * @param {string} sha @param {boolean} main */
+export async function waitForProof(sha, main = false) {
   const deadline = performance.now() + 40 * 60 * 1000;
   let proofError = new assert.AssertionError({
     message: 'The latest push CI Check must pass on this exact source SHA.',
@@ -163,10 +172,18 @@ export async function waitForProof(sha) {
         request,
       );
       checkDeadline();
+      if (main) {
+        const current = await request('commits/main');
+        assert.ok(
+          typeof current.sha === 'string' && /^[a-f0-9]{40}$/.test(current.sha),
+          'Cannot read the current main commit SHA.',
+        );
+        if (current.sha !== sha) return false;
+      }
       try {
-        requireProof(runs, checks, sha);
+        requireProof(runs, checks, sha, main);
         checkDeadline();
-        return;
+        return true;
       } catch (error) {
         if (!(error instanceof assert.AssertionError)) throw error;
         proofError = error;
@@ -186,10 +203,8 @@ export async function main() {
   const sha = process.env.SOURCE_SHA ?? '';
   assert.match(sha, /^[a-f0-9]{40}$/);
   const version = versionFromRef(process.env.GITHUB_REF ?? '');
-  const current = await api('commits/main');
-  if (version === 'main')
-    assert.equal(current.sha, sha, 'A newer main commit exists.');
-  else {
+  if (version !== 'main') {
+    const current = await api('commits/main');
     const compare = await api(`compare/${sha}...${String(current.sha)}`);
     assert.ok(
       ['ahead', 'identical'].includes(String(compare.status)),
@@ -204,7 +219,10 @@ export async function main() {
     const tag = await api(`commits/v${version}`);
     assert.equal(tag.sha, sha, 'The version tag moved.');
   }
-  await waitForProof(sha);
+  if (!(await waitForProof(sha, version === 'main'))) {
+    process.stdout.write('A newer main commit exists. Skip publication.\n');
+    return;
+  }
   if (process.env.GITHUB_OUTPUT)
     appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\n`);
 }

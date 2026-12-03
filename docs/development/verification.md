@@ -3,7 +3,8 @@
 This page explains what the local checks cover. The development process is in
 [AGENTS.md](../../AGENTS.md).
 
-`pnpm verify` runs the checks in `package.json`: contract validation,
+Run the local checks that cover your change. For a full local check,
+`pnpm verify` runs contract validation,
 generated output comparison, types, lint, format, build, typed lint, unit
 tests, and integration tests. The build comes before typed lint because it
 supplies package declarations.

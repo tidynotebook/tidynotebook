@@ -1,11 +1,16 @@
 # Core images
 
-`release.yml` is the only core image publication path. Each main push builds
-and proves native amd64 and arm64 images, then publishes
-`ghcr.io/tidynotebook/tidynotebook:main`. A GitHub merge commit starts push CI
-and main image publication. Publication waits for the required `Check` on the
-new merge commit. Late runs stop if main has moved. Each ref has its own
-concurrency group, so publication on one ref cannot block another.
+`release.yml` is the only core image publication path. A GitHub merge commit
+starts push CI and main image publication. Publication waits for the required
+`Check` on the new merge commit. The wait fails if that check fails. The run
+skips the builds and publication if a newer main commit arrives during the
+wait. After proof passes, the workflow builds and proves native amd64 and
+arm64 images, then publishes `ghcr.io/tidynotebook/tidynotebook:main` if main
+still points to that commit. Each ref has its own concurrency group, so
+publication on one ref cannot block another.
+
+If `Check` passes on a rerun and the commit is still current, rerun the failed
+main publication.
 
 An existing stable tag `vMAJOR.MINOR.PATCH` selects a version. Push the tag or
 run the workflow manually on that tag. The source must be on main. The latest
