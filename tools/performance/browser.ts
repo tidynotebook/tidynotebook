@@ -399,7 +399,7 @@ export async function seedCorpus(
 }
 
 /** The count next to the title of the current page. */
-export const noteCountSelector = '.ui-page-header .text-value';
+export const noteCountSelector = '.ui-page-header h1 + span';
 
 /** Waits until All notes shows the expected count. */
 export function waitForListedNoteCount(

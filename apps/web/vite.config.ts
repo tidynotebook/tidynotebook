@@ -18,7 +18,7 @@ import { precacheWorker } from './src/pwa/precache.ts';
 import { productName, productShortName } from '@notesapp/core';
 import { defaultThemeFor } from '@notesapp/ui';
 import { devicePaletteCss, themeRegistryData } from './src/lib/first-paint.ts';
-import { startFailureMarkup } from './src/start-failure.ts';
+import { startFailureMarkup, startLoadingMarkup } from './src/start-failure.ts';
 import { preloadOnlyUncontrolled } from './src/pwa/module-preload.ts';
 import {
   fontAddresses,
@@ -239,6 +239,7 @@ function themeAssets(directory: string): Plugin {
             () => defaultThemeFor('dark').tokens.background,
           )
           .replace(iconLinkPlaceholder, () => iconLinkElements(addresses))
+          .replace('__NOTESAPP_START_LOADING__', () => startLoadingMarkup())
           .replace(startFailurePlaceholders.load, () =>
             startFailureMarkup('load'),
           )

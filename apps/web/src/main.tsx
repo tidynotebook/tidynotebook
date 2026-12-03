@@ -8,7 +8,7 @@
  */
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { configureClient } from '@notesapp/api-client';
+import { configureClient, getAccount } from '@notesapp/api-client';
 import { AppProviders } from './app.tsx';
 import { AppRouter } from './router.tsx';
 import { registerServiceWorker } from './pwa/lifecycle.ts';
@@ -18,6 +18,7 @@ import { removeRetiredWritingTips } from './lib/retired-writing-tips.ts';
 
 removeRetiredWritingTips();
 configureClient(window.location.origin, undefined);
+const initialAccount = getAccount();
 registerServiceWorker();
 
 const root = document.getElementById('root');
@@ -27,7 +28,11 @@ const app = createRoot(root);
 startSyncTab((tabId, currentTabId) => {
   app.render(
     <StrictMode>
-      <AppProviders tabId={tabId} currentTabId={currentTabId}>
+      <AppProviders
+        tabId={tabId}
+        currentTabId={currentTabId}
+        initialAccount={initialAccount}
+      >
         <AppRouter />
       </AppProviders>
     </StrictMode>,

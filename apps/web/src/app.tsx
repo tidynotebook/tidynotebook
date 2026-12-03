@@ -310,7 +310,10 @@ export function useSession(): SessionValue {
 }
 
 /** Loads the account once and reloads it whenever `generation` changes. */
-function useSessionLoader(generation: number): {
+function useSessionLoader(
+  generation: number,
+  initialAccount: ReturnType<typeof getAccount>,
+): {
   readonly status: SessionStatus;
   readonly account: Account | null;
   readonly error: string | null;
@@ -334,7 +337,7 @@ function useSessionLoader(generation: number): {
     async function load(): Promise<void> {
       setStatus('loading');
       setError(null);
-      const result = await getAccount();
+      const result = await (generation === 0 ? initialAccount : getAccount());
       if (cancelled) return;
       if (result.error !== undefined || result.data === undefined) {
         const responseStatus = result.response?.status ?? 0;
@@ -368,7 +371,7 @@ function useSessionLoader(generation: number): {
     return () => {
       cancelled = true;
     };
-  }, [generation]);
+  }, [generation, initialAccount]);
 
   const adoptPreferences = useCallback((preferences: Preferences): void => {
     setAccount((current) =>
@@ -1562,16 +1565,18 @@ export function AppProviders({
   children,
   tabId,
   currentTabId,
+  initialAccount,
 }: {
   readonly children: ReactNode;
   readonly tabId: string;
   readonly currentTabId: () => Promise<string>;
+  readonly initialAccount: ReturnType<typeof getAccount>;
 }): ReactNode {
   const origin = useMemo(() => window.location.origin, []);
   const syncSession = useMemo(() => createSyncSession(tabId), [tabId]);
   const storeValue = useStoreLoader(origin);
   const [generation, setGeneration] = useState(0);
-  const session = useSessionLoader(generation);
+  const session = useSessionLoader(generation, initialAccount);
   const theme = useThemeLoader(session.account?.preferences ?? null);
   const [workspaceGeneration, setWorkspaceGeneration] = useState(0);
   const {

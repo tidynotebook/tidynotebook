@@ -6,20 +6,30 @@
  * entry runs. React never draws then, so the page stayed white. The build
  * draws the application screen of `lib/route-error.ts` here, with the page
  * and the button of `@notesapp/ui`, and writes it into two templates of
- * `index.html`. The script of that page shows one of them while the root is
- * still empty, and the first render of React takes the root back.
+ * `index.html`. The script of that page can replace the loading screen with
+ * either failure screen before React takes the root.
  *
  * This module runs in the build, so the screen of a failed start is the
  * screen of a failed render, from one source.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Button, Page, PageHeader } from '@notesapp/ui';
+import { Button, LoadingState, Page, PageHeader } from '@notesapp/ui';
 import {
   reloadLabel,
   routeErrorScreen,
   type RouteErrorCause,
 } from './lib/route-error.ts';
+
+export function startLoadingMarkup(): string {
+  return renderToStaticMarkup(
+    createElement(
+      Page,
+      null,
+      createElement(LoadingState, { label: 'Loading tidy notebook' }),
+    ),
+  );
+}
 
 /** The error that each cause stands for, for the one rule of the words. */
 function errorOf(cause: RouteErrorCause): Error {
