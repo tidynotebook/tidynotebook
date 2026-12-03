@@ -846,16 +846,6 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       // so a click or the Home key found the wrong row.
       paddingBlock: 'var(--spacing-note-block)',
     },
-    '.cm-np-table:is([data-scroll-start], [data-scroll-end])': {
-      maskImage:
-        'linear-gradient(to right, transparent, currentColor var(--cm-np-table-fade-start, 0px), currentColor calc(100% - var(--cm-np-table-fade-end, 0px)), transparent)',
-    },
-    '.cm-np-table[data-scroll-start]': {
-      '--cm-np-table-fade-start': 'calc(var(--spacing) * 3)',
-    },
-    '.cm-np-table[data-scroll-end]': {
-      '--cm-np-table-fade-end': 'calc(var(--spacing) * 3)',
-    },
     '.cm-np-table-line': {
       display: 'grid',
       gridTemplateColumns: 'max-content var(--notes-table-columns)',
@@ -951,6 +941,23 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       height: '0',
       zIndex: '2',
       pointerEvents: 'none',
+    },
+    '.cm-np-table-scroll-cue': { position: 'absolute' },
+    '.cm-np-table-scroll-cue::before, .cm-np-table-scroll-cue::after': {
+      position: 'absolute',
+      insetBlock: '0',
+      width: 'calc(var(--spacing) * 3)',
+    },
+    '.cm-np-table-scroll-cue[data-scroll-start]::before': {
+      content: '""',
+      left: '0',
+      backgroundImage:
+        'linear-gradient(to right, var(--notes-bg), transparent)',
+    },
+    '.cm-np-table-scroll-cue[data-scroll-end]::after': {
+      content: '""',
+      right: '0',
+      backgroundImage: 'linear-gradient(to left, var(--notes-bg), transparent)',
     },
     // A handle is the hit area of one grip. It draws nothing itself, and its
     // middle stands on the edge of the table, as the grip inside it does, so

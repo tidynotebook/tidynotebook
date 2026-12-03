@@ -467,40 +467,59 @@ await test('Save in opens the folder tree in the same dialog and creates the not
 });
 
 await test('Back restores list focus and Manage templates sits in the header', async () => {
-  await show('workspace-back');
-  const search = field('search-templates');
-  await chooseMeeting('Back preview');
-  let focusedWhileHidden = true;
-  search.addEventListener('focus', () => {
-    focusedWhileHidden = search.closest('.hidden') !== null;
-  });
-  await click('Back to templates');
-  assert.ok(
-    document.activeElement === field('search-templates'),
-    'Focus returns to the expected element.',
+  const width = window.innerWidth;
+  window.innerWidth = 390;
+  try {
+    await show('workspace-back');
+    const search = field('search-templates');
+    await chooseMeeting('Back preview');
+    let focusedWhileHidden = true;
+    search.addEventListener('focus', () => {
+      focusedWhileHidden = search.closest('.hidden') !== null;
+    });
+    await click('Back to templates');
+    assert.ok(
+      document.activeElement === field('search-templates'),
+      'Focus returns to the expected element.',
+    );
+    assert.equal(focusedWhileHidden, false);
+    const manage = document.body.querySelector<HTMLButtonElement>(
+      'button[aria-label="Manage templates"]',
+    );
+    assert.ok(manage);
+    // The control is in the title row, before the list, and it is no link to
+    // a Settings route.
+    assert.equal(
+      manage.closest('header')?.querySelector('h2,h3')?.textContent,
+      'New note from template',
+    );
+    assert.equal(document.body.querySelector('a[href*="settings"]'), null);
+    // It closes the dialog and opens Settings at Templates over the same page.
+    await act(async () => manage.click());
+    await settle();
+    assert.equal(document.body.querySelector('[role="dialog"]'), null);
+    assert.equal(address, '/w/one/notes/n1?settings=templates');
+  } finally {
+    window.innerWidth = width;
+  }
+});
+
+await test('the desktop template chooser uses one heading to name the dialog', async () => {
+  await show('workspace-desktop-title');
+  const dialog = document.body.querySelector('[role="dialog"]');
+  assert.ok(dialog);
+  const headings = [...dialog.querySelectorAll('h2, h3')].filter(
+    (heading) => heading.textContent === 'New note from template',
   );
-  assert.equal(focusedWhileHidden, false);
-  const manage = document.body.querySelector<HTMLButtonElement>(
-    'button[aria-label="Manage templates"]',
-  );
-  assert.ok(manage);
-  // The control is in the title row, before the list, and it is no link to
-  // a Settings route.
-  assert.equal(
-    manage.closest('header')?.querySelector('h2,h3')?.textContent,
-    'New note from template',
-  );
-  assert.equal(document.body.querySelector('a[href*="settings"]'), null);
-  // It closes the dialog and opens Settings at Templates over the same page.
-  await act(async () => manage.click());
-  await settle();
-  assert.equal(document.body.querySelector('[role="dialog"]'), null);
-  assert.equal(address, '/w/one/notes/n1?settings=templates');
+  assert.equal(headings.length, 1);
+  assert.ok(headings[0]?.id);
+  assert.equal(dialog.getAttribute('aria-labelledby'), headings[0].id);
+  assert.ok(headings[0].closest('header'));
 });
 
 await test('touch template navigation leaves the keyboard closed until search is selected', async () => {
-  const viewport = { width: browser.innerWidth, height: browser.innerHeight };
-  browser.happyDOM.setWindowSize({ width: 390, height: 844 });
+  const width = window.innerWidth;
+  window.innerWidth = 390;
   const points = Object.getOwnPropertyDescriptor(navigator, 'maxTouchPoints');
   Object.defineProperty(navigator, 'maxTouchPoints', {
     configurable: true,
@@ -534,7 +553,7 @@ await test('touch template navigation leaves the keyboard closed until search is
       'Focus returns to the expected element.',
     );
   } finally {
-    browser.happyDOM.setWindowSize(viewport);
+    window.innerWidth = width;
     if (points === undefined)
       Reflect.deleteProperty(navigator, 'maxTouchPoints');
     else Object.defineProperty(navigator, 'maxTouchPoints', points);
