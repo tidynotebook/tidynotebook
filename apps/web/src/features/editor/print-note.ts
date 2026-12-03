@@ -5,6 +5,7 @@ import type { LocalStore } from '@notesapp/sync';
 import { applyTheme, defaultThemeFor } from '@notesapp/ui';
 import { createDiagramFrame, diagramFramePath } from '../../diagram/frame.ts';
 import { createAttachmentLoader } from '../../lib/attachment-content.ts';
+import { baseNameOf, displayNoteName } from '../../lib/note-name.ts';
 import {
   drawsDiagram,
   publishedDiagramSelector,
@@ -79,16 +80,18 @@ function renderDiagrams(
   );
 }
 
-export async function printNote(input: {
-  readonly title: string;
+export type PrintNoteInput = {
   readonly text: string;
   readonly path: string;
   readonly workspaceId: string;
   readonly store: LocalStore;
   readonly accountId: string;
   readonly recentAttachments: ReadonlyMap<string, string>;
-  readonly signal: AbortSignal;
-}): Promise<void> {
+};
+
+export async function printNote(
+  input: PrintNoteInput & { readonly signal: AbortSignal },
+): Promise<void> {
   input.signal.throwIfAborted();
   const owned = new Map<string, OwnedUrl>();
   const loader = createAttachmentLoader(input.workspaceId);
@@ -155,7 +158,7 @@ export async function printNote(input: {
       defaultThemeFor('light'),
     );
     const title = document.createElement('h1');
-    title.textContent = input.title;
+    title.textContent = displayNoteName(baseNameOf(input.path));
     article.append(
       title,
       ...Array.from(parsed.body.childNodes, (node) =>

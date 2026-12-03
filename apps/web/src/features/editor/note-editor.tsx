@@ -85,6 +85,7 @@ import { TableMenu } from './table-menu.tsx';
 import { NoteScrollEdges } from './note-scroll-edges.tsx';
 import { NoteHeader } from './note-header.tsx';
 import { NoteHeaderActions } from './note-header-actions.tsx';
+import { usePrintNote } from './use-print-note.ts';
 import { useInsertTemplate } from './insert-template.ts';
 import { useImageUpload } from './image-upload.ts';
 import { useNoteLinkSource } from './note-link-source.ts';
@@ -1383,35 +1384,18 @@ const NoteEditorBody = memo(function NoteEditorBody({
     });
   }, [workspaceId, fileId]);
 
-  const printRequest = useRef<AbortController | null>(null);
-  useEffect(() => () => printRequest.current?.abort(), [fileId]);
-  const printNote = useCallback((): void => {
-    if (printRequest.current !== null) return;
-    const request = new AbortController();
-    printRequest.current = request;
-    const text = textReaderRef.current();
-    const path = validPathRef.current;
-    void import('./print-note.ts')
-      .then(({ printNote }) =>
-        printNote({
-          title: displayNoteName(baseNameOf(path)),
-          text,
-          path,
-          workspaceId,
-          store,
-          accountId,
-          recentAttachments,
-          signal: request.signal,
-        }),
-      )
-      .catch(() => {
-        if (!request.signal.aborted)
-          setEditorNotice('Could not print this note. Try again.');
-      })
-      .finally(() => {
-        printRequest.current = null;
-      });
-  }, [store, accountId, workspaceId, recentAttachments]);
+  const printNote = usePrintNote(
+    fileId,
+    () => ({
+      text: textReaderRef.current(),
+      path: validPathRef.current,
+      workspaceId,
+      store,
+      accountId,
+      recentAttachments,
+    }),
+    setEditorNotice,
+  );
 
   // Register note actions without replacing them on each keystroke.
   const noteScreenActions = useMemo<NoteScreenActions>(
