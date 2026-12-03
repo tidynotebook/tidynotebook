@@ -1222,7 +1222,7 @@ async function renderFreshNote(noteText: string, path: string): Promise<void> {
   await waitForEditor(container);
 }
 
-await test('visible toolbar controls undo and redo the open editor text', async () => {
+await test('visible toolbar controls undo and redo the open editor text', async (t) => {
   await renderFreshNote(text, 'Toolbar.md');
   const current = view();
   const undoButton = [...container.querySelectorAll('button')].find(
@@ -1283,7 +1283,11 @@ await test('visible toolbar controls undo and redo the open editor text', async 
   assert.equal(current.state.doc.toString(), `${text}Toolbar edit`);
   assert.equal(current.hasFocus, true);
   const matches = undoButton.matches.bind(undoButton);
-  undoButton.matches = (selector) => selector === ':hover' || matches(selector);
+  t.mock.method(
+    undoButton,
+    'matches',
+    (selector: string) => selector === ':hover' || matches(selector),
+  );
   await act(async () => {
     undoButton.dispatchEvent(
       new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }),

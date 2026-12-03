@@ -72,8 +72,13 @@ await test('history tooltips permit hover transfer and Escape without moving edi
   let hovered: Element | null = trigger;
   const trackHover = (element: Element): void => {
     const matches = element.matches.bind(element);
-    element.matches = (selector) =>
-      (selector.includes(':hover') && hovered === element) || matches(selector);
+    t.mock.method(
+      element,
+      'matches',
+      (selector: string) =>
+        (selector.includes(':hover') && hovered === element) ||
+        matches(selector),
+    );
   };
   trackHover(trigger);
   editor.focus();

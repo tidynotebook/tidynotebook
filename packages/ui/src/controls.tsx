@@ -867,12 +867,11 @@ export function Switch({
           role="switch"
           aria-label={label}
           aria-checked={checked}
-          aria-description={hint}
           disabled={disabled}
-          className={classes.target}
+          className="inline-flex h-7 w-11 items-center justify-center bg-transparent p-0 coarse:h-touch-target"
           onClick={() => onChange(!checked)}
         >
-          <span className={classes.track} aria-hidden="true">
+          <span className={classes.track}>
             <span className={classes.thumb} />
           </span>
         </button>
