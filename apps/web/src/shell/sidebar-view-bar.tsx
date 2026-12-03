@@ -16,7 +16,7 @@ import {
  * another one shows that view. `lib/sidebar-view.ts` holds the views, their
  * names and the stored choice, and `sidebarViewClassName` draws a button.
  */
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useId, useState, type ReactNode } from 'react';
 
 import { TaskRailCount } from '../features/tasks/rail-count.tsx';
 import { Link, useLocation } from 'react-router';
@@ -75,6 +75,8 @@ export function SidebarViewBar({
   readonly onChoose: (view: SidebarView) => void;
 }): ReactNode {
   const location = useLocation();
+  const taskButtonId = useId();
+  const taskCountId = taskButtonId + '-count';
   return (
     <Rail
       aria-label="Sidebar views"
@@ -87,6 +89,12 @@ export function SidebarViewBar({
               size="rail"
               glyph={viewIcons[candidate]}
               label={sidebarViewLabels[candidate]}
+              id={candidate === 'tasks' ? taskButtonId : undefined}
+              aria-labelledby={
+                candidate === 'tasks'
+                  ? taskButtonId + ' ' + taskCountId
+                  : undefined
+              }
               current={
                 candidate === view &&
                 !/\/(trash|published)$/.test(location.pathname)
@@ -110,7 +118,7 @@ export function SidebarViewBar({
               className="ui-sidebar-rail-button"
             />
             {candidate === 'tasks' && (
-              <TaskRailCount workspaceId={workspaceId} />
+              <TaskRailCount id={taskCountId} workspaceId={workspaceId} />
             )}
           </span>
         ))}

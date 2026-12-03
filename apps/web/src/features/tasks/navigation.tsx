@@ -113,12 +113,14 @@ function TaskNavigationRow({
 }
 
 export function AllWorkspacesCount({
+  id,
   workspaceId,
   view,
 }: {
+  id: string;
   workspaceId: string;
   view: ReturnType<typeof useTasks>;
 }) {
   const scope = useTaskScope(workspaceId, 'today', view);
-  return <DueCount tasks={scope.tasks} view={view} />;
+  return <DueCount id={id} tasks={scope.tasks} view={view} />;
 }
