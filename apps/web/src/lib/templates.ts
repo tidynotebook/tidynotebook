@@ -9,16 +9,14 @@
  * rules are pure, so they are tested without a browser.
  */
 import {
+  calendarClockAt,
   cleanFolderPath,
   isTemplatePath,
   templateFolderProblem,
-  type CalendarDate,
   type ClockTime,
-  type TemplateContext,
   type TemplateFolderProblem,
   type TemplateSettings,
 } from '@notesapp/core';
-import { dateOfInstant } from './daily-note.ts';
 import { cachedObject, type MemberSettingsState } from './member-settings.ts';
 import { baseNameOf, displayNoteName, folderOf } from './note-name.ts';
 import type { PaletteChoice, PalettePick } from './palette-items.ts';
@@ -169,27 +167,10 @@ export function templatePalettePick(input: {
 
 /** The time of an instant on the clock of this device. */
 export function timeOfInstant(instant: Date): ClockTime {
-  return {
-    hour: instant.getHours(),
-    minute: instant.getMinutes(),
-    second: instant.getSeconds(),
-  };
+  return calendarClockAt(instant).time;
 }
 
-/**
- * What a template reads when this device fills it at one instant.
- *
- * The date is the date of that instant, unless the caller states the date of
- * the note, as a daily note does (record 0102). The time is always the time
- * of the fill.
- */
-export function templateContextAt(
-  instant: Date,
-  title: string,
-  date: CalendarDate = dateOfInstant(instant),
-): TemplateContext {
-  return { date, time: timeOfInstant(instant), title };
-}
+export { templateContextAt } from '@notesapp/core';
 
 /**
  * The folder to store from what the person typed, or `null` when there is

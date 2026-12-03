@@ -32,7 +32,16 @@ const existing = { workspaceId, fileId, version };
 
 await test('each write maps only to the operations of plan 022', () => {
   for (const [name, operations] of [
-    ['create_note', ['createFile']],
+    [
+      'create_note',
+      [
+        'getDailyNoteSettings',
+        'getAccount',
+        'listFiles',
+        'getFile',
+        'createFile',
+      ],
+    ],
     ['edit_note', ['getFile', 'updateFile']],
     ['move_note', ['getFile', 'updateFile']],
     ['move_note_to_trash', ['getFile', 'deleteFile']],

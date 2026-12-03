@@ -7,15 +7,9 @@
  * choice and the starting text can be
  * tested without a browser and without a store.
  */
-import { fillTemplate, type CalendarDate } from '@notesapp/core';
-import { templateContextAt } from './templates.ts';
+export { newNoteTemplateText } from '@notesapp/core';
 import type { Draft } from '@notesapp/sync';
-import {
-  baseNameOf,
-  displayNoteName,
-  joinNotePath,
-  storageNotePath,
-} from './note-name.ts';
+import { joinNotePath, storageNotePath } from './note-name.ts';
 
 /** The identifiers that the caller draws for one new note. */
 export type NewNoteIds = {
@@ -89,19 +83,4 @@ export function newNoteDraft(input: {
     deleted: false,
     sequence: 1,
   };
-}
-
-/** Fill only a template the person chose, using the new note's actual name. */
-export function newNoteTemplateText(
-  template: string | undefined,
-  path: string,
-  instant: Date,
-  date?: CalendarDate,
-): string {
-  return template === undefined
-    ? ''
-    : fillTemplate(
-        template,
-        templateContextAt(instant, displayNoteName(baseNameOf(path)), date),
-      );
 }

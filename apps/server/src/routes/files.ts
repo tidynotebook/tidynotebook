@@ -596,8 +596,12 @@ export function createFileHandlers(store: WorkspaceStore): HandlerMap {
     listFiles: async (request): Promise<HandlerResult> => {
       const actor = requireActor(request).actor;
       const workspaceId = readText(request.params, 'workspaceId');
+      const path = readOptionalText(request.query, 'path');
       const page = unwrapDomain(
-        await listFiles(store, actor, workspaceId, listingRequest(request)),
+        await listFiles(store, actor, workspaceId, {
+          ...listingRequest(request),
+          ...(path === null ? {} : { path }),
+        }),
       );
       return {
         status: 200,

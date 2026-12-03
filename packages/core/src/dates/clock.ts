@@ -15,3 +15,49 @@ export type ClockTime = {
   /** `0` to `59`. */
   readonly second: number;
 };
+
+export function calendarClockAt(instant: Date, timeZone?: string) {
+  if (timeZone === undefined) {
+    return {
+      date: {
+        year: instant.getFullYear(),
+        month: instant.getMonth() + 1,
+        day: instant.getDate(),
+      },
+      time: {
+        hour: instant.getHours(),
+        minute: instant.getMinutes(),
+        second: instant.getSeconds(),
+      },
+    };
+  }
+  const clock = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    calendar: 'iso8601',
+    numberingSystem: 'latn',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  });
+  const part = Object.fromEntries(
+    clock
+      .formatToParts(instant)
+      .map(({ type, value }) => [type, Number(value)]),
+  );
+  return {
+    date: {
+      year: Number(part.year),
+      month: Number(part.month),
+      day: Number(part.day),
+    },
+    time: {
+      hour: Number(part.hour),
+      minute: Number(part.minute),
+      second: Number(part.second),
+    },
+  };
+}
