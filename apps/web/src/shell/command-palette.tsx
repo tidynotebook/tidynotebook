@@ -249,7 +249,7 @@ export function CommandPalette({
     <Dialog
       open
       onClose={() => onOpenChange(false)}
-      title="Search notes and run actions"
+      title="Search notes, tasks, and actions"
       titleId="command-palette-title"
       hideTitle
       width="command"

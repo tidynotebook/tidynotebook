@@ -15,13 +15,9 @@ cursor.
 You can also press **Ctrl + ,**, or **Cmd + ,** on a Mac. Or open the command
 palette and select **Open Settings**.
 
-On a desktop, Settings has a list of sections on the left: **General**
-(**Appearance and editor**, **Offline**), **Workspace** with the name of the
-workspace (**Daily notes**, **Templates**, **Export and import**) and
-**Account** (**Account**, **Plan and billing**, **Devices**, **API keys and
-apps**). On a phone, Settings fills the screen. Select a section to open it,
-and select **Back** to go back to the list. An administrator also sees the
-**Administration** group: **Accounts**, **Mail**, **Legal documents** and **Reports**.
+On a desktop, Settings lists **Profile**, **Security**, **Preferences** and
+**Workspace** on the left. The **Administration** group is for administrators.
+On a phone, select a section to open it. Select **Back** to return to the list.
 
 Forms and confirmations open inside Settings. They do not add another modal.
 Use **Back**, **Cancel**, or **Done** to return to the section. Escape returns
@@ -39,7 +35,7 @@ browser only. Each section below says which kind it is.
 
 ## Profile
 
-Open **Account** for your name, email, account limits and account deletion.
+Open **Profile** for your name, email, account limits and account deletion.
 
 Your name appears with your account. Select **Edit** next to **Name**, type the
 name and select **Save name**.
@@ -183,9 +179,8 @@ file of the zip has the path of a note that is already there.
 
 ## Account
 
-The **Usage** part of **Account** states how much of its storage limit your account uses. Your
-account owns every note in your workspaces, and no other account can read
-them. Storage and transfer usage use decimal units: 1 GB is 1,000,000,000
+The **Usage** part of **Profile** shows how much of its storage limit your
+account uses. Storage and transfer usage use decimal units: 1 GB is 1,000,000,000
 bytes. Administrator limit fields also use GB. New accounts without a configured
 limit start with 5 GB. Existing stored limits keep their byte values; an old
 5 GiB limit therefore shows as 5.4 GB. No account limit is reduced.
@@ -194,9 +189,9 @@ When the installation has terms and a privacy notice, this section links them.
 
 ## Accounts
 
-Only an administrator sees this Administration section. It holds the sign-up
-policy, invitations and the list of accounts. On a phone, select an account
-to open its details. See [Accounts and invitations](accounts.md).
+The **Users** section holds the sign-up policy, invitations and the list of
+accounts. On a phone, select an account to open its details. See
+[Accounts and invitations](accounts.md).
 
 ## Mail
 
@@ -267,7 +262,7 @@ message asks what to do:
 
 ## Delete account
 
-**Delete account** is in the **Danger zone** at the end of **Account**. It
+**Delete account** is in the **Danger zone** at the end of **Profile**. It
 deletes your account and every note in your workspaces
 for good. It also signs you out on every device. Enter your password to
 confirm. Export your notes first if you want to keep them.

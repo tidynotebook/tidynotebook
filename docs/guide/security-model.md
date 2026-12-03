@@ -83,7 +83,8 @@ MCP accepts only an OAuth access token for its own endpoint. It does not
 accept a browser session or a personal API key. A connected app uses the
 same account rules and limits as the application.
 
-Revoke in **Settings**, under **Connected apps**, ends access at once.
+To end access at once, open **API keys and apps** in **Settings**. Under
+**Connected apps**, select **Revoke** for the app and confirm.
 A password change or reset, a disabled account or a deleted account ends
 every app's access. Revoke cannot remove content that an app receives before
 you revoke access.

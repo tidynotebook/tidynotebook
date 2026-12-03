@@ -11,11 +11,11 @@ These controls are inside **Settings**. Only an administrator sees the
 **Administration** group.
 
 1. Open **Settings**.
-2. Under **Administration**, select **Accounts**, **Mail**, **Legal documents**
+2. Under **Administration**, select **Users**, **Mail**, **Legal documents**
    or **Reports**.
 3. On a phone, select **Back** to return to the section list.
 
-The old accounts address opens the **Accounts** section in Settings.
+The old accounts address opens the **Users** section in Settings.
 
 ## Who is an administrator
 
