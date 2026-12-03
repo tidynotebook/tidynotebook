@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createTask } from '@notesapp/core';
 import {
   actionIconNames,
   formatPaletteActions,
@@ -10,6 +11,7 @@ import {
   pickAnnouncement,
   rankChoices,
   rankNotes,
+  rankTasks,
   searchContent,
   type PaletteAction,
   type PaletteChoice,
@@ -48,6 +50,47 @@ const hits: readonly PaletteHit[] = [
     excerpt: excerpt('', 'roadmap', ' of the year'),
   },
 ];
+
+await test('task search ranks names first and includes saved descriptions', () => {
+  function task(title: string, description: string) {
+    const result = createTask(
+      {
+        id: title,
+        title,
+        description,
+        position: 'a',
+        occurrenceId: '4a39f077-7946-4cf4-a19b-42b76605a729',
+      },
+      {
+        accountId: 'account',
+        workspaceId: 'workspace',
+        role: 'owner',
+        member: () => true,
+        automaticId: null,
+        grantId: null,
+        clientId: null,
+      },
+    );
+    assert.equal(result.kind, 'created');
+    return result.task;
+  }
+  const description = task('Pack the bag', 'Bring the cobalt\ncompass.');
+  const title = task('Find the cobalt compass', '');
+  const trashed = {
+    ...task('Fix the cobalt compass', ''),
+    trashedAt: '2026-01-01T00:00:00Z',
+  };
+  const tasks = [description, trashed, title];
+  assert.deepEqual(rankTasks('  COBALT compass  ', tasks, 2), [
+    { task: title, excerpt: '' },
+    { task: description, excerpt: 'Bring the cobalt compass.' },
+  ]);
+  assert.deepEqual(
+    rankTasks('compass', tasks, 1).map((match) => match.task.id),
+    [title.id],
+  );
+  assert.deepEqual(rankTasks(' ', tasks, 2), []);
+});
 
 await test('an empty query lists the notes that changed last', () => {
   const ranked = rankNotes('', notes, [], 2);
