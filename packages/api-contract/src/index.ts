@@ -17,6 +17,7 @@ export type {
   SecurityRequirement,
 } from './generated/contract.ts';
 export type { RequestSlot } from './validators.ts';
+export { validateLegacyTaskReorder } from './validators.ts';
 export {
   findOperation,
   operations,

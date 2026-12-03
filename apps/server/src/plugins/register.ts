@@ -31,6 +31,7 @@ import {
   requestValidator,
   responseMediaTypes,
   responseValidator,
+  validateLegacyTaskReorder,
 } from '@notesapp/api-contract';
 import {
   classifyError,
@@ -700,7 +701,13 @@ export function registerOperations(
     if (validate === undefined)
       throw new Error(`The contract declares no ${slot} for operation ${id}.`);
     return (data: unknown) => {
-      if (validate(data)) return { value: data };
+      if (
+        validate(data) ||
+        (id === 'updateTask' &&
+          slot === 'body' &&
+          validateLegacyTaskReorder(data))
+      )
+        return { value: data };
       return {
         error: new RequestContractError(slot, describeIssues(validate.errors)),
       };

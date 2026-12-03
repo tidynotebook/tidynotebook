@@ -718,6 +718,98 @@ await test('the largest commit arrives whole at every page size', async () => {
   assert.deepEqual(byLargest.pageSizes, [1, maxFilesPerChangeset]);
 });
 
+await test('v0.29.0 task reorder requests let the rest of the offline queue apply', async () => {
+  const headers = browser(ownerCookie);
+  const path = { workspaceId, taskId: randomUUID() };
+  const deviceId = randomUUID();
+  const mutation = () => ({ mutationId: randomUUID(), deviceId });
+  const created = await createTask({
+    headers,
+    path: { workspaceId },
+    body: {
+      ...mutation(),
+      id: path.taskId,
+      occurrenceId: randomUUID(),
+      position: 'a',
+      title: 'Review the offline queue',
+    },
+  });
+  assert.equal(created.data?.kind, 'applied', JSON.stringify(created.error));
+  const saved = await getTask({ headers, path });
+  assert.ok(saved.data?.task, JSON.stringify(saved.error));
+  const cursor = await highWater();
+  const sendReorder = (payload: unknown) =>
+    server.app.inject({
+      method: 'PATCH',
+      url: '/api/workspaces/' + workspaceId + '/tasks/' + path.taskId,
+      headers: { ...headers, 'content-type': 'application/json' },
+      payload: JSON.stringify(payload),
+    });
+
+  const first = {
+    ...mutation(),
+    seenRevision: 1,
+    command: { kind: 'reorder', position: 'aM' },
+  };
+  const second = {
+    ...mutation(),
+    seenRevision: 2,
+    command: { kind: 'reorder', position: 'aMM' },
+  };
+  const bad = await sendReorder({
+    ...first,
+    command: { ...first.command, title: 'Reject an extra field' },
+  });
+  assert.equal(bad.statusCode, 400, bad.body);
+
+  for (const payload of [first, second, first]) {
+    const answer = await sendReorder(payload);
+    assert.equal(answer.statusCode, 200, answer.body);
+    assert.deepEqual(answer.json(), {
+      kind: 'unchanged',
+      task: saved.data.task,
+      conflicts: [],
+    });
+  }
+  const changed = await sendReorder({
+    ...first,
+    command: { ...first.command, position: 'b' },
+  });
+  assert.equal(changed.statusCode, 409, changed.body);
+  assert.equal(await highWater(), cursor);
+
+  const edit = (
+    seenRevision: number,
+    fields: { title?: string; priority?: 1 },
+  ) =>
+    updateTask({
+      headers,
+      path,
+      body: { ...mutation(), seenRevision, command: { kind: 'edit', fields } },
+    });
+  const otherDevice = await updateTask({
+    headers,
+    path,
+    body: {
+      ...mutation(),
+      deviceId: randomUUID(),
+      seenRevision: 3,
+      command: { kind: 'edit', fields: { title: 'Another device' } },
+    },
+  });
+  assert.deepEqual(otherDevice.data, { kind: 'refused', reason: 'invalid' });
+
+  const title = await edit(3, { title: 'Save the queued edit' });
+  assert.equal(title.data?.kind, 'applied', JSON.stringify(title));
+  const priority = await edit(4, { priority: 1 });
+  assert.equal(priority.data?.kind, 'applied', JSON.stringify(priority));
+  const detail = await getTask({ headers, path });
+  assert.equal(detail.data?.task.position, 'a');
+  assert.equal(detail.data.task.title, 'Save the queued edit');
+  assert.equal(detail.data.task.priority, 1);
+  assert.equal(detail.data.task.revision, 3);
+});
+
 await test('task commands replay their receipts and version one passes task-only commits', async () => {
   const cursor = await highWater();
   const id = randomUUID(),

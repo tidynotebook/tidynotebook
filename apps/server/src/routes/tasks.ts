@@ -1,5 +1,8 @@
 import type { FastifyRequest } from 'fastify';
-import { requestValidator } from '@notesapp/api-contract';
+import {
+  requestValidator,
+  validateLegacyTaskReorder,
+} from '@notesapp/api-contract';
 import {
   requestDigest,
   type CreateTask,
@@ -49,6 +52,8 @@ function commandOf(operation: TaskWriteOperation, body: unknown): TaskWrite {
         return body.command.kind === 'edit'
           ? { ...body.command, seenRevision: body.seenRevision }
           : body.command;
+      if (validateLegacyTaskReorder(body))
+        return { kind: 'legacyReorder', seenRevision: body.seenRevision };
       break;
     case 'completeTask':
       return {
