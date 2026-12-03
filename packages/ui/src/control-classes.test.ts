@@ -55,6 +55,16 @@ import { defaultIconSize } from './icon-grid.ts';
 import { contrastRatio, textContrastMinimum } from './theme.ts';
 import { themes } from './themes/index.ts';
 
+await test('forced colors retain the selected row, field focus and checkbox state', () => {
+  const row = rowClassName({ selected: true });
+  assert.match(row, /forced-colors:outline-1/);
+  assert.match(row, /forced-colors:focus-visible:outline-2/);
+  assert.doesNotMatch(rowClassName(), /forced-colors:outline-1/);
+  assert.match(fieldClassName(), /forced-colors:focus-visible:outline-2/);
+  assert.match(checkboxClassNames().box, /forced-colors:appearance-auto/);
+  assert.match(checkboxClassNames().mark, /forced-colors:peer-checked:hidden/);
+});
+
 await test('task properties use the facts type and a full touch target', () => {
   const classes = buttonClassName({ variant: 'ghost', size: 'property' }).split(
     ' ',

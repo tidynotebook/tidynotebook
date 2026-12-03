@@ -101,6 +101,7 @@ import {
   idleAttachmentPreview,
   type AttachmentPreview,
 } from './attachment-preview.ts';
+import { useOnline } from '../editor/save-status.tsx';
 import { useNow } from '../../shell/now.ts';
 
 /** How many history entries one page requests. */
@@ -231,6 +232,7 @@ function HistoryDetail({
   // screen takes the instant as a value that moves and not as one reading of
   // the clock. The early returns below stand between this line and the rows.
   const now = useNow();
+  const online = useOnline();
   const requestSync = useRequestSync();
   const [head, setHead] = useState<FileHead>({ status: 'loading' });
   const [items, setItems] = useState<readonly HistoryRevisionItem[]>([]);
@@ -477,10 +479,14 @@ function HistoryDetail({
   }
 
   /** Restores one revision as a new child of the current head. */
-  async function restore(targetRevisionId: string): Promise<void> {
+  async function restore(
+    targetRevisionId: string,
+    savedAt: string,
+  ): Promise<void> {
     if (head.status !== 'ready' || head.headRevisionId === null || busy) return;
     setBusy(true);
     setActionError(null);
+    setActionMessage('');
     const result = await restoreRevision({
       path: { workspaceId, fileId },
       body: {
@@ -520,7 +526,7 @@ function HistoryDetail({
     // the note keeps the replaced text until the safety interval comes round.
     requestSync();
     setActionMessage(
-      'That text is back as the newest version. Every earlier version is kept.',
+      `Restored “${displayNoteName(head.path)}” to the version ${savedAt}. The previous version stays in history.`,
     );
     await reloadHistory();
   }
@@ -608,6 +614,9 @@ function HistoryDetail({
         )}
         {actionError === null ? null : (
           <Notice tone="problem" message={actionError} />
+        )}
+        {online || !restorable || items.length < 2 ? null : (
+          <Notice tone="info" message="Connect to restore a version." />
         )}
         {historyError === null ? null : (
           <Notice tone="problem" message={historyError} />
@@ -703,10 +712,13 @@ function HistoryDetail({
                               <Button
                                 variant="secondary"
                                 size="compact"
-                                disabled={busy || !restorable}
+                                disabled={!online || busy || !restorable}
                                 label={`Restore the version ${label.toLowerCase()}, ${day.label}`}
                                 onClick={() => {
-                                  void restore(item.revisionId);
+                                  void restore(
+                                    item.revisionId,
+                                    `${label.toLowerCase()} (${day.label})`,
+                                  );
                                 }}
                               >
                                 Restore

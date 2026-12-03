@@ -35,7 +35,7 @@
  * is never hidden: `./live-preview.ts` draws it quiet, so the source stays
  * on the screen for editing and for a copy.
  */
-import { prepareImageRemoval } from './image-removal.ts';
+import { imageReferenceAt, trackImageReference } from './image-removal.ts';
 import { syntaxTree } from '@codemirror/language';
 import {
   Prec,
@@ -188,7 +188,7 @@ export type RichWidgetResolvers = {
 
 /** The picture that a press on an image widget asks the host to open. */
 export type ImageOpenRequest = {
-  readonly opener: HTMLButtonElement;
+  readonly focusOpener: () => boolean;
   /** Removes only the selected reference, when the note permits editing. */
   readonly remove?: (() => boolean) | undefined;
   /** The address the widget shows: a local blob address or an HTTPS one. */
@@ -811,16 +811,41 @@ class RichWidgetType extends WidgetType {
       open.setAttribute('aria-label', label);
       open.title = label;
       open.addEventListener('click', (): void => {
+        const editor = this.editor;
+        const source = this.widget.source;
+        const reference =
+          editor === null
+            ? undefined
+            : trackImageReference(editor, editor.posAtDOM(parent), source);
         this.resolvers.onOpenImage?.({
-          opener: open,
-          remove:
-            this.editor === null
-              ? undefined
-              : prepareImageRemoval(
-                  this.editor,
-                  this.editor.posAtDOM(parent),
-                  this.widget.source,
+          focusOpener: () => {
+            let button: HTMLButtonElement | undefined = open;
+            if (!open.isConnected && editor !== null) {
+              const position = reference?.position();
+              if (position == null) return false;
+              button = Array.from(
+                editor.contentDOM.querySelectorAll<HTMLButtonElement>(
+                  `.${imageOpenClassName}`,
                 ),
+              ).find((candidate) => {
+                const widget = candidate.parentElement;
+                return (
+                  widget !== null &&
+                  imageReferenceAt(
+                    editor.state,
+                    editor.posAtDOM(widget),
+                    source,
+                  )?.from === position
+                );
+              });
+            }
+            button?.focus({ preventScroll: true });
+            return (
+              button !== undefined &&
+              button.ownerDocument.activeElement === button
+            );
+          },
+          remove: reference?.remove,
           url: view.url,
           alt: view.alt,
           destination: this.widget.destination,

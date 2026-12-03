@@ -31,10 +31,11 @@ the bottom of the sidebar tells you where your work is.
 
 1. Open the note.
 2. Open the note menu in the header, named **Note actions**, and select
-   **History**. History needs a connection.
+   **Version history**. History and restore need a connection.
 3. Find the version that you want. Each row says when the version was saved,
    for example `Saved at 14:32`.
-4. Select **Restore** on that row.
+4. Select **Restore** on that row. The message above the list gives the name
+   of the note and the saved time of the version you restored.
 
 The old text comes back as a new newest version. The application rewinds
 nothing and removes no version, so you can go back again.

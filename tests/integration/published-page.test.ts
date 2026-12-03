@@ -812,7 +812,7 @@ await test('a link over one note opens that note and lists nothing', async () =>
   assert.ok(other.html.includes('This link is not available.'));
 });
 
-await test('a password link shows a form and answers one set of words', async () => {
+await test('a password link gives generic feedback after a rejected submit', async () => {
   const locked = await publish(
     { kind: 'folder', path: 'notes/trip' },
     'a-strong-link-password',
@@ -830,6 +830,7 @@ await test('a password link shows a form and answers one set of words', async ()
     /<main class="[^"]*\bmin-h-dvh\b[^"]*\bmax-w-sm\b[^"]*\bjustify-center\b/,
   ];
   for (const shape of lockedPage) assert.match(shut.html, shape);
+  assert.doesNotMatch(shut.html, /published-access-error/);
   assert.ok(!shut.html.includes('day-two'));
 
   const wrong = await openPublishedPage({
@@ -838,9 +839,15 @@ await test('a password link shows a form and answers one set of words', async ()
   });
   const wrongHtml = String(wrong.data ?? '');
   assert.equal(responseOf(wrong.response).status, 200);
-  // The same words and the same form as a link that was never opened.
   assert.ok(wrongHtml.includes('This link needs a password.'));
   for (const shape of lockedPage) assert.match(wrongHtml, shape);
+  const failure =
+    /<p id="published-access-error"[^>]* role="alert">Could not open this link\.<\/p>/;
+  assert.match(wrongHtml, failure);
+  assert.match(
+    wrongHtml,
+    /<input [^>]*name="password"[^>]* aria-describedby="published-access-error"/,
+  );
   assert.ok(!wrongHtml.includes('day-two'));
 
   const right = await openPublishedPage({
@@ -850,6 +857,7 @@ await test('a password link shows a form and answers one set of words', async ()
   const rightHtml = String(right.data ?? '');
   assert.equal(responseOf(right.response).status, 200);
   assert.ok(rightHtml.includes('day-two'));
+  assert.doesNotMatch(rightHtml, failure);
   // Every address of the page carries the ticket, because the page holds no
   // script that could add one (decision 0046).
   assert.match(rightHtml, /ticket=[A-Za-z0-9_-]{22,}/);

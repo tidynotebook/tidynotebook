@@ -103,6 +103,7 @@ import {
   nameStillPending,
 } from '../../lib/note-name-commit.ts';
 import { shouldFocusNewNoteOnOpen } from '../../lib/note-name-input.ts';
+import { HeadingLinkTarget, useHeadingLinks } from './heading-links.tsx';
 import { useHeadingName } from './heading-name.ts';
 import { duplicateNote as makeCopy } from '../notes/duplicate-note.ts';
 import { NoteSide } from './note-side.tsx';
@@ -240,6 +241,7 @@ export function NoteEditor(props: NoteEditorProps): ReactNode {
   );
   return (
     <ActiveNoteScope>
+      <HeadingLinkTarget />
       <LongNoteMetricsScope initialText={props.initialText}>
         <NoteEditorBody
           {...props}
@@ -1369,7 +1371,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
     setNotice: setEditorNotice,
   });
 
-  const copyNote = useCopyNote(viewRef);
+  const copyNote = useCopyNote(viewRef, workspaceId, fileId);
 
   /** The editor view of this working copy, for the menu of a table. */
   const currentView = useCallback((): EditorView | null => viewRef.current, []);
@@ -1385,17 +1387,12 @@ const NoteEditorBody = memo(function NoteEditorBody({
   }, [workspaceId, fileId]);
 
   const printNote = usePrintNote(
-    fileId,
-    () => ({
-      text: textReaderRef.current(),
-      path: validPathRef.current,
-      workspaceId,
-      store,
-      accountId,
-      recentAttachments,
-    }),
+    { fileId, workspaceId, store, accountId, recentAttachments },
+    textReaderRef,
+    validPathRef,
     setEditorNotice,
   );
+  const headingLinks = useHeadingLinks(viewRef, workspaceId, fileId);
 
   // Register note actions without replacing them on each keystroke.
   const noteScreenActions = useMemo<NoteScreenActions>(
@@ -1414,6 +1411,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
       // registers nothing, and the frame imports no editor code (record
       // 0177).
       formatRows: () => formatPaletteRows(formatContextRef.current),
+      headingLinkAction: headingLinks.action,
       insertTemplate,
     }),
     [
@@ -1425,6 +1423,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
       exportMarkdown,
       printNote,
       copyNote.run,
+      headingLinks.action,
       publishNote,
       runFormat,
       insertTemplate,
@@ -1479,6 +1478,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
         presence={<NotePresence people={liveNote.others} />}
         initialText={initialText}
         onCopyText={copyNote.run}
+        onCopyLink={copyNote.link}
         onMoveToFolder={onMoveToFolder}
         onDuplicate={duplicateNote}
         onAttachImage={attachImage}
@@ -1564,12 +1564,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
               onRemoved={imageUndo.removed}
               onClose={() => setOpenImage(null)}
               returnFocus={() => {
-                const opener = openImage?.opener;
-                if (opener?.isConnected) {
-                  opener.focus({ preventScroll: true });
-                  if (opener.ownerDocument.activeElement === opener) return;
-                }
-                currentView()?.focus();
+                if (!openImage?.focusOpener()) currentView()?.focus();
               }}
             />
           </div>
@@ -1592,7 +1587,7 @@ const NoteEditorBody = memo(function NoteEditorBody({
           />
         </div>
       </div>
-      {imageUndo.toast ?? copyNote.toast}
+      {imageUndo.toast ?? headingLinks.toast ?? copyNote.toast}
     </Inset>
   );
 });

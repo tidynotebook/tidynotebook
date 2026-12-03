@@ -10,7 +10,7 @@ import { noteMarkdown, parsedWhole } from './language.ts';
 import {
   imageReferenceAt,
   imageRemovalTarget,
-  prepareImageRemoval,
+  trackImageReference,
 } from './image-removal.ts';
 
 /** Publish the complete parse before tests inspect image syntax. */
@@ -38,13 +38,16 @@ await test('only the selected repeated reference is removed and removal can be u
       state = parsedWhole(state.update(spec).state);
     },
   };
-  const remove = prepareImageRemoval(view, source.length + 2, source);
+  const reference = trackImageReference(view, source.length + 2, source);
+  const remove = reference?.remove;
   assert.ok(remove !== undefined);
   view.dispatch({ changes: { from: 0, insert: 'Before\n' } });
+  assert.equal(reference?.position(), 'Before\n'.length + source.length + 2);
   assert.equal(remove(), true);
   assert.equal(state.doc.toString(), `Before\n${source}\n\n\n`);
   const removed = state.doc.toString();
   assert.equal(remove(), false);
+  assert.equal(reference?.position(), null);
   assert.equal(
     undo({
       state,
@@ -82,7 +85,7 @@ await test('changed references and read-only notes refuse removal', () => {
       state = parsedWhole(state.update(spec).state);
     },
   };
-  const remove = prepareImageRemoval(view, 0, source);
+  const remove = trackImageReference(view, 0, source)?.remove;
   assert.ok(remove !== undefined);
   view.dispatch({ changes: { from: 2, to: 5, insert: 'New' } });
   assert.equal(remove(), false);
@@ -94,7 +97,9 @@ await test('changed references and read-only notes refuse removal', () => {
       EditorState.readOnly.of(true),
     ],
   });
-  assert.equal(prepareImageRemoval(view, 0, source), undefined);
+  const reference = trackImageReference(view, 0, source);
+  assert.equal(reference?.position(), 0);
+  assert.equal(reference?.remove, undefined);
   assert.equal(imageReferenceAt(state, 0, 'wrong image'), null);
 });
 
@@ -114,7 +119,7 @@ await test('a mapped reference that becomes code is not removed', () => {
       state = parsedWhole(state.update(spec).state);
     },
   };
-  const remove = prepareImageRemoval(view, prefix.length, source);
+  const remove = trackImageReference(view, prefix.length, source)?.remove;
   assert.ok(remove !== undefined);
   view.dispatch({ changes: { from: 0, insert: '```\n' } });
   const code = state.doc.toString();

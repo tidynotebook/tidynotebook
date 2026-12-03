@@ -1,4 +1,9 @@
-import { overlayGap, overlayMargin, placeOverlay } from './overlay-position.ts';
+import {
+  overlayGap,
+  overlayMargin,
+  overlaySpace,
+  placeOverlay,
+} from './overlay-position.ts';
 import { followVisibleArea, readVisibleArea } from './visible-area.ts';
 
 let active: { anchor: HTMLElement; close: () => void } | undefined;
@@ -23,12 +28,17 @@ export function showTooltip(
   active?.close();
 
   const tip = document.createElement('span');
+  const disclosureTree = anchor.matches('[data-row-disclosure]')
+    ? anchor.closest('[role="tree"]')
+    : null;
   tip.setAttribute('role', 'tooltip');
   tip.setAttribute('aria-hidden', 'true');
-  tip.className = 'fixed inset-auto z-70 m-0 py-1';
+  tip.className = disclosureTree
+    ? 'pointer-events-none fixed inset-auto z-70 m-0 w-max bg-transparent'
+    : 'fixed inset-auto z-70 m-0 py-1';
   const surface = document.createElement('span');
   surface.className =
-    'block wrap-anywhere rounded-lg border border-overlay-edge bg-overlay p-2 text-secondary text-strong shadow-overlay';
+    'pointer-events-auto block wrap-anywhere rounded-lg border border-overlay-edge bg-overlay p-2 text-secondary text-strong shadow-overlay';
   surface.textContent = text;
   tip.append(surface);
   (anchor.closest('[data-notes-dialog-root]') ?? document.body).append(tip);
@@ -48,9 +58,28 @@ export function showTooltip(
   const { signal } = events;
   const place = (): void => {
     const screen = readVisibleArea();
+    const rect = anchor.getBoundingClientRect();
+    if (disclosureTree !== null) {
+      // Nested rows can put their disclosure farther to the right.
+      let right = rect.right;
+      for (const disclosure of disclosureTree.querySelectorAll(
+        '[data-row-disclosure]',
+      ))
+        right = Math.max(right, disclosure.getBoundingClientRect().right);
+      const space = overlaySpace(screen);
+      const left = right + overlayGap;
+      if (left < space.right) {
+        surface.style.maxWidth = `${String(space.right - left)}px`;
+        const height = tip.getBoundingClientRect().height;
+        const center = rect.top + (rect.height - height) / 2;
+        tip.style.top = `${String(Math.max(space.top, Math.min(center, space.bottom - height)))}px`;
+        tip.style.left = `${String(left)}px`;
+        return;
+      }
+    }
     surface.style.maxWidth = `${String(screen.right - screen.left - 2 * overlayMargin)}px`;
     const position = placeOverlay({
-      anchor: anchor.getBoundingClientRect(),
+      anchor: rect,
       overlay: tip.getBoundingClientRect(),
       screen,
       align: 'start',

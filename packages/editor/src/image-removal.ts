@@ -73,23 +73,31 @@ export function removeImageSpec(state: EditorState): TransactionSpec | null {
   });
 }
 
-/** The viewer gets one guarded action, never an attachment deletion command. */
-export function prepareImageRemoval(
+/** Track the selected reference while the viewer is open. */
+export function trackImageReference(
   view: Pick<EditorView, 'state' | 'composing'> & {
     readonly dispatch: (spec: TransactionSpec) => void;
   },
   position: number,
   source: string,
-): (() => boolean) | undefined {
-  if (view.state.readOnly) return undefined;
+):
+  | {
+      readonly position: () => number | null;
+      readonly remove?: (() => boolean) | undefined;
+    }
+  | undefined {
   const target = imageReferenceAt(view.state, position, source);
   if (target === null) return undefined;
   view.dispatch({ effects: selectImage.of(target) });
-  return () => {
+  const remove = (): boolean => {
     if (view.composing) return false;
     const spec = removeImageSpec(view.state);
     if (spec === null) return false;
     view.dispatch(spec);
     return true;
+  };
+  return {
+    position: () => view.state.field(imageRemovalTarget, false)?.from ?? null,
+    remove: view.state.readOnly ? undefined : remove,
   };
 }

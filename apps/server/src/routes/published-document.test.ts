@@ -48,7 +48,7 @@ await test('a link that opens nothing names it and the one way on', () => {
   assert.ok(!html.includes('<script'));
 });
 
-await test('a locked link shows the form and the same words every time', () => {
+await test('a locked link shows a password form ready for input', () => {
   const html = documentOf({ kind: 'locked' });
   assert.match(html, new RegExp(`<h1 [^>]*>${lockedSentence}</h1>`));
   assert.ok(html.includes(lockedHint));
@@ -58,9 +58,24 @@ await test('a locked link shows the form and the same words every time', () => {
   assert.ok(html.includes('method="post"'));
   assert.ok(html.includes('name="password"'));
   assert.ok(html.includes('type="password"'));
+  assert.doesNotMatch(html, /aria-invalid|published-access-error/);
   // The form names the address of the page, so an unlock returns to it.
   assert.ok(html.includes('action="/published/abc"'));
   assert.ok(!html.includes('<script'));
+});
+
+await test('a rejected password keeps focus and identifies the invalid field', () => {
+  const html = publishedDocument({
+    view: { kind: 'locked' },
+    stylesheets: [],
+    formAction: '/published/abc',
+    accessFailed: true,
+  });
+  assert.match(
+    html,
+    /<input [^>]*name="password"[^>]* autofocus [^>]*aria-invalid="true" aria-describedby="published-access-error"/,
+  );
+  assert.match(html, /id="published-access-error"[^>]* role="alert"/);
 });
 
 await test('a page with no content is one short block in the middle', () => {
