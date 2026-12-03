@@ -716,6 +716,50 @@ await test('leaving a clean accepted document does not replace another draft', a
   await store.close();
 });
 
+await test('an unchanged document checkpoint keeps a buffer ahead of its document', async () => {
+  const backend = createBackend('checkpoint-before-append');
+  const store = await openLocalStore(origin, backend.options());
+  const account = randomUUID();
+  const workspace = randomUUID();
+  const file = randomUUID();
+  const versionText = 'accepted body\n';
+  const draft = draftOf(
+    account,
+    workspace,
+    file,
+    'copy-a',
+    versionText + 'last key\n',
+    {
+      baseRevisionId: 'rev-1',
+    },
+  );
+  try {
+    await cacheHeldNote(store, account, workspace, file, versionText);
+    assert.equal(
+      await store.checkpoint(draft, null, { kind: 'document', epoch: 1 }),
+      null,
+    );
+    assert.deepEqual(await store.pending(account, workspace), []);
+  } finally {
+    await store.close();
+  }
+
+  const reopened = await openLocalStore(origin, backend.options());
+  try {
+    const cached = await reopened.readCachedNote(account, workspace, file);
+    assert.equal(cached?.text, draft.text);
+    assert.ok(cached?.document);
+    assert.equal(readDocumentText(cached.document.bytes), versionText);
+    assert.equal(
+      (await reopened.readFileSaveSnapshot(account, workspace, file))
+        .hasUncheckpointedDraft,
+      true,
+    );
+  } finally {
+    await reopened.close();
+  }
+});
+
 await test('a cached local deletion does not reopen accepted content', async () => {
   const backend = createBackend('deleted-cache');
   const store = await openLocalStore(origin, backend.options());
@@ -6061,6 +6105,76 @@ await test('a checkpoint of an open note refuses a note whose document is not he
       null,
     );
   } finally {
+    await store.close();
+  }
+});
+
+await test('a feed page between the checkpoint read and write keeps both edits', async (context) => {
+  const backend = createBackend('checkpoint-feed-race');
+  const store = await openLocalStore(origin, backend.options());
+  const feed = await openLocalStore(origin, backend.options());
+  const account = randomUUID();
+  const workspace = randomUUID();
+  const file = randomUUID();
+  try {
+    const head = await cacheHeldNote(store, account, workspace, file, 'body\n');
+    const local = typeInto(head, 'body\nlocal key\n');
+    const remote = typeInto(head, 'remote key\nbody\n');
+    const draft = draftOf(
+      account,
+      workspace,
+      file,
+      'copy-a',
+      readDocumentText(local.document),
+      {
+        baseRevisionId: 'rev-1',
+      },
+    );
+    await store.appendNoteWork(
+      account,
+      workspace,
+      file,
+      1,
+      local.update,
+      draft.workingCopyId,
+    );
+
+    const digest = crypto.subtle.digest.bind(crypto.subtle);
+    let feedApplied = false;
+    // The first digest runs after the read transaction and before the write.
+    context.mock.method(
+      crypto.subtle,
+      'digest',
+      async (...args: Parameters<typeof digest>) => {
+        await feedPage(
+          feed,
+          account,
+          workspace,
+          file,
+          readDocumentText(remote.document),
+          { kind: 'update', bytes: remote.update },
+          1,
+          '2',
+        );
+        feedApplied = true;
+        return digest(...args);
+      },
+      { times: 1 },
+    );
+
+    const entry = await store.checkpoint(draft, null, {
+      kind: 'document',
+      epoch: 1,
+    });
+    assert.equal(feedApplied, true, 'the feed ran before the checkpoint write');
+    const revision = entry?.input.revisions[0];
+    assert.ok(revision);
+    assert.equal(
+      await store.readRevisionText(account, workspace, revision.id),
+      'remote key\nbody\nlocal key\n',
+    );
+  } finally {
+    await feed.close();
     await store.close();
   }
 });
