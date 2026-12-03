@@ -383,6 +383,7 @@ export { PreviewSurface } from './preview-surface.tsx';
 export { Dialog as Sheet } from './dialog.tsx';
 
 export * from './frame-classes.ts';
+export * from './format-toolbar-classes.ts';
 export { ApplicationContent, FrameNotices } from './application-content.tsx';
 export { NavigationHeading } from './navigation-heading.tsx';
 export { FieldPopover as Popover } from './field-popover.tsx';
