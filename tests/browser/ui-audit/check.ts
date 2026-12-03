@@ -1352,8 +1352,22 @@ export function checkLayout(options: CheckOptions) {
 
   if (state === 'note-plan') {
     const rows = shown(document, '.cm-np-list-line');
-    const bullet = rows.find((line) => !line.querySelector('.cm-np-task'));
+    const bullet = rows.find((line) => line.querySelector('.cm-np-bullet'));
+    const marker = bullet?.querySelector('.cm-np-bullet');
     const anchor = bullet?.querySelector('.cm-np-list-body');
+    if (marker && anchor) {
+      const glyph = document.createRange();
+      glyph.selectNodeContents(marker);
+      const gap = bounds(anchor).left - glyph.getBoundingClientRect().right;
+      if (gap < 2 || gap > 8)
+        add('C2 mark spacing', 'Markdown bullet text gap', `${round(gap)} px`);
+    } else {
+      add(
+        'C2 mark spacing',
+        'Markdown bullet text gap',
+        'Missing bullet or text',
+      );
+    }
     if (anchor)
       for (const line of rows.filter((item) =>
         item.querySelector('.cm-np-task'),
