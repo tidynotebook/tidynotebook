@@ -1,6 +1,7 @@
 /** The six read mappings of plan 022. Only the contract port reaches data. */
 import { Buffer } from 'node:buffer';
-import { workspaceRoles } from '@notesapp/core';
+import { normalizePath, workspaceRoles } from '@notesapp/core';
+import { classifyUrl } from '@notesapp/markdown';
 import {
   decodeWorkspaceCursor,
   encodeWorkspaceCursor,
@@ -166,6 +167,19 @@ async function cursorPage(
     ? { workspaceId, fileId: text(input, 'fileId') }
     : { workspaceId };
   const cursor = input.cursor;
+  const attachments = !history && input.mode === 'attachments';
+  const templates = !history && input.mode === 'templates';
+  let folder = typeof input.folder === 'string' ? input.folder : undefined;
+  if (templates) {
+    if (folder !== undefined || input.trash === true)
+      throw new ToolFailure(
+        'Template mode uses the live notes in the workspace template folder. Leave out folder and trash.',
+      );
+    const settings = await readContract(call, 'getTemplateSettings', {
+      params: { workspaceId },
+    });
+    folder = text(settings, 'folder');
+  }
   let limit = number(input, 'limit', defaultToolPageSize);
   for (;;) {
     const query = {
@@ -174,9 +188,12 @@ async function cursorPage(
       ...(!history
         ? {
             sort: typeof input.sort === 'string' ? input.sort : 'updated',
-            ...(typeof input.folder === 'string'
-              ? { folder: input.folder }
-              : {}),
+            ...(folder === undefined ? {} : { folder }),
+            ...(attachments
+              ? { kind: 'attachment' }
+              : templates
+                ? { kind: 'note' }
+                : {}),
           }
         : {}),
     };
@@ -204,13 +221,21 @@ async function cursorPage(
             restoredFrom: entry.restoredFrom,
           }))
       : entries
-          .filter((entry) => entry.kind === 'note')
-          .map((entry) => ({
-            ...noteIdentity(workspaceId, entry),
-            version: entry.headRevisionId,
-          }));
+          .filter(
+            (entry) => entry.kind === (attachments ? 'attachment' : 'note'),
+          )
+          .map((entry) => {
+            const item = noteIdentity(workspaceId, entry);
+            return {
+              ...item,
+              ...(attachments
+                ? { name: item.path.slice(item.path.lastIndexOf('/') + 1) }
+                : {}),
+              version: entry.headRevisionId,
+            };
+          });
     const body = {
-      [history ? 'revisions' : 'notes']: items,
+      [history ? 'revisions' : attachments ? 'attachments' : 'notes']: items,
       nextCursor: nullableText(answer, 'nextCursor'),
     };
     if (fits(body)) return body;
@@ -222,7 +247,7 @@ const listNotes = readTool(
   {
     name: 'list_notes',
     description:
-      'List notes by path or latest change. Give folder for a folder and its subfolders, or an empty folder string for root notes. Set trash to true for deleted notes and versions. Pass nextCursor with the same options to continue. A page can be empty when it contains only attachments.',
+      'List notes by path or latest change. Use mode templates for the template folder or mode attachments for private attachment metadata. Give folder to filter by path, or an empty string for root. Set trash to true for deleted files. Pass nextCursor with the same options to continue.',
     inputSchema: objectSchema(
       {
         workspaceId: idSchema,
@@ -231,15 +256,20 @@ const listNotes = readTool(
         sort: { enum: ['path', 'updated'] },
         trash: { type: 'boolean' },
         folder: { type: 'string', maxLength: 1024 },
+        mode: { enum: ['templates', 'attachments'] },
       },
       ['workspaceId'],
     ),
     outputSchema: objectSchema(
-      { notes: arraySchema(summarySchema), nextCursor: nextCursorSchema },
-      ['notes', 'nextCursor'],
+      {
+        notes: arraySchema(summarySchema),
+        attachments: arraySchema(summarySchema),
+        nextCursor: nextCursorSchema,
+      },
+      ['nextCursor'],
     ),
   },
-  ['listFiles', 'listDeletedFiles'],
+  ['listFiles', 'listDeletedFiles', 'getTemplateSettings'],
   (input, call) => cursorPage(input, call, false),
 );
 
@@ -250,6 +280,35 @@ function splitPair(text: string, position: number): boolean {
     before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff
   );
 }
+async function readNoteId(
+  input: Record<string, unknown>,
+  workspaceId: string,
+  call: ContractCall,
+) {
+  if (typeof input.fileId === 'string') return input.fileId;
+  const raw = text(input, 'path');
+  const source = typeof input.fromPath === 'string' ? input.fromPath : '';
+  let candidate = raw;
+  if (source !== '' || raw.startsWith('/notes/')) {
+    const link = classifyUrl(raw, source);
+    if (link.kind === 'note') return link.id;
+    if (link.kind === 'relative') candidate = link.path;
+    else if (link.kind === 'fragment') candidate = source;
+    else throw new ToolFailure('Give a private note link in this workspace.');
+  }
+  const path = normalizePath(candidate);
+  if (!path.ok) throw new ToolFailure('Give a stored note path ending in .md.');
+  const page = await readContract(call, 'listFiles', {
+    params: { workspaceId },
+    query: { path: path.value, limit: 1 },
+  });
+  const note = rows(page, 'files')[0];
+  if (!note || note.kind !== 'note')
+    throw new ToolFailure(
+      'No live note uses this path. Use search_notes or list_notes to select a note.',
+    );
+  return text(note, 'fileId');
+}
 export async function readNotePage(
   input: Record<string, unknown>,
   call: ContractCall,
@@ -258,7 +317,8 @@ export async function readNotePage(
   const continuation =
     typeof input.cursor === 'string' ? decodeNoteCursor(input.cursor) : null;
   const workspaceId = continuation?.workspaceId ?? text(input, 'workspaceId');
-  const fileId = continuation?.fileId ?? text(input, 'fileId');
+  const fileId =
+    continuation?.fileId ?? (await readNoteId(input, workspaceId, call));
   const offset = continuation?.offset ?? number(input, 'offset', 0);
   const version = continuation?.version ?? input.version;
   if (offset > 0 && version === undefined)
@@ -356,30 +416,36 @@ export const noteTextPageSchema = objectSchema(
   [...noteRequired, 'version', 'text', 'offset', 'nextOffset'],
 );
 
+const noteReadFields = {
+  version: idSchema,
+  offset: offsetSchema,
+  heading: headingSchema,
+  headingOccurrence: headingOccurrenceSchema,
+};
 const readNote = readTool(
   {
     name: 'read_note',
     description:
-      'Read a note by workspaceId and fileId. Give version for earlier text. Use the exact Markdown heading to read one section. Set headingOccurrence for a repeated heading, counting from 1. To get the next page, pass its nextCursor as cursor.',
+      'Read a note by workspaceId and fileId, or by its stored path. To follow a relative Markdown link, give its destination as path and the source note path as fromPath. Give version for earlier text. Use an exact heading and headingOccurrence to read one repeated section. Pass nextCursor as cursor to continue.',
     inputSchema: {
       type: 'object',
       oneOf: [
+        objectSchema({ ...noteInput, ...noteReadFields }, noteKeys),
         objectSchema(
           {
-            ...noteInput,
-            version: idSchema,
-            offset: offsetSchema,
-            heading: headingSchema,
-            headingOccurrence: headingOccurrenceSchema,
+            workspaceId: idSchema,
+            path: noteProperties.path,
+            fromPath: noteProperties.path,
+            ...noteReadFields,
           },
-          noteKeys,
+          ['workspaceId', 'path'],
         ),
         objectSchema({ cursor: noteCursorSchema }, ['cursor']),
       ],
     },
     outputSchema: noteTextPageSchema,
   },
-  ['getFile', 'getRevision'],
+  ['getFile', 'getRevision', 'listFiles'],
   (input, call) => readNotePage(input, call),
 );
 

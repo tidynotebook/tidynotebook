@@ -71,6 +71,12 @@ cursor as an opaque string.
 Update programs that used one request to get every workspace. For MCP clients,
 see [Page through workspaces](mcp.md#page-through-workspaces).
 
+## Filter workspace files
+
+Use `kind=note` or `kind=attachment` with `listFiles` or `listDeletedFiles`
+to select the type of file before pagination. Keep the same filter when you
+pass `nextCursor` as `cursor`.
+
 ## Move a task or note to Trash
 
 Use `trashTask` and `restoreTask` to move a task to and from Trash. Set

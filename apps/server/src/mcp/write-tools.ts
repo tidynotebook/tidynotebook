@@ -6,11 +6,21 @@ import {
   dailyNoteText,
   dailyTargetSchema,
   findDailyNote,
+  readZone,
 } from './daily-note.ts';
 import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 import { compileSchema, type OperationId } from '@notesapp/api-contract';
-import { requestDigest } from '@notesapp/core';
+import {
+  isTemplatePath,
+  newNoteTemplateText,
+  requestDigest,
+} from '@notesapp/core';
+import {
+  mapRelativeReferences,
+  MarkdownLimitError,
+  portableRelativePath,
+} from '@notesapp/markdown';
 import type { Tool } from '@modelcontextprotocol/server';
 import { createDocumentService } from '@notesapp/storage-server';
 import { toolMutationId } from './mutation-id.ts';
@@ -278,13 +288,21 @@ const createNote = writeTool(
   {
     name: 'create_note',
     description:
-      'Create a note at a free path with its whole text. To open a daily note, pass daily instead of path and text. An empty daily object opens today. If the daily note is missing, the server creates it from the daily note settings and template.',
+      'Create a note at a free path. Give text, templateFileId to fill a named template, or copyFromFileId to copy saved text and links. Pass daily instead of path to open or create a daily note. An empty daily object opens today.',
     inputSchema: {
       type: 'object',
       oneOf: [
         objectSchema(
           { workspaceId: idSchema, path: pathSchema, text: textSchema },
           ['workspaceId', 'path', 'text'],
+        ),
+        objectSchema(
+          { workspaceId: idSchema, path: pathSchema, templateFileId: idSchema },
+          ['workspaceId', 'path', 'templateFileId'],
+        ),
+        objectSchema(
+          { workspaceId: idSchema, path: pathSchema, copyFromFileId: idSchema },
+          ['workspaceId', 'path', 'copyFromFileId'],
         ),
         objectSchema({ workspaceId: idSchema, daily: dailyTargetSchema }, [
           'workspaceId',
@@ -293,17 +311,61 @@ const createNote = writeTool(
       ],
     },
   },
-  dailyNoteOperations,
+  [...dailyNoteOperations, 'getTemplateSettings'],
   async (input, call) => {
     const workspaceId = text(input, 'workspaceId');
     if (input.daily !== undefined)
       return openDailyNote(call, workspaceId, input.daily);
-    return createNoteAt(
-      call,
-      workspaceId,
-      text(input, 'path'),
-      text(input, 'text'),
-    );
+    const path = text(input, 'path').normalize('NFC');
+    if (typeof input.text === 'string')
+      return createNoteAt(call, workspaceId, path, input.text);
+    const template = typeof input.templateFileId === 'string';
+    const fileId = template
+      ? text(input, 'templateFileId')
+      : text(input, 'copyFromFileId');
+    const file = await writeContract(call, 'getFile', {
+      params: { workspaceId, fileId },
+      query: { content: 'text' },
+    });
+    if (file.kind !== 'note' || file.head === null)
+      throw new ToolFailure('Select a live note to use as the source.');
+    const from = text(file, 'path');
+    let source = text(record(file.head), 'text');
+    if (template) {
+      const settings = await writeContract(call, 'getTemplateSettings', {
+        params: { workspaceId },
+      });
+      if (!isTemplatePath(from, text(settings, 'folder')))
+        throw new ToolFailure(
+          'Select a template from list_notes with mode templates.',
+        );
+      source = newNoteTemplateText(
+        source,
+        path,
+        new Date(),
+        undefined,
+        await readZone(call),
+      );
+    }
+    if (
+      from.slice(0, from.lastIndexOf('/') + 1) !==
+      path.slice(0, path.lastIndexOf('/') + 1)
+    ) {
+      try {
+        source = mapRelativeReferences(
+          source,
+          from,
+          (target, fragment) => portableRelativePath(path, target) + fragment,
+        ).text;
+      } catch (error) {
+        if (error instanceof MarkdownLimitError)
+          throw new ToolFailure(
+            'There are too many links to move safely. Choose a path in the source folder.',
+          );
+        throw error;
+      }
+    }
+    return createNoteAt(call, workspaceId, path, source);
   },
 );
 async function restoreTarget(

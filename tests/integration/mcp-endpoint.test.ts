@@ -12,6 +12,7 @@ import {
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import sharp from 'sharp';
 import {
   configureClient,
   signInWithPassword,
@@ -33,7 +34,10 @@ import {
   getRevision,
   updateFile,
   updateDailyNoteSettings,
+  updateTemplateSettings,
   updatePreferences,
+  uploadAttachment,
+  finalizeAttachment,
   listFiles,
   listHistory,
   listBacklinks,
@@ -3035,6 +3039,126 @@ try {
     assert.ok(full.data?.document);
     assert.equal(projected.response?.status, 200);
     assert.deepEqual(projected.data, { ...full.data, document: null });
+  });
+
+  await test('agents find templates, create and copy notes, and follow private links', async () => {
+    const folder = 'Blueprints';
+    const settings = await updateTemplateSettings({
+      headers: browserHeaders,
+      path: { workspaceId },
+      body: { folder },
+    });
+    assert.equal(
+      settings.response?.status,
+      200,
+      JSON.stringify(settings.error),
+    );
+    const templateFileId = await seedNote(
+      workspaceId,
+      `${folder}/Review.md`,
+      '# {{title}}\n\n[Guide](../Reference.md#guide)',
+    );
+    const found = success(
+      await callRead('list_notes', { workspaceId, mode: 'templates' }),
+    );
+    assert.deepEqual(
+      items(found, 'notes').map((item) => item.fileId),
+      [templateFileId],
+    );
+
+    const path = 'Projects/Weekly/Review.md';
+    const created = success(
+      await callWrite('create_note', { workspaceId, path, templateFileId }),
+    );
+    const saved = success(await callRead('read_note', { workspaceId, path }));
+    assert.equal(saved.fileId, created.fileId);
+    assert.equal(saved.text, '# Review\n\n[Guide](../../Reference.md#guide)');
+
+    const copyPath = 'Scratch/Copy.md';
+    const copied = success(
+      await callWrite('create_note', {
+        workspaceId,
+        path: copyPath,
+        copyFromFileId: created.fileId,
+      }),
+    );
+    assert.equal(
+      success(
+        await callRead('read_note', { workspaceId, fileId: copied.fileId }),
+      ).text,
+      '# Review\n\n[Guide](../Reference.md#guide)',
+    );
+    for (const target of [
+      { path: '../Reference.md#guide', fromPath: copyPath },
+      { path: `/notes/${backlinkId}` },
+    ]) {
+      const linked = success(
+        await callRead('read_note', { workspaceId, ...target }),
+      );
+      assert.equal(linked.fileId, backlinkId);
+    }
+  });
+
+  await test('agents page through attachment metadata without reading note text or bytes', async () => {
+    const image = await sharp({
+      create: { width: 2, height: 2, channels: 3, background: '#208080' },
+    })
+      .png()
+      .toBuffer();
+    const file = new File([image], 'example.png', { type: 'image/png' });
+    const upload = await uploadAttachment({
+      headers: browserHeaders,
+      path: { workspaceId },
+      body: { file },
+    });
+    assert.equal(upload.response?.status, 201, JSON.stringify(upload.error));
+    assert.ok(upload.data);
+    const { objectId, digest } = upload.data;
+    const fileId = randomUUID();
+    const revisionId = randomUUID();
+    const folder = 'MCP attachments';
+    const path = `${folder}/example.png`;
+    await seedNote(
+      workspaceId,
+      `${folder}/Before the attachment.md`,
+      'A note.',
+    );
+    const finalized = await finalizeAttachment({
+      headers: browserHeaders,
+      path: { workspaceId, objectId },
+      body: {
+        fileId,
+        revisionId,
+        path,
+        digest,
+        mutationId: randomUUID(),
+        deviceId: 'mcp-integration',
+      },
+    });
+    assert.equal(
+      finalized.response?.status,
+      200,
+      JSON.stringify(finalized.error),
+    );
+    const found = success(
+      await callRead('list_notes', {
+        workspaceId,
+        mode: 'attachments',
+        folder,
+        sort: 'path',
+        limit: 1,
+      }),
+    );
+    assert.deepEqual(
+      items(found, 'attachments').map((item) => [
+        item.fileId,
+        item.path,
+        item.name,
+        item.version,
+      ]),
+      [[fileId, path, file.name, revisionId]],
+    );
+    assert.equal(found.nextCursor, null);
   });
 
   await test('agents open and append to the daily note with the saved layout, template and time zone', async () => {

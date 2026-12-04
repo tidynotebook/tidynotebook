@@ -18,6 +18,7 @@ get:
     - $ref: '../components/parameters/PageLimit.yaml'
     - $ref: '../components/parameters/FileSort.yaml'
     - $ref: '../components/parameters/FolderFilter.yaml'
+    - $ref: '../components/parameters/FileKindFilter.yaml'
     - name: path
       in: query
       required: false
