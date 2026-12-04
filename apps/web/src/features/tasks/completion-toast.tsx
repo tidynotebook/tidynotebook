@@ -89,7 +89,7 @@ function TaskCompletionToastCard({
       align="end"
       announce={false}
       truncateMessage
-      onDismiss={busy || failure ? undefined : () => feedback.dismiss(notice)}
+      onDismiss={busy ? undefined : () => feedback.dismiss(notice)}
       onFocus={(event) => {
         if (event.currentTarget.contains(event.relatedTarget)) return;
         previousFocus.current =
