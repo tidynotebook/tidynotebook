@@ -32,6 +32,19 @@ import {
 import { readFile } from 'node:fs/promises';
 import { root } from './workspace.mjs';
 
+await test('interface text rejects en and em dash characters', () => {
+  const result = scanSource(
+    'apps/web/src/label.tsx',
+    'const label = "Load\\u2014then open"; const heading = <p>Steps 1\u20133</p>;',
+  );
+  assert.equal(result.filter(({ rule }) => rule === 'long-dash').length, 2);
+  const page = scanDocument(
+    'apps/web/index.html',
+    '<title>First\u2014next</title>',
+  );
+  assert.equal(page.filter(({ rule }) => rule === 'long-dash').length, 1);
+});
+
 // The fixtures below are disposable trees under the system temporary
 // directory. They are never committed as application code.
 const checker = fileURLToPath(
@@ -896,6 +909,7 @@ await test('the normalised repository root runs the icon generation check', asyn
   try {
     for (const path of [
       'tools/check-design-rules.mjs',
+      'tools/check-docs.mjs',
       'tools/generate-icons.mjs',
       '.prettierrc.json',
       'apps/server/src/auth/email-logo.ts',

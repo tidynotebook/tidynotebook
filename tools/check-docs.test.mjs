@@ -89,6 +89,25 @@ await test('a complete tree passes', () => {
   );
 });
 
+await test('guide and instruction text reject en and em dash characters', () => {
+  const result = check({
+    'AGENTS.md': '# Instructions\n\nKeep the notes\u2014read them.\n',
+    'packages/core/AGENTS.md': '# Core\n\nUse steps 1\u20134.\n',
+    '.agents/skills/fixture/SKILL.md': '# Fixture\n\nType\u2014then wait.\n',
+    '.cursor/rules/fixture.mdc': 'A\u2013B\n',
+    'docs/guide/quickstart.md': '# Guide\n\nOpen the app\u2014then sign in.\n',
+  });
+  assert.equal(result.status, 1, result.output);
+  for (const name of [
+    'AGENTS.md:3',
+    'packages/core/AGENTS.md:3',
+    '.agents/skills/fixture/SKILL.md:3',
+    '.cursor/rules/fixture.mdc:1',
+    'docs/guide/quickstart.md:3',
+  ])
+    assert.ok(result.output.includes(`${name}: Use a hyphen`), result.output);
+});
+
 await test('the link reader skips absolute links, anchors and code', () => {
   assert.deepEqual(
     relativeLinks(
