@@ -1417,48 +1417,46 @@ export function SettingsModal({
                     </FixedDialogLayout>
                   ) : (
                     <Stack fill hidden={activeAction !== null}>
-                      <Stack fill className={settingsContentClassName()}>
-                        <ScrollCueRegion data-settings-scroll="">
-                          <Stack
-                            gap={{ fine: 6, coarse: 4 }}
-                            padX={{ fine: 6, coarse: 4 }}
-                            className="ui-settings-sections"
-                            hidden={activeAction !== null}
-                            inert={activeAction !== null}
+                      <ScrollCueRegion data-settings-scroll="">
+                        <Stack
+                          gap={{ fine: 6, coarse: 4 }}
+                          padX={{ fine: 6, coarse: 4 }}
+                          className={`ui-settings-sections ${settingsContentClassName()}`}
+                          hidden={activeAction !== null}
+                          inert={activeAction !== null}
+                        >
+                          <SettingsTopicContext.Provider
+                            value={{ hiddenTitles, helpSection: null }}
                           >
-                            <SettingsTopicContext.Provider
-                              value={{ hiddenTitles, helpSection: null }}
-                            >
-                              {activePage?.path === 'export-import' ? (
-                                <Stack gap={2}>
-                                  <SectionHeading
-                                    label={<>Workspace</>}
-                                    divider
-                                  />
-                                  <Card responsive>
-                                    {activePage.sections.map((key, index) => (
-                                      <Stack key={key}>
-                                        {index === 0 ? null : (
-                                          <Inset padX={{ fine: 0, coarse: 4 }}>
-                                            <Divider />
-                                          </Inset>
-                                        )}
-                                        {sectionBodies[key]}
-                                      </Stack>
-                                    ))}
-                                  </Card>
+                            {activePage?.path === 'export-import' ? (
+                              <Stack gap={2}>
+                                <SectionHeading
+                                  label={<>Workspace</>}
+                                  divider
+                                />
+                                <Card responsive>
+                                  {activePage.sections.map((key, index) => (
+                                    <Stack key={key}>
+                                      {index === 0 ? null : (
+                                        <Inset padX={{ fine: 0, coarse: 4 }}>
+                                          <Divider />
+                                        </Inset>
+                                      )}
+                                      {sectionBodies[key]}
+                                    </Stack>
+                                  ))}
+                                </Card>
+                              </Stack>
+                            ) : (
+                              activePage?.sections.map((key) => (
+                                <Stack key={key} gap={2}>
+                                  {sectionBodies[key]}
                                 </Stack>
-                              ) : (
-                                activePage?.sections.map((key) => (
-                                  <Stack key={key} gap={2}>
-                                    {sectionBodies[key]}
-                                  </Stack>
-                                ))
-                              )}
-                            </SettingsTopicContext.Provider>
-                          </Stack>
-                        </ScrollCueRegion>
-                      </Stack>
+                              ))
+                            )}
+                          </SettingsTopicContext.Provider>
+                        </Stack>
+                      </ScrollCueRegion>
                       {activePage?.path === 'members' &&
                       (currentWorkspace?.role === 'owner' ||
                         currentWorkspace?.role === 'admin') ? (

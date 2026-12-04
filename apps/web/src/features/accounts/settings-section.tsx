@@ -1,7 +1,6 @@
 import {
   Card,
   Button,
-  Inline,
   Stack,
   ListRow,
   SectionHeading,
@@ -260,21 +259,8 @@ export function SettingChoiceRow({
       buttonRef={buttonRef}
       label={label}
       help={help.trim() ? <WrapText>{help}</WrapText> : undefined}
-      value={
-        valueIcon === undefined ? (
-          value
-        ) : (
-          <Inline as="span" gap={2} align="center" className="min-w-0">
-            {valueIcon}
-            <span
-              className={`min-w-0 truncate ${stackValueOnPhone ? 'narrow-coarse:whitespace-normal narrow-coarse:wrap-anywhere' : ''}`}
-              title={value}
-            >
-              {value}
-            </span>
-          </Inline>
-        )
-      }
+      value={value}
+      valueIcon={valueIcon}
       trailing={{ kind: 'chevron' }}
       disabled={disabled}
       onClick={onClick}

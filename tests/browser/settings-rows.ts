@@ -47,3 +47,63 @@ assert.equal(
   '[]',
   `Controls outside the shared edge: ${differences}`,
 );
+
+browser('set', 'viewport', '1440', '520');
+browser('find', 'role', 'button', 'click', '--name', 'Edit name', '--exact');
+browser(
+  'wait',
+  '[data-settings-scroll][data-scroll-end-hidden="true"]',
+  '--timeout',
+  '10000',
+);
+const footerGap = Number(
+  browser(
+    'eval',
+    `(() => {
+  const scroller = document.querySelector('[data-settings-scroll]');
+  return scroller.closest('.ui-settings-content').getBoundingClientRect().bottom -
+    scroller.getBoundingClientRect().bottom;
+})()`,
+  ),
+);
+assert.ok(
+  Math.abs(footerGap) <= 1,
+  `Profile has an empty ${footerGap} px footer gap.`,
+);
+
+const dailySettings = `${origin}/api/workspaces/${workspace}/daily-note-settings`;
+browser(
+  'network',
+  'route',
+  dailySettings,
+  '--body',
+  JSON.stringify({
+    folder: 'LayoutFixture/' + 'LongFolderName'.repeat(12),
+    templateFileId: null,
+    openOnStart: false,
+    format: 'YYYY-MM-DD',
+  }),
+);
+try {
+  browser('set', 'viewport', '1440', '900');
+  browser('open', `${origin}/w/${workspace}?settings=daily-notes`);
+  const value = 'button[aria-label="Folder"] [title^="LayoutFixture/"]';
+  browser('wait', value, '--timeout', '10000');
+  const iconsKeepSize = browser(
+    'eval',
+    `(() => {
+    const text = document.querySelector(${JSON.stringify(value)});
+    const icons = [...text.parentElement.querySelectorAll('svg')];
+    return text.scrollWidth > text.clientWidth && icons.length === 2 && icons.every(
+      (icon) => Math.abs(icon.getBoundingClientRect().width - Number(icon.getAttribute('width'))) < 1,
+    );
+  })()`,
+  );
+  assert.equal(
+    iconsKeepSize,
+    'true',
+    'The folder text must shorten while both icons keep their size.',
+  );
+} finally {
+  browser('network', 'unroute', dailySettings);
+}

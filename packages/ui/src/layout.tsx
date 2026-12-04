@@ -311,6 +311,7 @@ export function ListRow({
   helpId,
   details,
   value,
+  valueIcon,
   trailing,
   control: customControl,
   labelTone,
@@ -335,6 +336,7 @@ export function ListRow({
   readonly helpId?: string;
   readonly details?: ReactNode;
   readonly value?: ReactNode;
+  readonly valueIcon?: ReactNode;
   readonly trailing?: RowTrailing;
   readonly density?: RowDensity;
   readonly control?: ReactNode;
@@ -359,7 +361,7 @@ export function ListRow({
   const control =
     customControl ??
     (trailing?.kind === 'chevron' ? (
-      <ChevronRightIcon />
+      <ChevronRightIcon className="shrink-0" />
     ) : trailing?.kind === 'value' && !setting ? (
       <span className="inline-block w-4 shrink-0" aria-hidden="true" />
     ) : trailing?.kind === 'switch' ? (
@@ -393,7 +395,11 @@ export function ListRow({
     ) : null);
   const body = structured ? (
     <>
-      {leading}
+      {setting && leading ? (
+        <span className="inline-flex shrink-0">{leading}</span>
+      ) : (
+        leading
+      )}
       <span
         data-setting-text={setting ? '' : undefined}
         className={`ui-settings-copy text-left flex min-w-0 flex-1 flex-col gap-0.5 ${setting ? 'wrap-anywhere' : ''} ${details && !leading ? 'col-span-2' : ''} ${stackControl ? `${controlColumn} narrow-coarse:-col-end-1` : ''}`}
@@ -414,11 +420,14 @@ export function ListRow({
           </span>
         ) : null}
       </span>
-      {value !== undefined || control ? (
+      {value !== undefined || valueIcon || control ? (
         <span
           data-setting-control={setting ? '' : undefined}
           className={`ui-settings-control inline-flex min-w-0 shrink-0 items-center justify-end gap-2 text-body text-muted ${setting && !details ? 'h-7 coarse:h-5' : ''} ${textValue && value !== undefined && !details ? 'max-w-1/2' : ''} ${stackControl ? `${controlColumn} narrow-coarse:-col-end-1 narrow-coarse:h-auto narrow-coarse:max-w-full` : ''}`}
         >
+          {valueIcon === undefined ? null : (
+            <span className="inline-flex shrink-0">{valueIcon}</span>
+          )}
           {textValue && value !== undefined ? (
             <span
               className={`min-w-0 ${details ? 'wrap-anywhere' : 'truncate'} ${setting ? 'text-right' : ''} ${stackControl ? 'narrow-coarse:whitespace-normal narrow-coarse:wrap-anywhere' : ''}`}
