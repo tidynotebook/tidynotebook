@@ -593,11 +593,7 @@ function TaskListContent({
   const olderCompletions = history &&
     !view.loading &&
     (history.available || history.failed) && (
-      <Button
-        variant="ghost"
-        disabled={history.busy}
-        onClick={() => void history.more()}
-      >
+      <Button variant="ghost" disabled={history.busy} onClick={history.more}>
         {history.failed ? 'Try again' : 'Load older completions'}
       </Button>
     );
