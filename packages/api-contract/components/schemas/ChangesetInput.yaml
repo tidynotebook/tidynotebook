@@ -21,6 +21,9 @@ properties:
     allOf:
       - $ref: './ExpectedHeads.yaml'
     description: The precondition of every file that the changeset changes.
+  strictHeads:
+    type: boolean
+    description: Refuse the whole changeset if any expected head differs from the current head.
   revisions:
     type: array
     description: >-

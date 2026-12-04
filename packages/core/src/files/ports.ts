@@ -230,6 +230,7 @@ export type PageRequest = {
 export type FilePageRequest = PageRequest & {
   readonly sort: FileSort;
   readonly path?: string;
+  readonly folder?: string;
 };
 
 /**

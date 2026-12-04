@@ -2202,6 +2202,135 @@ try {
     assert.equal(current.head.revisionId, restored.version);
     assert.equal(current.history.revisions.length, 3);
   });
+  await test('note batches create, move, trash and restore the selected notes', async () => {
+    const create = {
+      workspaceId,
+      requestId: randomUUID(),
+      items: [
+        { path: 'Batch source/Blue.md', text: 'Sample project handoff.' },
+        { path: 'Batch source/Red.md', text: 'Sample project handoff.' },
+      ],
+    };
+    const created = success(await callWrite('create_note', create));
+    assert.deepEqual(
+      success(await callWrite('create_note', create, 'legacy')),
+      created,
+    );
+    const hits = items(
+      success(
+        await callRead('search_notes', {
+          workspaceId,
+          query: 'sample project handoff',
+        }),
+      ),
+      'hits',
+    );
+    assert.equal(hits.length, 2);
+    const keys = (answer: Record<string, unknown>) =>
+      items(answer, 'results').map((row) => {
+        const note = object(row.note);
+        return {
+          fileId: stringField(note, 'fileId'),
+          version: stringField(note, 'version'),
+        };
+      });
+    const move = {
+      workspaceId,
+      folder: 'Batch archive/December',
+      items: hits.map(({ fileId, version }) => ({ fileId, version })),
+    };
+    const moved = success(await callWrite('move_note', move));
+    assert.deepEqual(
+      success(await callWrite('move_note', move, 'legacy')),
+      moved,
+    );
+    assert.ok(
+      items(moved, 'results').every((row) =>
+        stringField(object(row.note), 'path').startsWith(
+          'Batch archive/December/',
+        ),
+      ),
+    );
+    const page = success(
+      await callRead('list_notes', {
+        workspaceId,
+        folder: 'Batch archive',
+        sort: 'path',
+        limit: 1,
+      }),
+    );
+    assert.equal(items(page, 'notes').length, 1);
+    const next = success(
+      await callRead('list_notes', {
+        workspaceId,
+        folder: 'Batch archive',
+        sort: 'path',
+        limit: 1,
+        cursor: page.nextCursor,
+      }),
+    );
+    assert.equal(items(next, 'notes').length, 1);
+
+    const observed = keys(moved);
+    const edited = observed[0];
+    assert.ok(edited);
+    const held = await heldIncremental('commit', 'move_note');
+    const pending = callRead(
+      'move_note',
+      { workspaceId, folder: 'Batch archive/Aborted', items: observed },
+      'modern',
+      write,
+      held.target,
+    );
+    try {
+      await waitForHeld(held, pending);
+      await browserEdit(edited.fileId, 'A concurrent edit.');
+      held.release.resolve();
+      failure(await pending, /Read the note again/);
+    } finally {
+      held.release.resolve();
+      await pending;
+      await held.target.close();
+    }
+    const listed = success(
+      await callRead('list_notes', {
+        workspaceId,
+        folder: 'Batch archive/December',
+      }),
+    );
+    const trashInput = {
+      workspaceId,
+      items: items(listed, 'notes').map(({ fileId, version }) => ({
+        fileId,
+        version,
+      })),
+    };
+    assert.equal(trashInput.items.length, 2);
+    const trashed = success(await callWrite('delete_note', trashInput));
+    assert.deepEqual(
+      success(await callWrite('delete_note', trashInput, 'legacy')),
+      trashed,
+    );
+    const trash = success(
+      await callRead('list_notes', {
+        workspaceId,
+        folder: 'Batch archive',
+        trash: true,
+      }),
+    );
+    assert.equal(items(trash, 'notes').length, 2);
+    const restore = { workspaceId, action: 'restore', items: keys(trashed) };
+    const restored = success(await callWrite('delete_note', restore));
+    assert.deepEqual(
+      success(await callWrite('delete_note', restore, 'legacy')),
+      restored,
+    );
+    assert.ok(
+      items(restored, 'results').every(
+        (entry) => object(entry.note).deleted === false,
+      ),
+    );
+  });
 
   await test('incremental calls serve both eras, create separate History versions, and deduplicate a lost answer', async () => {
     for (const era of ['modern', 'legacy']) {

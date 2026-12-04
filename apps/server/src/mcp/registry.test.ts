@@ -26,6 +26,9 @@ await test('the production registry pins the scopes and operations of every note
           'listFiles',
           'getFile',
           'createFile',
+          'getMutationReceipt',
+          'getRevision',
+          'commitChangeset',
         ],
       ],
       [
@@ -39,7 +42,17 @@ await test('the production registry pins the scopes and operations of every note
           'restoreRevision',
         ],
       ],
-      ['move_note', 'notes:write', ['getFile', 'updateFile']],
+      [
+        'move_note',
+        'notes:write',
+        [
+          'getFile',
+          'updateFile',
+          'getMutationReceipt',
+          'getRevision',
+          'commitChangeset',
+        ],
+      ],
       ['move_note_to_trash', 'notes:write', ['getFile', 'deleteFile']],
       [
         'delete_note',
@@ -50,6 +63,7 @@ await test('the production registry pins the scopes and operations of every note
           'getMutationReceipt',
           'getRevision',
           'restoreFile',
+          'commitChangeset',
         ],
       ],
       [

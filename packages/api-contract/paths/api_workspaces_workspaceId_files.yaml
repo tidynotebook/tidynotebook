@@ -17,6 +17,7 @@ get:
     - $ref: '../components/parameters/FilePageCursor.yaml'
     - $ref: '../components/parameters/PageLimit.yaml'
     - $ref: '../components/parameters/FileSort.yaml'
+    - $ref: '../components/parameters/FolderFilter.yaml'
     - name: path
       in: query
       required: false

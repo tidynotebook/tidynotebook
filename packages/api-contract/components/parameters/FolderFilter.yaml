@@ -1,0 +1,8 @@
+name: folder
+in: query
+style: form
+explode: true
+description: List files below this folder. An empty string lists files at the root.
+schema:
+  type: string
+  maxLength: 1024

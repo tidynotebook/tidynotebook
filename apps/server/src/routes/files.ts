@@ -23,6 +23,7 @@ import {
   listDeletedFiles,
   listFiles,
   markdownContent,
+  normalizePath,
   readFile,
   readHeadForWrite,
   readMutationReceipt,
@@ -407,6 +408,13 @@ export function listingRequest(request: FastifyRequest): FilePageRequest {
   const cursor = readProperty(request.query, 'cursor');
   const limit = readProperty(request.query, 'limit');
   const sort = fileSort(readProperty(request.query, 'sort'));
+  const folder = readOptionalText(request.query, 'folder');
+  const normalized =
+    folder === null || folder === '' ? null : normalizePath(folder, 'folder');
+  if (normalized && !normalized.ok)
+    throw new RequestContractError('query', [
+      { path: '/folder', message: 'Give a valid workspace folder path.' },
+    ]);
   const position = typeof cursor === 'string' ? cursor : null;
   if (position !== null && decodeFileCursor(position, sort) === null)
     throw new RequestContractError('query', [
@@ -419,6 +427,7 @@ export function listingRequest(request: FastifyRequest): FilePageRequest {
     cursor: position,
     limit: typeof limit === 'number' ? limit : defaultPageSize,
     sort,
+    ...(folder === null ? {} : { folder: normalized?.value ?? folder }),
   };
 }
 
@@ -885,7 +894,13 @@ export function createFileHandlers(store: WorkspaceStore): HandlerMap {
         body,
       );
       const accepted = unwrapDomain(
-        await commitChangeset(store, actor, changeset, digest),
+        await commitChangeset(
+          store,
+          actor,
+          changeset,
+          digest,
+          readProperty(body, 'strictHeads') === true ? 'strict' : 'rebase',
+        ),
       );
       return {
         status: 200,

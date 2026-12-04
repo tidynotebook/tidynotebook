@@ -16,6 +16,13 @@ import {
 } from '@notesapp/core';
 import { files } from '../schema.ts';
 
+export function listingFolder(folder: string | undefined): SQL | undefined {
+  if (folder === undefined) return undefined;
+  return folder === ''
+    ? sql`strpos(${files.path}, '/') = 0`
+    : sql`starts_with(${files.path}, ${folder + '/'})`;
+}
+
 /**
  * The position that a file listing continues from, or `null` for its front.
  *

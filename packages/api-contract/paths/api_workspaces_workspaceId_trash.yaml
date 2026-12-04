@@ -17,6 +17,7 @@ get:
     - $ref: '../components/parameters/FilePageCursor.yaml'
     - $ref: '../components/parameters/PageLimit.yaml'
     - $ref: '../components/parameters/FileSort.yaml'
+    - $ref: '../components/parameters/FolderFilter.yaml'
   responses:
     '200':
       $ref: '../components/responses/DeletedFileList.yaml'
