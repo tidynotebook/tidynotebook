@@ -83,15 +83,36 @@ export function reopenTask(
     latest.workspaceId !== task.workspaceId
   )
     return { kind: 'refused', reason: 'later_completion' };
+  // The generated occurrence identifies the deadline set by this completion.
+  // A deadline edit can keep that ID after the repeat rule was removed.
+  const restoreSchedule =
+    task.due !== null &&
+    latest.due !== null &&
+    task.due.time === latest.due.time &&
+    task.occurrenceId !== task.deadlineEditedOccurrenceId &&
+    task.occurrenceId ===
+      followingOccurrenceId(latest.occurrenceId, task.due.date);
+  const schedule = restoreSchedule
+    ? {
+        occurrenceId: latest.occurrenceId,
+        due: latest.due,
+        reminders: task.reminders.map((reminder) =>
+          reminder.kind === 'absolute' &&
+          !reminder.spent &&
+          reminder.occurrenceId === task.occurrenceId
+            ? { ...reminder, occurrenceId: latest.occurrenceId }
+            : reminder,
+        ),
+      }
+    : {};
   return {
     kind: 'reopened',
     completionId,
     task: {
       ...task,
+      ...schedule,
       state: 'open',
       revision: task.revision + 1,
-      occurrenceId: latest.occurrenceId,
-      due: latest.due,
     },
   };
 }

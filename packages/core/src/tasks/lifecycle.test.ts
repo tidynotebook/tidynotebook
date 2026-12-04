@@ -92,6 +92,128 @@ await test('retries of Complete and Reopen cannot undo later work', () => {
     },
   );
 });
+
+await test('reopening a one-time task keeps the deadline saved after completion', () => {
+  const task = { ...example(), repeat: null };
+  const done = completeForReopen(task);
+  const due = { date: '2026-12-11', time: '10:00' };
+  const edit = applyTaskCommand(
+    done.task,
+    { kind: 'edit', fields: { due, title: 'Review the new budget' } },
+    commandContext,
+  );
+  assert.ok(edit.kind === 'applied');
+  const reopened = reopenTask(
+    edit.task,
+    done.completion,
+    done.completion.id,
+    ctx.role,
+  );
+  assert.ok(reopened.kind === 'reopened');
+  assert.deepEqual(reopened.task.due, due);
+  assert.equal(reopened.task.title, 'Review the new budget');
+  assert.equal(reopened.task.state, 'open');
+});
+
+await test('reopening a repeat keeps a later deadline and its occurrence', () => {
+  const done = completeForReopen(example());
+  const due = { date: '2026-12-11', time: '10:00' };
+  const nextOccurrenceId = '82051c56-4918-42f2-b737-62a714544395';
+  const edit = applyTaskCommand(
+    done.task,
+    { kind: 'edit', fields: { due }, nextOccurrenceId },
+    commandContext,
+  );
+  assert.ok(edit.kind === 'applied');
+  const reopened = reopenTask(
+    edit.task,
+    done.completion,
+    done.completion.id,
+    ctx.role,
+  );
+  assert.ok(reopened.kind === 'reopened');
+  assert.deepEqual(reopened.task.due, due);
+  assert.equal(reopened.task.occurrenceId, nextOccurrenceId);
+});
+
+await test('reopening a repeat rolls back its deadline and preserves a new reminder and repeat rule', () => {
+  const task = example();
+  const done = completeForReopen(task);
+  assert.ok(task.repeat);
+  const repeat = { ...task.repeat, interval: 2 };
+  const edited = applyTaskCommand(
+    done.task,
+    { kind: 'edit', fields: { repeat } },
+    commandContext,
+  );
+  assert.ok(edited.kind === 'applied');
+  const reminder = {
+    id: 'absolute',
+    kind: 'absolute',
+    date: '2026-12-07',
+    time: '10:00',
+    occurrenceId: done.task.occurrenceId,
+    spent: false,
+  } as const;
+  const reminded = applyTaskCommand(
+    edited.task,
+    { kind: 'addReminder', reminder },
+    commandContext,
+  );
+  assert.ok(reminded.kind === 'applied');
+  const reopened = reopenTask(
+    reminded.task,
+    done.completion,
+    done.completion.id,
+    ctx.role,
+  );
+  assert.ok(reopened.kind === 'reopened');
+  assert.deepEqual(reopened.task.due, task.due);
+  assert.deepEqual(reopened.task.repeat, repeat);
+  assert.deepEqual(reopened.task.reminders, [
+    ...task.reminders,
+    { ...reminder, occurrenceId: task.occurrenceId },
+  ]);
+});
+
+await test('reopening keeps a deadline edited back to the advanced date after repeat was removed', () => {
+  const done = completeForReopen(example());
+  const advanced = done.task.due;
+  const moved = applyTaskCommand(
+    { ...done.task, repeat: null },
+    { kind: 'edit', fields: { due: { date: '2026-12-11', time: '09:00' } } },
+    commandContext,
+  );
+  assert.ok(moved.kind === 'applied');
+  const movedBack = applyTaskCommand(
+    moved.task,
+    { kind: 'edit', fields: { due: advanced } },
+    commandContext,
+  );
+  assert.ok(movedBack.kind === 'applied');
+  const reopened = reopenTask(
+    movedBack.task,
+    done.completion,
+    done.completion.id,
+    ctx.role,
+  );
+  assert.ok(reopened.kind === 'reopened');
+  assert.deepEqual(reopened.task.due, advanced);
+  assert.equal(reopened.task.occurrenceId, done.task.occurrenceId);
+});
+
+function completeForReopen(task: ReturnType<typeof example>) {
+  const done = completeTask(task, {
+    occurrenceId: task.occurrenceId,
+    completionId: 'completion',
+    accountId: ctx.accountId,
+    role: ctx.role,
+    at: commandContext.at,
+    today: '2026-11-30',
+  });
+  assert.ok(done.kind === 'completed');
+  return done;
+}
 await test('a stale field edit merges only fields untouched since the seen revision', () => {
   const task = { ...example(), revision: 3 };
   const outcome = applyTaskCommand(

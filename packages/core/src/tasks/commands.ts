@@ -167,7 +167,8 @@ function applyEdit(
         }
       : {};
   if (automatic.reminders) changed.push('reminders');
-  if (changed.includes('due') && (task.repeat || fields.repeat)) {
+  const deadlineChanged = changed.includes('due');
+  if (deadlineChanged && (task.repeat || fields.repeat)) {
     if (
       !command.nextOccurrenceId ||
       command.nextOccurrenceId === task.occurrenceId
@@ -180,6 +181,7 @@ function applyEdit(
         ...source,
         ...automatic,
         occurrenceId: command.nextOccurrenceId,
+        deadlineEditedOccurrenceId: command.nextOccurrenceId,
       },
       [...changed, 'occurrenceId'],
       conflicts,
@@ -188,7 +190,12 @@ function applyEdit(
   }
   return applyChanges(
     task,
-    { ...fields, ...source, ...automatic },
+    {
+      ...fields,
+      ...source,
+      ...automatic,
+      ...(deadlineChanged && { deadlineEditedOccurrenceId: task.occurrenceId }),
+    },
     changed,
     conflicts,
     ctx.member,

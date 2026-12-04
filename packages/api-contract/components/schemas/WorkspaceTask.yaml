@@ -32,6 +32,10 @@ properties:
     $ref: ./Uuid.yaml
   occurrenceId:
     $ref: ./Uuid.yaml
+  deadlineEditedOccurrenceId:
+    $ref: ./Uuid.yaml
+    readOnly: true
+    description: The occurrence of the most recent deadline edit, when known.
   position:
     type: string
     minLength: 1

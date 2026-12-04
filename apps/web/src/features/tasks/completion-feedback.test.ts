@@ -283,4 +283,29 @@ await test('a second click queues Undo after the pending offline completion and 
       revision: next.revision + 2,
     },
   );
+
+  queue.splice(1);
+  const due = { date: '2026-12-08', time: '10:00' };
+  const editedOccurrenceId = 'de69c6f5-31a7-4b6c-979b-c41e2ccb65bf';
+  enqueue({
+    operation: 'updateTask',
+    taskId: task.id,
+    body: {
+      deviceId: body.deviceId,
+      mutationId: editedOccurrenceId,
+      seenRevision: next.revision,
+      command: { kind: 'edit', fields: { due, title: 'Saved offline' } },
+    },
+  });
+  enqueue({
+    operation: 'reopenTask',
+    taskId: task.id,
+    body: { ...body, mutationId: 'reopen-after-edit' },
+  });
+  const restoredEdit = project();
+  assert.deepEqual(restoredEdit.completions, []);
+  const edited = restoredEdit.tasks.find(({ id }) => id === task.id);
+  assert.deepEqual(edited?.due, due);
+  assert.equal(edited?.occurrenceId, editedOccurrenceId);
+  assert.equal(edited?.title, 'Saved offline');
 });

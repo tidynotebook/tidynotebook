@@ -4397,6 +4397,10 @@ export type WorkspaceTask = {
     id: Uuid;
     workspaceId: Uuid;
     occurrenceId: Uuid;
+    /**
+     * The occurrence of the most recent deadline edit, when known.
+     */
+    readonly deadlineEditedOccurrenceId?: Uuid;
     position: string;
     revision: number;
     state: 'open' | 'completed';

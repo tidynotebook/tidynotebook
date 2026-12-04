@@ -115,6 +115,11 @@ export function applyPendingTasks(
                 : {
                     ...command.body.command,
                     seenRevision: command.body.seenRevision,
+                    ...(command.body.command.kind === 'edit' && {
+                      nextOccurrenceId:
+                        command.body.command.nextOccurrenceId ??
+                        command.body.mutationId,
+                    }),
                   }
               : command.operation === 'trashTask'
                 ? {

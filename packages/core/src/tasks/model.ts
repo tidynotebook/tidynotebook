@@ -36,6 +36,7 @@ export interface Task extends TaskFields {
   readonly revision: number;
   readonly state: 'open' | 'completed';
   readonly occurrenceId: string;
+  readonly deadlineEditedOccurrenceId?: string;
   readonly position: string;
   readonly source: {
     readonly url: string | null;
