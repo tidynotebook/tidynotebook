@@ -7,6 +7,26 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.31.1 - 2026-12-04
+
+### Changed
+
+- On phones, the Notes drawer fills the screen. Note and folder names can use two lines. Menus, Settings, and shared pages fit small screens better. ([PR 748](https://github.com/tidynotebook/tidynotebook/pull/748), [PR 749](https://github.com/tidynotebook/tidynotebook/pull/749), [PR 752](https://github.com/tidynotebook/tidynotebook/pull/752))
+- Focus rings appear when you use the keyboard to move between controls. ([PR 750](https://github.com/tidynotebook/tidynotebook/pull/750))
+- The **Add task** form puts the task name first and keeps options such as deadline, repeat, and priority on one line that you can scroll. ([PR 747](https://github.com/tidynotebook/tidynotebook/pull/747))
+
+### Fixed
+
+- Keep keyboard focus when you load older completed tasks. The screen reader announces how many tasks loaded. Use the arrow keys in the reminder and repeat options. The repeat picker shows saved custom settings, including the end date. ([PR 752](https://github.com/tidynotebook/tidynotebook/pull/752), [PR 753](https://github.com/tidynotebook/tidynotebook/pull/753))
+
+### Security
+
+- Update DOMPurify to 3.5.1 for a security fix. ([PR 742](https://github.com/tidynotebook/tidynotebook/pull/742))
+
+### Operator changes
+
+- Update React Router to 8.5.3. This release has no database migrations. ([PR 751](https://github.com/tidynotebook/tidynotebook/pull/751))
+
 ## 0.31.0 - 2026-12-04
 
 ### Added
