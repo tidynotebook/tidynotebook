@@ -33,7 +33,7 @@ function iconRow(): string {
 await test('the template action is the third icon of the sidebar row', () => {
   const row = iconRow();
   const order = [
-    'tooltip="New note"',
+    ': `New note in ${selectedFolder}`',
     'label="New folder"',
     'label="New note from template"',
     'label="Sort notes"',
