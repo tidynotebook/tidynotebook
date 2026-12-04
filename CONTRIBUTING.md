@@ -1,6 +1,6 @@
 # Contributing
 
-Use [AGENTS.md](AGENTS.md) for the development process and commands.
+Use the scripts in [package.json](package.json) for development checks.
 The repository owner selects changes and merges PRs.
 Follow [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) in project spaces.
 
