@@ -75,6 +75,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import { parseSync } from 'oxc-parser';
+import { hasLongDash } from './check-docs.mjs';
 import { filesIn, root } from './workspace.mjs';
 
 /**
@@ -255,6 +256,7 @@ const documentRules = new Set([
   'inline-style',
   'font-family',
   'colour-literal',
+  'long-dash',
 ]);
 /** A comment of a document, which sets nothing. */
 const documentComment = /<!--[\s\S]*?-->/g;
@@ -271,6 +273,10 @@ const uuid =
  * @typedef {{ colourTokens?: Set<string> | undefined }} RuleContext
  */
 export const textRules = {
+  /** @param {string} text @returns {string | null} */
+  'long-dash'(text) {
+    return hasLongDash(text) ? 'Use a hyphen or rewrite the sentence.' : null;
+  },
   /** @param {string} text @returns {string | null} */
   'inline-style'(text) {
     if (styleElement.test(text))

@@ -3,7 +3,7 @@
  * decision IDs and index rows, and safe guide action names.
  * A separate root permits checks over disposable fixture trees.
  */
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { glob, readdir, readFile, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { root } from './workspace.mjs';
 
@@ -28,6 +28,39 @@ export const repositoryRoots = [
 
 /** The root files whose relative links are checked with the documents. */
 export const linkedRootFiles = ['README.md', 'CONTRIBUTING.md'];
+
+const otherProse = [
+  'CHANGELOG.md',
+  'CODE_OF_CONDUCT.md',
+  'SECURITY.md',
+  '**/AGENTS.md',
+  '**/AGENTS.override.md',
+  '**/CLAUDE.md',
+  '.agents/skills/**/SKILL.md',
+  '.claude/skills/**/SKILL.md',
+  '.cursorrules',
+  '.cursor/rules/**/*.{md,mdc}',
+  '.github/copilot-instructions.md',
+  '.github/instructions/**/*.instructions.md',
+  '.github/ISSUE_TEMPLATE/*.md',
+  '.github/PULL_REQUEST_TEMPLATE.md',
+];
+
+/** @param {string} text */
+export function hasLongDash(text) {
+  return /[\u2013\u2014]/u.test(text);
+}
+
+/** @param {string} path @param {string} text */
+function longDashFailures(path, text) {
+  return text
+    .split('\n')
+    .flatMap((line, index) =>
+      hasLongDash(line)
+        ? [`${path}:${index + 1}: Use a hyphen or rewrite the sentence.`]
+        : [],
+    );
+}
 
 /**
  * Lists every `.md` file under a directory, as repository relative paths.
@@ -252,6 +285,25 @@ export async function main(directory) {
     );
     if (text === null) failures.push(`${name}: missing.`);
     else linked.push({ path: name, text });
+  }
+  for (const { path, text } of linked)
+    failures.push(...longDashFailures(path, text));
+  for await (const file of glob(otherProse, {
+    cwd: directory,
+    exclude: [
+      '**/node_modules',
+      '**/dist',
+      '.git',
+      '.local-app',
+      '.tooling',
+      '.worktrees',
+    ],
+    withFileTypes: true,
+  })) {
+    if (!file.isFile()) continue;
+    const full = join(file.parentPath, file.name);
+    const path = relative(directory, full).split(sep).join('/');
+    failures.push(...longDashFailures(path, await readFile(full, 'utf8')));
   }
   for (const { path, text } of linked)
     for (const target of relativeLinks(text)) {
