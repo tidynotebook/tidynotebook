@@ -27,6 +27,7 @@ for (const cold of [false, true])
         app: {
           build: {
             platforms: ['linux/amd64'],
+            args: { SOURCE_COMMIT: process.env.GITHUB_SHA ?? '' },
             cache_from: cold ? [] : cache.from,
             cache_to: cold ? [] : cache.to,
           },

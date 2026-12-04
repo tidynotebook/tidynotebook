@@ -19,6 +19,10 @@ If you mount a custom libvips library, find the new mount path in
 `/app/licenses/SOURCE.txt` inside the image. Older source-built images used
 `/opt/notesapp-native` for the native libraries.
 
+The image's `/app/licenses/SOURCE.txt` also lists links to the application commit
+and upstream sources. `/app/licenses/debian-sources.txt` lists the exact Debian
+source package versions in images that provide this inventory.
+
 macOS needs Docker with Linux containers. On Windows, use WSL2 with Docker
 Linux containers and the shell tools listed in the quick start. Native
 Windows containers are not supported.
@@ -125,8 +129,7 @@ backup. See [Upgrade](upgrade.md).
 
 ## Image names and existing pins
 
-New releases and main images use the published image address for that
-release. Existing tags and digests remain available. Keep the full existing
+New images use the published address for their release. Existing tags and digests remain available. Keep the full existing
 address when you stay on an older release.
 
 For an upgrade, select the new release and use its complete image address

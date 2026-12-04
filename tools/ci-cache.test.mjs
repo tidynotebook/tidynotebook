@@ -80,10 +80,12 @@ await test('cache failure retries with the same image arguments and no remote ca
 await test('Compose inputs keep runtime tokens out of files and provide a cold retry', () => {
   const temporary = mkdtempSync(join(tmpdir(), 'ci-image-'));
   try {
+    const commit = 'a'.repeat(40);
     const result = spawnSync(process.execPath, ['tools/ci-image.mjs'], {
       env: {
         ...process.env,
         ...runtime,
+        GITHUB_SHA: commit,
         RUNNER_TEMP: temporary,
         GITHUB_ENV: join(temporary, 'env'),
       },
@@ -92,6 +94,7 @@ await test('Compose inputs keep runtime tokens out of files and provide a cold r
     assert.equal(result.status, 0, result.stderr);
     const warm = readFileSync(join(temporary, 'ci-image.yaml'), 'utf8');
     assert.ok(warm.includes('scope=core-amd64'));
+    assert.ok(warm.includes(commit));
     assert.ok(warm.includes('ignore-error=true'));
     assert.ok(!warm.includes(runtime.ACTIONS_RUNTIME_TOKEN));
     assert.deepEqual(
@@ -99,6 +102,7 @@ await test('Compose inputs keep runtime tokens out of files and provide a cold r
         .services.app.build,
       {
         platforms: ['linux/amd64'],
+        args: { SOURCE_COMMIT: commit },
         cache_from: [],
         cache_to: [],
       },

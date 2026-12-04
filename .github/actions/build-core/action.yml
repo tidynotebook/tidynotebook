@@ -35,6 +35,7 @@ runs:
         version="${GITHUB_REF_NAME#v}"
         metadata="$RUNNER_TEMP/core-image.json"
         node tools/ci-cache.mjs native --platform "linux/$ARCH" \
+          --build-arg "SOURCE_COMMIT=$SOURCE_SHA" \
           --provenance=false --sbom=false \
           --output "type=image,name=ghcr.io/tidynotebook/tidynotebook,push-by-digest=true,name-canonical=true,push=true,oci-mediatypes=true" \
           --label "org.opencontainers.image.source=https://github.com/tidynotebook/tidynotebook" \

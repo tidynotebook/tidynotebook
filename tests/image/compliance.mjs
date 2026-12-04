@@ -45,7 +45,7 @@ const require = createRequire('/app/server/package.json');
 /** @type {unknown} */
 const sharp = require('sharp');
 assert.ok(typeof sharp === 'function' && 'versions' in sharp);
-const native = await json('/app/licenses/sharp-source/manifest.json');
+const native = await json('/app/licenses/sharp-binaries.json');
 const sharpRequire = createRequire(require.resolve('sharp'));
 const libvipsPackage = `@img/sharp-libvips-linux-${arch}`;
 const addonPackage = `@img/sharp-linux-${arch}`;
@@ -131,31 +131,43 @@ for (const item of await readdir('/app/server/node_modules', {
     assert.equal(await realpath(file), libvips);
 }
 
-for (const folder of ['sharp-source', 'base-source', 'runner-source']) {
-  const manifest = await json(`/app/licenses/${folder}/manifest.json`);
-  assert.ok(rows(manifest.sources).length > 0);
-  for (const row of rows(manifest.sources)) {
-    assert.match(text(row.file), /^[\w.+~-]+$/);
-    const bytes = await readFile(`/app/licenses/${folder}/${text(row.file)}`);
-    assert.equal(
-      createHash('sha256').update(bytes).digest('hex'),
-      row.sha256,
-      row.file,
-    );
-  }
-}
-const sharpSource = '/app/licenses/sharp-source';
+const source = await readFile('/app/licenses/SOURCE.txt', 'utf8');
+const commit = process.env.NOTESAPP_SOURCE_COMMIT;
+if (commit)
+  assert.ok(
+    source.includes(
+      `https://github.com/tidynotebook/tidynotebook/tree/${commit}`,
+    ),
+  );
+assert.ok(source.includes(`https://nodejs.org/dist/${process.version}/`));
+assert.ok(
+  source.includes(
+    `https://github.com/lovell/sharp/tree/${text(native.sharpSourceCommit)}`,
+  ),
+);
+assert.ok(
+  source.includes(
+    `https://github.com/libvips/libvips/tree/v${text(versions.vips)}`,
+  ),
+);
+assert.ok(
+  source.includes(
+    `https://github.com/lovell/sharp-libvips/tree/${text(native.libvipsSourceCommit)}`,
+  ),
+);
+assert.ok(source.includes('Bind mount the replacement'));
 for (const [file, title] of [
-  ['LGPL-3.0.txt', 'GNU LESSER GENERAL PUBLIC LICENSE'],
-  ['GPL-3.0.txt', 'GNU GENERAL PUBLIC LICENSE'],
+  [
+    '/app/licenses/borrowed-work/lgpl-3.0.txt',
+    'GNU LESSER GENERAL PUBLIC LICENSE',
+  ],
+  ['/usr/share/common-licenses/GPL-3', 'GNU GENERAL PUBLIC LICENSE'],
+  ['/usr/local/LICENSE', 'Node.js'],
 ]) {
-  assert.ok((await readFile(join(sharpSource, file), 'utf8')).includes(title));
+  assert.ok((await readFile(file, 'utf8')).includes(title), file);
 }
-const sourceFiles = rows(native.sources).map((row) => text(row.file));
-assert.ok(sourceFiles.includes(`sharp-${text(native.sharpVersion)}.tgz`));
-assert.ok(sourceFiles.some((file) => file.startsWith('sharp-libvips-')));
-assert.ok(sourceFiles.some((file) => file.endsWith('.patch')));
-assert.ok(sourceFiles.some((file) => file.endsWith('.crate')));
+for (const file of await readdir('/app/licenses', { recursive: true }))
+  assert.doesNotMatch(file, /\.(?:tar(?:\..+)?|tgz|crate|zip)$/);
 const nativeInventory = await json('/app/licenses/inventory.json');
 for (const name of [addonPackage, libvipsPackage]) {
   const entry = rows(nativeInventory.packages).find((row) => row.name === name);
@@ -171,19 +183,6 @@ assert.ok(
     text(notice.text).includes('Mozilla Public License 1.1'),
   ),
 );
-const original = await json('/app/licenses/base-source/original-binaries.json');
-const runner = await json('/app/licenses/runner-source/manifest.json');
-const base = await json('/app/licenses/base-source/manifest.json');
-assert.equal(original.image, base.image);
-assert.equal(runner.image, base.image);
-assert.equal(process.versions.node, base.nodeVersion);
-const expected = new Map(
-  rows(original.packages).map((row) => [text(row.name), row]),
-);
-for (const row of rows(runner.binaries)) {
-  assert.ok(expected.has(text(row.name)));
-  expected.set(text(row.name), row);
-}
 const installed = execFileSync(
   'dpkg-query',
   [
@@ -191,26 +190,29 @@ const installed = execFileSync(
     '-f=${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n',
   ],
   { encoding: 'utf8' },
-)
-  .trim()
-  .split('\n');
-assert.equal(installed.length, expected.size);
-for (const line of installed) {
-  const [binary, version, sourcePackage, sourceVersion] = line.split('\t');
-  assert.deepEqual(expected.get(binary), {
-    name: binary,
-    version,
-    sourcePackage,
-    sourceVersion,
-  });
-  assert.ok(
-    rows(base.packages).some(
-      (row) => row.name === sourcePackage && row.version === sourceVersion,
-    ) ||
-      rows(runner.packages).some(
-        (row) => row.name === sourcePackage && row.version === sourceVersion,
+);
+assert.equal(
+  await readFile('/app/licenses/debian-runtime.tsv', 'utf8'),
+  installed,
+);
+const original = await readFile('/app/licenses/debian-base.tsv', 'utf8');
+const sources = new Set(
+  (await readFile('/app/licenses/debian-sources.txt', 'utf8'))
+    .trim()
+    .split('\n'),
+);
+for (const inventory of [original, installed]) {
+  assert.ok(inventory.includes('base-files\t'));
+  for (const line of inventory.trim().split('\n')) {
+    const [, , name, version] = line.split('\t');
+    assert.ok(name && version, line);
+    assert.ok(
+      sources.has(
+        `https://snapshot.debian.org/package/${encodeURIComponent(name)}/${encodeURIComponent(version)}/`,
       ),
-  );
+      line,
+    );
+  }
 }
 for (const folder of [
   '/app/licenses',
@@ -237,7 +239,7 @@ process.stdout.write(
     binaryHashes,
   }) + '\n',
 );
-process.stdout.write(`Distribution sources and notices pass: linux/${arch}\n`);
+process.stdout.write(`Distribution notices pass: linux/${arch}\n`);
 
 // Exercise the production image inspection worker.
 const inspection = record(

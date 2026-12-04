@@ -311,7 +311,7 @@ await test('the hook refuses an unreviewed Better Auth version or changed schema
     );
 });
 
-await test('the image recipe copies the hook before installation and retains it in corresponding source', async () => {
+await test('the image recipe copies the hook before installation', async () => {
   const dockerfile = await readFile(join(root, 'Dockerfile'), 'utf8');
   const copy = dockerfile.indexOf('.pnpmfile.cjs ./');
   const fetch = dockerfile.indexOf('RUN pnpm fetch');
@@ -319,7 +319,6 @@ await test('the image recipe copies the hook before installation and retains it 
     /^RUN .*pnpm install --offline --frozen-lockfile/m,
   );
   assert.ok(copy > 0 && copy < fetch && fetch < install);
-  assert.match(dockerfile, /\.npmrc \.pnpmfile\.cjs \\\n/);
   const deploy = dockerfile.indexOf(' deploy --prod ');
   const check = dockerfile.indexOf(
     'RUN node tools/runtime-dependencies.mjs /prod/server',
