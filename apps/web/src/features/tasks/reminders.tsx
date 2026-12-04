@@ -248,8 +248,8 @@ function AddReminder({
         <Stack gap={2}>
           <SegmentedControl label="Reminder time">
             <Button
-              variant={kind === 'relative' ? 'primary' : 'ghost'}
-              className="flex-1"
+              variant="ghost"
+              className="flex-1 aria-pressed:bg-active aria-pressed:text-strong aria-pressed:hover:bg-active"
               size="segment"
               disabled={!due?.time}
               ariaPressed={kind === 'relative'}
@@ -258,8 +258,8 @@ function AddReminder({
               Before the deadline
             </Button>
             <Button
-              variant={kind === 'absolute' ? 'primary' : 'ghost'}
-              className="flex-1"
+              variant="ghost"
+              className="flex-1 aria-pressed:bg-active aria-pressed:text-strong aria-pressed:hover:bg-active"
               size="segment"
               ariaPressed={kind === 'absolute'}
               onClick={() => setKind('absolute')}

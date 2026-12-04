@@ -1095,7 +1095,7 @@ function SidebarTreeIndent({ level }: { readonly level: number }): ReactNode {
     <span
       key={index}
       aria-hidden="true"
-      className="w-5 shrink-0 max-md:w-2 coarse:w-2 frame-drawer:w-2 coarse:max-md:w-1!"
+      className="w-5 shrink-0 max-md:w-2 coarse:w-2 frame-drawer:w-2 coarse:max-md:w-3!"
     />
   ));
 }

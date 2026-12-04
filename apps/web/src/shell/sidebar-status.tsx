@@ -4,6 +4,7 @@ import {
   Dialog,
   DialogBody,
   DialogFooter,
+  Region,
   focusOutlineInset,
 } from '@notesapp/ui';
 /** One short status line. Details retain the full save and connection messages. */
@@ -14,6 +15,7 @@ import {
   useId,
   useState,
   type ReactNode,
+  type RefObject,
 } from 'react';
 
 import { useLocalStore, useSession, useSyncState } from '../app.tsx';
@@ -31,8 +33,10 @@ const SidebarAttention = lazy(async () => ({
 
 export function SidebarStatus({
   workspaceId,
+  footerRef,
 }: {
   readonly workspaceId: string;
+  readonly footerRef: RefObject<HTMLDivElement | null>;
 }): ReactNode {
   const store = useLocalStore(),
     session = useSession(),
@@ -119,15 +123,23 @@ export function SidebarStatus({
     <>
       <div role="status" aria-live="polite" className="shrink-0">
         {details ? (
-          <StatusLine
-            as="button"
-            type="button"
-            className={`ui-sidebar-status flex w-full cursor-pointer items-center bg-transparent text-left text-secondary text-muted hover:bg-hover ${focusOutlineInset}`}
-            aria-label={`${short}${short.endsWith('.') ? '' : '.'} Show save details`}
-            onClick={() => setOpen(true)}
+          <Region
+            scroll="none"
+            edge="top"
+            data-edge-always=""
+            elementRef={footerRef}
+            className="ui-sidebar-footer"
           >
-            {content}
-          </StatusLine>
+            <StatusLine
+              as="button"
+              type="button"
+              className={`ui-sidebar-status flex w-full cursor-pointer items-center bg-transparent text-left text-secondary text-muted hover:bg-hover ${focusOutlineInset}`}
+              aria-label={`${short}${short.endsWith('.') ? '' : '.'} Show save details`}
+              onClick={() => setOpen(true)}
+            >
+              {content}
+            </StatusLine>
+          </Region>
         ) : null}
         <span className="sr-only">
           {!details || short === message ? '' : message}

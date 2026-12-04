@@ -707,6 +707,7 @@ function HistoryDetail({
                               <Inline
                                 as="span"
                                 gap={1}
+                                wrap={selected}
                                 className="min-w-0 overflow-hidden text-secondary text-muted"
                               >
                                 <span className="truncate">
@@ -717,6 +718,7 @@ function HistoryDetail({
                                     <span aria-hidden="true">·</span>
                                     <RevisionContributors
                                       contributors={item.contributors}
+                                      expanded={selected}
                                     />
                                   </>
                                 ) : null}
@@ -735,15 +737,6 @@ function HistoryDetail({
                         </ListRow>
                         {selected ? (
                           <Inset padX={2} padY={1} as="li" id={panelId}>
-                            {item.contributors?.length ? (
-                              <RevisionContributors
-                                contributors={item.contributors}
-                                expanded
-                              />
-                            ) : null}
-                            {phone && restoreAction ? (
-                              <Inline justify="end">{restoreAction}</Inline>
-                            ) : null}
                             <RevisionPanel
                               key={item.revisionId}
                               detail={detail}
@@ -753,6 +746,7 @@ function HistoryDetail({
                               name={name}
                               current={current}
                               panelId={panelId}
+                              restoreAction={phone ? restoreAction : null}
                               note={
                                 store === null
                                   ? null
@@ -868,6 +862,7 @@ function RevisionPanel({
   name,
   current,
   panelId,
+  restoreAction,
   note,
 }: {
   readonly detail: RevisionDetail | null;
@@ -878,6 +873,7 @@ function RevisionPanel({
   /** True when this version is the current one, so it has no comparison. */
   readonly current: boolean;
   readonly panelId: string;
+  readonly restoreAction: ReactNode;
   /** The note the preview reads pictures for, or `null` with no store. */
   readonly note: PreviewNote | null;
 }): ReactNode {
@@ -886,26 +882,44 @@ function RevisionPanel({
     : ['changes', 'preview'];
   const [view, setView] = useState<RevisionView>(views[0] ?? 'preview');
   const tabRefs = useRef<Partial<Record<RevisionView, HTMLButtonElement>>>({});
+  const standaloneRestore = restoreAction ? (
+    <Inline justify="end">{restoreAction}</Inline>
+  ) : null;
 
   if (detail === null || detail.status === 'loading')
-    return <LoadingState label="Loading version" />;
+    return (
+      <Stack gap={3}>
+        {standaloneRestore}
+        <LoadingState label="Loading version" />
+      </Stack>
+    );
   if (detail.status === 'error')
-    return <Notice tone="problem" message={detail.message} />;
+    return (
+      <Stack gap={3}>
+        {standaloneRestore}
+        <Notice tone="problem" message={detail.message} />
+      </Stack>
+    );
   if (kind === 'attachment') {
     const picture = attachmentPreviewView(preview, detail.item.revisionId);
-    if (picture.kind === 'picture')
-      return (
-        <PreviewBlock as="div">
-          <img
-            className="max-h-96"
-            src={picture.url}
-            alt={`${name} as it was in this version`}
-          />
-        </PreviewBlock>
-      );
-    if (picture.kind === 'failed')
-      return <Notice tone="problem" message={attachmentPreviewFailedMessage} />;
-    return <LoadingState label="Loading picture of this version" />;
+    return (
+      <Stack gap={3}>
+        {standaloneRestore}
+        {picture.kind === 'picture' ? (
+          <PreviewBlock as="div">
+            <img
+              className="max-h-96"
+              src={picture.url}
+              alt={`${name} as it was in this version`}
+            />
+          </PreviewBlock>
+        ) : picture.kind === 'failed' ? (
+          <Notice tone="problem" message={attachmentPreviewFailedMessage} />
+        ) : (
+          <LoadingState label="Loading picture of this version" />
+        )}
+      </Stack>
+    );
   }
 
   /** Moves between the tabs with the arrow keys, as a tab list does. */
@@ -923,36 +937,39 @@ function RevisionPanel({
   return (
     <Stack gap={3} as="div">
       {views.length > 1 ? (
-        <Inline
-          gap={1}
-          align="center"
-          as="div"
-          role="tablist"
-          aria-label="Views of this version"
-        >
-          {views.map((entry) => (
-            <button
-              key={entry}
-              ref={(node) => {
-                if (node === null) delete tabRefs.current[entry];
-                else tabRefs.current[entry] = node;
-              }}
-              type="button"
-              role="tab"
-              id={`${panelId}-${entry}-tab`}
-              aria-selected={entry === view}
-              aria-controls={controlsWhenShown(
-                `${panelId}-${entry}`,
-                entry === view,
-              )}
-              tabIndex={entry === view ? 0 : -1}
-              className={tabClassName({ selected: entry === view })}
-              onClick={() => setView(entry)}
-              onKeyDown={onTabKey}
-            >
-              {revisionViewLabels[entry]}
-            </button>
-          ))}
+        <Inline gap={2} align="center" justify="between">
+          <Inline
+            gap={1}
+            align="center"
+            as="div"
+            role="tablist"
+            aria-label="Views of this version"
+          >
+            {views.map((entry) => (
+              <button
+                key={entry}
+                ref={(node) => {
+                  if (node === null) delete tabRefs.current[entry];
+                  else tabRefs.current[entry] = node;
+                }}
+                type="button"
+                role="tab"
+                id={`${panelId}-${entry}-tab`}
+                aria-selected={entry === view}
+                aria-controls={controlsWhenShown(
+                  `${panelId}-${entry}`,
+                  entry === view,
+                )}
+                tabIndex={entry === view ? 0 : -1}
+                className={tabClassName({ selected: entry === view })}
+                onClick={() => setView(entry)}
+                onKeyDown={onTabKey}
+              >
+                {revisionViewLabels[entry]}
+              </button>
+            ))}
+          </Inline>
+          {restoreAction}
         </Inline>
       ) : (
         <h3 className="m-0 text-secondary text-muted">{currentVersionText}</h3>

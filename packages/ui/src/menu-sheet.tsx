@@ -135,6 +135,7 @@ export default function MenuSheet({
             aria-label="Actions"
             data-edge-always={choices.length > 0 ? '' : undefined}
             data-menu-sheet-actions=""
+            className="before:inset-x-1"
           >
             {actions.map((item) => (
               <MenuRow

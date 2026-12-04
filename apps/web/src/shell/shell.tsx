@@ -15,7 +15,6 @@ import {
   Toolbar,
   IconButton,
   ListRow,
-  StatusLine,
   AnchoredMenu,
   avatarClassName,
   Button,
@@ -998,22 +997,10 @@ function Sidebar({
           </div>
         )}
       </Region>
-      <Region
-        scroll="none"
-        data-edge-always=""
-        edge="top"
-        safeArea
-        elementRef={fixedBottom}
-        data-scroll-edge="below"
-        className="ui-sidebar-footer"
-      >
-        {' '}
-        <Suspense
-          fallback={<StatusLine className="ui-sidebar-status shrink-0" />}
-        >
-          <SidebarStatus workspaceId={workspaceId} />
-        </Suspense>
-      </Region>
+      <Suspense fallback={null}>
+        <SidebarStatus workspaceId={workspaceId} footerRef={fixedBottom} />
+      </Suspense>
+      <div aria-hidden="true" className="h-0 shrink-0 coarse:h-safe" />
     </Panel>
   );
 }
