@@ -29,7 +29,8 @@ function readCursor(value: string, workspaceId: string, area: string) {
     return null;
   }
   if (!Array.isArray(decoded) || decoded.length !== 6) return null;
-  const [workspace, scope, cursor, since, entity, id]: unknown[] = decoded;
+  const fields: readonly unknown[] = decoded;
+  const [workspace, scope, cursor, since, entity, id] = fields;
   if (
     workspace !== workspaceId ||
     scope !== area ||

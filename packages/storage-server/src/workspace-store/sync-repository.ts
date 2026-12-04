@@ -51,7 +51,6 @@ import {
 } from '../snapshots.ts';
 import { assertUuid, domainFailure, operational } from './errors.ts';
 import { withAcceptSavepoint } from './transaction.ts';
-import { readChangeSummaries } from './change-summaries.ts';
 import type { RepositoryContext } from './context.ts';
 import {
   expandMovedReferences,
@@ -255,16 +254,10 @@ export function syncRepository(
   recordRevisionContributors: boolean,
 ): Pick<
   WorkspaceTransaction,
-  | 'receipt'
-  | 'accept'
-  | 'startSnapshot'
-  | 'snapshotPage'
-  | 'syncChanges'
-  | 'changeSummaries'
+  'receipt' | 'accept' | 'startSnapshot' | 'snapshotPage' | 'syncChanges'
 > {
   const { client, db, actor, workspaceId } = context;
   return {
-    changeSummaries: (query) => readChangeSummaries(context, query),
     async receipt(
       mutationId: string,
       accountId: string,

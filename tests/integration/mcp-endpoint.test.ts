@@ -1916,11 +1916,8 @@ try {
       assert.equal(page.hasMore, i < 4);
     }
     assert.deepEqual(
-      changes
-        .slice(0, 2)
-        .map((change) => change.fileId)
-        .sort(),
-      [first, second].sort(),
+      new Set(changes.slice(0, 2).map((change) => change.fileId)),
+      new Set([first, second]),
     );
     assert.ok(
       changes.slice(2).every((change) => change.taskId === task.taskId),
