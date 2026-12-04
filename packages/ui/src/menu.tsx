@@ -423,6 +423,7 @@ export function Menu({
   trigger = 'default',
   align = trigger === 'property' ? 'start' : 'end',
   triggerClassName,
+  tooltipAbove = false,
   compact = false,
   children,
   sheetTitle = label,
@@ -466,6 +467,7 @@ export function Menu({
     | 'content-edge'
     | 'default';
   readonly triggerClassName?: string | undefined;
+  readonly tooltipAbove?: boolean;
   /**
    * Keeps the touch target of the trigger and draws a smaller surface inside
    * it, the way a compact `Button` does.
@@ -602,6 +604,7 @@ export function Menu({
           // A trigger with visible text needs no tooltip. An icon-only one does,
           // because nothing else on the screen states its purpose.
           title={children === undefined ? label : undefined}
+          data-tooltip-above={tooltipAbove ? '' : undefined}
           onFocus={children === undefined ? showControlTooltip : undefined}
           onPointerEnter={
             children === undefined ? showControlTooltip : undefined
