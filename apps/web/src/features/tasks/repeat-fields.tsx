@@ -43,7 +43,7 @@ export function repeatPreset(
 ): string | null {
   if (!rule) return '';
   const anchor = parseCalendarDate(date);
-  if (!anchor || rule.interval !== 1) return null;
+  if (!anchor || rule.interval !== 1 || rule.until !== undefined) return null;
   const { pattern } = rule;
   const { weekday, ordinal } = monthlyWeekdayOf(anchor);
   switch (pattern.frequency) {

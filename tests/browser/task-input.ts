@@ -37,9 +37,17 @@ assert.equal(
     'eval',
     `document.querySelector('${taskForm}').hasAttribute('data-text-focus') &&
       getComputedStyle(document.querySelector('${taskForm}')).outlineWidth === '1px' &&
-      getComputedStyle(document.querySelector('#task-title')).outlineStyle === 'none'`,
+      getComputedStyle(document.querySelector('#task-title')).outlineWidth === '2px'`,
   ),
   'true',
+);
+browser('click', '#task-title');
+assert.equal(
+  browser(
+    'eval',
+    "getComputedStyle(document.querySelector('#task-title')).outlineStyle",
+  ),
+  '"none"',
 );
 assert.equal(
   browser('eval', 'document.querySelector("#task-line kbd") === null'),
@@ -398,6 +406,25 @@ browser('wait', completedCheck);
 browser('focus', completedCheck);
 browser('press', 'Enter');
 waitFor('!document.querySelector(' + JSON.stringify(completedCheck) + ')');
+
+browser('open', inbox + '?add=1');
+browser('wait', '#task-title');
+browser('click', '#task-line button[aria-label="Deadline, None"]');
+const deadlineRepeat =
+  '[role="dialog"][aria-label="Deadline"] button[aria-label^="Repeat, "]';
+const customRepeat = '[role="menuitemradio"][data-menu-row="custom"]';
+const endDate = 'input[aria-label="End date"]';
+const until = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+browser('wait', deadlineRepeat);
+browser('click', deadlineRepeat);
+browser('wait', customRepeat);
+browser('click', customRepeat);
+browser('fill', endDate, until);
+browser('find', 'role', 'button', 'click', '--name', 'Back to deadline');
+browser('click', deadlineRepeat);
+browser('wait', endDate);
+assert.equal(browser('get', 'value', endDate), until);
+assert.equal(browser('get', 'attr', customRepeat, 'aria-checked'), 'true');
 browser('open', inbox);
 waitFor(rows + '.length === ' + count);
 
@@ -536,15 +563,18 @@ browser(
 browser('wait', '#task-line mark');
 const reminderButton = (label: string) =>
   '#task-line [aria-label=' + JSON.stringify('Reminder, ' + label) + ']';
-function reminderChoice(name: string) {
-  browser('find', 'role', 'button', 'click', '--name', name, '--exact');
+function reminderChoice(name: string, role = 'button') {
+  browser('find', 'role', role, 'click', '--name', name, '--exact');
 }
 reminderChoice('Reminder');
-reminderChoice('1 day before');
+browser('focus', '[role="menuitemradio"][data-menu-row="60"]');
+browser('press', 'ArrowDown');
+waitFor("document.activeElement?.textContent.trim() === '1 day before'");
+browser('press', 'Enter');
 reminderChoice('Add reminder');
 browser('wait', reminderButton('1 day before'));
 browser('click', reminderButton('1 day before'));
-reminderChoice('At the deadline');
+reminderChoice('At the deadline', 'menuitemradio');
 reminderChoice('Add reminder');
 browser('wait', reminderButton('2 reminders'));
 browser('click', reminderButton('2 reminders'));
