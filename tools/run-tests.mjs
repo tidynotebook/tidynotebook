@@ -2,22 +2,44 @@ import { spawnSync } from 'node:child_process';
 import { basename, resolve } from 'node:path';
 import { filesIn, root } from './workspace.mjs';
 
-/** Put measured slow integration files on separate shards. Node sorts its
- * own shard inputs, so this schedule must be selected before Node starts.
+const integrationSeconds = new Map([
+  ['attachments.test.ts', 8],
+  ['connected-apps.test.ts', 6],
+  ['docs-site.test.ts', 9],
+  ['editor-undo-redo.test.ts', 4],
+  ['export.test.ts', 27],
+  ['mcp-conformance.test.ts', 6],
+  ['mcp-endpoint.test.ts', 42],
+  ['monthly-limits.test.ts', 9],
+  ['notification-worker.test.ts', 8],
+  ['oauth-authorization.test.ts', 11],
+  ['oauth-startup.test.ts', 15],
+  ['open-registration.test.ts', 5],
+  ['operations.test.ts', 29],
+  ['operator.test.ts', 5],
+  ['revisions.test.ts', 15],
+  ['settings-modal.test.ts', 19],
+  ['shutdown.test.ts', 8],
+  ['snapshots.test.ts', 5],
+  ['storage.test.ts', 5],
+  ['sync-notices-browser.test.ts', 6],
+  ['sync.test.ts', 42],
+  ['welcome-note.test.ts', 5],
+]);
+
+/** Assign the longest files first. Short and new files share the same default
+ * weight so the schedule can include them without a timing entry.
  * @param {string[]} files
  * @param {string | undefined} shard */
 export function selectedTests(files, shard) {
-  const slow = ['sync.test.ts', 'oauth-startup.test.ts', 'revisions.test.ts'];
-  /** @param {string} file */
-  const rank = (file) => {
-    const index = slow.indexOf(basename(file));
-    return index < 0 ? slow.length : index;
-  };
-  const ordered = [...files].sort(
-    (left, right) =>
-      rank(left) - rank(right) || (left < right ? -1 : left > right ? 1 : 0),
-  );
-  if (shard === undefined) return ordered;
+  const ordered = [...files]
+    .sort()
+    .map((file) => ({
+      file,
+      seconds: integrationSeconds.get(basename(file)) ?? 1,
+    }))
+    .sort((left, right) => right.seconds - left.seconds);
+  if (shard === undefined) return ordered.map(({ file }) => file);
   const [index = 0, count = 0] = shard.split('/').map(Number);
   if (
     !/^[1-9]\d*\/[1-9]\d*$/.test(shard) ||
@@ -26,7 +48,22 @@ export function selectedTests(files, shard) {
     index > count
   )
     throw new Error('Give a shard as index/count with index within count.');
-  return ordered.filter((_, offset) => offset % count === index - 1);
+  /** @type {{seconds: number, files: string[]}[]} */
+  const schedule = Array.from(
+    { length: Math.min(count, files.length) },
+    () => ({
+      seconds: 0,
+      files: [],
+    }),
+  );
+  for (const { file, seconds } of ordered) {
+    const next = schedule.reduce((best, item) =>
+      item.seconds < best.seconds ? item : best,
+    );
+    next.files.push(file);
+    next.seconds += seconds;
+  }
+  return schedule[index - 1]?.files ?? [];
 }
 
 if (import.meta.main) {

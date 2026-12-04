@@ -131,6 +131,13 @@ await test('integration scheduling covers every file once and separates the slow
     seen.sort((left, right) => left.localeCompare(right)),
     [...files].sort((left, right) => left.localeCompare(right)),
   );
+  assert.deepEqual(selectedTests(files, '1/4'), ['sync.test.ts']);
+  assert.deepEqual(selectedTests(files, '4/4'), [
+    'a.test.ts',
+    'b.test.ts',
+    'c.test.ts',
+  ]);
+  assert.deepEqual(selectedTests(files, '7/7'), []);
   for (const shard of [
     '0/4',
     '5/4',
