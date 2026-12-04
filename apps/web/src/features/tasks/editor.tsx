@@ -18,7 +18,6 @@ import {
   Button,
   Card,
   Inline,
-  Inset,
   Stack,
   WorkspaceIcon,
   Notice,
@@ -26,6 +25,8 @@ import {
   inlineTextAreaClassName,
   LoadingState,
   controlStripClassName,
+  horizontalScrollFadeClassName,
+  observeHorizontalScrollEdges,
 } from '@notesapp/ui';
 import { ReminderButton } from './reminders.tsx';
 import {
@@ -254,7 +255,7 @@ function TaskEditor({
       id="task-line"
       aria-label="New task"
       ref={editor}
-      className="md:flex-row md:flex-wrap"
+      className="focus-within:outline-2 focus-within:outline-offset-0 focus-within:outline-focus md:flex-row md:flex-wrap"
       onSubmit={(event) => {
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
@@ -320,9 +321,7 @@ function TaskEditor({
           placeholder="Description"
           enterKeyHint="done"
           value={description}
-          className={inlineTextAreaClassName('description', {
-            showFocus: true,
-          })}
+          className={inlineTextAreaClassName('description')}
           onChange={(event) => setDescription(event.currentTarget.value)}
         />
         {ambiguous && !hideChoices && (
@@ -381,13 +380,16 @@ function TaskEditor({
         )}
         {failure && <Notice tone="problem" message={failure} />}
       </Stack>
-      <Inset padX={2} className="min-w-0 md:flex md:grow md:items-center">
+      <div
+        className={`min-w-0 md:flex md:grow md:items-center ${horizontalScrollFadeClassName('raised-card')}`}
+      >
         <Inline
+          ref={observeHorizontalScrollEdges}
           role="group"
           aria-label="Task options"
           gap={1}
-          padX={1}
-          className={`${controlStripClassName()} min-w-0 max-md:overscroll-x-contain max-md:*:shrink-0 md:flex-wrap md:overflow-visible`}
+          padX={2}
+          className={`${controlStripClassName()} min-w-0 max-md:overscroll-x-contain max-md:scroll-px-2 max-md:*:shrink-0 md:flex-wrap md:overflow-visible`}
         >
           <TaskDeadline
             due={due}
@@ -454,7 +456,7 @@ function TaskEditor({
             </Menu>
           )}
         </Inline>
-      </Inset>
+      </div>
       <Inline
         gap={2}
         pad={2}

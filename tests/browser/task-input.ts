@@ -33,6 +33,14 @@ browser('focus', headerAdd);
 browser('press', 'Enter');
 browser('wait', '#task-title');
 assert.equal(
+  browser(
+    'eval',
+    `getComputedStyle(document.querySelector('${taskForm}')).outlineWidth === '2px' &&
+      getComputedStyle(document.querySelector('#task-title')).outlineStyle === 'none'`,
+  ),
+  'true',
+);
+assert.equal(
   browser('eval', 'document.querySelector("#task-line kbd") === null'),
   'true',
 );
@@ -659,6 +667,14 @@ assert.equal(
   'true',
 );
 const options = '#task-line [aria-label="Task options"]';
+browser(
+  'fill',
+  '#task-title',
+  'Review the budget every 2nd tuesday at 10am p2',
+);
+waitFor(
+  `document.querySelector('${options}').parentElement.hasAttribute('data-scroll-end')`,
+);
 assert.equal(
   browser(
     'eval',
@@ -666,11 +682,23 @@ assert.equal(
       const options = document.querySelector('${options}');
       const bounds = Array.from(options.querySelectorAll('button'), button => button.getBoundingClientRect());
       return options.scrollWidth > options.clientWidth &&
+        options.querySelector('svg').getBoundingClientRect().left === document.querySelector('#task-title').getBoundingClientRect().left &&
+        getComputedStyle(options.parentElement, '::after').backgroundImage !== 'none' &&
         bounds.every(box => box.top === bounds[0].top && box.height >= 44 && box.width >= 44);
     })()`,
   ),
   'true',
 );
+browser(
+  'eval',
+  `document.querySelector('${options}').scrollBy(document.querySelector('${options}').scrollWidth, 0)`,
+);
+waitFor(`(() => {
+  const column = document.querySelector('${options}').parentElement;
+  return column.hasAttribute('data-scroll-start') &&
+    !column.hasAttribute('data-scroll-end') &&
+    getComputedStyle(column, '::before').backgroundImage !== 'none';
+})()`);
 assert.equal(
   browser(
     'eval',

@@ -562,12 +562,12 @@ export function inlineFieldClassName(): string {
 }
 
 /**
- * The title uses a separate text layer for highlights, so its native text
- * stays transparent.
+ * The task line shows focus with its focus-within tint and the text caret.
+ * Its text areas have no border or ring. The title uses a separate text
+ * layer for highlights, so its native text stays transparent.
  */
 export function inlineTextAreaClassName(
   part: 'title' | 'description' | 'detail-title',
-  { showFocus = false }: { readonly showFocus?: boolean } = {},
 ): string {
   const text =
     part === 'title'
@@ -575,8 +575,7 @@ export function inlineTextAreaClassName(
       : part === 'detail-title'
         ? 'text-title-header text-strong'
         : 'text-secondary placeholder:text-secondary text-strong';
-  const focus = showFocus ? `rounded-md ${focusOutlineInset}` : 'outline-none';
-  return `block w-full resize-none field-sizing-content border-0 bg-transparent caret-strong ${focus} coarse:min-h-touch-target coarse:py-touch-row placeholder:text-muted ${text}`;
+  return `block w-full resize-none field-sizing-content border-0 bg-transparent caret-strong outline-none coarse:min-h-touch-target coarse:py-touch-row placeholder:text-muted ${text}`;
 }
 
 export const inlineTaskEditTarget = 'coarse:min-h-touch-target';

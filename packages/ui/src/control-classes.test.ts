@@ -584,15 +584,12 @@ await test('a text area is a field of several lines in the code face', () => {
   assert.ok(textAreaClassName({ invalid: true }).includes('border-danger'));
 });
 
-await test('inline task fields can use an inset focus outline', () => {
+await test('inline task fields leave the focus tint to the row', () => {
   for (const part of ['title', 'description'] as const) {
     const classes = inlineTextAreaClassName(part).split(' ');
     for (const token of ['border-0', 'outline-none', 'caret-strong'])
       assert.ok(classes.includes(token), token);
     assert.ok(!classes.some((token) => token.includes('ring-')));
-    const focused = inlineTextAreaClassName(part, { showFocus: true });
-    assert.ok(focused.includes(focusOutlineInset));
-    assert.ok(!focused.split(' ').includes('outline-none'));
   }
   assert.ok(inlineTextAreaClassName('title').includes('text-transparent'));
   assert.ok(inlineTextAreaClassName('description').includes('text-strong'));

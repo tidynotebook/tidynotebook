@@ -92,7 +92,7 @@ export function TaskTitleField({
         aria-required="true"
         placeholder="Task name"
         value={line}
-        className={inlineTextAreaClassName('title', { showFocus: true })}
+        className={inlineTextAreaClassName('title')}
         onChange={(event) =>
           change(event.currentTarget.value.replace(/[\r\n]+/g, ' '))
         }

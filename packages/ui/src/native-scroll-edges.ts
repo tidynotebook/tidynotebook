@@ -1,4 +1,35 @@
+import { horizontalScrollEdges } from './scroll-edges.ts';
 import { ownScrollEdge } from './scroll-region.tsx';
+
+export function observeHorizontalScrollEdges(row: HTMLElement | null) {
+  const column = row?.parentElement;
+  if (!row || !column) return;
+  const update = () => {
+    const edges = horizontalScrollEdges(
+      row.scrollLeft,
+      row.scrollWidth - row.clientWidth,
+    );
+    column.toggleAttribute('data-scroll-start', edges.start);
+    column.toggleAttribute('data-scroll-end', edges.end);
+  };
+  const sizes = new ResizeObserver(update);
+  const observeSizes = () => {
+    sizes.disconnect();
+    sizes.observe(row);
+    for (const child of row.children) sizes.observe(child);
+    update();
+  };
+  const children = new MutationObserver(observeSizes);
+  children.observe(row, { childList: true });
+  row.addEventListener('scroll', update, { passive: true });
+  observeSizes();
+  return () => {
+    row.removeEventListener('scroll', update);
+    children.disconnect();
+    sizes.disconnect();
+  };
+}
+
 /** Connect a native scroller to fixed regions without changing its document. */
 export function observeElementScrollEdges(root: HTMLElement): () => void {
   const frame =
