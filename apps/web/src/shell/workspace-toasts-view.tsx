@@ -5,16 +5,19 @@ import { WorkspaceRecoveryToast } from './workspace-recovery-toast.tsx';
 
 export function WorkspaceToastsView({
   workspaceId,
-  roleChanged,
+  dismissRoleChange,
 }: {
   readonly workspaceId: string;
-  readonly roleChanged: boolean;
+  readonly dismissRoleChange: (() => void) | undefined;
 }): ReactNode {
   return (
     <ToastStack>
       <WorkspaceJoinedToast workspaceId={workspaceId} />
-      {roleChanged ? (
-        <Toast message="Your role changed to Viewer. Editing is off." />
+      {dismissRoleChange ? (
+        <Toast
+          message="Your role changed to Viewer. Editing is off."
+          onDismiss={dismissRoleChange}
+        />
       ) : null}
       <WorkspaceRecoveryToast />
     </ToastStack>

@@ -1,4 +1,4 @@
-import { IconButton, Button, CloseIcon, Toast } from '@notesapp/ui';
+import { Button, Toast } from '@notesapp/ui';
 import {
   useCallback,
   useEffect,
@@ -51,16 +51,10 @@ export function useImageUndo(viewRef: RefObject<EditorView | null>): {
     removed,
     toast:
       notice === null ? null : (
-        <Toast message="Image removed from note.">
+        <Toast message="Image removed from note." onDismiss={clear}>
           <Button variant="secondary" size="compact" onClick={notice.run}>
             Undo
           </Button>
-          <IconButton
-            variant="ghost"
-            label="Close message"
-            glyph={<CloseIcon />}
-            onClick={clear}
-          />
         </Toast>
       ),
   };

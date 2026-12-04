@@ -469,15 +469,17 @@ function TaskListContent({
         heading.focus();
       }
     }
-    const reopen = (completionId: string, mutationId?: string) =>
-      act(task.workspaceId, {
-        operation: 'reopenTask',
-        taskId: task.id,
-        body: { ...ids(mutationId), seenRevision: task.revision, completionId },
-      });
+    const reopenCommand = (
+      completionId: string,
+      mutationId?: string,
+    ): QueuedTaskCommand => ({
+      operation: 'reopenTask',
+      taskId: task.id,
+      body: { ...ids(mutationId), seenRevision: task.revision, completionId },
+    });
     if (completion) {
       const next = focused && rowFocusTarget(focused, 1, 'row');
-      const saved = await reopen(completion.id);
+      const saved = await act(task.workspaceId, reopenCommand(completion.id));
       const role = scope.roles.get(task.workspaceId);
       if (saved && role) {
         const result = reopenTask(task, completion, completion.id, role);
@@ -531,9 +533,18 @@ function TaskListContent({
         }
       },
       async reopen(mutationId) {
-        const saved = await reopen(completionId, mutationId);
-        if (saved) clearIntent();
-        return saved;
+        try {
+          await enqueue(
+            task.workspaceId,
+            reopenCommand(completionId, mutationId),
+          );
+          clearIntent();
+          return true;
+        } catch {
+          if (feedback.notice?.completionId !== completionId)
+            setFailure('The task change could not be saved on this device.');
+          return false;
+        }
       },
       onExit() {
         if (focused) moveFocus(rowFocusTarget(focused, 1, 'row'));
@@ -841,7 +852,12 @@ function TaskListContent({
         }
       />
       {editor}
-      {changeMessage && <Toast message={changeMessage.text} />}
+      {changeMessage && (
+        <Toast
+          message={changeMessage.text}
+          onDismiss={() => setChangeMessage(null)}
+        />
+      )}
       {requestedTask && !localTask && verified && !selected && (
         <Notice
           message={
