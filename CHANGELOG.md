@@ -7,6 +7,25 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.31.2 - 2026-12-04
+
+### Added
+
+- A completed task stays checked for a short time before it leaves the list. Select **Undo** to bring it back, even when you are offline. Reopening a task keeps edits you saved after completion, including a new deadline. ([PR 759](https://github.com/tidynotebook/tidynotebook/pull/759), [PR 771](https://github.com/tidynotebook/tidynotebook/pull/771))
+- Connected assistants can search and filter tasks, manage reminders, work on several tasks or notes in one call, and restore items from Trash. They can also read workspace changes, work with note sections and templates, follow private links, and list attachments. ([PR 760](https://github.com/tidynotebook/tidynotebook/pull/760), [PR 761](https://github.com/tidynotebook/tidynotebook/pull/761), [PR 762](https://github.com/tidynotebook/tidynotebook/pull/762), [PR 763](https://github.com/tidynotebook/tidynotebook/pull/763), [PR 766](https://github.com/tidynotebook/tidynotebook/pull/766), [PR 767](https://github.com/tidynotebook/tidynotebook/pull/767), [PR 768](https://github.com/tidynotebook/tidynotebook/pull/768), [PR 769](https://github.com/tidynotebook/tidynotebook/pull/769))
+
+### Changed
+
+- Short labels appear when you hover over controls such as **Sort tasks**. Settings rows line up their labels and controls. ([PR 764](https://github.com/tidynotebook/tidynotebook/pull/764), [PR 765](https://github.com/tidynotebook/tidynotebook/pull/765))
+
+### Fixed
+
+- The task sort button lines up with the other controls, and its tooltip closes when you open the menu. Copied notes keep their relative links working, including paths with an ampersand. ([PR 758](https://github.com/tidynotebook/tidynotebook/pull/758), [PR 770](https://github.com/tidynotebook/tidynotebook/pull/770))
+
+### Operator changes
+
+- This release has no database migrations.
+
 ## 0.31.1 - 2026-12-04
 
 ### Changed
