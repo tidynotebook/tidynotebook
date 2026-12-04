@@ -108,7 +108,7 @@ async function setRolePassword(
   );
   const statement = built.rows[0]?.statement;
   if (statement === undefined) {
-    throw new Error(`notesapp: the ${role} password was not built.`);
+    throw new Error(`Tidy Notebook: the ${role} password was not built.`);
   }
   for (let attempt = 1; ; attempt += 1) {
     try {
@@ -158,13 +158,13 @@ export async function runMigrations(run: MigrationRun): Promise<void> {
   ] as const) {
     if (value.length < 12) {
       throw new Error(
-        `notesapp: the ${name} role password must have at least 12 characters.`,
+        `Tidy Notebook: the ${name} role password must have at least 12 characters.`,
       );
     }
   }
   if (run.runtimePassword === run.authPassword) {
     throw new Error(
-      'notesapp: the runtime role and the identity role need different passwords.',
+      'Tidy Notebook: the runtime role and the identity role need different passwords.',
     );
   }
   const client = new pg.Client({ connectionString: run.databaseUrl });
@@ -247,7 +247,7 @@ export async function main(argv: readonly string[]): Promise<void> {
   assertProfileDatabase(profile, run.databaseUrl);
   await runMigrations(run);
   process.stdout.write(
-    `notesapp: migrations applied to ${databaseName(run.databaseUrl)} (${profile} profile)\n`,
+    `Tidy Notebook: migrations applied to ${databaseName(run.databaseUrl)} (${profile} profile)\n`,
   );
 }
 
@@ -256,7 +256,7 @@ if (import.meta.main) {
     await main(process.argv.slice(2));
   } catch (error) {
     process.stderr.write(
-      `${error instanceof Error ? error.message : 'notesapp: the migration failed.'}\n`,
+      `${error instanceof Error ? error.message : 'Tidy Notebook: the migration failed.'}\n`,
     );
     process.exitCode = 1;
   }

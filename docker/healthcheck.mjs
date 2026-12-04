@@ -20,7 +20,7 @@ let host;
 try {
   host = new URL(origin).host;
 } catch {
-  process.stderr.write('notesapp: NOTESAPP_ORIGIN is not a usable URL.\n');
+  process.stderr.write('Tidy Notebook: NOTESAPP_ORIGIN is not a usable URL.\n');
   process.exit(1);
 }
 
@@ -56,7 +56,7 @@ const request = http.request(
     response.on('end', () => {
       if (response.statusCode === 200) process.exit(0);
       if (response.statusCode === 503 && stopping(text)) {
-        process.stdout.write('notesapp: the server is stopping.\n');
+        process.stdout.write('Tidy Notebook: the server is stopping.\n');
         process.exit(0);
       }
       process.exit(1);

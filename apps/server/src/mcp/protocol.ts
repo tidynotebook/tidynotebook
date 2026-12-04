@@ -308,7 +308,7 @@ export function createMcpServer(
   call: ContractCall,
 ): Server {
   const server = new Server(
-    { name: productName, version: '1' },
+    { name: 'tidy notebook', title: productName, version: '1' },
     { capabilities: { tools: {} } },
   );
   server.setRequestHandler('tools/list', () => ({

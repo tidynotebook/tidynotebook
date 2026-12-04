@@ -28,7 +28,7 @@ function countOf(value: unknown): number {
   if (!Number.isSafeInteger(count) || count < 0)
     throw new OperationalError(
       'unexpected',
-      'notesapp: the monthly table holds a count that no answer can carry.',
+      'Tidy Notebook: the monthly table holds a count that no answer can carry.',
     );
   return count;
 }
@@ -58,7 +58,7 @@ export function storedUsageOf(
   if (row === undefined)
     throw new OperationalError(
       'unexpected',
-      'notesapp: the stored totals of a month answered no row.',
+      'Tidy Notebook: the stored totals of a month answered no row.',
     );
   return {
     account: countsOf(row, 'account'),
@@ -75,7 +75,7 @@ export function usageSubjectOf(
   if (typeof accountId !== 'string')
     throw new OperationalError(
       'unexpected',
-      'notesapp: the account of a monthly limit has no identifier.',
+      'Tidy Notebook: the account of a monthly limit has no identifier.',
     );
   return {
     accountId,

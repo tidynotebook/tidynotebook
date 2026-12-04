@@ -126,7 +126,7 @@ export function archiveReservation(row: {
     return { state, otherDiskBytes: bytes };
   throw new OperationalError(
     'unexpected',
-    'notesapp: the archive job reservation answered an unknown state.',
+    'Tidy Notebook: the archive job reservation answered an unknown state.',
   );
 }
 
@@ -172,7 +172,7 @@ export function openCoordination(
     if (key.length === 0 || key.length > maxAttemptKeyLength)
       throw new OperationalError(
         'unexpected',
-        'notesapp: an attempt key has no usable length.',
+        'Tidy Notebook: an attempt key has no usable length.',
       );
   };
 
@@ -218,7 +218,7 @@ export function openCoordination(
       } catch {
         throw new OperationalError(
           'unavailable',
-          'notesapp: the coordination store is not reachable.',
+          'Tidy Notebook: the coordination store is not reachable.',
         );
       }
       try {
@@ -252,7 +252,7 @@ export function openCoordination(
       } catch {
         throw new OperationalError(
           'unavailable',
-          'notesapp: the coordination store is not reachable.',
+          'Tidy Notebook: the coordination store is not reachable.',
         );
       }
       let failed = false;
@@ -271,7 +271,7 @@ export function openCoordination(
           failed = true;
           throw new OperationalError(
             'unavailable',
-            'notesapp: other work of the same kind did not end in time.',
+            'Tidy Notebook: other work of the same kind did not end in time.',
           );
         }
         try {
@@ -322,7 +322,7 @@ export function openCoordination(
       if (!Number.isSafeInteger(diskBytes) || diskBytes < 0)
         throw new OperationalError(
           'unexpected',
-          'notesapp: the disk of an archive job is not a byte count.',
+          'Tidy Notebook: the disk of an archive job is not a byte count.',
         );
       const result = await pool.query<{
         state: unknown;

@@ -210,10 +210,10 @@ await test('all registered note and task handlers send no notification before or
       try {
         await server.connect(transport);
         await client.start();
-        const initialized = Promise.withResolvers<void>();
+        const initialized = Promise.withResolvers<unknown>();
         const receive = client.onmessage;
         client.onmessage = (message) => {
-          if ('id' in message && message.id === 1) initialized.resolve();
+          if ('id' in message && message.id === 1) initialized.resolve(message);
           else receive(message);
         };
         await client.send({
@@ -226,7 +226,12 @@ await test('all registered note and task handlers send no notification before or
             clientInfo: { name: 'unit', version: '1' },
           },
         });
-        await initialized.promise;
+        const reply = await initialized.promise;
+        assert.partialDeepStrictEqual(reply, {
+          result: {
+            serverInfo: { name: 'tidy notebook', title: 'Tidy Notebook' },
+          },
+        });
         await client.send({
           jsonrpc: '2.0',
           method: 'notifications/initialized',

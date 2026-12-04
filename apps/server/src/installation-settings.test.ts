@@ -284,11 +284,11 @@ await test('a template takes the host of the origin', () => {
   const { settings } = decider(emptyInstallationSettings);
   assert.match(
     settings.template('terms'),
-    /tidy notebook at notes\.example\.com/,
+    /Tidy Notebook at notes\.example\.com/,
   );
   assert.match(
     settings.template('privacy'),
-    /tidy notebook at notes\.example\.com/,
+    /Tidy Notebook at notes\.example\.com/,
   );
 });
 

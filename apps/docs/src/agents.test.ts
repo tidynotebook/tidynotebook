@@ -13,11 +13,11 @@ const hosted = { base: '/notesapp/', origin: 'https://docs.example.test' };
 const local = { base: '/', origin: null };
 
 const readme = [
-  '# tidy notebook guide',
+  '# Tidy Notebook guide',
   '',
-  'This page is for anyone who uses tidy notebook.',
+  'This page is for anyone who uses Tidy Notebook.',
   '',
-  'tidy notebook is a self-hosted Markdown notes application.',
+  'Tidy Notebook is a self-hosted Markdown notes application.',
   '',
   '## Writing notes',
   '',
@@ -50,9 +50,9 @@ await test('llms.txt names every page with its summary', () => {
   assert.equal(
     llmsIndex(hosted, groups, home),
     [
-      '# tidy notebook docs',
+      '# Tidy Notebook docs',
       '',
-      '> tidy notebook is a self-hosted Markdown notes application.',
+      '> Tidy Notebook is a self-hosted Markdown notes application.',
       '',
       'Each link opens the Markdown copy of one page. Every page in one file: https://docs.example.test/notesapp/llms-full.txt. The pages for people start at https://docs.example.test/notesapp/.',
       '',
@@ -89,7 +89,7 @@ await test('a Markdown copy links the other copies', () => {
 await test('llms-full.txt holds every page in reading order', () => {
   const full = llmsFull(hosted, files, pages);
   const order = [
-    '# tidy notebook guide',
+    '# Tidy Notebook guide',
     '# Getting started',
     '# Quick start',
   ].map((title) => full.indexOf(title));

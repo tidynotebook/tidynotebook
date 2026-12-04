@@ -93,13 +93,17 @@ export function openFileObjectStore(
 
   function pathOf(key: string): string {
     if (!isObjectKey(key))
-      throw new Error('notesapp: the object key has a shape that no key has.');
+      throw new Error(
+        'Tidy Notebook: the object key has a shape that no key has.',
+      );
     return join(root, ...key.split('/'));
   }
 
   function uploadFolder(key: string): string {
     if (!isObjectKey(key))
-      throw new Error('notesapp: the object key has a shape that no key has.');
+      throw new Error(
+        'Tidy Notebook: the object key has a shape that no key has.',
+      );
     return join(uploads, createHash('sha256').update(key).digest('hex'));
   }
 
@@ -188,7 +192,9 @@ export function openFileObjectStore(
 
     async removePrefix(prefix) {
       if (!isObjectPrefix(prefix))
-        throw new Error('notesapp: the object prefix has no shape of a key.');
+        throw new Error(
+          'Tidy Notebook: the object prefix has no shape of a key.',
+        );
       await rm(join(root, ...prefix.slice(0, -1).split('/')), {
         recursive: true,
         force: true,
@@ -197,7 +203,9 @@ export function openFileObjectStore(
 
     async *list(prefix): AsyncGenerator<StoredObject> {
       if (!isObjectPrefix(prefix))
-        throw new Error('notesapp: the object prefix has no shape of a key.');
+        throw new Error(
+          'Tidy Notebook: the object prefix has no shape of a key.',
+        );
       const folder = join(root, ...prefix.slice(0, -1).split('/'));
       if ((await statOf(folder)) === null) return;
       for (const entry of await readdir(folder, {
@@ -228,7 +236,7 @@ export function openFileObjectStore(
       if ((await statOf(join(folder, 'key'))) === null) return null;
       const text = await readFile(join(folder, 'size'), 'utf8');
       if (!/^[0-9]{1,16}$/.test(text))
-        throw new Error('notesapp: the size of an upload has no shape.');
+        throw new Error('Tidy Notebook: the size of an upload has no shape.');
       return Number(text);
     },
 

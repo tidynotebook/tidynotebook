@@ -1,4 +1,4 @@
-import { welcomeNotePath } from '@notesapp/core';
+import { legacyWelcomeNotePath, welcomeNotePath } from '@notesapp/core';
 import type { NoteSummary } from './note-list.ts';
 
 export function hasOnlyWelcomeNote(notes: readonly NoteSummary[]): boolean {
@@ -6,7 +6,7 @@ export function hasOnlyWelcomeNote(notes: readonly NoteSummary[]): boolean {
   return (
     notes.length === 1 &&
     note !== undefined &&
-    note.path === welcomeNotePath &&
+    (note.path === welcomeNotePath || note.path === legacyWelcomeNotePath) &&
     note.createdAt === note.updatedAt &&
     !note.localOnly &&
     !note.unsent

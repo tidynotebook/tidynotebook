@@ -241,7 +241,7 @@ async function rebaseHeads(
     const current = headId(fileId);
     const tip = tips.get(fileId);
     if (current === null || tip === undefined)
-      throw new Error('notesapp: a moved head named no revision.');
+      throw new Error('Tidy Notebook: a moved head named no revision.');
     return {
       fileId,
       previousHeadRevisionId: current,

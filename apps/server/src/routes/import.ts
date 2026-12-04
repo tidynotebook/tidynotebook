@@ -313,7 +313,9 @@ async function importAttachment(
   const bytes = await readArchiveEntry(source, image.entry);
   const digest = createHash('sha256').update(bytes).digest('hex');
   if (digest !== image.digest)
-    throw new Error('notesapp: an image of the import changed in its file.');
+    throw new Error(
+      'Tidy Notebook: an image of the import changed in its file.',
+    );
   const objectId = randomUUID();
   await attachments.stageAttachmentBytes(
     objectId,
@@ -629,7 +631,7 @@ function readCount(value: unknown, key: string): number {
       ? Object.fromEntries(Object.entries(value))[key]
       : undefined;
   if (typeof member !== 'number' || !Number.isSafeInteger(member))
-    throw new Error(`notesapp: the validated request has no ${key}.`);
+    throw new Error(`Tidy Notebook: the validated request has no ${key}.`);
   return member;
 }
 

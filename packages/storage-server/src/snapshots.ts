@@ -58,7 +58,7 @@ async function highWater(
   );
   const value = result.rows[0]?.last_cursor;
   if (value === undefined) {
-    throw new Error('notesapp: the workspace has no cursor record.');
+    throw new Error('Tidy Notebook: the workspace has no cursor record.');
   }
   return BigInt(value);
 }
@@ -446,7 +446,7 @@ export async function emitSyncRows(
   );
   const cursor = allocated.rows[0]?.cursor;
   if (cursor === undefined) {
-    throw new Error('notesapp: the workspace cursor was not allocated.');
+    throw new Error('Tidy Notebook: the workspace cursor was not allocated.');
   }
   const values: string[] = [];
   const params: unknown[] = [input.workspaceId, cursor];

@@ -145,13 +145,15 @@ function isMissing(error: unknown): boolean {
 
 function checkedKey(key: string): string {
   if (!isObjectKey(key))
-    throw new Error('notesapp: the object key has a shape that no key has.');
+    throw new Error(
+      'Tidy Notebook: the object key has a shape that no key has.',
+    );
   return key;
 }
 
 function checkedPrefix(prefix: string): string {
   if (!isObjectPrefix(prefix))
-    throw new Error('notesapp: the object prefix has no shape of a key.');
+    throw new Error('Tidy Notebook: the object prefix has no shape of a key.');
   return prefix;
 }
 
@@ -226,7 +228,9 @@ export function openS3ObjectStore(
       const text = (await read.Body?.transformToString()) ?? '';
       await client.send(new DeleteObjectCommand({ Bucket, Key: probeObject }));
       if (text !== mark)
-        throw new Error('notesapp: the probe object read back other bytes.');
+        throw new Error(
+          'Tidy Notebook: the probe object read back other bytes.',
+        );
     },
     now: Date.now,
   });
@@ -247,7 +251,7 @@ export function openS3ObjectStore(
     }
     const [uploadId = '', size = ''] = text.split('\n');
     if (uploadId === '' || !/^[0-9]{1,16}$/.test(size))
-      throw new Error('notesapp: the marker of an upload has no shape.');
+      throw new Error('Tidy Notebook: the marker of an upload has no shape.');
     return { uploadId, size: Number(size) };
   }
 
@@ -313,7 +317,9 @@ export function openS3ObjectStore(
       }),
     );
     if ((answer.Errors ?? []).length > 0)
-      throw new Error('notesapp: the object store kept objects to remove.');
+      throw new Error(
+        'Tidy Notebook: the object store kept objects to remove.',
+      );
   }
 
   async function sizeOf(key: string): Promise<number | null> {
@@ -355,7 +361,7 @@ export function openS3ObjectStore(
         );
         const body = answer.Body;
         if (body instanceof Readable) return body;
-        throw new Error('notesapp: the object store answered no stream.');
+        throw new Error('Tidy Notebook: the object store answered no stream.');
       } catch (error) {
         if (isMissing(error)) return null;
         throw error;
@@ -416,7 +422,7 @@ export function openS3ObjectStore(
       );
       const identifier = created.UploadId;
       if (identifier === undefined || identifier === '')
-        throw new Error('notesapp: the object store started no upload.');
+        throw new Error('Tidy Notebook: the object store started no upload.');
       const marker = `${identifier}\n${String(size)}`;
       try {
         await client.send(

@@ -22,9 +22,9 @@ const message: MailMessage = {
 
 await test('every message states that a program wrote it', () => {
   assert.deepEqual(
-    envelopeOf('tidy notebook <no-reply@example.com>', message),
+    envelopeOf('Tidy Notebook <no-reply@example.com>', message),
     {
-      from: 'tidy notebook <no-reply@example.com>',
+      from: 'Tidy Notebook <no-reply@example.com>',
       to: 'a@example.com',
       subject: 'Subject',
       text: 'Text\n',
@@ -49,6 +49,13 @@ await test('a display-name sender keeps its name and mailbox through the mail li
     address: 'a@b',
     name: 'Name',
   });
+});
+
+await test('the former product name in a sender uses the current display name', () => {
+  assert.equal(
+    envelopeOf('tidy notebook <no-reply@example.com>', message).from,
+    'Tidy Notebook <no-reply@example.com>',
+  );
 });
 
 await test('a budgeted transport sends while the address has budget', async () => {

@@ -19,14 +19,16 @@ export function databaseName(url: string): string {
   try {
     parsed = new URL(url);
   } catch {
-    throw new Error('notesapp: the database URL is not a valid URL.');
+    throw new Error('Tidy Notebook: the database URL is not a valid URL.');
   }
   if (parsed.protocol !== 'postgres:' && parsed.protocol !== 'postgresql:') {
-    throw new Error('notesapp: the database URL must use the postgres scheme.');
+    throw new Error(
+      'Tidy Notebook: the database URL must use the postgres scheme.',
+    );
   }
   const name = decodeURIComponent(parsed.pathname.replace(/^\//, ''));
   if (name === '') {
-    throw new Error('notesapp: the database URL names no database.');
+    throw new Error('Tidy Notebook: the database URL names no database.');
   }
   return name;
 }
@@ -51,12 +53,12 @@ export function assertProfileDatabase(
   const name = databaseName(url);
   if (profile === 'test' && !isTestDatabaseName(name)) {
     throw new Error(
-      `notesapp: the test profile needs a database named ${testDatabasePrefix}*; found ${name}.`,
+      `Tidy Notebook: the test profile needs a database named ${testDatabasePrefix}*; found ${name}.`,
     );
   }
   if (profile === 'deploy' && isTestDatabaseName(name)) {
     throw new Error(
-      `notesapp: the deploy profile refuses the test database ${name}.`,
+      `Tidy Notebook: the deploy profile refuses the test database ${name}.`,
     );
   }
 }
@@ -83,10 +85,10 @@ export function parseProfile(argv: readonly string[]): MigrationProfile {
       value = argument.slice('--profile='.length);
       continue;
     }
-    throw new Error(`notesapp: unknown argument ${argument}.`);
+    throw new Error(`Tidy Notebook: unknown argument ${argument}.`);
   }
   if (value === 'test' || value === 'deploy') return value;
-  throw new Error('notesapp: pass --profile test or --profile deploy.');
+  throw new Error('Tidy Notebook: pass --profile test or --profile deploy.');
 }
 
 /**
@@ -138,18 +140,21 @@ export async function readMigrationSecret(
   const direct = environment[name] ?? '';
   const path = environment[fileName] ?? '';
   if (direct !== '' && path !== '')
-    throw new Error(`notesapp: set either ${name} or ${fileName}, not both.`);
+    throw new Error(
+      `Tidy Notebook: set either ${name} or ${fileName}, not both.`,
+    );
   if (direct !== '') return direct;
-  if (path === '') throw new Error(`notesapp: set ${name} or ${fileName}.`);
+  if (path === '')
+    throw new Error(`Tidy Notebook: set ${name} or ${fileName}.`);
   let text: string;
   try {
     text = await read(path);
   } catch {
-    throw new Error(`notesapp: ${fileName}: the file cannot be read.`);
+    throw new Error(`Tidy Notebook: ${fileName}: the file cannot be read.`);
   }
   const value = text.trim();
   if (value === '')
-    throw new Error(`notesapp: ${fileName}: the file is empty.`);
+    throw new Error(`Tidy Notebook: ${fileName}: the file is empty.`);
   return value;
 }
 

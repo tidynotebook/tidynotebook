@@ -367,9 +367,9 @@ export class StartRefusal extends Error {
  */
 export function startFailureMessage(error: unknown, general: string): string {
   if (error instanceof ConfigError)
-    return `notesapp: configuration error:\n${error.issues.join('\n')}\n`;
-  if (error instanceof StartRefusal) return `notesapp: ${error.message}\n`;
-  return `notesapp: ${general}\n`;
+    return `Tidy Notebook: configuration error:\n${error.issues.join('\n')}\n`;
+  if (error instanceof StartRefusal) return `Tidy Notebook: ${error.message}\n`;
+  return `Tidy Notebook: ${general}\n`;
 }
 
 const variables = [
@@ -801,7 +801,7 @@ export function loadServerConfig(
   );
   if (unread.length > 0)
     throw new Error(
-      `notesapp: ${unread.map(([, file]) => file).join(', ')} names a file that was not read. Read the environment through loadProtectedEnvironment first.`,
+      `Tidy Notebook: ${unread.map(([, file]) => file).join(', ')} names a file that was not read. Read the environment through loadProtectedEnvironment first.`,
     );
   const removed = removedVariables.flatMap(([name, advice]) => {
     const value = environment[name];

@@ -255,7 +255,7 @@ await test('a write that the database refuses for a locked owner answers account
   const driver = Object.assign(new Error('the owner account is locked'), {
     code: 'NA004',
   });
-  const kept = new Error('notesapp: the workspace store failed.', {
+  const kept = new Error('Tidy Notebook: the workspace store failed.', {
     cause: new DatabaseFailure(
       { code: 'NA004', constraint: null, table: null, routine: null },
       'a write',

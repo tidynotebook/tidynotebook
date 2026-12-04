@@ -382,7 +382,7 @@ function buildAuth(
   const logging = authLogLevel(config.logLevel);
   const sink = options.log;
   return betterAuth({
-    appName: 'notesapp',
+    appName: productName,
     // The protocol library writes to the application log, so its records carry
     // the configured level and nothing reaches the console. The library's own
     // extra arguments are dropped: they can carry an address or a token.
@@ -691,7 +691,7 @@ export type AuthHandle = {
 class AuthInitializationError extends Error {
   constructor(cause: unknown) {
     super(
-      'notesapp: the identity provider could not start. Check that the database accepts connections and that its migrations are complete.',
+      'Tidy Notebook: the identity provider could not start. Check that the database accepts connections and that its migrations are complete.',
       { cause },
     );
     this.name = 'AuthInitializationError';
@@ -1393,7 +1393,9 @@ export function createAuthProtocol(
       }
       const parsed = parseJson(text);
       if (!parsed.ok)
-        throw new Error('notesapp: the auth endpoint answered invalid JSON.');
+        throw new Error(
+          'Tidy Notebook: the auth endpoint answered invalid JSON.',
+        );
       return {
         status: response.status,
         mediaType: 'application/json',

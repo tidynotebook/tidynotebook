@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-  <title>tidy notebook: Markdown notes that work offline</title>
+  <title>Tidy Notebook: Markdown notes that work offline</title>
   <rect width="1200" height="630" fill="#141414"/>
   <g transform="translate(-60 150) rotate(-8)"><rect width="280" height="360" rx="24" fill="#222222" stroke="#2e2e2e" stroke-width="2"/><rect x="40" y="48" width="96" height="22" rx="11" fill="#323232"/><rect x="40" y="96" width="150" height="18" rx="6" fill="#323232"/><rect x="40" y="130" width="200" height="12" rx="6" fill="#323232"/><rect x="40" y="164" width="120" height="12" rx="6" fill="#323232"/><rect x="40" y="198" width="200" height="12" rx="6" fill="#323232"/><rect x="40" y="232" width="200" height="12" rx="6" fill="#323232"/><rect x="40" y="266" width="120" height="12" rx="6" fill="#323232"/></g>
   <g transform="translate(990 120) rotate(7)"><rect width="280" height="360" rx="24" fill="#222222" stroke="#2e2e2e" stroke-width="2"/><rect x="40" y="48" width="96" height="22" rx="11" fill="#323232"/><rect x="40" y="96" width="150" height="18" rx="6" fill="#323232"/><rect x="40" y="130" width="200" height="12" rx="6" fill="#323232"/><rect x="40" y="164" width="120" height="12" rx="6" fill="#323232"/><rect x="40" y="198" width="200" height="12" rx="6" fill="#323232"/><rect x="40" y="232" width="200" height="12" rx="6" fill="#323232"/><rect x="40" y="266" width="120" height="12" rx="6" fill="#323232"/></g>
@@ -29,7 +29,7 @@
     <path d="M330 367 316 377.5 330 388M373 367 387 377.5 373 388M356 362 347 393" fill="none" stroke="#a5a39e" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 </g>
-  <text x="600" y="366" text-anchor="middle" font-family="'Liberation Sans', 'DejaVu Sans', Arial, sans-serif" font-size="84" font-weight="700" fill="#f5f4f2">tidy notebook</text>
+  <text x="600" y="366" text-anchor="middle" font-family="'Liberation Sans', 'DejaVu Sans', Arial, sans-serif" font-size="84" font-weight="700" fill="#f5f4f2">Tidy Notebook</text>
   <text x="600" y="436" text-anchor="middle" font-family="'Liberation Sans', 'DejaVu Sans', Arial, sans-serif" font-size="34" fill="#d0cfcc">Markdown notes that work offline.</text>
   <text x="600" y="482" text-anchor="middle" font-family="'Liberation Sans', 'DejaVu Sans', Arial, sans-serif" font-size="34" fill="#d0cfcc">Every saved version stays in history.</text>
 </svg>

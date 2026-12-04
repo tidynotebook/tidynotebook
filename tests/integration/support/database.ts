@@ -65,7 +65,7 @@ export function testServerUrl(): string {
   const name = databaseName(url);
   if (!isTestDatabaseName(name)) {
     throw new Error(
-      `notesapp: the integration tests need a notesapp_test server database; found ${name}.`,
+      `Tidy Notebook: the integration tests need a notesapp_test server database; found ${name}.`,
     );
   }
   return url;
@@ -119,7 +119,7 @@ export function testActor(accountId: string, grants: readonly Grant[]): Actor {
   if ('ok' in created) {
     if (!created.ok) {
       throw new Error(
-        `notesapp: the test actor was rejected (${created.error.code}).`,
+        `Tidy Notebook: the test actor was rejected (${created.error.code}).`,
       );
     }
     return created.value;
@@ -192,7 +192,8 @@ export async function limitAccountTo(
       [accountId],
     );
     const row = rows[0];
-    if (row === undefined) throw new Error('notesapp: no such test account.');
+    if (row === undefined)
+      throw new Error('Tidy Notebook: no such test account.');
     await session.query('update accounts set limit_bytes = $2 where id = $1', [
       accountId,
       (BigInt(row.used) + freeBytes).toString(),
@@ -241,7 +242,7 @@ export async function storeTextOfAnEarlierRelease(
       [workspaceId, revisionId, text],
     );
     if (rows.length !== 1)
-      throw new Error('notesapp: no stored content for that revision.');
+      throw new Error('Tidy Notebook: no stored content for that revision.');
     await session.query('commit');
   } finally {
     await session.close();
@@ -384,7 +385,7 @@ export async function openSession(
         // and these checks run outside one.
         return sqlFailure(error);
       }
-      throw new Error(`notesapp: the statement was accepted: ${text}`);
+      throw new Error(`Tidy Notebook: the statement was accepted: ${text}`);
     },
     async close(): Promise<void> {
       await client.end();

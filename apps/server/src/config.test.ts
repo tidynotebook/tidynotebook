@@ -115,7 +115,7 @@ const mailFields: Readonly<Record<string, string>> = {
   NOTESAPP_SMTP_SECURITY: 'starttls',
   NOTESAPP_SMTP_USERNAME: 'me@example.com',
   NOTESAPP_SMTP_PASSWORD: 'p@ss:w/rd?#%',
-  NOTESAPP_MAIL_FROM: 'tidy notebook <me@example.com>',
+  NOTESAPP_MAIL_FROM: 'Tidy Notebook <me@example.com>',
 };
 
 /** The issues of an environment that must stop the start. */
@@ -140,7 +140,7 @@ await test('the mail server can be named as separate fields', () => {
       security: 'starttls',
       username: 'me@example.com',
       password: 'p@ss:w/rd?#%',
-      sender: 'tidy notebook <me@example.com>',
+      sender: 'Tidy Notebook <me@example.com>',
     },
   });
 });
@@ -553,18 +553,18 @@ await test('a failed start names each refused setting, and hides any other failu
       ]),
       'the server could not start.',
     ),
-    'notesapp: configuration error:\nNOTESAPP_OPERATOR_TOKEN_FILE: the file cannot be read.\nNOTESAPP_REGISTRATION_POLICY: the open policy needs a mail server.\n',
+    'Tidy Notebook: configuration error:\nNOTESAPP_OPERATOR_TOKEN_FILE: the file cannot be read.\nNOTESAPP_REGISTRATION_POLICY: the open policy needs a mail server.\n',
   );
   // The message of a driver can name a host, a file or a stack, so the
   // operator reads the general sentence instead.
   const driver = new Error('connect ECONNREFUSED 10.0.0.7:5432');
   assert.equal(
     startFailureMessage(driver, 'the server could not start.'),
-    'notesapp: the server could not start.\n',
+    'Tidy Notebook: the server could not start.\n',
   );
   assert.equal(
     startFailureMessage('a thrown text', 'the server could not start.'),
-    'notesapp: the server could not start.\n',
+    'Tidy Notebook: the server could not start.\n',
   );
 });
 
@@ -577,7 +577,7 @@ await test('a build that is not whole names its repair, not the services', () =>
   );
   assert.equal(
     message,
-    'notesapp: the built application shell names a link preview, but assets/ holds no single card. Build the web application again.\n',
+    'Tidy Notebook: the built application shell names a link preview, but assets/ holds no single card. Build the web application again.\n',
   );
   assert.ok(!message.includes('database'));
 });

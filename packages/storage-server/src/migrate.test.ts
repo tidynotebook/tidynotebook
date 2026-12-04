@@ -23,7 +23,7 @@ function journalEntryCount(value: unknown): number {
   ) {
     return value.entries.length;
   }
-  throw new Error('notesapp: the migration journal has no entries array.');
+  throw new Error('Tidy Notebook: the migration journal has no entries array.');
 }
 
 const entryCount = journalEntryCount(

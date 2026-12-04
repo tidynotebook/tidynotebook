@@ -106,7 +106,7 @@ export async function generateIcons(check = false) {
     `<g fill="none" stroke="${stroke}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${geometry}</g>`;
   /** @param {number} side @param {string} body */
   const svg = (side, body) =>
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${side}" height="${side}" viewBox="0 0 24 24"><title>tidy notebook install icon</title>${body}</svg>\n`;
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${side}" height="${side}" viewBox="0 0 24 24"><title>Tidy Notebook install icon</title>${body}</svg>\n`;
   const favicon = svg(
     24,
     `<style>g{stroke:${light}}@media(prefers-color-scheme:dark){g{stroke:${dark}}}</style>${group(light)}`,

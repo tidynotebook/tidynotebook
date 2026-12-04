@@ -57,7 +57,7 @@ export async function recoverAccount(
     (await checkBreach(input.password, pwnedRangeQuery)) === 'breached'
   )
     throw new Error(
-      'notesapp: that password is in a list of leaked passwords. Choose another one.',
+      'Tidy Notebook: that password is in a list of leaked passwords. Choose another one.',
     );
   const identity = openIdentityStore(input.config.databaseUrl, { poolSize: 2 });
   // The command starts no session, so the hook refuses every one.
@@ -70,13 +70,13 @@ export async function recoverAccount(
     const context = await auth.auth.$context;
     const found = await context.internalAdapter.findUserByEmail(input.email);
     if (found === null)
-      throw new Error('notesapp: no account uses that address.');
+      throw new Error('Tidy Notebook: no account uses that address.');
     const credential = await context.internalAdapter.findCredentialAccount(
       found.user.id,
     );
     if (credential === null)
       throw new Error(
-        'notesapp: that account has no local password. It signs in through the configured provider.',
+        'Tidy Notebook: that account has no local password. It signs in through the configured provider.',
       );
     await context.internalAdapter.updatePassword(
       found.user.id,
@@ -98,7 +98,7 @@ export async function recoverAccount(
 export async function main(argv: readonly string[]): Promise<void> {
   const email = readArgument(argv, 'email');
   if (email === null)
-    throw new Error('notesapp: pass --email <address> of the account.');
+    throw new Error('Tidy Notebook: pass --email <address> of the account.');
   const password = await readSecret(
     {
       fileVariable: 'NOTESAPP_RECOVERY_PASSWORD_FILE',
@@ -110,7 +110,7 @@ export async function main(argv: readonly string[]): Promise<void> {
   const config = loadServerConfig(await loadProtectedEnvironment(process.env));
   const result = await recoverAccount({ config, email, password });
   process.stdout.write(
-    `notesapp: set a new password for ${result.email} and revoked its sessions\n`,
+    `Tidy Notebook: set a new password for ${result.email} and revoked its sessions\n`,
   );
 }
 
@@ -119,7 +119,7 @@ if (import.meta.main) {
     await main(process.argv.slice(2));
   } catch (error) {
     process.stderr.write(
-      `${error instanceof Error ? error.message : 'notesapp: the recovery failed.'}\n`,
+      `${error instanceof Error ? error.message : 'Tidy Notebook: the recovery failed.'}\n`,
     );
     process.exitCode = 1;
   }

@@ -67,7 +67,7 @@ export async function migrationsBefore(
   const upTo = readEntries(journal).indexOf(tag);
   if (upTo <= 0) {
     await rm(folder, { recursive: true, force: true });
-    throw new Error(`notesapp: the migration journal names no ${tag}.`);
+    throw new Error(`Tidy Notebook: the migration journal names no ${tag}.`);
   }
   await writeFile(
     journalPath,

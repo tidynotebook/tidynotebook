@@ -67,7 +67,7 @@ export async function bootstrapOwner(
       sessionAllowed: () => Promise.resolve(false),
     });
     if (await identity.hasAccount())
-      throw new Error('notesapp: the first account already exists.');
+      throw new Error('Tidy Notebook: the first account already exists.');
     // The check above runs outside the write, so it can only report early.
     // The registration function decides: it takes the installation lock and
     // makes the first account only while no account exists.
@@ -81,8 +81,8 @@ export async function bootstrapOwner(
     if (!made.ok)
       throw new Error(
         made.error.code === 'password_breached'
-          ? 'notesapp: that password is in a list of leaked passwords. Choose another one.'
-          : 'notesapp: the first account already exists.',
+          ? 'Tidy Notebook: that password is in a list of leaked passwords. Choose another one.'
+          : 'Tidy Notebook: the first account already exists.',
       );
     const [membership] = await identity.memberships(made.value.accountId);
     if (membership !== undefined)
@@ -92,7 +92,7 @@ export async function bootstrapOwner(
         membership.workspaceId,
         (code) => {
           process.stderr.write(
-            `notesapp: the welcome note is pending (${code}).\n`,
+            `Tidy Notebook: the welcome note is pending (${code}).\n`,
           );
         },
       );
@@ -113,7 +113,9 @@ export async function main(argv: readonly string[]): Promise<void> {
   const email = readArgument(argv, 'email');
   const name = readArgument(argv, 'name') ?? 'Owner';
   if (email === null)
-    throw new Error('notesapp: pass --email <address> for the first account.');
+    throw new Error(
+      'Tidy Notebook: pass --email <address> for the first account.',
+    );
   const password = await readSecret(
     {
       fileVariable: 'NOTESAPP_BOOTSTRAP_PASSWORD_FILE',
@@ -127,7 +129,7 @@ export async function main(argv: readonly string[]): Promise<void> {
   // The address and the identifiers are operator data. The password is not
   // repeated anywhere.
   process.stdout.write(
-    `notesapp: created the first account ${result.email} (${result.accountId}) and its personal workspace\n`,
+    `Tidy Notebook: created the first account ${result.email} (${result.accountId}) and its personal workspace\n`,
   );
 }
 
@@ -136,7 +138,7 @@ if (import.meta.main) {
     await main(process.argv.slice(2));
   } catch (error) {
     process.stderr.write(
-      `${error instanceof Error ? error.message : 'notesapp: the bootstrap failed.'}\n`,
+      `${error instanceof Error ? error.message : 'Tidy Notebook: the bootstrap failed.'}\n`,
     );
     process.exitCode = 1;
   }

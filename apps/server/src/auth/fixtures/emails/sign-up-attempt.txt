@@ -3,7 +3,7 @@ Account notice
 You already have an account
 ===========================
 
-Someone asked to create a new account on tidy notebook at notes.example.com with this email address. You already have an account, so nothing changed.
+Someone asked to create a new account on Tidy Notebook at notes.example.com with this email address. You already have an account, so nothing changed.
 
 Sign in with your existing account. If you don't remember your password, select Forgot password.
 
@@ -19,4 +19,4 @@ This is an automated email, so replies aren't read.
 For help, contact your installation administrator.
 
 -- 
-tidy notebook at notes.example.com
+Tidy Notebook at notes.example.com

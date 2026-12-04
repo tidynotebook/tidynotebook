@@ -10,9 +10,9 @@ import {
 } from './guide.ts';
 
 const index = [
-  '# tidy notebook guide',
+  '# Tidy Notebook guide',
   '',
-  'This page is for anyone who uses tidy notebook.',
+  'This page is for anyone who uses Tidy Notebook.',
   '',
   '## Writing notes',
   '',

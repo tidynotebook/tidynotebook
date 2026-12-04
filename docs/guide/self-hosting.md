@@ -1,13 +1,13 @@
 # Self-hosting
 
 This page is for the person who runs the server. It takes you from an empty
-Linux host to a tidy notebook server that runs behind HTTPS, with encrypted
+Linux host to a Tidy Notebook server that runs behind HTTPS, with encrypted
 storage and a first administrator account. Do the steps in order.
 
-To try tidy notebook first, follow the [Quick start](quickstart.md). It guides
+To try Tidy Notebook first, follow the [Quick start](quickstart.md). It guides
 you through a test installation on your own machine.
 
-tidy notebook runs as two Compose services: one application and one PostgreSQL
+Tidy Notebook runs as two Compose services: one application and one PostgreSQL
 database. The application updates the database when it starts. It then serves
 the web app, the REST API and the sign-in routes on one address. Do not
 publish the database port. The database network is private.
@@ -87,7 +87,7 @@ Use encrypted host storage before you create the data directories. The
 encryption must cover all of these:
 
 1. PostgreSQL data and its write-ahead log (WAL).
-2. The attachment data of tidy notebook.
+2. The attachment data of Tidy Notebook.
 3. Persistent temporary files.
 4. Swap.
 5. Core files and other crash output.

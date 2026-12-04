@@ -89,13 +89,13 @@ export function isObjectPrefix(prefix: string): boolean {
 function uuid(value: string): string {
   const lower = value.toLowerCase();
   if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(lower))
-    throw new Error('notesapp: an object key needs a UUID.');
+    throw new Error('Tidy Notebook: an object key needs a UUID.');
   return lower;
 }
 
 function sha256(value: string): string {
   const lower = value.toLowerCase();
   if (!/^[0-9a-f]{64}$/.test(lower))
-    throw new Error('notesapp: an object key needs a SHA-256 digest.');
+    throw new Error('Tidy Notebook: an object key needs a SHA-256 digest.');
   return lower;
 }

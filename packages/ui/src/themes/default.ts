@@ -22,7 +22,7 @@
 import type { Theme, ThemeFamily, ThemeSource } from '../theme.ts';
 
 const source: ThemeSource = {
-  project: 'tidy notebook',
+  project: 'Tidy Notebook',
   url: 'https://github.com/tidynotebook/tidynotebook',
   licence: 'AGPL-3.0-only',
 };

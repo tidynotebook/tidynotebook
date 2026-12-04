@@ -10,7 +10,7 @@ import { pipeline, Transform, type Readable } from 'node:stream';
 /** The body of a write did not hold its stated length. */
 export class BodyLengthError extends Error {
   constructor() {
-    super('notesapp: the body did not hold its stated length.');
+    super('Tidy Notebook: the body did not hold its stated length.');
     this.name = 'BodyLengthError';
   }
 }

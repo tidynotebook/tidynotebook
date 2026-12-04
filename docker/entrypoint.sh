@@ -52,7 +52,7 @@ migrate() (
         process.stderr.write(
           (error instanceof Error
             ? error.message
-            : 'notesapp: the migration failed.') + '\n',
+            : 'Tidy Notebook: the migration failed.') + '\n',
         );
         process.exit(1);
       }
@@ -75,7 +75,7 @@ case "${1-}" in
     serve
     ;;
   *)
-    printf '%s\n' "notesapp: the entry point knows no command \"$1\". Give migrate, serve, or no command." >&2
+    printf '%s\n' "Tidy Notebook: the entry point knows no command \"$1\". Give migrate, serve, or no command." >&2
     exit 2
     ;;
 esac

@@ -22,7 +22,7 @@ const input = createFileChangeset({
   workspaceId,
   fileId: 'c0000000-0000-4000-8000-000000000001',
   revisionId: 'd0000000-0000-4000-8000-000000000001',
-  path: 'Welcome to tidy notebook.md',
+  path: 'Welcome to Tidy Notebook.md',
   content: workspaceText('Welcome.', 1),
   message: null,
   ids: {
@@ -136,7 +136,7 @@ function fakeStore(code: DomainErrorCode | null, state: Partial<State> = {}) {
       assert.equal(boundWorkspace, workspaceId);
       return run({
         async state(path) {
-          assert.equal(path, 'Welcome to tidy notebook.md');
+          assert.equal(path, 'Welcome to Tidy Notebook.md');
           return {
             completed: false,
             existing: false,

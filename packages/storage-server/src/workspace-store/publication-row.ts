@@ -66,7 +66,7 @@ export type StoredPublication = {
 function refuse(what: string): never {
   throw new OperationalError(
     'unexpected',
-    `notesapp: a stored published link ${what}.`,
+    `Tidy Notebook: a stored published link ${what}.`,
   );
 }
 

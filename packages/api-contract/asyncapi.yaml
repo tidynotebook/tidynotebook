@@ -1,6 +1,6 @@
 asyncapi: 3.0.0
 info:
-  title: notesapp sync notices
+  title: Tidy Notebook sync notices
   version: 0.1.0
   description: >-
     This document is the authoritative message contract of the sync notice

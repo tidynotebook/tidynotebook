@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Print the fixed image of one official tidy notebook release.
+# Print the fixed image of one official Tidy Notebook release.
 #
 # Run it from a checkout of that release. It downloads the release manifest
 # over HTTPS without a login, checks that the manifest belongs to this repository,

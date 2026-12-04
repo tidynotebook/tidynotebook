@@ -166,7 +166,7 @@ export function trashRepository(
         if (kind !== 'revision')
           throw new OperationalError(
             'unexpected',
-            'notesapp: a purge preview names a blocking reference of an unknown kind.',
+            'Tidy Notebook: a purge preview names a blocking reference of an unknown kind.',
           );
         blockingReferences.push({
           kind,

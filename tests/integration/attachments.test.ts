@@ -365,7 +365,7 @@ async function uploadAndFinalize(
     },
   });
   if (!uploaded.data) {
-    throw new Error('notesapp: the competing upload was refused.');
+    throw new Error('Tidy Notebook: the competing upload was refused.');
   }
   const revisionId = randomUUID();
   const finalized = await finalizeAttachment({
@@ -380,7 +380,7 @@ async function uploadAndFinalize(
     },
   });
   if (responseOf(finalized.response).status !== 200) {
-    throw new Error('notesapp: the competing finalize was refused.');
+    throw new Error('Tidy Notebook: the competing finalize was refused.');
   }
   return revisionId;
 }

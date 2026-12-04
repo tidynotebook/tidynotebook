@@ -1,6 +1,6 @@
 # Joining an installation
 
-This page is for a person who joins a tidy notebook installation, with an
+This page is for a person who joins a Tidy Notebook installation, with an
 invitation or with a sign-up. It also shows how to reset a password and how to
 delete your account.
 
@@ -21,7 +21,7 @@ message.
 5. Select **Make account**.
 
 Your account opens at once. It has its own workspace and one note, **Welcome
-to tidy notebook**. See [Getting started](getting-started.md) for the first
+to Tidy Notebook**. See [Getting started](getting-started.md) for the first
 steps.
 
 Every later visit shows **Sign in**. Use the same address and password.

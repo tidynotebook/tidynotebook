@@ -229,17 +229,21 @@ export function createExportHandlers(
             row.headRevisionId,
           );
           if (found === null)
-            throw new Error('notesapp: a planned image of the export is gone.');
+            throw new Error(
+              'Tidy Notebook: a planned image of the export is gone.',
+            );
           bytes = await readAll(found.stream);
         } else {
           const text = notes.get(row.headRevisionId);
           if (text === undefined)
-            throw new Error('notesapp: a planned note of the export is gone.');
+            throw new Error(
+              'Tidy Notebook: a planned note of the export is gone.',
+            );
           bytes = Buffer.from(text, 'utf8');
         }
         if (bytes.length !== row.size)
           throw new Error(
-            'notesapp: a planned file of the export changed size.',
+            'Tidy Notebook: a planned file of the export changed size.',
           );
         yield { path: row.path, bytes, modified: row.updatedAt };
       }

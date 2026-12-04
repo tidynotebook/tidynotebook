@@ -166,14 +166,14 @@ export function publicFooterTree({
                     height: '16',
                     alt: '',
                   }),
-                  'tidy notebook',
+                  'Tidy Notebook',
                 ],
               ),
               node('p', { className: 'text-secondary text-muted' }, [
                 'Open source. Write in Markdown. Export your notes.',
               ]),
               node('p', { className: 'text-secondary text-muted' }, [
-                '© 2026 tidy notebook',
+                '© 2026 Tidy Notebook',
               ]),
             ],
           ),

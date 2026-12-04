@@ -56,7 +56,7 @@ workflow.
 
 ## License
 
-tidy notebook uses [AGPL-3.0-only](LICENSE).
+Tidy Notebook uses [AGPL-3.0-only](LICENSE).
 Contributions use the same license. There is no contributor license agreement
 or required commit sign-off.
 

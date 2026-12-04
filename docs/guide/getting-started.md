@@ -5,7 +5,7 @@ visit to your first saved note.
 
 Choose the path that fits you:
 
-- **Use tidy notebook cloud:** follow [Sign up for cloud](#sign-up-for-cloud)
+- **Use Tidy Notebook cloud:** follow [Sign up for cloud](#sign-up-for-cloud)
   below. The service runs the server for you.
 - **Set up a self-hosted installation:** follow [Self-hosting](self-hosting.md),
   or use [Quick start](quickstart.md) for a local test. The operator creates
@@ -16,7 +16,7 @@ Choose the path that fits you:
 
 ## Sign up for cloud
 
-1. Open [tidy notebook cloud](https://app.tidynotebook.com) and select
+1. Open [Tidy Notebook cloud](https://app.tidynotebook.com) and select
    **Create an account**. If you already have an account, sign in and go to
    [Write your first note](#write-your-first-note).
 2. Enter your email address and a password of at least 15 characters. Use a
@@ -46,7 +46,7 @@ command. That person finds the command in
 
 ## What you see first
 
-Your new account has one note, **Welcome to tidy notebook**. It is a normal
+Your new account has one note, **Welcome to Tidy Notebook**. It is a normal
 note. You can change it, rename it, or move it to Trash.
 
 The workspace opens on **Tasks**, in the **Today** list. If you set the daily

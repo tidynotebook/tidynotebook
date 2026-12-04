@@ -12,6 +12,7 @@
  * log. `messages.ts` writes the words of every message.
  */
 import { createTransport } from 'nodemailer';
+import { productName } from '@notesapp/core';
 import type { MailConfig, MailFields } from '../config.ts';
 
 /** An embedded PNG, referenced by its content ID rather than a remote URL. */
@@ -60,7 +61,7 @@ export type Mailer = MailTransport & {
 /** The failure of a message when the installation has no transport. */
 export class MailUnavailableError extends Error {
   constructor() {
-    super('notesapp: the installation has no mail transport.');
+    super('Tidy Notebook: the installation has no mail transport.');
     this.name = 'MailUnavailableError';
   }
 }
@@ -198,7 +199,7 @@ export function envelopeOf(
   readonly attachments?: MailInlineImage[];
 } {
   return {
-    from,
+    from: from.replace(/^tidy notebook (?=<)/, `${productName} `),
     to: message.to,
     subject: message.subject,
     text: message.text,

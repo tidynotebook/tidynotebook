@@ -1,10 +1,10 @@
 openapi: 3.1.2
 info:
-  title: notesapp API
+  title: Tidy Notebook API
   version: 0.1.0
-  summary: Application HTTP contract for notesapp.
+  summary: Application HTTP contract for Tidy Notebook.
   description: >-
-    This document is the authoritative HTTP interface of notesapp. Every
+    This document is the authoritative HTTP interface of Tidy Notebook. Every
     application HTTP call in the web app and the sync engine uses an operation
     generated from this document. Errors use RFC 9457 problem details with a
     stable application code.
@@ -12,7 +12,7 @@ info:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   contact:
-    name: notesapp maintainers
+    name: Tidy Notebook maintainers
     url: https://notesapp.invalid/support
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 # The generator adds this response to native operations that use ServerError

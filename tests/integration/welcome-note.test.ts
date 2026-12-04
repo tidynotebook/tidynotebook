@@ -384,7 +384,7 @@ for (const scenario of [
     const files = await listFiles({ headers, path: { workspaceId } });
     assert.deepEqual(
       files.data?.files.map((file) => file.path),
-      ['Welcome to tidy notebook.md'],
+      ['Welcome to Tidy Notebook.md'],
     );
     const file = files.data?.files[0];
     assert.ok(file?.headRevisionId);

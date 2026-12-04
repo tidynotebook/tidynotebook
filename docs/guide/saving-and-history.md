@@ -98,7 +98,7 @@ server with all of your text, and the row goes away.
 When no save waits there any more, the line at the bottom of the sidebar
 states your other work again.
 
-After an update of tidy notebook, earlier work on this device that could not
+After an update of Tidy Notebook, earlier work on this device that could not
 go into its note waits under **Needs attention** too. That note shows a
 notice, and its **Review** compares the earlier work with the note now and
 opens **Needs attention**.

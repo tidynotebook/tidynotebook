@@ -14,7 +14,7 @@
  * `@notesapp/core`, so `tools/product-name.test.mjs` holds this copy to
  * `productName` of `packages/core/src/product.ts` (record 0187).
  */
-export const productName = 'tidy notebook';
+export const productName = 'Tidy Notebook';
 
 /** The name of the site, as a browser tab and a search engine read it. */
 export const siteName = `${productName} docs`;
@@ -25,7 +25,7 @@ export const socialPreview = {
   type: 'image/png',
   width: 1200,
   height: 630,
-  alt: 'tidy notebook. An open-source home for your notes. Write in Markdown. Export any time. The editor shows a trip plan.',
+  alt: 'Tidy Notebook. An open-source home for your notes. Write in Markdown. Export any time. The editor shows a trip plan.',
 } as const;
 
 /** The repository that holds the source of the product and of this site. */

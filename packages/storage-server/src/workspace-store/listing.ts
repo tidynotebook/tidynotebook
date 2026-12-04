@@ -40,7 +40,7 @@ export function listingCursor(page: {
   if (cursor === null) {
     throw new OperationalError(
       'unexpected',
-      'notesapp: the page cursor does not belong to this listing; the transport must validate it.',
+      'Tidy Notebook: the page cursor does not belong to this listing; the transport must validate it.',
     );
   }
   return cursor;

@@ -70,7 +70,7 @@ reset a password alone.
    follows the security that you choose, and you can change it. Leave **User
    name** and **Password** empty for a server that takes mail with no sign-in.
 2. In **Sender**, enter an address that the mail server lets you send from, for
-   example `tidy notebook <no-reply@notes.example.com>`.
+   example `Tidy Notebook <no-reply@notes.example.com>`.
 3. Select **Save**.
 4. Select **Send a test message**. The message goes to your own address. Check
    that it arrives in the inbox and not in spam.
@@ -109,7 +109,7 @@ To add a document:
    - **Text on this server** shows the document on a page of the installation.
    - **Page on another site** links a page that you host elsewhere. Enter its
      **Address**.
-3. For a text, start from the template of tidy notebook. The template states
+3. For a text, start from the template of Tidy Notebook. The template states
    what the product keeps, for how long, and where it sends data. Each blank in
    double braces shows as a field under **Facts of your service**. Type the
    facts of your service, for example who runs it and the law that applies.

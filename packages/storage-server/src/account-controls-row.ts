@@ -46,7 +46,7 @@ export function storedStanding(value: string): ControlStanding {
   if (known === undefined)
     throw new OperationalError(
       'unexpected',
-      'notesapp: an account row holds an unknown standing.',
+      'Tidy Notebook: an account row holds an unknown standing.',
     );
   return known;
 }
@@ -62,7 +62,7 @@ export function accountControlsOf(row: AccountControlsRow): AccountControls {
   if (!Number.isSafeInteger(revision) || revision < 1)
     throw new OperationalError(
       'unexpected',
-      'notesapp: an account row holds a revision that no answer can carry.',
+      'Tidy Notebook: an account row holds a revision that no answer can carry.',
     );
   return {
     revision,
@@ -118,5 +118,8 @@ function trialStateOf(value: string): AccountControls['trialState'] {
     value === 'ended'
   )
     return value;
-  throw new OperationalError('unexpected', 'notesapp: unknown trial state.');
+  throw new OperationalError(
+    'unexpected',
+    'Tidy Notebook: unknown trial state.',
+  );
 }

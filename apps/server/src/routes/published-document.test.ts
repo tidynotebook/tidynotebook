@@ -183,7 +183,7 @@ await test('the body of an open note is unchanged and is the only place of its w
 });
 
 await test('every state writes the one link preview block in its head', () => {
-  const block = '<meta property="og:title" content="tidy notebook">';
+  const block = '<meta property="og:title" content="Tidy Notebook">';
   const views: readonly PublishedPageView[] = [
     { kind: 'unavailable' },
     { kind: 'locked' },

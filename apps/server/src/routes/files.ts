@@ -107,7 +107,7 @@ export function header(
 export function readText(value: unknown, key: string): string {
   const member = readProperty(value, key);
   if (typeof member !== 'string')
-    throw new Error(`notesapp: the validated body has no ${key}.`);
+    throw new Error(`Tidy Notebook: the validated body has no ${key}.`);
   return member;
 }
 
@@ -287,7 +287,7 @@ function contentOf(revision: RevisionRecord, epoch: number): ContentRef {
       digest: revision.digest,
       objectId: revision.objectId,
     };
-  throw new Error('notesapp: a stored revision names no content.');
+  throw new Error('Tidy Notebook: a stored revision names no content.');
 }
 
 /** Decodes one base64 member of a save, or refuses the revision. */
@@ -346,7 +346,7 @@ export function submittedContent(entry: unknown, fileId: string): ContentRef {
 export function submittedRevisions(body: unknown): readonly RevisionInput[] {
   const value = readProperty(body, 'revisions');
   if (!Array.isArray(value))
-    throw new Error('notesapp: the validated body has no revisions.');
+    throw new Error('Tidy Notebook: the validated body has no revisions.');
   return value.map((entry: unknown) => {
     const fileId = readText(entry, 'fileId');
     const parents = readProperty(entry, 'parents');
@@ -374,7 +374,7 @@ export function submittedHeads(
 ): Readonly<Record<string, string | null>> {
   const value = readProperty(body, 'expectedHeads');
   if (value === null || typeof value !== 'object')
-    throw new Error('notesapp: the validated body has no expected heads.');
+    throw new Error('Tidy Notebook: the validated body has no expected heads.');
   const heads: Record<string, string | null> = {};
   for (const [fileId, head] of Object.entries(value))
     heads[fileId] = typeof head === 'string' ? head : null;
@@ -444,7 +444,7 @@ export function missingWorkspaceStore(): WorkspaceStore {
     documents: createDocumentService(),
     transact: () => {
       throw new Error(
-        'notesapp: the server was built without a workspace store.',
+        'Tidy Notebook: the server was built without a workspace store.',
       );
     },
   };
@@ -468,7 +468,7 @@ export function answerAccepted(
 ): HandlerResult {
   const revision = accepted.revisions[0];
   if (revision === undefined)
-    throw new Error('notesapp: an accepted changeset named no revision.');
+    throw new Error('Tidy Notebook: an accepted changeset named no revision.');
   reply.header('etag', revisionTag(revision.revisionId));
   return {
     status,

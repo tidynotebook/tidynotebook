@@ -345,7 +345,7 @@ export function openAttachmentStore(
     } catch {
       throw new OperationalError(
         'unavailable',
-        'notesapp: database connection refused.',
+        'Tidy Notebook: database connection refused.',
       );
     }
     try {
@@ -593,7 +593,7 @@ export function openAttachmentStore(
         if (row === undefined)
           throw new OperationalError(
             'unexpected',
-            'notesapp: the workspace has no owner account.',
+            'Tidy Notebook: the workspace has no owner account.',
           );
         const room =
           BigInt(row.limit_bytes) -
@@ -626,7 +626,7 @@ export function openAttachmentStore(
       } catch {
         throw new OperationalError(
           'unavailable',
-          'notesapp: database connection refused.',
+          'Tidy Notebook: database connection refused.',
         );
       }
       try {

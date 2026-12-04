@@ -1,6 +1,6 @@
-# tidy notebook plugin
+# Tidy Notebook plugin
 
-This package connects ChatGPT and Codex to the hosted tidy notebook MCP server.
+This package connects ChatGPT and Codex to the hosted Tidy Notebook MCP server.
 It preserves the server's OAuth flow and account permissions. It changes no
 application endpoint, stored data, operator configuration, or image command.
 
@@ -63,7 +63,7 @@ Rehearse these steps in ChatGPT with the development plugin installed:
 2. Run the Project Atlas search case and show its source note and summary.
 3. Run the saved-version comparison case.
 4. Create the meeting note, append the action item, and rename the sample note.
-   Show the resulting notes in tidy notebook.
+   Show the resulting notes in Tidy Notebook.
 5. Ask for a public link and show the unsupported-action explanation.
 
 Record the real prompts, tool results, and resulting notes with a screen

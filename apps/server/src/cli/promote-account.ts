@@ -21,7 +21,7 @@ export async function promoteAccount(input: {
   try {
     const promoted = await identity.operatorPromote(input.email);
     if (promoted === null)
-      throw new Error('notesapp: no account uses that address.');
+      throw new Error('Tidy Notebook: no account uses that address.');
     return promoted;
   } finally {
     await identity.close();
@@ -32,10 +32,12 @@ export async function promoteAccount(input: {
 export async function main(argv: readonly string[]): Promise<void> {
   const email = readArgument(argv, 'email');
   if (email === null)
-    throw new Error('notesapp: pass --email <address> of the account.');
+    throw new Error('Tidy Notebook: pass --email <address> of the account.');
   const config = loadServerConfig(await loadProtectedEnvironment(process.env));
   await promoteAccount({ config, email });
-  process.stdout.write(`notesapp: ${email} is an enabled administrator now\n`);
+  process.stdout.write(
+    `Tidy Notebook: ${email} is an enabled administrator now\n`,
+  );
 }
 
 if (import.meta.main) {
@@ -43,7 +45,7 @@ if (import.meta.main) {
     await main(process.argv.slice(2));
   } catch (error) {
     process.stderr.write(
-      `${error instanceof Error ? error.message : 'notesapp: the promotion failed.'}\n`,
+      `${error instanceof Error ? error.message : 'Tidy Notebook: the promotion failed.'}\n`,
     );
     process.exitCode = 1;
   }

@@ -307,7 +307,7 @@ await test('Trash Restore retains the note and sends separate focus intents', as
           },
         );
         const root = createRoot(container);
-        const previousTitle = 'Previous route - tidy notebook';
+        const previousTitle = 'Previous route - Tidy Notebook';
         document.title = previousTitle;
         const button = (label: string) => {
           const found = [...container.querySelectorAll('button')].find(
@@ -378,7 +378,7 @@ await test('Trash Restore retains the note and sends separate focus intents', as
                 false,
               );
               assert.equal(router.state.location.pathname, base + '/trash');
-              assert.equal(document.title, 'Trash - tidy notebook');
+              assert.equal(document.title, 'Trash - Tidy Notebook');
               assert.equal(container.querySelectorAll('.cm-editor').length, 0);
               assert.equal(fixture.syncs.length, 0);
               return;
@@ -394,7 +394,7 @@ await test('Trash Restore retains the note and sends separate focus intents', as
           );
           assert.equal(
             document.title,
-            mode.direct ? previousTitle : 'Owned restored note - tidy notebook',
+            mode.direct ? previousTitle : 'Owned restored note - Tidy Notebook',
           );
           assert.equal(container.querySelectorAll('.cm-editor').length, 1);
           const editor = container.querySelector('.cm-editor');
@@ -435,7 +435,7 @@ await test('Trash Restore retains the note and sends separate focus intents', as
               () => router.state.location.pathname === base + '/trash',
             );
             assert.equal(container.querySelectorAll('.cm-editor').length, 0);
-            assert.equal(document.title, 'Trash - tidy notebook');
+            assert.equal(document.title, 'Trash - Tidy Notebook');
           }
         } finally {
           await act(async () => root.unmount());

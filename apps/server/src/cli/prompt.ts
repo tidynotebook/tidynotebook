@@ -69,7 +69,7 @@ export async function readSecret(
     return (await readFile(file, 'utf8')).trim();
   if (streams.input.isTTY !== true)
     throw new Error(
-      `notesapp: set ${source.fileVariable} to a protected file, or run this command on a terminal.`,
+      `Tidy Notebook: set ${source.fileVariable} to a protected file, or run this command on a terminal.`,
     );
   return promptSecret(streams, source.label);
 }
@@ -96,10 +96,10 @@ export function assertNewPassword(password: string): void {
   const problem = passwordProblem(password);
   if (problem === 'too_short')
     throw new Error(
-      `notesapp: the password must have at least ${String(passwordBounds.minLength)} characters.`,
+      `Tidy Notebook: the password must have at least ${String(passwordBounds.minLength)} characters.`,
     );
   if (problem === 'too_long')
     throw new Error(
-      `notesapp: the password must have at most ${String(passwordBounds.maxLength)} characters.`,
+      `Tidy Notebook: the password must have at most ${String(passwordBounds.maxLength)} characters.`,
     );
 }

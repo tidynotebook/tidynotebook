@@ -60,7 +60,7 @@ function openSession(client: pg.PoolClient): PublicationSession {
       if (owner !== null) {
         throw new OperationalError(
           'unexpected',
-          'notesapp: one published read opens one link, so it adopts one owner.',
+          'Tidy Notebook: one published read opens one link, so it adopts one owner.',
         );
       }
       await client.query("select set_config('notesapp.account_id', $1, true)", [
@@ -154,7 +154,7 @@ export async function probePublicationWrite(
       }
       throw new OperationalError(
         'unexpected',
-        'notesapp: the publication transaction accepted a write.',
+        'Tidy Notebook: the publication transaction accepted a write.',
       );
     },
     (session) => session,

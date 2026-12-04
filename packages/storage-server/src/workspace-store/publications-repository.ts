@@ -75,7 +75,7 @@ function publishedText(row: ScopedNoteRow): string {
   if (row.text === null) {
     throw new OperationalError(
       'unexpected',
-      'notesapp: a published note holds a head revision with no Markdown.',
+      'Tidy Notebook: a published note holds a head revision with no Markdown.',
     );
   }
   return row.text;
@@ -95,7 +95,7 @@ export function publicationsRepository(
     if (open === undefined) {
       throw new OperationalError(
         'unexpected',
-        'notesapp: a published read named a link that this transaction did not open.',
+        'Tidy Notebook: a published read named a link that this transaction did not open.',
       );
     }
     return open;
@@ -108,7 +108,7 @@ export function publicationsRepository(
       return like(files.path, `${likeEscape(open.scopePrefix)}%`);
     throw new OperationalError(
       'unexpected',
-      'notesapp: an opened published link states no scope.',
+      'Tidy Notebook: an opened published link states no scope.',
     );
   };
 

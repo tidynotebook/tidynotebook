@@ -44,7 +44,7 @@ async function writeImageSources(folder, commit = '') {
   await writeFile(
     join(folder, 'SOURCE.txt'),
     [
-      'tidy notebook source and build inputs (AGPL-3.0-only)',
+      'Tidy Notebook source and build inputs (AGPL-3.0-only)',
       commit
         ? `${repository}/tree/${commit}`
         : `Local build source repository: ${repository}`,

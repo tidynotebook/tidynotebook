@@ -306,7 +306,7 @@ def page(filename, title, active, body):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title} | tidy notebook redesign prototype</title>
+<title>{title} | Tidy Notebook redesign prototype</title>
 <style>{CSS}</style>
 </head>
 <body>
@@ -314,7 +314,7 @@ def page(filename, title, active, body):
 <input type="checkbox" id="mode" aria-label="Show every frame in dark mode">
 <header class="doc-top"><div class="in">
 <span class="proto">PROTOTYPE FOR APPROVAL</span>
-<span class="brand">tidy notebook redesign</span>
+<span class="brand">Tidy Notebook redesign</span>
 <nav>{nav}</nav>
 <label class="modetoggle" for="mode"><span class="bx"></span>All frames dark</label>
 </div></header>

@@ -89,7 +89,7 @@ function readScope(body: unknown): PublishedLinkDraft['scope'] {
 /** One member of a validated body, without a type assertion. */
 function readProperty(value: unknown, key: string): unknown {
   if (value === null || typeof value !== 'object')
-    throw new Error(`notesapp: the validated body has no ${key}.`);
+    throw new Error(`Tidy Notebook: the validated body has no ${key}.`);
   return Object.fromEntries(Object.entries(value))[key];
 }
 
@@ -162,7 +162,9 @@ export function createPublicationHandlers(
 function missingHandlers(): HandlerMap {
   const fail = (): Promise<HandlerResult> =>
     Promise.reject(
-      new Error('notesapp: the server was built without a publication store.'),
+      new Error(
+        'Tidy Notebook: the server was built without a publication store.',
+      ),
     );
   return {
     createPublishedLink: fail,

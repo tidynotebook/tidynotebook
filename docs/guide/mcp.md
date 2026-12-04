@@ -3,12 +3,12 @@
 This page is for the person who connects an AI assistant to their notes.
 
 An assistant connects through the Model Context Protocol (MCP). You sign in
-to tidy notebook and choose what the app can do. You can end its access in
+to Tidy Notebook and choose what the app can do. You can end its access in
 Settings.
 
 ## Choose your server
 
-**tidy notebook cloud:** use `https://mcp.tidynotebook.com/mcp`. Sign in with
+**Tidy Notebook cloud:** use `https://mcp.tidynotebook.com/mcp`. Sign in with
 your account at `https://app.tidynotebook.com`. If you need an account, follow
 [Getting started](getting-started.md#sign-up-for-cloud) first.
 
@@ -63,7 +63,7 @@ on 25 October 2026.
 
 ## Allow access
 
-1. Sign in to tidy notebook in the browser if asked. Use the account whose
+1. Sign in to Tidy Notebook in the browser if asked. Use the account whose
    notes or tasks you want to connect.
 2. On **Allow account access**, check the client identity and where your
    answer goes. The client chooses its own name. A name alone does not prove
@@ -84,7 +84,7 @@ locked.
 ## Check the connection
 
 If the consent page offers an access choice, choose **Read only** for the first
-check. Ask the assistant: "Use tidy notebook to list my workspaces. Do not
+check. Ask the assistant: "Use Tidy Notebook to list my workspaces. Do not
 create or change any notes." The assistant uses
 `list_workspaces`. Check that the names match your account.
 

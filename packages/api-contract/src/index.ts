@@ -1,5 +1,5 @@
 /**
- * Public entry point of the notesapp HTTP and message contracts.
+ * Public entry point of the Tidy Notebook HTTP and message contracts.
  *
  * `openapi.yaml` and `asyncapi.yaml` are authoritative. This package exposes
  * the operation registry, the channel registry, and the compiled 2020-12
