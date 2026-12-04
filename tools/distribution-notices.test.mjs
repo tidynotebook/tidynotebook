@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import { dependencyNotices } from './distribution-notices.mjs';
-import { sourceMatches, sourceRows } from './native-sources.mjs';
+import { sourceMatches, sourceRows } from './pagefind-sources.mjs';
 import { root, readJson, record } from './workspace.mjs';
 
 await test('an installed graph retains notices and refuses a missing required package', async () => {
@@ -145,17 +145,12 @@ await test('source rows refuse reserved and duplicate names', () => {
   assert.throws(() => sourceRows([row, row]), /invalid/);
 });
 
-await test('the Sharp source inventory matches the installed Sharp and libvips', async () => {
-  const manifest = await readJson(join(root, 'tools/sharp-sources.json'));
+await test('the Sharp binary inventory matches the installed Sharp and libvips', async () => {
+  const manifest = await readJson(join(root, 'tools/sharp-binaries.json'));
   const require = createRequire(join(root, 'apps/server/package.json'));
   const sharp = record(require('sharp').versions);
   assert.equal(sharp.sharp, manifest.sharpVersion);
   assert.equal(sharp.vips, record(manifest.versions).vips);
-  assert.ok(
-    sourceRows(manifest.sources).some(
-      (row) => row.file === 'sharp-' + manifest.sharpVersion + '.tgz',
-    ),
-  );
 });
 
 await test('the installed Mermaid registry retains standard layouts and falls back for ELK', async () => {
@@ -171,77 +166,4 @@ await test('the installed Mermaid registry retains standard layouts and falls ba
   for (const name of ['dagre', 'swimlane', 'cose-bilkent'])
     assert.equal(select(name), name);
   assert.equal(select('elk', { fallback: 'swimlane' }), 'swimlane');
-});
-
-await test('base source inputs match the pinned image and Node build input', async () => {
-  const manifest = await readJson(join(root, 'tools/base-sources.json'));
-  const dockerfile = await readFile(join(root, 'Dockerfile'), 'utf8');
-  if (
-    typeof manifest.image !== 'string' ||
-    typeof manifest.nodeVersion !== 'string'
-  )
-    throw new Error('The base source identity is missing.');
-  assert.equal(
-    (await readFile(join(root, '.node-version'), 'utf8')).trim(),
-    manifest.nodeVersion,
-  );
-  assert.ok(dockerfile.includes('FROM ' + manifest.image + ' AS base'));
-  assert.ok(dockerfile.includes('FROM base AS runner'));
-  const rows = sourceRows(manifest.sources);
-  assert.ok(
-    rows.some(
-      (row) => row.file === 'node-v' + manifest.nodeVersion + '.tar.xz',
-    ),
-  );
-  const signatures = await readJson(
-    join(root, 'tools/third-party/debian-source-signatures.json'),
-  );
-  assert.ok(typeof signatures.keyringSha256 === 'string');
-  assert.ok(
-    sourceMatches(
-      await readFile(join(root, 'tools/third-party/debian-source-keys.gpg')),
-      signatures.keyringSha256,
-    ),
-  );
-});
-
-await test('the runner security source records only the two fixed Debian inputs', async () => {
-  const base = await readJson(join(root, 'tools/base-sources.json'));
-  const original = await readJson(join(root, 'tools/base-packages.json'));
-  const fixed = await readJson(join(root, 'tools/runner-sources.json'));
-  assert.equal(original.image, base.image);
-  assert.equal(fixed.image, base.image);
-  if (!Array.isArray(fixed.binaries) || !Array.isArray(original.packages))
-    throw new Error('The binary inventory is missing.');
-  const binaries = fixed.binaries.map(record);
-  const names = binaries.map((row) => {
-    if (typeof row.name !== 'string')
-      throw new Error('The fixed binary name is missing.');
-    return row.name;
-  });
-  assert.deepEqual(
-    names.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
-    ['libpcre2-8-0:amd64', 'perl-base'],
-  );
-  const dockerfile = await readFile(join(root, 'Dockerfile'), 'utf8');
-  for (const row of binaries) {
-    if (typeof row.name !== 'string' || typeof row.version !== 'string')
-      throw new Error('The fixed binary identity is missing.');
-    assert.ok(
-      original.packages.some((value) => record(value).name === row.name),
-    );
-    assert.ok(dockerfile.includes(row.name.split(':')[0] + '=' + row.version));
-  }
-  assert.ok(sourceRows(fixed.sources).length > 0);
-  const signatures = await readJson(
-    join(root, 'tools/third-party/runner-source-signatures.json'),
-  );
-  if (typeof signatures.keyringSha256 !== 'string')
-    throw new Error('The source keyring identity is missing.');
-  assert.ok(
-    sourceMatches(
-      await readFile(join(root, 'tools/third-party/runner-source-keys.gpg')),
-      signatures.keyringSha256,
-    ),
-  );
 });

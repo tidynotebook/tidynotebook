@@ -1,13 +1,10 @@
-/** Keep and verify the source archives of distributed binaries. */
+/** Keep and verify the Pagefind sources for the documentation site. */
 import { createHash } from 'node:crypto';
 import { get } from 'node:https';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
-import { record } from './workspace.mjs';
-
-import { distributionManifest } from './distribution-target.mjs';
+import { readJson, record } from './workspace.mjs';
 
 export const nativeSourceDownloadDefaults = Object.freeze({
   connectTimeoutMs: 30_000,
@@ -202,89 +199,14 @@ async function downloadBytes(row, options) {
   }
 }
 
-/** Only Debian snapshot original archives have a predictable main pool path.
- * @param {{file:string,url:string}} row
- * @param {unknown} packages */
-export function debianSourceMirrors(row, packages) {
-  const url = new URL(row.url);
-  if (
-    url.origin !== 'https://snapshot.debian.org' ||
-    !/^\/file\/[a-f0-9]{40}$/.test(url.pathname) ||
-    !/^[a-z0-9][a-z0-9+.-]*_[\w.+~:-]+\.orig\.tar\.(?:gz|xz|bz2|lzma|zst)$/.test(
-      row.file,
-    ) ||
-    !Array.isArray(packages)
-  )
-    return [];
-  const source = packages
-    .map(record)
-    .find((pkg) => Array.isArray(pkg.files) && pkg.files.includes(row.file));
-  const name = source?.name;
-  if (typeof name !== 'string' || !/^[a-z0-9][a-z0-9+.-]+$/.test(name))
-    return [];
-  const prefix = name.startsWith('lib') ? name.slice(0, 4) : name[0];
-  return [
-    `https://deb.debian.org/debian/pool/main/${prefix}/${name}/${row.file}`,
-  ];
-}
-
-/** Each source uses bounded retries. A hash error always stops the download.
- * @param {{file:string,url:string,sha256:string}} row
- * @param {string[]} mirrors
- * @param {DownloadOptions} [options] */
-export async function downloadNativeSource(row, mirrors, options = {}) {
-  const urls = [row.url, ...mirrors];
-  for (const [index, url] of urls.entries()) {
-    let bytes;
-    try {
-      bytes = await downloadBytes({ ...row, url }, options);
-    } catch (error) {
-      const cause = error instanceof Error ? error.cause : undefined;
-      const code = record(cause).code;
-      const retryable =
-        cause instanceof DownloadFailure
-          ? cause.retryable
-          : typeof code === 'string' && networkCodes.has(code);
-      if (!retryable || index === urls.length - 1) throw error;
-      continue;
-    }
-    if (!sourceMatches(bytes, row.sha256))
-      throw new Error(`The native source hash differs: ${row.file}.`);
-    return bytes;
-  }
-  throw new Error('The native source list is empty.');
-}
-
-/** @param {string} output @param {string|undefined} cache @param {string} manifestFile @param {DownloadOptions} [options] */
-export async function prepareNativeSources(
-  output,
-  cache,
-  manifestFile,
-  options = {},
-) {
-  const manifest = await distributionManifest(manifestFile);
+/** @param {string} output @param {string} manifestFile @param {DownloadOptions} [options] */
+export async function prepareNativeSources(output, manifestFile, options = {}) {
+  const manifest = await readJson(manifestFile);
   const rows = sourceRows(manifest.sources);
   await mkdir(output, { recursive: true });
   /** @param {{file:string, url:string, sha256:string}} row */
   async function download(row) {
-    let bytes;
-    if (cache !== undefined) {
-      const cached = join(cache, row.file);
-      bytes = await readFile(cached).catch((error) => {
-        if (record(error).code === 'ENOENT') return undefined;
-        throw error;
-      });
-      if (bytes !== undefined && !sourceMatches(bytes, row.sha256)) {
-        await rm(cached);
-        bytes = undefined;
-      }
-    }
-    if (bytes === undefined)
-      bytes = await downloadNativeSource(
-        row,
-        debianSourceMirrors(row, manifest.packages),
-        options,
-      );
+    const bytes = await downloadBytes(row, options);
     if (!sourceMatches(bytes, row.sha256))
       throw new Error(`The native source hash differs: ${row.file}.`);
     const temporary = join(output, `${row.file}.partial`);
@@ -297,23 +219,9 @@ export async function prepareNativeSources(
   }
   for (let offset = 0; offset < rows.length; offset += 6) {
     await Promise.all(rows.slice(offset, offset + 6).map(download));
-    if (process.env.NATIVE_SOURCE_PROGRESS === 'true')
-      process.stderr.write(
-        `Native sources checked: ${Math.min(offset + 6, rows.length)}/${rows.length}\n`,
-      );
   }
   await writeFile(
     join(output, 'manifest.json'),
     JSON.stringify(manifest, null, 2) + '\n',
   );
-}
-
-if (
-  process.argv[1] !== undefined &&
-  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-) {
-  const [output, cache, manifest] = process.argv.slice(2);
-  if (!output || !manifest)
-    throw new Error('Give the source folder and manifest.');
-  await prepareNativeSources(resolve(output), cache || undefined, manifest);
 }

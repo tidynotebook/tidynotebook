@@ -15,10 +15,8 @@ import { join } from 'node:path';
 import test, { after } from 'node:test';
 import {
   nativeSourceDownloadDefaults,
-  debianSourceMirrors,
-  downloadNativeSource,
   prepareNativeSources,
-} from './native-sources.mjs';
+} from './pagefind-sources.mjs';
 import { root } from './workspace.mjs';
 
 await mkdir(join(root, '.tooling'), { recursive: true });
@@ -99,8 +97,7 @@ async function fixture(t, handle, tcp = false) {
     options,
     requests: () => requests,
     connections: () => connections,
-    download: () =>
-      prepareNativeSources(output, undefined, manifestFile, options),
+    download: () => prepareNativeSources(output, manifestFile, options),
     saved: () => readFile(join(output, 'source.tar.gz')),
     files: () => readdir(output),
   };
@@ -263,7 +260,7 @@ await test(
     const agent = new Agent({ keepAlive: false });
     t.after(() => agent.destroy());
     await assert.rejects(
-      prepareNativeSources(f.output, undefined, f.manifestFile, {
+      prepareNativeSources(f.output, f.manifestFile, {
         ...f.options,
         agent,
       }),
@@ -287,58 +284,6 @@ await test(
     assert.deepEqual(await f.files(), []);
   },
 );
-
-await test('a checked cache needs no upstream request', async (t) => {
-  const f = await fixture(t, (_request, response) =>
-    response.writeHead(503).end(),
-  );
-  await mkdir(f.output);
-  await writeFile(join(f.output, 'source.tar.gz'), bytes);
-  await prepareNativeSources(f.output, f.output, f.manifestFile, f.options);
-  assert.equal(f.requests(), 0);
-  assert.deepEqual(await f.saved(), bytes);
-});
-
-for (const cached of [undefined, 'corrupt archive']) {
-  await test(`a ${cached === undefined ? 'missing' : 'corrupt'} cache fetches and checks the archive`, async (t) => {
-    const f = await fixture(t, (_request, response) => response.end(bytes));
-    if (cached !== undefined) {
-      await mkdir(f.output);
-      await writeFile(join(f.output, 'source.tar.gz'), cached);
-    }
-    await prepareNativeSources(f.output, f.output, f.manifestFile, f.options);
-    assert.equal(f.requests(), 1);
-    assert.deepEqual(await f.saved(), bytes);
-    await prepareNativeSources(f.output, f.output, f.manifestFile, f.options);
-    assert.equal(f.requests(), 1);
-  });
-}
-
-await test('a corrupt cache and a wrong fetched hash leave no archive', async (t) => {
-  const f = await fixture(t, (_request, response) =>
-    response.end('wrong upstream bytes'),
-  );
-  await mkdir(f.output);
-  await writeFile(join(f.output, 'source.tar.gz'), 'corrupt archive');
-  await assert.rejects(
-    prepareNativeSources(f.output, f.output, f.manifestFile, f.options),
-    /hash differs: source\.tar\.gz/,
-  );
-  assert.equal(f.requests(), 1);
-  assert.deepEqual(await f.files(), []);
-});
-
-await test('the image copies checked cache bytes to its notices', async (t) => {
-  const f = await fixture(t, (_request, response) =>
-    response.writeHead(503).end(),
-  );
-  const cache = join(f.output, 'cache');
-  await mkdir(cache, { recursive: true });
-  await writeFile(join(cache, 'source.tar.gz'), bytes);
-  await prepareNativeSources(f.output, cache, f.manifestFile, f.options);
-  assert.equal(f.requests(), 0);
-  assert.deepEqual(await f.saved(), bytes);
-});
 
 await test(
   'HTTPS redirects retain integrity and refuse a move to HTTP',
@@ -372,166 +317,5 @@ await test(
     assert.deepEqual(await f.files(), []);
   },
 );
-
-await test('only snapshot original archives use the exact Debian pool path', () => {
-  const row = {
-    file: 'libffi_3.4.4.orig.tar.gz',
-    url: `https://snapshot.debian.org/file/${'a'.repeat(40)}`,
-  };
-  const packages = [{ name: 'libffi', files: [row.file] }];
-  assert.deepEqual(debianSourceMirrors(row, packages), [
-    'https://deb.debian.org/debian/pool/main/libf/libffi/libffi_3.4.4.orig.tar.gz',
-  ]);
-  const acl = { ...row, file: 'acl_2.3.1.orig.tar.xz' };
-  assert.deepEqual(
-    debianSourceMirrors(acl, [{ name: 'acl', files: [acl.file] }]),
-    ['https://deb.debian.org/debian/pool/main/a/acl/acl_2.3.1.orig.tar.xz'],
-  );
-  for (const file of [
-    'libffi_3.4.4-1.dsc',
-    'libffi_3.4.4-1.debian.tar.xz',
-    'libffi_3.4.4.orig.tar.gz.asc',
-    '../libffi_3.4.4.orig.tar.gz',
-  ])
-    assert.deepEqual(debianSourceMirrors({ ...row, file }, packages), []);
-  for (const url of [
-    'https://example.com/file/' + 'a'.repeat(40),
-    'http://snapshot.debian.org/file/' + 'a'.repeat(40),
-  ])
-    assert.deepEqual(debianSourceMirrors({ ...row, url }, packages), []);
-  assert.deepEqual(debianSourceMirrors(row, []), []);
-  assert.deepEqual(
-    debianSourceMirrors(row, [{ name: '../bad', files: [row.file] }]),
-    [],
-  );
-});
-
-await test('exhausted snapshot retries use a mirror and verify its bytes', async (t) => {
-  const primary = await fixture(t, (_request, response) =>
-    response.writeHead(503).end(),
-  );
-  const mirror = await fixture(t, (_request, response) => response.end(bytes));
-  const result = await downloadNativeSource(
-    { file: 'source.tar.gz', url: primary.url, sha256 },
-    [mirror.url],
-    primary.options,
-  );
-  assert.deepEqual(result, bytes);
-  assert.equal(primary.requests(), 4);
-  assert.equal(mirror.requests(), 1);
-});
-
-await test('a mirror hash mismatch stops without trying another source', async (t) => {
-  const primary = await fixture(t, (_request, response) =>
-    response.writeHead(503).end(),
-  );
-  const mirror = await fixture(t, (_request, response) =>
-    response.end('changed'),
-  );
-  const unused = await fixture(t, (_request, response) => response.end(bytes));
-  await assert.rejects(
-    downloadNativeSource(
-      { file: 'source.tar.gz', url: primary.url, sha256 },
-      [mirror.url, unused.url],
-      primary.options,
-    ),
-    /hash differs/,
-  );
-  assert.equal(primary.requests(), 4);
-  assert.equal(mirror.requests(), 1);
-  assert.equal(unused.requests(), 0);
-});
-
-await test('a primary hash mismatch or certificate failure never uses the mirror', async (t) => {
-  const primary = await fixture(t, (_request, response) =>
-    response.end('changed'),
-  );
-  const mirror = await fixture(t, (_request, response) => response.end(bytes));
-  const row = { file: 'source.tar.gz', url: primary.url, sha256 };
-  await assert.rejects(
-    downloadNativeSource(row, [mirror.url], primary.options),
-    /hash differs/,
-  );
-  const agent = new Agent({ keepAlive: false });
-  t.after(() => agent.destroy());
-  await assert.rejects(
-    downloadNativeSource(row, [mirror.url], { ...primary.options, agent }),
-    /certificate/i,
-  );
-  assert.equal(mirror.requests(), 0);
-});
-
-await test('exhausted primary and mirror failures write no output', async (t) => {
-  const primary = await fixture(t, (_request, response) =>
-    response.writeHead(503).end(),
-  );
-  const mirror = await fixture(t, (_request, response) =>
-    response.writeHead(503).end(),
-  );
-  await mkdir(primary.output);
-  await assert.rejects(
-    downloadNativeSource(
-      { file: 'source.tar.gz', url: primary.url, sha256 },
-      [mirror.url],
-      primary.options,
-    ),
-    /4 attempts.*503/,
-  );
-  assert.equal(primary.requests(), 4);
-  assert.equal(mirror.requests(), 4);
-  assert.deepEqual(await primary.files(), []);
-});
-
-for (const fails of [false, true])
-  await test(`prepareNativeSources connects package file membership to a ${fails ? 'failed' : 'successful'} Debian mirror`, async (t) => {
-    const file = 'acl_2.3.1.orig.tar.xz';
-    const f = await fixture(t, (request, response) => {
-      if (request.headers.host === 'snapshot.debian.org')
-        response.writeHead(503).end();
-      else {
-        assert.equal(request.headers.host, 'deb.debian.org');
-        assert.equal(request.url, '/debian/pool/main/a/acl/' + file);
-        if (fails) response.writeHead(503).end();
-        else response.end(bytes);
-      }
-    });
-    const connect = f.options.agent.createConnection.bind(f.options.agent);
-    f.options.agent.createConnection = (options, callback) =>
-      connect(
-        {
-          ...options,
-          host: '127.0.0.1',
-          port: Number(new URL(f.url).port),
-          servername: 'localhost',
-        },
-        callback,
-      );
-    await writeFile(
-      f.manifestFile,
-      JSON.stringify({
-        packages: [{ name: 'acl', files: [file] }],
-        sources: [
-          {
-            file,
-            url: 'https://snapshot.debian.org/file/' + 'a'.repeat(40),
-            sha256,
-          },
-        ],
-      }),
-    );
-    if (fails) {
-      await assert.rejects(f.download(), /4 attempts.*503/);
-      assert.equal(f.requests(), 8);
-      assert.deepEqual(await f.files(), []);
-      return;
-    }
-    await f.download();
-    assert.equal(f.requests(), 5);
-    assert.deepEqual(await readFile(join(f.output, file)), bytes);
-    assert.deepEqual(
-      JSON.parse(await readFile(join(f.output, 'manifest.json'), 'utf8')),
-      JSON.parse(await readFile(f.manifestFile, 'utf8')),
-    );
-  });
 
 after(() => rm(directory, { recursive: true, force: true }));

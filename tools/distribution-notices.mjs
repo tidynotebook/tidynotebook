@@ -10,7 +10,7 @@ import {
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readJson, record, root } from './workspace.mjs';
-import { prepareNativeSources } from './native-sources.mjs';
+import { prepareNativeSources } from './pagefind-sources.mjs';
 
 /** @param {unknown} value @returns {string} */
 function text(value) {
@@ -227,10 +227,7 @@ export async function writeNotices(entry, output, scope = 'server image') {
   await writeFile(join(output, 'THIRD-PARTY-NOTICES.txt'), notices + '\n');
   await writeFile(
     join(output, 'SOURCE.txt'),
-    `Scope: ${scope}.\nFirst-party source and build inputs are under AGPL-3.0-only.\nSource repository: https://github.com/tidynotebook/tidynotebook\nPublic releases identify the exact source commit in the release manifest.\n` +
-      (scope === 'server image'
-        ? "The image includes /app/licenses/core-source.tar.gz.\nSharp and libvips preferred source, upstream build scripts, patches and licenses are in /app/licenses/sharp-source.\nThe source manifest identifies the upstream packages, component versions and binary hashes.\nLicense texts for the embedded components are also in their source archives.\nYou may replace libvips with a compatible modified library and debug your changes.\nTo find the image path, run node -p \"require('node:module').createRequire(require.resolve('sharp')).resolve('@img/sharp-libvips-linux-' + process.arch + '/binary')\" from /app/server in the image.\nBind mount the replacement at that path, or copy it there in a derived image.\nUse the same shared library file name and ABI.\nDebian source descriptors and archives, Node source and release sums are in /app/licenses/base-source.\nThe fixed runner Debian source is in /app/licenses/runner-source.\nThe original base binary inventory is in base-source/original-binaries.json.\nThe runner manifest records only the fixed security package changes.\nDebian copyright notices stay in /usr/share/doc. Node and bundled library notices stay in /usr/local/LICENSE.\nOriginal base layer npm graph notices are in /app/licenses/base-npm.\nThe active runner filesystem excludes unused npm and npx tools.\nTo rebuild the application, unpack core-source.tar.gz and run docker build --target builder .\nUse dpkg-source -x with a Debian source descriptor to unpack its source and Debian build recipes.\nThe Node source archive includes BUILDING.md and the npm source tree.\n"
-        : 'This browser output includes notices and first-party source directions.\nThe server image source bundle has a separate filesystem scope.\n'),
+    `Scope: ${scope}.\nFirst-party source and build inputs are under AGPL-3.0-only.\nSource repository: https://github.com/tidynotebook/tidynotebook\nPublic releases identify the exact source commit in the release manifest.\n`,
   );
 }
 
@@ -268,7 +265,6 @@ if (
       );
     await prepareNativeSources(
       join(root, 'apps/docs/dist/site/licenses/pagefind-source'),
-      undefined,
       join(root, 'tools/pagefind-sources.json'),
     );
     await writeFile(

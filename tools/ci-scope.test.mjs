@@ -43,10 +43,9 @@ await test('only named documents take the short path', () => {
 await test('only image infrastructure selects image smoke', () => {
   for (const path of [
     'Dockerfile',
-    'tools/base-packages.json',
-    'tools/distribution-target.mjs',
+    'tools/image-sources.mjs',
+    'tools/sharp-binaries.json',
     'tools/third-party/fallbacks.json',
-    'tools/third-party/debian-source-keys.gpg',
     'tools/workspace.mjs',
     'apps/server/package.json',
     'packages/core/package.json',
@@ -70,10 +69,8 @@ await test('only image infrastructure selects image smoke', () => {
     'tools/runtime-dependencies.mjs',
     'tsconfig.base.json',
     'LICENSE',
-    'README.md',
     '.dockerignore',
     'docker/entrypoint.sh',
-    'tools/base-sources.json',
     'pnpm-lock.yaml',
     'patches/example.patch',
     'docker-compose.yml',
@@ -81,6 +78,7 @@ await test('only image infrastructure selects image smoke', () => {
   ])
     assert.equal(classifyImpact([path]).image, true, path);
   for (const path of [
+    'README.md',
     'apps/server/src/main.ts',
     'packages/core/src/product.ts',
     'docs/README.md',
@@ -221,7 +219,8 @@ await test('root build inputs copied by the Dockerfile select image smoke', () =
   for (const path of [
     ...rootInputs,
     ...manifests,
-    'tools/base-packages.json',
+    'tools/sharp-binaries.json',
+    'tools/image-sources.mjs',
     'tools/third-party/fallbacks.json',
     'tools/workspace.mjs',
     'packages/ui/THIRD_PARTY_LICENSES.md',

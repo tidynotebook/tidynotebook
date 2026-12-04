@@ -225,8 +225,10 @@ jobs:
         env:
           ARCH: arm64
           CACHE_WRITE: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
-        run: node tools/ci-cache.mjs native --load --platform linux/arm64 --tag notesapp:latest .
-      - name: Check arm64 sources and notices
+        run: |
+          node tools/ci-cache.mjs native --load --platform linux/arm64 \
+            --build-arg "SOURCE_COMMIT=$GITHUB_SHA" --tag notesapp:latest .
+      - name: Check arm64 native libraries and notices
         run: node --test tests/image/distribution-notices.test.ts
 
   workflows:

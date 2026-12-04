@@ -8,7 +8,6 @@ const imageFiles = new Set([
   'Dockerfile',
   '.dockerignore',
   'LICENSE',
-  'README.md',
   'package.json',
   'pnpm-lock.yaml',
   'pnpm-workspace.yaml',
@@ -21,11 +20,10 @@ const imageFiles = new Set([
   'tools/ci-cache.mjs',
   '.github/workflows/release.yml',
   'tools/runtime-dependencies.mjs',
-  'tools/native-sources.mjs',
-  'tools/distribution-target.mjs',
   'tools/distribution-notices.mjs',
   'tools/workspace.mjs',
-  'tools/base-packages.json',
+  'tools/image-sources.mjs',
+  'tools/sharp-binaries.json',
   'tools/precompress-assets.mjs',
   'apps/web/vite.config.ts',
   'packages/ui/THIRD_PARTY_LICENSES.md',
@@ -43,7 +41,7 @@ export function classifyImpact(paths) {
     image: paths.some(
       (path) =>
         imageFiles.has(path) ||
-        /^(?:docker\/|tests\/image\/|\.github\/actions\/(?:image|build-core|cache-runtime)\/|tools\/third-party\/|tools\/[^/]*sources[^/]*\.json$|patches\/|(?:docker-)?compose(?:[.-][^/]*)?\.ya?ml$|(?:apps|packages)\/[^/]+\/(?:package\.json|tsconfig(?:\.[^/]+)?\.json)$|tools\/sdk-codegen\/(?:package|tsconfig)\.json$)/.test(
+        /^(?:docker\/|tests\/image\/|\.github\/actions\/(?:image|build-core|cache-runtime)\/|tools\/third-party\/|patches\/|(?:docker-)?compose(?:[.-][^/]*)?\.ya?ml$|(?:apps|packages)\/[^/]+\/(?:package\.json|tsconfig(?:\.[^/]+)?\.json)$|tools\/sdk-codegen\/(?:package|tsconfig)\.json$)/.test(
           path,
         ),
     ),
