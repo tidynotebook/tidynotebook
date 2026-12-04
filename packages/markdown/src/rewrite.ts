@@ -1,7 +1,6 @@
 /** Pure rewrites for portable references in stored Markdown. */
-import type { Nodes } from 'mdast';
 import { visit } from 'unist-util-visit';
-import { parseMarkdown } from './parse.ts';
+import { linkDestinationRange, parseMarkdown } from './parse.ts';
 import { classifyUrl } from './policy.ts';
 
 export type ReferenceRewrite = {
@@ -77,20 +76,6 @@ export function portableRelativePath(
   );
 }
 
-function destinationRange(
-  source: string,
-  node: Nodes,
-  destination: string,
-): { from: number; to: number } | null {
-  const from = node.position?.start.offset;
-  const to = node.position?.end.offset;
-  if (from === undefined || to === undefined) return null;
-  const found = source.indexOf(destination, from);
-  return found < from || found >= to
-    ? null
-    : { from: found, to: found + destination.length };
-}
-
 function rewrite(source: string, replacements: readonly Replacement[]): string {
   let result = source;
   for (const item of [...replacements].sort(
@@ -115,7 +100,8 @@ export function mapRelativeReferences(
   destination: (path: string, fragment: string) => string | null,
 ): ReferenceRewrite {
   const replacements: Replacement[] = [];
-  visit(parseMarkdown(source), (node) => {
+  const shift = source.startsWith('\ufeff') ? 1 : 0;
+  visit(parseMarkdown(source, { trackDestinations: true }), (node) => {
     if (
       node.type !== 'link' &&
       node.type !== 'image' &&
@@ -128,8 +114,8 @@ export function mapRelativeReferences(
     const fragment = hash === -1 ? '' : node.url.slice(hash);
     const text = destination(target.path, fragment);
     if (text === null) return;
-    const range = destinationRange(source, node, node.url);
-    if (range === null) return;
+    const range = linkDestinationRange(node, shift);
+    if (!range) return;
     replacements.push({ ...range, text });
   });
   return { text: rewrite(source, replacements), count: replacements.length };
@@ -157,7 +143,8 @@ export function migrateLegacyReferences(
 ): PortableMigration {
   const replacements: Replacement[] = [];
   const deadReferences: string[] = [];
-  visit(parseMarkdown(source), (node) => {
+  const shift = source.startsWith('\ufeff') ? 1 : 0;
+  visit(parseMarkdown(source, { trackDestinations: true }), (node) => {
     if (
       node.type !== 'link' &&
       node.type !== 'image' &&
@@ -178,8 +165,8 @@ export function migrateLegacyReferences(
     }
     const hash = node.url.indexOf('#');
     const fragment = hash === -1 ? '' : node.url.slice(hash);
-    const range = destinationRange(source, node, node.url);
-    if (range === null) return;
+    const range = linkDestinationRange(node, shift);
+    if (!range) return;
     replacements.push({
       ...range,
       text: `${portableRelativePath(sourcePath, targetPath)}${fragment}`,

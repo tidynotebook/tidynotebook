@@ -128,3 +128,27 @@ await test('a map rewrites each relative destination and keeps the rest', () => 
   );
   assert.equal(mapped.count, 3);
 });
+
+await test('a rewrite only changes destinations when they repeat in labels and titles', () => {
+  const source = [
+    '\ufeff[../Reference.md](../Reference.md "../Reference.md")',
+    '![map.png](<map.png> "map.png")',
+    '',
+    '[folder&amp;name.md]: folder&amp;name.md',
+  ].join('\r\n');
+  const mapped = rewriteRelativeReferences(
+    source,
+    'Templates/Seed.md',
+    new Map([['Templates/Seed.md', 'Projects/Weekly/New.md']]),
+  );
+  assert.equal(
+    mapped.text,
+    [
+      '\ufeff[../Reference.md](../../Reference.md "../Reference.md")',
+      '![map.png](<../../Templates/map.png> "map.png")',
+      '',
+      '[folder&amp;name.md]: ../../Templates/folder&name.md',
+    ].join('\r\n'),
+  );
+  assert.equal(mapped.count, 3);
+});
