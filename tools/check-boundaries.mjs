@@ -109,6 +109,7 @@ const coreForbidden = new Set([
   'drizzle-orm',
   'dexie',
 ]);
+const syncForbidden = new Set(['dexie', 'react', 'react-dom']);
 const httpLibraries = new Set([
   'axios',
   'ky',
@@ -341,6 +342,8 @@ for (const item of packages) {
       }
       if (key === 'core' && coreForbidden.has(dependency))
         fail(item.path, `Core cannot depend on ${dependency}.`);
+      if (key === 'sync' && syncForbidden.has(dependency))
+        fail(item.path, `Sync cannot depend on ${dependency}.`);
       // Test helpers stay in devDependencies and never reach the browser build.
       if (group === 'devDependencies') continue;
       const blocker = browserBlocker(dependency);
@@ -492,6 +495,8 @@ function checkImport(file, specifier, isTest, isGenerated, isTypeOnly = false) {
     (coreForbidden.has(dependency) || dependency === '@notesapp/api-client')
   )
     fail(file, `Core cannot import ${dependency}.`);
+  if (key === 'sync' && syncForbidden.has(dependency))
+    fail(file, `Sync cannot import ${dependency}.`);
   // Generated output owns the fetch transport and its client package.
   if (!isGenerated && httpLibraries.has(dependency))
     fail(file, `Use generated operations instead of ${dependency}.`);

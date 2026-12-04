@@ -91,6 +91,24 @@ await test('accepts a browser-safe workspace', () => {
   );
 });
 
+await test('sync uses its local port instead of Dexie or React', () => {
+  const result = check(
+    workspace({
+      'packages/sync/package.json': manifest('sync', {
+        dexie: '4.0.0',
+        react: '19.0.0',
+        'react-dom': '19.0.0',
+      }),
+      'packages/sync/src/index.ts':
+        "import 'dexie';\nimport 'react/jsx-runtime';\nimport 'react-dom/client';\n",
+    }),
+  );
+  for (const dependency of ['dexie', 'react', 'react-dom']) {
+    rejected(result, `Sync cannot depend on ${dependency}.`);
+    rejected(result, `Sync cannot import ${dependency}.`);
+  }
+});
+
 await test('accepts Node test modules in recognized test files', () => {
   accepted(
     check(

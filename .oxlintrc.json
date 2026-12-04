@@ -20,6 +20,24 @@
   },
   "overrides": [
     {
+      "files": ["packages/sync/src/**"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "checkGlobalObject": true,
+            "globals": [
+              "indexedDB",
+              "localStorage",
+              "sessionStorage",
+              "caches",
+              "document"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": [
         "packages/core/src/**",
         "packages/logging/src/**",
