@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { OperationId } from '@notesapp/api-contract';
+import { taskListSorts, workspaceRoles } from '@notesapp/core';
 import { toolMutationId } from './mutation-id.ts';
 import {
   cursorSchema,
@@ -26,12 +27,11 @@ async function taskCall(
 ) {
   const reply = await call(id, input);
   if (
-    id === 'listTasks' &&
-    input.query?.cursor &&
+    (input.query?.cursor || input.query?.afterAccountId) &&
     (reply.status === 400 || reply.status === 422)
   )
     throw new ToolFailure(
-      'The task list cursor is invalid. Start the list again without a cursor. Use nextCursor with the same workspace, list and scope.',
+      'The task list cursor is invalid. Start the list again without a cursor. Use nextCursor with the same workspace, list, scope, filters and sort.',
     );
   if (reply.status !== 200)
     throw new ToolFailure(
@@ -123,11 +123,26 @@ const taskShape = {
   },
   required: ['id', 'workspaceId', 'revision', 'state'],
 };
+const pageInput = {
+  workspaceId: idSchema,
+  cursor: cursorSchema,
+  limit: limitSchema,
+};
+const filterInput = {
+  query: string,
+  dueFrom: { type: 'string', format: 'date' },
+  dueThrough: { type: 'string', format: 'date' },
+  overdue: { type: 'boolean' },
+  priority: taskFields.priority,
+  assigneeId: { oneOf: [idSchema, { const: 'unassigned' }] },
+  sourceKey: string,
+  sort: { enum: [...taskListSorts] },
+};
 const listTasks = readTool(
   {
     name: 'list_tasks',
     description:
-      'Use mode get with taskId to read one task and its revision. Use mode count for open tasks assigned to you that are due today or earlier. Without mode or list, read Inbox. Use list upcoming for future deadlines. An omitted workspaceId selects Personal. Set scope to all for counts, Today, Upcoming, and assigned lists across workspaces. Inbox and Trash use one workspace. Pass nextCursor as cursor with the same workspace, list and scope.',
+      'Browse tasks. Without a list or filters, read Inbox. Filters search open tasks by default. Use overdue true for passed deadlines, or list upcoming for future dates. Use list completed for completion IDs, mode get for one task, mode count for the tasks due to you, or mode assignees for member IDs and time zones. Omit workspaceId for Personal. Use scope all to read open, assigned, Today or Upcoming tasks across workspaces. Pass nextCursor with the same options for the next page.',
     inputSchema: {
       type: 'object',
       oneOf: [
@@ -143,12 +158,26 @@ const listTasks = readTool(
           },
           ['mode'],
         ),
+        objectSchema(
+          { ...pageInput, mode: { const: 'assignees' }, cursor: idSchema },
+          ['mode'],
+        ),
+        objectSchema(
+          {
+            ...pageInput,
+            mode: { const: 'list' },
+            list: { const: 'completed' },
+          },
+          ['list'],
+        ),
         objectSchema({
-          workspaceId: idSchema,
+          ...pageInput,
+          ...filterInput,
           mode: { const: 'list' },
           list: {
             enum: [
               'inbox',
+              'open',
               'today',
               'upcoming',
               'assignedToMe',
@@ -157,8 +186,6 @@ const listTasks = readTool(
             ],
           },
           scope: { enum: ['workspace', 'all'] },
-          cursor: cursorSchema,
-          limit: limitSchema,
         }),
       ],
     },
@@ -167,9 +194,35 @@ const listTasks = readTool(
       nextCursor: nullableString,
       task: taskShape,
       count: { type: 'integer' },
+      assignees: {
+        type: 'array',
+        items: objectSchema(
+          {
+            accountId: idSchema,
+            name: nullableString,
+            role: { enum: [...workspaceRoles] },
+            timeZone: string,
+          },
+          ['accountId', 'name', 'role', 'timeZone'],
+        ),
+      },
+      items: {
+        type: 'array',
+        items: objectSchema(
+          { task: taskShape, completion: { type: 'object' } },
+          ['task', 'completion'],
+        ),
+      },
     }),
   },
-  ['listWorkspaces', 'listTasks', 'getTask', 'countTasks'],
+  [
+    'listWorkspaces',
+    'listTasks',
+    'getTask',
+    'countTasks',
+    'listCompletions',
+    'listTaskAssignees',
+  ],
   async (input, call) => {
     const workspaceId = await workspace(input, call);
     if (input.mode === 'get')
@@ -182,17 +235,49 @@ const listTasks = readTool(
         params: { workspaceId },
         query: { scope },
       });
+    if (
+      typeof input.dueFrom === 'string' &&
+      typeof input.dueThrough === 'string' &&
+      input.dueFrom > input.dueThrough
+    )
+      throw new ToolFailure('Use a dueThrough date on or after dueFrom.');
+    const filters: Record<string, string | number | boolean> = {};
+    for (const name of Object.keys(filterInput)) {
+      const value = input[name];
+      if (
+        typeof value === 'string' ||
+        typeof value === 'number' ||
+        typeof value === 'boolean'
+      )
+        filters[name] = value;
+    }
+    const assignees = input.mode === 'assignees';
+    const operation = assignees
+      ? 'listTaskAssignees'
+      : input.list === 'completed'
+        ? 'listCompletions'
+        : 'listTasks';
     let limit = number(input, 'limit', defaultToolPageSize);
     for (;;) {
-      const page = await taskCall(call, 'listTasks', {
+      const result = await taskCall(call, operation, {
         params: { workspaceId },
         query: {
-          scope,
           limit,
-          list: typeof input.list === 'string' ? input.list : 'inbox',
-          ...(typeof input.cursor === 'string' ? { cursor: input.cursor } : {}),
+          ...(operation === 'listTasks'
+            ? {
+                ...filters,
+                scope,
+                ...(typeof input.list === 'string' ? { list: input.list } : {}),
+              }
+            : {}),
+          ...(typeof input.cursor === 'string'
+            ? { [assignees ? 'afterAccountId' : 'cursor']: input.cursor }
+            : {}),
         },
       });
+      const page = assignees
+        ? { assignees: result.assignees, nextCursor: result.nextAfterAccountId }
+        : result;
       if (fits(page)) return page;
       if (limit === 1) tooLarge();
       limit = Math.max(1, Math.floor(limit / 2));

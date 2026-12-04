@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   authorize,
   fail,
@@ -43,6 +44,7 @@ const today =
   "(current_timestamp at time zone coalesce(clock.zone,'UTC'))::date";
 const predicates = {
   inbox: 't.due_date is null',
+  open: 'true',
   today: `t.due_date <= ${today}`,
   upcoming: `t.due_date > ${today}`,
   assignedToMe: 't.assignee_id = $2',
@@ -51,6 +53,57 @@ const predicates = {
 };
 const clockJoin =
   'left join lateral notesapp_task_clock(t.workspace_id,t.assignee_id,t.created_by) clock on true';
+
+const deadline = "t.due_date::text || 'T' || coalesce(t.due_time,'24:00')";
+const addedAt = `to_char(t.created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US')`;
+const sortColumns = {
+  'deadline-asc': `coalesce(${deadline},'z'),`,
+  'deadline-desc': `coalesce(${deadline},''),`,
+  'priority-asc': "coalesce(nullif(t.priority,4)::text,'z'),",
+  'priority-desc': "coalesce(nullif(t.priority,4)::text,''),",
+  'added-asc': `coalesce(${addedAt},'z'),`,
+  'added-desc': `coalesce(${addedAt},''),`,
+  'title-asc': 'lower(t.title),',
+  'title-desc': 'lower(t.title),',
+};
+
+const zone = "coalesce(clock.zone,'UTC')";
+const wallTime = '(t.due_date + t.due_time::time)';
+// A repeated local time uses its earlier occurrence, as it does in the app.
+const earlierInstant = `(((${wallTime} - interval '1 day') at time zone ${zone}) + interval '24 hours')`;
+const deadlineInstant = `case when ${earlierInstant} at time zone ${zone} = ${wallTime}
+  then least(${earlierInstant}, ${wallTime} at time zone ${zone})
+  else ${wallTime} at time zone ${zone} end`;
+const isOverdue = `coalesce(t.due_date < ${today} or
+  (t.due_date = ${today} and ${deadlineInstant} < current_timestamp), false)`;
+
+function filtersOf(q: TaskListQuery, params: unknown[]) {
+  const filter = q.filter;
+  if (!filter) return '';
+  const bind = (value: string | number | boolean) => '$' + params.push(value);
+  const rules = [];
+  if (filter.query !== null)
+    rules.push(`not exists (select 1 from unnest(regexp_split_to_array(lower(${bind(filter.query)}::text), '[[:space:]]+')) as term(word)
+      where strpos(lower(t.title || ' ' || t.description), term.word) = 0)`);
+  if (filter.dueFrom !== null)
+    rules.push(`t.due_date >= ${bind(filter.dueFrom)}::date`);
+  if (filter.dueThrough !== null)
+    rules.push(`t.due_date <= ${bind(filter.dueThrough)}::date`);
+  if (filter.overdue !== null)
+    rules.push(`${isOverdue} = ${bind(filter.overdue)}::boolean`);
+  if (filter.priority !== null)
+    rules.push(`t.priority = ${bind(filter.priority)}::int`);
+  if (filter.assigneeId !== null)
+    rules.push(
+      filter.assigneeId === 'unassigned'
+        ? 't.assignee_id is null'
+        : `t.assignee_id = ${bind(filter.assigneeId)}::uuid`,
+    );
+  if (filter.sourceKey !== null)
+    rules.push(`t.source_key = ${bind(filter.sourceKey)}::text`);
+  return rules.map((rule) => ` and (${rule})`).join('');
+}
+
 export function taskReads(
   ctx: RepositoryContext,
 ): Pick<TaskRepository, 'get' | 'list' | 'count' | 'completions'> {
@@ -82,6 +135,24 @@ export function taskReads(
       if (!spaces) return fail('forbidden');
       const cursor = unpackCursor(q.cursor);
       if (!cursor) return fail('invalid_content');
+      const sort = q.sort ?? 'default';
+      const queryKey =
+        q.filter || sort !== 'default' || q.list === 'open'
+          ? createHash('sha256')
+              .update(
+                JSON.stringify([
+                  workspaceId,
+                  actor.accountId,
+                  q.list,
+                  q.all,
+                  sort,
+                  q.filter,
+                ]),
+              )
+              .digest('base64url')
+          : null;
+      if (queryKey && cursor.length > 0 && cursor.shift() !== queryKey)
+        return fail('invalid_content');
       const open =
         q.list === 'trash' ? 'true' : "t.trashed_at is null and t.state='open'";
       const timeColumns =
@@ -89,16 +160,32 @@ export function taskReads(
           ? ''
           : "coalesce(t.due_date::text,'9999-12-31'),coalesce(t.due_time,'24:00'),";
       const clock =
-        q.list === 'today' || q.list === 'upcoming' ? clockJoin : '';
+        q.list === 'today' || q.list === 'upcoming' || q.filter?.overdue != null
+          ? clockJoin
+          : '';
+      const order = sort.endsWith('-desc') ? 'desc' : 'asc';
+      const comparison = order === 'desc' ? '<' : '>';
+      const columns =
+        sort === 'default'
+          ? `${timeColumns}t.priority::text,t.position,`
+          : sortColumns[sort];
+      const params: unknown[] = [spaces, actor.accountId, cursor, q.limit + 1];
+      const filter = filtersOf(q, params);
       const rows = await client.query<{ item: Task; key: string[] }>(
         `select item,key from (
-        select ${taskProjection} as item,array[${timeColumns}t.priority::text,t.position,t.workspace_id::text,t.id::text] as key
+        select ${taskProjection} as item,array[${columns}t.workspace_id::text,t.id::text] as key
         from tasks t ${clock}
-        where t.workspace_id=any($1::uuid[]) and $2::uuid is not null and ${open} and ${predicates[q.list]}) candidates
-        where key collate "C" > $3::text[] order by key collate "C" limit $4`,
-        [spaces, actor.accountId, cursor, q.limit + 1],
+        where t.workspace_id=any($1::uuid[]) and $2::uuid is not null and ${open} and ${predicates[q.list]}${filter}) candidates
+        where ($3::text[]='{}' or key collate "C" ${comparison} $3::text[])
+        order by key collate "C" ${order} limit $4`,
+        params,
       );
-      const result = page(rows.rows, q.limit);
+      const result = page(
+        queryKey
+          ? rows.rows.map((row) => ({ ...row, key: [queryKey, ...row.key] }))
+          : rows.rows,
+        q.limit,
+      );
       return ok({ tasks: result.items, nextCursor: result.nextCursor });
     },
     async count(all) {

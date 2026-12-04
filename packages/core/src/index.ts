@@ -783,6 +783,8 @@ export {
 export { compareTasks } from './tasks/sort.ts';
 export {
   isTaskListSorts,
+  isTaskListSort,
+  taskListSorts,
   type SortableTaskList,
   type TaskListSort,
   type TaskListSorts,

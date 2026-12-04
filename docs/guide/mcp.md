@@ -236,8 +236,19 @@ repeats and reminders.
 
 A task created without a workspace goes to your Personal workspace. The
 default list is Inbox. For future deadlines, set `list` to `upcoming`.
-Set `scope` to `all` to read upcoming tasks across workspaces. Pass
-`nextCursor` as `cursor` with the same list and scope to read more.
+Use `list: "open"` to read all open tasks. Set `scope` to `all` to read open,
+Today, Upcoming or assigned task lists across workspaces. Pass `nextCursor`
+as `cursor` with the same options to read more.
+
+Search by title or description with `query`. You can also filter by
+`dueFrom`, `dueThrough`, `overdue`, `priority`, `assigneeId` or `sourceKey`.
+Dates use `YYYY-MM-DD` and both dates are inclusive. A filter without a list
+searches open tasks. Set `assigneeId` to `unassigned` to find tasks without an
+assignee. Set `sort` to a choice such as `deadline-asc` or `priority-desc`.
+
+Use `list: "completed"` to read one workspace's completions and their IDs.
+Use `mode: "assignees"` to get account IDs, display names, roles and task
+time zones for a workspace. If a member has no display name, it is `null`.
 
 For a timed deadline, use `due: { "date": "2030-12-04", "time": "09:00" }`.
 The time follows the assignee's account, or yours if you leave the task

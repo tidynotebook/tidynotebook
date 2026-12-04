@@ -1,11 +1,13 @@
 import type { ObservedTaskTrash } from './lifecycle.ts';
 import type { TaskCommand, TaskEditField } from './commands.ts';
 import type { CreateTask } from './create.ts';
-import type { Task, TaskCompletion } from './model.ts';
+import type { Priority, Task, TaskCompletion } from './model.ts';
+import type { TaskListSort } from './sort-choice.ts';
 import type { Result } from '../files/model.ts';
 
 export type TaskListKind =
   | 'inbox'
+  | 'open'
   | 'today'
   | 'upcoming'
   | 'assignedToMe'
@@ -16,6 +18,16 @@ export interface TaskListQuery {
   readonly all: boolean;
   readonly limit: number;
   readonly cursor: string | null;
+  readonly filter?: {
+    readonly query: string | null;
+    readonly dueFrom: string | null;
+    readonly dueThrough: string | null;
+    readonly overdue: boolean | null;
+    readonly priority: Priority | null;
+    readonly assigneeId: string | null;
+    readonly sourceKey: string | null;
+  };
+  readonly sort?: TaskListSort;
 }
 
 export type TaskWrite =

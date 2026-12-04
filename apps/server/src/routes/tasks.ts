@@ -5,9 +5,11 @@ import {
 } from '@notesapp/api-contract';
 import {
   requestDigest,
+  isTaskListSort,
   type CreateTask,
   type TaskCommand,
   type TaskListKind,
+  type TaskListQuery,
   type TaskWrite,
   type WorkspaceStore,
 } from '@notesapp/core';
@@ -108,21 +110,54 @@ function taskActor(request: FastifyRequest, write: boolean) {
 }
 function taskQuery(query: unknown) {
   const list = readProperty(query, 'list'),
-    limit = readProperty(query, 'limit');
+    limit = readProperty(query, 'limit'),
+    overdue = readProperty(query, 'overdue'),
+    sort = readProperty(query, 'sort'),
+    priority = readProperty(query, 'priority');
+  const filter: NonNullable<TaskListQuery['filter']> = {
+    query: readOptionalText(query, 'query')?.trim() || null,
+    dueFrom: readOptionalText(query, 'dueFrom'),
+    dueThrough: readOptionalText(query, 'dueThrough'),
+    overdue: typeof overdue === 'boolean' ? overdue : null,
+    priority:
+      priority === 1 || priority === 2 || priority === 3 || priority === 4
+        ? priority
+        : null,
+    assigneeId: readOptionalText(query, 'assigneeId'),
+    sourceKey: readOptionalText(query, 'sourceKey'),
+  };
+  if (
+    filter.dueFrom !== null &&
+    filter.dueThrough !== null &&
+    filter.dueFrom > filter.dueThrough
+  )
+    throw new RequestContractError('query', [
+      {
+        path: '/dueThrough',
+        message: 'Use a dueThrough date on or after dueFrom.',
+      },
+    ]);
+  const hasFilters = Object.values(filter).some((value) => value !== null);
   const selected: TaskListKind =
+    list === 'inbox' ||
+    list === 'open' ||
     list === 'today' ||
     list === 'upcoming' ||
     list === 'assignedToMe' ||
     list === 'assignedToOthers' ||
     list === 'trash'
       ? list
-      : 'inbox';
+      : hasFilters
+        ? 'open'
+        : 'inbox';
   return {
     list: selected,
     all: readProperty(query, 'scope') === 'all',
     limit: typeof limit === 'number' ? limit : 100,
     cursor: readOptionalText(query, 'cursor'),
-  };
+    ...(hasFilters ? { filter } : {}),
+    ...(isTaskListSort(sort) ? { sort } : {}),
+  } satisfies TaskListQuery;
 }
 function json(body: unknown): HandlerResult {
   return { status: 200, mediaType: 'application/json', body };

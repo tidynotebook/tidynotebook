@@ -98,6 +98,18 @@ the new reminder ID. Give an existing reminder ID in `command.id` to replace
 the reminder. The result includes the saved task and its reminders. Repeat
 the same request and mutation ID after a lost response.
 
+## Find tasks and assignees
+
+Use `listTasks` with `list=open` for open tasks, or supply filters such as
+`query`, `dueFrom`, `dueThrough`, `overdue`, `priority`, `assigneeId` or
+`sourceKey`. Filters apply before pagination. They search open tasks when
+`list` is absent. To page, send `nextCursor` as `cursor` with the same
+workspace, scope, filters and sort.
+
+Use `listCompletions` to read saved completions for one workspace. Use
+`listTaskAssignees` to find account IDs and task time zones. That endpoint
+returns current members and uses `nextAfterAccountId` to page.
+
 ## Revoke or replace a key
 
 Under **API keys**, each row shows the name, when the key expires, and when the
