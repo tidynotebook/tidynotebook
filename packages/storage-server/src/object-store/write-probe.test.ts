@@ -1,6 +1,9 @@
 /** Checks the readiness probe of an S3 store (record 0192). */
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
 import test from 'node:test';
+import { openS3ObjectStore } from './s3-store.ts';
 import {
   createWriteProbe,
   failedWriteCheckMs,
@@ -86,3 +89,76 @@ await test('a failed write is tried again sooner than a passed one', async () =>
   assert.equal(await service.probe(), true);
   assert.equal(service.writes, 2);
 });
+
+await test(
+  'overlapping probes write once per replica to separate keys',
+  { timeout: 5000 },
+  async (t) => {
+    const objects = new Map<string, string>();
+    const writtenKeys: string[] = [];
+    const twoWrites = Promise.withResolvers<void>();
+    const finishWrites = Promise.withResolvers<void>();
+    const server = createServer((request, response) => {
+      const key = new URL(request.url ?? '/', 'http://localhost').pathname;
+      switch (request.method) {
+        case 'HEAD':
+          response.end();
+          break;
+        case 'PUT': {
+          let body = '';
+          request.setEncoding('utf8');
+          request.on('data', (chunk: string) => {
+            body += chunk;
+          });
+          request.on('end', () => {
+            objects.set(key, body);
+            writtenKeys.push(key);
+            if (new Set(writtenKeys).size === 2) twoWrites.resolve();
+            void finishWrites.promise.then(() => response.end());
+          });
+          break;
+        }
+        case 'GET':
+          response.end(objects.get(key) ?? '');
+          break;
+        case 'DELETE':
+          objects.delete(key);
+          response.writeHead(204).end();
+          break;
+        default:
+          response.writeHead(405).end();
+      }
+    });
+    t.after(() => {
+      finishWrites.resolve();
+      server.close();
+      server.closeAllConnections();
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    const settings = {
+      bucket: 'probe-test',
+      region: 'us-east-1',
+      endpoint: `http://127.0.0.1:${address.port}`,
+      accessKeyId: 'test',
+      secretAccessKey: 'test',
+    };
+    const first = openS3ObjectStore(settings);
+    const second = openS3ObjectStore(settings);
+    t.after(() => {
+      first.close();
+      second.close();
+    });
+
+    const results = Promise.all([first.probe(), first.probe(), second.probe()]);
+    await twoWrites.promise;
+    finishWrites.resolve();
+
+    assert.deepEqual(await results, [true, true, true]);
+    assert.equal(writtenKeys.length, 2);
+    assert.equal(new Set(writtenKeys).size, 2);
+    assert.equal(objects.size, 0);
+  },
+);

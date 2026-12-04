@@ -17,6 +17,7 @@
  */
 import { access, constants } from 'node:fs/promises';
 import type { OperationId } from '@notesapp/api-contract';
+import type { Logger } from '@notesapp/logging';
 import type {
   DatabaseProbeResult,
   ObjectStore,
@@ -24,6 +25,7 @@ import type {
 import { requiredSchemaVersion } from '@notesapp/storage-server';
 import type { ServerConfig } from '../config.ts';
 import type { ServiceLifecycle } from '../lifecycle.ts';
+import { createServerLogger } from '../logging.ts';
 import { readProperty } from '../values.ts';
 import type {
   HandlerMap,
@@ -246,8 +248,20 @@ export function databaseProbes(
 export async function evaluateReadiness(
   probes: readonly ReadinessProbe[],
   level: 'summary' | 'full',
+  logger?: Logger,
 ): Promise<{ status: 'ok' | 'degraded'; checks: readonly ReadinessCheck[] }> {
-  const results = await Promise.all(probes.map((probe) => probe()));
+  const results = await Promise.all(
+    probes.map(async (probe) => {
+      const startedAt = performance.now();
+      const check = await probe();
+      if (check.status === 'degraded')
+        logger?.emit('http.readiness.failed', {
+          check: check.name,
+          durationMs: Math.round((performance.now() - startedAt) * 100) / 100,
+        });
+      return check;
+    }),
+  );
   const checks = results.map((check) =>
     level === 'full' ? check : { name: check.name, status: check.status },
   );
@@ -294,6 +308,7 @@ export async function readinessAnswer(
   probes: readonly ReadinessProbe[],
   lifecycle: ServiceLifecycle,
   request: ProbeRequest,
+  logger?: Logger,
 ): Promise<HandlerResult> {
   if (lifecycle.state() === 'draining')
     return {
@@ -311,6 +326,7 @@ export async function readinessAnswer(
   const report = await evaluateReadiness(
     probes,
     readDetailLevel(request.query),
+    logger,
   );
   if (report.status === 'ok')
     return { status: 200, mediaType: jsonMediaType, body: report };
@@ -359,7 +375,12 @@ export function createServiceHandlers(
   const liveness: OperationHandler = (): Promise<HandlerResult> =>
     Promise.resolve(livenessAnswer());
   const readiness: OperationHandler = (request): Promise<HandlerResult> =>
-    readinessAnswer(probes, lifecycle, request);
+    readinessAnswer(
+      probes,
+      lifecycle,
+      request,
+      createServerLogger(request.server.log),
+    );
   return {
     getHealth: liveness,
     getRootHealth: liveness,

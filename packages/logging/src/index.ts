@@ -15,6 +15,10 @@ export type LogEventFields = {
     readonly operationId: string | null;
     readonly errorName: string;
   };
+  readonly 'http.readiness.failed': {
+    readonly check: string;
+    readonly durationMs: number;
+  };
   readonly 'http.response.rejected': {
     readonly operationId: string;
     readonly statusCode: number;
@@ -97,6 +101,7 @@ export const logEventCatalog = {
     level: 'error',
     fields: ['operationId', 'errorName'],
   },
+  'http.readiness.failed': { level: 'warn', fields: ['check', 'durationMs'] },
   'http.response.rejected': {
     level: 'error',
     fields: ['operationId', 'statusCode', 'mediaType', 'reason'],

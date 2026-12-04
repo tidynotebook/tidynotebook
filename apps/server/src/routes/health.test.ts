@@ -10,6 +10,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { tmpdir } from 'node:os';
+import { createLogger, type LogRecord } from '@notesapp/logging';
 import type {
   DatabaseProbeResult,
   ObjectStore,
@@ -297,6 +298,44 @@ function storeWithProbe(probe: () => Promise<boolean>): ObjectStore {
     close: () => undefined,
   };
 }
+
+await test('a storage failure returns 503 and records only the failed check and time', async () => {
+  const records: LogRecord[] = [];
+  const time = '2026-01-01T00:00:00Z';
+  const logger = createLogger(
+    { write: (record) => records.push(record) },
+    () => time,
+  );
+  const answer = await readinessAnswer(
+    [
+      async () => ({ name: 'configuration', status: 'ok' }),
+      storageProbe(
+        tmpdir(),
+        storeWithProbe(async () => false),
+      ),
+    ],
+    runningLifecycle,
+    request(),
+    logger,
+  );
+  assert.equal(answer.status, 503);
+  assert.equal(problemCode(answer.body), 'not_ready');
+  assert.equal(records.length, 1);
+  const record = records[0];
+  assert.ok(record);
+  const { durationMs, ...fields } = record;
+  assert.ok(
+    typeof durationMs === 'number' &&
+      Number.isFinite(durationMs) &&
+      durationMs >= 0,
+  );
+  assert.deepEqual(fields, {
+    event: 'http.readiness.failed',
+    level: 'warn',
+    time,
+    check: 'storage',
+  });
+});
 
 await test(
   'a store that never answers reports degraded at its deadline',
