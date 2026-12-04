@@ -5,6 +5,7 @@ import {
   ChevronDownIcon,
   FolderIcon,
   LoadingState,
+  usePhonePicker,
 } from '@notesapp/ui';
 
 /**
@@ -61,6 +62,7 @@ export function FolderField({
   readonly error?: string | undefined;
 }): ReactNode {
   const [open, setOpen] = useState(false);
+  const phone = usePhonePicker();
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const close = (): void => {
     setOpen(false);
@@ -114,6 +116,7 @@ export function FolderField({
         <Suspense fallback={null}>
           <FolderPicker
             compact
+            headerActions
             id={`${id}-tree`}
             label={label}
             anchor={buttonRef}
@@ -123,6 +126,7 @@ export function FolderField({
               folders={folders}
               selected={value}
               label={label}
+              searchPlacement={phone ? 'header' : 'row'}
               rootName={rootName}
               includeRoot={includeRoot}
               autoFocus
