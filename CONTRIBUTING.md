@@ -41,16 +41,18 @@ deletion remain blocked, and no actor can bypass the rules.
 
 The fast-forward workflows and the `ff-merge` and `/ff-merge` comment commands
 are retired. Use the GitHub merge action, or `gh pr merge --merge`, instead.
-A merge to `main` starts the normal push CI and main image workflow.
+A merge to `main` starts push CI.
 
 ## Core releases
 
 With release authorization, run `node tools/core-release.mjs prepare vMAJOR.MINOR.PATCH`.
-It checks the source and prints the tag commands. After the publication run,
-use `node tools/core-release.mjs verify vMAJOR.MINOR.PATCH` for anonymous
-image readback, provenance, and the release notes command. If publication
-fails after the registry accepts a version, preserve the tag and tested
-artifacts. Recovery of that fixed digest needs a separate reviewed workflow.
+It requires passing CI on the current `main` commit and prints the tag
+commands for that commit. Pushing the version tag builds and publishes the
+image. Then run `node tools/core-release.mjs verify vMAJOR.MINOR.PATCH` to
+verify public access and provenance, and get the release notes command.
+If publication fails after the registry accepts a version, preserve the
+tag and the image digest. Recovery of that digest needs a separate reviewed
+workflow.
 
 ## License
 

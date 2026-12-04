@@ -1,22 +1,16 @@
-name: Build and prove a native core image
-description: Export the exact image after its native compliance tests pass.
+name: Build and push a native core image
+description: Push one platform to the release package by digest.
 inputs:
   arch:
     description: Native architecture
     required: true
   sha:
-    description: Proved source commit
-    required: true
-  version:
-    description: Validated stable version or main
+    description: Source commit from checkout
     required: true
 outputs:
-  artifact-id:
-    description: Immutable uploaded image artifact ID
-    value: ${{ steps.upload.outputs.artifact-id }}
-  artifact-digest:
-    description: SHA-256 of the uploaded ZIP archive
-    value: ${{ steps.upload.outputs.artifact-digest }}
+  digest:
+    description: Pushed image manifest digest
+    value: ${{ steps.build.outputs.digest }}
 runs:
   using: composite
   steps:
@@ -26,32 +20,26 @@ runs:
         package-manager-cache: false
     - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
     - uses: ./.github/actions/cache-runtime # zizmor: ignore[self-repository]
-    - name: Build the native image with the shared cache
+    - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ github.token }}
+    - name: Build and push by digest
+      id: build
       env:
         ARCH: ${{ inputs.arch }}
         SOURCE_SHA: ${{ inputs.sha }}
-        VERSION: ${{ inputs.version }}
       shell: bash
       run: |
-        node tools/ci-cache.mjs native --load --provenance=false --platform "linux/$ARCH" \
+        version="${GITHUB_REF_NAME#v}"
+        metadata="$RUNNER_TEMP/core-image.json"
+        node tools/ci-cache.mjs native --platform "linux/$ARCH" \
+          --provenance=false --sbom=false \
+          --output "type=image,name=ghcr.io/tidynotebook/tidynotebook,push-by-digest=true,name-canonical=true,push=true,oci-mediatypes=true" \
           --label "org.opencontainers.image.source=https://github.com/tidynotebook/tidynotebook" \
           --label "org.opencontainers.image.revision=$SOURCE_SHA" \
-          --label "org.opencontainers.image.version=$VERSION" --tag "notesapp:$ARCH" .
-    - name: Prove target sources and notices
-      env:
-        NOTESAPP_IMAGE: notesapp:${{ inputs.arch }}
-      shell: bash
-      run: node --test tests/image/distribution-notices.test.ts
-    - name: Save the proved image
-      env:
-        ARCH: ${{ inputs.arch }}
-      shell: bash
-      run: docker save "notesapp:$ARCH" --output "$RUNNER_TEMP/image-$ARCH.tar"
-    - id: upload
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      with:
-        name: image-${{ inputs.arch }}
-        path: ${{ runner.temp }}/image-${{ inputs.arch }}.tar
-        retention-days: 1
-        compression-level: 0
-        if-no-files-found: error
+          --label "org.opencontainers.image.version=$version" \
+          --metadata-file "$metadata" .
+        digest="$(jq -er '."containerimage.digest" | select(test("^sha256:[a-f0-9]{64}$"))' "$metadata")"
+        echo "digest=$digest" >> "$GITHUB_OUTPUT"

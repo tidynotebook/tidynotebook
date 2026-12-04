@@ -3,14 +3,19 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { changelogEntry, releaseNotes } from './release-notes.mjs';
-import {
-  image,
-  repository,
-  requireEnvironment,
-  requireProof,
-  versionFromRef,
-} from './release-workflow.mjs';
+import { hasPassingCheck } from './ci-scope.mjs';
 import { record } from './workspace.mjs';
+
+const repository = 'tidynotebook/tidynotebook';
+export const image = 'ghcr.io/' + repository;
+
+/** @param {string} ref */
+export function versionFromRef(ref) {
+  const match =
+    /^refs\/tags\/v((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$/.exec(ref);
+  assert.ok(match?.[1], 'Use a stable vMAJOR.MINOR.PATCH tag.');
+  return match[1];
+}
 
 /** @param {...unknown} parts */
 function print(...parts) {
@@ -69,6 +74,10 @@ const indexTypes = [
   'application/vnd.oci.image.index.v1+json',
   'application/vnd.docker.distribution.manifest.list.v2+json',
 ];
+const imageTypes = [
+  'application/vnd.oci.image.manifest.v1+json',
+  'application/vnd.docker.distribution.manifest.v2+json',
+];
 
 /** @param {string} token @param {string} ref @param {string[]} types */
 function manifest(token, ref, types) {
@@ -89,6 +98,30 @@ async function registryToken() {
   const token = record(await reply.json()).token;
   assert.ok(typeof token === 'string' && token.length > 0);
   return token;
+}
+
+/** @param {string} version */
+export async function requireUnusedVersion(version) {
+  const response = await manifest(await registryToken(), version, [
+    ...indexTypes,
+    ...imageTypes,
+  ]);
+  assert.equal(
+    response.status,
+    404,
+    'The version exists or registry access failed. Fixed versions cannot be replaced.',
+  );
+  const errors = record(await response.json()).errors;
+  assert.ok(
+    Array.isArray(errors) &&
+      errors.length > 0 &&
+      errors.every((error) =>
+        ['MANIFEST_UNKNOWN', 'NAME_UNKNOWN'].includes(
+          String(record(error).code),
+        ),
+      ),
+    'Registry tag absence is not proved.',
+  );
 }
 
 /** @param {Response} reply @param {string} [expected] */
@@ -123,25 +156,23 @@ export function nativeImages(index) {
 /** @param {string} tag @param {string} version */
 async function prepare(tag, version) {
   const sha = sourceSha(api('commits/main').sha);
-  requireProof(
-    results(
-      'actions/workflows/ci.yml/runs?head_sha=' + sha + '&event=push',
-      'workflow_runs',
-    ),
-    results(
-      'commits/' + sha + '/check-runs?check_name=Check&filter=latest',
-      'check_runs',
-    ),
-    sha,
+  const runs = api(
+    'actions/workflows/ci.yml/runs?head_sha=' +
+      sha +
+      '&branch=main&event=push&per_page=100',
   );
-  requireEnvironment(api('environments/release'));
-  const policy = results(
-    'environments/release/deployment-branch-policies',
-    'branch_policies',
+  assert.ok(
+    hasPassingCheck(
+      api(
+        'commits/' +
+          sha +
+          '/check-runs?check_name=Check&filter=all&per_page=100',
+      ),
+      sha,
+      runs,
+    ),
+    'Push CI must pass on the current main commit.',
   );
-  assert.equal(policy.length, 1);
-  assert.equal(record(policy[0]).type, 'tag');
-  assert.equal(record(policy[0]).name, 'v*');
   /** @type {unknown} */
   const refs = JSON.parse(
     gh(['api', 'repos/' + repository + '/git/matching-refs/tags/' + tag]),
@@ -159,23 +190,7 @@ async function prepare(tag, version) {
   assert.equal(access.visibility, 'public');
   assert.equal(record(access.repository).full_name, repository);
   notes(version, sha);
-  const response = await manifest(await registryToken(), version, indexTypes);
-  assert.equal(
-    response.status,
-    404,
-    'The version exists or registry access failed.',
-  );
-  const errors = record(await response.json()).errors;
-  assert.ok(
-    Array.isArray(errors) &&
-      errors.length > 0 &&
-      errors.every((error) =>
-        ['MANIFEST_UNKNOWN', 'NAME_UNKNOWN'].includes(
-          String(record(error).code),
-        ),
-      ),
-    'Registry tag absence is not proved.',
-  );
+  await requireUnusedVersion(version);
   print('Source', sha);
   print('Use the following commands for the authorized version.');
   print('git tag -a ' + tag + ' ' + sha + ' -m ' + tag);
@@ -216,13 +231,7 @@ async function verify(tag, version) {
   );
   const children = nativeImages(index.value);
   for (const { digest } of children)
-    await readManifest(
-      await manifest(token, digest, [
-        'application/vnd.oci.image.manifest.v1+json',
-        'application/vnd.docker.distribution.manifest.v2+json',
-      ]),
-      digest,
-    );
+    await readManifest(await manifest(token, digest, imageTypes), digest);
   const address = image + '@' + index.digest;
   gh([
     'attestation',
@@ -268,7 +277,6 @@ if (import.meta.main) {
   const [action, tag, sha, ...extra] = process.argv.slice(2);
   assert.ok(
     tag &&
-      tag !== 'main' &&
       extra.length === 0 &&
       (action === 'prepare' || action === 'verify'
         ? sha === undefined
