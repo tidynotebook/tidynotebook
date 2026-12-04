@@ -170,17 +170,20 @@ await test('migration secrets: both forms, no form, and a bad file stop the comm
     const refusals: readonly (readonly [Record<string, string>, string])[] = [
       [
         { [name]: 'secret-value', [fileName]: '/run/secrets/one' },
-        `notesapp: set either ${name} or ${fileName}, not both.`,
+        `Tidy Notebook: set either ${name} or ${fileName}, not both.`,
       ],
-      [{}, `notesapp: set ${name} or ${fileName}.`],
-      [{ [name]: '', [fileName]: '' }, `notesapp: set ${name} or ${fileName}.`],
+      [{}, `Tidy Notebook: set ${name} or ${fileName}.`],
+      [
+        { [name]: '', [fileName]: '' },
+        `Tidy Notebook: set ${name} or ${fileName}.`,
+      ],
       [
         { [fileName]: '/run/secrets/empty' },
-        `notesapp: ${fileName}: the file is empty.`,
+        `Tidy Notebook: ${fileName}: the file is empty.`,
       ],
       [
         { [fileName]: '/run/secrets/missing' },
-        `notesapp: ${fileName}: the file cannot be read.`,
+        `Tidy Notebook: ${fileName}: the file cannot be read.`,
       ],
     ];
     for (const [environment, message] of refusals)

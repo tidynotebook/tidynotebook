@@ -130,7 +130,7 @@ function expiryInstant(value: string | null): Date | null {
   if (Number.isNaN(instant.getTime())) {
     throw new OperationalError(
       'unexpected',
-      'notesapp: the expiry of a published link is not an instant; the transport must validate it.',
+      'Tidy Notebook: the expiry of a published link is not an instant; the transport must validate it.',
     );
   }
   return instant;
@@ -204,7 +204,7 @@ export function publicationsOwnerRepository(
       if (!isSecretDigest(draft.tokenDigest)) {
         throw new OperationalError(
           'unexpected',
-          'notesapp: a published link stores the digest of its token and never the token.',
+          'Tidy Notebook: a published link stores the digest of its token and never the token.',
         );
       }
       const expiresAt = expiryInstant(draft.expiresAt);
@@ -256,7 +256,7 @@ export function publicationsOwnerRepository(
       if (row === undefined) {
         throw new OperationalError(
           'unexpected',
-          'notesapp: the published link was not written.',
+          'Tidy Notebook: the published link was not written.',
         );
       }
       return ok(ownedLink(row));

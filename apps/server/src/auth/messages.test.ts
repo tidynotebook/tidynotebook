@@ -46,13 +46,13 @@ await test('every message names the product and the installation', () => {
   assert.equal(installationHost('http://127.0.0.1:3000'), '127.0.0.1:3000');
   for (const message of messages) {
     assert.equal(message.to, 'a@example.com');
-    assert.match(message.subject, /tidy notebook at notes\.example\.com/);
-    assert.match(message.text, /tidy notebook at notes\.example\.com/);
+    assert.match(message.subject, /Tidy Notebook at notes\.example\.com/);
+    assert.match(message.text, /Tidy Notebook at notes\.example\.com/);
     // The signature follows the delimiter of RFC 3676, so a mail program can
     // fold it away.
     assert.match(
       message.text,
-      /\n-- \ntidy notebook at notes\.example\.com\n$/,
+      /\n-- \nTidy Notebook at notes\.example\.com\n$/,
     );
     // No secret of a link reaches a subject, which a mailbox list shows.
     assert.equal(message.subject.includes('secret-token'), false);
@@ -92,7 +92,7 @@ await test('the mail before a removal names the time, the way to keep the accoun
   });
   assert.equal(
     thirty.subject,
-    'Your account on tidy notebook at notes.example.com will be deleted in 30 days',
+    'Your account on Tidy Notebook at notes.example.com will be deleted in 30 days',
   );
   assert.match(thirty.text, /On 31 October 2026 the account and all its notes/);
   assert.ok(thirty.html.includes('On\u00a031\u00a0October\u00a02026'));
@@ -221,7 +221,7 @@ await test('password change time is recorded in UTC and kept together in HTML', 
     ),
   );
   assert.doesNotMatch(message.text, /tell your administrator/);
-  assert.ok(message.html.includes('tidy\u00a0notebook'));
+  assert.ok(message.html.includes('Tidy\u00a0Notebook'));
   assert.doesNotMatch(message.text, /\u00a0/);
   assert.doesNotMatch(message.subject, /\u00a0/);
 });

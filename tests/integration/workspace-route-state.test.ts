@@ -1040,13 +1040,13 @@ await test('workspace membership reload and route lifecycle', async (t) => {
           assert.ok(draft);
           draft.setSelectionRange(2, 7);
           const key = locationKey;
-          assert.equal(document.title, 'Owned router note - tidy notebook');
+          assert.equal(document.title, 'Owned router note - Tidy Notebook');
           for (const fails of [false, true, false]) {
             const index = requests.length;
             await act(async () => value.reload());
             assert.ok(requests[index]);
             assert.equal(container.querySelector('textarea'), draft);
-            assert.equal(document.title, 'Owned router note - tidy notebook');
+            assert.equal(document.title, 'Owned router note - Tidy Notebook');
             if (fails) await fail(index, 503);
             else await answer(index);
             assert.equal(container.querySelector('textarea'), draft);
@@ -1063,7 +1063,7 @@ await test('workspace membership reload and route lifecycle', async (t) => {
             );
             assert.equal(router.state.location.search, '?keep=yes');
             assert.equal(router.state.location.hash, '#draft');
-            assert.equal(document.title, 'Owned router note - tidy notebook');
+            assert.equal(document.title, 'Owned router note - Tidy Notebook');
           }
         } finally {
           await act(async () => currentRoot().unmount());
@@ -1139,7 +1139,7 @@ await test('workspace membership reload and route lifecycle', async (t) => {
           );
           await answer(0);
           assert.deepEqual(opened, ['personal/first']);
-          assert.equal(document.title, 'Owned first - tidy notebook');
+          assert.equal(document.title, 'Owned first - Tidy Notebook');
           const oldDraft = container.querySelector('textarea');
           assert.ok(oldDraft);
           await act(async () => {
@@ -1150,7 +1150,7 @@ await test('workspace membership reload and route lifecycle', async (t) => {
           assert.deepEqual(opened, ['personal/first']);
           await answer(1, [personal, added]);
           assert.deepEqual(opened, ['personal/first', 'added/second']);
-          assert.equal(document.title, 'Owned second - tidy notebook');
+          assert.equal(document.title, 'Owned second - Tidy Notebook');
           assert.equal(oldDraft.isConnected, false);
           const secondDraft = container.querySelector('textarea');
           assert.ok(secondDraft);
@@ -1175,7 +1175,7 @@ await test('workspace membership reload and route lifecycle', async (t) => {
             'added/second',
             'added/second',
           ]);
-          assert.equal(document.title, 'Owned second - tidy notebook');
+          assert.equal(document.title, 'Owned second - Tidy Notebook');
           assert.notEqual(container.querySelector('textarea'), secondDraft);
           assert.equal(router.state.location.pathname, '/w/added/notes/second');
         } finally {

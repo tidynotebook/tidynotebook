@@ -1,16 +1,16 @@
 {
   "openapi": "3.1.2",
   "info": {
-    "title": "notesapp API",
+    "title": "Tidy Notebook API",
     "version": "0.1.0",
-    "summary": "Application HTTP contract for notesapp.",
-    "description": "This document is the authoritative HTTP interface of notesapp. Every application HTTP call in the web app and the sync engine uses an operation generated from this document. Errors use RFC 9457 problem details with a stable application code.",
+    "summary": "Application HTTP contract for Tidy Notebook.",
+    "description": "This document is the authoritative HTTP interface of Tidy Notebook. Every application HTTP call in the web app and the sync engine uses an operation generated from this document. Errors use RFC 9457 problem details with a stable application code.",
     "license": {
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
     },
     "contact": {
-      "name": "notesapp maintainers",
+      "name": "Tidy Notebook maintainers",
       "url": "https://notesapp.invalid/support"
     }
   },
@@ -16043,7 +16043,7 @@
           },
           "sender": {
             "type": "string",
-            "description": "The sender of every message, an address or a name and an address, for example tidy notebook <no-reply@notes.example.com>.",
+            "description": "The sender of every message, an address or a name and an address, for example Tidy Notebook <no-reply@notes.example.com>.",
             "minLength": 3,
             "maxLength": 320
           }

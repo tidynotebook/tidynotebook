@@ -148,7 +148,7 @@ function parseAcceptedRevision(value: unknown): AcceptedRevision {
   }
   throw new OperationalError(
     'unexpected',
-    'notesapp: a stored accepted revision has an unknown shape.',
+    'Tidy Notebook: a stored accepted revision has an unknown shape.',
   );
 }
 
@@ -225,7 +225,7 @@ function parseOutcome(value: unknown): AcceptedChangeset {
   }
   throw new OperationalError(
     'unexpected',
-    'notesapp: a stored mutation outcome has an unknown shape.',
+    'Tidy Notebook: a stored mutation outcome has an unknown shape.',
   );
 }
 
@@ -242,7 +242,7 @@ function clientTime(revision: StoredRevisionInput): Date {
   if (Number.isNaN(parsed.getTime())) {
     throw new OperationalError(
       'unexpected',
-      'notesapp: a client timestamp is not a valid instant.',
+      'Tidy Notebook: a client timestamp is not a valid instant.',
     );
   }
   return parsed;
@@ -300,19 +300,19 @@ export function syncRepository(
       if (input.workspaceId !== workspaceId) {
         throw new OperationalError(
           'unexpected',
-          'notesapp: the changeset belongs to another workspace.',
+          'Tidy Notebook: the changeset belongs to another workspace.',
         );
       }
       if (writer.accountId !== actor.accountId) {
         throw new OperationalError(
           'unexpected',
-          'notesapp: the writing actor differs from the transaction actor.',
+          'Tidy Notebook: the writing actor differs from the transaction actor.',
         );
       }
       if (input.revisions.length === 0) {
         throw new OperationalError(
           'unexpected',
-          'notesapp: a changeset must carry at least one revision.',
+          'Tidy Notebook: a changeset must carry at least one revision.',
         );
       }
       const expanded = await expandMovedReferences(
@@ -348,7 +348,7 @@ export function syncRepository(
       if (!Number.isInteger(input.pageSize) || input.pageSize < 1) {
         throw new OperationalError(
           'unexpected',
-          'notesapp: the snapshot page size is outside the served range.',
+          'Tidy Notebook: the snapshot page size is outside the served range.',
         );
       }
       try {
@@ -378,7 +378,7 @@ export function syncRepository(
       ) {
         throw new OperationalError(
           'unexpected',
-          'notesapp: the snapshot page range is outside the served range.',
+          'Tidy Notebook: the snapshot page range is outside the served range.',
         );
       }
       try {
@@ -404,13 +404,13 @@ export function syncRepository(
       if (!/^[0-9]{1,32}$/.test(afterCursor)) {
         throw new OperationalError(
           'unexpected',
-          'notesapp: the sync cursor is not a decimal string.',
+          'Tidy Notebook: the sync cursor is not a decimal string.',
         );
       }
       if (!Number.isInteger(limit) || limit < 1) {
         throw new OperationalError(
           'unexpected',
-          'notesapp: the sync limit is outside the served range.',
+          'Tidy Notebook: the sync limit is outside the served range.',
         );
       }
       try {
@@ -478,7 +478,7 @@ async function writeChangeset(
           if (tip === undefined) {
             throw new OperationalError(
               'unexpected',
-              'notesapp: a locked file has no submitted revision.',
+              'Tidy Notebook: a locked file has no submitted revision.',
             );
           }
           return {
@@ -620,7 +620,7 @@ async function writeChangeset(
   if (usageRow === undefined) {
     throw new OperationalError(
       'unexpected',
-      'notesapp: the workspace has no owner account.',
+      'Tidy Notebook: the workspace has no owner account.',
     );
   }
   // A locked owner writes nothing, whoever sends the write, and the function
@@ -675,7 +675,7 @@ async function writeChangeset(
   if (allocatedCursor === undefined) {
     throw new OperationalError(
       'unexpected',
-      'notesapp: the workspace cursor was not allocated.',
+      'Tidy Notebook: the workspace cursor was not allocated.',
     );
   }
   const cursor = BigInt(allocatedCursor);
@@ -845,7 +845,7 @@ async function writeChangeset(
       if (serverTime === undefined) {
         throw new OperationalError(
           'unexpected',
-          'notesapp: an accepted revision was not written back.',
+          'Tidy Notebook: an accepted revision was not written back.',
         );
       }
       const document = documentOf(input, revision.fileId);

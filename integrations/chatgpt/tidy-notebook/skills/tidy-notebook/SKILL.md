@@ -1,14 +1,14 @@
 ---
 name: tidy-notebook
-description: Find, read, summarize, create, and update notes in a connected tidy notebook account. Use for tidy notebook notes, backlinks, and saved versions.
+description: Find, read, summarize, create, and update notes in a connected Tidy Notebook account. Use for Tidy Notebook notes, backlinks, and saved versions.
 ---
 
-# tidy notebook
+# Tidy Notebook
 
-Use the connected tidy notebook MCP tools. If the connection needs sign-in,
+Use the connected Tidy Notebook MCP tools. If the connection needs sign-in,
 direct the user to its OAuth connection flow. Personal API keys do not work at
 this endpoint. A read-only grant cannot write. The user can revoke access in
-tidy notebook Settings under Connected apps.
+Tidy Notebook Settings under Connected apps.
 
 ## Find and read
 
@@ -60,7 +60,7 @@ the failure without claiming success.
 
 ## Limits
 
-The connection uses the hosted tidy notebook account and its current rights.
+The connection uses the hosted Tidy Notebook account and its current rights.
 It cannot permanently delete notes, publish links, change accounts or workspace
 members, restore from Trash, or manage billing. Explain these limits without
 substituting a different action for the user's request.

@@ -47,7 +47,7 @@ that opens without a password.
 If you give a password, the person must type it before the note opens. Send the
 password in a different message than the link.
 
-tidy notebook remembers the password for 12 hours while the reader moves
+Tidy Notebook remembers the password for 12 hours while the reader moves
 between the notes of a folder link. The page asks for the password again after
 that time, and when the reader opens the address in a new browser.
 
@@ -101,7 +101,7 @@ main site moves the reader there.
 ## When you paste the link in a chat
 
 A chat service such as Slack or WhatsApp reads the page of a link and shows a
-small card. The card of every tidy notebook link is the same: the product name,
+small card. The card of every Tidy Notebook link is the same: the product name,
 one fixed sentence and one fixed picture. It does not show the name of the
 note, the name of the folder or your account. The browser tab of a published
 page also shows only the product name. The reader sees the name of the note in
@@ -115,7 +115,7 @@ open note. A password link shows the service only the password form.
 
 - It does not let anybody change your note.
 - It does not open a note outside the link. A note in Trash stays closed.
-- It does not count the readers. tidy notebook does not tell you how many people
+- It does not count the readers. Tidy Notebook does not tell you how many people
   opened a link, or when they opened it.
 
 ## Keep the address safe

@@ -76,7 +76,9 @@ import { unmeteredUsage } from '../usage/writes.ts';
  */
 function missingStore(): WorkspaceAdminStore & InstallationStore {
   const fail = (): never => {
-    throw new Error('notesapp: the server was built without an account store.');
+    throw new Error(
+      'Tidy Notebook: the server was built without an account store.',
+    );
   };
   return { account: fail, workspace: fail, installation: fail };
 }
@@ -84,7 +86,9 @@ function missingStore(): WorkspaceAdminStore & InstallationStore {
 function missingOperatorStore(): OperatorStore {
   const unavailable = (): Promise<never> =>
     Promise.reject(
-      new Error('notesapp: the server was built without an operator store.'),
+      new Error(
+        'Tidy Notebook: the server was built without an operator store.',
+      ),
     );
   return {
     operator: unavailable,
@@ -95,7 +99,7 @@ function missingOperatorStore(): OperatorStore {
 function missingAttachmentStore(): AttachmentStore {
   const fail = (): never => {
     throw new Error(
-      'notesapp: the server was built without an attachment store.',
+      'Tidy Notebook: the server was built without an attachment store.',
     );
   };
   return {
@@ -120,11 +124,11 @@ function missingArchiveJobs(): ArchiveJobs {
   return {
     reserve: () =>
       Promise.reject(
-        new Error('notesapp: the server was built without archive jobs.'),
+        new Error('Tidy Notebook: the server was built without archive jobs.'),
       ),
     serializeImportStart: () =>
       Promise.reject(
-        new Error('notesapp: the server was built without archive jobs.'),
+        new Error('Tidy Notebook: the server was built without archive jobs.'),
       ),
   };
 }

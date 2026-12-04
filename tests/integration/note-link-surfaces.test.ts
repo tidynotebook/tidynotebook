@@ -1825,7 +1825,7 @@ await test('loader title rename and quiet presentation refresh keep the real edi
     count = reads;
   for (const name of ['Renamed.md', 'Renamed.md']) {
     await render(screen(name));
-    assert.equal(document.title, 'Renamed - tidy notebook');
+    assert.equal(document.title, 'Renamed - Tidy Notebook');
     assert.equal(view(), editor);
     assert.equal(editor.state.doc.toString(), textBefore);
     assert.ok(editor.state.selection.eq(selection));
@@ -2003,13 +2003,13 @@ await test('a suspended note transition keeps the committed title until the next
   await render(screen(a));
   await waitForEditor(container);
   const before = view();
-  assert.equal(document.title, 'Title A - tidy notebook');
+  assert.equal(document.title, 'Title A - Tidy Notebook');
   await act(async () => {
     startTransition(() => {
       void render(screen(b));
     });
   });
-  assert.equal(document.title, 'Title A - tidy notebook');
+  assert.equal(document.title, 'Title A - Tidy Notebook');
   assert.equal(view(), before);
   await act(async () => gate.resolve(saved));
   const deadline = Date.now() + 10000;
@@ -2017,7 +2017,7 @@ await test('a suspended note transition keeps the committed title until the next
     await act(async () => {
       await setImmediate();
     });
-  assert.equal(document.title, 'Title B - tidy notebook');
+  assert.equal(document.title, 'Title B - Tidy Notebook');
   assert.notEqual(view(), before);
   await render(null);
 });

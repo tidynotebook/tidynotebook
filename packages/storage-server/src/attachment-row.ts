@@ -23,7 +23,7 @@ export function storedMediaType(value: string): AttachmentMediaType {
   if (isAllowedMediaType(value)) return value;
   throw new OperationalError(
     'unexpected',
-    'notesapp: a stored attachment object names a media type that the domain does not accept.',
+    'Tidy Notebook: a stored attachment object names a media type that the domain does not accept.',
   );
 }
 
@@ -32,6 +32,6 @@ export function storedAttachmentState(value: string): AttachmentState {
   if (isAttachmentState(value)) return value;
   throw new OperationalError(
     'unexpected',
-    'notesapp: a stored attachment object names a state that the domain does not declare.',
+    'Tidy Notebook: a stored attachment object names a state that the domain does not declare.',
   );
 }

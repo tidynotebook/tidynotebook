@@ -46,7 +46,7 @@ const jsonMediaType = 'application/json';
 function text(value: unknown, key: string): string {
   const member = readProperty(value, key);
   if (typeof member !== 'string' || member === '')
-    throw new Error(`notesapp: validated input has no ${key}.`);
+    throw new Error(`Tidy Notebook: validated input has no ${key}.`);
   return member;
 }
 
@@ -164,7 +164,7 @@ export function createSetupHandlers(
       await welcome(made.value.accountId, request);
       const cookies = await startSession(auth, made.value.email, password);
       if (cookies.length === 0)
-        throw new Error('notesapp: the first account got no session.');
+        throw new Error('Tidy Notebook: the first account got no session.');
       reply.header('set-cookie', [...cookies]);
       return {
         status: 201,
@@ -231,7 +231,7 @@ export function createSetupHandlers(
       await welcome(made.value.accountId, request);
       const cookies = await startSession(auth, made.value.email, password);
       if (cookies.length === 0)
-        throw new Error('notesapp: the new account got no session.');
+        throw new Error('Tidy Notebook: the new account got no session.');
       reply.header('set-cookie', [...cookies]);
       return {
         status: 201,

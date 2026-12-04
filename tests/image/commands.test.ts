@@ -275,7 +275,9 @@ await test('serve before the migrations listens and does not report ready', asyn
   await until('the early replica listens', async () => {
     if (!(await running(replica)))
       throw new Error(await dockerOk(['logs', replica]));
-    return /notesapp: listening on/.test(await dockerOk(['logs', replica]));
+    return /Tidy Notebook: listening on/.test(
+      await dockerOk(['logs', replica]),
+    );
   });
   assert.equal(await ready(replica), false, 'the replica is not ready');
 });

@@ -5,6 +5,8 @@ import test from 'node:test';
 import {
   completeWelcomeNote,
   createFileChangeset,
+  legacyWelcomeNotePath,
+  welcomeNotePath,
   workspaceText,
 } from '@notesapp/core';
 import {
@@ -45,11 +47,10 @@ await test('a failed completion rolls back the note and keeps pending work in th
       begin raise exception 'private database and note details'; end $$`);
     await session.query(`create trigger test_refuse_welcome before update on workspace_welcome_notes
       for each row when (NEW.completed_at is not null) execute function test_refuse_welcome()`);
-    const input = createFileChangeset({
+    const seed = {
       workspaceId,
       fileId: randomUUID(),
       revisionId: randomUUID(),
-      path: 'Welcome to tidy notebook.md',
       content: workspaceText('Test note.', 1),
       message: null,
       ids: {
@@ -57,7 +58,8 @@ await test('a failed completion rolls back the note and keeps pending work in th
         deviceId: randomUUID(),
         clientTime: new Date().toISOString(),
       },
-    });
+    };
+    const input = createFileChangeset({ ...seed, path: legacyWelcomeNotePath });
     const actor = memberActor(accountId, workspaceId);
     assert.deepEqual(
       await completeWelcomeNote(
@@ -116,7 +118,12 @@ await test('a failed completion rolls back the note and keeps pending work in th
       [workspaceId],
     );
     assert.deepEqual(
-      await completeWelcomeNote(content, actor, input, 'rolling-deploy'),
+      await completeWelcomeNote(
+        content,
+        actor,
+        createFileChangeset({ ...seed, path: welcomeNotePath }),
+        'rolling-deploy',
+      ),
       { ok: true, value: 'completed' },
     );
     const [existing] = await session.query<{

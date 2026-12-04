@@ -62,7 +62,7 @@ await test('a push keeps the tag and the task address and sets or clears the dev
     title: 'Reminder',
     options: {
       ...images,
-      body: 'Open tidy notebook to check your tasks.',
+      body: 'Open Tidy Notebook to check your tasks.',
       data: '/',
       requireInteraction: true,
     },

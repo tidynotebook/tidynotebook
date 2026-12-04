@@ -1,12 +1,12 @@
-# tidy notebook
+# Tidy Notebook
 
-tidy notebook is an open source Markdown notes application. Write notes,
+Tidy Notebook is an open source Markdown notes application. Write notes,
 organize them in folders, and keep them on a server that you control.
 You can invite other people. Each account has its own notes.
 
 [Product website](https://tidynotebook.com) · [User guide](https://docs.tidynotebook.com) · [Releases](https://github.com/tidynotebook/tidynotebook/releases)
 
-![The tidy notebook editor in light mode, with note folders, a travel checklist, and a table.](docs/assets/editor-light.png)
+![The Tidy Notebook editor in light mode, with note folders, a travel checklist, and a table.](docs/assets/editor-light.png)
 
 ## Features
 
@@ -30,7 +30,7 @@ You can invite other people. Each account has its own notes.
 - **Run your own server:** follow [self-hosting](docs/guide/self-hosting.md)
   before you store data that you need to keep. The guide covers requirements,
   installation, and HTTPS. Then set up [backup and restore](docs/guide/backup-and-restore.md).
-- **Use the hosted service:** tidy notebook cloud is the paid service of the
+- **Use the hosted service:** Tidy Notebook cloud is the paid service of the
   owner. Follow [Getting started](docs/guide/getting-started.md) to sign up or
   join an existing installation.
 
@@ -73,7 +73,7 @@ Report security problems privately. Follow the [security policy](SECURITY.md).
 
 ## License
 
-tidy notebook uses the
+Tidy Notebook uses the
 [GNU Affero General Public License, version 3 only](LICENSE) (AGPL-3.0-only).
 Contributions use the same license. There is no contributor license agreement
 or required commit sign-off. See [Contributing](CONTRIBUTING.md#license).

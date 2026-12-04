@@ -374,15 +374,15 @@ await test('the built shell holds the screen of a start that failed', async () =
   assert.doesNotMatch(shell, /__NOTESAPP_START_FAILURE_/);
   // Record 0187. The title reads the product name.
   assert.doesNotMatch(shell, /__NOTESAPP_PRODUCT_NAME__/);
-  assert.match(shell, /<title>tidy notebook<\/title>/);
+  assert.match(shell, /<title>Tidy Notebook<\/title>/);
   const load = /<template id="start-failure-load">([\s\S]*?)<\/template>/.exec(
     shell,
   )?.[1];
   const stop = /<template id="start-failure-stop">([\s\S]*?)<\/template>/.exec(
     shell,
   )?.[1];
-  assert.ok(load?.includes('tidy notebook did not load'), 'no load screen');
-  assert.ok(stop?.includes('tidy notebook stopped'), 'no stop screen');
+  assert.ok(load?.includes('Tidy Notebook did not load'), 'no load screen');
+  assert.ok(stop?.includes('Tidy Notebook stopped'), 'no stop screen');
   for (const screen of [load, stop]) assert.match(screen ?? '', /Reload/);
   assert.match(shell, /addEventListener\(\s*'error'/);
   assert.match(shell, /'unhandledrejection'/);

@@ -369,7 +369,7 @@ export function openWorkspaceStore(
           async transact(boundActor, boundWorkspace, callback) {
             if (boundActor !== transactionActor || boundWorkspace !== scope)
               throw new Error(
-                'notesapp: the welcome note left its transaction scope.',
+                'Tidy Notebook: the welcome note left its transaction scope.',
               );
             return callback(tx);
           },

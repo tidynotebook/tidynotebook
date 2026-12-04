@@ -1,12 +1,12 @@
-# tidy notebook guide
+# Tidy Notebook guide
 
-This page is for anyone who uses tidy notebook or runs it on their own server.
+This page is for anyone who uses Tidy Notebook or runs it on their own server.
 Pick the group that fits your task.
 
-Use tidy notebook cloud, or run tidy notebook on your own server. Start with
+Run Tidy Notebook on your own server or use the hosted service. Start with
 [Getting started](getting-started.md) to choose your path and save a first note.
 
-tidy notebook is a Markdown notes application. Each account has its own notes.
+Tidy Notebook is a Markdown notes application. Each account has its own notes.
 Write in Markdown and organize notes in folders. Export your notes as ordinary Markdown files. Live
 notes and history are stored in PostgreSQL. Images use local or object storage.
 When you type, the application writes a draft on your device. A pause in typing

@@ -13,7 +13,11 @@
  * record without its four checks, so the reader path of decision 0031 stays
  * closed.
  */
-export { productName, productShortName } from './product.ts';
+export {
+  productName,
+  productNameUnbroken,
+  productShortName,
+} from './product.ts';
 export type {
   Action,
   Actor,
@@ -686,6 +690,7 @@ export type {
 export {
   completeWelcomeNote,
   welcomeNotePath,
+  legacyWelcomeNotePath,
 } from './workspaces/welcome-note.ts';
 export type {
   WelcomeNoteStore,

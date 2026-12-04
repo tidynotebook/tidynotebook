@@ -138,7 +138,7 @@ export function createHistoryHandlers(store: WorkspaceStore): HandlerMap {
       const body = request.body;
       const fileIdsRaw = readProperty(body, 'fileIds');
       if (!Array.isArray(fileIdsRaw)) {
-        throw new Error('notesapp: the validated body has no fileIds.');
+        throw new Error('Tidy Notebook: the validated body has no fileIds.');
       }
       const fileIds = fileIdsRaw.map((id: unknown) => {
         if (typeof id !== 'string') throw new Error('invalid fileId in array');
@@ -177,7 +177,7 @@ export function createHistoryHandlers(store: WorkspaceStore): HandlerMap {
       const mutationId = readText(body, 'mutationId');
       const fileIdsRaw = readProperty(body, 'fileIds');
       if (!Array.isArray(fileIdsRaw)) {
-        throw new Error('notesapp: the validated body has no fileIds.');
+        throw new Error('Tidy Notebook: the validated body has no fileIds.');
       }
       const fileIds = fileIdsRaw.map((id: unknown) => {
         if (typeof id !== 'string') throw new Error('invalid fileId in array');

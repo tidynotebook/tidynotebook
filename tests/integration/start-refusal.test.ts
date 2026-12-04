@@ -76,7 +76,7 @@ await test('an operator secret that is too short stops the start and names its v
     NOTESAPP_OPERATOR_TOKEN_FILE: tokenFile,
   });
   assert.equal(result.code, 1, result.output);
-  assert.match(result.output, /notesapp: configuration error:/);
+  assert.match(result.output, /Tidy Notebook: configuration error:/);
   assert.match(result.output, /NOTESAPP_OPERATOR_TOKEN_FILE/);
   assert.doesNotMatch(
     result.output,

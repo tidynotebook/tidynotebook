@@ -32,7 +32,7 @@ export async function showPushMessage(
   ) {
     await scope.registration.showNotification('Reminder', {
       ...images,
-      body: 'Open tidy notebook to check your tasks.',
+      body: 'Open Tidy Notebook to check your tasks.',
       data: '/',
       requireInteraction: true,
     });

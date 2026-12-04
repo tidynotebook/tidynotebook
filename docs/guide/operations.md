@@ -118,7 +118,7 @@ and the accounts page shows the mail server and offers no change.
      `465`. `starttls` for a port that upgrades the connection, usually `587`.
    - `NOTESAPP_SMTP_USERNAME`: the user name that signs in.
    - `NOTESAPP_MAIL_FROM`: the sender, for example
-     `tidy notebook <no-reply@notes.example.com>`.
+     `Tidy Notebook <no-reply@notes.example.com>`.
 2. In the same file, add `docker/compose.mail.yaml` to the `COMPOSE_FILE` line,
    as `.env.example` shows.
 3. Write the mail password to a file named `smtp_password` in your secrets

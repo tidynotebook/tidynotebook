@@ -126,7 +126,7 @@ await test('actual page title owners', async (t) => {
     });
   };
   const title = (screen: string) =>
-    assert.equal(document.title, screen + ' - tidy notebook');
+    assert.equal(document.title, screen + ' - Tidy Notebook');
   const loader = (
     id = 'note',
     account = 'account',

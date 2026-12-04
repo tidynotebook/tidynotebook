@@ -32,24 +32,24 @@ function reportStop(event: DrainEvent): void {
   switch (event.step) {
     case 'started':
       process.stdout.write(
-        `notesapp: received ${event.signal}. The server reports that it is not ready. It then completes the open requests and stops.\n`,
+        `Tidy Notebook: received ${event.signal}. The server reports that it is not ready. It then completes the open requests and stops.\n`,
       );
       return;
     case 'repeated':
       process.stdout.write(
-        `notesapp: received ${event.signal} again. The server is already stopping. Send SIGKILL to end it at once.\n`,
+        `Tidy Notebook: received ${event.signal} again. The server is already stopping. Send SIGKILL to end it at once.\n`,
       );
       return;
     case 'stopped':
-      process.stdout.write('notesapp: the server stopped.\n');
+      process.stdout.write('Tidy Notebook: the server stopped.\n');
       return;
     case 'failed':
       process.exitCode = 1;
-      process.stderr.write('notesapp: the server did not stop cleanly.\n');
+      process.stderr.write('Tidy Notebook: the server did not stop cleanly.\n');
       return;
     case 'forced':
       process.stderr.write(
-        'notesapp: a request did not complete inside the stop deadline. The server ends now.\n',
+        'Tidy Notebook: a request did not complete inside the stop deadline. The server ends now.\n',
       );
       return;
   }
@@ -75,7 +75,7 @@ function reportStart(
     return;
   }
   process.stderr.write(
-    'notesapp: the server cannot use the configured listening address. Check NOTESAPP_HOST and NOTESAPP_PORT, and check that no other process holds that port.\n',
+    'Tidy Notebook: the server cannot use the configured listening address. Check NOTESAPP_HOST and NOTESAPP_PORT, and check that no other process holds that port.\n',
   );
 }
 

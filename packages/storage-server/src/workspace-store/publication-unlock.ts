@@ -86,7 +86,7 @@ export async function unlockPublication(
   if (!isSecretDigest(attempt.ticketDigest)) {
     throw new OperationalError(
       'unexpected',
-      'notesapp: a reading ticket is stored as a digest and never as a ticket.',
+      'Tidy Notebook: a reading ticket is stored as a digest and never as a ticket.',
     );
   }
   let client: pg.PoolClient;
@@ -149,7 +149,7 @@ async function attemptUnlock(
   if (expiresAt === null) {
     throw new OperationalError(
       'unexpected',
-      'notesapp: the instant of an unlock is not an instant.',
+      'Tidy Notebook: the instant of an unlock is not an instant.',
     );
   }
   await client.query(

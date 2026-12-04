@@ -3,7 +3,7 @@ Test email
 Your test email arrived
 =======================
 
-This email checks the mail settings of tidy notebook at notes.example.com.
+This email checks the mail settings of Tidy Notebook at notes.example.com.
 
 Your mail settings work, so invitations and password resets will be delivered.
 
@@ -22,4 +22,4 @@ For help, contact support:
 https://support.example.test/help?from=email&topic=account
 
 -- 
-tidy notebook at notes.example.com
+Tidy Notebook at notes.example.com

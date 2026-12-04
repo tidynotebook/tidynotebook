@@ -110,7 +110,7 @@ export async function migratePortableMarkdown(
         },
       ]);
       if (!verified.ok)
-        throw new Error('notesapp: the migration owner is not valid.');
+        throw new Error('Tidy Notebook: the migration owner is not valid.');
       for (const row of rows) {
         if (row.kind !== 'note' || row.markdown === null) continue;
         const migrated = portableNote(row.markdown, row.path, {
@@ -157,7 +157,7 @@ export async function migratePortableMarkdown(
         );
         if (!outcome.ok)
           throw new Error(
-            `notesapp: portable Markdown migration failed with ${outcome.error.code}.`,
+            `Tidy Notebook: portable Markdown migration failed with ${outcome.error.code}.`,
           );
         revisedNotes += 1;
       }

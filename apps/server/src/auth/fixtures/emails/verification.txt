@@ -3,7 +3,7 @@ Confirm your email
 Confirm your email address
 ==========================
 
-Someone asked to create an account on tidy notebook at notes.example.com with this email address.
+Someone asked to create an account on Tidy Notebook at notes.example.com with this email address.
 
 Write in Markdown, keep drafts offline, and use version history to return to earlier work.
 
@@ -23,4 +23,4 @@ This is an automated email, so replies aren't read.
 For help, contact your installation administrator.
 
 -- 
-tidy notebook at notes.example.com
+Tidy Notebook at notes.example.com

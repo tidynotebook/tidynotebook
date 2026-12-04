@@ -41,7 +41,7 @@ await test('static and React footers use one structure and the approved links', 
   assert.ok(
     html.includes('Open source. Write in Markdown. Export your notes.'),
   );
-  assert.ok(html.includes('© 2026 tidy notebook'));
+  assert.ok(html.includes('© 2026 Tidy Notebook'));
   assert.doesNotMatch(
     html,
     /Your notes stay yours|Self-hosting|Plans and billing|<script| style=/,

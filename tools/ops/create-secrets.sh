@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Create the secret files of one tidy notebook installation.
+# Create the secret files of one Tidy Notebook installation.
 #
 # Compose reads seven secret files and creates none of them. This command
 # writes those seven with new random passwords. It also writes the backup key

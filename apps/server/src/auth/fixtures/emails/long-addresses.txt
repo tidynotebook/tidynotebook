@@ -1,9 +1,9 @@
 Invitation
 
-You're invited to tidy notebook
+You're invited to Tidy Notebook
 ===============================
 
-Alexandra LongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongname invited you to create an account on tidy notebook at long-installation-name-long-installation-name-example.notes.example.com.
+Alexandra LongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongname invited you to create an account on Tidy Notebook at long-installation-name-long-installation-name-example.notes.example.com.
 
 Write in Markdown, keep drafts offline, and use version history to return to earlier work.
 
@@ -24,4 +24,4 @@ For help, contact support:
 https://support.example.test/long-support-path/long-support-path/long-support-path/long-support-path/long-support-path/long-support-path/long-support-path/long-support-path/long-support-path/long-support-path/long-support-path/long-support-path/
 
 -- 
-tidy notebook at long-installation-name-long-installation-name-example.notes.example.com
+Tidy Notebook at long-installation-name-long-installation-name-example.notes.example.com

@@ -35,7 +35,7 @@ export type InstallationSettingsRow = {
 function malformed(part: string): OperationalError {
   return new OperationalError(
     'unexpected',
-    `notesapp: the installation settings hold a malformed ${part}.`,
+    `Tidy Notebook: the installation settings hold a malformed ${part}.`,
   );
 }
 

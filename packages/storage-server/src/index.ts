@@ -1,5 +1,5 @@
 /**
- * Public entry point of the notesapp server storage package.
+ * Public entry point of the Tidy Notebook server storage package.
  *
  * This package is Node only. It implements the workspace storage ports that
  * `@notesapp/core` owns, and it holds the PostgreSQL schema, the reviewed

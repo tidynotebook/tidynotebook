@@ -1,5 +1,5 @@
 /**
- * Public entry point of the generated notesapp HTTP client.
+ * Public entry point of the generated Tidy Notebook HTTP client.
  *
  * Every application HTTP call uses an operation exported here, and every
  * WebSocket address and message comes from the generated socket entry. No

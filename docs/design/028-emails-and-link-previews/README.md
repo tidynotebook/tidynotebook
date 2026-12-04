@@ -82,7 +82,7 @@ text and stay out of this design.
 - Record 0046: the whole address of a published link is a credential.
   `redactUrl` of `apps/server/src/request-log.ts` drops it from every log.
 - The published page keeps `noindex, nofollow`.
-- The product name is `tidy notebook`, in lowercase, from
+- The product name is `Tidy Notebook`, in lowercase, from
   `packages/core/src/product.ts`.
 
 ## Email
@@ -172,7 +172,7 @@ of what a person can do. That list names only behaviour that the product has
 today and that `docs/guide/` states: Markdown, offline drafts, and version
 history.
 
-Each subject names the installation as `tidy notebook at host`. Removal
+Each subject names the installation as `Tidy Notebook at host`. Removal
 subjects state the remaining days, and their headings show the real scheduled
 date in UTC. Each message gains a label, a heading and
 a preview line. The test message also says that it has two parts, so an
@@ -191,7 +191,7 @@ administrator checks both.
   and the fields of record 0150 do not change. The removal job keeps its
   current behaviour.
 - A self-hosted installation keeps its own host in the subject, the body
-  and the foot. The product name stays `tidy notebook`.
+  and the foot. The product name stays `Tidy Notebook`.
 
 Compatibility: `MailMessage` requires HTML. The optional
 `NOTESAPP_MAIL_SUPPORT_URL` adds a support link in both parts. Without it,

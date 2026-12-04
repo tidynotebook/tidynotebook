@@ -1,4 +1,4 @@
-# Strict specification checks for the notesapp contract.
+# Strict specification checks for the Tidy Notebook contract.
 extends:
   - recommended-strict
 rules:

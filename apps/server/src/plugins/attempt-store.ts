@@ -91,7 +91,7 @@ function answer(
     },
     (error: unknown) => {
       callback(
-        error instanceof Error ? error : new Error('notesapp: no count.'),
+        error instanceof Error ? error : new Error('Tidy Notebook: no count.'),
       );
     },
   );

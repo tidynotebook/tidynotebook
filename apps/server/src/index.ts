@@ -1,5 +1,5 @@
 /**
- * Public entry point of the notesapp server.
+ * Public entry point of the Tidy Notebook server.
  *
  * The HTTP boundary is generated from `@notesapp/api-contract`. Nothing here
  * declares a route, a request shape, or a response shape by hand.

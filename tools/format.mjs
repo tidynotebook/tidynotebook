@@ -32,7 +32,7 @@ if (mode !== '--check' && mode !== '--write') {
 
 const files = trackedFiles(root);
 if (files.length === 0) {
-  process.stderr.write('notesapp: this tree holds no file to format.\n');
+  process.stderr.write('Tidy Notebook: this tree holds no file to format.\n');
   process.exit(1);
 }
 

@@ -17,12 +17,12 @@ function assertDisposable(serverUrl: string, name: string): void {
   const server = databaseName(serverUrl);
   if (!isTestDatabaseName(server)) {
     throw new Error(
-      `notesapp: the server URL must select a notesapp_test database; found ${server}.`,
+      `Tidy Notebook: the server URL must select a notesapp_test database; found ${server}.`,
     );
   }
   if (!isTestDatabaseName(name)) {
     throw new Error(
-      `notesapp: a disposable database must be named notesapp_test*; found ${name}.`,
+      `Tidy Notebook: a disposable database must be named notesapp_test*; found ${name}.`,
     );
   }
 }
@@ -42,7 +42,9 @@ async function runQuoted(
     );
     const statement = built.rows[0]?.statement;
     if (statement === undefined) {
-      throw new Error('notesapp: the administration statement was not built.');
+      throw new Error(
+        'Tidy Notebook: the administration statement was not built.',
+      );
     }
     await client.query(statement);
   } finally {

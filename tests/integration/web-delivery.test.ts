@@ -47,7 +47,7 @@ const cardBody = Buffer.from('89504e470d0a1a0a00000000', 'hex');
 const shellHtml =
   '<!doctype html><html><head>' +
   previewPlaceholder +
-  '<title>tidy notebook</title>' +
+  '<title>Tidy Notebook</title>' +
   `<script>${inlineScript}</script>` +
   '<script type="module" src="/assets/main-AbCdEfGh.js"></script>' +
   '</head><body></body></html>';

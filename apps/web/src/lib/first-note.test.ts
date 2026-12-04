@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { welcomeNotePath } from '@notesapp/core';
+import { legacyWelcomeNotePath, welcomeNotePath } from '@notesapp/core';
 import { hasOnlyWelcomeNote } from './first-note.ts';
 import type { NoteSummary } from './note-list.ts';
 
@@ -15,6 +15,10 @@ const welcome: NoteSummary = {
 
 await test('the invitation needs the server welcome note and no other note', () => {
   assert.equal(hasOnlyWelcomeNote([welcome]), true);
+  assert.equal(
+    hasOnlyWelcomeNote([{ ...welcome, path: legacyWelcomeNotePath }]),
+    true,
+  );
   assert.equal(hasOnlyWelcomeNote([]), false);
   assert.equal(
     hasOnlyWelcomeNote([welcome, { ...welcome, path: 'Daily/2026-12-04.md' }]),

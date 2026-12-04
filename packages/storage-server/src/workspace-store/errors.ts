@@ -30,7 +30,7 @@ export class WorkspaceUnavailableError extends Error {
   readonly workspaceId: string;
 
   constructor(workspaceId: string) {
-    super('notesapp: the workspace is not available to this actor.');
+    super('Tidy Notebook: the workspace is not available to this actor.');
     this.name = 'WorkspaceUnavailableError';
     this.workspaceId = workspaceId;
   }
@@ -97,8 +97,8 @@ export class DatabaseFailure extends Error {
   constructor(failure: PostgresFailure | null, fallback: string) {
     super(
       failure === null
-        ? `notesapp: ${fallback}`
-        : `notesapp: PostgreSQL rejected a statement with SQLSTATE ${failure.code}`,
+        ? `Tidy Notebook: ${fallback}`
+        : `Tidy Notebook: PostgreSQL rejected a statement with SQLSTATE ${failure.code}`,
     );
     this.name = 'DatabaseFailure';
     this.sqlState = failure?.code ?? null;
@@ -177,9 +177,13 @@ export function operational(value: unknown): OperationalError {
   const kind = failure === null ? 'unexpected' : failureKind(failure.code);
   // The cause is rebuilt, never forwarded, so no statement text, no bound
   // parameter, and no PostgreSQL detail line can reach a log.
-  return new OperationalError(kind, 'notesapp: the workspace store failed.', {
-    cause: new DatabaseFailure(failure, `a ${failureName(value)} was thrown`),
-  });
+  return new OperationalError(
+    kind,
+    'Tidy Notebook: the workspace store failed.',
+    {
+      cause: new DatabaseFailure(failure, `a ${failureName(value)} was thrown`),
+    },
+  );
 }
 
 /**
@@ -248,7 +252,7 @@ export function assertUuid(value: string, what: string): void {
   if (!isUuid(value)) {
     throw new OperationalError(
       'unexpected',
-      `notesapp: ${what} is not a UUID; the transport must validate it.`,
+      `Tidy Notebook: ${what} is not a UUID; the transport must validate it.`,
     );
   }
 }
@@ -270,7 +274,7 @@ export function unreachable(value: unknown): OperationalError {
   const kind = failure === null ? 'unavailable' : failureKind(failure.code);
   return new OperationalError(
     kind === 'unexpected' ? 'unavailable' : kind,
-    'notesapp: the workspace store could not take a connection.',
+    'Tidy Notebook: the workspace store could not take a connection.',
     {
       cause: new DatabaseFailure(failure, `a ${failureName(value)} was thrown`),
     },

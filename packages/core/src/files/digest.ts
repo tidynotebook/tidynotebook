@@ -183,7 +183,7 @@ export function contentDigest(text: string): Promise<string> {
  */
 export class CanonicalJsonError extends Error {
   constructor(detail: string) {
-    super(`notesapp: ${detail}`);
+    super(`Tidy Notebook: ${detail}`);
     this.name = 'CanonicalJsonError';
   }
 }

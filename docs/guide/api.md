@@ -27,7 +27,7 @@ code.
 
 ## Make your first request
 
-Use the address where you sign in to tidy notebook. The cloud address is
+Use the address where you sign in to Tidy Notebook. The cloud address is
 `https://app.tidynotebook.com`. Use HTTPS to send the key over a network.
 The API reads the key from the `Authorization: Bearer <key>` header.
 

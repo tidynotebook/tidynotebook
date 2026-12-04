@@ -15,7 +15,7 @@ services:
   app:
     environment:
       NOTESAPP_SMTP_URL_FILE: /run/secrets/smtp_url
-      NOTESAPP_MAIL_FROM: ${NOTESAPP_MAIL_FROM:?Set NOTESAPP_MAIL_FROM in .env. It names the sender of every message, for example tidy notebook <no-reply@notes.example.com>.}
+      NOTESAPP_MAIL_FROM: ${NOTESAPP_MAIL_FROM:?Set NOTESAPP_MAIL_FROM in .env. It names the sender of every message, for example Tidy Notebook <no-reply@notes.example.com>.}
     secrets:
       - smtp_url
 

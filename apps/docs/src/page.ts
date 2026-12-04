@@ -131,7 +131,7 @@ export const headerClasses =
 
 /** The product mark and the name of the site, the link to the home page. */
 export const homeLinkClasses =
-  'flex min-w-0 items-center gap-2 rounded-md px-1 text-title-header text-strong no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+  'flex shrink-0 items-center gap-2 rounded-md px-1 text-title-header text-strong no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
 /** The row under the header that holds the contents and the page. */
 export const frameClasses = 'relative flex min-h-0 flex-1';
@@ -361,22 +361,26 @@ function header(settings: SiteSettings): string {
   const search = buttonClassName({
     variant: 'secondary',
     size: 'compact',
-    className: 'justify-between gap-6 max-sm:hidden',
+    className: 'ml-auto justify-between gap-6 max-sm:hidden',
   });
   const searchIconOnly = buttonClassName({
     variant: 'ghost',
     iconOnly: true,
     size: 'compact',
-    className: 'sm:hidden',
+    className: 'ml-auto sm:hidden',
   });
-  const source = buttonClassName({ variant: 'ghost', size: 'compact' });
+  const source = buttonClassName({
+    variant: 'ghost',
+    size: 'compact',
+    className:
+      'max-sm:size-compact-control max-sm:p-0 max-sm:coarse:size-touch-target',
+  });
   return `<header class="${headerClasses}">
       <button type="button" class="${menu}" data-docs-menu data-docs-close-label="${words.closeContents}" aria-controls="docs-contents" aria-expanded="false" aria-label="${words.openContents}" title="${words.openContents}">${icon(MenuIcon)}</button>
-      <a class="${homeLinkClasses}" href="${escapeAttribute(settings.base)}">${icon(AppMarkIcon)}<span class="truncate">${productName}</span><span class="font-medium text-muted">Docs</span></a>
-      <span class="flex-1"></span>
+      <a class="${homeLinkClasses}" href="${escapeAttribute(settings.base)}" aria-label="${productName} Docs">${icon(AppMarkIcon)}<span class="whitespace-nowrap">${productName}</span><span class="font-medium text-muted max-[380px]:sr-only">Docs</span></a>
       <button type="button" class="${search}" data-docs-search aria-keyshortcuts="/ Control+K Meta+K" aria-label="${words.searchLabel}"><span class="flex items-center gap-1.5">${icon(SearchIcon)}<span>${words.search}</span></span>${searchHint}</button>
       <button type="button" class="${searchIconOnly}" data-docs-search aria-label="${words.searchLabel}" title="${words.searchLabel}">${icon(SearchIcon)}</button>
-      <a class="${source}" href="${repositoryUrl}" rel="noopener noreferrer">GitHub${icon(ExternalLinkIcon)}</a>
+      <a class="${source}" href="${repositoryUrl}" rel="noopener noreferrer" title="GitHub"><span class="max-sm:sr-only">GitHub</span>${icon(ExternalLinkIcon)}</a>
     </header>`;
 }
 

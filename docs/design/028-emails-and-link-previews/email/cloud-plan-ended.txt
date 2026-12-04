@@ -1,4 +1,4 @@
-Subject: Your tidy notebook cloud plan ended
+Subject: Your Tidy Notebook cloud plan ended
 
 A plan that covered your account ended.
 
@@ -12,5 +12,5 @@ To start a plan or export your notes, sign in on this page:
 https://app.tidynotebook.com/login
 
 -- 
-tidy notebook cloud
-You get this message because a plan of tidy notebook cloud covered your account.
+Tidy Notebook cloud
+You get this message because a plan of Tidy Notebook cloud covered your account.

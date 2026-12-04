@@ -61,7 +61,9 @@ export function trackedFiles(directory) {
     { cwd: directory, encoding: 'utf8' },
   );
   if (listed.status !== 0)
-    throw new Error('notesapp: git could not list the files of this tree.');
+    throw new Error(
+      'Tidy Notebook: git could not list the files of this tree.',
+    );
   return listed.stdout
     .split('\0')
     .filter((name) => name !== '')

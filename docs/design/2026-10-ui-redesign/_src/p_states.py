@@ -99,7 +99,7 @@ def create_error():
 
 def auth(kind):
     """Return one sign-in or account screen."""
-    logo = '<div style="display:flex;align-items:center;gap:10px;margin-bottom:28px"><span class="wsicon">t</span><span class="strong">tidy notebook</span></div>'
+    logo = '<div style="display:flex;align-items:center;gap:10px;margin-bottom:28px"><span class="wsicon">t</span><span class="strong">Tidy Notebook</span></div>'
     if kind == "signup":
         inner = (f'{logo}<h1 class="pt" style="font-size:26px">Create your account</h1><p class="help" style="margin:6px 0 22px">Start with a free trial. No card needed.</p>'
                  f'<label class="flabel">Email</label><div class="field focus">mira@example.com</div><div style="height:12px"></div>'

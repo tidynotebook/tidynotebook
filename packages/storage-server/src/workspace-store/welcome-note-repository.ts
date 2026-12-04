@@ -1,5 +1,9 @@
 /** Welcome note state inside the locked workspace content transaction. */
-import type { WelcomeNoteTransaction, WorkspaceStore } from '@notesapp/core';
+import {
+  legacyWelcomeNotePath,
+  type WelcomeNoteTransaction,
+  type WorkspaceStore,
+} from '@notesapp/core';
 import { storedStanding } from '../account-controls-row.ts';
 import type { RepositoryContext } from './context.ts';
 
@@ -36,15 +40,15 @@ export function welcomeNoteRepository(
         retry_ready: boolean;
       }>(
         `select n.completed_at, a.standing,
-           (exists (select 1 from files where workspace_id = n.workspace_id and path = $3)
-            or exists (select 1 from revisions where workspace_id = n.workspace_id and path = $3)) as existing,
+           (exists (select 1 from files where workspace_id = n.workspace_id and path = any($3::text[]))
+            or exists (select 1 from revisions where workspace_id = n.workspace_id and path = any($3::text[]))) as existing,
            (n.attempted_at is null or n.attempted_at <= now() - interval '5 minutes') as retry_ready
          from workspace_welcome_notes n
          join workspaces w on w.id = n.workspace_id and w.personal
          join memberships m on m.workspace_id = w.id and m.role = 'owner'
          join accounts a on a.id = m.account_id
          where n.workspace_id = $1 and a.id = $2`,
-        [workspaceId, actor.accountId, path],
+        [workspaceId, actor.accountId, [path, legacyWelcomeNotePath]],
       );
       const row = result.rows[0];
       // The workspace lock is held first. Keep the owner's standing stable
@@ -56,7 +60,9 @@ export function welcomeNoteRepository(
         );
         const owner = usage.rows[0];
         if (owner === undefined)
-          throw new Error('notesapp: the welcome note has no workspace owner.');
+          throw new Error(
+            'Tidy Notebook: the welcome note has no workspace owner.',
+          );
         row.standing = owner.standing;
       }
       return row === undefined

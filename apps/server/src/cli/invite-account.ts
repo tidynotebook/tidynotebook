@@ -40,7 +40,7 @@ export async function inviteAccount(input: {
 }): Promise<InviteResult> {
   const email = normalizeEmail(input.email);
   if (email === null)
-    throw new Error('notesapp: pass one sign-in address with --email.');
+    throw new Error('Tidy Notebook: pass one sign-in address with --email.');
   const lifetimeHours = input.config.accounts.invitationLifetimeHours;
   const identity = openIdentityStore(input.config.databaseUrl, { poolSize: 1 });
   try {
@@ -66,7 +66,7 @@ export async function inviteAccount(input: {
     const stored = await identity.operatorInvite(issued.record);
     if (stored === null)
       throw new Error(
-        'notesapp: an account already signs in with that address.',
+        'Tidy Notebook: an account already signs in with that address.',
       );
     if (transport !== null)
       await mailInvitation(transport, {
@@ -90,7 +90,7 @@ export async function main(argv: readonly string[]): Promise<void> {
   const email = readArgument(argv, 'email');
   if (email === null)
     throw new Error(
-      'notesapp: pass --email <address> of the person to invite.',
+      'Tidy Notebook: pass --email <address> of the person to invite.',
     );
   const config = loadServerConfig(await loadProtectedEnvironment(process.env));
   const result = await inviteAccount({ config, email });
@@ -98,8 +98,8 @@ export async function main(argv: readonly string[]): Promise<void> {
   // once, for the operator to pass on, and to no log.
   process.stdout.write(
     result.link === null
-      ? `notesapp: mailed an invitation to ${result.email}. It expires at ${result.expiresAt}.\n`
-      : `notesapp: invited ${result.email}. Send this link to the person. It expires at ${result.expiresAt}.\n${result.link}\n`,
+      ? `Tidy Notebook: mailed an invitation to ${result.email}. It expires at ${result.expiresAt}.\n`
+      : `Tidy Notebook: invited ${result.email}. Send this link to the person. It expires at ${result.expiresAt}.\n${result.link}\n`,
   );
 }
 
@@ -108,7 +108,7 @@ if (import.meta.main) {
     await main(process.argv.slice(2));
   } catch (error) {
     process.stderr.write(
-      `${error instanceof Error ? error.message : 'notesapp: the invitation failed.'}\n`,
+      `${error instanceof Error ? error.message : 'Tidy Notebook: the invitation failed.'}\n`,
     );
     process.exitCode = 1;
   }

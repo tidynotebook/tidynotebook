@@ -21,4 +21,4 @@ This is an automated email, so replies aren't read.
 For help, contact support at your provider.
 
 -- 
-tidy notebook at notes.example.com
+Tidy Notebook at notes.example.com

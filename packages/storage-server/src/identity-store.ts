@@ -139,7 +139,7 @@ function assertUuid(value: string, what: string): void {
   if (!uuidPattern.test(value)) {
     throw new OperationalError(
       'unexpected',
-      `notesapp: ${what} is not a UUID; the transport must validate it.`,
+      `Tidy Notebook: ${what} is not a UUID; the transport must validate it.`,
     );
   }
 }
@@ -168,7 +168,7 @@ function paletteOf(value: unknown): ImportedPalette | null {
   if (tokens === null || syntax === null)
     throw new OperationalError(
       'unexpected',
-      'notesapp: an imported theme row holds a palette of another shape.',
+      'Tidy Notebook: an imported theme row holds a palette of another shape.',
     );
   return { tokens, syntax };
 }
@@ -188,7 +188,7 @@ function themeRowOf(entry: unknown): {
   if (typeof id !== 'string' || typeof name !== 'string')
     throw new OperationalError(
       'unexpected',
-      'notesapp: an imported theme row holds no identifier or no name.',
+      'Tidy Notebook: an imported theme row holds no identifier or no name.',
     );
   return { id, name, palettes: members.get('palettes') };
 }
@@ -219,7 +219,7 @@ function asInstallationRole(value: string): InstallationRole {
   if (known === undefined)
     throw new OperationalError(
       'unexpected',
-      'notesapp: an account row holds an unknown installation role.',
+      'Tidy Notebook: an account row holds an unknown installation role.',
     );
   return known;
 }
@@ -230,7 +230,7 @@ function asAccountState(value: string): AccountState {
   if (known === undefined)
     throw new OperationalError(
       'unexpected',
-      'notesapp: an account row holds an unknown state.',
+      'Tidy Notebook: an account row holds an unknown state.',
     );
   return known;
 }
@@ -250,7 +250,7 @@ function asEventKind(value: string): AccountEventKind {
   if (known === undefined)
     throw new OperationalError(
       'unexpected',
-      'notesapp: an account event holds an unknown kind.',
+      'Tidy Notebook: an account event holds an unknown kind.',
     );
   return known;
 }
@@ -267,7 +267,7 @@ async function readInstallationSettings(
   if (row === undefined)
     throw new OperationalError(
       'unexpected',
-      'notesapp: the installation has no settings row.',
+      'Tidy Notebook: the installation has no settings row.',
     );
   return installationSettingsOf(row);
 }
@@ -277,7 +277,7 @@ function asRegistrationPolicy(value: string): RegistrationPolicy {
   if (known === undefined)
     throw new OperationalError(
       'unexpected',
-      'notesapp: the settings hold an unknown registration policy.',
+      'Tidy Notebook: the settings hold an unknown registration policy.',
     );
   return known;
 }
@@ -292,7 +292,7 @@ function asReportFacts(
   if (knownReason === undefined || knownState === undefined)
     throw new OperationalError(
       'unexpected',
-      'notesapp: a report row holds an unknown reason or link state.',
+      'Tidy Notebook: a report row holds an unknown reason or link state.',
     );
   return { reason: knownReason, linkState: knownState };
 }
@@ -307,7 +307,7 @@ function asRole(value: string): Role {
   if (!isRole(value)) {
     throw new OperationalError(
       'unexpected',
-      'notesapp: a membership row holds an unknown role.',
+      'Tidy Notebook: a membership row holds an unknown role.',
     );
   }
   return value;
@@ -516,7 +516,7 @@ export function openIdentityStore(
       // the connection URL, so it is replaced rather than wrapped.
       throw new OperationalError(
         'unavailable',
-        'notesapp: the identity store is not reachable.',
+        'Tidy Notebook: the identity store is not reachable.',
       );
     }
     try {
@@ -615,7 +615,7 @@ export function openIdentityStore(
     if (cursor === undefined) {
       throw new OperationalError(
         'unexpected',
-        'notesapp: the workspace cursor was not allocated.',
+        'Tidy Notebook: the workspace cursor was not allocated.',
       );
     }
     await client.query(
@@ -748,7 +748,7 @@ export function openIdentityStore(
         if (row === undefined)
           throw new OperationalError(
             'unexpected',
-            'notesapp: the account of the transaction has no row.',
+            'Tidy Notebook: the account of the transaction has no row.',
           );
         return {
           role: asInstallationRole(row.installation_role),
@@ -795,7 +795,7 @@ export function openIdentityStore(
         if (!/^[0-9a-f]{64}$/.test(tokenDigest))
           throw new OperationalError(
             'unexpected',
-            'notesapp: a handoff is stored as a digest.',
+            'Tidy Notebook: a handoff is stored as a digest.',
           );
         await client.query('select notesapp_open_handoff($1)', [tokenDigest]);
       },
@@ -1116,7 +1116,7 @@ export function openIdentityStore(
       return outcome;
     throw new OperationalError(
       'unexpected',
-      'notesapp: the write of the controls answered no known outcome.',
+      'Tidy Notebook: the write of the controls answered no known outcome.',
     );
   }
 
@@ -1809,7 +1809,7 @@ export function openIdentityStore(
       if (!/^[0-9a-f]{64}$/.test(digest))
         throw new OperationalError(
           'unexpected',
-          'notesapp: a used challenge is stored as a digest.',
+          'Tidy Notebook: a used challenge is stored as a digest.',
         );
       return inTransaction(null, null, async (client) => {
         const rows = await client.query<{ first: boolean }>(

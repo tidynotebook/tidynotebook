@@ -1,7 +1,7 @@
 # Export
 
 This page is for the person who writes the notes. It explains how to take your
-notes out of tidy notebook, and how to bring notes in.
+notes out of Tidy Notebook, and how to bring notes in.
 
 Every note can leave as a plain Markdown file. Export needs a connection,
 because it reads the versions that your server accepted.

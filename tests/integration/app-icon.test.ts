@@ -63,7 +63,7 @@ async function markPixels(file: string): Promise<{
 
 await test('the install icon names the product and paints theme colours', async () => {
   const icon = await readFile(resolve(iconDirectory, 'icon.svg'), 'utf8');
-  assert.match(icon, /<title>tidy notebook install icon<\/title>/);
+  assert.match(icon, /<title>Tidy Notebook install icon<\/title>/);
 
   const tokens = new Set(
     (['light', 'dark'] as const).flatMap((appearance) =>

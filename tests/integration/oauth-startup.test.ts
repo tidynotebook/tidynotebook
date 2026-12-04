@@ -313,7 +313,7 @@ await test('a seed failure closes owned pools and stops startup', async (t) => {
       assert.equal(await closed, 1);
       const output = lines.join('');
       assert.equal(output.trim().split('\n').length, 1, output);
-      assert.match(output, /notesapp: the server could not start\. Check/);
+      assert.match(output, /Tidy Notebook: the server could not start\. Check/);
       assert.doesNotMatch(
         output,
         /private seed failure|unhandled|23505|Drizzle|listening on/i,
@@ -371,7 +371,7 @@ await test('a seed failure closes owned pools and stops startup', async (t) => {
         assert.equal(output.trim().split('\n').length, 1, output);
         assert.match(
           output,
-          /^notesapp: the identity provider could not start\. Check/,
+          /^Tidy Notebook: the identity provider could not start\. Check/,
         );
         for (const privateText of [
           'private seed failure',

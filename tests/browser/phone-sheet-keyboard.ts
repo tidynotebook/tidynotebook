@@ -304,7 +304,7 @@ try {
         assert.equal(box?.x, 0);
         assert.equal(box?.width, width);
         const welcome = drawer.getByText(
-          process.env.BROWSER_TEST_TREE_NOTE ?? 'Welcome to tidy notebook',
+          process.env.BROWSER_TEST_TREE_NOTE ?? 'Welcome to Tidy Notebook',
           {
             exact: true,
           },
@@ -318,7 +318,7 @@ try {
         }));
         assert.equal(
           label.name,
-          process.env.BROWSER_TEST_TREE_NOTE ?? 'Welcome to tidy notebook',
+          process.env.BROWSER_TEST_TREE_NOTE ?? 'Welcome to Tidy Notebook',
         );
         assert.equal(label.clamp, '2');
         assert.ok(label.height > 0 && label.height <= 2 * label.lineHeight);

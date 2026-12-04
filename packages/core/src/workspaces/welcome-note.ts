@@ -13,6 +13,7 @@ import type { WorkspaceStore } from '../files/ports.ts';
 import { productName } from '../product.ts';
 
 export const welcomeNotePath = `Welcome to ${productName}.md`;
+export const legacyWelcomeNotePath = 'Welcome to tidy notebook.md';
 
 /** All calls use one workspace lock and one database transaction. */
 export type WelcomeNoteTransaction = {
