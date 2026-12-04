@@ -2,142 +2,92 @@ name: Release core
 
 on:
   push:
-    branches: [main]
-    tags: ['v[0-9]*.[0-9]*.[0-9]*']
-  workflow_dispatch:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
 
 permissions:
   contents: read
 
-# Serialize each ref without blocking publication on other refs.
 concurrency:
   group: release-core-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  prepare:
-    name: Check release source
-    if: github.repository == 'tidynotebook/tidynotebook'
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+  build_amd64:
+    name: Build and push amd64
+    if: github.repository == 'tidynotebook/tidynotebook' && github.event.created
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       contents: read
-      actions: read
-      checks: read
+      packages: write
     outputs:
-      version: ${{ steps.source.outputs.version }}
-      sha: ${{ steps.checkout.outputs.commit }}
+      digest: ${{ steps.image.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         id: checkout
+        with:
+          persist-credentials: false
+      - id: image
+        uses: ./.github/actions/build-core # zizmor: ignore[self-repository]
+        with:
+          arch: amd64
+          sha: ${{ steps.checkout.outputs.commit }}
+
+  build_arm64:
+    name: Build and push arm64
+    if: github.repository == 'tidynotebook/tidynotebook' && github.event.created
+    environment: release
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
+        with:
+          persist-credentials: false
+      - id: image
+        uses: ./.github/actions/build-core # zizmor: ignore[self-repository]
+        with:
+          arch: arm64
+          sha: ${{ steps.checkout.outputs.commit }}
+
+  publish:
+    name: Publish version image
+    needs: [build_amd64, build_arm64]
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - name: Require source proof and release protection
-        id: source
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Publish the image index
+        id: index
         env:
-          GITHUB_TOKEN: ${{ github.token }}
-          SOURCE_SHA: ${{ steps.checkout.outputs.commit }}
-        run: node tools/release-workflow.mjs
-
-  build_amd64:
-    name: Build and prove amd64
-    needs: prepare
-    if: needs.prepare.outputs.version != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    outputs:
-      artifact-id: ${{ steps.image.outputs.artifact-id }}
-      artifact-digest: ${{ steps.image.outputs.artifact-digest }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+          AMD64_DIGEST: ${{ needs.build_amd64.outputs.digest }}
+          ARM64_DIGEST: ${{ needs.build_arm64.outputs.digest }}
+        run: node tools/publish-core.mjs
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          ref: ${{ needs.prepare.outputs.sha }}
-          persist-credentials: false
-      - id: image
-        uses: ./.github/actions/build-core # zizmor: ignore[self-repository]
-        with:
-          arch: amd64
-          sha: ${{ needs.prepare.outputs.sha }}
-          version: ${{ needs.prepare.outputs.version }}
-
-  build_arm64:
-    name: Build and prove arm64
-    needs: prepare
-    if: needs.prepare.outputs.version != ''
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
-    outputs:
-      artifact-id: ${{ steps.image.outputs.artifact-id }}
-      artifact-digest: ${{ steps.image.outputs.artifact-digest }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.prepare.outputs.sha }}
-          persist-credentials: false
-      - id: image
-        uses: ./.github/actions/build-core # zizmor: ignore[self-repository]
-        with:
-          arch: arm64
-          sha: ${{ needs.prepare.outputs.sha }}
-          version: ${{ needs.prepare.outputs.version }}
-
-  publish_main:
-    name: Publish main image
-    needs: [prepare, build_amd64, build_arm64]
-    if: needs.prepare.outputs.version == 'main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      actions: read
-      checks: read
-      packages: write
-      id-token: write
-      attestations: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.prepare.outputs.sha }}
-          persist-credentials: false
-      # Only an approved main source can reach this job.
-      - uses: ./.github/actions/publish-core # zizmor: ignore[self-repository]
-        with:
-          version: ${{ needs.prepare.outputs.version }}
-          sha: ${{ needs.prepare.outputs.sha }}
-          amd64-artifact-id: ${{ needs.build_amd64.outputs.artifact-id }}
-          amd64-artifact-digest: ${{ needs.build_amd64.outputs.artifact-digest }}
-          arm64-artifact-id: ${{ needs.build_arm64.outputs.artifact-id }}
-          arm64-artifact-digest: ${{ needs.build_arm64.outputs.artifact-digest }}
-
-  publish_release:
-    name: Publish version image
-    needs: [prepare, build_amd64, build_arm64]
-    if: needs.prepare.outputs.version != 'main'
-    environment: release
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      actions: read
-      checks: read
-      packages: write
-      id-token: write
-      attestations: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.prepare.outputs.sha }}
-          persist-credentials: false
-      # The source and environment gates both passed before publication.
-      - uses: ./.github/actions/publish-core # zizmor: ignore[self-repository]
-        with:
-          version: ${{ needs.prepare.outputs.version }}
-          sha: ${{ needs.prepare.outputs.sha }}
-          amd64-artifact-id: ${{ needs.build_amd64.outputs.artifact-id }}
-          amd64-artifact-digest: ${{ needs.build_amd64.outputs.artifact-digest }}
-          arm64-artifact-id: ${{ needs.build_arm64.outputs.artifact-id }}
-          arm64-artifact-digest: ${{ needs.build_arm64.outputs.artifact-digest }}
+          subject-name: ghcr.io/tidynotebook/tidynotebook
+          subject-digest: ${{ steps.index.outputs.digest }}
+          push-to-registry: true

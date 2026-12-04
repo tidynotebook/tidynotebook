@@ -32,10 +32,12 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
     'workflow_dispatch',
     'schedule',
   ]);
+  assert.deepEqual(record(workflow.on).push, { branches: ['**'] });
   assert.deepEqual(workflow.permissions, { contents: 'read' });
   assert.deepEqual(workflow.concurrency, {
-    group: 'ci-${{ github.event_name }}-${{ github.ref }}',
-    'cancel-in-progress': "${{ github.ref != 'refs/heads/main' }}",
+    group:
+      "ci-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}",
+    'cancel-in-progress': true,
   });
   const jobs = record(workflow.jobs);
   assert.deepEqual(record(jobs.scope).permissions, {
@@ -226,11 +228,10 @@ await test('checkResults rejects every failed, cancelled or skipped selected job
   }
 });
 
-await test('release proves both native images before the only publication jobs', async () => {
+await test('release tag builds reach the registry by digest and publish one signed index', async () => {
   const workflow = await loadYaml('.github/workflows/release.yml');
   assert.deepEqual(workflow.on, {
-    push: { branches: ['main'], tags: ['v[0-9]*.[0-9]*.[0-9]*'] },
-    workflow_dispatch: null,
+    push: { tags: ['v[0-9]+.[0-9]+.[0-9]+'] },
   });
   assert.deepEqual(workflow.permissions, { contents: 'read' });
   assert.deepEqual(workflow.concurrency, {
@@ -238,131 +239,83 @@ await test('release proves both native images before the only publication jobs',
     'cancel-in-progress': false,
   });
   const jobs = record(workflow.jobs);
+  assert.deepEqual(Object.keys(jobs), [
+    'build_amd64',
+    'build_arm64',
+    'publish',
+  ]);
+  for (const [name, raw] of Object.entries(jobs)) {
+    const job = record(raw);
+    assert.equal(job.environment, 'release');
+    assert.ok(typeof job['timeout-minutes'] === 'number');
+    assert.deepEqual(
+      job.permissions,
+      name === 'publish'
+        ? {
+            contents: 'read',
+            packages: 'write',
+            'id-token': 'write',
+            attestations: 'write',
+          }
+        : { contents: 'read', packages: 'write' },
+    );
+  }
   for (const [arch, runner] of [
-    ['amd64', 'ubuntu-latest'],
+    ['amd64', 'ubuntu-24.04'],
     ['arm64', 'ubuntu-24.04-arm'],
   ]) {
     const build = record(jobs[`build_${arch}`]);
-    assert.equal(build.needs, 'prepare');
     assert.equal(build['runs-on'], runner);
+    assert.equal(build.needs, undefined);
+    assert.match(String(build.if), /github\.event\.created/);
     assert.deepEqual(build.outputs, {
-      'artifact-id': '${{ steps.image.outputs.artifact-id }}',
-      'artifact-digest': '${{ steps.image.outputs.artifact-digest }}',
+      digest: '${{ steps.image.outputs.digest }}',
     });
-    const buildSteps = Array.isArray(build.steps)
-      ? build.steps.map(record)
-      : [];
-    assert.equal(buildSteps[1]?.uses, './.github/actions/build-core');
-    assert.equal(record(buildSteps[1]?.with).arch, arch);
+    assert.ok(Array.isArray(build.steps));
+    const step = record(build.steps[1]);
+    assert.equal(step.uses, './.github/actions/build-core');
+    assert.equal(record(step.with).arch, arch);
+    assert.equal(record(step.with).sha, '${{ steps.checkout.outputs.commit }}');
   }
+
   const builder = await loadYaml('.github/actions/build-core/action.yml');
-  const buildSteps = record(builder.runs).steps;
-  assert.ok(Array.isArray(buildSteps));
-  const steps = buildSteps.map(record);
-  const proof = steps.findIndex(
-    (step) =>
-      step.run === 'node --test tests/image/distribution-notices.test.ts',
-  );
-  const upload = steps.findIndex((step) =>
-    String(step.uses).startsWith('actions/upload-artifact@'),
-  );
-  assert.ok(proof >= 0 && upload > proof);
-  assert.equal(record(steps[upload]?.with)['retention-days'], 1);
-  const commands = steps.map((step) => String(step.run)).join('\n');
-  assert.match(
-    commands,
-    /node tools\/ci-cache.mjs native --load --provenance=false/,
-  );
-  assert.doesNotMatch(commands, /--push|--cache-to/);
-  for (const [name, raw] of Object.entries(jobs)) {
-    const job = record(raw);
-    assert.ok(typeof job['timeout-minutes'] === 'number');
-    const publish = name.startsWith('publish_');
-    if (publish) assert.equal(job['runs-on'], 'ubuntu-24.04');
-    for (const permission of ['packages', 'id-token', 'attestations'])
-      assert.equal(
-        record(job.permissions)[permission],
-        publish ? 'write' : undefined,
-      );
-    if (publish) {
-      assert.deepEqual(job.needs, ['prepare', 'build_amd64', 'build_arm64']);
-      const publishSteps = Array.isArray(job.steps)
-        ? job.steps.map(record)
-        : [];
-      const inputs = record(publishSteps[1]?.with);
-      for (const arch of ['amd64', 'arm64'])
-        for (const field of ['id', 'digest'])
-          assert.equal(
-            inputs[`${arch}-artifact-${field}`],
-            `\${{ needs.build_${arch}.outputs.artifact-${field} }}`,
-          );
-    }
-  }
-  assert.equal(record(jobs.publish_main).environment, undefined);
-  assert.equal(
-    record(jobs.publish_main).if,
-    "needs.prepare.outputs.version == 'main'",
-  );
-  assert.equal(record(jobs.publish_release).environment, 'release');
-  assert.equal(
-    record(jobs.publish_release).if,
-    "needs.prepare.outputs.version != 'main'",
-  );
-  const action = await loadYaml('.github/actions/publish-core/action.yml');
-  const publication = record(action.runs).steps;
-  assert.ok(Array.isArray(publication));
-  const attest = publication
+  const steps = record(builder.runs).steps;
+  assert.ok(Array.isArray(steps));
+  const commands = steps.map((step) => String(record(step).run)).join('\n');
+  assert.match(commands, /--platform "linux\/\$ARCH"/);
+  assert.match(commands, /push-by-digest=true,.*push=true/);
+  assert.doesNotMatch(commands, /--load|docker (?:save|load)|node --test/);
+
+  const publish = record(jobs.publish);
+  assert.deepEqual(publish.needs, ['build_amd64', 'build_arm64']);
+  assert.ok(Array.isArray(publish.steps));
+  const index = publish.steps.map(record).find((step) => step.id === 'index');
+  assert.equal(index?.run, 'node tools/publish-core.mjs');
+  assert.deepEqual(index?.env, {
+    AMD64_DIGEST: '${{ needs.build_amd64.outputs.digest }}',
+    ARM64_DIGEST: '${{ needs.build_arm64.outputs.digest }}',
+  });
+  const attest = publish.steps
     .map(record)
     .find((step) =>
       String(step.uses).startsWith('actions/attest-build-provenance@'),
     );
-  assert.equal(record(attest?.with)['push-to-registry'], true);
-  const { image } = await import('./release-workflow.mjs');
-  assert.equal(record(attest?.with)['subject-name'], image);
-  assert.equal(
-    publication
-      .map(record)
-      .filter((step) =>
-        String(step.uses).startsWith('actions/attest-build-provenance@'),
-      ).length,
-    1,
-  );
-  const download = publication
-    .map(record)
-    .find((step) => step.run === 'node tools/download-core-artifacts.mjs');
-  assert.ok(download);
-  const tooling = publication
-    .map(record)
-    .find(
-      (step) => step.name === 'Require the pinned runner image copy tooling',
-    );
-  assert.match(String(tooling?.run), /command -v skopeo/);
-  assert.match(
-    String(tooling?.run),
-    /test "\$\(skopeo --version\)" = "skopeo version 1\.13\.3"/,
-  );
-  assert.doesNotMatch(String(tooling?.run), /apt-get|install/);
-  for (const arch of ['amd64', 'arm64'])
-    for (const field of ['ID', 'DIGEST'])
-      assert.equal(
-        record(download.env)[`${arch.toUpperCase()}_ARTIFACT_${field}`],
-        `\${{ inputs.${arch}-artifact-${field.toLowerCase()} }}`,
-      );
-  assert.ok(
-    !publication
-      .map(record)
-      .some((step) =>
-        String(step.uses).startsWith('actions/download-artifact@'),
-      ),
-  );
+  const { image } = await import('./core-release.mjs');
+  assert.deepEqual(attest?.with, {
+    'subject-name': image,
+    'subject-digest': '${{ steps.index.outputs.digest }}',
+    'push-to-registry': true,
+  });
 
   for (const path of [
     '.github/workflows/release.yml',
-    '.github/actions/publish-core/action.yml',
     '.github/actions/build-core/action.yml',
   ]) {
     const source = await readFile(join(root, path), 'utf8');
-    assert.doesNotMatch(source, /secrets\./);
+    assert.doesNotMatch(
+      source,
+      /secrets\.|(?:upload|download)-artifact@|release-workflow\.mjs/,
+    );
     for (const match of source.matchAll(/^\s*- uses: (?!\.\/)(.+)$/gm))
       assert.match(match[1] ?? '', /^[\w.-]+\/[\w.-]+@[0-9a-f]{40} # v/);
   }
