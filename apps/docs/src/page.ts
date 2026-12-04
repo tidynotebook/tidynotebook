@@ -377,7 +377,7 @@ function header(settings: SiteSettings): string {
   });
   return `<header class="${headerClasses}">
       <button type="button" class="${menu}" data-docs-menu data-docs-close-label="${words.closeContents}" aria-controls="docs-contents" aria-expanded="false" aria-label="${words.openContents}" title="${words.openContents}">${icon(MenuIcon)}</button>
-      <a class="${homeLinkClasses}" href="${escapeAttribute(settings.base)}" aria-label="${productName} Docs">${icon(AppMarkIcon)}<span class="whitespace-nowrap">${productName}</span><span class="font-medium text-muted max-[380px]:sr-only">Docs</span></a>
+      <a class="${homeLinkClasses}" href="${escapeAttribute(settings.base)}" aria-label="${productName} Docs">${icon(AppMarkIcon)}<span class="whitespace-nowrap">${productName}</span><span class="font-medium text-muted max-sm:sr-only">Docs</span></a>
       <button type="button" class="${search}" data-docs-search aria-keyshortcuts="/ Control+K Meta+K" aria-label="${words.searchLabel}"><span class="flex items-center gap-1.5">${icon(SearchIcon)}<span>${words.search}</span></span>${searchHint}</button>
       <button type="button" class="${searchIconOnly}" data-docs-search aria-label="${words.searchLabel}" title="${words.searchLabel}">${icon(SearchIcon)}</button>
       <a class="${source}" href="${repositoryUrl}" rel="noopener noreferrer" title="GitHub"><span class="max-sm:sr-only">GitHub</span>${icon(ExternalLinkIcon)}</a>
