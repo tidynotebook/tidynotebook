@@ -70,6 +70,16 @@ jobs:
         env:
           DOCS_BASE: ${{ needs.scope.outputs.base }}
         run: node tools/ci-docs.mjs check
+      - name: Check migration and operation history
+        if: needs.scope.outputs.source == 'true'
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            base=HEAD^1
+          else
+            base=$(git merge-base HEAD origin/main)
+          fi
+          node tools/check-migration-history.mjs "$base"
+          node tools/check-operation-ids.mjs "$base"
       - name: Check source and bundle budget
         if: needs.scope.outputs.source == 'true'
         run: pnpm contract:lint && pnpm generated:check && pnpm typecheck && pnpm lint && pnpm format:check && pnpm perf:bundle

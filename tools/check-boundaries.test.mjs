@@ -91,6 +91,79 @@ await test('accepts a browser-safe workspace', () => {
   );
 });
 
+await test('sync uses its local port instead of Dexie or React', () => {
+  const result = check(
+    workspace({
+      'packages/sync/package.json': manifest('sync', {
+        dexie: '4.0.0',
+        react: '19.0.0',
+        'react-dom': '19.0.0',
+      }),
+      'packages/sync/src/index.ts':
+        "import 'dexie';\nimport 'react/jsx-runtime';\nimport 'react-dom/client';\n",
+    }),
+  );
+  for (const dependency of ['dexie', 'react', 'react-dom']) {
+    rejected(result, `Sync cannot depend on ${dependency}.`);
+    rejected(result, `Sync cannot import ${dependency}.`);
+  }
+});
+
+await test('dependency-free packages cannot use runtime libraries', () => {
+  const result = check(
+    workspace({
+      'packages/core/package.json': manifest('core', { precision: '1.2.3' }),
+      'packages/logging/package.json': manifest(
+        'logging',
+        {},
+        { precision: '1.2.3' },
+      ),
+      'packages/logging/src/index.ts': "import 'precision';\n",
+    }),
+  );
+  rejected(result, '@notesapp/core cannot declare a runtime dependency.');
+  rejected(result, '@notesapp/logging cannot import an external module.');
+});
+
+await test('I/O stays behind the database, object store, and docs adapters', () => {
+  const result = check(
+    workspace({
+      'apps/server/package.json': manifest('server', {
+        pg: '1.2.3',
+        'drizzle-orm': '1.2.3',
+      }),
+      'apps/server/src/routes/files.ts':
+        "import 'pg';\nimport 'drizzle-orm/node-postgres';\n",
+      'apps/server/src/notices/live-relay.ts': "import type pg from 'pg';\n",
+      'apps/server/src/auth/better-auth.ts': "import 'pg';\n",
+      'apps/docs/package.json': manifest('docs'),
+      'apps/docs/src/page.ts': "import 'fs/promises';\n",
+      'apps/docs/src/build.ts': "import 'node:fs';\n",
+      'apps/docs/src/serve.ts': "import 'node:fs/promises';\n",
+      'packages/storage-server/package.json': manifest('storage-server', {
+        '@aws-sdk/client-s3': '1.2.3',
+      }),
+      'packages/storage-server/src/workspace-store/files.ts':
+        "import '@aws-sdk/client-s3';\n",
+      'packages/storage-server/src/object-store/s3-store.ts':
+        "import '@aws-sdk/client-s3';\n",
+    }),
+  );
+  rejected(
+    result,
+    'apps/server/src/routes/files.ts: Use the storage-server port',
+  );
+  rejected(result, 'apps/docs/src/page.ts: Only the docs build and server');
+  rejected(
+    result,
+    'packages/storage-server/src/workspace-store/files.ts: Use the object store port',
+  );
+  assert.doesNotMatch(
+    result.output,
+    /live-relay|better-auth|docs\/src\/(build|serve)|s3-store/,
+  );
+});
+
 await test('accepts Node test modules in recognized test files', () => {
   accepted(
     check(

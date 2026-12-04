@@ -20,78 +20,102 @@
   },
   "overrides": [
     {
+      "files": ["packages/sync/src/**"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "checkGlobalObject": true,
+            "globals": [
+              "indexedDB",
+              "localStorage",
+              "sessionStorage",
+              "caches",
+              "document"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": [
         "packages/core/src/**",
         "packages/logging/src/**",
-        "packages/markdown/src/**"
+        "packages/markdown/src/**",
+        "packages/note-document/src/**"
       ],
       "excludeFiles": ["**/*.test.ts"],
       "rules": {
         "no-restricted-globals": [
           "error",
           {
-            "name": "document",
-            "message": "A shared package runs in both runtimes and cannot use the DOM."
-          },
-          {
-            "name": "window",
-            "message": "A shared package runs in both runtimes and cannot use the DOM."
-          },
-          {
-            "name": "navigator",
-            "message": "A shared package runs in both runtimes and cannot use the DOM."
-          },
-          {
-            "name": "location",
-            "message": "A shared package runs in both runtimes and cannot use the DOM."
-          },
-          {
-            "name": "localStorage",
-            "message": "Persistence belongs to a storage package, not to a shared package."
-          },
-          {
-            "name": "sessionStorage",
-            "message": "Persistence belongs to a storage package, not to a shared package."
-          },
-          {
-            "name": "fetch",
-            "message": "Every application HTTP call goes through the generated client."
-          },
-          {
-            "name": "indexedDB",
-            "message": "Persistence belongs to a storage package, not to a shared package."
-          },
-          {
-            "name": "caches",
-            "message": "The application asset cache belongs to the web application."
-          },
-          {
-            "name": "Worker",
-            "message": "A shared package runs inside its caller and starts no worker."
-          },
-          {
-            "name": "SharedWorker",
-            "message": "A shared package runs inside its caller and starts no worker."
-          },
-          {
-            "name": "importScripts",
-            "message": "A shared package uses ECMAScript modules only."
-          },
-          {
-            "name": "postMessage",
-            "message": "Message passing belongs to the application, not to a shared package."
-          },
-          {
-            "name": "process",
-            "message": "A shared package runs in the browser and cannot use a Node global."
-          },
-          {
-            "name": "Buffer",
-            "message": "A shared package runs in the browser and cannot use a Node global."
-          },
-          {
-            "name": "require",
-            "message": "A shared package uses ECMAScript modules only."
+            "checkGlobalObject": true,
+            "globals": [
+              {
+                "name": "document",
+                "message": "A shared package runs in both runtimes and cannot use the DOM."
+              },
+              {
+                "name": "window",
+                "message": "A shared package runs in both runtimes and cannot use the DOM."
+              },
+              {
+                "name": "navigator",
+                "message": "A shared package runs in both runtimes and cannot use the DOM."
+              },
+              {
+                "name": "location",
+                "message": "A shared package runs in both runtimes and cannot use the DOM."
+              },
+              {
+                "name": "localStorage",
+                "message": "Persistence belongs to a storage package, not to a shared package."
+              },
+              {
+                "name": "sessionStorage",
+                "message": "Persistence belongs to a storage package, not to a shared package."
+              },
+              {
+                "name": "fetch",
+                "message": "Every application HTTP call goes through the generated client."
+              },
+              {
+                "name": "indexedDB",
+                "message": "Persistence belongs to a storage package, not to a shared package."
+              },
+              {
+                "name": "caches",
+                "message": "The application asset cache belongs to the web application."
+              },
+              {
+                "name": "Worker",
+                "message": "A shared package runs inside its caller and starts no worker."
+              },
+              {
+                "name": "SharedWorker",
+                "message": "A shared package runs inside its caller and starts no worker."
+              },
+              {
+                "name": "importScripts",
+                "message": "A shared package uses ECMAScript modules only."
+              },
+              {
+                "name": "postMessage",
+                "message": "Message passing belongs to the application, not to a shared package."
+              },
+              {
+                "name": "process",
+                "message": "A shared package runs in the browser and cannot use a Node global."
+              },
+              {
+                "name": "Buffer",
+                "message": "A shared package runs in the browser and cannot use a Node global."
+              },
+              {
+                "name": "require",
+                "message": "A shared package uses ECMAScript modules only."
+              }
+            ]
           }
         ]
       }

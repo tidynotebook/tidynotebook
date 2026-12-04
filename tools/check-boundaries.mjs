@@ -109,6 +109,8 @@ const coreForbidden = new Set([
   'drizzle-orm',
   'dexie',
 ]);
+const syncForbidden = new Set(['dexie', 'react', 'react-dom']);
+const dependencyFree = new Set(['core', 'logging']);
 const httpLibraries = new Set([
   'axios',
   'ky',
@@ -341,8 +343,12 @@ for (const item of packages) {
       }
       if (key === 'core' && coreForbidden.has(dependency))
         fail(item.path, `Core cannot depend on ${dependency}.`);
+      if (key === 'sync' && syncForbidden.has(dependency))
+        fail(item.path, `Sync cannot depend on ${dependency}.`);
       // Test helpers stay in devDependencies and never reach the browser build.
       if (group === 'devDependencies') continue;
+      if (dependencyFree.has(key))
+        fail(item.path, `${name} cannot declare a runtime dependency.`);
       const blocker = browserBlocker(dependency);
       if (!blocker) continue;
       if (browser.has(key))
@@ -492,6 +498,31 @@ function checkImport(file, specifier, isTest, isGenerated, isTypeOnly = false) {
     (coreForbidden.has(dependency) || dependency === '@notesapp/api-client')
   )
     fail(file, `Core cannot import ${dependency}.`);
+  if (key === 'sync' && syncForbidden.has(dependency))
+    fail(file, `Sync cannot import ${dependency}.`);
+  if (
+    key === 'server' &&
+    !isTest &&
+    !isTypeOnly &&
+    (dependency === 'pg' || dependency === 'drizzle-orm') &&
+    filePath !== 'apps/server/src/auth/better-auth.ts'
+  )
+    fail(file, 'Use the storage-server port for database access.');
+  if (
+    key === 'storage-server' &&
+    dependency === '@aws-sdk/client-s3' &&
+    filePath !== 'packages/storage-server/src/object-store/s3-store.ts'
+  )
+    fail(file, 'Use the object store port for S3 access.');
+  if (
+    key === 'docs' &&
+    !isTest &&
+    ['fs', 'node:fs'].includes(dependency) &&
+    !['apps/docs/src/build.ts', 'apps/docs/src/serve.ts'].includes(filePath)
+  )
+    fail(file, 'Only the docs build and server read or write files.');
+  if (dependencyFree.has(key) && !isTest && !isNodeModule(specifier))
+    fail(file, `${name} cannot import an external module.`);
   // Generated output owns the fetch transport and its client package.
   if (!isGenerated && httpLibraries.has(dependency))
     fail(file, `Use generated operations instead of ${dependency}.`);
