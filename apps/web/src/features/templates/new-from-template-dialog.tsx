@@ -10,20 +10,12 @@
  * folder choice is the tree of `folder-tree-picker.tsx`, opened in place, so
  * no step replaces the dialog.
  */
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useId,
-  useState,
-  type ReactNode,
-} from 'react';
-import { Dialog, LoadingState, Notice } from '@notesapp/ui';
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { Dialog, Notice } from '@notesapp/ui';
 import { useLocalStore, useSession } from '../../app.tsx';
 import { useCreateNote } from '../notes/new-note.tsx';
+import TemplateChoices from './template-choices.tsx';
 
-// The list and the details load when the dialog first opens.
-const TemplateChoices = lazy(() => import('./template-choices.tsx'));
 const title = 'New note from template';
 
 /** What Create note asks for once the dialog has closed. */
@@ -85,28 +77,17 @@ export function NewFromTemplateDialog({
         align="sheet"
       >
         {open ? (
-          <Suspense
-            fallback={
-              <>
-                <h2 id={id} className="sr-only">
-                  {title}
-                </h2>
-                <LoadingState shape="list" rows={3} label="Loading templates" />
-              </>
-            }
-          >
-            <TemplateChoices
-              title={title}
-              titleId={id}
-              workspaceId={workspaceId}
-              folder={folder}
-              onClose={onClose}
-              onChoose={(next) => {
-                setChosen(next);
-                onClose();
-              }}
-            />
-          </Suspense>
+          <TemplateChoices
+            title={title}
+            titleId={id}
+            workspaceId={workspaceId}
+            folder={folder}
+            onClose={onClose}
+            onChoose={(next) => {
+              setChosen(next);
+              onClose();
+            }}
+          />
         ) : null}
       </Dialog>
     </>

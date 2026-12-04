@@ -687,6 +687,7 @@ function ProfileSettings({
         help="Use this address to sign in."
         value={email ?? 'No address linked'}
         reserveAction={!phone}
+        stackValueOnPhone
       />
     </SettingsSection>
   );
@@ -1053,7 +1054,16 @@ export function SettingsModal({
         )}
       </SettingsSection>
     ),
-    profile: <ProfileSettings name={account.name} email={account.email} />,
+    profile: (
+      <>
+        <ProfileSettings name={account.name} email={account.email} />
+        {documents === null ? null : (
+          <Inset padX={{ fine: 0, coarse: 4 }}>
+            <LegalLinks documents={documents} />
+          </Inset>
+        )}
+      </>
+    ),
     account: (
       <SettingsSection
         section={settingsSection('account')}
@@ -1074,7 +1084,6 @@ export function SettingsModal({
         {transferUsage(account.month, account.controls).map((usage) => (
           <Meter key={usage.label} {...usage} />
         ))}
-        {documents === null ? null : <LegalLinks documents={documents} />}
       </SettingsSection>
     ),
     'remove-account': (

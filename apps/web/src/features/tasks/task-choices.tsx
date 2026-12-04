@@ -206,7 +206,7 @@ function AssigneePicker({
         <Picker anchor={anchor} id={id} label="Assignee" onClose={close}>
           <Stack
             gap={1}
-            pad={1}
+            pad={{ fine: 1, coarse: 0 }}
             onKeyDown={(event) => moveAssigneeFocus(event, event.currentTarget)}
           >
             <TextField

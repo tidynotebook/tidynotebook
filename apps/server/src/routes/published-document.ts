@@ -124,6 +124,7 @@ export type PublishedDocumentInput = {
    * list carry it, so a reader can report what the link shows.
    */
   readonly reportHref?: string | null;
+  readonly reportBackHref?: string;
   /**
    * The address of the script of a published page, or `null`.
    *
@@ -208,10 +209,11 @@ export const pageClasses = `${publicLayout.reading} py-8`;
  *
  * It is the narrow column in the middle of the screen of the screens before a
  * session, `AuthFrame` in `apps/web/src/features/accounts/accounts.tsx`, so a
- * reader meets one short block and not one line at the top of an empty page.
+ * reader meets one short block.
  */
 const gateClasses =
   'mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-6 py-12 coarse:px-4';
+const lockedGateClasses = `${gateClasses} narrow-coarse:justify-start`;
 
 /** The heading of a page that shows no content, the title of a page. */
 const gateHeadingClasses =
@@ -355,7 +357,7 @@ export const linkClasses = 'text-accent underline';
 const listClasses = 'my-4 flex flex-col gap-2';
 
 /** The classes of the report form. */
-const formClasses = 'my-4 flex flex-col gap-2';
+const formClasses = 'my-4 flex flex-col gap-4';
 
 /** The classes of the password form, under the words of its page. */
 const passwordFormClasses = 'mt-6 flex flex-col gap-4';
@@ -368,10 +370,11 @@ const accessFailureClasses = 'text-secondary text-danger';
 const labelClasses = 'text-label text-strong';
 
 /** The classes of the group of reasons of the report form. */
-const reasonGroupClasses = 'm-0 flex flex-col gap-2 border-0 p-0';
+const reasonGroupClasses = 'm-0 flex flex-col border-0 p-0';
 
 /** The classes of one reason of the report form, a radio and its words. */
-const reasonClasses = 'flex items-center gap-2 text-body text-strong';
+const reasonClasses =
+  'flex min-h-11 cursor-pointer items-center gap-2 py-1 text-body text-strong';
 
 /** The classes of the foot of a page, which holds the report link. */
 export const footClasses = 'mt-12 text-secondary text-muted';
@@ -393,6 +396,7 @@ export const publishedDocumentClasses: readonly string[] = [
   publicLayout.container,
   pageClasses,
   gateClasses,
+  lockedGateClasses,
   gateHeadingClasses,
   gateHintClasses,
   pageHeadingClasses,
@@ -425,9 +429,9 @@ export const publishedTitle = productName;
 
 /** The classes of the main region of one state of the page. */
 function mainClassesOf(view: PublishedPageView): string {
-  return view.kind === 'unavailable' || view.kind === 'locked'
-    ? gateClasses
-    : pageClasses;
+  if (view.kind === 'locked') return lockedGateClasses;
+  if (view.kind === 'unavailable') return gateClasses;
+  return pageClasses;
 }
 
 /** The heading and the one sentence of a page that shows no content. */
@@ -448,7 +452,8 @@ function mainOf(input: PublishedDocumentInput): string {
     );
   if (view.kind === 'locked')
     return passwordForm(input.formAction, input.accessFailed === true);
-  if (view.kind === 'report') return reportForm(input.formAction, view.reasons);
+  if (view.kind === 'report')
+    return reportForm(input.formAction, view.reasons, input.reportBackHref);
   if (view.kind === 'reported') return `<p>${escapeText(reportedSentence)}</p>`;
   if (view.kind === 'list') {
     if (view.notes.length === 0)
@@ -507,7 +512,11 @@ function accessFailure(): string {
  * address. The first reason is chosen at the start, so the form always sends
  * one reason of the fixed list.
  */
-function reportForm(action: string, reasons: readonly ReportReason[]): string {
+function reportForm(
+  action: string,
+  reasons: readonly ReportReason[],
+  backHref: string | undefined,
+): string {
   const choices = reasons
     .map(
       (reason, index) =>
@@ -515,6 +524,9 @@ function reportForm(action: string, reasons: readonly ReportReason[]): string {
     )
     .join('\n');
   return [
+    backHref === undefined
+      ? ''
+      : `<a class="${reportLinkClasses}" href="${escapeAttribute(backHref)}">Back to shared page</a>`,
     `<h1 class="${pageHeadingClasses}">${escapeText(reportHeading)}</h1>`,
     `<p>${escapeText(reportSentence)}</p>`,
     `<form class="${formClasses}" method="post" action="${escapeAttribute(action)}">`,
@@ -572,7 +584,7 @@ export function publishedDocument(input: PublishedDocumentInput): string {
     <main class="${mainClassesOf(input.view)}">
 ${mainOf(input)}${footOf(input)}
     </main>
-    ${input.view.kind === 'note' || input.view.kind === 'list' ? `<div class="${publicLayout.reading}">${renderPublicFooter(input.footer)}</div>` : ''}
+    ${input.view.kind === 'note' || input.view.kind === 'list' ? `<div class="${publicLayout.reading}">${renderPublicFooter({ ...input.footer, compactOnPhone: true })}</div>` : ''}
     ${input.view.kind === 'locked' || input.view.kind === 'unavailable' ? '' : '</div></div>'}
   </body>
 </html>

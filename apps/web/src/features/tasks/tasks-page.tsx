@@ -32,6 +32,7 @@ import {
   Button,
   CheckCircleIcon,
   Dialog,
+  DialogBody,
   EmptyState,
   FrameSide,
   FrameSideTarget,
@@ -105,6 +106,7 @@ function TaskListPage(props: TaskListProps) {
         accountId={view.account?.accountId ?? ''}
         workspaceId={props.workspaceId}
         recent={view.completions}
+        loading={view.loading || view.failed}
       >
         {(history) => (
           <TaskListContent {...props} view={view} history={history} />
@@ -588,15 +590,22 @@ function TaskListContent({
   const empty = !editor && !view.loading && !view.failed && rows.length === 0;
   const showAddButton = !completedList && !readOnly && !editor;
   const showSort = !completedList && rows.length > 0;
-  const olderCompletions = history && !view.loading && !history.finished && (
-    <Button
-      variant="ghost"
-      disabled={history.busy}
-      onClick={() => void history.more()}
-    >
-      {history.busy ? 'Loading completions' : 'Load older completions'}
-    </Button>
-  );
+  const olderCompletions = history &&
+    !view.loading &&
+    (history.available || history.failed) && (
+      <Button variant="ghost" disabled={history.busy} onClick={history.more}>
+        {history.failed ? 'Try again' : 'Load older completions'}
+      </Button>
+    );
+  const emptyDescriptions = {
+    inbox: 'Tasks without a deadline show here.',
+    today:
+      'Tasks with a deadline today show here. Tasks without a deadline go to Inbox.',
+    upcoming: 'Tasks with a future deadline show here.',
+    completed: 'Tasks you complete show here.',
+    'assigned-to-me': 'Tasks assigned to you show here.',
+    'assigned-to-others': 'Tasks assigned to other people show here.',
+  };
   const emptyState = (
     <EmptyState
       icon={
@@ -613,20 +622,16 @@ function TaskListContent({
             ? 'No completed tasks'
             : 'No tasks in this list'
       }
-      description={
-        list.id === 'today'
-          ? 'Tasks with a deadline today show here. Tasks without a deadline go to Inbox.'
-          : completedList
-            ? 'Tasks you complete show here.'
-            : undefined
-      }
+      description={emptyDescriptions[list.id]}
       action={olderCompletions}
     />
   );
   return (
     <Page
       emptyState={
-        !empty ? null : list.id === 'today' &&
+        !empty ? null : history?.busy && !history.failed ? (
+          <LoadingState shape="list" rows={3} label="Loading completions" />
+        ) : list.id === 'today' &&
           location.state?.applicationStart === true &&
           view.role === 'owner' &&
           view.store !== null &&
@@ -650,11 +655,7 @@ function TaskListContent({
         description={list.id === 'today' ? dayLabel(today, true) : undefined}
         count={view.loading || rows.length === 0 ? undefined : rows.length}
         actionAlignment="center"
-        actionLayout={
-          list.id === 'assigned-to-me' || list.id === 'assigned-to-others'
-            ? 'cluster'
-            : 'inline'
-        }
+        actionLayout="inline"
         actions={
           showAddButton || showSort ? (
             <>
@@ -817,11 +818,13 @@ function TaskListContent({
         >
           <Suspense
             fallback={
-              <LoadingState
-                shape="list"
-                rows={2}
-                label="Loading task details"
-              />
+              <DialogBody>
+                <LoadingState
+                  shape="list"
+                  rows={2}
+                  label="Loading task details"
+                />
+              </DialogBody>
             }
           >
             {details}

@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { Task, TaskCompletion } from '@notesapp/core';
 import type { LocalStore } from '@notesapp/sync';
 
@@ -9,44 +15,54 @@ function useOlderCompletions(
   accountId: string,
   workspaceId: string,
   recent: readonly TaskCompletion[],
+  ready: boolean,
 ) {
   const [items, setItems] = useState<readonly Item[]>([]);
+  const [next, setNext] = useState<readonly Item[]>([]);
   const [busy, setBusy] = useState(false),
-    [finished, setFinished] = useState(false),
     [failed, setFailed] = useState(false);
+  const [revision, setRevision] = useState(0);
   const cursor = useRef<string | null>(null),
+    finished = useRef(false),
     pending = useRef<AbortController | null>(null);
   useEffect(() => {
     if (!store) return;
-    const stop = store.subscribe((change) => {
+    return store.subscribe((change) => {
       if (
         change.accountId !== accountId ||
         change.workspaceId !== workspaceId ||
         (change.kind !== 'task' && change.kind !== 'reset')
       )
         return;
+      setRevision((value) => value + 1);
+    });
+  }, [store, accountId, workspaceId]);
+  const firstPage = useEffectEvent(() => {
+    void prepare([]);
+  });
+  useEffect(() => {
+    if (!ready) return;
+    cursor.current = null;
+    finished.current = false;
+    setItems([]);
+    setNext([]);
+    setBusy(false);
+    setFailed(false);
+    firstPage();
+    return () => {
       pending.current?.abort();
       pending.current = null;
-      cursor.current = null;
-      setItems([]);
-      setBusy(false);
-      setFailed(false);
-      setFinished(false);
-    });
-    return () => {
-      stop();
-      pending.current?.abort();
     };
-  }, [store, accountId, workspaceId]);
-  async function more() {
-    if (pending.current || finished) return;
+  }, [ready, recent, revision]);
+  async function prepare(visible: readonly Item[]) {
+    if (pending.current || finished.current) return;
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
     setFailed(false);
     const known = new Set([
       ...recent.map((c) => c.id),
-      ...items.map((i) => i.completion.id),
+      ...visible.map((i) => i.completion.id),
     ]);
     try {
       const { completionPages } = await import('./completion-pages.ts');
@@ -60,9 +76,9 @@ function useOlderCompletions(
           (item) => !known.has(item.completion.id),
         );
         cursor.current = page.nextCursor;
-        setFinished(page.nextCursor === null);
+        finished.current = page.nextCursor === null;
         if (added.length) {
-          setItems((previous) => [...previous, ...added]);
+          setNext(added);
           return;
         }
       }
@@ -75,7 +91,13 @@ function useOlderCompletions(
       }
     }
   }
-  return { items, more, busy, finished, failed };
+  function more() {
+    const visible = [...items, ...next];
+    setItems(visible);
+    setNext([]);
+    void prepare(visible);
+  }
+  return { items, more, busy, available: next.length > 0, failed };
 }
 
 export type CompletionHistory = ReturnType<typeof useOlderCompletions>;
@@ -85,13 +107,23 @@ export function CompletedTaskHistory({
   accountId,
   workspaceId,
   recent,
+  loading,
   children,
 }: {
   store: LocalStore | null;
   accountId: string;
   workspaceId: string;
   recent: readonly TaskCompletion[];
+  loading: boolean;
   children: (history: CompletionHistory) => ReactNode;
 }) {
-  return children(useOlderCompletions(store, accountId, workspaceId, recent));
+  return children(
+    useOlderCompletions(
+      store,
+      accountId,
+      workspaceId,
+      recent,
+      !loading && store !== null && accountId !== '',
+    ),
+  );
 }

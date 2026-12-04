@@ -3,7 +3,7 @@ import {
   updatePreferences,
   type TaskPreferencesChange,
 } from '@notesapp/api-client';
-import { Notice, SelectField, Stack, Switch } from '@notesapp/ui';
+import { DialogBody, Notice, SelectField, Stack, Switch } from '@notesapp/ui';
 import { useSession } from '../../app.tsx';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { SettingChoiceRow, SettingsSection } from './settings-section.tsx';
@@ -102,6 +102,7 @@ export function TaskSettings() {
           label="Time zone"
           help="Used when the switch is off."
           value={zoneLabel(zone)}
+          stackValueOnPhone
           disabled={busy || automatic}
           onClick={() => setEdit('zone')}
         />
@@ -118,33 +119,35 @@ export function TaskSettings() {
           titleId="task-choice-title"
           onClose={() => setEdit(null)}
         >
-          <fieldset disabled={busy}>
-            {edit === 'zone' ? (
-              <SelectField
-                id="task-time-zone"
-                label="Time zone"
-                value={zone}
-                options={zones.map((value) => ({
-                  value,
-                  label: zoneLabel(value),
-                }))}
-                onChange={(timeZone) => void write({ timeZone })}
-              />
-            ) : (
-              <SelectField
-                id="automatic-reminder"
-                label="Remind me"
-                value={selectedReminder.value}
-                options={reminders}
-                onChange={(v) => {
-                  const option = reminders.find((r) => r.value === v);
-                  if (option)
-                    void write({ automaticReminderMinutes: option.minutes });
-                }}
-              />
-            )}
-          </fieldset>
-          {problem && <Notice tone="problem" message={problem} />}
+          <DialogBody>
+            <fieldset disabled={busy}>
+              {edit === 'zone' ? (
+                <SelectField
+                  id="task-time-zone"
+                  label="Time zone"
+                  value={zone}
+                  options={zones.map((value) => ({
+                    value,
+                    label: zoneLabel(value),
+                  }))}
+                  onChange={(timeZone) => void write({ timeZone })}
+                />
+              ) : (
+                <SelectField
+                  id="automatic-reminder"
+                  label="Remind me"
+                  value={selectedReminder.value}
+                  options={reminders}
+                  onChange={(v) => {
+                    const option = reminders.find((r) => r.value === v);
+                    if (option)
+                      void write({ automaticReminderMinutes: option.minutes });
+                  }}
+                />
+              )}
+            </fieldset>
+            {problem && <Notice tone="problem" message={problem} />}
+          </DialogBody>
         </SettingsDialog>
       )}
       {!edit && problem && <Notice tone="problem" message={problem} />}

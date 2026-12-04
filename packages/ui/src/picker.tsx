@@ -12,6 +12,7 @@ export function Picker({
   actions,
   preserveSecondary,
   compact = false,
+  headerActions = false,
 }: {
   readonly id: string;
   readonly label: string;
@@ -21,6 +22,7 @@ export function Picker({
   readonly actions?: ReactNode;
   readonly preserveSecondary?: boolean;
   readonly compact?: boolean;
+  readonly headerActions?: boolean;
 }): ReactNode {
   const phone = usePhonePicker();
   const footer = actions ? (
@@ -49,6 +51,7 @@ export function Picker({
       titleId={id + '-heading'}
       panelId={id}
       onClose={onClose}
+      headerActions={headerActions}
       returnFocus={() => anchor.current?.focus()}
     >
       <DialogBody className="[&_[data-menu-row]]:px-0">{children}</DialogBody>

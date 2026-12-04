@@ -295,9 +295,11 @@ await test('the report form offers every reason and holds no script', () => {
     view: { kind: 'report', reasons: ['phishing', 'spam', 'other'] },
     stylesheets: ['/assets/a.css'],
     formAction: '/published/abc/report',
+    reportBackHref: '/published/abc',
   });
   assert.ok(html.includes(`>${reportHeading}</h1>`));
   assert.ok(html.includes('action="/published/abc/report"'));
+  assert.ok(html.includes('href="/published/abc">Back to shared page'));
   assert.ok(html.includes('method="post"'));
   assert.ok(html.includes('value="phishing" checked'));
   assert.ok(!html.includes('value="spam" checked'));

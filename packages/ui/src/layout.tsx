@@ -131,7 +131,7 @@ export function PageHeader({
   const back = useContext(PageBackContext);
   return (
     <Inline
-      gap={4}
+      gap={actionLayout === 'inline' ? { fine: 4, coarse: 1 } : 4}
       align={actionAlignment}
       justify="between"
       wrap
@@ -415,11 +415,11 @@ export function ListRow({
       {value !== undefined || control ? (
         <span
           data-setting-control={rowDensity === 'setting' ? '' : undefined}
-          className={`ui-settings-control inline-flex shrink-0 items-center justify-end gap-2 text-body text-muted ${rowDensity === 'setting' ? 'h-7 coarse:h-5' : ''} ${trailing?.kind === 'value' ? 'max-w-1/2' : ''} ${stackControl ? `${controlColumn} narrow-coarse:-col-end-1 narrow-coarse:h-auto narrow-coarse:min-w-0` : ''} ${stackControl && value !== undefined ? 'narrow-coarse:justify-between' : ''}`}
+          className={`ui-settings-control inline-flex shrink-0 items-center justify-end gap-2 text-body text-muted ${rowDensity === 'setting' ? 'h-7 coarse:h-5' : ''} ${trailing?.kind === 'value' ? 'max-w-1/2' : ''} ${stackControl ? `${controlColumn} narrow-coarse:-col-end-1 narrow-coarse:h-auto narrow-coarse:min-w-0 narrow-coarse:max-w-full` : ''} ${stackControl && value !== undefined ? 'narrow-coarse:justify-between' : ''}`}
         >
           {trailing?.kind === 'value' ? (
             <span
-              className="min-w-0 truncate"
+              className={`min-w-0 truncate ${stackControl ? 'narrow-coarse:whitespace-normal narrow-coarse:wrap-anywhere' : ''}`}
               title={typeof value === 'string' ? value : undefined}
             >
               {value}

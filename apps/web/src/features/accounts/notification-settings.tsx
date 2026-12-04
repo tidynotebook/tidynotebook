@@ -184,46 +184,48 @@ export function NotificationSettings() {
             titleId="edit-channel-title"
             onClose={() => setEdit(null)}
           >
-            {c.kind === 'ntfy' && (
+            <DialogBody>
+              {c.kind === 'ntfy' && (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setEdit(null);
+                    setNtfy(c);
+                  }}
+                >
+                  Edit ntfy channel
+                </Button>
+              )}
+              {problem && <Notice tone="problem" message={problem} />}
+              <Switch
+                label="Show the task name"
+                checked={c.showTaskName}
+                disabled={busy}
+                onChange={(showTaskName) =>
+                  void act(() => change({ showTaskName }))
+                }
+              />
               <Button
-                variant="secondary"
-                onClick={() => {
-                  setEdit(null);
-                  setNtfy(c);
-                }}
+                variant="ghost"
+                disabled={busy}
+                onClick={() =>
+                  void act(async () => {
+                    if (c.id === currentId) await forgetPushChannel();
+                    else if (
+                      !(
+                        await deleteNotificationChannel({
+                          path: { channelId: c.id },
+                        })
+                      ).data
+                    )
+                      throw new Error('The channel was not removed.');
+                    setEdit(null);
+                  })
+                }
               >
-                Edit ntfy channel
+                Remove channel
               </Button>
-            )}
-            {problem && <Notice tone="problem" message={problem} />}
-            <Switch
-              label="Show the task name"
-              checked={c.showTaskName}
-              disabled={busy}
-              onChange={(showTaskName) =>
-                void act(() => change({ showTaskName }))
-              }
-            />
-            <Button
-              variant="ghost"
-              disabled={busy}
-              onClick={() =>
-                void act(async () => {
-                  if (c.id === currentId) await forgetPushChannel();
-                  else if (
-                    !(
-                      await deleteNotificationChannel({
-                        path: { channelId: c.id },
-                      })
-                    ).data
-                  )
-                    throw new Error('The channel was not removed.');
-                  setEdit(null);
-                })
-              }
-            >
-              Remove channel
-            </Button>
+            </DialogBody>
           </SettingsDialog>
         )}
       </Stack>
