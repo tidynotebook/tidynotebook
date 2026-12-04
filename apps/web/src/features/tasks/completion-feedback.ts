@@ -70,6 +70,7 @@ export function createCompletionFeedback(
     }, completionPauseMs);
     refresh();
     void attempt.saved.then((saved) => {
+      if (attempts.get(key) !== attempt && latest !== attempt) return;
       if (saved) {
         attempt.ready = true;
         refresh();
@@ -100,7 +101,9 @@ export function createCompletionFeedback(
     }
     refresh();
     if (!(await attempt.saved)) return false;
-    if (await attempt.reopen(mutationId)) {
+    const saved = await attempt.reopen(mutationId);
+    if (attempts.get(key) !== attempt) return saved;
+    if (saved) {
       attempt.undoId = mutationId;
       dismiss(attempt);
       refresh();

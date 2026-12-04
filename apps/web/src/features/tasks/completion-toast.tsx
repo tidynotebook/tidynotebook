@@ -62,18 +62,20 @@ function TaskCompletionToastCard({
 
   async function undo(button: HTMLButtonElement) {
     const focused = button === document.activeElement;
+    const page = document.querySelector('main');
     if (!(await feedback.undo(notice, generateUUID())) || !focused) return;
     requestAnimationFrame(() => {
       if (
-        document.activeElement !== button &&
-        document.activeElement !== document.body
+        !page?.isConnected ||
+        (document.activeElement !== button &&
+          document.activeElement !== document.body)
       )
         return;
       const target = [
         taskRowButton(notice.task),
         previousFocus.current,
         document.querySelector<HTMLElement>('[aria-modal="true"]'),
-        document.querySelector<HTMLElement>('main h1'),
+        page.querySelector<HTMLElement>('h1'),
       ].find((element) => element?.isConnected && !element.closest('[inert]'));
       if (!target) return;
       if (target.tagName === 'H1') target.tabIndex = -1;

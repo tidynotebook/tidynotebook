@@ -132,6 +132,27 @@ await test('a task reopened in another tab stays visible after the pause', async
   assert.equal(feedback.notice, undefined);
 });
 
+await test('leaving Tasks clears the timers and keeps a completion save in progress', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const saved = Promise.withResolvers<boolean>();
+  const refresh = t.mock.fn();
+  const onExit = t.mock.fn();
+  const feedback = createCompletionFeedback(refresh, () => false);
+  const marking = feedback.start({
+    ...completion(original),
+    save: () => saved.promise,
+    onExit,
+  });
+  feedback.clear();
+  t.mock.timers.tick(completionPauseMs);
+  saved.resolve(true);
+  assert.ok(await marking);
+  assert.equal(onExit.mock.callCount(), 0);
+  assert.equal(refresh.mock.callCount(), 1);
+  assert.equal(feedback.attempts.size, 0);
+  assert.equal(feedback.notice, undefined);
+});
+
 await test('a second click queues Undo after the pending offline completion and restores the exact occurrence', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const task: Task = {
