@@ -90,8 +90,8 @@ export function legalDocument(input: LegalDocumentInput): string {
 <article class="${noteBodyClasses}">${input.body}</article>
 <div class="${footClasses}">${foot}</div>
     </main>
-    ${renderPublicFooter(
-      input.footer ?? {
+    ${renderPublicFooter({
+      ...(input.footer ?? {
         home: '/',
         columns: installationFooterColumns([
           {
@@ -100,8 +100,9 @@ export function legalDocument(input: LegalDocumentInput): string {
           },
           { label: legalDocumentTitles[other], href: input.otherHref },
         ]),
-      },
-    )}
+      }),
+      compactOnPhone: true,
+    })}
     </div>
     </div>
   </body>
