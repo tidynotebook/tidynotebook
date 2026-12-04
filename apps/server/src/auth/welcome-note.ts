@@ -11,12 +11,12 @@ import {
   requestDigest,
   verifyActor,
   type WelcomeNoteStore,
-  productNameUnbroken,
+  productName,
   welcomeNotePath,
 } from '@notesapp/core';
 
 /** The Markdown of the welcome note. */
-export const welcomeNoteText = `# Welcome to ${productNameUnbroken}
+export const welcomeNoteText = `# Welcome to ${productName}
 
 Select **New note** to start with a blank note. Start with a Markdown heading
 to give it a name. The app saves your changes as you write.
