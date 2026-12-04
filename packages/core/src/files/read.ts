@@ -86,10 +86,8 @@ export function listFiles(
     if (!permitted.ok) return permitted;
     return ok(
       await tx.listFiles({
-        cursor: page.cursor,
+        ...page,
         limit: pageSize(page.limit),
-        sort: page.sort,
-        ...(page.path === undefined ? {} : { path: page.path }),
       }),
     );
   });

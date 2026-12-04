@@ -28,6 +28,7 @@ import { assertUuid, operational, postgresFailure } from './errors.ts';
 import {
   listingBound,
   listingCursor,
+  listingFolder,
   listingInstant,
   listingOrder,
   nextListingCursor,
@@ -82,6 +83,7 @@ export function trashRepository(
             eq(files.deleted, true),
             isNotNull(files.headRevisionId),
             listingBound(from),
+            listingFolder(page.folder),
           ),
         )
         .orderBy(...listingOrder(page.sort))

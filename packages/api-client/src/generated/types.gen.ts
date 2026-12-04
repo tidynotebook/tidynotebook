@@ -870,6 +870,10 @@ export type ChangesetInput = {
      */
     expectedHeads: ExpectedHeads;
     /**
+     * Refuse the whole changeset if any expected head differs from the current head.
+     */
+    strictHeads?: boolean;
+    /**
      * The revisions to accept, in submission order. The revisions of one file form one chain, and the last one becomes its head. One changeset may change at most 1000 files, and a file may carry several revisions, so the limit below is above the file limit.
      */
     revisions: Array<RevisionInput>;
@@ -5235,6 +5239,11 @@ export type AfterInvitationId = Uuid;
  * Continue after the last account identifier of the previous page.
  */
 export type AfterAccountId = Uuid;
+
+/**
+ * List files below this folder. An empty string lists files at the root.
+ */
+export type FolderFilter = string;
 
 /**
  * The note of a folder link that the page shows. Leave it out to read the list of every note that the link opens. A link over one note opens that note, so it needs no value here.
@@ -10865,6 +10874,10 @@ export type ListFilesData = {
          */
         sort?: FileSortOrder;
         /**
+         * List files below this folder. An empty string lists files at the root.
+         */
+        folder?: string;
+        /**
          * Return only a live file with this exact stored path.
          */
         path?: FilePath;
@@ -14685,6 +14698,10 @@ export type ListDeletedFilesData = {
          * Order of the listing. `updated` puts the newest accepted change first and is the default. `path` orders by the stored path, which is the order of the folder tree.
          */
         sort?: FileSortOrder;
+        /**
+         * List files below this folder. An empty string lists files at the root.
+         */
+        folder?: string;
     };
     url: '/api/workspaces/{workspaceId}/trash';
 };

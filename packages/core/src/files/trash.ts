@@ -79,9 +79,8 @@ export function listDeletedFiles(
       if (!permitted.ok) return permitted;
       return ok(
         await tx.listDeletedFiles({
-          cursor: page.cursor,
+          ...page,
           limit: pageSize(page.limit),
-          sort: page.sort,
         }),
       );
     },

@@ -5449,6 +5449,9 @@
             "$ref": "#/components/parameters/FileSort"
           },
           {
+            "$ref": "#/components/parameters/FolderFilter"
+          },
+          {
             "name": "path",
             "in": "query",
             "required": false,
@@ -8565,6 +8568,9 @@
           },
           {
             "$ref": "#/components/parameters/FileSort"
+          },
+          {
+            "$ref": "#/components/parameters/FolderFilter"
           }
         ],
         "responses": {
@@ -10014,6 +10020,17 @@
         "description": "Continue after the last account identifier of the previous page.",
         "schema": {
           "$ref": "#/components/schemas/Uuid"
+        }
+      },
+      "FolderFilter": {
+        "name": "folder",
+        "in": "query",
+        "style": "form",
+        "explode": true,
+        "description": "List files below this folder. An empty string lists files at the root.",
+        "schema": {
+          "type": "string",
+          "maxLength": 1024
         }
       },
       "PublishedNote": {
@@ -13548,6 +13565,10 @@
               }
             ],
             "description": "The precondition of every file that the changeset changes."
+          },
+          "strictHeads": {
+            "type": "boolean",
+            "description": "Refuse the whole changeset if any expected head differs from the current head."
           },
           "revisions": {
             "type": "array",

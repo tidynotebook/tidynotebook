@@ -84,6 +84,11 @@ For a conditional restore, give the deleted revision as `expectedHead`.
 You can omit `clientTime` to use the server time. Repeat the same request
 with the same mutation ID to get the saved result after a lost response.
 
+Use `commitChangeset` to create, move or trash multiple notes in one
+transaction. Set `strictHeads` to true to refuse the whole change when a head
+differs from its entry in `expectedHeads`. The live file and Trash lists
+accept a `folder` path. An empty path selects the root.
+
 ## Update tasks
 
 Use `updateTask` with `command.kind` set to `edit` and give the changes in
