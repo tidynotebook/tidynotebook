@@ -73,8 +73,20 @@ export async function applyTaskRecord(
         partition.workspaceId,
         record.task.id,
       ]);
-      if (!previous || record.task.revision >= previous.task.revision)
-        await tables.tasks.put({ ...partition, task: record.task });
+      if (!previous || record.task.revision >= previous.task.revision) {
+        const deadlineEditedOccurrenceId =
+          record.task.deadlineEditedOccurrenceId ??
+          previous?.task.deadlineEditedOccurrenceId;
+        await tables.tasks.put({
+          ...partition,
+          task: {
+            ...record.task,
+            ...(deadlineEditedOccurrenceId !== undefined && {
+              deadlineEditedOccurrenceId,
+            }),
+          },
+        });
+      }
       break;
     }
     case 'task_completion':

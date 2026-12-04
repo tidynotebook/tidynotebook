@@ -26,6 +26,10 @@ import {
   type SyncChange,
   type SyncChangeFeed,
 } from '@notesapp/core';
+import {
+  completionProjection,
+  taskProjection,
+} from './workspace-store/task-projections.ts';
 
 const snapshotFiles = `from files
   where workspace_id=$1 and not deleted and head_revision_id is not null`;
@@ -150,10 +154,16 @@ export async function captureSnapshot(
       [input.workspaceId, hash],
     );
   if (taskCount > 0)
-    await client.query('select public.notesapp_freeze_snapshot_tasks($1,$2)', [
-      hash,
-      cutoff,
-    ]);
+    await client.query(
+      `insert into snapshot_items (token_hash,ordinal,workspace_id,kind,payload)
+       select $2,$4::bigint+row_number() over (order by t.id)-1,t.workspace_id,'task',
+         jsonb_build_object('kind','task','task',${taskProjection},
+           'completions',coalesce((select jsonb_agg(${completionProjection} order by c.completed_at,c.id)
+             from task_completions c where c.workspace_id=t.workspace_id
+             and c.task_id=t.id and c.completed_at >= $3),'[]'::jsonb))
+       from public.notesapp_snapshot_tasks($1,$3) t`,
+      [input.workspaceId, hash, cutoff, fileCount],
+    );
   return {
     token,
     expiresAt: expiresAt.toISOString(),

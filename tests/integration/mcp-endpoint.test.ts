@@ -1204,6 +1204,118 @@ try {
       );
     }
   });
+  await test('REST and MCP reopen a repeating task without losing a saved deadline edit', async () => {
+    const tasks = await token('tasks:read tasks:write');
+    const initialDue = { date: '2090-12-04', time: '09:00' };
+    const advancedDue = { ...initialDue, date: '2090-12-05' };
+    const made = success(
+      await callRead(
+        'create_task',
+        {
+          workspaceId,
+          title: 'Review the deadline',
+          due: initialDue,
+          repeat: {
+            pattern: { frequency: 'daily' },
+            interval: 1,
+            anchor: initialDue.date,
+          },
+        },
+        'modern',
+        tasks,
+      ),
+    );
+    const taskId = stringField(made, 'taskId');
+    const target = { workspaceId, taskId };
+    const done = success(
+      await callRead(
+        'complete_task',
+        {
+          ...target,
+          seenRevision: made.revision,
+          occurrenceId: made.occurrenceId,
+        },
+        'modern',
+        tasks,
+      ),
+    );
+    assert.deepEqual(object(done.task).due, advancedDue);
+
+    const path = `/api/workspaces/${workspaceId}/tasks/${taskId}`;
+    const deviceId = 'open-browser';
+    const patch = async (
+      seenRevision: unknown,
+      fields: Record<string, unknown>,
+    ) => {
+      const response = await app.inject({
+        method: 'PATCH',
+        url: path,
+        headers: browserHeaders,
+        payload: {
+          deviceId,
+          mutationId: randomUUID(),
+          seenRevision,
+          command: { kind: 'edit', fields },
+        },
+      });
+      assert.equal(response.statusCode, 200, response.body);
+      return object(response.json().task);
+    };
+    const oneTime = await patch(done.revision, { repeat: null });
+    const moved = await patch(oneTime.revision, {
+      due: { ...advancedDue, date: '2090-12-06' },
+    });
+    const edited = await patch(moved.revision, {
+      due: advancedDue,
+      title: 'Deadline confirmed',
+    });
+    assert.equal(edited.occurrenceId, done.occurrenceId);
+
+    const reopened = await app.inject({
+      method: 'POST',
+      url: `${path}/reopen`,
+      headers: browserHeaders,
+      payload: {
+        deviceId,
+        mutationId: randomUUID(),
+        seenRevision: made.revision,
+        completionId: done.completionId,
+      },
+    });
+    assert.equal(reopened.statusCode, 200, reopened.body);
+    assert.equal(reopened.json().kind, 'reopened');
+    assert.deepEqual(reopened.json().task.due, advancedDue);
+    assert.equal(reopened.json().task.title, 'Deadline confirmed');
+
+    const completedAgain = success(
+      await callRead(
+        'complete_task',
+        {
+          ...target,
+          seenRevision: reopened.json().task.revision,
+          occurrenceId: edited.occurrenceId,
+        },
+        'modern',
+        tasks,
+      ),
+    );
+    const newDue = { ...advancedDue, time: '10:00' };
+    await patch(completedAgain.revision, { due: newDue });
+    const reopenedThroughMcp = success(
+      await callRead(
+        'complete_task',
+        {
+          ...target,
+          action: 'reopen',
+          seenRevision: completedAgain.revision,
+          completionId: completedAgain.completionId,
+        },
+        'legacy',
+        tasks,
+      ),
+    );
+    assert.deepEqual(object(reopenedThroughMcp.task).due, newDue);
+  });
   await test('task edits save source fields and reminders without a prior read', async () => {
     const tasks = await token('tasks:read tasks:write');
     const anotherApp = await token('tasks:read tasks:write');

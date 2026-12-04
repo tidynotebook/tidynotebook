@@ -218,6 +218,11 @@ async function nextChange(
         changed: [
           'state',
           'occurrenceId',
+          ...(outcome.task.reminders.some(
+            (reminder, index) => reminder !== task.reminders[index],
+          )
+            ? ['reminders']
+            : []),
           ...(JSON.stringify(task.due) === JSON.stringify(outcome.task.due)
             ? []
             : ['due']),
@@ -236,6 +241,9 @@ async function persistTask(
   const fieldRevisions = {
     ...previous?.field_revisions,
     ...Object.fromEntries(changed.map((key) => [key, task.revision])),
+    ...(task.deadlineEditedOccurrenceId !== undefined && {
+      deadlineEditedOccurrenceId: task.deadlineEditedOccurrenceId,
+    }),
   };
   const values = {
     title: task.title,
@@ -289,6 +297,30 @@ async function persistTask(
     await db
       .insert(taskReminders)
       .values(added.map((r) => ({ workspaceId, taskId: task.id, ...r })));
+  if (previous && previous.task.occurrenceId !== task.occurrenceId) {
+    const moved = task.reminders.filter(
+      (reminder) =>
+        reminder.kind === 'absolute' &&
+        reminder.occurrenceId === task.occurrenceId &&
+        previous.task.reminders.some(
+          (before) =>
+            before.id === reminder.id &&
+            before.kind === 'absolute' &&
+            before.occurrenceId !== reminder.occurrenceId,
+        ),
+    );
+    if (moved.length)
+      await client.query(
+        `update task_reminders set occurrence_id=$3
+         where workspace_id=$1 and task_id=$2 and id=any($4::uuid[])`,
+        [
+          workspaceId,
+          task.id,
+          task.occurrenceId,
+          moved.map((reminder) => reminder.id),
+        ],
+      );
+  }
 }
 
 async function persistChange(
