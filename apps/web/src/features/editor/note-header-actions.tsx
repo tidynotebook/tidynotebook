@@ -169,6 +169,7 @@ export function NoteHeaderActions({
               ]
         }
         information={<NoteWordCount initialText={initialText} menu />}
+        phoneSheet
         fitViewportHeight
         triggerClassName={noteMenuTriggerClassName}
         compact

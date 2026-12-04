@@ -1202,11 +1202,10 @@ export function SettingsModal({
                 padX={4}
                 className="ui-settings-root-heading fine:h-8 touch-pan-x touch-pinch-zoom lg:hidden"
               >
-                <HeaderSlot side="leading" aria-hidden="true" />
                 <HeaderTitle
                   ref={listTitle}
                   tabIndex={-1}
-                  className="text-center text-title-header text-strong outline-none"
+                  className="text-title-header text-strong outline-none"
                 >
                   {settingsTitle}
                 </HeaderTitle>
@@ -1383,7 +1382,7 @@ export function SettingsModal({
                 </HeaderSlot>
                 <Stack gap={1} className="min-w-0 flex-1">
                   <Inline gap={2} justify="between" className="min-w-0 w-full">
-                    <HeaderTitle align="start" className="min-w-0 flex-1">
+                    <HeaderTitle>
                       <h2
                         id={pageTitleId}
                         ref={sectionTitle}

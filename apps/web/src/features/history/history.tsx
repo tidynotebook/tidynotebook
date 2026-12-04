@@ -20,6 +20,7 @@ import {
   pageListClassName,
   rowClassName,
   tabClassName,
+  usePhonePicker,
 } from '@notesapp/ui';
 /**
  * The history of one note: a timeline of versions, with one way back.
@@ -27,9 +28,8 @@ import {
  * The versions group by day, and every row says when the version was saved
  * and how many lines it added and removed (record 0166). A row shows the
  * seconds when another row of its day falls in the same minute, so two rows
- * never read the same. The current version says so and has no Restore; every
- * other row carries one. Nothing on the screen names a revision or prints an
- * instant of the machine. Opening a row shows two views of the version: the
+ * never read the same. Restore is available for older versions. On a phone,
+ * open the row to reach it. Opening a row shows two views of the version: the
  * lines that changed between it and the current text, and a preview of the
  * version as the note surface draws it.
  *
@@ -228,6 +228,7 @@ function HistoryDetail({
   readonly fileId: string;
 }): ReactNode {
   const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
+  const phone = usePhonePicker();
   // Every row of the list states how long ago its version was written, so the
   // screen takes the instant as a value that moves and not as one reading of
   // the clock. The early returns below stand between this line and the rows.
@@ -646,6 +647,23 @@ function HistoryDetail({
                     const current = index === 0;
                     const panelId = `history-panel-${String(index)}`;
                     const label = savedAtLabel(row);
+                    const restoreAction =
+                      current || readOnly || (phone && !selected) ? null : (
+                        <Button
+                          variant="secondary"
+                          size="compact"
+                          disabled={!online || busy || !restorable}
+                          label={`Restore the version ${label.toLowerCase()}, ${day.label}`}
+                          onClick={() => {
+                            void restore(
+                              item.revisionId,
+                              `${label.toLowerCase()} (${day.label})`,
+                            );
+                          }}
+                        >
+                          Restore
+                        </Button>
+                      );
                     return (
                       <Fragment key={item.revisionId}>
                         <ListRow
@@ -689,6 +707,7 @@ function HistoryDetail({
                               <Inline
                                 as="span"
                                 gap={1}
+                                wrap={selected}
                                 className="min-w-0 overflow-hidden text-secondary text-muted"
                               >
                                 <span className="truncate">
@@ -699,41 +718,25 @@ function HistoryDetail({
                                     <span aria-hidden="true">·</span>
                                     <RevisionContributors
                                       contributors={item.contributors}
+                                      expanded={selected}
                                     />
                                   </>
                                 ) : null}
                               </Inline>
                             </span>
                           </button>
-                          <Inset padX={2} as="span" className="shrink-0">
-                            {current ? (
-                              <Badge>Current version</Badge>
-                            ) : readOnly ? null : (
-                              <Button
-                                variant="secondary"
-                                size="compact"
-                                disabled={!online || busy || !restorable}
-                                label={`Restore the version ${label.toLowerCase()}, ${day.label}`}
-                                onClick={() => {
-                                  void restore(
-                                    item.revisionId,
-                                    `${label.toLowerCase()} (${day.label})`,
-                                  );
-                                }}
-                              >
-                                Restore
-                              </Button>
-                            )}
-                          </Inset>
+                          {current || (!phone && restoreAction) ? (
+                            <Inset padX={2} as="span" className="shrink-0">
+                              {current ? (
+                                <Badge>Current version</Badge>
+                              ) : (
+                                restoreAction
+                              )}
+                            </Inset>
+                          ) : null}
                         </ListRow>
                         {selected ? (
                           <Inset padX={2} padY={1} as="li" id={panelId}>
-                            {item.contributors?.length ? (
-                              <RevisionContributors
-                                contributors={item.contributors}
-                                expanded
-                              />
-                            ) : null}
                             <RevisionPanel
                               key={item.revisionId}
                               detail={detail}
@@ -743,6 +746,7 @@ function HistoryDetail({
                               name={name}
                               current={current}
                               panelId={panelId}
+                              restoreAction={phone ? restoreAction : null}
                               note={
                                 store === null
                                   ? null
@@ -858,6 +862,7 @@ function RevisionPanel({
   name,
   current,
   panelId,
+  restoreAction,
   note,
 }: {
   readonly detail: RevisionDetail | null;
@@ -868,6 +873,7 @@ function RevisionPanel({
   /** True when this version is the current one, so it has no comparison. */
   readonly current: boolean;
   readonly panelId: string;
+  readonly restoreAction: ReactNode;
   /** The note the preview reads pictures for, or `null` with no store. */
   readonly note: PreviewNote | null;
 }): ReactNode {
@@ -876,26 +882,44 @@ function RevisionPanel({
     : ['changes', 'preview'];
   const [view, setView] = useState<RevisionView>(views[0] ?? 'preview');
   const tabRefs = useRef<Partial<Record<RevisionView, HTMLButtonElement>>>({});
+  const standaloneRestore = restoreAction ? (
+    <Inline justify="end">{restoreAction}</Inline>
+  ) : null;
 
   if (detail === null || detail.status === 'loading')
-    return <LoadingState label="Loading version" />;
+    return (
+      <Stack gap={3}>
+        {standaloneRestore}
+        <LoadingState label="Loading version" />
+      </Stack>
+    );
   if (detail.status === 'error')
-    return <Notice tone="problem" message={detail.message} />;
+    return (
+      <Stack gap={3}>
+        {standaloneRestore}
+        <Notice tone="problem" message={detail.message} />
+      </Stack>
+    );
   if (kind === 'attachment') {
     const picture = attachmentPreviewView(preview, detail.item.revisionId);
-    if (picture.kind === 'picture')
-      return (
-        <PreviewBlock as="div">
-          <img
-            className="max-h-96"
-            src={picture.url}
-            alt={`${name} as it was in this version`}
-          />
-        </PreviewBlock>
-      );
-    if (picture.kind === 'failed')
-      return <Notice tone="problem" message={attachmentPreviewFailedMessage} />;
-    return <LoadingState label="Loading picture of this version" />;
+    return (
+      <Stack gap={3}>
+        {standaloneRestore}
+        {picture.kind === 'picture' ? (
+          <PreviewBlock as="div">
+            <img
+              className="max-h-96"
+              src={picture.url}
+              alt={`${name} as it was in this version`}
+            />
+          </PreviewBlock>
+        ) : picture.kind === 'failed' ? (
+          <Notice tone="problem" message={attachmentPreviewFailedMessage} />
+        ) : (
+          <LoadingState label="Loading picture of this version" />
+        )}
+      </Stack>
+    );
   }
 
   /** Moves between the tabs with the arrow keys, as a tab list does. */
@@ -913,36 +937,39 @@ function RevisionPanel({
   return (
     <Stack gap={3} as="div">
       {views.length > 1 ? (
-        <Inline
-          gap={1}
-          align="center"
-          as="div"
-          role="tablist"
-          aria-label="Views of this version"
-        >
-          {views.map((entry) => (
-            <button
-              key={entry}
-              ref={(node) => {
-                if (node === null) delete tabRefs.current[entry];
-                else tabRefs.current[entry] = node;
-              }}
-              type="button"
-              role="tab"
-              id={`${panelId}-${entry}-tab`}
-              aria-selected={entry === view}
-              aria-controls={controlsWhenShown(
-                `${panelId}-${entry}`,
-                entry === view,
-              )}
-              tabIndex={entry === view ? 0 : -1}
-              className={tabClassName({ selected: entry === view })}
-              onClick={() => setView(entry)}
-              onKeyDown={onTabKey}
-            >
-              {revisionViewLabels[entry]}
-            </button>
-          ))}
+        <Inline gap={2} align="center" justify="between">
+          <Inline
+            gap={1}
+            align="center"
+            as="div"
+            role="tablist"
+            aria-label="Views of this version"
+          >
+            {views.map((entry) => (
+              <button
+                key={entry}
+                ref={(node) => {
+                  if (node === null) delete tabRefs.current[entry];
+                  else tabRefs.current[entry] = node;
+                }}
+                type="button"
+                role="tab"
+                id={`${panelId}-${entry}-tab`}
+                aria-selected={entry === view}
+                aria-controls={controlsWhenShown(
+                  `${panelId}-${entry}`,
+                  entry === view,
+                )}
+                tabIndex={entry === view ? 0 : -1}
+                className={tabClassName({ selected: entry === view })}
+                onClick={() => setView(entry)}
+                onKeyDown={onTabKey}
+              >
+                {revisionViewLabels[entry]}
+              </button>
+            ))}
+          </Inline>
+          {restoreAction}
         </Inline>
       ) : (
         <h3 className="m-0 text-secondary text-muted">{currentVersionText}</h3>

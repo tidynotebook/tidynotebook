@@ -46,11 +46,10 @@ export function SettingsLoading({
             padX={4}
             className="fine:h-8 lg:hidden"
           >
-            <HeaderSlot side="leading" aria-hidden="true" />
             <HeaderTitle
               ref={listTitle}
               tabIndex={-1}
-              className="text-center text-title-header text-strong outline-none"
+              className="text-title-header text-strong outline-none"
             >
               Settings
             </HeaderTitle>
@@ -90,10 +89,7 @@ export function SettingsLoading({
             </HeaderSlot>
             <Stack gap={1} className="min-w-0 flex-1">
               <Inline gap={2} justify="between">
-                <HeaderTitle
-                  align="start"
-                  className="text-title-header text-strong"
-                >
+                <HeaderTitle className="text-title-header text-strong">
                   Settings
                 </HeaderTitle>
               </Inline>

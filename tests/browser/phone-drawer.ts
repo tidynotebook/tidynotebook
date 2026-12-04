@@ -92,9 +92,8 @@ try {
       if (phone) {
         await open();
         const size = await measure();
-        assert.equal(size.width, Math.min(width - 56, 320));
-        assert.ok(width - size.width >= 56);
-        results.push(`${width} ${scheme}: width and page strip`);
+        assert.equal(size.width, width);
+        results.push(`${width} ${scheme}: full-width drawer`);
         const actionRow = panel.locator('.ui-drawer-actions-row');
         const controls = async () =>
           actionRow.evaluate((row) =>
@@ -109,7 +108,7 @@ try {
               })),
           );
         const actions = await controls();
-        assert.equal(actions.length, width === 320 ? 4 : 5);
+        assert.equal(actions.length, 5);
         for (const a of actions) {
           assert.ok(a.width === 44 && a.height === 44);
           assert.ok(
@@ -119,10 +118,16 @@ try {
         }
         results.push(`${width} ${scheme}: one action line with 44 px targets`);
         if (width === 320) {
+          const container = panel.locator('.ui-drawer-actions');
+          await container.evaluate((e) => {
+            e.style.width = '190px';
+          });
           const more = panel.getByRole('button', {
             name: 'More drawer actions',
             exact: true,
           });
+          await more.waitFor();
+          assert.equal((await controls()).length, 4);
           await more.click();
           assert.equal(
             await p
@@ -147,6 +152,10 @@ try {
             ),
             'More drawer actions',
           );
+          await container.evaluate((e) => {
+            e.style.width = '';
+          });
+          await panel.getByRole('button', { name: 'Sort notes' }).waitFor();
           results.push(`${width} ${scheme}: overflow menu and sort choices`);
         }
         if (width === 390) {
@@ -172,9 +181,15 @@ try {
         await p.screenshot({
           path: `${screenshotDirectory}/l-drawer-${width}-${scheme}.png`,
         });
+        const close = await panel
+          .getByRole('button', { name: 'Close navigation', exact: true })
+          .boundingBox();
+        assert.ok(close);
         await cdp.send('Input.dispatchTouchEvent', {
           type: 'touchStart',
-          touchPoints: [{ x: width - 24, y: 100 }],
+          touchPoints: [
+            { x: close.x + close.width / 2, y: close.y + close.height / 2 },
+          ],
         });
         await cdp.send('Input.dispatchTouchEvent', {
           type: 'touchEnd',
@@ -185,7 +200,13 @@ try {
           await panel.evaluate((e) => e.getAttribute('aria-modal')),
           null,
         );
-        results.push(`${width} ${scheme}: strip closes`);
+        assert.equal(
+          await p.evaluate(() =>
+            document.activeElement?.getAttribute('aria-label'),
+          ),
+          'Open navigation',
+        );
+        results.push(`${width} ${scheme}: close button and focus return`);
         const touch = (
           type: string,
           x: number,

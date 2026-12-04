@@ -23,6 +23,7 @@ export default function MenuSheet({
   items,
   pinned,
   header,
+  information,
   onClose,
 }: {
   readonly id: string;
@@ -30,6 +31,7 @@ export default function MenuSheet({
   readonly items: readonly MenuItem[];
   readonly pinned: readonly MenuItem[];
   readonly header?: ReactNode;
+  readonly information?: ReactNode;
   readonly onClose: (restoreFocus: boolean) => void;
 }): ReactNode {
   const [navigation, setNavigation] = useState<MenuSheetNavigation>({
@@ -44,8 +46,6 @@ export default function MenuSheet({
   const title = submenu?.label ?? label;
   const choices = submenu?.submenu ?? items;
   const actions = submenu ? [] : pinned;
-  const compact = pinned.length > 0;
-  const padX = compact ? 1 : 4;
   const leadingSlot = [...choices, ...actions].some(
     (item) => item.icon !== undefined,
   );
@@ -87,7 +87,6 @@ export default function MenuSheet({
     <Dialog
       open
       narrowSheet
-      compactHandle={compact}
       title={title}
       titleId={id + '-title'}
       panelId={id}
@@ -103,9 +102,11 @@ export default function MenuSheet({
         onPointerDown={pointer}
         onKeyDown={keys}
       >
-        <Region padX={padX} padY={compact ? 1 : 4}>
+        <Region pad={1}>
           {submenu === undefined && header !== undefined ? (
-            <Inset padY={compact ? 1 : 3}>{header}</Inset>
+            <Inset padX={{ fine: 2, coarse: 3 }} padY={1}>
+              {header}
+            </Inset>
           ) : null}
           {choices.map((item, index) => (
             <Fragment key={item.id}>
@@ -128,12 +129,13 @@ export default function MenuSheet({
           <Region
             scroll="none"
             edge="top"
-            padX={padX}
+            padX={1}
             padY={1}
             role="group"
             aria-label="Actions"
             data-edge-always={choices.length > 0 ? '' : undefined}
             data-menu-sheet-actions=""
+            className="before:inset-x-1"
           >
             {actions.map((item) => (
               <MenuRow
@@ -147,6 +149,9 @@ export default function MenuSheet({
             ))}
           </Region>
         )}
+        {submenu === undefined && information !== undefined ? (
+          <Inset pad={1}>{information}</Inset>
+        ) : null}
       </Stack>
       <div aria-hidden="true" className="h-safe shrink-0" />
     </Dialog>

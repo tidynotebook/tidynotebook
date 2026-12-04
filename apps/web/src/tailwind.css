@@ -499,7 +499,6 @@
     minmax(0, 1fr) var(--spacing-note-text-edge);
   --grid-template-columns-note-text-grip: var(--spacing-note-text-grip-edge)
     minmax(0, 1fr) var(--spacing-note-text-edge);
-  --spacing-drawer: min(calc(100vw - 3.5rem), 20rem);
   --spacing-safe: env(safe-area-inset-bottom, 0px);
   --grid-template-columns-editor-search: minmax(0, 14rem) max-content;
   --grid-template-columns-checkout: minmax(0, 1fr) 28rem;

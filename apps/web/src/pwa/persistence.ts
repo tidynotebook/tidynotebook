@@ -39,7 +39,7 @@ export const persistenceNoticeClosedKey = 'notesapp.persistence-notice-closed';
 
 /** The sentence of the quiet notice. */
 export const persistenceQuietMessage =
-  'This browser can remove offline data when the device needs space. Notes on the server stay safe.';
+  'This browser can remove offline data if space runs low. Notes on the server stay safe.';
 
 /** The sentence of the strong notice. */
 export const persistenceAtRiskMessage =

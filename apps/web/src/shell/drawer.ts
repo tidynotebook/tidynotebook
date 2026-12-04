@@ -34,7 +34,7 @@ export function drawerClassName(
   size: PanelSize,
   narrowFrame = false,
 ): string {
-  const base = `fixed bottom-0 left-0 top-0 z-50 flex ${frameSidebarClass} ui-phone-drawer coarse:max-md:w-drawer touch-pan-y touch-pinch-zoom flex-row border-r border-edge-subtle bg-surface text-strong ${transitionPanel} ${narrowFrame ? '' : 'md:top-header md:z-40'}`;
+  const base = `fixed bottom-0 left-0 top-0 z-50 flex ${frameSidebarClass} ui-phone-drawer coarse:max-md:w-full touch-pan-y touch-pinch-zoom flex-row border-r border-edge-subtle coarse:max-md:border-r-0 bg-surface text-strong ${transitionPanel} ${narrowFrame ? '' : 'md:top-header md:z-40'}`;
   // The shell makes the closing drawer inert while visibility follows the slide.
   const overlay = open ? 'translate-x-0' : '-translate-x-full max-md:invisible';
   if (narrowFrame)

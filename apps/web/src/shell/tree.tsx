@@ -100,6 +100,7 @@ import {
 } from '../lib/tree-rename.ts';
 import {
   rowSpacerClassName,
+  treeDisclosureSlotClassName,
   sidebarTreeIndentCount,
   treeItemClassName,
   treeItemsClassName,
@@ -1094,7 +1095,7 @@ function SidebarTreeIndent({ level }: { readonly level: number }): ReactNode {
     <span
       key={index}
       aria-hidden="true"
-      className="w-5 shrink-0 max-md:w-2 coarse:w-2 frame-drawer:w-2"
+      className="w-5 shrink-0 max-md:w-2 coarse:w-2 frame-drawer:w-2 coarse:max-md:w-3!"
     />
   ));
 }
@@ -1176,7 +1177,7 @@ function TreeRow({
     renaming === null ? (
       <span
         data-tree-name
-        className="min-w-0 max-w-full flex-1 truncate max-md:whitespace-normal max-md:wrap-anywhere coarse:whitespace-normal coarse:wrap-anywhere frame-drawer:whitespace-normal frame-drawer:wrap-anywhere"
+        className="min-w-0 max-w-full flex-1 truncate max-md:whitespace-normal max-md:wrap-anywhere coarse:whitespace-normal coarse:wrap-anywhere frame-drawer:whitespace-normal frame-drawer:wrap-anywhere coarse:max-md:line-clamp-2"
         title={row.name}
       >
         {row.name}
@@ -1325,7 +1326,7 @@ function TreeRow({
             <IconButton
               size="row"
               compact
-              slotClassName="ui-sidebar-slot"
+              slotClassName={treeDisclosureSlotClassName}
               tabIndex={-1}
               label={controls.toggle ?? 'Toggle folder'}
               onMouseDown={keepFocus}
@@ -1342,7 +1343,10 @@ function TreeRow({
               }
             ></IconButton>
           ) : (
-            <IconSlot className={rowSpacerClassName} aria-hidden="true" />
+            <IconSlot
+              className={`${rowSpacerClassName} ${treeDisclosureSlotClassName}`}
+              aria-hidden="true"
+            />
           )}
           <Inline gap={2} className="ui-sidebar-name min-w-0 flex-1">
             {icon}

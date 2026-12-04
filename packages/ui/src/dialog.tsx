@@ -130,12 +130,10 @@ export function Dialog({
   headerActions = false,
   fillSheet = false,
   narrowSheet = false,
-  compactHandle = false,
   titleDivider = true,
 }: {
   readonly fillSheet?: boolean;
   readonly narrowSheet?: boolean;
-  readonly compactHandle?: boolean;
   readonly titleDivider?: boolean;
   readonly anchor?: HTMLElement | null;
   /** Controls at the end of the title row, such as a link to settings. */
@@ -381,7 +379,7 @@ export function Dialog({
         {phone && !screen ? (
           <div
             data-sheet-drag=""
-            className={`flex ${width === 'settings' || compactHandle ? 'h-6' : 'h-11'} shrink-0 touch-pan-x touch-pinch-zoom items-center justify-center`}
+            className="flex h-6 shrink-0 touch-pan-x touch-pinch-zoom items-center justify-center"
             aria-hidden="true"
           >
             <span className="h-1 w-9 rounded-full bg-edge-line" />
@@ -389,8 +387,6 @@ export function Dialog({
         ) : null}
         {customTitle ? null : phone && !hideTitle && !screen ? (
           <PhoneSheetHeader
-            compactLeading={narrowSheet}
-            bodyInset={narrowSheet}
             title={title}
             titleId={titleId}
             onClose={onClose}
@@ -404,15 +400,17 @@ export function Dialog({
               )
             }
             trailing={
-              <>
-                {actions}
-                {headerActions ? (
-                  <div
-                    ref={setHeaderTarget}
-                    className="flex shrink-0 items-center"
-                  />
-                ) : null}
-              </>
+              actions === undefined && !headerActions ? null : (
+                <>
+                  {actions}
+                  {headerActions ? (
+                    <div
+                      ref={setHeaderTarget}
+                      className="flex shrink-0 items-center"
+                    />
+                  ) : null}
+                </>
+              )
             }
           />
         ) : hideTitle || screen ? (
@@ -502,18 +500,21 @@ export function FixedDialogLayout({
 /** The standard padded body of a dialog. */
 export function DialogBody({
   children,
+  className,
 }: {
   readonly children: ReactNode;
+  readonly className?: string;
 }): ReactNode {
   const fixed = useContext(FixedDialogContext);
   const phone = useContext(PhoneSheetContext);
   const settings = useSettingsSurface();
   const ownsInset = useContext(DialogInsetContext);
   const sectionForm = useContext(SectionFormContext);
+  const compact = phone && !settings && !sectionForm && !ownsInset;
   return (
     <Region
       pad={
-        sectionForm
+        sectionForm || compact
           ? undefined
           : ownsInset
             ? 0
@@ -523,10 +524,10 @@ export function DialogBody({
                 ? 4
                 : 0
       }
-      padX={sectionForm ? { fine: 6, coarse: 4 } : undefined}
-      padY={sectionForm ? { fine: 6, coarse: 4 } : undefined}
+      padX={sectionForm ? { fine: 6, coarse: 4 } : compact ? 4 : undefined}
+      padY={sectionForm ? { fine: 6, coarse: 4 } : compact ? 2 : undefined}
       gap={3}
-      className={fixed || phone ? 'flex-1' : ''}
+      className={`${fixed || phone ? 'flex-1' : ''} ${className ?? ''}`}
     >
       <div
         data-form-column=""

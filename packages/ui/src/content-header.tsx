@@ -41,18 +41,11 @@ export function ContentHeader({
 }
 export function HeaderTitle({
   children,
-  align = 'center',
   className = '',
   ...props
-}: ComponentPropsWithRef<'div'> & {
-  readonly align?: 'start' | 'center';
-}): ReactNode {
+}: ComponentPropsWithRef<'div'>): ReactNode {
   return (
-    <Stack
-      {...props}
-      gap={0.5}
-      className={`min-w-0 flex-1 ${align === 'center' ? 'coarse:pointer-events-none coarse:absolute coarse:inset-x-16 coarse:text-center' : ''} ${className}`}
-    >
+    <Stack {...props} gap={0.5} className={`min-w-0 flex-1 ${className}`}>
       {children}
     </Stack>
   );

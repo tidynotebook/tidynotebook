@@ -173,3 +173,5 @@ export const rowActionClassName = 'ui-sidebar-row-action';
 
 /** The column that a row with no chevron keeps for one, so names line up. */
 export const rowSpacerClassName = 'ui-sidebar-slot coarse:w-touch-target';
+
+export const treeDisclosureSlotClassName = 'ui-sidebar-slot coarse:max-md:w-8!';
