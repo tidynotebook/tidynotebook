@@ -149,6 +149,14 @@ await test('the toolbar scrolls on narrow screens and wraps on wide screens', ()
   );
 });
 
+await test('the toolbar fades into the note background at both scroll edges', () => {
+  const column = formatToolbarColumnClassName().split(' ');
+  for (const edge of ['data-scroll-start:before', 'data-scroll-end:after']) {
+    assert.ok(column.includes(edge + ':from-app'));
+    assert.ok(column.includes(edge + ':to-transparent'));
+  }
+});
+
 await test('the table actions are palette rows and not tools of the row', () => {
   // Record 0096. A table carries its own controls for a row and a column, so
   // the row keeps the tools that format text.
