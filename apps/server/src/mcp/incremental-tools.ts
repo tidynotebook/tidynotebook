@@ -1,11 +1,7 @@
 /** Receipt-safe incremental edits through the existing sync contract (design 027). */
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { Buffer } from 'node:buffer';
-import {
-  canonicalJson,
-  requestDigest,
-  type DocumentRangeEdit,
-} from '@notesapp/core';
+import { requestDigest, type DocumentRangeEdit } from '@notesapp/core';
 import { createDocumentService } from '@notesapp/storage-server';
 import type { ContractCall, ContractAnswer } from './registry.ts';
 import {
@@ -25,6 +21,7 @@ import {
 } from './note-sections.ts';
 import { noteTextPageSchema, readNotePage } from './read-tools.ts';
 import { dailyNoteOperations, dailyTargetSchema } from './daily-note.ts';
+import { toolMutationId } from './mutation-id.ts';
 import {
   accepted,
   maxWriteTextUnits,
@@ -73,23 +70,6 @@ function cannotSave(): never {
   throw new NoteStateFailure(
     'The text cannot be saved. Use less text or check its characters and try again.',
   );
-}
-/** RFC 9562 version 5, in a private namespace for MCP call identities. */
-export function incrementalMutationId(
-  grantId: string,
-  name: string,
-  input: Record<string, unknown>,
-): string {
-  const namespace = Buffer.from('6bb4a1578b02574097ab915e9672961c', 'hex');
-  const bytes = createHash('sha1')
-    .update(namespace)
-    .update(canonicalJson({ grantId, name, input }))
-    .digest()
-    .subarray(0, 16);
-  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x50;
-  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
-  const hex = bytes.toString('hex');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 /** Reserved operation names cannot equal a commitChangeset request digest. */
 export function incrementalProbe(
@@ -280,7 +260,7 @@ function incrementalTool(
               ...(fileId === undefined ? { daily: true } : { fileId }),
               requestId: edit.requestId,
             };
-      const mutationId = incrementalMutationId(grantId, name, callIdentity);
+      const mutationId = toolMutationId(grantId, name, callIdentity);
       const probe = await incrementalProbe(name, edit);
       const earlier = {
         workspaceId,

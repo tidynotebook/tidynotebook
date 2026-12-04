@@ -69,6 +69,7 @@ import {
   changeset,
   revision,
   memberActor,
+  seedWorkspace,
 } from './support/database.ts';
 import { firstSave } from './support/documents.ts';
 import {
@@ -1073,10 +1074,67 @@ try {
       ),
     );
     assert.equal(opened.state, 'open');
+    const trashInput = { ...params, seenRevision: opened.revision };
+    const stale = await callRead(
+      'delete_task',
+      { ...params, seenRevision: changed.revision },
+      'modern',
+      tasks,
+    );
+    assert.equal(stale.isError, true);
+    assert.match(JSON.stringify(stale.content), /The task changed/);
+    const trashed = success(
+      await callRead('delete_task', trashInput, 'modern', tasks),
+    );
+    assert.equal(typeof trashed.trashedAt, 'string');
+    const trash = success(
+      await callRead(
+        'list_tasks',
+        { workspaceId, list: 'trash' },
+        'modern',
+        readTasks,
+      ),
+    );
+    assert.ok(items(trash, 'tasks').some((task) => task.id === made.taskId));
+    const restore = {
+      ...params,
+      seenRevision: trashed.revision,
+      action: 'restore',
+    };
+    const restored = success(
+      await callRead('delete_task', restore, 'legacy', tasks),
+    );
+    assert.equal(restored.trashedAt, null);
+    assert.deepEqual(
+      success(await callRead('delete_task', restore, 'modern', tasks)),
+      restored,
+    );
+    assert.deepEqual(
+      success(
+        await callRead(
+          'delete_task',
+          { ...trashInput, action: 'trash' },
+          'legacy',
+          tasks,
+        ),
+      ),
+      trashed,
+    );
+    const live = success(
+      await callRead(
+        'list_tasks',
+        { ...params, mode: 'get' },
+        'legacy',
+        readTasks,
+      ),
+    );
+    assert.equal(object(live.task).trashedAt, null);
+    assert.equal(object(live.task).revision, restored.revision);
     for (const [credential, name, missing] of [
       [tasks, 'list_notes', 'notes:read'],
       [read, 'list_tasks', 'tasks:read'],
       [readTasks, 'create_task', 'tasks:write'],
+      [readTasks, 'delete_task', 'tasks:write'],
     ] as const) {
       const denied = await app.inject({
         method: 'POST',
@@ -1488,6 +1546,7 @@ try {
     assert.ok(history.data);
     return { head: found.data.head, history: history.data };
   }
+
   async function browserEdit(id: string, text: string) {
     const before = await noteState(id);
     assert.ok(before.head.document && before.head.epoch);
@@ -1617,6 +1676,46 @@ try {
       [id, workspaceId],
     );
   }
+  await test('delete_note reports the saved Trash and restore results across retries', async () => {
+    const version = randomUUID();
+    const fileId = await seedNote(
+      workspaceId,
+      'Trash retry.md',
+      'Keep this text.',
+      randomUUID(),
+      version,
+    );
+    const input = { workspaceId, fileId, version };
+    const trashed = success(await callWrite('delete_note', input));
+    assert.equal(trashed.deleted, true);
+    const restore = {
+      workspaceId,
+      fileId,
+      version: trashed.version,
+      action: 'restore',
+    };
+    const restored = success(await callWrite('delete_note', restore, 'legacy'));
+    assert.equal(restored.deleted, false);
+    assert.deepEqual(
+      success(await callWrite('delete_note', restore)),
+      restored,
+    );
+    assert.deepEqual(
+      success(
+        await callWrite('delete_note', { ...input, action: 'trash' }, 'legacy'),
+      ),
+      trashed,
+    );
+    failure(
+      await callWrite('delete_note', { ...input, version: randomUUID() }),
+      /Read the note again/,
+    );
+    const current = await noteState(fileId);
+    assert.equal(current.head.text, 'Keep this text.');
+    assert.equal(current.head.revisionId, restored.version);
+    assert.equal(current.history.revisions.length, 3);
+  });
+
   await test('incremental calls serve both eras, create separate History versions, and deduplicate a lost answer', async () => {
     for (const era of ['modern', 'legacy']) {
       const id = await seedNote(workspaceId, `incremental/${era}.md`, 'Start');
@@ -3305,6 +3404,51 @@ try {
     assert.equal(continued.data?.workspaces[0]?.workspaceId, duplicates[1]);
   });
 
+  await test('a workspace viewer cannot use either delete tool with a write grant', async () => {
+    const readOnlyWorkspace = randomUUID();
+    const owner = randomUUID();
+    await seedWorkspace(database, readOnlyWorkspace, [
+      { accountId: owner, role: 'owner' },
+      { accountId: grantIdentity.accountId, role: 'viewer' },
+    ]);
+    const fileId = randomUUID(),
+      version = randomUUID();
+    const change = changeset(readOnlyWorkspace, [
+      revision({
+        id: version,
+        fileId,
+        path: 'Viewer note.md',
+        text: 'Read this.',
+      }),
+    ]);
+    assert.ok(
+      (
+        await commitChangeset(
+          contentStore,
+          memberActor(owner, readOnlyWorkspace),
+          change,
+          `mcp-${change.mutationId}`,
+        )
+      ).ok,
+    );
+    const note = { workspaceId: readOnlyWorkspace, fileId, version };
+    assert.equal(success(await callRead('read_note', note)).text, 'Read this.');
+    failure(await callWrite('delete_note', note), /cannot change/);
+    const tasks = await token('tasks:read tasks:write');
+    failure(
+      await callRead(
+        'delete_task',
+        {
+          workspaceId: readOnlyWorkspace,
+          taskId: randomUUID(),
+          seenRevision: 1,
+        },
+        'modern',
+        tasks,
+      ),
+      /Check your access/,
+    );
+  });
   await test('no SDK notice or credential reaches a console or server log', () => {
     assert.deepEqual(notices, []);
     for (const value of protectedValues)

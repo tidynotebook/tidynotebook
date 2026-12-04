@@ -2924,7 +2924,10 @@ export type ReportReason = 'phishing' | 'malware' | 'illegal' | 'harassment' | '
 export type RestoreFileInput = {
     mutationId: Uuid;
     deviceId: DeviceId;
-    clientTime: string;
+    /**
+     * Time of the request. If absent, the server uses its current time.
+     */
+    clientTime?: string;
     revisionId: Uuid;
     /**
      * The tombstone the caller saw. If absent, the server uses the current tombstone.
@@ -2953,6 +2956,10 @@ export type RestoreTaskInput = {
     mutationId: Uuid;
     deviceId: DeviceId;
     seenRevision: number;
+    /**
+     * Refuse the change if the current revision differs from seenRevision.
+     */
+    requireCurrentRevision?: boolean;
 };
 
 /**
@@ -3700,7 +3707,7 @@ export type TaskMutation = {
     taskId: Uuid;
 } | {
     kind: 'refused';
-    reason: 'trashed' | 'invalid' | 'not_in_trash' | 'later_completion';
+    reason: 'trashed' | 'invalid' | 'not_in_trash' | 'later_completion' | 'stale_revision';
 };
 
 /**
@@ -3910,6 +3917,10 @@ export type TrashTaskInput = {
     mutationId: Uuid;
     deviceId: DeviceId;
     seenRevision: number;
+    /**
+     * Refuse the change if the current revision differs from seenRevision.
+     */
+    requireCurrentRevision?: boolean;
     trashToken: Uuid;
 };
 
@@ -4876,7 +4887,7 @@ export type TaskMutationWritable = {
     taskId: Uuid;
 } | {
     kind: 'refused';
-    reason: 'trashed' | 'invalid' | 'not_in_trash' | 'later_completion';
+    reason: 'trashed' | 'invalid' | 'not_in_trash' | 'later_completion' | 'stale_revision';
 };
 
 /**

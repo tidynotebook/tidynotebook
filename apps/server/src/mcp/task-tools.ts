@@ -5,7 +5,7 @@ import {
   standaloneContractSchema,
   type OperationId,
 } from '@notesapp/api-contract';
-import { incrementalMutationId } from './incremental-tools.ts';
+import { toolMutationId } from './mutation-id.ts';
 import {
   cursorSchema,
   defaultToolPageSize,
@@ -287,14 +287,6 @@ const createTask = writeTool(
   'Give a title. For a deadline, give due.date as YYYY-MM-DD and optional due.time as HH:mm. Use the local time for the task and leave out zone names and offsets.',
 );
 
-function mutation(
-  grantId: string | undefined,
-  name: string,
-  input: Record<string, unknown>,
-) {
-  if (!grantId) throw new ToolFailure('This tool needs an active grant.');
-  return incrementalMutationId(grantId, name, input);
-}
 const target = {
   workspaceId: idSchema,
   taskId: idSchema,
@@ -316,7 +308,7 @@ const updateTask = writeTool(
   ['updateTask'],
   async (input, call, grantId) => {
     const command = record(input.command);
-    const mutationId = mutation(grantId, 'update_task', input);
+    const mutationId = toolMutationId(grantId, 'update_task', input);
     const answer = await taskCall(call, 'updateTask', {
       params: {
         workspaceId: text(input, 'workspaceId'),
@@ -360,7 +352,7 @@ const completeTask = writeTool(
   },
   ['completeTask', 'reopenTask'],
   async (input, call, grantId) => {
-    const mutationId = mutation(grantId, 'complete_task', input),
+    const mutationId = toolMutationId(grantId, 'complete_task', input),
       reopen = input.action === 'reopen';
     const answer = await taskCall(
       call,
@@ -385,4 +377,63 @@ const completeTask = writeTool(
   'tasks:write',
   'Give workspaceId, taskId and seenRevision. To complete, give occurrenceId. To reopen, set action to reopen and give completionId.',
 );
-export const taskTools = [listTasks, createTask, updateTask, completeTask];
+const deleteTask = writeTool(
+  {
+    name: 'delete_task',
+    description:
+      'Move a task to Trash, or set action to restore to bring it back. Use the revision from list_tasks or the last write as seenRevision. Repeat the same input to retry a lost response.',
+    inputSchema: objectSchema(
+      { ...target, action: { enum: ['trash', 'restore'] } },
+      targetKeys,
+    ),
+    outputSchema: objectSchema(
+      {
+        ...writeShape.properties,
+        trashedAt: { type: ['string', 'null'] },
+      },
+      [...writeShape.required, 'trashedAt'],
+    ),
+    annotations: { destructiveHint: true },
+  },
+  ['trashTask', 'restoreTask'],
+  async (input, call, grantId) => {
+    const workspaceId = text(input, 'workspaceId');
+    const taskId = text(input, 'taskId');
+    const action = input.action === 'restore' ? 'restore' : 'trash';
+    const seenRevision = input.seenRevision;
+    const mutationId = toolMutationId(grantId, 'delete_task', {
+      workspaceId,
+      taskId,
+      action,
+      seenRevision,
+    });
+    const answer = await taskCall(
+      call,
+      action === 'restore' ? 'restoreTask' : 'trashTask',
+      {
+        params: { workspaceId, taskId },
+        body: {
+          mutationId,
+          deviceId: 'mcp',
+          seenRevision,
+          requireCurrentRevision: true,
+          ...(action === 'trash' ? { trashToken: mutationId } : {}),
+        },
+      },
+    );
+    if (answer.kind === 'refused' && answer.reason === 'stale_revision')
+      throw new ToolFailure(
+        'The task changed. Read it with list_tasks in get mode and use its current revision.',
+      );
+    return { ...writeResult(answer), trashedAt: record(answer.task).trashedAt };
+  },
+  'tasks:write',
+  'Give workspaceId, taskId and seenRevision. Set action to restore to bring the task back from Trash.',
+);
+export const taskTools = [
+  listTasks,
+  createTask,
+  updateTask,
+  completeTask,
+  deleteTask,
+];

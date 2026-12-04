@@ -35,6 +35,7 @@ export interface TaskWriteRequest {
   readonly deviceId: string;
   readonly digest: string;
   readonly grantId: string | null;
+  readonly expectedRevision?: number;
   readonly command: TaskWrite;
 }
 export type TaskWriteResult =
@@ -57,7 +58,11 @@ export type TaskWriteResult =
   | {
       readonly kind: 'refused';
       readonly reason:
-        'invalid' | 'trashed' | 'not_in_trash' | 'later_completion';
+        | 'invalid'
+        | 'trashed'
+        | 'not_in_trash'
+        | 'later_completion'
+        | 'stale_revision';
     };
 
 export interface TaskRepository {

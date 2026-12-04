@@ -10,8 +10,10 @@ import {
 import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 import { compileSchema, type OperationId } from '@notesapp/api-contract';
+import { requestDigest } from '@notesapp/core';
 import type { Tool } from '@modelcontextprotocol/server';
 import { createDocumentService } from '@notesapp/storage-server';
+import { toolMutationId } from './mutation-id.ts';
 import type { ContractCall, ContractInput, McpTool } from './registry.ts';
 import {
   fits,
@@ -322,6 +324,7 @@ async function restoreTarget(
 async function restoreDeletedNote(
   input: Record<string, unknown>,
   call: ContractCall,
+  mutationId?: string,
 ) {
   const params = {
     workspaceId: text(input, 'workspaceId'),
@@ -333,7 +336,12 @@ async function restoreDeletedNote(
     params.workspaceId,
     await writeContract(call, 'restoreFile', {
       params,
-      body: { ...ids(), expectedHead, clientTime: new Date().toISOString() },
+      body: {
+        ...(mutationId === undefined
+          ? { ...ids(), clientTime: new Date().toISOString() }
+          : { mutationId, revisionId: mutationId, deviceId: 'mcp' }),
+        expectedHead,
+      },
     }),
   );
 }
@@ -472,6 +480,28 @@ const moveNote = writeTool(
     );
   },
 );
+async function moveNoteToTrash(
+  input: Record<string, unknown>,
+  call: ContractCall,
+  mutation = ids(),
+) {
+  const head = await current(input, call);
+  return accepted(
+    head.params.workspaceId,
+    await writeContract(call, 'deleteFile', {
+      params: head.params,
+      expectedVersion: text(input, 'version'),
+      body: {
+        ...mutation,
+        document: {
+          update: null,
+          epoch: head.epoch,
+          observed: base64(documents.observe(head.bytes)),
+        },
+      },
+    }),
+  );
+}
 const trashNote = writeTool(
   {
     name: 'move_note_to_trash',
@@ -480,23 +510,70 @@ const trashNote = writeTool(
     inputSchema: objectSchema(noteInput, noteKeys),
   },
   ['getFile', 'deleteFile'],
-  async (input, call) => {
-    const head = await current(input, call);
-    return accepted(
-      head.params.workspaceId,
-      await writeContract(call, 'deleteFile', {
-        params: head.params,
-        expectedVersion: text(input, 'version'),
-        body: {
-          ...ids(),
-          document: {
-            update: null,
-            epoch: head.epoch,
-            observed: base64(documents.observe(head.bytes)),
-          },
+  (input, call) => moveNoteToTrash(input, call),
+);
+const deleteNote = writeTool(
+  {
+    name: 'delete_note',
+    description:
+      'Move a note version to Trash. Set action to restore and use the deleted version from list_notes with trash set to true to bring it back. Repeat the same input to retry a lost response.',
+    inputSchema: objectSchema(
+      { ...noteInput, action: { enum: ['trash', 'restore'] } },
+      noteKeys,
+    ),
+    annotations: { destructiveHint: true },
+  },
+  ['getFile', 'deleteFile', 'getMutationReceipt', 'getRevision', 'restoreFile'],
+  async (input, call, grantId) => {
+    const action = input.action === 'restore' ? 'restore' : 'trash';
+    const mutationId = toolMutationId(grantId, 'delete_note', {
+      ...input,
+      action,
+    });
+    if (action === 'restore')
+      return restoreDeletedNote(input, call, mutationId);
+    try {
+      return await moveNoteToTrash(input, call, {
+        mutationId,
+        revisionId: mutationId,
+        deviceId: 'mcp',
+      });
+    } catch (error) {
+      if (!(error instanceof ToolFailure)) throw error;
+      const workspaceId = text(input, 'workspaceId');
+      // After deletion the full document is gone. A receipt proves the caller
+      // can write and this mutation committed before we return its tombstone.
+      const receipt = await call('getMutationReceipt', {
+        params: { workspaceId, mutationId },
+        query: {
+          digest: await requestDigest(
+            'mcp:delete_note:receipt-probe',
+            {},
+            input,
+          ),
         },
-      }),
-    );
+      });
+      if (
+        receipt.status !== 200 ||
+        record(receipt.body).status !== 'other_request'
+      )
+        throw error;
+      const revision = await call('getRevision', {
+        params: { workspaceId, revisionId: mutationId },
+        query: { content: 'text' },
+      });
+      if (revision.status !== 200) throw error;
+      const saved = record(revision.body);
+      if (
+        saved.fileId !== input.fileId ||
+        saved.kind !== 'note' ||
+        saved.deleted !== true ||
+        !Array.isArray(saved.parents) ||
+        !saved.parents.includes(input.version)
+      )
+        throw error;
+      return accepted(workspaceId, { revision: saved });
+    }
   },
 );
 export const writeTools: readonly McpTool[] = [
@@ -504,4 +581,5 @@ export const writeTools: readonly McpTool[] = [
   editNote,
   moveNote,
   trashNote,
+  deleteNote,
 ];

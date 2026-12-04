@@ -141,7 +141,8 @@ await test('all registered note and task handlers send no notification before or
           if (
             id === 'createTask' ||
             id === 'updateTask' ||
-            id === 'completeTask'
+            id === 'completeTask' ||
+            id === 'trashTask'
           )
             return {
               status: 200,
@@ -153,6 +154,7 @@ await test('all registered note and task handlers send no notification before or
                   occurrenceId: version,
                   state: id === 'completeTask' ? 'completed' : 'open',
                   revision: 2,
+                  trashedAt: id === 'trashTask' ? '2026-12-04T00:00:00Z' : null,
                 },
               },
             };
@@ -218,63 +220,38 @@ await test('all registered note and task handlers send no notification before or
           jsonrpc: '2.0',
           method: 'notifications/initialized',
         });
-        const input =
-          tool.definition.name === 'list_tasks'
-            ? { workspaceId, mode: 'count' }
-            : tool.definition.name === 'create_task'
-              ? { workspaceId, title: 'Desk' }
-              : tool.definition.name === 'update_task'
-                ? {
-                    workspaceId,
-                    taskId: fileId,
-                    seenRevision: 1,
-                    command: { kind: 'edit', fields: { title: 'Desk' } },
-                  }
-                : tool.definition.name === 'complete_task'
-                  ? {
-                      workspaceId,
-                      taskId: fileId,
-                      seenRevision: 1,
-                      occurrenceId: version,
-                    }
-                  : tool.definition.name === 'list_workspaces'
-                    ? {}
-                    : tool.definition.name === 'list_notes'
-                      ? { workspaceId }
-                      : tool.definition.name === 'search_notes'
-                        ? { query: 'find' }
-                        : tool.definition.name === 'create_note'
-                          ? { workspaceId, path: 'New.md', text: 'New' }
-                          : ['edit_note', 'append_to_note'].includes(
-                                tool.definition.name,
-                              )
-                            ? { workspaceId, fileId, version, text: 'New' }
-                            : tool.definition.name === 'patch_note'
-                              ? {
-                                  workspaceId,
-                                  fileId,
-                                  version,
-                                  changes: [
-                                    { operation: 'insert_at_end', text: 'New' },
-                                  ],
-                                }
-                              : tool.definition.name === 'move_note'
-                                ? {
-                                    workspaceId,
-                                    fileId,
-                                    version,
-                                    path: 'Moved.md',
-                                  }
-                                : tool.definition.name === 'move_note_to_trash'
-                                  ? { workspaceId, fileId, version }
-                                  : { workspaceId, fileId };
+        const task = { workspaceId, taskId: fileId, seenRevision: 1 };
+        const note = { workspaceId, fileId, version };
+        const inputs: Record<string, Record<string, unknown>> = {
+          list_tasks: { workspaceId, mode: 'count' },
+          create_task: { workspaceId, title: 'Desk' },
+          update_task: {
+            ...task,
+            command: { kind: 'edit', fields: { title: 'Desk' } },
+          },
+          complete_task: { ...task, occurrenceId: version },
+          delete_task: task,
+          list_workspaces: {},
+          list_notes: { workspaceId },
+          search_notes: { query: 'find' },
+          create_note: { workspaceId, path: 'New.md', text: 'New' },
+          edit_note: { ...note, text: 'New' },
+          append_to_note: { ...note, text: 'New' },
+          patch_note: {
+            ...note,
+            changes: [{ operation: 'insert_at_end', text: 'New' }],
+          },
+          move_note: { ...note, path: 'Moved.md' },
+          move_note_to_trash: note,
+          delete_note: note,
+        };
         await client.send({
           jsonrpc: '2.0',
           id: 2,
           method: 'tools/call',
           params: {
             name: tool.definition.name,
-            arguments: input,
+            arguments: inputs[tool.definition.name] ?? { workspaceId, fileId },
             _meta: {
               progressToken: 'progress-test',
               'io.modelcontextprotocol/logLevel': 'debug',

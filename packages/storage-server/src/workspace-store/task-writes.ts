@@ -411,6 +411,12 @@ export async function writeTask(
   const previous = rows.rows[0];
   if (!previous && command.kind === 'legacyReorder')
     return remember({ kind: 'purged', taskId: request.taskId });
+  if (
+    previous &&
+    request.expectedRevision !== undefined &&
+    previous.task.revision !== request.expectedRevision
+  )
+    return remember({ kind: 'refused', reason: 'stale_revision' });
   const change = await nextChange(ctx, request, role, previous, sourceClientId);
   if (!change.ok) return change;
   await persistChange(ctx, request, change.value, previous);

@@ -112,6 +112,7 @@ oneOf:
           - invalid
           - not_in_trash
           - later_completion
+          - stale_revision
     required:
       - kind
       - reason

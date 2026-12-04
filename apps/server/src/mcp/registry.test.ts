@@ -42,6 +42,17 @@ await test('the production registry pins the scopes and operations of every note
       ['move_note', 'notes:write', ['getFile', 'updateFile']],
       ['move_note_to_trash', 'notes:write', ['getFile', 'deleteFile']],
       [
+        'delete_note',
+        'notes:write',
+        [
+          'getFile',
+          'deleteFile',
+          'getMutationReceipt',
+          'getRevision',
+          'restoreFile',
+        ],
+      ],
+      [
         'append_to_note',
         'notes:write',
         [
@@ -68,6 +79,7 @@ await test('the production registry pins the scopes and operations of every note
       ['create_task', 'tasks:write', ['listWorkspaces', 'createTask']],
       ['update_task', 'tasks:write', ['updateTask']],
       ['complete_task', 'tasks:write', ['completeTask', 'reopenTask']],
+      ['delete_task', 'tasks:write', ['trashTask', 'restoreTask']],
     ],
   );
   for (const tool of mcpTools) {
@@ -79,8 +91,10 @@ await test('the production registry pins the scopes and operations of every note
         'edit_note',
         'patch_note',
         'move_note_to_trash',
+        'delete_note',
         'update_task',
         'complete_task',
+        'delete_task',
       ].includes(tool.definition.name),
       idempotentHint: tool.definition.name !== 'create_task',
       openWorldHint: false,

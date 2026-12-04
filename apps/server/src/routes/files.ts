@@ -679,7 +679,9 @@ export function createFileHandlers(store: WorkspaceStore): HandlerMap {
             ids: {
               mutationId: readText(body, 'mutationId'),
               deviceId: readText(body, 'deviceId'),
-              clientTime: readText(body, 'clientTime'),
+              clientTime:
+                readOptionalText(body, 'clientTime') ??
+                new Date().toISOString(),
             },
           },
           digest,

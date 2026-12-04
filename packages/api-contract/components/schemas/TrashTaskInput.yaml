@@ -10,6 +10,9 @@ properties:
     type: integer
     minimum: 1
     maximum: 2147483647
+  requireCurrentRevision:
+    type: boolean
+    description: Refuse the change if the current revision differs from seenRevision.
   trashToken:
     $ref: ./Uuid.yaml
 required:
