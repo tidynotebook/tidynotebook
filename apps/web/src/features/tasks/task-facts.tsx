@@ -177,12 +177,12 @@ export function TaskFacts({
         </Inline>
       )}
       {source && (
-        <Inline as="span" gap={1}>
+        <Inline as="span" gap={1} className="min-w-0">
           <LinkIcon className="size-icon-property shrink-0" />
-          {source.hostname}
+          <span className="truncate">{source.hostname}</span>
         </Inline>
       )}
-      {workspace && <span>{workspace}</span>}
+      {workspace && <span className="min-w-0 truncate">{workspace}</span>}
     </Inline>
   );
 }

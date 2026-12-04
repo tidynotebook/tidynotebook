@@ -161,6 +161,12 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
         run: node tools/run-tests.mjs integration --shard="$SHARD/4"
+      - name: Check task row layout in Chrome
+        if: matrix.shard == 3
+        run: |
+          AGENT_BROWSER_EXECUTABLE_PATH="$(command -v google-chrome)"
+          export AGENT_BROWSER_EXECUTABLE_PATH
+          timeout 30s pnpm exec node --test tests/integration/task-row-overflow.browser.ts
       - if: always()
         run: docker compose -p notesapp-test -f compose.test.yaml down --volumes
 
