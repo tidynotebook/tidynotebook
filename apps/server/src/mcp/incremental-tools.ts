@@ -439,7 +439,7 @@ const append = incrementalTool(
 );
 const patch = incrementalTool(
   'patch_note',
-  'Apply up to 100 separate changes in one History version. Match exact anchors and table cells. Use headingOccurrence for a repeated heading, counting from 1. Give the last version or a new requestId UUID and reuse it for a retry. Use returnText: {} for the first saved page or give a heading for a saved section.',
+  'Apply up to 100 separate changes in one History version. Put each operation in the changes array. Example: {"changes":[{"operation":"replace_table_row","firstCell":"T-54","text":"| T-54 | Done |"}]}. Match exact anchors and table cells. Use headingOccurrence for a repeated heading, counting from 1. Give the last version or a new requestId UUID and reuse it for a retry. Use returnText for saved text.',
   {
     changes: {
       type: 'array',
