@@ -401,7 +401,11 @@ export { SettingEditRow } from './setting-edit-row.tsx';
 export { deferredDialog, DialogLoading } from './deferred-dialog.tsx';
 export { SettingsLoading } from './settings-loading.tsx';
 
-export { observeElementScrollEdges } from './native-scroll-edges.ts';
+export {
+  observeElementScrollEdges,
+  observeHorizontalScrollEdges,
+} from './native-scroll-edges.ts';
+export { horizontalScrollFadeClassName } from './scroll-classes.ts';
 export { horizontalScrollEdges } from './scroll-edges.ts';
 
 export { ScrollCueRegion } from './scroll-cue-region.tsx';

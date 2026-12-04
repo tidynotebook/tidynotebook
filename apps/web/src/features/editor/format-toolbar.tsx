@@ -1,4 +1,8 @@
-import { IconButton, HistoryButton, horizontalScrollEdges } from '@notesapp/ui';
+import {
+  IconButton,
+  HistoryButton,
+  observeHorizontalScrollEdges,
+} from '@notesapp/ui';
 /**
  * The row of formatting tools above the note text (record 0094).
  *
@@ -90,28 +94,7 @@ export function FormatToolbar({
   readonly onFormat: (id: FormatActionId) => void;
 }): ReactNode {
   const rowRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const row = rowRef.current;
-    const column = row?.parentElement;
-    if (row === null || column == null) return;
-    const update = (): void => {
-      const edges = horizontalScrollEdges(
-        row.scrollLeft,
-        row.scrollWidth - row.clientWidth,
-      );
-      column.toggleAttribute('data-scroll-start', edges.start);
-      column.toggleAttribute('data-scroll-end', edges.end);
-    };
-    const observer = new ResizeObserver(update);
-    observer.observe(row);
-    for (const group of row.children) observer.observe(group);
-    row.addEventListener('scroll', update, { passive: true });
-    update();
-    return () => {
-      observer.disconnect();
-      row.removeEventListener('scroll', update);
-    };
-  }, []);
+  useEffect(() => observeHorizontalScrollEdges(rowRef.current), []);
   const groups = formatToolbar;
   const enabled = [
     true,
