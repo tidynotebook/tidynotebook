@@ -226,6 +226,23 @@ If you lose the response, repeat the same call to get its saved result.
 Clients can still use `move_note_to_trash` and `edit_note` with
 `restoreFromTrash`.
 
+### Work with several notes
+
+Use `list_notes` with a `folder` path to list notes in that folder and its
+subfolders. Give an empty string for root notes. You can also filter Trash
+by folder. To create a folder, create or move a note to a path in that folder.
+
+Use `create_note`, `move_note` or `delete_note` with one `workspaceId` and
+an `items` array of up to 20 notes. When creating notes, give a batch
+`requestId` UUID and give `path` and `text` for each item. For move and Trash,
+give each note's `fileId` and `version`. To move notes, give a common `folder`
+or a `path` in each item. A create, move or Trash batch commits as one change.
+If a note changed, read it again before you retry the batch.
+
+Set the batch `action` to `restore` in `delete_note` to restore several
+notes. Each restore has a separate result. Retry a lost response with the
+same batch input.
+
 ## Work with tasks
 
 Task access is separate from note access. With **Read**, the assistant can

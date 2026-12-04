@@ -20,6 +20,7 @@ import { assertUuid } from './errors.ts';
 import {
   listingBound,
   listingCursor,
+  listingFolder,
   listingInstant,
   listingOrder,
   nextListingCursor,
@@ -152,6 +153,7 @@ export function notesRepository(
             eq(files.deleted, false),
             isNotNull(files.headRevisionId),
             listingBound(from),
+            listingFolder(page.folder),
             target === undefined ? undefined : inArray(files.id, target),
           ),
         )

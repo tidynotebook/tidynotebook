@@ -5474,6 +5474,10 @@ export const operations: readonly OperationEntry[] = [
             ],
             "description": "The precondition of every file that the changeset changes."
           },
+          "strictHeads": {
+            "type": "boolean",
+            "description": "Refuse the whole changeset if any expected head differs from the current head."
+          },
           "revisions": {
             "type": "array",
             "description": "The revisions to accept, in submission order. The revisions of one file form one chain, and the last one becomes its head. One changeset may change at most 1000 files, and a file may carry several revisions, so the limit below is above the file limit.",
@@ -15804,6 +15808,13 @@ export const operations: readonly OperationEntry[] = [
         "required": false,
         "style": "form",
         "explode": true
+      },
+      {
+        "name": "folder",
+        "location": "query",
+        "required": false,
+        "style": "form",
+        "explode": true
       }
     ],
     "request": {
@@ -15825,6 +15836,10 @@ export const operations: readonly OperationEntry[] = [
           },
           "sort": {
             "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FileSortOrder"
+          },
+          "folder": {
+            "type": "string",
+            "maxLength": 1024
           }
         },
         "additionalProperties": false
@@ -16020,6 +16035,13 @@ export const operations: readonly OperationEntry[] = [
         "explode": true
       },
       {
+        "name": "folder",
+        "location": "query",
+        "required": false,
+        "style": "form",
+        "explode": true
+      },
+      {
         "name": "path",
         "location": "query",
         "required": false,
@@ -16046,6 +16068,10 @@ export const operations: readonly OperationEntry[] = [
           },
           "sort": {
             "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FileSortOrder"
+          },
+          "folder": {
+            "type": "string",
+            "maxLength": 1024
           },
           "path": {
             "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePath"

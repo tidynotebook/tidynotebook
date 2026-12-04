@@ -4,6 +4,7 @@ import type { OAuthAreaScope } from '@notesapp/core';
 import type { CallToolResult, Tool } from '@modelcontextprotocol/server';
 import { taskTools } from './task-tools.ts';
 import { listChanges } from './change-tools.ts';
+import { withNoteBatch } from './note-batches.ts';
 import { readTools } from './read-tools.ts';
 import { incrementalTools } from './incremental-tools.ts';
 import { writeTools } from './write-tools.ts';
@@ -42,7 +43,7 @@ export type McpTool = {
 /** The note tools, including the incremental edits of design 027. */
 export const mcpTools: readonly McpTool[] = [
   ...readTools,
-  ...writeTools,
+  ...writeTools.map(withNoteBatch),
   ...incrementalTools,
   ...taskTools,
   listChanges,

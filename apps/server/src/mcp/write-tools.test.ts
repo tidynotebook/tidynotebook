@@ -31,7 +31,7 @@ function tool(name: string) {
 }
 const existing = { workspaceId, fileId, version };
 
-await test('each write maps only to the operations of plan 022', () => {
+await test('note writes declare their contract operations and annotations', () => {
   for (const [name, operations] of [
     [
       'create_note',
@@ -41,6 +41,9 @@ await test('each write maps only to the operations of plan 022', () => {
         'listFiles',
         'getFile',
         'createFile',
+        'getMutationReceipt',
+        'getRevision',
+        'commitChangeset',
       ],
     ],
     [
@@ -53,7 +56,16 @@ await test('each write maps only to the operations of plan 022', () => {
         'restoreRevision',
       ],
     ],
-    ['move_note', ['getFile', 'updateFile']],
+    [
+      'move_note',
+      [
+        'getFile',
+        'updateFile',
+        'getMutationReceipt',
+        'getRevision',
+        'commitChangeset',
+      ],
+    ],
     ['move_note_to_trash', ['getFile', 'deleteFile']],
   ] as const) {
     const entry = tool(name);

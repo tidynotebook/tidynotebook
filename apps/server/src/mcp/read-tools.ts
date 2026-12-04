@@ -162,7 +162,12 @@ async function cursorPage(
       limit,
       ...(typeof cursor === 'string' ? { cursor } : {}),
       ...(!history
-        ? { sort: typeof input.sort === 'string' ? input.sort : 'updated' }
+        ? {
+            sort: typeof input.sort === 'string' ? input.sort : 'updated',
+            ...(typeof input.folder === 'string'
+              ? { folder: input.folder }
+              : {}),
+          }
         : {}),
     };
     const operation = history
@@ -207,7 +212,7 @@ const listNotes = readTool(
   {
     name: 'list_notes',
     description:
-      'List one page of notes in a workspace by path or by latest change. Set trash to true to list deleted notes and their deleted versions. Pass nextCursor as cursor with the same sort and trash setting to continue. A page can be empty when it contains only attachments.',
+      'List notes by path or latest change. Give folder for a folder and its subfolders, or an empty folder string for root notes. Set trash to true for deleted notes and versions. Pass nextCursor with the same options to continue. A page can be empty when it contains only attachments.',
     inputSchema: objectSchema(
       {
         workspaceId: idSchema,
@@ -215,6 +220,7 @@ const listNotes = readTool(
         cursor: cursorSchema,
         sort: { enum: ['path', 'updated'] },
         trash: { type: 'boolean' },
+        folder: { type: 'string', maxLength: 1024 },
       },
       ['workspaceId'],
     ),

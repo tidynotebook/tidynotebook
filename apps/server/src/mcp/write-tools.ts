@@ -102,7 +102,10 @@ export function accepted(workspaceId: string, answer: Record<string, unknown>) {
     changed: true,
   };
 }
-async function current(input: Record<string, unknown>, call: ContractCall) {
+export async function currentNote(
+  input: Record<string, unknown>,
+  call: ContractCall,
+) {
   const workspaceId = text(input, 'workspaceId');
   const params = { workspaceId, fileId: text(input, 'fileId') };
   const file = await writeContract(call, 'getFile', { params });
@@ -201,6 +204,22 @@ export function writeTool(
   };
 }
 
+export function newNoteDocument(sourceText: string) {
+  const source = documents.start('');
+  const written = documents.replaceText(source, sourceText);
+  if (!written.ok)
+    throw new ToolFailure(
+      'The text cannot be saved. Use less text or check its characters and try again.',
+    );
+  return {
+    update: base64(
+      documents.delta(written.value.bytes, documents.stateVector(source)),
+    ),
+    epoch: 1,
+    observed: base64(documents.observe(source)),
+  };
+}
+
 async function createNoteAt(
   call: ContractCall,
   workspaceId: string,
@@ -209,12 +228,6 @@ async function createNoteAt(
   reread?: () => ReturnType<typeof findDailyNote>,
   mutationId?: string,
 ) {
-  const source = documents.start('');
-  const written = documents.replaceText(source, sourceText);
-  if (!written.ok)
-    throw new ToolFailure(
-      'The text cannot be saved. Use less text or check its characters and try again.',
-    );
   const answer = await call('createFile', {
     params: { workspaceId },
     body: {
@@ -222,13 +235,7 @@ async function createNoteAt(
       ...(mutationId === undefined ? {} : { mutationId }),
       fileId: randomUUID(),
       path,
-      document: {
-        update: base64(
-          documents.delta(written.value.bytes, documents.stateVector(source)),
-        ),
-        epoch: 1,
-        observed: base64(documents.observe(source)),
-      },
+      document: newNoteDocument(sourceText),
     },
   });
   if (reread !== undefined && answer.status === 409) {
@@ -321,7 +328,7 @@ async function restoreTarget(
     );
 }
 
-async function restoreDeletedNote(
+export async function restoreDeletedNote(
   input: Record<string, unknown>,
   call: ContractCall,
   mutationId?: string,
@@ -347,7 +354,7 @@ async function restoreDeletedNote(
 }
 
 async function restoreNoteVersion(
-  head: Awaited<ReturnType<typeof current>>,
+  head: Awaited<ReturnType<typeof currentNote>>,
   targetRevisionId: string,
   call: ContractCall,
 ) {
@@ -402,7 +409,7 @@ const editNote = writeTool(
   ['getFile', 'updateFile', 'getRevision', 'restoreFile', 'restoreRevision'],
   async (input, call) => {
     if (input.restoreFromTrash === true) return restoreDeletedNote(input, call);
-    const head = await current(input, call);
+    const head = await currentNote(input, call);
     if (typeof input.restoreVersion === 'string')
       return restoreNoteVersion(head, input.restoreVersion, call);
     let next: string;
@@ -466,7 +473,7 @@ const moveNote = writeTool(
   },
   ['getFile', 'updateFile'],
   async (input, call) => {
-    const head = await current(input, call);
+    const head = await currentNote(input, call);
     const path = text(input, 'path').normalize('NFC');
     if (path === text(head.file, 'path'))
       return unchanged(head.params.workspaceId, head.file, head.head);
@@ -485,7 +492,7 @@ async function moveNoteToTrash(
   call: ContractCall,
   mutation = ids(),
 ) {
-  const head = await current(input, call);
+  const head = await currentNote(input, call);
   return accepted(
     head.params.workspaceId,
     await writeContract(call, 'deleteFile', {
