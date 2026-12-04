@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  installationHost,
   invitationMessage,
   lifetimeWords,
   passwordChangedMessage,
@@ -42,17 +41,13 @@ await test('a life in hours reads as a whole phrase with its count', () => {
   assert.equal(lifetimeWords(36), '36 hours');
 });
 
-await test('every message names the product and the installation', () => {
-  assert.equal(installationHost('http://127.0.0.1:3000'), '127.0.0.1:3000');
+await test('every message identifies the installation in text', () => {
   for (const message of messages) {
     assert.equal(message.to, 'a@example.com');
-    assert.match(message.subject, /Tidy Notebook at notes\.example\.com/);
     assert.match(message.text, /Tidy Notebook at notes\.example\.com/);
-    // The signature follows the delimiter of RFC 3676, so a mail program can
-    // fold it away.
     assert.match(
       message.text,
-      /\n-- \nTidy Notebook at notes\.example\.com\n$/,
+      /Sent by Tidy Notebook at notes\.example\.com\.\n$/,
     );
     // No secret of a link reaches a subject, which a mailbox list shows.
     assert.equal(message.subject.includes('secret-token'), false);
@@ -64,9 +59,9 @@ await test('a link stands alone on its line, with its life', () => {
   const [invitation, verification, , reset] = messages;
   for (const message of [invitation, verification, reset])
     assert.ok(message?.text.split('\n').includes(link));
-  assert.match(invitation?.text ?? '', /works once, for 7 days\./);
-  assert.match(verification?.text ?? '', /works for 1 day\./);
-  assert.match(reset?.text ?? '', /works once, for 1 hour\./);
+  assert.match(invitation?.text ?? '', /expires in 7 days and works once\./);
+  assert.match(verification?.text ?? '', /expires in 24 hours\./);
+  assert.match(reset?.text ?? '', /expires in 1 hour and works once\./);
 });
 
 await test('a message that changes nothing says what to do next', () => {
@@ -90,13 +85,10 @@ await test('the mail before a removal names the time, the way to keep the accoun
     days: 30,
     portal: true,
   });
-  assert.equal(
-    thirty.subject,
-    'Your account on Tidy Notebook at notes.example.com will be deleted in 30 days',
-  );
-  assert.match(thirty.text, /On 31 October 2026 the account and all its notes/);
-  assert.ok(thirty.html.includes('On\u00a031\u00a0October\u00a02026'));
-  assert.match(thirty.text, /open Billing/);
+  assert.equal(thirty.subject, 'Tidy Notebook account deletion on 31 October');
+  assert.match(thirty.text, /Permanent deletion\n31 October 2026 \(UTC\)/);
+  assert.ok(thirty.html.includes('31 October 2026 (UTC)'));
+  assert.match(thirty.text, /start or renew a plan in Billing/);
   assert.ok(thirty.text.split('\n').includes(`${origin}/login`));
   assert.match(thirty.text, /sign in and select Export my notes/);
   assert.doesNotMatch(
@@ -110,8 +102,11 @@ await test('the mail before a removal names the time, the way to keep the accoun
     days: 7,
     portal: false,
   });
-  assert.match(seven.subject, /will be deleted in 7 days$/);
-  assert.match(seven.text, /ask your administrator/);
+  assert.equal(
+    seven.subject,
+    'Final reminder before account deletion on 31 October',
+  );
+  assert.match(seven.text, /ask your installation administrator/);
   assert.doesNotMatch(seven.text, /billing|portal/);
   const one = removalNoticeMessage({
     to: 'a@example.com',
@@ -120,7 +115,7 @@ await test('the mail before a removal names the time, the way to keep the accoun
     days: 1,
     portal: false,
   });
-  assert.match(one.subject, /will be deleted in 1 day$/);
+  assert.equal(one.subject, seven.subject);
 });
 
 await test('every email matches its HTML and text golden files', async () => {
@@ -146,8 +141,8 @@ await test('every email matches its HTML and text golden files', async () => {
     assert.match(message.html, /<html lang="en"/);
     assert.equal((message.html.match(/<h1\b/g) ?? []).length, 1, name);
     assert.doesNotMatch(message.html, /<script\b|<link\b|url\(/i);
-    assert.match(message.text, /This is an automated email/);
-    assert.doesNotMatch(message.text, /Button not working|this page/);
+    assert.doesNotMatch(message.text, /If the button does not work/);
+    assert.ok(Buffer.byteLength(message.html) < 102_000, name);
     assert.match(message.html, /src="cid:notebook-light@notesapp"/);
     assert.match(message.html, /src="cid:notebook-dark@notesapp"/);
     assert.equal(message.inlineImages?.length, 2);
@@ -155,9 +150,17 @@ await test('every email matches its HTML and text golden files', async () => {
       [...message.html.matchAll(/src="([^"]+)"/g)].map((match) => match[1]),
       ['cid:notebook-light@notesapp', 'cid:notebook-dark@notesapp'],
     );
-    assert.match(message.text, /For help, contact/);
     const links = [...message.html.matchAll(/href="([^"]+)"/g)];
-    assert.ok(links.length >= 2, name);
+    if (name === 'test-message' || name === 'support') {
+      assert.doesNotMatch(
+        message.html,
+        /class="button"|If the button does not work/,
+      );
+      assert.equal(links.length, name === 'support' ? 1 : 0);
+    } else {
+      assert.match(message.html, /class="button"/);
+      assert.equal(links[0]?.[1], links[1]?.[1], name);
+    }
     for (const [, link] of links) {
       const decoded = (link ?? '').replaceAll('&amp;', '&');
       assert.ok(
@@ -186,10 +189,13 @@ await test('an available inviter name is escaped and an empty name uses the gene
     lifetimeHours: 24,
     inviterName: '   ',
   });
-  assert.match(unnamed.text, /You're invited to create an account/);
+  assert.match(
+    unnamed.text,
+    /An installation administrator invited you to create an account/,
+  );
 });
 
-await test('billing removal support uses the configured URL or the provider fallback', () => {
+await test('billing removal mail links to support when configured', () => {
   const base = {
     to: 'a@example.test',
     origin,
@@ -197,31 +203,25 @@ await test('billing removal support uses the configured URL or the provider fall
     removalAt,
     portal: true,
   };
-  const fallback = removalNoticeMessage(base);
-  assert.match(fallback.text, /For help, contact support at your provider/);
-  assert.doesNotMatch(fallback.html, /installation administrator/);
+  assert.doesNotMatch(removalNoticeMessage(base).html, />Get support<\/a>/);
   const supportUrl =
     'https://support.example.test/help?topic=account&from=email';
   const configured = removalNoticeMessage({ ...base, supportUrl });
-  assert.match(configured.html, />contact\u00a0support<\/a>/);
+  assert.match(configured.html, />Get support<\/a>/);
   assert.doesNotMatch(configured.html, />https:\/\/support/);
   assert.ok(configured.text.split('\n').includes(supportUrl));
 });
 
-await test('password change time is recorded in UTC and kept together in HTML', () => {
+await test('password change time is recorded in UTC in both message parts', () => {
   const message = passwordChangedMessage({
     to: 'a@example.test',
     origin,
     changedAt: '2026-10-24T00:05:00+10:00',
   });
-  assert.match(message.text, /was changed on 23 October 2026 at 14:05 UTC\./);
-  assert.ok(
-    message.html.includes(
-      '23\u00a0October\u00a02026\u00a0at\u00a014:05\u00a0UTC',
-    ),
-  );
+  assert.match(message.text, /Changed at\n23 October 2026 at 14:05 UTC/);
+  assert.ok(message.html.includes('23 October 2026 at 14:05 UTC'));
   assert.doesNotMatch(message.text, /tell your administrator/);
-  assert.ok(message.html.includes('Tidy\u00a0Notebook'));
+  assert.ok(message.html.includes('Tidy Notebook'));
   assert.doesNotMatch(message.text, /\u00a0/);
   assert.doesNotMatch(message.subject, /\u00a0/);
 });

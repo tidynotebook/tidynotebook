@@ -1,0 +1,10 @@
+You are invited to Tidy Notebook
+
+An installation administrator invited you to create an account. Choose a password to accept.
+
+Accept invitation
+https://notebook.northshore-research.example.test/invitation#EXAMPLE_ONLY_gT4vrQ9mV7nC1bkW8zK2FnR0XpA6cQxK3vP8sZhW1uT7eJ5
+
+The link expires in 7 days and works once. Ignore this email if you do not want an account.
+
+Sent by Tidy Notebook at notebook.northshore-research.example.test.

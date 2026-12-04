@@ -1,13 +1,8 @@
 /** Every server email, from one content value for both parts (record 0232). */
-import { productName } from '@notesapp/core';
+import { productName, removalNoticeDays } from '@notesapp/core';
 import { renderEmail, type EmailContent } from './email-template.ts';
 import { emailLogoImages } from './email-logo.ts';
 import type { MailMessage } from './mail.ts';
-
-/** The host of the installation, from configuration rather than a request. */
-export function installationHost(origin: string): string {
-  return new URL(origin).host;
-}
 
 /** A time in hours, using whole days where possible. */
 export function lifetimeWords(hours: number): string {
@@ -28,23 +23,13 @@ type LinkInput = MessageInput & {
   readonly lifetimeHours: number;
 };
 
-function keepTogether(value: string): string {
-  return value.replaceAll(' ', '\u00a0');
-}
-
-function utcDate(instant: string): string {
-  return keepTogether(
-    new Intl.DateTimeFormat('en-GB', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-      timeZone: 'UTC',
-    }).format(new Date(instant)),
-  );
-}
-
-function signature(origin: string): string {
-  return `${keepTogether(productName)} at ${installationHost(origin)}`;
+function utcDate(instant: string | Date, includeYear = true): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    ...(includeYear ? { year: 'numeric' } : {}),
+    timeZone: 'UTC',
+  }).format(new Date(instant));
 }
 
 function message(
@@ -54,26 +39,9 @@ function message(
 ): MailMessage {
   return {
     to: input.to,
-    subject: subject.replaceAll('\u00a0', ' '),
+    subject,
     inlineImages: emailLogoImages,
-    ...renderEmail({
-      ...input,
-      subject,
-      content,
-      footer: {
-        attribution: `Sent by ${signature(input.origin)} because ${content.reason}.`,
-        receipt: `You're receiving this email because ${content.reason}.`,
-        installationName: signature(input.origin),
-        help: content.providerSupport
-          ? 'For help, contact support at your provider.'
-          : 'For help, contact your installation administrator.',
-        supportIntro: 'For help, ',
-        supportLabel: keepTogether('contact support'),
-        linkFallback:
-          'Button not working? Copy and paste this link into your browser:',
-        automatic: "This is an automated email, so replies aren't read.",
-      },
-    }),
+    ...renderEmail({ ...input, subject, content }),
   };
 }
 
@@ -81,89 +49,62 @@ function message(
 export function invitationMessage(
   input: LinkInput & { readonly inviterName?: string | null },
 ): MailMessage {
-  const name = signature(input.origin);
-  const inviter = input.inviterName?.trim();
-  const lifetime = `The link works once, for ${lifetimeWords(input.lifetimeHours)}.`;
-  return message(input, `Your invitation to ${name}`, {
-    label: 'Invitation',
-    heading: `You're invited to ${keepTogether(productName)}`,
-    preview: `Choose a password to create your account. ${lifetime}`,
+  const inviter = input.inviterName?.trim() || 'An installation administrator';
+  const heading = `You are invited to ${productName}`;
+  return message(input, heading, {
+    heading,
+    preview: 'Create an account on your installation.',
     paragraphs: [
-      inviter
-        ? `${inviter} invited you to create an account on ${name}.`
-        : `You're invited to create an account on ${name}.`,
-      'Write in Markdown, keep drafts offline, and use version history to return to earlier work.',
-      "Choose a password to accept your invitation. This link is just for you, so don't share it.",
+      `${inviter} invited you to create an account. Choose a password to accept.`,
     ],
     action: { label: 'Accept invitation', url: input.link },
-    lifetime,
-    panel: "If you don't want an account, you can ignore this email.",
-    reason: inviter
-      ? `${inviter} invited you to create an account`
-      : 'an administrator invited you to create an account',
+    note: `The link expires in ${lifetimeWords(input.lifetimeHours)} and works once. Ignore this email if you do not want an account.`,
   });
 }
 
 /** Address verification for an open sign-up. */
 export function verificationMessage(input: LinkInput): MailMessage {
-  const name = signature(input.origin);
-  const lifetime = `The link works for ${lifetimeWords(input.lifetimeHours)}.`;
-  return message(input, `Confirm your email address on ${name}`, {
-    label: 'Confirm your email',
+  const lifetime =
+    input.lifetimeHours === 24
+      ? '24 hours'
+      : lifetimeWords(input.lifetimeHours);
+  return message(input, `Confirm your email for ${productName}`, {
     heading: 'Confirm your email address',
-    preview: `Confirm your email address to start. ${lifetime}`,
+    preview: `Finish creating your account. The link expires in ${lifetime}.`,
     paragraphs: [
-      `Someone asked to create an account on ${name} with this email address.`,
-      'Write in Markdown, keep drafts offline, and use version history to return to earlier work.',
-      'Confirm that the address is yours to finish creating your account.',
+      `Someone used this email address to sign up for ${productName}. Confirm the address to create the account.`,
     ],
     action: { label: 'Confirm email address', url: input.link },
-    lifetime,
-    panel:
-      "If you didn't ask for an account, you can ignore this email. No account is created unless you confirm.",
-    reason: 'someone asked to create an account with this email address',
+    note: `The link expires in ${lifetime}. If you did not sign up, ignore this email.`,
   });
 }
 
 /** A sign-up attempt with an address that already has an account. */
 export function signUpAttemptMessage(input: MessageInput): MailMessage {
-  const name = signature(input.origin);
-  return message(
-    input,
-    `Someone tried to create an account on ${name} with your address`,
-    {
-      label: 'Account notice',
-      heading: 'You already have an account',
-      preview: 'A new sign-up used your address. Your account has not changed.',
-      paragraphs: [
-        `Someone asked to create a new account on ${name} with this email address. You already have an account, so nothing changed.`,
-        `Sign in with your existing account. If you don't remember your password, select ${keepTogether('Forgot password')}.`,
-      ],
-      action: { label: 'Sign in', url: `${input.origin}/login` },
-      panel:
-        "If this wasn't you, you can ignore this email. Your account is safe.",
-      reason: 'someone tried to sign up with your email address',
-    },
-  );
+  return message(input, `A sign-up used your ${productName} email address`, {
+    heading: 'You already have an account',
+    preview: 'Your existing account did not change.',
+    paragraphs: [
+      `Someone tried to sign up with this email address. Your existing ${productName} account did not change.`,
+    ],
+    guidance:
+      'To use your account, sign in. If you forgot your password, select Forgot password on the sign-in page.',
+    action: { label: 'Sign in', url: `${input.origin}/login` },
+    note: 'If you did not try to sign up, ignore this email.',
+  });
 }
 
 /** A password reset link. */
 export function passwordResetMessage(input: LinkInput): MailMessage {
-  const name = signature(input.origin);
-  const lifetime = `The link works once, for ${lifetimeWords(input.lifetimeHours)}.`;
-  return message(input, `Reset your password on ${name}`, {
-    label: 'Password reset',
+  const lifetime = lifetimeWords(input.lifetimeHours);
+  return message(input, `Reset your ${productName} password`, {
     heading: 'Reset your password',
-    preview: `Choose a new password. ${lifetime}`,
+    preview: `The reset link expires in ${lifetime}.`,
     paragraphs: [
-      `Someone asked to reset the password for your account on ${name}.`,
-      "Choose a new password with the link below. This link is just for you, so don't share it.",
+      `Someone asked to reset the password for your ${productName} account. Use this link to choose a new password.`,
     ],
-    action: { label: 'Choose a new password', url: input.link },
-    lifetime,
-    panel:
-      "If you didn't ask for a new password, you can ignore this email. Your password stays the same.",
-    reason: 'someone asked to reset your password',
+    action: { label: 'Reset password', url: input.link },
+    note: `The link expires in ${lifetime} and works once. If you did not request a reset, ignore this email. Your password will stay the same.`,
   });
 }
 
@@ -171,7 +112,6 @@ export function passwordResetMessage(input: LinkInput): MailMessage {
 export function passwordChangedMessage(
   input: MessageInput & { readonly changedAt: string },
 ): MailMessage {
-  const name = signature(input.origin);
   const date = utcDate(input.changedAt);
   const time = new Intl.DateTimeFormat('en-GB', {
     hour: '2-digit',
@@ -179,42 +119,28 @@ export function passwordChangedMessage(
     hourCycle: 'h23',
     timeZone: 'UTC',
   }).format(new Date(input.changedAt));
-  const changedAt = keepTogether(`${date} at ${time} UTC`);
-  return message(input, `Your password on ${name} was changed`, {
-    label: 'Security notice',
-    heading: 'Your password was changed',
-    warning: true,
-    preview: "Your password was changed. If this wasn't you, reset it now.",
+  return message(input, `Your ${productName} password changed`, {
+    heading: 'Your password changed',
+    preview: 'If you did not reset your password, reset it now.',
     paragraphs: [
-      `The password for your account on ${name} was changed on ${changedAt}. All devices that were signed in have been signed out.`,
-      "If you didn't make this change, reset your password now.",
+      `Your ${productName} password changed. All devices were signed out.`,
     ],
-    action: {
-      label: 'Reset your password',
-      url: `${input.origin}/forgot-password`,
-    },
-    panel: 'If you made this change, you can ignore this email.',
-    reason: 'the password for your account was changed',
+    details: [['Changed at', `${date} at ${time} UTC`]],
+    guidance: 'If you did not make this change, reset your password now.',
+    action: { label: 'Reset password', url: `${input.origin}/forgot-password` },
+    note: 'If you made this change, you can ignore this email.',
   });
 }
 
 /** An administrator checks mail delivery and both message parts. */
 export function testMessage(input: MessageInput): MailMessage {
-  const name = signature(input.origin);
-  return message(input, `Test email from ${name}`, {
-    label: 'Test email',
+  return message(input, `${productName} test email`, {
     heading: 'Your test email arrived',
-    preview:
-      'Check that the formatted email and its plain text version both read well.',
+    preview: 'The installation sent this test message.',
     paragraphs: [
-      `This email checks the mail settings of ${name}.`,
-      'Your mail settings work, so invitations and password resets will be delivered.',
-      'This email has a formatted version and a plain text version. Check both in your mail application.',
+      'An administrator requested a test from the mail settings. This message has an HTML version and a plain text version. Check both in your mail app.',
     ],
-    action: { label: 'Open your notebook', url: `${input.origin}/` },
-    panel:
-      "If this email landed in spam, check the sender address and your domain's SPF, DKIM and DMARC records.",
-    reason: 'an administrator requested a test email to this address',
+    note: 'If this message arrived in spam, check the sender address and the SPF, DKIM and DMARC records.',
   });
 }
 
@@ -226,30 +152,32 @@ export function removalNoticeMessage(
     readonly portal: boolean;
   },
 ): MailMessage {
-  const name = signature(input.origin);
-  const when = lifetimeWords(input.days * 24);
+  const [, finalReminderDays] = removalNoticeDays;
+  const shortDate = utcDate(input.removalAt, false);
   const date = utcDate(input.removalAt);
-  return message(input, `Your account on ${name} will be deleted in ${when}`, {
-    label: 'Account removal',
-    heading: `Your account will be deleted on ${date}`,
-    preview: `Your locked account and its notes will be permanently deleted on ${date}.`,
-    warning: true,
-    providerSupport: input.portal,
+  const subject =
+    input.days <= finalReminderDays
+      ? `Final reminder before account deletion on ${shortDate}`
+      : `${productName} account deletion on ${shortDate}`;
+  const keepAccount = input.portal
+    ? 'To keep your account, sign in and start or renew a plan in Billing.'
+    : 'To keep your account, ask your installation administrator to unlock it.';
+  return message(input, subject, {
+    heading: 'Your account is set for deletion',
+    preview: input.portal
+      ? 'Start or renew a plan, or export your notes before deletion.'
+      : 'Ask your administrator to unlock your account, or export your notes.',
     paragraphs: [
-      `Your account on ${installationHost(input.origin)} is locked. On\u00a0${date} the account and all its notes will be permanently deleted.`,
-      input.portal
-        ? 'To keep your account, sign in and open Billing to start or renew your plan.'
-        : 'To keep your account, ask your administrator to unlock it.',
-      `To download your notes, sign in and select ${keepTogether('Export my notes')}.`,
+      `Your ${productName} account is locked. ${productName} will permanently delete the account and its notes on the date below.`,
     ],
+    details: [['Permanent deletion', `${date} (UTC)`]],
+    guidance: `${keepAccount} To download your notes, sign in and select Export my notes.`,
     action: {
       label: input.portal
-        ? 'Sign in to renew your plan'
+        ? 'Sign in to keep your account'
         : 'Sign in to export your notes',
       url: `${input.origin}/login`,
     },
-    panel: "If you don't need this account, you don't have to do anything.",
-    reason: 'your locked account is scheduled for deletion',
   });
 }
 
@@ -261,20 +189,19 @@ export function workspaceInvitationMessage(
   },
 ): MailMessage {
   const inviter = input.inviterName?.trim();
-  const lifetime = 'The link works once, for 7 days.';
-  return message(input, 'Your workspace invitation', {
-    label: 'Workspace invitation',
-    heading: `Join ${input.workspaceName}`,
-    preview: `Open the invitation to join ${input.workspaceName}.`,
+  return message(input, `You have a ${productName} workspace invitation`, {
+    heading: 'You are invited to a workspace',
+    preview: inviter
+      ? `${inviter} invited you to join a workspace.`
+      : 'Sign in or create an account to open the invitation.',
     paragraphs: [
       inviter
-        ? `${inviter} invited you to join ${input.workspaceName}.`
-        : `You have an invitation to join ${input.workspaceName}.`,
-      'Sign in with this email address or create an account to join.',
+        ? `${inviter} invited you to join this workspace.`
+        : 'A member of this workspace invited you to join.',
     ],
-    action: { label: 'Open invitation', url: input.link },
-    lifetime,
-    panel: 'If you do not want to join, you can ignore this email.',
-    reason: 'someone invited you to a workspace',
+    details: [['Workspace', input.workspaceName]],
+    guidance: 'Sign in or create an account with this email address to join.',
+    action: { label: 'Open workspace invitation', url: input.link },
+    note: `The link expires in ${lifetimeWords(input.lifetimeHours)} and works once. Ignore this email if you do not want to join.`,
   });
 }

@@ -2,6 +2,7 @@
 import {
   invitationMessage,
   verificationMessage,
+  workspaceInvitationMessage,
   signUpAttemptMessage,
   passwordResetMessage,
   passwordChangedMessage,
@@ -9,22 +10,49 @@ import {
   removalNoticeMessage,
 } from '../messages.ts';
 
-const base = { to: 'reader@example.test', origin: 'https://notes.example.com' };
+const base = {
+  to: 'morgan.fernandez@example.test',
+  origin: 'https://notebook.northshore-research.example.test',
+};
+const token = 'EXAMPLE_ONLY_gT4vrQ9mV7nC1bkW8zK2FnR0XpA6cQxK3vP8sZhW1uT7eJ5';
+const inviterName = 'Alexandra Fernández de la Cruz';
+const workspace = {
+  ...base,
+  workspaceName: 'Northshore Field Research and Accessibility Working Group',
+  link: `${base.origin}/join#${token}_nQ7dK3aM8cY4wZ1vL6fF2hJ0sP5eW9qB7uG4vA1nT0rC5zX6mH3`,
+  lifetimeHours: 168,
+};
 export const emailExamples = [
   {
     name: 'invitation',
     message: invitationMessage({
       ...base,
-      link: `${base.origin}/invitation#EXAMPLE-NOT-A-REAL-TOKEN`,
+      link: `${base.origin}/invitation#${token}`,
       lifetimeHours: 168,
-      inviterName: 'Alex Morgan',
+      inviterName,
     }),
+  },
+  {
+    name: 'invitation-no-name',
+    message: invitationMessage({
+      ...base,
+      link: `${base.origin}/invitation#${token}`,
+      lifetimeHours: 168,
+    }),
+  },
+  {
+    name: 'workspace-invitation',
+    message: workspaceInvitationMessage({ ...workspace, inviterName }),
+  },
+  {
+    name: 'workspace-invitation-no-name',
+    message: workspaceInvitationMessage({ ...workspace, inviterName: null }),
   },
   {
     name: 'verification',
     message: verificationMessage({
       ...base,
-      link: `${base.origin}/verify#EXAMPLE-NOT-A-REAL-TOKEN`,
+      link: `${base.origin}/verify#${token}`,
       lifetimeHours: 24,
     }),
   },
@@ -33,7 +61,7 @@ export const emailExamples = [
     name: 'password-reset',
     message: passwordResetMessage({
       ...base,
-      link: `${base.origin}/reset-password#EXAMPLE-NOT-A-REAL-TOKEN`,
+      link: `${base.origin}/reset-password#${token}`,
       lifetimeHours: 1,
     }),
   },

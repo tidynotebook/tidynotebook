@@ -2,60 +2,35 @@
 import { productName } from '@notesapp/core';
 import { emailLogoCids } from './email-logo.ts';
 
-/** A copy of the Default theme. An integration test checks both palettes. */
+/** Default theme colors used in email. */
 export const emailPalettes = {
   light: {
-    surface: '#f7f7f5',
-    surfaceCard: '#ffffff',
-    surfaceHover: '#f0efec',
+    background: '#ffffff',
     text: '#37352f',
     textStrong: '#191917',
     textMuted: '#67655f',
-    accentText: '#1a63c4',
     accentFill: '#1a1917',
     accentOnFill: '#ffffff',
-    borderSubtle: '#e6e4e0',
-    dangerText: '#c02b3a',
   },
   dark: {
-    surface: '#141414',
-    surfaceCard: '#222222',
-    surfaceHover: '#2b2b2b',
+    background: '#191919',
     text: '#d0cfcc',
     textStrong: '#f5f4f2',
     textMuted: '#a5a39e',
-    accentText: '#6fa8f5',
     accentFill: '#ececea',
     accentOnFill: '#141414',
-    borderSubtle: '#2e2e2e',
-    dangerText: '#f5817d',
   },
 } as const;
 
 /** All content is plain text. The renderer owns every HTML element. */
 export type EmailContent = {
-  readonly label: string;
   readonly heading: string;
   readonly preview: string;
   readonly paragraphs: readonly string[];
-  readonly action: { readonly label: string; readonly url: string };
-  readonly lifetime?: string;
-  readonly panel: string;
-  readonly reason: string;
-  readonly warning?: boolean;
-  readonly providerSupport?: boolean;
-};
-
-/** Shared footer words supplied by messages.ts. */
-export type EmailFooter = {
-  readonly attribution: string;
-  readonly receipt: string;
-  readonly supportIntro: string;
-  readonly supportLabel: string;
-  readonly installationName: string;
-  readonly help: string;
-  readonly linkFallback: string;
-  readonly automatic: string;
+  readonly details?: readonly (readonly [label: string, value: string])[];
+  readonly guidance?: string;
+  readonly action?: { readonly label: string; readonly url: string };
+  readonly note?: string;
 };
 
 /** Escape text and quoted attribute values, including configured values. */
@@ -88,10 +63,84 @@ export function emailUrl(value: string): string {
   return value;
 }
 
-const font =
-  "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;";
 const light = emailPalettes.light;
 const dark = emailPalettes.dark;
+const ruleColor = { light: '#d9d7d1', dark: '#454545' };
+const linkColor = { light: '#185ab1', dark: '#89b7fa' };
+const font = 'font-family:Arial,Helvetica,sans-serif;';
+const wrap =
+  'overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;';
+const present =
+  'role="presentation" cellpadding="0" cellspacing="0" border="0"';
+const darkRules = [
+  ['.page', `background-color:${dark.background}`],
+  ['.rule', `border-color:${ruleColor.dark}`],
+  ['.text', `color:${dark.text}`],
+  ['.strong', `color:${dark.textStrong}`],
+  ['.muted', `color:${dark.textMuted}`],
+  ['.link', `color:${linkColor.dark}`],
+  [
+    '.button',
+    `background-color:${dark.accentFill};border-color:${dark.accentFill};color:${dark.accentOnFill}`,
+  ],
+  ['.logo-light', 'display:none'],
+  ['.logo-dark', 'display:inline-block'],
+] as const;
+
+function darkCss(prefix = ''): string {
+  return darkRules
+    .map(
+      ([selector, declarations]) =>
+        `${prefix}${selector}{${declarations.split(';').join('!important;')}!important}`,
+    )
+    .join('\n');
+}
+
+function paragraph(
+  value: string,
+  tone: 'text' | 'strong' | 'muted' = 'text',
+  style = '',
+): string {
+  const color = {
+    text: light.text,
+    strong: light.textStrong,
+    muted: light.textMuted,
+  }[tone];
+  return `<p class="${tone}" style="margin:0;${font}font-size:16px;line-height:25px;color:${color};${wrap}${style}">${value}</p>`;
+}
+
+function link(url: string, label: string, style = ''): string {
+  return `<a class="link" href="${escapeEmail(url)}" style="color:${linkColor.light};text-decoration:underline;${wrap}${style}">${escapeEmail(label)}</a>`;
+}
+
+function logo(appearance: keyof typeof emailLogoCids): string {
+  const hidden =
+    appearance === 'dark'
+      ? 'display:none;mso-hide:all'
+      : 'display:inline-block';
+  return `<img class="logo-${appearance}" src="cid:${emailLogoCids[appearance]}" alt="" width="24" height="24" style="width:24px;height:24px;border:0;vertical-align:middle;margin-right:7px;${hidden}">`;
+}
+
+function detailRows(details: NonNullable<EmailContent['details']>): string {
+  return `<table ${present} width="100%" style="width:100%;table-layout:fixed">${details
+    .map(
+      ([label, value]) =>
+        `<tr><td class="rule" width="38%" valign="top" style="padding:11px 12px 11px 0;border-top:1px solid ${ruleColor.light};${wrap}">${paragraph(escapeEmail(label), 'muted', 'font-size:14px;line-height:21px;')}</td>
+    <td class="rule" width="62%" valign="top" style="padding:11px 0;border-top:1px solid ${ruleColor.light};${wrap}">${paragraph(escapeEmail(value), 'strong', 'font-size:15px;line-height:21px;font-weight:bold;')}</td></tr>`,
+    )
+    .join('')}</table>`;
+}
+
+function actionButton(url: string, label: string): string {
+  // Word-based Outlook uses the conditional spaces for padding inside the link.
+  return `<table ${present} class="button-table"><tr><td>
+<a class="button" href="${escapeEmail(url)}" style="display:inline-block;background-color:${light.accentFill};border:1px solid ${light.accentFill};border-radius:5px;color:${light.accentOnFill};${font}font-weight:bold;font-size:16px;line-height:22px;padding:12px 19px;mso-padding-alt:0;text-align:center;text-decoration:none;${wrap}"><!--[if mso]><i hidden style="mso-font-width:100%;mso-text-raise:24pt">&emsp;</i><span style="mso-text-raise:50%;"><![endif]--><span>${escapeEmail(label)}</span><!--[if mso]></span><i hidden style="mso-font-width:100%">&emsp;&#8203;</i><![endif]--></a>
+</td></tr></table>`;
+}
+
+function row(value: string, paddingTop: number): string {
+  return `<tr><td style="padding-top:${paddingTop}px;${wrap}">${value}</td></tr>`;
+}
 
 /** One value supplies the content of both alternatives. No file is loaded. */
 export function renderEmail(input: {
@@ -99,116 +148,84 @@ export function renderEmail(input: {
   readonly supportUrl?: string | null;
   readonly subject: string;
   readonly content: EmailContent;
-  readonly footer: EmailFooter;
 }): { readonly html: string; readonly text: string } {
-  const { content: c, footer } = input;
+  const { action, details, guidance, heading, note, paragraphs, preview } =
+    input.content;
   const origin = new URL(emailUrl(input.origin));
-  const url = emailUrl(c.action.url);
-  if (new URL(url).origin !== origin.origin)
+  const url = action ? emailUrl(action.url) : null;
+  if (url !== null && new URL(url).origin !== origin.origin)
     throw new Error('The email action must belong to the installation.');
   const supportUrl = input.supportUrl ? emailUrl(input.supportUrl) : null;
-  const name = footer.installationName;
-  const help = footer.help;
+  const signature = `Sent by ${productName} at ${origin.host}.`;
   const e = escapeEmail;
-  const paragraph = (value: string, className = 'text', extra = '') =>
-    `<p class="${className}" style="margin:0 0 16px;${font}font-size:16px;line-height:25px;color:${className === 'muted' ? light.textMuted : light.text};${extra}">${e(value)}</p>`;
   const text =
     [
-      c.label,
-      `${c.heading}\n${'='.repeat(c.heading.length)}`,
-      ...c.paragraphs,
-      `${c.action.label}:\n${url}`,
-      ...(c.lifetime ? [c.lifetime] : []),
-      c.panel,
-      footer.receipt,
-      footer.automatic,
-      supportUrl
-        ? `${footer.supportIntro}${footer.supportLabel}:\n${supportUrl}`
-        : help,
-      `-- \n${name}`,
+      heading,
+      ...paragraphs,
+      details?.map(([label, value]) => `${label}\n${value}`).join('\n\n'),
+      guidance,
+      action ? `${action.label}\n${action.url}` : null,
+      note,
+      signature,
+      supportUrl ? `Get support\n${supportUrl}` : null,
     ]
-      .join('\n\n')
-      .replaceAll('\u00a0', ' ') + '\n';
-  // A small blue tint keeps the panel distinct after Proton's HSL transform.
-  // Derive both fills from Default tokens without changing the product theme.
-  const panelFill = (base: string, tint: string) =>
-    '#' +
-    [1, 3, 5]
-      .map((offset) =>
-        Math.round(
-          (Number.parseInt(base.slice(offset, offset + 2), 16) * 15 +
-            Number.parseInt(tint.slice(offset, offset + 2), 16)) /
-            16,
-        )
-          .toString(16)
-          .padStart(2, '0'),
-      )
-      .join('');
-  const lightPanel = panelFill(light.surfaceHover, light.accentText);
-  const darkPanel = panelFill(dark.surfaceHover, dark.accentText);
-  const darkRules = [
-    ['.page', `background-color:${dark.surface}`],
-    [
-      '.card',
-      `background-color:${dark.surfaceCard};border-color:${dark.borderSubtle}`,
-    ],
-    ['.text,.url', `color:${dark.text}`],
-    ['.strong', `color:${dark.textStrong}`],
-    ['.muted,.label', `color:${dark.textMuted}`],
-    ['.warning', `color:${dark.dangerText}`],
-    ['a,.link', `color:${dark.accentText}`],
-    ['.button-link', `background-color:${dark.accentFill}`],
-    ['.button-cell .button-link', `color:${dark.accentOnFill}`],
-    ['.panel', `background-color:${darkPanel}`],
-    ['.logo-light', 'display:none'],
-    ['.logo-dark', 'display:block'],
-  ] as const;
-  const darkCss = (prefix = '') =>
-    darkRules
-      .map(
-        ([selectors, declarations]) =>
-          `${selectors
-            .split(',')
-            .map((selector) => `${prefix}${selector}`)
-            .join(
-              ',',
-            )}{${declarations.split(';').join('!important;')}!important}`,
-      )
-      .join('');
-  const buttonWidth = Math.min(
-    440,
-    Math.max(180, c.action.label.length * 9 + 44),
-  );
-  // Proton recolors fixed border colors as backgrounds, but keeps currentColor.
-  // The action border follows its text. Padding keeps the action 48px high.
+      .filter(Boolean)
+      .join('\n\n') + '\n';
+
+  const body = [
+    ...paragraphs.map((value, index) =>
+      row(paragraph(e(value)), index === 0 ? 15 : 0),
+    ),
+    details?.length ? row(detailRows(details), 20) : '',
+    guidance ? row(paragraph(e(guidance)), 16) : '',
+    action && url !== null ? row(actionButton(url, action.label), 23) : '',
+    note
+      ? row(paragraph(e(note), 'muted', 'font-size:15px;line-height:23px;'), 14)
+      : '',
+  ].join('\n');
+  const fallback =
+    url === null
+      ? ''
+      : [
+          paragraph(
+            'If the button does not work, copy this link into your browser.',
+            'muted',
+            'font-size:13px;line-height:20px;',
+          ),
+          paragraph(
+            link(url, url, 'word-break:break-all;'),
+            'muted',
+            'margin-top:3px;font-size:13px;line-height:20px;',
+          ),
+        ].join('\n');
+  const help =
+    supportUrl === null ? '' : ` &middot; ${link(supportUrl, 'Get support')}`;
+
   const html = `<!doctype html>
 <html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><meta name="x-apple-disable-message-reformatting"><meta name="format-detection" content="telephone=no,date=no,address=no,email=no"><title>${e(input.subject)}</title>
 <style>
 :root{color-scheme:light dark;supported-color-schemes:light dark}
-body{margin:0;padding:0;width:100%!important}a{color:${light.accentText}!important;text-decoration:underline}.button-cell .button-link{color:${light.accentOnFill}!important}a:focus{outline:2px solid ${light.accentText};outline-offset:3px}
-@media(max-width:620px){.shell{padding:20px 12px!important}.card{padding:24px 20px!important}.brand-row{padding:0 4px 16px!important}.foot{padding:20px 4px!important}.button-table{width:100%!important}.button-link{display:block!important;text-align:center!important}}
-.logo-dark{display:none}
-@media(prefers-color-scheme:dark){${darkCss()}}
-${darkCss('[data-ogsc] ')}${darkCss('[data-ogsb] ')}
-</style><!--[if mso]><style>body,table,td,p,a,h1{font-family:Arial,sans-serif!important}.button-cell{background:none!important}</style><![endif]--></head>
-<body class="page" bgcolor="${light.surface}" style="margin:0;padding:0;background-color:${light.surface}">
-<div aria-hidden="true" style="display:none;max-height:0;overflow:hidden;mso-hide:all">${e(c.preview)}${'&#847;&zwnj;&nbsp;'.repeat(90)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="page" bgcolor="${light.surface}" style="background-color:${light.surface};table-layout:fixed"><tr><td align="center" class="shell" style="padding:32px 12px">
-<!--[if mso]><table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;table-layout:fixed">
-<tr><td class="brand-row" style="padding:0 4px 16px"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="32" height="32" style="width:32px;height:32px"><img class="logo-light" src="cid:${emailLogoCids.light}" alt="" width="32" height="32" style="display:block;border:0;width:32px;height:32px"><div class="logo-dark" style="display:none;mso-hide:all"><img src="cid:${emailLogoCids.dark}" alt="" width="32" height="32" style="display:block;border:0;width:32px;height:32px"></div></td><td class="strong" style="padding-left:10px;${font}font-size:16px;line-height:24px;font-weight:600;color:${light.textStrong}">${e(productName)}</td></tr></table></td></tr>
-<tr><td class="card" bgcolor="${light.surfaceCard}" style="padding:32px;background-color:${light.surfaceCard};border:1px solid ${light.borderSubtle};border-radius:12px;overflow-wrap:anywhere;word-wrap:break-word">
-<p class="label${c.warning ? ' warning' : ''}" style="margin:0 0 6px;${font}font-size:13px;line-height:18px;letter-spacing:.04em;text-transform:uppercase;font-weight:600;color:${c.warning ? light.dangerText : light.textMuted}">${e(c.label)}</p>
-<h1 class="strong" style="margin:0 0 16px;${font}font-size:24px;line-height:31px;font-weight:700;color:${light.textStrong}">${e(c.heading)}</h1>
-${c.paragraphs.map((p) => paragraph(p)).join('')}
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" class="button-table" style="margin:24px 0 0"><tr><td class="button-cell" align="center" style="border-radius:8px;mso-padding-alt:0"><!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${e(url)}" style="height:48px;v-text-anchor:middle;width:${buttonWidth}px" arcsize="17%" stroke="t" strokecolor="${light.accentOnFill}" strokeweight="2px" fillcolor="${light.accentFill}"><w:anchorlock/><center style="font-family:Arial,sans-serif;font-size:16px;font-weight:bold;color:${light.accentOnFill}">${e(c.action.label)}</center></v:roundrect><![endif]--><!--[if !mso]><!--><a class="button-link" href="${e(url)}" style="display:inline-block;padding:10px 20px;background-color:${light.accentFill};border:2px solid ${light.accentFill};border-color:currentColor;${font}font-size:16px;line-height:24px;font-weight:600;color:${light.accentOnFill};text-decoration:none;border-radius:8px;mso-padding-alt:0">${e(c.action.label)}</a><!--<![endif]--></td></tr></table>
-${c.lifetime ? paragraph(c.lifetime, 'muted', 'margin:12px 0 0;') : ''}
-${paragraph(footer.linkFallback, 'muted', 'margin:20px 0 4px;')}
-<p class="url" style="margin:0;${font}font-size:14px;line-height:20px;color:${light.text};word-break:break-word;overflow-wrap:anywhere"><a class="link" href="${e(url)}" style="color:${light.accentText};text-decoration:underline">${e(url)}</a></p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 0;table-layout:fixed"><tr><td class="panel" bgcolor="${lightPanel}" style="padding:16px;border-radius:8px;background-color:${lightPanel}">${paragraph(c.panel, 'muted', 'margin:0;')}</td></tr></table>
-</td></tr><tr><td class="foot" style="padding:20px 4px;overflow-wrap:anywhere;word-break:break-word">
-<p class="muted" style="margin:0;${font}font-size:13px;line-height:20px;color:${light.textMuted}">${e(footer.attribution)} ${e(footer.automatic)} ${supportUrl ? `${e(footer.supportIntro)}<a class="link" href="${e(supportUrl)}" style="color:${light.accentText}">${e(footer.supportLabel)}</a>.` : e(help)}</p>
-</td></tr></table><!--[if mso]></td></tr></table><![endif]-->
+body{margin:0;padding:0}
+@media screen and (max-width:480px){.shell{padding:20px 12px!important}.content{padding:9px 8px!important}.heading{font-size:30px!important;line-height:35px!important}.button-table{width:100%!important}.button{display:block!important}}
+@media (prefers-color-scheme:dark){${darkCss()}}
+</style><style>${darkCss('[data-ogsc] ')}
+${darkCss('[data-ogsb] ')}</style></head>
+<body class="page" bgcolor="${light.background}" style="margin:0;padding:0;background-color:${light.background}">
+<div aria-hidden="true" style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all">${e(preview)}${'&#847;&zwnj;&nbsp;'.repeat(32)}</div>
+<table ${present} width="100%" class="page" bgcolor="${light.background}" style="width:100%;background-color:${light.background};table-layout:fixed"><tr><td align="center" class="shell" style="padding:39px 14px">
+<!--[if mso]><table ${present} width="592"><tr><td><![endif]-->
+<table ${present} width="100%" style="width:100%;max-width:592px;table-layout:fixed"><tr><td class="content" style="padding:12px 16px 10px;${wrap}">
+<table ${present} width="100%" style="width:100%;table-layout:fixed">
+<tr><td class="strong" style="padding-bottom:32px;${font}font-weight:bold;font-size:16px;line-height:24px;color:${light.textStrong}">${logo('light')}${logo('dark')}<span style="vertical-align:middle;text-transform:lowercase">${e(productName)}</span></td></tr>
+<tr><td style="${wrap}"><h1 class="heading strong" style="margin:0;${font}font-weight:bold;font-size:34px;line-height:40px;color:${light.textStrong};${wrap}">${e(heading)}</h1></td></tr>
+${body}
+<tr><td style="padding-top:28px">
+<table ${present} width="100%" style="width:100%;table-layout:fixed"><tr><td class="rule" style="padding-top:16px;border-top:1px solid ${ruleColor.light};${wrap}">
+${fallback}
+${paragraph(e(signature) + help, 'muted', `${url === null ? '' : 'margin-top:14px;'}font-size:13px;line-height:20px;`)}
+</td></tr></table></td></tr>
+</table></td></tr></table>
+<!--[if mso]></td></tr></table><![endif]-->
 </td></tr></table></body></html>`;
   return { html, text };
 }

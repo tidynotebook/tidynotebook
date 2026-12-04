@@ -1,24 +1,13 @@
-Account removal
+Your account is set for deletion
 
-Your account will be deleted on 30 October 2026
-===============================================
+Your Tidy Notebook account is locked. Tidy Notebook will permanently delete the account and its notes on the date below.
 
-Your account on notes.example.com is locked. On 30 October 2026 the account and all its notes will be permanently deleted.
+Permanent deletion
+30 October 2026 (UTC)
 
-To keep your account, ask your administrator to unlock it.
+To keep your account, ask your installation administrator to unlock it. To download your notes, sign in and select Export my notes.
 
-To download your notes, sign in and select Export my notes.
+Sign in to export your notes
+https://notebook.northshore-research.example.test/login
 
-Sign in to export your notes:
-https://notes.example.com/login
-
-If you don't need this account, you don't have to do anything.
-
-You're receiving this email because your locked account is scheduled for deletion.
-
-This is an automated email, so replies aren't read.
-
-For help, contact your installation administrator.
-
--- 
-Tidy Notebook at notes.example.com
+Sent by Tidy Notebook at notebook.northshore-research.example.test.
