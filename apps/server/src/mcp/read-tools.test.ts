@@ -401,6 +401,15 @@ await test('workspace lists keep every REST role and omit REST-only fields', asy
     await fails('list_workspaces', { offset: 1 }, call),
     /Use cursor from nextCursor/,
   );
+  const capped = await invoke(
+    'list_workspaces',
+    { limit: 100 },
+    (id, input) => {
+      assert.equal(input?.query?.limit, 50);
+      return call(id, input);
+    },
+  );
+  assert.deepEqual(capped.workspaces, workspaces);
 });
 
 await test('bad input fails before a contract call and a bad answer has a safe error', async () => {
@@ -412,7 +421,7 @@ await test('bad input fails before a contract call and a bad answer has a safe e
   for (const [name, input] of [
     ['read_note', { workspaceId, fileId: 'bad' }],
     ['read_note', { workspaceId, fileId, offset: -1 }],
-    ['list_workspaces', { limit: 51 }],
+    ['list_workspaces', { limit: 0 }],
     ['list_workspaces', { limit: 1.5 }],
     ['list_workspaces', { unknown: true }],
     ['search_notes', { query: '' }],

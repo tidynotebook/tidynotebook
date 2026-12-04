@@ -93,9 +93,10 @@ the client. Check the choices for Notes and Tasks before you select **Allow**.
 
 ## Page through workspaces
 
-Starting in 0.26.0, `list_workspaces` takes `cursor` and `limit`. The default
-limit is 20 and the maximum is 50. Pass `nextCursor` as `cursor` if the result
-includes it. The first call needs no cursor.
+Starting in 0.26.0, `list_workspaces` takes `cursor` and `limit`. MCP lists
+default to 20 results per page. A request for more than 50 returns up to 50.
+Pass `nextCursor` as `cursor` if the result includes it. The first call needs
+no cursor.
 
 Replace `offset` and `nextOffset` with cursors. If you still have an
 account-wide `search_notes` cursor from an earlier version, start the search

@@ -22,7 +22,6 @@ import {
 import {
   arraySchema,
   cursorSchema,
-  defaultToolPageSize,
   fits,
   idSchema,
   limitSchema,
@@ -37,6 +36,7 @@ import {
   objectSchema,
   offsetPage,
   offsetSchema,
+  pageLimit,
   readContract,
   readContractAnswer,
   readTool,
@@ -128,7 +128,7 @@ const listWorkspaces = readTool(
       throw new ToolFailure(
         'This workspace cursor is not valid. Start the list again.',
       );
-    let limit = number(input, 'limit', defaultToolPageSize);
+    let limit = pageLimit(input);
     for (;;) {
       const page = await workspacePage(call, limit, cursor);
       const workspaces = page.workspaces.map(
@@ -180,7 +180,7 @@ async function cursorPage(
     });
     folder = text(settings, 'folder');
   }
-  let limit = number(input, 'limit', defaultToolPageSize);
+  let limit = pageLimit(input);
   for (;;) {
     const query = {
       limit,
@@ -480,7 +480,7 @@ const listBacklinks = readTool(
   async (input, call) => {
     const workspaceId = text(input, 'workspaceId');
     const params = { workspaceId, fileId: text(input, 'fileId') };
-    const limit = number(input, 'limit', defaultToolPageSize);
+    const limit = pageLimit(input);
     function summaries(answer: Record<string, unknown>) {
       return rows(answer, 'backlinks').map((entry) => ({
         ...noteIdentity(workspaceId, entry),
@@ -674,7 +674,7 @@ const searchNotes = readTool(
   ['listWorkspaces', 'searchFiles'],
   async (input, call) => {
     const query = text(input, 'query');
-    const limit = number(input, 'limit', defaultToolPageSize);
+    const limit = pageLimit(input);
     if (typeof input.workspaceId === 'string') {
       if (input.cursor !== undefined)
         throw new ToolFailure(
