@@ -7,6 +7,9 @@ inputs:
   sha:
     description: Source commit from checkout
     required: true
+  target:
+    description: Dockerfile target to publish
+    default: runner
 outputs:
   digest:
     description: Pushed image manifest digest
@@ -30,11 +33,14 @@ runs:
       env:
         ARCH: ${{ inputs.arch }}
         SOURCE_SHA: ${{ inputs.sha }}
+        TARGET: ${{ inputs.target }}
+        CACHE_SCOPE: ${{ inputs.target == 'source-image' && 'sources' || inputs.arch }}
       shell: bash
       run: |
         version="${GITHUB_REF_NAME#v}"
         metadata="$RUNNER_TEMP/core-image.json"
-        node tools/ci-cache.mjs native --platform "linux/$ARCH" \
+        node tools/ci-cache.mjs native --platform "linux/$ARCH" --target "$TARGET" \
+          --build-arg "CORE_SOURCE_IMAGE=ghcr.io/tidynotebook/tidynotebook:$version-source" \
           --provenance=false --sbom=false \
           --output "type=image,name=ghcr.io/tidynotebook/tidynotebook,push-by-digest=true,name-canonical=true,push=true,oci-mediatypes=true" \
           --label "org.opencontainers.image.source=https://github.com/tidynotebook/tidynotebook" \

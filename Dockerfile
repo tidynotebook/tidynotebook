@@ -14,6 +14,39 @@ RUN node tools/distribution-target.mjs tools/base-packages.json /licenses/base-s
 COPY tools/sharp-sources.json ./tools/
 RUN node tools/native-sources.mjs /licenses/sharp-source "" tools/sharp-sources.json
 
+FROM base AS app-source
+WORKDIR /app
+COPY LICENSE README.md Dockerfile package.json pnpm-lock.yaml pnpm-workspace.yaml .node-version .npmrc .pnpmfile.cjs tsconfig.base.json tsconfig.json ./
+COPY docker/entrypoint.sh docker/healthcheck.mjs ./docker/
+COPY patches ./patches
+COPY packages ./packages
+COPY tools ./tools
+COPY apps ./apps
+
+FROM app-source AS core-source
+RUN mkdir -p /licenses && \
+    tar --exclude='tools/native-source-cache' \
+    -czf /licenses/core-source.tar.gz LICENSE README.md Dockerfile docker \
+    package.json pnpm-lock.yaml pnpm-workspace.yaml .node-version .npmrc .pnpmfile.cjs \
+    tsconfig.json tsconfig.base.json patches packages apps/server apps/web tools
+
+FROM scratch AS source-image
+COPY --link --from=sources /licenses/base-source /licenses/base-source
+COPY --link --from=sources /licenses/runner-source /licenses/runner-source
+COPY --link --from=sources /licenses/sharp-source /licenses/sharp-source
+COPY --link --from=core-source /licenses/core-source.tar.gz /licenses/
+
+FROM base AS source-metadata
+WORKDIR /app
+COPY tools/distribution-target.mjs tools/workspace.mjs tools/base-packages.json tools/base-sources.json tools/runner-sources.json ./tools/
+COPY tools/sharp-sources.json /licenses/sharp-source/manifest.json
+COPY tools/third-party/lgpl-3.0.txt /licenses/sharp-source/LGPL-3.0.txt
+COPY tools/third-party/gpl-3.0.txt /licenses/sharp-source/GPL-3.0.txt
+RUN --network=none mkdir -p /licenses/base-source /licenses/runner-source && \
+    node tools/distribution-target.mjs tools/base-packages.json /licenses/base-source/original-binaries.json && \
+    node tools/distribution-target.mjs tools/base-sources.json /licenses/base-source/manifest.json && \
+    node tools/distribution-target.mjs tools/runner-sources.json /licenses/runner-source/manifest.json
+
 FROM base AS builder
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
@@ -44,12 +77,7 @@ COPY apps/web/package.json ./apps/web/
 
 RUN --network=none pnpm install --offline --frozen-lockfile --ignore-scripts
 
-COPY LICENSE README.md Dockerfile ./
-COPY docker/entrypoint.sh docker/healthcheck.mjs ./docker/
-COPY tsconfig.base.json tsconfig.json ./
-COPY packages ./packages
-COPY tools ./tools
-COPY apps ./apps
+COPY --from=app-source /app /app
 
 RUN --network=none pnpm build
 RUN --mount=type=cache,target=/root/.cache/pnpm,sharing=locked \
@@ -57,13 +85,6 @@ RUN --mount=type=cache,target=/root/.cache/pnpm,sharing=locked \
 RUN node tools/runtime-dependencies.mjs /prod/server && \
     node tools/distribution-notices.mjs /prod/server /prod/licenses && \
     node tools/distribution-notices.mjs /usr/local/lib/node_modules/npm /prod/licenses/base-npm
-# The archive holds the preferred first-party source and the exact build inputs.
-RUN tar --exclude='node_modules' --exclude='dist' --exclude='*.tsbuildinfo' \
-    --exclude='tools/native-source-cache' \
-    -czf /prod/licenses/core-source.tar.gz LICENSE README.md Dockerfile docker \
-    package.json pnpm-lock.yaml pnpm-workspace.yaml .node-version .npmrc .pnpmfile.cjs \
-    tsconfig.json tsconfig.base.json patches packages apps/server apps/web tools
-
 FROM base AS runner
 RUN apt-get update && apt-get install --no-install-recommends -y \
     libpcre2-8-0=10.42-1+deb12u2 perl-base=5.36.0-7+deb12u4 && \
@@ -85,9 +106,7 @@ WORKDIR /app
 # Copy production server dependencies and built web assets only.
 COPY --link --chown=10001:10001 --from=builder /prod/server /app/server
 COPY --link --chown=10001:10001 --from=builder /app/apps/web/dist /app/web/dist
-COPY --link --from=sources /licenses/base-source /app/licenses/base-source
-COPY --link --from=sources /licenses/runner-source /app/licenses/runner-source
-COPY --link --from=sources /licenses/sharp-source /app/licenses/sharp-source
+COPY --link --from=source-metadata /licenses /app/licenses
 COPY --link --from=builder /prod/licenses /app/licenses
 COPY --link --from=builder /app/LICENSE /app/LICENSE
 COPY --chown=notesapp:notesapp tools/runtime-dependencies.mjs /app/runtime-dependencies.mjs
@@ -95,6 +114,11 @@ COPY --chown=notesapp:notesapp tools/runtime-dependencies.mjs /app/runtime-depen
 # Migrate-then-serve entry point and the readiness health check.
 COPY --chown=notesapp:notesapp --chmod=755 docker/entrypoint.sh /app/entrypoint.sh
 COPY --chown=notesapp:notesapp docker/healthcheck.mjs /app/healthcheck.mjs
+
+ARG CORE_SOURCE_IMAGE=
+RUN if [ -n "$CORE_SOURCE_IMAGE" ]; then \
+      printf '\nPublished source image: %s\n' "$CORE_SOURCE_IMAGE" >> /app/licenses/SOURCE.txt; \
+    fi
 
 USER notesapp:notesapp
 

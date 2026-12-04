@@ -56,9 +56,32 @@ jobs:
           arch: arm64
           sha: ${{ steps.checkout.outputs.commit }}
 
+  build_sources:
+    name: Build and push release sources
+    if: github.repository == 'tidynotebook/tidynotebook' && github.event.created
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
+        with:
+          persist-credentials: false
+      - id: image
+        uses: ./.github/actions/build-core # zizmor: ignore[self-repository]
+        with:
+          arch: amd64
+          sha: ${{ steps.checkout.outputs.commit }}
+          target: source-image
+
   publish:
     name: Publish version image
-    needs: [build_amd64, build_arm64]
+    needs: [build_amd64, build_arm64, build_sources]
     environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -85,6 +108,7 @@ jobs:
         env:
           AMD64_DIGEST: ${{ needs.build_amd64.outputs.digest }}
           ARM64_DIGEST: ${{ needs.build_arm64.outputs.digest }}
+          SOURCE_DIGEST: ${{ needs.build_sources.outputs.digest }}
         run: node tools/publish-core.mjs
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:

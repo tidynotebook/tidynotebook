@@ -70,6 +70,11 @@
     "sha256": "f756784d458073b04f09d81fca4de14f17cc1e1a10cf7a082d6e8979909d85c4"
   },
   {
+    "file": "gpl-3.0.txt",
+    "url": "https://raw.githubusercontent.com/gcc-mirror/gcc/5115c7e447fc07457443df874bf57840e8316d5f/COPYING3",
+    "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+  },
+  {
     "file": "lgpl-3.0.txt",
     "url": "https://www.gnu.org/licenses/lgpl-3.0.txt",
     "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118"

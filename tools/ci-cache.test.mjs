@@ -35,6 +35,10 @@ await test('only trusted main builds export separate architecture caches', () =>
       assert.deepEqual(restore.to, []);
     }
   }
+  assert.match(
+    imageCache('amd64', { ...runtime, CACHE_SCOPE: 'sources' }).to[0] ?? '',
+    /scope=core-sources,/,
+  );
 });
 
 await test('missing runtime auth and explicit disable select a cold build', () => {

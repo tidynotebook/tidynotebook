@@ -8,6 +8,7 @@ import { record } from './workspace.mjs';
 
 const repository = 'tidynotebook/tidynotebook';
 export const image = 'ghcr.io/' + repository;
+export const sourceImageAnnotation = 'io.github.tidynotebook.source-image';
 
 /** @param {string} ref */
 export function versionFromRef(ref) {
@@ -101,15 +102,16 @@ async function registryToken() {
 }
 
 /** @param {string} version */
-export async function requireUnusedVersion(version) {
+export async function readFixedTag(version) {
   const response = await manifest(await registryToken(), version, [
     ...indexTypes,
     ...imageTypes,
   ]);
+  if (response.ok) return readManifest(response);
   assert.equal(
     response.status,
     404,
-    'The version exists or registry access failed. Fixed versions cannot be replaced.',
+    'The registry could not read the fixed version.',
   );
   const errors = record(await response.json()).errors;
   assert.ok(
@@ -122,6 +124,7 @@ export async function requireUnusedVersion(version) {
       ),
     'Registry tag absence is not proved.',
   );
+  return null;
 }
 
 /** @param {Response} reply @param {string} [expected] */
@@ -190,7 +193,7 @@ async function prepare(tag, version) {
   assert.equal(access.visibility, 'public');
   assert.equal(record(access.repository).full_name, repository);
   notes(version, sha);
-  await requireUnusedVersion(version);
+  assert.equal(await readFixedTag(version), null, 'The image version exists.');
   print('Source', sha);
   print('Use the following commands for the authorized version.');
   print('git tag -a ' + tag + ' ' + sha + ' -m ' + tag);
@@ -232,6 +235,14 @@ async function verify(tag, version) {
   const children = nativeImages(index.value);
   for (const { digest } of children)
     await readManifest(await manifest(token, digest, imageTypes), digest);
+  const source = record(index.value.annotations)[sourceImageAnnotation];
+  if (source !== undefined) {
+    const sourceManifest = await readManifest(
+      await manifest(token, version + '-source', imageTypes),
+    );
+    assert.equal(source, image + '@' + sourceManifest.digest);
+    print('Verified source image', source);
+  }
   const address = image + '@' + index.digest;
   gh([
     'attestation',

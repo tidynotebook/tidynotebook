@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-await test('the image has complete target sources and notices', async () => {
+await test('the runtime image has target metadata and notices without the source archives', async () => {
   const source = await readFile(
     new URL('./compliance.mjs', import.meta.url),
     'utf8',
@@ -23,7 +23,7 @@ await test('the image has complete target sources and notices', async () => {
     ],
     { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 },
   );
-  assert.match(output, /Distribution sources and notices pass/);
+  assert.match(output, /Distribution metadata and notices pass/);
 });
 
 await test('the original binary record matches the pinned base before runner changes', () => {

@@ -123,6 +123,7 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
     'image',
     'image_main',
     'image_arm64',
+    'image_sources',
     'workflows',
   ]);
   assert.equal(record(jobs.image_arm64).needs, 'scope');
@@ -213,6 +214,7 @@ await test('checkResults rejects every failed, cancelled or skipped selected job
       image: { result: main ? 'skipped' : 'success' },
       image_main: { result: main ? 'success' : 'skipped' },
       image_arm64: { result: 'success' },
+      image_sources: { result: 'success' },
       workflows: { result: 'success' },
     };
     checkResults(jobs, main);
@@ -242,6 +244,7 @@ await test('release tag builds reach the registry by digest and publish one sign
   assert.deepEqual(Object.keys(jobs), [
     'build_amd64',
     'build_arm64',
+    'build_sources',
     'publish',
   ]);
   for (const [name, raw] of Object.entries(jobs)) {
@@ -286,14 +289,22 @@ await test('release tag builds reach the registry by digest and publish one sign
   assert.match(commands, /push-by-digest=true,.*push=true/);
   assert.doesNotMatch(commands, /--load|docker (?:save|load)|node --test/);
 
+  const source = record(jobs.build_sources);
+  assert.ok(Array.isArray(source.steps));
+  assert.equal(record(record(source.steps[1]).with).target, 'source-image');
   const publish = record(jobs.publish);
-  assert.deepEqual(publish.needs, ['build_amd64', 'build_arm64']);
+  assert.deepEqual(publish.needs, [
+    'build_amd64',
+    'build_arm64',
+    'build_sources',
+  ]);
   assert.ok(Array.isArray(publish.steps));
   const index = publish.steps.map(record).find((step) => step.id === 'index');
   assert.equal(index?.run, 'node tools/publish-core.mjs');
   assert.deepEqual(index?.env, {
     AMD64_DIGEST: '${{ needs.build_amd64.outputs.digest }}',
     ARM64_DIGEST: '${{ needs.build_arm64.outputs.digest }}',
+    SOURCE_DIGEST: '${{ needs.build_sources.outputs.digest }}',
   });
   const attest = publish.steps
     .map(record)

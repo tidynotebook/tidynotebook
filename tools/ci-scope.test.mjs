@@ -110,6 +110,7 @@ function results(source) {
     image: { result: 'skipped' },
     image_main: { result: 'skipped' },
     image_arm64: { result: 'skipped' },
+    image_sources: { result: 'skipped' },
     workflows: { result: 'skipped' },
   };
 }
@@ -135,6 +136,7 @@ await test('only main selects the image job with write access', () => {
   const jobs = results(true);
   jobs.scope.outputs.image = 'true';
   jobs.image_arm64.result = 'success';
+  jobs.image_sources.result = 'success';
   jobs.image_main.result = 'success';
   checkResults(jobs, true);
   assert.throws(() => checkResults(jobs, false), /image/);

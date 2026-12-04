@@ -50,6 +50,8 @@ It requires passing CI on the current `main` commit and prints the tag
 commands for that commit. Pushing the version tag builds and publishes the
 image. Then run `node tools/core-release.mjs verify vMAJOR.MINOR.PATCH` to
 verify public access and provenance, and get the release notes command.
+Keep the matching `VERSION-source` image publicly available for as long as
+the runtime image is available.
 If publication fails after the registry accepts a version, preserve the
 tag and the image digest. Recovery of that digest needs a separate reviewed
 workflow.

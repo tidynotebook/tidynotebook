@@ -13,7 +13,8 @@ export function imageCache(arch, env = process.env) {
     !env.ACTIONS_RESULTS_URL
   )
     return { from: [], to: [] };
-  const cache = `type=gha,version=2,scope=core-${arch},timeout=60s`;
+  const scope = env.CACHE_SCOPE === 'sources' ? 'sources' : arch;
+  const cache = `type=gha,version=2,scope=core-${scope},timeout=60s`;
   const write =
     env.CACHE_WRITE === 'true' &&
     env.GITHUB_REPOSITORY === 'tidynotebook/tidynotebook' &&

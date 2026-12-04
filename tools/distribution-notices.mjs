@@ -227,9 +227,25 @@ export async function writeNotices(entry, output, scope = 'server image') {
   await writeFile(join(output, 'THIRD-PARTY-NOTICES.txt'), notices + '\n');
   await writeFile(
     join(output, 'SOURCE.txt'),
-    `Scope: ${scope}.\nFirst-party source and build inputs are under AGPL-3.0-only.\nSource repository: https://github.com/tidynotebook/tidynotebook\nPublic releases identify the exact source commit in the release manifest.\n` +
+    `Scope: ${scope}.\nFirst-party source and build inputs are under AGPL-3.0-only.\nSource repository: https://github.com/tidynotebook/tidynotebook\nThe image revision identifies the exact source commit of a published release.\n` +
       (scope === 'server image'
-        ? "The image includes /app/licenses/core-source.tar.gz.\nSharp and libvips preferred source, upstream build scripts, patches and licenses are in /app/licenses/sharp-source.\nThe source manifest identifies the upstream packages, component versions and binary hashes.\nLicense texts for the embedded components are also in their source archives.\nYou may replace libvips with a compatible modified library and debug your changes.\nTo find the image path, run node -p \"require('node:module').createRequire(require.resolve('sharp')).resolve('@img/sharp-libvips-linux-' + process.arch + '/binary')\" from /app/server in the image.\nBind mount the replacement at that path, or copy it there in a derived image.\nUse the same shared library file name and ABI.\nDebian source descriptors and archives, Node source and release sums are in /app/licenses/base-source.\nThe fixed runner Debian source is in /app/licenses/runner-source.\nThe original base binary inventory is in base-source/original-binaries.json.\nThe runner manifest records only the fixed security package changes.\nDebian copyright notices stay in /usr/share/doc. Node and bundled library notices stay in /usr/local/LICENSE.\nOriginal base layer npm graph notices are in /app/licenses/base-npm.\nThe active runner filesystem excludes unused npm and npx tools.\nTo rebuild the application, unpack core-source.tar.gz and run docker build --target builder .\nUse dpkg-source -x with a Debian source descriptor to unpack its source and Debian build recipes.\nThe Node source archive includes BUILDING.md and the npm source tree.\n"
+        ? [
+            'The companion source image contains /licenses/core-source.tar.gz and the base-source, runner-source and sharp-source archives.',
+            'For a local build, use docker buildx build --target source-image --output type=local,dest=./corresponding-source .',
+            'The manifests here identify the source archives, upstream versions and binary hashes.',
+            'You may replace libvips with a compatible modified library and debug your changes.',
+            "To find the image path, run node -p \"require('node:module').createRequire(require.resolve('sharp')).resolve('@img/sharp-libvips-linux-' + process.arch + '/binary')\" from /app/server in the image.",
+            'Bind mount the replacement at that path, or copy it there in a derived image.',
+            'Use the same shared library file name and ABI.',
+            'Original base binaries are listed in base-source/original-binaries.json. The runner manifest records the fixed security package changes.',
+            'Debian copyright notices stay in /usr/share/doc. Node and bundled library notices stay in /usr/local/LICENSE.',
+            'Original base layer npm graph notices are in /app/licenses/base-npm.',
+            'The active runner filesystem excludes unused npm and npx tools.',
+            'To rebuild the application, unpack core-source.tar.gz and run docker build --target builder .',
+            'Use dpkg-source -x with a Debian source descriptor to unpack its source and Debian build recipes.',
+            'The Node source archive includes BUILDING.md and the npm source tree.',
+            '',
+          ].join('\n')
         : 'This browser output includes notices and first-party source directions.\nThe server image source bundle has a separate filesystem scope.\n'),
   );
 }

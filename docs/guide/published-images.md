@@ -110,6 +110,32 @@ The current `tools/ops/select-image.sh` uses `curl` over HTTPS to download the
 manifest and `jq` to check it. Older release checkouts can require the GitHub
 CLI instead. The commands above work without a GitHub login in either case.
 
+## Get the corresponding source
+
+Read `/app/licenses/SOURCE.txt` in the runtime image. When it gives a
+published source image, use that address. The public OCI package offers the
+runtime and source images without a login. The runtime index also records the
+source digest in its `io.github.tidynotebook.source-image` annotation.
+
+```bash
+(
+  set -euo pipefail
+  source_image='ghcr.io/tidynotebook/tidynotebook:VERSION-source'
+  docker pull --platform linux/amd64 "$source_image"
+  container="$(docker create --platform linux/amd64 "$source_image" /unused)"
+  trap 'docker rm "$container" >/dev/null' EXIT
+  mkdir -p corresponding-source
+  docker cp "$container:/licenses/." corresponding-source/
+)
+```
+
+Replace `VERSION` with the release version, without the leading `v`, or use
+the annotated source digest. The files apply to both runtime architectures.
+Docker extracts them without starting the source container. The extracted
+directory holds the application source and build inputs, plus the exact
+Debian, Node, Sharp, and libvips sources. Older images keep the source archives
+under `/app/licenses` in the runtime image.
+
 ## Pull and start
 
 ```bash
