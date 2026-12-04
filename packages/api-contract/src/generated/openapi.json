@@ -7710,6 +7710,149 @@
         }
       }
     },
+    "/api/workspaces/{workspaceId}/tasks/batch": {
+      "post": {
+        "operationId": "mutateTasks",
+        "summary": "Apply several task changes in one workspace.",
+        "description": "Run each item in order with the rules of its named task operation. Give the same taskId and body as a single write. A failed item does not block later items. Repeat the same body and mutation ID to retry an item.",
+        "tags": [
+          "tasks"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "operation",
+                        "body"
+                      ],
+                      "properties": {
+                        "operation": {
+                          "type": "string",
+                          "enum": [
+                            "createTask",
+                            "updateTask",
+                            "completeTask",
+                            "reopenTask",
+                            "trashTask",
+                            "restoreTask"
+                          ]
+                        },
+                        "taskId": {
+                          "$ref": "#/components/schemas/Uuid"
+                        },
+                        "body": {
+                          "type": "object",
+                          "description": "The body schema of the named operation applies to this item."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One result per item, in request order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "results"
+                  ],
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "result"
+                            ],
+                            "properties": {
+                              "result": {
+                                "$ref": "#/components/schemas/TaskMutation"
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "error"
+                            ],
+                            "properties": {
+                              "error": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
     "/api/workspaces/{workspaceId}/tasks/completions": {
       "get": {
         "operationId": "listCompletions",

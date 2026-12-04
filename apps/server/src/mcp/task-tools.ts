@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { OperationId } from '@notesapp/api-contract';
+import { compileSchema, type OperationId } from '@notesapp/api-contract';
+import type { Tool } from '@modelcontextprotocol/server';
 import { taskListSorts, workspaceRoles } from '@notesapp/core';
 import { toolMutationId } from './mutation-id.ts';
 import {
@@ -41,9 +42,7 @@ async function taskCall(
           ? 'This account is locked. Open the application to unlock it.'
           : reply.status === 429 || reply.status >= 500
             ? 'The server cannot finish the task request. Try again later.'
-            : record(reply.body).code === 'mutation_reused'
-              ? 'This request ID was already used for different input. Use a new request ID for a different change.'
-              : 'The task request is invalid. Check the field names, values and date formats.',
+            : taskError(record(reply.body).code),
     );
   return record(reply.body);
 }
@@ -302,6 +301,203 @@ const writeShape = objectSchema(
   },
   ['taskId', 'workspaceId', 'occurrenceId', 'revision', 'state', 'outcome'],
 );
+type TaskWrite = {
+  operation: Extract<
+    OperationId,
+    | 'createTask'
+    | 'updateTask'
+    | 'completeTask'
+    | 'reopenTask'
+    | 'trashTask'
+    | 'restoreTask'
+  >;
+  params: { workspaceId: string; taskId?: string };
+  body: Record<string, unknown>;
+};
+
+function taskWriteTool(
+  definition: Tool & { outputSchema: NonNullable<Tool['outputSchema']> },
+  operations: readonly OperationId[],
+  prepare: (
+    input: Record<string, unknown>,
+    call: ContractCall,
+    grantId?: string,
+  ) => TaskWrite | Promise<TaskWrite>,
+  invalidInput: string,
+) {
+  const batchRequestId =
+    definition.name === 'create_task' || definition.name === 'update_task';
+  const validateItem = compileSchema<Record<string, unknown>>(
+    definition.inputSchema,
+  );
+  const batchShape = objectSchema(
+    {
+      workspaceId: idSchema,
+      items: {
+        type: 'array',
+        minItems: 1,
+        maxItems: 20,
+        items: { type: 'object' },
+      },
+      ...(batchRequestId ? { requestId: idSchema } : {}),
+    },
+    batchRequestId
+      ? ['workspaceId', 'items', 'requestId']
+      : ['workspaceId', 'items'],
+  );
+  return writeTool(
+    {
+      ...definition,
+      description: `${definition.description ?? ''} For up to 20 items, give one workspaceId and an items array with the single-call fields.${batchRequestId ? ' Give one requestId for the batch.' : ''}`,
+      inputSchema: {
+        type: 'object',
+        oneOf: [definition.inputSchema, batchShape],
+      },
+      outputSchema: {
+        type: 'object',
+        oneOf: [
+          definition.outputSchema,
+          objectSchema(
+            {
+              results: {
+                type: 'array',
+                items: objectSchema(
+                  {
+                    index: { type: 'integer' },
+                    result: { type: 'object' },
+                    error: string,
+                  },
+                  ['index'],
+                ),
+              },
+              tasksOmitted: { type: 'boolean' },
+            },
+            ['results'],
+          ),
+        ],
+      },
+    },
+    [...operations, 'mutateTasks'],
+    async (input, call, grantId) => {
+      if (!Array.isArray(input.items)) {
+        const { operation, params, body } = await prepare(input, call, grantId);
+        return projectWrite(
+          operation,
+          await taskCall(call, operation, { params, body }),
+        );
+      }
+      const workspaceId = text(input, 'workspaceId');
+      const prepared: { index: number; write: TaskWrite }[] = [];
+      const results: {
+        index: number;
+        result?: Record<string, unknown>;
+        error?: string;
+      }[] = [];
+      const items: readonly unknown[] = input.items;
+      for (const [index, item] of items.entries()) {
+        const fields = record(item);
+        const requestId =
+          fields.requestId ??
+          (batchRequestId
+            ? toolMutationId(grantId, `${definition.name}:item`, {
+                workspaceId,
+                requestId: input.requestId,
+                index,
+              })
+            : undefined);
+        const candidate = {
+          ...fields,
+          workspaceId,
+          ...(requestId === undefined ? {} : { requestId }),
+        };
+        if (
+          (fields.workspaceId !== undefined &&
+            fields.workspaceId !== workspaceId) ||
+          !validateItem(candidate)
+        ) {
+          results.push({
+            index,
+            error: `Check this item and its workspace. ${invalidInput}`,
+          });
+          continue;
+        }
+        prepared.push({
+          index,
+          write: await prepare(candidate, call, grantId),
+        });
+      }
+      if (prepared.length) {
+        const reply = await taskCall(call, 'mutateTasks', {
+          params: { workspaceId },
+          body: {
+            items: prepared.map(({ write }) => ({
+              operation: write.operation,
+              ...(write.params.taskId === undefined
+                ? {}
+                : { taskId: write.params.taskId }),
+              body: write.body,
+            })),
+          },
+        });
+        const answers = rows(reply, 'results');
+        if (answers.length !== prepared.length)
+          throw new Error('A task result is missing.');
+        for (const [i, { index, write }] of prepared.entries()) {
+          const answer = answers[i];
+          if (!answer) throw new Error('A task result is missing.');
+          try {
+            if (answer.error) throw new ToolFailure(taskError(answer.error));
+            results.push({
+              index,
+              result: projectWrite(write.operation, record(answer.result)),
+            });
+          } catch (error) {
+            if (!(error instanceof ToolFailure)) throw error;
+            results.push({ index, error: error.message });
+          }
+        }
+      }
+      results.sort((left, right) => left.index - right.index);
+      if (fits({ results })) return { results };
+      return {
+        results: results.map((row) => {
+          if (!row.result) return row;
+          const {
+            task: _task,
+            descriptionOmitted: _omitted,
+            ...result
+          } = row.result;
+          return { ...row, result };
+        }),
+        tasksOmitted: true,
+      };
+    },
+    'tasks:write',
+    invalidInput,
+  );
+}
+
+function taskError(code: unknown): string {
+  if (code === 'mutation_reused')
+    return 'This request ID was already used for different input. Use a new request ID for a different change.';
+  if (code === 'forbidden' || code === 'not_found')
+    return 'The task or workspace is unavailable. Check your access.';
+  return 'The task request is invalid. Check the field names, values and date formats.';
+}
+
+function projectWrite(
+  operation: TaskWrite['operation'],
+  answer: Record<string, unknown>,
+) {
+  if (answer.kind === 'refused' && answer.reason === 'stale_revision')
+    throw new ToolFailure(
+      'The task changed. Read it with list_tasks in get mode and use its current revision.',
+    );
+  const saved = writeResult(answer);
+  return operation === 'trashTask' || operation === 'restoreTask'
+    ? { ...saved, trashedAt: record(answer.task).trashedAt }
+    : saved;
+}
 function writeResult(answer: Record<string, unknown>) {
   if (answer.kind === 'refused') {
     const messages: Record<string, string> = {
@@ -364,7 +560,7 @@ const reminderInput = {
     ),
   ],
 };
-const createTask = writeTool(
+const createTask = taskWriteTool(
   {
     name: 'create_task',
     description:
@@ -406,7 +602,8 @@ const createTask = writeTool(
           };
         })
       : [];
-    const answer = await taskCall(call, 'createTask', {
+    return {
+      operation: 'createTask',
       params: { workspaceId },
       body: {
         ...fields,
@@ -417,10 +614,8 @@ const createTask = writeTool(
         position: 'z',
         reminders: mapped,
       },
-    });
-    return writeResult(answer);
+    };
   },
-  'tasks:write',
   'Give a title. For a deadline, give due.date as YYYY-MM-DD and optional due.time as HH:mm. Use the local time for the task and leave out zone names and offsets.',
 );
 
@@ -430,7 +625,7 @@ const target = {
   seenRevision: revision,
 };
 const targetKeys = ['workspaceId', 'taskId', 'seenRevision'];
-const updateTask = writeTool(
+const updateTask = taskWriteTool(
   {
     name: 'update_task',
     description:
@@ -475,7 +670,7 @@ const updateTask = writeTool(
     annotations: { destructiveHint: true, idempotentHint: false },
   },
   ['updateTask'],
-  async (input, call, grantId) => {
+  (input, _call, grantId) => {
     const { requestId, seenRevision } = input;
     const workspaceId = text(input, 'workspaceId');
     const taskId = text(input, 'taskId');
@@ -492,7 +687,8 @@ const updateTask = writeTool(
         : seenRevision === undefined
           ? randomUUID()
           : toolMutationId(grantId, 'update_task', input);
-    const answer = await taskCall(call, 'updateTask', {
+    return {
+      operation: 'updateTask',
       params: { workspaceId, taskId },
       body: {
         mutationId,
@@ -505,13 +701,11 @@ const updateTask = writeTool(
               ? { ...command, nextOccurrenceId: mutationId }
               : command,
       },
-    });
-    return writeResult(answer);
+    };
   },
-  'tasks:write',
   'Give workspaceId, taskId and command. To change fields, set command.kind to edit and give command.fields.',
 );
-const completeTask = writeTool(
+const completeTask = taskWriteTool(
   {
     name: 'complete_task',
     description:
@@ -533,33 +727,28 @@ const completeTask = writeTool(
     annotations: { destructiveHint: true },
   },
   ['completeTask', 'reopenTask'],
-  async (input, call, grantId) => {
+  (input, _call, grantId) => {
     const mutationId = toolMutationId(grantId, 'complete_task', input),
       reopen = input.action === 'reopen';
-    const answer = await taskCall(
-      call,
-      reopen ? 'reopenTask' : 'completeTask',
-      {
-        params: {
-          workspaceId: text(input, 'workspaceId'),
-          taskId: text(input, 'taskId'),
-        },
-        body: {
-          mutationId,
-          deviceId: 'mcp',
-          seenRevision: input.seenRevision,
-          ...(reopen
-            ? { completionId: input.completionId }
-            : { occurrenceId: input.occurrenceId, completionId: mutationId }),
-        },
+    return {
+      operation: reopen ? 'reopenTask' : 'completeTask',
+      params: {
+        workspaceId: text(input, 'workspaceId'),
+        taskId: text(input, 'taskId'),
       },
-    );
-    return writeResult(answer);
+      body: {
+        mutationId,
+        deviceId: 'mcp',
+        seenRevision: input.seenRevision,
+        ...(reopen
+          ? { completionId: input.completionId }
+          : { occurrenceId: input.occurrenceId, completionId: mutationId }),
+      },
+    };
   },
-  'tasks:write',
   'Give workspaceId, taskId and seenRevision. To complete, give occurrenceId. To reopen, set action to reopen and give completionId.',
 );
-const deleteTask = writeTool(
+const deleteTask = taskWriteTool(
   {
     name: 'delete_task',
     description:
@@ -578,7 +767,7 @@ const deleteTask = writeTool(
     annotations: { destructiveHint: true },
   },
   ['trashTask', 'restoreTask'],
-  async (input, call, grantId) => {
+  (input, _call, grantId) => {
     const workspaceId = text(input, 'workspaceId');
     const taskId = text(input, 'taskId');
     const action = input.action === 'restore' ? 'restore' : 'trash';
@@ -589,27 +778,18 @@ const deleteTask = writeTool(
       action,
       seenRevision,
     });
-    const answer = await taskCall(
-      call,
-      action === 'restore' ? 'restoreTask' : 'trashTask',
-      {
-        params: { workspaceId, taskId },
-        body: {
-          mutationId,
-          deviceId: 'mcp',
-          seenRevision,
-          requireCurrentRevision: true,
-          ...(action === 'trash' ? { trashToken: mutationId } : {}),
-        },
+    return {
+      operation: action === 'restore' ? 'restoreTask' : 'trashTask',
+      params: { workspaceId, taskId },
+      body: {
+        mutationId,
+        deviceId: 'mcp',
+        seenRevision,
+        requireCurrentRevision: true,
+        ...(action === 'trash' ? { trashToken: mutationId } : {}),
       },
-    );
-    if (answer.kind === 'refused' && answer.reason === 'stale_revision')
-      throw new ToolFailure(
-        'The task changed. Read it with list_tasks in get mode and use its current revision.',
-      );
-    return { ...writeResult(answer), trashedAt: record(answer.task).trashedAt };
+    };
   },
-  'tasks:write',
   'Give workspaceId, taskId and seenRevision. Set action to restore to bring the task back from Trash.',
 );
 export const taskTools = [
