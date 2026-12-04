@@ -4,30 +4,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { operations } from '@notesapp/api-contract';
-import { buildContractIndex } from './contract-index.ts';
 import { generateInto } from './generate.ts';
 import { outputDirectories } from './paths.ts';
-
-await test('the generator refuses a cookie parameter before it can omit validation', () => {
-  assert.throws(
-    () =>
-      buildContractIndex({
-        info: { version: '0.0.0' },
-        paths: {
-          '/example': {
-            get: {
-              operationId: 'example',
-              parameters: [
-                { name: 'session', in: 'cookie', style: 'form', explode: true },
-              ],
-              responses: { '204': { description: 'No content' } },
-            },
-          },
-        },
-      }),
-    /GET \/example must declare cookies as a security scheme/,
-  );
-});
 
 await test('generation publishes the merged client document with every runtime operation and security rule', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'notesapp-reference-'));

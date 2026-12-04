@@ -64,6 +64,25 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
   );
   const staticSteps = record(jobs.static).steps;
   assert.ok(Array.isArray(staticSteps));
+  const staticActions = staticSteps.map(record);
+  const checkout = staticActions.find((step) =>
+    String(step.uses).startsWith('actions/checkout@'),
+  );
+  assert.equal(record(checkout?.with)['fetch-depth'], undefined);
+  const fetchComparison = staticActions.find(
+    (step) => step.name === 'Fetch comparison commit',
+  );
+  assert.equal(
+    String(fetchComparison?.run),
+    'git fetch --depth=1 --no-tags origin "$COMPARISON_BASE"',
+  );
+  const migrationHistory = staticActions.find(
+    (step) => step.name === 'Check migration history',
+  );
+  assert.equal(
+    record(migrationHistory?.env).COMPARISON_BASE,
+    '${{ needs.scope.outputs.comparison }}',
+  );
   const documents = staticSteps
     .map(record)
     .find((step) => step.name === 'Check documents');

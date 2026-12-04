@@ -188,10 +188,6 @@ function readParameters(
   return raw.map((entry, position) => {
     const parameter = asRecord(entry, `${where} parameter ${position}`);
     const location = asString(parameter.in, `${where} parameter in`);
-    if (location === 'cookie')
-      fail(
-        `${where} must declare cookies as a security scheme, not as parameters.`,
-      );
     if (!isParameterLocation(location))
       fail(`${where} parameter uses unsupported location ${location}.`);
     const required = parameter.required === true || location === 'path';

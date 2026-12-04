@@ -12,6 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { checkResults } from './ci-check.mjs';
 
 await test('only named documents take the short path', () => {
@@ -403,30 +404,47 @@ await test('the total search budget returns no base even if an API request hangs
   assert.equal(signal?.aborted, true);
 });
 
-await test('the scope command ignores event.before and emits an empty base without push proof', (t) => {
+await test('comparison uses the protected tree without treating it as push proof', (t) => {
   const directory = mkdtempSync(join(tmpdir(), 'scope-event-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
+  /** @param {string[]} args */
+  const git = (...args) =>
+    execFileSync('git', args, { cwd: directory, encoding: 'utf8' }).trim();
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.email', 'test@example.com');
+  git('config', 'user.name', 'Test');
+  git('commit', '--allow-empty', '-qm', 'test: base');
+  const base = git('rev-parse', 'HEAD');
+  git('commit', '--allow-empty', '-qm', 'test: main moves on');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  git('checkout', '-qb', 'topic', base);
+  git('commit', '--allow-empty', '-qm', 'test: branch work');
   const event = join(directory, 'event.json');
-  writeFileSync(event, JSON.stringify({ before: 'a'.repeat(40) }));
-  for (const name of [
-    'push',
-    'workflow_dispatch',
-    'schedule',
-    'workflow_run',
+  const before = 'a'.repeat(40);
+  writeFileSync(event, JSON.stringify({ before }));
+  const scope = fileURLToPath(new URL('./ci-scope.mjs', import.meta.url));
+  for (const [name, ref, comparison] of [
+    ['push', 'refs/heads/main', before],
+    ['push', 'refs/heads/topic', base],
+    ['workflow_dispatch', 'refs/heads/main', base],
+    ['schedule', 'refs/heads/main', base],
   ]) {
-    const output = join(directory, `${name}.txt`);
-    execFileSync(process.execPath, ['tools/ci-scope.mjs'], {
+    const output = join(directory, 'output.txt');
+    execFileSync(process.execPath, [scope], {
+      cwd: directory,
       env: {
         ...process.env,
         GITHUB_EVENT_NAME: name,
         GITHUB_EVENT_PATH: event,
         GITHUB_OUTPUT: output,
+        GITHUB_REF: ref,
         GITHUB_TOKEN: '',
       },
     });
     assert.equal(
       readFileSync(output, 'utf8'),
-      'base=\nsource=true\nimage=true\nworkflows=true\n',
+      `base=\ncomparison=${comparison}\nsource=true\nimage=true\nworkflows=true\n`,
     );
+    rmSync(output);
   }
 });

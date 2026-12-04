@@ -186,6 +186,20 @@ export function firstParentAncestors(cwd = process.cwd()) {
   }
 }
 
+/** The protected tree at the start of this change.
+ * @param {string | undefined} eventName
+ * @param {string | undefined} ref
+ * @param {Record<string, unknown>} event */
+function migrationBase(eventName, ref, event) {
+  if (eventName === 'pull_request')
+    return record(record(event.pull_request).base).sha;
+  if (ref === 'refs/heads/main')
+    return eventName === 'push' ? event.before : firstParentAncestors()[0];
+  return execFileSync('git', ['merge-base', 'HEAD', 'origin/main'], {
+    encoding: 'utf8',
+  }).trim();
+}
+
 /** Only a proven ancestor permits a short push diff within the time budget.
  * @param {string[]} ancestors
  * @param {(sha:string, signal:AbortSignal) => Promise<boolean>} [check]
@@ -243,8 +257,21 @@ if (import.meta.main) {
   const paths = changedPaths(baseSha);
   const basePassed = pullRequest || baseSha !== undefined;
   const impact = checkedImpact(paths, basePassed);
+  const comparison = impact.documentsOnly
+    ? baseSha
+    : migrationBase(
+        process.env.GITHUB_EVENT_NAME,
+        process.env.GITHUB_REF,
+        event,
+      );
+  if (
+    typeof comparison !== 'string' ||
+    !/^[a-f0-9]{40}$/.test(comparison) ||
+    /^0+$/.test(comparison)
+  )
+    throw new Error('The comparison commit is missing.');
   appendFileSync(
     outputPath,
-    `base=${baseSha ?? ''}\nsource=${!impact.documentsOnly}\nimage=${impact.image}\nworkflows=${impact.workflows}\n`,
+    `base=${baseSha ?? ''}\ncomparison=${comparison}\nsource=${!impact.documentsOnly}\nimage=${impact.image}\nworkflows=${impact.workflows}\n`,
   );
 }
