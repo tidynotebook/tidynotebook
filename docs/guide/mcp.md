@@ -247,8 +247,30 @@ only the date. The account can add an automatic reminder for a timed
 deadline. Find reminders by kind or ID.
 
 A stable `source.key` returns the existing task on a repeated creation from
-the same client in the same workspace. To reopen a task, use the revision and
-completion ID from the last completion.
+the same client in the same workspace. You can also give `create_task` a
+`requestId` UUID. This makes a retry return the saved result even when you
+create a task without a source key. Reuse the same ID and input if you lose
+the response.
+
+To change fields, use `update_task` with `workspaceId`, `taskId` and
+`command: { "kind": "edit", "fields": { ... } }`. Omit `seenRevision` to edit
+the current task. Give the revision from a previous read or write to detect
+field conflicts. The result names any fields another write changed first.
+Give a `requestId` UUID to retry the same request if you lose the response.
+The result includes the saved task. Large descriptions can be omitted from
+that result and marked with `descriptionOmitted`.
+
+Use `fields.source` to update `url` or `key`. Set a field to `null` to clear
+it, or set `source` to `null` to clear both. A source key is unique to one
+app and workspace. Use the app that owns a key to change or clear it. An app
+with task write access can still edit the source URL.
+
+Set `command.kind` to `setReminder` and give a `reminder` to add it. The
+server generates its ID. Give an existing reminder ID in `command.id` to
+replace that reminder. The result gives the new ID. To remove a reminder,
+set `command.kind` to `removeReminder` and give its ID.
+
+To reopen a task, use the revision and completion ID from the last completion.
 
 Use `delete_task` with `workspaceId`, `taskId` and the current `seenRevision`
 to move a task to Trash. The result includes `trashedAt` and the new revision.

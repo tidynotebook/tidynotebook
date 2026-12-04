@@ -1200,6 +1200,186 @@ try {
       );
     }
   });
+  await test('task edits save source fields and reminders without a prior read', async () => {
+    const tasks = await token('tasks:read tasks:write');
+    const anotherApp = await token('tasks:read tasks:write');
+    const create = {
+      workspaceId,
+      title: 'File a receipt',
+      due: { date: '2031-02-03', time: '10:00' },
+      source: { url: 'https://example.test/old' },
+      requestId: randomUUID(),
+    };
+    const made = success(
+      await callRead('create_task', create, 'modern', tasks),
+    );
+    assert.deepEqual(
+      success(await callRead('create_task', create, 'legacy', tasks)),
+      made,
+    );
+    const conflict = await callRead(
+      'create_task',
+      { ...create, title: 'Second task' },
+      'legacy',
+      tasks,
+    );
+    assert.equal(conflict.isError, true);
+    assert.match(
+      JSON.stringify(conflict.content),
+      /This request ID was already used/,
+    );
+
+    const target = { workspaceId, taskId: made.taskId };
+    const edit = {
+      ...target,
+      requestId: randomUUID(),
+      command: {
+        kind: 'edit',
+        fields: {
+          description: 'Submit it tomorrow.',
+          source: { key: 'receipt-12' },
+        },
+      },
+    };
+    const changed = success(
+      await callRead('update_task', edit, 'legacy', tasks),
+    );
+    const saved = object(changed.task);
+    assert.equal(saved.description, edit.command.fields.description);
+    const savedSource = object(saved.source);
+    assert.equal(savedSource.key, 'receipt-12');
+    assert.equal(savedSource.url, create.source.url);
+    assert.ok(savedSource.clientId);
+    assert.deepEqual(
+      success(await callRead('update_task', edit, 'modern', tasks)),
+      changed,
+    );
+    const already = success(
+      await callRead(
+        'create_task',
+        {
+          workspaceId,
+          title: 'Look up the receipt',
+          source: { key: 'receipt-12' },
+        },
+        'modern',
+        tasks,
+      ),
+    );
+    assert.equal(already.taskId, made.taskId);
+    const second = success(
+      await callRead(
+        'create_task',
+        {
+          workspaceId,
+          title: 'Another task',
+          source: { key: 'in-use' },
+        },
+        'modern',
+        tasks,
+      ),
+    );
+    assert.notEqual(second.taskId, made.taskId);
+
+    const editFields = (
+      fields: Record<string, unknown>,
+      extra = {},
+      credential = tasks,
+    ) =>
+      callRead(
+        'update_task',
+        { ...target, ...extra, command: { kind: 'edit', fields } },
+        'modern',
+        credential,
+      );
+    for (const [credential, key, message] of [
+      [tasks, 'in-use', /already uses that source key/],
+      [anotherApp, 'foreign-key', /Another app owns this source key/],
+    ] as const) {
+      const refused = await editFields({ source: { key } }, {}, credential);
+      assert.equal(refused.isError, true);
+      assert.match(JSON.stringify(refused.content), message);
+    }
+    const updatedUrl = success(
+      await editFields({ source: { url: null } }, {}, anotherApp),
+    );
+    assert.deepEqual(object(object(updatedUrl.task).source), {
+      ...savedSource,
+      url: null,
+    });
+    const stale = success(
+      await editFields(
+        { source: { key: 'stale' }, priority: 2 },
+        { seenRevision: made.revision },
+      ),
+    );
+    assert.deepEqual(stale.conflicts, ['source']);
+    assert.equal(object(stale.task).priority, 2);
+    assert.equal(object(object(stale.task).source).key, 'receipt-12');
+    const cleared = success(await editFields({ source: null }));
+    assert.equal(object(cleared.task).source, null);
+
+    const reminder = {
+      ...target,
+      requestId: randomUUID(),
+      command: {
+        kind: 'setReminder',
+        reminder: { kind: 'relative', minutes: 20 },
+      },
+    };
+    const withReminder = success(
+      await callRead('update_task', reminder, 'modern', tasks),
+    );
+    const added = items(object(withReminder.task), 'reminders').find(
+      (item) => item.kind === 'relative',
+    );
+    assert.ok(added);
+    assert.equal(added.minutes, 20);
+    assert.deepEqual(
+      success(await callRead('update_task', reminder, 'legacy', tasks)),
+      withReminder,
+    );
+    const replacement = success(
+      await callRead(
+        'update_task',
+        {
+          ...target,
+          command: {
+            kind: 'setReminder',
+            id: added.id,
+            reminder: { kind: 'absolute', date: '2031-02-02', time: '10:00' },
+          },
+        },
+        'modern',
+        tasks,
+      ),
+    );
+    const reminders = items(object(replacement.task), 'reminders');
+    assert.equal(
+      reminders.some((entry) => entry.id === added.id),
+      false,
+    );
+    const absolute = reminders.find((entry) => entry.kind === 'absolute');
+    assert.ok(absolute);
+    assert.equal(absolute.occurrenceId, made.occurrenceId);
+    const removed = success(
+      await callRead(
+        'update_task',
+        {
+          ...target,
+          command: { kind: 'removeReminder', id: absolute.id },
+        },
+        'legacy',
+        tasks,
+      ),
+    );
+    assert.equal(
+      items(object(removed.task), 'reminders').some(
+        (entry) => entry.id === absolute.id,
+      ),
+      false,
+    );
+  });
   await test('each production read tool serves real notes through both protocol eras', async () => {
     for (const era of ['modern', 'legacy']) {
       const workspaces = success(await callRead('list_workspaces', {}, era));

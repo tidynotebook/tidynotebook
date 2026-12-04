@@ -1,5 +1,5 @@
 type: object
-description: Change one task at the revision the device saw.
+description: Change one task. Give the revision to check for concurrent changes.
 additionalProperties: false
 properties:
   mutationId:
@@ -50,6 +50,8 @@ properties:
                 oneOf:
                   - $ref: ./TaskRepeat.yaml
                   - type: 'null'
+              source:
+                $ref: ./TaskSourceChange.yaml
             minProperties: 1
           nextOccurrenceId:
             $ref: ./Uuid.yaml
@@ -70,6 +72,17 @@ properties:
           - kind
           - reminder
       - type: object
+        description: Add a reminder or replace the reminder with the given ID.
+        additionalProperties: false
+        properties:
+          kind:
+            const: setReminder
+          id:
+            $ref: ./Uuid.yaml
+          reminder:
+            $ref: ./TaskReminderSetting.yaml
+        required: [kind, reminder]
+      - type: object
         description: A change to one task.
         additionalProperties: false
         properties:
@@ -85,5 +98,4 @@ properties:
 required:
   - mutationId
   - deviceId
-  - seenRevision
   - command

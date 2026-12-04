@@ -104,10 +104,18 @@ export function applyPendingTasks(
         default: {
           const edit =
             command.operation === 'updateTask'
-              ? {
-                  ...command.body.command,
-                  seenRevision: command.body.seenRevision,
-                }
+              ? command.body.command.kind === 'setReminder'
+                ? {
+                    kind: 'setReminder' as const,
+                    id: command.body.mutationId,
+                    replaceId: command.body.command.id,
+                    reminder: command.body.command.reminder,
+                    seenRevision: command.body.seenRevision,
+                  }
+                : {
+                    ...command.body.command,
+                    seenRevision: command.body.seenRevision,
+                  }
               : command.operation === 'trashTask'
                 ? {
                     kind: 'trash' as const,

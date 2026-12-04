@@ -96,11 +96,18 @@ await test('the production registry pins the scopes and operations of every note
         'complete_task',
         'delete_task',
       ].includes(tool.definition.name),
-      idempotentHint: tool.definition.name !== 'create_task',
+      idempotentHint: !['create_task', 'update_task'].includes(
+        tool.definition.name,
+      ),
       openWorldHint: false,
     });
   }
   checkToolRegistry(mcpTools);
+});
+
+await test('the tool list fits below its size before task editing and Trash support', () => {
+  const tools = mcpTools.map(({ definition }) => definition);
+  assert.ok(Buffer.byteLength(JSON.stringify({ tools })) < 52_996);
 });
 const definition = {
   name: 'test_only',

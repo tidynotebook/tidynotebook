@@ -716,6 +716,8 @@ export {
   applyTaskCommand,
   type TaskCommand,
   type TaskCommandContext,
+  type TaskEditField,
+  type TaskReminderSetting,
   type TaskOutcome,
 } from './tasks/commands.ts';
 export {
