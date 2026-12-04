@@ -7,6 +7,16 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.31.3 - 2026-12-04
+
+### Fixed
+
+- Long task titles, descriptions, and source names stay within the task list on desktop and phone screens. ([PR 782](https://github.com/tidynotebook/tidynotebook/pull/782))
+
+### Operator changes
+
+- The smaller container image links to the application source and exact upstream source versions. The release workflow publishes both CPU architectures by digest. This release has no database migrations. ([PR 775](https://github.com/tidynotebook/tidynotebook/pull/775), [PR 781](https://github.com/tidynotebook/tidynotebook/pull/781))
+
 ## 0.31.2 - 2026-12-04
 
 ### Added

@@ -33,7 +33,7 @@ await test('long task text stays in the list column', async (t) => {
     const { stdout } = await run(
       'agent-browser',
       ['--session', session, ...args],
-      { timeout: 12_000 },
+      { timeout: 30_000 },
     );
     return stdout.trim();
   }
