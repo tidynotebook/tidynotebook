@@ -78,6 +78,7 @@ export function Toast({
   children,
   align,
   announce = true,
+  truncateMessage = false,
   ...interaction
 }: Pick<
   ComponentPropsWithRef<'div'>,
@@ -86,6 +87,7 @@ export function Toast({
   readonly message: string;
   readonly align?: 'end';
   readonly announce?: boolean;
+  readonly truncateMessage?: boolean;
   /** The one action of the toast, such as Undo. */
   readonly children?: ReactNode | undefined;
 }): ReactNode {
@@ -94,10 +96,10 @@ export function Toast({
     <div
       {...interaction}
       role={announce ? 'status' : undefined}
-      className={`pointer-events-auto flex w-full max-w-md flex-wrap items-center gap-4 rounded-lg border border-overlay-edge bg-overlay p-3 coarse:p-4 text-body text-strong shadow-overlay ${transitionRaise}`}
+      className={`pointer-events-auto flex w-full max-w-md ${truncateMessage ? 'flex-nowrap' : 'flex-wrap'} items-center gap-4 rounded-lg border border-overlay-edge bg-overlay p-3 coarse:p-4 text-body text-strong shadow-overlay ${transitionRaise}`}
     >
       <span
-        className="min-w-0 flex-1 break-words coarse:basis-40"
+        className={`min-w-0 flex-1 ${truncateMessage ? 'truncate' : 'break-words coarse:basis-40'}`}
         data-toast-message=""
       >
         {message}

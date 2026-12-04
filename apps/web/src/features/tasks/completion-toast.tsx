@@ -16,7 +16,7 @@ export function TaskCompletionToast({
   const message = notice
     ? notice.undoFailed
       ? `Could not undo completion of ${notice.task.title}. Try again.`
-      : `${notice.task.title} completed.`
+      : `Completed "${notice.task.title}".`
     : '';
   return (
     <>
@@ -86,6 +86,7 @@ function TaskCompletionToastCard({
       message={message}
       align="end"
       announce={false}
+      truncateMessage
       onFocus={(event) => {
         previousFocus.current =
           event.relatedTarget instanceof HTMLElement

@@ -13,6 +13,7 @@ import {
   Button,
   DialogHeaderAction,
   DialogBody,
+  DialogFooter,
   Notice,
   Inline,
   Stack,
@@ -223,6 +224,11 @@ export function TaskDetails({
       reportLink={setLinkMessage}
     />
   );
+  const completionAction = !readOnly && (!done || completion) && (
+    <Button full onClick={() => void complete(completion)}>
+      {done || checking ? 'Reopen' : 'Complete'}
+    </Button>
+  );
   const content = (
     <Stack
       ref={panel}
@@ -347,11 +353,7 @@ export function TaskDetails({
             created.time}
         .
       </span>
-      {(phone || done) && !readOnly && (!done || completion) && (
-        <Button full onClick={() => void complete(completion)}>
-          {done || checking ? 'Reopen' : 'Complete'}
-        </Button>
-      )}
+      {!phone && done && completionAction}
       {task.source?.url && /^https?:\/\//i.test(task.source.url) && (
         <a href={task.source.url} target="_blank" rel="noreferrer">
           Open source
@@ -359,5 +361,12 @@ export function TaskDetails({
       )}
     </Stack>
   );
-  return phone ? <DialogBody>{content}</DialogBody> : content;
+  return phone ? (
+    <>
+      <DialogBody>{content}</DialogBody>
+      {completionAction && <DialogFooter>{completionAction}</DialogFooter>}
+    </>
+  ) : (
+    content
+  );
 }

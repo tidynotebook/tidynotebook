@@ -11,8 +11,9 @@ assert.ok(
 const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
 const inbox = new URL(`/w/${workspace}/tasks/inbox`, origin).href;
 const suffix = randomUUID().slice(0, 8);
-const first = `Review the draft ${suffix}`;
+const first = `Review the draft with the design team and confirm all drawing changes for the next project meeting ${suffix}`;
 const second = `Send the draft ${suffix}`;
+const completedMessage = `Completed "${first}".`;
 const add = '.ui-page-header button[aria-controls="task-line"]';
 const submit = '#task-line button[type="submit"]';
 const named = (name: string) => `button[aria-label=${JSON.stringify(name)}]`;
@@ -30,7 +31,7 @@ function browser(...args: string[]) {
 }
 
 function waitFor(script: string) {
-  browser('wait', '--timeout', '8000', '--fn', script);
+  browser('wait', '--timeout', '8000', '--fn', `Boolean(${script})`);
 }
 
 const find = (selector: string) =>
@@ -76,14 +77,11 @@ assert.ok(
   Number(browser('eval', `${followingRow}.getBoundingClientRect().top`)) <
     Number(initialTop),
 );
-assert.equal(
-  browser('get', 'text', '[data-toast-message]'),
-  `${first} completed.`,
-);
+assert.equal(browser('get', 'text', '[data-toast-message]'), completedMessage);
 assert.equal(
   browser(
     'eval',
-    `Array.from(document.querySelectorAll('[role="status"]')).some(node => node.textContent.includes(${JSON.stringify(`${first} completed.`)}))`,
+    `Array.from(document.querySelectorAll('[role="status"]')).some(node => node.textContent.includes(${JSON.stringify(completedMessage)}))`,
   ),
   'true',
 );
@@ -130,6 +128,21 @@ assert.equal(
     `getComputedStyle(${checkedFirst}.closest('[data-task-motion]')).transitionDuration`,
   ),
   '"0s"',
+);
+waitFor(`${find(undoFirst)} && ${find('[data-phone-sheet-footer]')}`);
+assert.equal(
+  browser(
+    'eval',
+    `(() => {
+  const message = ${find('[data-toast-message]')};
+  const undo = ${find(undoFirst)};
+  const footer = ${find('[data-phone-sheet-footer]')};
+  return getComputedStyle(message).textOverflow === 'ellipsis' &&
+    message.scrollWidth > message.clientWidth &&
+    undo.getBoundingClientRect().bottom < footer.getBoundingClientRect().top;
+})()`,
+  ),
+  'true',
 );
 waitFor(`!${checkedFirst}`);
 browser('wait', undoFirst);
