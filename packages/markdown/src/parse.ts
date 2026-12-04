@@ -35,7 +35,7 @@
  * extraction functions in `./links.ts` add it back, and their ranges always
  * address the string the caller passed in.
  */
-import type { Root } from 'mdast';
+import type { Nodes, Root } from 'mdast';
 import remarkFrontmatter from 'remark-frontmatter';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -96,6 +96,44 @@ function remarkMathParens(this: Processor): undefined {
 }
 
 const markdownProcessor = createMarkdownProcessor().freeze();
+
+const destinationRanges = new WeakMap<Nodes, { from: number; to: number }>();
+
+function remarkDestinationRanges(this: Processor): void {
+  const extensions = (this.data().fromMarkdownExtensions ??= []);
+  type Extension = Exclude<(typeof extensions)[number], unknown[]>;
+  const record: NonNullable<Extension['exit']>[string] = function (token) {
+    const node = this.stack.at(-1);
+    if (
+      node?.type !== 'link' &&
+      node?.type !== 'image' &&
+      node?.type !== 'definition'
+    )
+      return;
+    const delimiter = token.type.endsWith('Literal') ? 1 : 0;
+    destinationRanges.set(node, {
+      from: token.start.offset + delimiter,
+      to: token.end.offset - delimiter,
+    });
+  };
+  extensions.push({
+    exit: {
+      resourceDestinationLiteral: record,
+      resourceDestinationRaw: record,
+      definitionDestinationLiteral: record,
+      definitionDestinationRaw: record,
+    },
+  });
+}
+
+const rewriteProcessor = markdownProcessor()
+  .use(remarkDestinationRanges)
+  .freeze();
+
+export function linkDestinationRange(node: Nodes, shift: number) {
+  const range = destinationRanges.get(node);
+  return range && { from: range.from + shift, to: range.to + shift };
+}
 
 /**
  * The names of the inline constructs that a parse of the blocks alone turns
@@ -228,9 +266,15 @@ export function limitsOfMeasure(measure: PartsMeasure): LineLimits {
  * limit of `./limits.ts`. Every other entry point of this package parses
  * through here, so all of them are bounded.
  */
-export function parseMarkdown(source: string): Root {
+export function parseMarkdown(
+  source: string,
+  options?: { trackDestinations: boolean },
+): Root {
   assertBeforeParse(source);
-  const tree = markdownProcessor.parse(source);
+  const parser = options?.trackDestinations
+    ? rewriteProcessor
+    : markdownProcessor;
+  const tree = parser.parse(source);
   assertNestingDepth(tree);
   assertAuthorHtmlDepth(tree);
   return tree;

@@ -18,6 +18,7 @@ await test('a portable path reaches every note name that a path may hold', () =>
     'plan (draft) 100%.md',
     'a <b> c.md',
     'deep/folder/caf\u00e9 & tea.md',
+    'R&amp;D.md',
     // A colon made the path an address with a scheme (review of 0172).
     'Meeting: Q3.md',
     'https:evil.com.md',
@@ -127,4 +128,71 @@ await test('a map rewrites each relative destination and keeps the rest', () => 
     ].join('\n'),
   );
   assert.equal(mapped.count, 3);
+});
+
+await test('a rewrite only changes destinations when they repeat in labels and titles', () => {
+  const source = [
+    '\ufeff[../Reference.md](../Reference.md "../Reference.md")',
+    '![map.png](<map.png> "map.png")',
+    '',
+    '[folder&amp;name.md]: folder&amp;name.md',
+  ].join('\r\n');
+  const mapped = rewriteRelativeReferences(
+    source,
+    'Templates/Seed.md',
+    new Map([['Templates/Seed.md', 'Projects/Weekly/New.md']]),
+  );
+  assert.equal(
+    mapped.text,
+    [
+      '\ufeff[../Reference.md](../../Reference.md "../Reference.md")',
+      '![map.png](<../../Templates/map.png> "map.png")',
+      '',
+      '[folder&amp;name.md]: ../../Templates/folder%26name.md',
+    ].join('\r\n'),
+  );
+  assert.equal(mapped.count, 3);
+});
+
+await test('a move and a legacy migration keep the target and its fragment', () => {
+  const target = 'notes/R&amp;D.md';
+  const before = 'notes/old.md';
+  const after = 'deep/notes/new.md';
+  const moved = rewriteRelativeReferences(
+    '[x](R&amp;amp;D.md#guide)',
+    before,
+    new Map([[before, after]]),
+  );
+  assert.equal(moved.text, '[x](../../notes/R%26amp;D.md#guide)');
+  assert.equal(extractLinks(moved.text, after)[0]?.targetPath, target);
+
+  const id = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+  const migrated = migrateLegacyReferences(`[x](/notes/${id}#guide)`, before, {
+    notes: new Map([[id, target]]),
+    attachments: new Map(),
+  });
+  assert.equal(migrated.text, '[x](R%26amp;D.md#guide)');
+  assert.equal(extractLinks(migrated.text, before)[0]?.targetPath, target);
+});
+
+await test('a rewrite leaves fragments outside the allowed syntax intact', () => {
+  const id = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+  const fragment = String.raw`#part\)end`;
+  const relative = `[x](a.md${fragment})`;
+  assert.deepEqual(
+    rewriteRelativeReferences(
+      relative,
+      'notes/old.md',
+      new Map([['notes/old.md', 'notes/new.md']]),
+    ),
+    { text: relative, count: 0 },
+  );
+  const legacy = `[x](/notes/${id}${fragment})`;
+  assert.deepEqual(
+    migrateLegacyReferences(legacy, 'notes/old.md', {
+      notes: new Map([[id, 'notes/a.md']]),
+      attachments: new Map(),
+    }),
+    { text: legacy, count: 0, deadReferences: [] },
+  );
 });

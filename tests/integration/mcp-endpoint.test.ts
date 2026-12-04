@@ -3056,7 +3056,7 @@ try {
     const templateFileId = await seedNote(
       workspaceId,
       `${folder}/Review.md`,
-      '# {{title}}\n\n[Guide](../Reference.md#guide)',
+      '# {{title}}\n\n[../Reference.md#guide](../Reference.md#guide)',
     );
     const found = success(
       await callRead('list_notes', { workspaceId, mode: 'templates' }),
@@ -3072,7 +3072,10 @@ try {
     );
     const saved = success(await callRead('read_note', { workspaceId, path }));
     assert.equal(saved.fileId, created.fileId);
-    assert.equal(saved.text, '# Review\n\n[Guide](../../Reference.md#guide)');
+    assert.equal(
+      saved.text,
+      '# Review\n\n[../Reference.md#guide](../../Reference.md#guide)',
+    );
 
     const copyPath = 'Scratch/Copy.md';
     const copied = success(
@@ -3086,7 +3089,7 @@ try {
       success(
         await callRead('read_note', { workspaceId, fileId: copied.fileId }),
       ).text,
-      '# Review\n\n[Guide](../Reference.md#guide)',
+      '# Review\n\n[../Reference.md#guide](../Reference.md#guide)',
     );
     for (const target of [
       { path: '../Reference.md#guide', fromPath: copyPath },
