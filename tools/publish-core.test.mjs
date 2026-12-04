@@ -65,7 +65,9 @@ writeFileSync(metadata, JSON.stringify({
     },
   );
   /** @type {unknown} */
-  const invocation = JSON.parse(await readFile(calls, 'utf8').catch(() => '[]'));
+  const invocation = JSON.parse(
+    await readFile(calls, 'utf8').catch(() => '[]'),
+  );
   return {
     ...result,
     calls: invocation,
