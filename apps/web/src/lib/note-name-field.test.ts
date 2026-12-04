@@ -52,7 +52,7 @@ await test('the name stays quiet at rest and shows its field edge while editing'
   // The transparent border preserves the text position when editing starts.
   assert.ok(classes.includes('border'));
   assert.ok(classes.includes('border-transparent'));
-  assert.ok(classes.includes('focus:border-focus'));
+  assert.ok(classes.includes('focus:border-edge-line'));
   assert.ok(classes.includes('bg-transparent'));
   assert.ok(classes.includes('hover:bg-hover'));
   assert.ok(classes.includes('focus-visible:outline-2'));

@@ -12,7 +12,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   transitionAction,
-  transitionField,
   transitionPanel,
   transitionPanelScrim,
   transitionRaise,
@@ -23,7 +22,6 @@ import {
 const names: readonly (readonly [string, string])[] = [
   ['transitionAction', transitionAction],
   ['transitionSurface', transitionSurface],
-  ['transitionField', transitionField],
   ['transitionPanel', transitionPanel],
   ['transitionPanelScrim', transitionPanelScrim],
   ['transitionRaise', transitionRaise],

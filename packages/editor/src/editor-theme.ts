@@ -446,6 +446,8 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // the caret. Decision 0055.
     '.cm-content': {
       caretColor: 'var(--notes-focus)',
+      outline: 'var(--notes-focus-outline, none)',
+      outlineOffset: '-2px',
       width: '100%',
       paddingInline: 'var(--spacing-note-text-edge)',
       paddingBlockStart: 'calc(var(--spacing) * 6)',
@@ -565,7 +567,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // the place of the caret. One ring goes round the card, never round one
     // line of it.
     '&.cm-focused .cm-np-code-block-active': {
-      borderColor: 'var(--notes-focus)',
+      borderColor: 'var(--notes-focus-indicator, var(--notes-border-line))',
     },
     // The bar of a code block (record 0174) stands in one layer over the text,
     // as the controls of a table do, at the top of the card of its block: the
@@ -769,10 +771,6 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       borderColor: 'var(--notes-accent-fill)',
     },
     '.cm-np-task:disabled': { cursor: 'default' },
-    '.cm-np-task:focus-visible': {
-      outline: '2px solid var(--notes-focus)',
-      outlineOffset: '2px',
-    },
     '.cm-np-task-mark': {
       gridArea: '1 / 1',
       width: '100%',
@@ -898,7 +896,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // The cell that holds the caret carries the one focus treatment, drawn
     // inside its edge so the outline of its neighbours stays whole.
     '.cm-np-table-active': {
-      outline: '2px solid var(--notes-focus)',
+      outline: 'var(--notes-focus-outline, none)',
       outlineOffset: '-2px',
     },
     // What stands between the start of a line and the start of its row: the
@@ -1219,10 +1217,6 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // under it, and the words of a picture that did not load keep the line
     // height of the note.
     '.cm-np-widget-image-open > .cm-np-widget-image': { display: 'block' },
-    '.cm-np-widget-image-open:focus-visible': {
-      outline: '2px solid var(--notes-focus)',
-      outlineOffset: '2px',
-    },
     '.cm-np-widget-note': {
       display: 'block',
       margin: '0',

@@ -48,7 +48,6 @@ import {
   taskBoxClassName,
   textAreaClassName,
   themeProperties,
-  transitionField,
   transitionSurface,
 } from '@notesapp/ui';
 import {
@@ -381,17 +380,14 @@ await test('the task box of the published page is the task box recipe', async ()
 await test('the field of the published page is the field recipe', () => {
   assert.deepEqual(
     classesOf(publishedFieldClasses),
-    withoutMotion(classesOf(fieldClassName()), transitionField),
+    classesOf(fieldClassName()),
   );
 });
 
 await test('a public report keeps a multiline field instead of a single-line height', () => {
   assert.deepEqual(
     classesOf(publishedTextAreaClasses),
-    withoutMotion(
-      classesOf(textAreaClassName({ size: 'short' })),
-      transitionField,
-    ),
+    classesOf(textAreaClassName({ size: 'short' })),
   );
   for (const name of ['h-8', 'coarse:h-touch-target', 'min-h-64'])
     assert.ok(!classesOf(publishedTextAreaClasses).has(name));

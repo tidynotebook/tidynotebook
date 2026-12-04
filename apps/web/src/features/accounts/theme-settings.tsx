@@ -41,9 +41,7 @@ import {
  * used never reaches the account and the person reads every part to correct.
  * The theme in use downloads as a file, which is the start of a new one.
  *
- * Both groups carry their focus treatment with `focus-within`, because the
- * radio a person reaches is visually hidden and the label around it is what
- * they see. `focus-visible` on the label would never match.
+ * The label carries the focus outline because the radio is visually hidden.
  */
 import { useRef, useState, type ReactNode } from 'react';
 import { deleteTheme, importTheme } from '@notesapp/api-client';
@@ -100,7 +98,7 @@ export function onlyModeOf(family: ThemeFamily): 'light' | 'dark' | null {
 
 /** The classes of one selectable card, chosen or not. */
 function cardClassName(chosen: boolean): string {
-  return `flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-md border bg-card text-body text-strong ${transitionSurface} focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-focus ${
+  return `flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-md border bg-card text-body text-strong ${transitionSurface} has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-focus ${
     chosen
       ? 'border-strong ring-1 ring-strong'
       : 'border-edge-line hover:bg-hover'

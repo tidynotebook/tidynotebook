@@ -157,6 +157,7 @@ export {
   PageRegion,
 } from './layout.tsx';
 export { Page } from './page.tsx';
+export { hasVisibleFocus, trackFocusInput } from './focus-input.ts';
 export type { PageSection } from './layout-classes.ts';
 export {
   checkoutFrameClassName,
@@ -168,7 +169,6 @@ export {
 } from './layout-classes.ts';
 export {
   transitionAction,
-  transitionField,
   transitionPanel,
   transitionPanelScrim,
   transitionRaise,
