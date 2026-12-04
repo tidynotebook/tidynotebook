@@ -17,7 +17,7 @@ export function WorkspaceJoinedToastView({
   }, []);
   if (closed) return null;
   return (
-    <Toast message={message}>
+    <Toast message={message} onDismiss={() => setClosed(true)}>
       {target === null ? null : (
         <Button
           variant="secondary"

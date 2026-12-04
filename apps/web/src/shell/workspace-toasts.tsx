@@ -17,10 +17,13 @@ export function WorkspaceToasts({
   const joined =
     state !== null && typeof state === 'object' && 'joinedWorkspace' in state;
   const changed = useWorkspaceRoleChange(workspaceId);
-  if (!joined && !changed && recoveryNotice == null) return null;
+  if (!joined && !changed.visible && recoveryNotice == null) return null;
   return (
     <Suspense>
-      <Toasts workspaceId={workspaceId} roleChanged={changed} />
+      <Toasts
+        workspaceId={workspaceId}
+        dismissRoleChange={changed.visible ? changed.dismiss : undefined}
+      />
     </Suspense>
   );
 }

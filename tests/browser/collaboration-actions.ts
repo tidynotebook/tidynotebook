@@ -959,11 +959,13 @@ async function runCollaborationActions(): Promise<void> {
           })
           .waitFor();
         await editor.getByText(/Your unsent text is in Personal/).waitFor();
-        await assertToastAbove(
-          editor.getByRole('status').filter({
-            hasText: 'Your role changed to Viewer. Editing is off.',
-          }),
-        );
+        const roleToast = editor.getByRole('status').filter({
+          hasText: 'Your role changed to Viewer. Editing is off.',
+        });
+        await assertToastAbove(roleToast);
+        await roleToast
+          .getByRole('button', { name: 'Close this notice' })
+          .click();
         const recoveryToast = editor
           .getByRole('status')
           .filter({ hasText: 'Your unsent text is in Personal' });
@@ -986,7 +988,7 @@ async function runCollaborationActions(): Promise<void> {
         await editor.keyboard.press('Shift+Tab');
         assert.ok(
           await recoveryToast
-            .getByRole('button', { name: 'Dismiss', exact: true })
+            .getByRole('button', { name: 'Close this notice', exact: true })
             .evaluate((button) => button === document.activeElement),
           'Shift+Tab from the first Settings control reaches the toast.',
         );
@@ -1021,8 +1023,8 @@ async function runCollaborationActions(): Promise<void> {
           .click();
         await editor.getByRole('dialog').waitFor({ state: 'hidden' });
         await checkpoint(editor, 'downgrade-and-recovery-toasts');
-        await editor
-          .getByRole('button', { name: 'Dismiss', exact: true })
+        await recoveryToast
+          .getByRole('button', { name: 'Close this notice', exact: true })
           .click();
         async function removeMember(name: string) {
           await owner.getByRole('button', { name: `Role for ${name}` }).click();

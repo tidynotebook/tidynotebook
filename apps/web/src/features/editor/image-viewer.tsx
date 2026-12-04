@@ -745,7 +745,16 @@ function ImageViewerBody({
           )}
         </Toolbar>
       </div>
-      {status === '' ? null : <Toast message={status} />}
+      {status === '' ? null : (
+        <Toast
+          message={status}
+          onDismiss={
+            media.kind === 'image' && message !== '' && !failed
+              ? () => setMessage('')
+              : undefined
+          }
+        />
+      )}
     </div>
   );
 }

@@ -13,6 +13,7 @@ const inbox = new URL(`/w/${workspace}/tasks/inbox`, origin).href;
 const suffix = randomUUID().slice(0, 8);
 const first = `Review the draft with the design team and confirm all drawing changes for the next project meeting ${suffix}`;
 const second = `Send the draft ${suffix}`;
+const third = `Confirm the revised delivery dates with the supplier before updating the installation schedule ${suffix}`;
 const completedMessage = `Completed "${first}".`;
 const add = '.ui-page-header button[aria-controls="task-line"]';
 const submit = '#task-line button[type="submit"]';
@@ -39,13 +40,15 @@ const find = (selector: string) =>
 const openFirst = find(taskCheck(`Complete ${first}`));
 const checkedFirst = find(taskCheck(`Reopen ${first}`));
 const undoFirst = named(`Undo completion of ${first}`);
+const closeNotice = `[data-toast-layer] ${named('Close this notice')}`;
+const toastMessage = '[data-toast-message]';
 
 browser('set', 'viewport', '1440', '900');
 browser('set', 'media', 'light');
 browser('open', inbox);
 browser('wait', add);
 browser('click', add);
-for (const title of [first, second]) {
+for (const title of [first, second, third]) {
   browser('wait', '#task-title');
   browser('fill', '#task-title', title);
   waitFor(`${find(submit)}?.disabled === false`);
@@ -160,4 +163,78 @@ assert.equal(
 );
 browser('click', undoFirst);
 waitFor(`!!${openFirst}`);
-process.stdout.write('Task completion and Undo passed.\n');
+
+const openSecond = find(taskCheck(`Complete ${second}`));
+const checkedSecond = find(taskCheck(`Reopen ${second}`));
+const undoSecond = named(`Undo completion of ${second}`);
+browser('click', taskCheck(`Complete ${second}`));
+waitFor(`${find(undoSecond)} && ${find(closeNotice)}`);
+waitFor(`!${checkedSecond}`);
+browser('focus', add);
+browser('focus', undoSecond);
+browser('press', 'Tab');
+assert.equal(
+  browser(
+    'eval',
+    `(() => {
+  const close = ${find(closeNotice)};
+  return close === document.activeElement && close.matches(':focus-visible') &&
+    parseFloat(getComputedStyle(close).outlineWidth) > 0 &&
+    close.offsetWidth >= 44 && close.offsetHeight >= 44;
+})()`,
+  ),
+  'true',
+);
+browser('press', 'Enter');
+waitFor(`!${find(toastMessage)} && document.activeElement === ${find(add)}`);
+assert.equal(browser('eval', `Boolean(${openSecond})`), 'false');
+
+const openThird = taskCheck(`Complete ${third}`);
+const undoThird = named(`Undo completion of ${third}`);
+const failureMessage = `Could not undo completion of ${third}. Try again.`;
+browser('click', openThird);
+waitFor(`!!${find(undoThird)}`);
+browser(
+  'eval',
+  `(() => {
+    const add = IDBObjectStore.prototype.add;
+    window.restoreQueueWrite = () => { IDBObjectStore.prototype.add = add; };
+    IDBObjectStore.prototype.add = function (row, ...rest) {
+      if (this.name === 'taskQueue' && row.command?.operation === 'reopenTask') {
+        throw new DOMException('Test write failure.', 'QuotaExceededError');
+      }
+      return add.call(this, row, ...rest);
+    };
+  })()`,
+);
+try {
+  browser('click', undoThird);
+  waitFor(
+    `${find(toastMessage)}?.textContent === ${JSON.stringify(failureMessage)}`,
+  );
+} finally {
+  browser('eval', 'window.restoreQueueWrite()');
+}
+browser('click', closeNotice);
+waitFor(`!${find(toastMessage)}`);
+assert.equal(browser('eval', `Boolean(${find(openThird)})`), 'false');
+assert.equal(
+  browser(
+    'eval',
+    `document.body.textContent.includes(${JSON.stringify(failureMessage)})`,
+  ),
+  'false',
+);
+assert.equal(
+  browser(
+    'eval',
+    'document.body.textContent.includes("The task change could not be saved on this device.")',
+  ),
+  'false',
+);
+browser('open', new URL('completed', inbox).href);
+browser('wait', '--text', second);
+browser('wait', '--text', third);
+process.stdout.write(
+  'Task completion, Undo, and close passed, including close after failed Undo.\n',
+);

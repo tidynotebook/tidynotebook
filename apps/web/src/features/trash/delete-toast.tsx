@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { IconButton, Button, CloseIcon, Toast } from '@notesapp/ui';
+import { Button, Toast } from '@notesapp/ui';
 import { useLocalStore, useRequestSync } from '../../app.tsx';
 import { restoreNote, type DeleteNotice } from './trash.tsx';
 
@@ -132,6 +132,7 @@ export function DeleteToast({
     <Toast
       ref={toast}
       message={failure ?? message}
+      onDismiss={dismiss}
       onFocus={(event) => {
         if (event.currentTarget.contains(event.relatedTarget)) return;
         previousFocus.current =
@@ -158,12 +159,6 @@ export function DeleteToast({
       >
         {busy ? 'Restoring' : 'Restore'}
       </Button>
-      <IconButton
-        variant="ghost"
-        label="Close this notice"
-        glyph={<CloseIcon />}
-        onClick={close}
-      />
     </Toast>
   );
 }

@@ -68,6 +68,9 @@ export function useCopyNote(
   return {
     run,
     link,
-    toast: notice === null ? null : <Toast message={notice.message} />,
+    toast:
+      notice === null ? null : (
+        <Toast message={notice.message} onDismiss={() => setNotice(null)} />
+      ),
   };
 }
