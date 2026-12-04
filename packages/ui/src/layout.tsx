@@ -318,6 +318,7 @@ export function ListRow({
   indent = 0,
   contentEdge = false,
   ownsTouchTarget = false,
+  stackControlOnPhone = false,
   as,
   buttonRef,
   ...nativeProps
@@ -341,6 +342,7 @@ export function ListRow({
   readonly indent?: number;
   readonly contentEdge?: boolean;
   readonly ownsTouchTarget?: boolean | undefined;
+  readonly stackControlOnPhone?: boolean;
   readonly as?: 'li' | 'div' | 'button' | 'a';
   readonly buttonRef?: Ref<HTMLButtonElement> | undefined;
   readonly disabled?: boolean | undefined;
@@ -348,6 +350,10 @@ export function ListRow({
   const settings = useSettingsSurface(),
     rowDensity = density ?? (settings ? 'setting' : 'tree');
   const structured = children === undefined;
+  const stackControl = rowDensity === 'setting' && stackControlOnPhone;
+  const controlColumn = leading
+    ? 'narrow-coarse:col-start-2'
+    : 'narrow-coarse:col-start-1';
   const control =
     customControl ??
     (trailing?.kind === 'chevron' ? (
@@ -388,7 +394,7 @@ export function ListRow({
       {leading ?? (details ? <span /> : null)}
       <span
         data-setting-text={rowDensity === 'setting' ? '' : undefined}
-        className="ui-settings-copy text-left flex min-w-0 flex-1 flex-col gap-0.5"
+        className={`ui-settings-copy text-left flex min-w-0 flex-1 flex-col gap-0.5 ${stackControl ? `${controlColumn} narrow-coarse:-col-end-1` : ''}`}
       >
         <span
           data-setting-label={rowDensity === 'setting' ? '' : undefined}
@@ -409,7 +415,7 @@ export function ListRow({
       {value !== undefined || control ? (
         <span
           data-setting-control={rowDensity === 'setting' ? '' : undefined}
-          className={`ui-settings-control inline-flex shrink-0 items-center justify-end gap-2 text-body text-muted ${rowDensity === 'setting' ? 'h-7 coarse:h-5' : ''} ${trailing?.kind === 'value' ? 'max-w-1/2' : ''}`}
+          className={`ui-settings-control inline-flex shrink-0 items-center justify-end gap-2 text-body text-muted ${rowDensity === 'setting' ? 'h-7 coarse:h-5' : ''} ${trailing?.kind === 'value' ? 'max-w-1/2' : ''} ${stackControl ? `${controlColumn} narrow-coarse:-col-end-1 narrow-coarse:h-auto narrow-coarse:min-w-0` : ''} ${stackControl && value !== undefined ? 'narrow-coarse:justify-between' : ''}`}
         >
           {trailing?.kind === 'value' ? (
             <span
@@ -452,7 +458,7 @@ export function ListRow({
     .replace(
       'gap-2',
       '',
-    )} ${structured && details ? 'grid! grid-cols-list-row-details gap-y-3' : ''} ${className}`;
+    )} ${structured && details ? 'grid! grid-cols-list-row-details gap-y-3' : ''} ${stackControl ? 'narrow-coarse:grid narrow-coarse:grid-cols-list-row-details narrow-coarse:gap-y-1' : ''} ${className}`;
   const rowProps = {
     ...nativeProps,
     'data-ui-row': rowDensity,

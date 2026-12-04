@@ -188,6 +188,7 @@ import type {
 } from '../features/folders/created-folder-reveal.ts';
 import {
   rowSpacerClassName,
+  treeDisclosureSlotClassName,
   treeListClassName,
   treeMessageClassName,
   treeRowClassName,
@@ -845,7 +846,10 @@ function Sidebar({
               follows the note that opens, by record 0034.
             */}
                 <Inline gap={1} className="ui-sidebar-leading min-w-0 flex-1">
-                  <IconSlot className={rowSpacerClassName} aria-hidden="true" />
+                  <IconSlot
+                    className={`${rowSpacerClassName} ${treeDisclosureSlotClassName}`}
+                    aria-hidden="true"
+                  />
                   <Inline
                     as={Link}
                     gap={2}
@@ -2140,14 +2144,16 @@ function ShellFrame({
                 </Notice>
               ) : null}
               {persistence.notice.kind === 'quiet' ? (
-                <Notice tone="info" message={persistence.notice.message}>
-                  <Button
-                    variant="secondary"
-                    size="compact"
+                <Notice
+                  tone="info"
+                  message={persistence.notice.message}
+                  compact
+                >
+                  <IconButton
+                    glyph={<CloseIcon />}
+                    label="Dismiss offline storage notice"
                     onClick={persistence.close}
-                  >
-                    Close
-                  </Button>
+                  />
                 </Notice>
               ) : persistence.notice.kind === 'at-risk' ? (
                 <Notice tone="problem" message={persistence.notice.message} />
@@ -2172,7 +2178,6 @@ function ShellFrame({
           >
             {overlay && (
               <PhoneSheetHeader
-                compactLeading
                 title={
                   framePage === 'tasks'
                     ? 'Task details'

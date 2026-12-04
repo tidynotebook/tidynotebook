@@ -21,6 +21,7 @@ import type {
 import {
   BellIcon,
   Button,
+  ChoiceRow,
   CloseIcon,
   FieldValue,
   Inline,
@@ -247,8 +248,8 @@ function AddReminder({
         <Stack gap={2}>
           <SegmentedControl label="Reminder time">
             <Button
-              variant="ghost"
-              className="flex-1 aria-pressed:bg-card! aria-pressed:text-strong"
+              variant={kind === 'relative' ? 'primary' : 'ghost'}
+              className="flex-1"
               size="segment"
               disabled={!due?.time}
               ariaPressed={kind === 'relative'}
@@ -257,8 +258,8 @@ function AddReminder({
               Before the deadline
             </Button>
             <Button
-              variant="ghost"
-              className="flex-1 aria-pressed:bg-card! aria-pressed:text-strong"
+              variant={kind === 'absolute' ? 'primary' : 'ghost'}
+              className="flex-1"
               size="segment"
               ariaPressed={kind === 'absolute'}
               onClick={() => setKind('absolute')}
@@ -268,27 +269,25 @@ function AddReminder({
           </SegmentedControl>
           {kind === 'relative' ? (
             <>
-              {[0, 10, 60, 1440].map((value) => (
-                <Button
-                  key={value}
-                  className="justify-start! aria-pressed:bg-active aria-pressed:hover:bg-active"
-                  variant="ghost"
-                  size="compact"
-                  ariaPressed={offset === String(value)}
-                  onClick={() => setOffset(String(value))}
-                >
-                  {offsetLabel(value)}
-                </Button>
-              ))}
-              <Button
-                className="justify-start! aria-expanded:bg-active aria-expanded:hover:bg-active"
-                variant="ghost"
-                size="compact"
-                ariaExpanded={offset === 'custom'}
-                onClick={() => setOffset('custom')}
-              >
-                Custom
-              </Button>
+              <Stack gap={0} role="menu" aria-label="Time before the deadline">
+                {[
+                  ...[0, 10, 60, 1440].map((value) => ({
+                    id: String(value),
+                    label: offsetLabel(value),
+                  })),
+                  { id: 'custom', label: 'Custom' },
+                ].map(({ id: value, label }) => (
+                  <ChoiceRow
+                    key={value}
+                    item={{
+                      id: value,
+                      label,
+                      selected: offset === value,
+                      onSelect: () => setOffset(value),
+                    }}
+                  />
+                ))}
+              </Stack>
               {offset === 'custom' && (
                 <Stack gap={1}>
                   <TextField

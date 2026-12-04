@@ -8,6 +8,7 @@ export type PublicFooterOptions = {
   readonly home?: string;
   readonly icon?: string;
   readonly columns?: readonly FooterColumn[];
+  readonly compactOnPhone?: boolean;
 };
 export type FooterNode =
   | string
@@ -131,23 +132,25 @@ export function publicFooterTree({
   home = '/',
   icon = '/favicon.svg',
   columns = installationFooterColumns(),
+  compactOnPhone = false,
 }: PublicFooterOptions = {}): FooterNode {
   return node(
     'footer',
     {
-      className:
-        'public-footer flex flex-col gap-6 border-t border-edge-subtle p-6 coarse:p-4',
+      className: `public-footer flex flex-col gap-6 border-t border-edge-subtle p-6 coarse:p-4 ${compactOnPhone ? 'narrow-coarse:px-0' : ''}`,
     },
     [
       node(
         'div',
         {
-          className: 'public-footer-grid grid grid-cols-2 md:grid-cols-6 gap-6',
+          className: `public-footer-grid grid grid-cols-2 md:grid-cols-6 gap-6 ${compactOnPhone ? 'narrow-coarse:flex narrow-coarse:flex-wrap narrow-coarse:justify-center narrow-coarse:gap-x-3 narrow-coarse:gap-y-0' : ''}`,
         },
         [
           node(
             'div',
-            { className: 'public-footer-brand col-span-2 flex flex-col gap-3' },
+            {
+              className: `public-footer-brand col-span-2 flex flex-col gap-3 ${compactOnPhone ? 'narrow-coarse:hidden' : ''}`,
+            },
             [
               node(
                 'a',
@@ -179,27 +182,28 @@ export function publicFooterTree({
               'nav',
               {
                 'aria-labelledby': `public-footer-column-${index}`,
-                className: 'flex flex-col gap-3',
+                className: `flex flex-col gap-3 ${compactOnPhone ? 'narrow-coarse:contents' : ''}`,
               },
               [
                 node(
                   'h2',
                   {
                     id: `public-footer-column-${index}`,
-                    className: 'text-group text-muted',
+                    className: `text-group text-muted ${compactOnPhone ? 'narrow-coarse:sr-only' : ''}`,
                   },
                   [column.title],
                 ),
                 node(
                   'div',
-                  { className: 'flex flex-col gap-1' },
+                  {
+                    className: `flex flex-col gap-1 ${compactOnPhone ? 'narrow-coarse:contents' : ''}`,
+                  },
                   column.links.map((link) =>
                     node(
                       'a',
                       {
                         href: footerAddress(link.href),
-                        className:
-                          'block py-1 coarse:py-3 text-body text-muted no-underline hover:underline focus-visible:outline-2 focus-visible:outline-focus',
+                        className: `block py-1 coarse:py-3 text-body text-muted no-underline hover:underline focus-visible:outline-2 focus-visible:outline-focus ${compactOnPhone ? 'narrow-coarse:text-secondary' : ''}`,
                       },
                       link.label.split(/(\([^()]+\))/).map((part) =>
                         part.startsWith('(')

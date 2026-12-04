@@ -128,20 +128,23 @@ export function RepeatFields({
             }}
           />
         ))}
+        <ChoiceRow
+          item={{
+            id: 'custom',
+            label: 'Custom',
+            selected: custom,
+            onSelect: () => {
+              if (!rule)
+                change({
+                  anchor: date,
+                  interval: 1,
+                  pattern: patternOf('daily'),
+                });
+              setCustom(!custom);
+            },
+          }}
+        />
       </Stack>
-      <Button
-        variant="ghost"
-        size="compact"
-        className="justify-start!"
-        ariaExpanded={custom}
-        onClick={() => {
-          if (!rule)
-            change({ anchor: date, interval: 1, pattern: patternOf('daily') });
-          setCustom(!custom);
-        }}
-      >
-        Custom
-      </Button>
       {custom && rule && (
         <>
           <SelectField

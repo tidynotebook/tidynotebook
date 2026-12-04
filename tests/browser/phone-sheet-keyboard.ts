@@ -107,10 +107,10 @@ try {
       });
       await routeLocalAssets(context);
 
-      await context.addInitScript(
-        (value) => localStorage.setItem('notesapp.theme', value),
-        scheme,
-      );
+      await context.addInitScript((value) => {
+        if (window === window.top)
+          localStorage.setItem('notesapp.theme', value);
+      }, scheme);
       const page = await context.newPage();
       page.setDefaultTimeout(15000);
       page.on('pageerror', (e) => errors.push(e.message));
@@ -291,7 +291,7 @@ try {
       await shot('template-folder-draft');
       await page.goto(home);
       await page
-        .getByRole('button', { name: 'Use template', exact: true })
+        .getByRole('button', { name: 'From template', exact: true })
         .waitFor();
       if (phone)
         await page
@@ -302,7 +302,7 @@ try {
       if (phone) {
         const box = await drawer.boundingBox();
         assert.equal(box?.x, 0);
-        assert.equal(box?.width, Math.min(width - 56, 320));
+        assert.equal(box?.width, width);
         const welcome = drawer.getByText(
           process.env.BROWSER_TEST_TREE_NOTE ?? 'Welcome to tidy notebook',
           {
@@ -310,22 +310,18 @@ try {
           },
         );
         await welcome.waitFor();
-        assert.deepEqual(
-          await welcome.evaluate((e) => ({
-            name: e.textContent,
-            height: e.getBoundingClientRect().height,
-            overflow: getComputedStyle(e).textOverflow,
-            whiteSpace: getComputedStyle(e).whiteSpace,
-          })),
-          {
-            name:
-              process.env.BROWSER_TEST_TREE_NOTE ?? 'Welcome to tidy notebook',
-            height: 20,
-            overflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          },
-          'A phone tree name keeps one line and its complete accessible text',
+        const label = await welcome.evaluate((e) => ({
+          name: e.textContent,
+          height: e.getBoundingClientRect().height,
+          lineHeight: Number.parseFloat(getComputedStyle(e).lineHeight),
+          clamp: getComputedStyle(e).webkitLineClamp,
+        }));
+        assert.equal(
+          label.name,
+          process.env.BROWSER_TEST_TREE_NOTE ?? 'Welcome to tidy notebook',
         );
+        assert.equal(label.clamp, '2');
+        assert.ok(label.height > 0 && label.height <= 2 * label.lineHeight);
       }
       await shot('drawer');
       await drawer
@@ -380,7 +376,7 @@ try {
       await page.keyboard.press('Escape');
       await page.goto(home);
       await page
-        .getByRole('button', { name: 'Use template', exact: true })
+        .getByRole('button', { name: 'From template', exact: true })
         .click();
       await dialog()
         .getByRole('button', { name: 'Meeting', exact: true })

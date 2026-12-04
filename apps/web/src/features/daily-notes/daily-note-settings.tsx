@@ -83,6 +83,7 @@ function LayoutFields({
         valueIcon={<FolderIcon />}
         help="New daily notes go here."
         value={settings.folder === '' ? 'All notes' : settings.folder}
+        stackValueOnPhone
         onClick={() => setEditing('folder')}
       />
       {editing === 'format' ? (
@@ -117,6 +118,7 @@ function LayoutFields({
           buttonRef={formatButton}
           help={`Today's note: ${dailyNotePreview(today(), settings)}`}
           value={settings.format}
+          stackValueOnPhone
           onClick={() => setEditing('format')}
         />
       )}

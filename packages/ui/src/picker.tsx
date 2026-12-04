@@ -51,7 +51,7 @@ export function Picker({
       onClose={onClose}
       returnFocus={() => anchor.current?.focus()}
     >
-      <DialogBody>{children}</DialogBody>
+      <DialogBody className="[&_[data-menu-row]]:px-0">{children}</DialogBody>
       {footer ?? <div aria-hidden="true" className="h-safe shrink-0" />}
     </Dialog>
   );

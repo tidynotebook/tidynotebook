@@ -1,6 +1,7 @@
 import {
   Card,
   Button,
+  Inline,
   Stack,
   ListRow,
   SectionHeading,
@@ -243,6 +244,7 @@ export function SettingChoiceRow({
   onClick,
   disabled = false,
   buttonRef,
+  stackValueOnPhone,
 }: {
   readonly label: string;
   readonly help: string;
@@ -251,6 +253,7 @@ export function SettingChoiceRow({
   readonly onClick: () => void;
   readonly disabled?: boolean;
   readonly buttonRef?: Ref<HTMLButtonElement>;
+  readonly stackValueOnPhone?: boolean;
 }): ReactNode {
   return (
     <ListRow
@@ -260,14 +263,15 @@ export function SettingChoiceRow({
       label={label}
       help={help.trim() ? <WrapText>{help}</WrapText> : undefined}
       value={
-        <>
+        <Inline as="span" gap={2} align="center" className="min-w-0">
           {valueIcon}
-          <span>{value}</span>
-        </>
+          <span className="truncate">{value}</span>
+        </Inline>
       }
       trailing={{ kind: 'chevron' }}
       disabled={disabled}
       onClick={onClick}
+      stackControlOnPhone={stackValueOnPhone ?? false}
       className="ui-settings-choice text-left"
     />
   );

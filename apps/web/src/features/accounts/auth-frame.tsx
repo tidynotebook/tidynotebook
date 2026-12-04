@@ -26,12 +26,14 @@ export function AuthFrame({
   description,
   children,
   footer,
+  showSignInLink = true,
 }: {
   readonly title: string;
   readonly description?: ReactNode;
   readonly children: ReactNode;
   readonly footer?: ReactNode;
   readonly documents?: LegalDocuments | null;
+  readonly showSignInLink?: boolean;
 }): ReactNode {
   const documents = useLegalDocuments(suppliedDocuments);
   const columns = installationFooterColumns(
@@ -41,6 +43,7 @@ export function AuthFrame({
           { label: 'Terms', href: documents.terms.url },
           { label: 'Privacy', href: documents.privacy.url },
         ],
+    { signIn: showSignInLink ? '/login' : null },
   );
   return (
     <Viewport
@@ -85,8 +88,8 @@ export function AuthFrame({
           {footer}
         </Inset>
       )}
-      <div className="w-full max-w-5xl">
-        <PublicFooter home="/" columns={columns} />
+      <div className="w-full max-w-5xl narrow-coarse:max-w-sm">
+        <PublicFooter home="/" columns={columns} compactOnPhone />
       </div>
     </Viewport>
   );

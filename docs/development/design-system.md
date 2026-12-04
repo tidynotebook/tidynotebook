@@ -143,7 +143,7 @@ One-line rows get their height from the line box and equal vertical padding. Ext
   button and adds the safe area at the bottom.
 - `Dialog` owns equal desktop padding and title, body and footer gaps. The command frame owns block insets and gaps; regions own equal side insets (desktop 6, phone 4) for row fills.
   The query field owns equal block padding. Its divider stays outside layout.
-  The phone handle and safe area are sheet chrome outside the content inset. Use DialogFooter for form actions. Keep it outside the scrolling body and align inline actions to the end.
+  The phone handle and safe area are outside the content inset. The handle area is 24 px high. If there is no Back button, the title starts at the body inset. Use DialogFooter for form actions. Keep it outside the scrolling body and align inline actions to the end.
 - `Menu` and `Popover` own equal padding, the overlay surface and menu rows. Open at the trigger edge. Keep the surface within the content column and visible viewport.
   Pinned rows in a menu sheet share the width and content edge of the scrolling rows.
 - A single-choice picker uses a sheet on a narrow coarse pointer. A choice takes effect and closes the picker. Put multi-field actions in the shared footer.
@@ -158,8 +158,9 @@ belongs inside each region. The top holds the phone header, workspace switcher
 and toolbar. Only the tree scrolls. The status footer has no extra panel
 padding below it. Phone safe area belongs below the status line.
 
-Sidebar disclosures keep targets in the row and fills inside its focus outline,
-clear of folder icons. Leaf slots align icons. Names use ellipses and full
+The drawer fills the phone width. Sidebar disclosures keep targets in the row and fills inside its focus outline,
+clear of folder icons. Leaf slots align icons. Phone names have at most two
+lines. Names use ellipses and full
 accessible names. Desktop tooltips show full names. Phone menus stay visible;
 fine pointer menus show on hover and focus. Other views keep an empty menu slot.
 

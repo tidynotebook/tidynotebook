@@ -16,6 +16,7 @@
 import type { ReactNode } from 'react';
 import { AlertCircleIcon, CheckIcon, InfoIcon } from './icons.tsx';
 import { Button } from './controls.tsx';
+import { Inline } from './primitives.tsx';
 
 /** What kind of message the notice carries. */
 export type NoticeTone = 'info' | 'success' | 'problem';
@@ -45,6 +46,7 @@ export function Notice({
   children,
   className,
   onDismiss,
+  compact = false,
 }: {
   readonly tone?: NoticeTone | undefined;
   readonly message: string;
@@ -53,11 +55,16 @@ export function Notice({
   readonly className?: string | undefined;
   /** Removes the notice when the person selects Dismiss. */
   readonly onDismiss?: (() => void) | undefined;
+  readonly compact?: boolean;
 }): ReactNode {
   const chosen = tones[tone];
   return (
-    <div
-      className={`flex flex-wrap items-center gap-4 rounded-lg p-3 coarse:p-4 text-body ${chosen.classes} ${className ?? ''}`}
+    <Inline
+      wrap
+      align="center"
+      gap={compact ? 2 : 4}
+      pad={compact ? 2 : { fine: 3, coarse: 4 }}
+      className={`rounded-lg text-body ${chosen.classes} ${className ?? ''}`}
       role={tone === 'problem' ? 'alert' : 'status'}
       aria-live={tone === 'problem' ? 'assertive' : 'polite'}
     >
@@ -69,6 +76,6 @@ export function Notice({
       {onDismiss === undefined ? null : (
         <Button onClick={onDismiss}>Dismiss</Button>
       )}
-    </div>
+    </Inline>
   );
 }

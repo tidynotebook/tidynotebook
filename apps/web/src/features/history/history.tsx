@@ -20,6 +20,7 @@ import {
   pageListClassName,
   rowClassName,
   tabClassName,
+  usePhonePicker,
 } from '@notesapp/ui';
 /**
  * The history of one note: a timeline of versions, with one way back.
@@ -27,9 +28,8 @@ import {
  * The versions group by day, and every row says when the version was saved
  * and how many lines it added and removed (record 0166). A row shows the
  * seconds when another row of its day falls in the same minute, so two rows
- * never read the same. The current version says so and has no Restore; every
- * other row carries one. Nothing on the screen names a revision or prints an
- * instant of the machine. Opening a row shows two views of the version: the
+ * never read the same. Restore is available for older versions. On a phone,
+ * open the row to reach it. Opening a row shows two views of the version: the
  * lines that changed between it and the current text, and a preview of the
  * version as the note surface draws it.
  *
@@ -228,6 +228,7 @@ function HistoryDetail({
   readonly fileId: string;
 }): ReactNode {
   const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
+  const phone = usePhonePicker();
   // Every row of the list states how long ago its version was written, so the
   // screen takes the instant as a value that moves and not as one reading of
   // the clock. The early returns below stand between this line and the rows.
@@ -646,6 +647,23 @@ function HistoryDetail({
                     const current = index === 0;
                     const panelId = `history-panel-${String(index)}`;
                     const label = savedAtLabel(row);
+                    const restoreAction =
+                      current || readOnly || (phone && !selected) ? null : (
+                        <Button
+                          variant="secondary"
+                          size="compact"
+                          disabled={!online || busy || !restorable}
+                          label={`Restore the version ${label.toLowerCase()}, ${day.label}`}
+                          onClick={() => {
+                            void restore(
+                              item.revisionId,
+                              `${label.toLowerCase()} (${day.label})`,
+                            );
+                          }}
+                        >
+                          Restore
+                        </Button>
+                      );
                     return (
                       <Fragment key={item.revisionId}>
                         <ListRow
@@ -705,26 +723,15 @@ function HistoryDetail({
                               </Inline>
                             </span>
                           </button>
-                          <Inset padX={2} as="span" className="shrink-0">
-                            {current ? (
-                              <Badge>Current version</Badge>
-                            ) : readOnly ? null : (
-                              <Button
-                                variant="secondary"
-                                size="compact"
-                                disabled={!online || busy || !restorable}
-                                label={`Restore the version ${label.toLowerCase()}, ${day.label}`}
-                                onClick={() => {
-                                  void restore(
-                                    item.revisionId,
-                                    `${label.toLowerCase()} (${day.label})`,
-                                  );
-                                }}
-                              >
-                                Restore
-                              </Button>
-                            )}
-                          </Inset>
+                          {current || (!phone && restoreAction) ? (
+                            <Inset padX={2} as="span" className="shrink-0">
+                              {current ? (
+                                <Badge>Current version</Badge>
+                              ) : (
+                                restoreAction
+                              )}
+                            </Inset>
+                          ) : null}
                         </ListRow>
                         {selected ? (
                           <Inset padX={2} padY={1} as="li" id={panelId}>
@@ -733,6 +740,9 @@ function HistoryDetail({
                                 contributors={item.contributors}
                                 expanded
                               />
+                            ) : null}
+                            {phone && restoreAction ? (
+                              <Inline justify="end">{restoreAction}</Inline>
                             ) : null}
                             <RevisionPanel
                               key={item.revisionId}

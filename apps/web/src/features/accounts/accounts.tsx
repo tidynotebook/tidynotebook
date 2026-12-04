@@ -568,6 +568,7 @@ export function LoginPage({
   const footerLinkClass = `inline-flex items-center coarse:h-touch-target text-secondary text-accent underline ${focusOutline}`;
   return (
     <AuthFrame
+      showSignInLink={false}
       title={status.kind === 'loading' ? productName : title}
       documents={documents}
       description={
@@ -578,26 +579,29 @@ export function LoginPage({
             : oauthSignInDescription
       }
       footer={
-        <Inline gap={4} wrap justify="center">
-          {' '}
-          {status.kind === 'ready' && !setup && status.passwordReset ? (
-            <>
-              <Link className={footerLinkClass} to={forgotPasswordRoute}>
-                Forgot password
+        status.kind === 'ready' &&
+        !setup &&
+        (status.passwordReset || status.openRegistration) ? (
+          <Inline gap={4} wrap justify="center">
+            {status.passwordReset ? (
+              <>
+                <Link className={footerLinkClass} to={forgotPasswordRoute}>
+                  Forgot password
+                </Link>
+                {oauthQuery === undefined ? null : (
+                  <Inset as="p" className="text-secondary text-muted">
+                    {oauthResetSentence}
+                  </Inset>
+                )}
+              </>
+            ) : null}
+            {status.openRegistration ? (
+              <Link className={footerLinkClass} to={signUpRoute}>
+                Create an account
               </Link>
-              {oauthQuery === undefined ? null : (
-                <Inset as="p" className="text-secondary text-muted">
-                  {oauthResetSentence}
-                </Inset>
-              )}
-            </>
-          ) : null}
-          {status.kind === 'ready' && !setup && status.openRegistration ? (
-            <Link className={footerLinkClass} to={signUpRoute}>
-              Create an account
-            </Link>
-          ) : null}
-        </Inline>
+            ) : null}
+          </Inline>
+        ) : null
       }
     >
       {oauthQuery === undefined ? (

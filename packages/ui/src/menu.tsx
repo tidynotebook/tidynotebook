@@ -426,8 +426,10 @@ export function Menu({
   compact = false,
   children,
   sheetTitle = label,
+  phoneSheet = false,
 }: {
   readonly sheetTitle?: string;
+  readonly phoneSheet?: boolean;
   /** The accessible name of the trigger. */
   readonly label: string;
   readonly icon?: ReactNode | undefined;
@@ -482,7 +484,8 @@ export function Menu({
   >(null);
   const open = opening !== null;
   const sheet =
-    usePhonePicker() && items.some((item) => item.selected !== undefined);
+    usePhonePicker() &&
+    (phoneSheet || items.some((item) => item.selected !== undefined));
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const contentEdge = trigger === 'content-edge';
@@ -636,6 +639,7 @@ export function Menu({
           items={items}
           pinned={pinned}
           header={header}
+          information={information}
           onClose={close}
         />
       ) : (
