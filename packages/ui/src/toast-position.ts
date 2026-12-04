@@ -20,7 +20,9 @@ export function followToastPosition(layer: HTMLElement): () => void {
     typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
   const sync = (): void => {
     const next = new Set(
-      document.querySelectorAll<HTMLElement>('[data-phone-sheet-footer]'),
+      document.querySelectorAll<HTMLElement>(
+        '[data-phone-sheet-footer], [data-menu-sheet-actions]',
+      ),
     );
     for (const footer of footers)
       if (!next.has(footer)) resize?.unobserve(footer);

@@ -369,6 +369,7 @@ export function WorkspaceSwitcher({
       />
       <Menu
         label={`Workspace: ${openWorkspace.name}${invites.length ? `, ${invites.length} pending invite${invites.length === 1 ? '' : 's'}` : ''}`}
+        sheetTitle="Workspaces"
         trigger="row"
         items={items}
         pinned={pinned}

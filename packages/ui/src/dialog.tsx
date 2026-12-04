@@ -130,10 +130,12 @@ export function Dialog({
   headerActions = false,
   fillSheet = false,
   narrowSheet = false,
+  compactHandle = false,
   titleDivider = true,
 }: {
   readonly fillSheet?: boolean;
   readonly narrowSheet?: boolean;
+  readonly compactHandle?: boolean;
   readonly titleDivider?: boolean;
   readonly anchor?: HTMLElement | null;
   /** Controls at the end of the title row, such as a link to settings. */
@@ -379,7 +381,7 @@ export function Dialog({
         {phone && !screen ? (
           <div
             data-sheet-drag=""
-            className={`flex ${width === 'settings' ? 'h-6' : 'h-11'} shrink-0 touch-pan-x touch-pinch-zoom items-center justify-center`}
+            className={`flex ${width === 'settings' || compactHandle ? 'h-6' : 'h-11'} shrink-0 touch-pan-x touch-pinch-zoom items-center justify-center`}
             aria-hidden="true"
           >
             <span className="h-1 w-9 rounded-full bg-edge-line" />

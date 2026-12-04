@@ -5,12 +5,27 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Menu, type MenuItem } from '@notesapp/ui';
 
-await test('menus keep focus across item refreshes and resolve nested pinned actions', async () => {
-  const browser = new Window();
+function menuBrowser(phone = false) {
+  const browser = phone
+    ? new Window({ width: 390, height: 844 })
+    : new Window();
+  if (phone) {
+    const matchMedia = browser.matchMedia.bind(browser);
+    browser.matchMedia = (query) => {
+      const result = matchMedia(query);
+      if (query.includes('pointer: coarse'))
+        Object.defineProperty(result, 'matches', { value: true });
+      return result;
+    };
+  }
   const globals = {
     window: browser,
     document: browser.document,
     Node: browser.Node,
+    Element: browser.Element,
+    HTMLElement: browser.HTMLElement,
+    MutationObserver: browser.MutationObserver,
+    getComputedStyle: browser.getComputedStyle.bind(browser),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const original = Object.keys(globals).map(
@@ -22,6 +37,19 @@ await test('menus keep focus across item refreshes and resolve nested pinned act
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
+  async function close() {
+    await act(async () => root.unmount());
+    await browser.happyDOM.close();
+    for (const [name, descriptor] of original) {
+      if (descriptor === undefined) Reflect.deleteProperty(globalThis, name);
+      else Object.defineProperty(globalThis, name, descriptor);
+    }
+  }
+  return { browser, host, root, close };
+}
+
+await test('menus keep focus across item refreshes and resolve nested pinned actions', async () => {
+  const { browser, host, root, close } = menuBrowser();
   const items = [
     { id: 'disabled', label: 'Unavailable', disabled: true },
     { id: 'first', label: 'First action' },
@@ -111,11 +139,55 @@ await test('menus keep focus across item refreshes and resolve nested pinned act
     await press('ArrowUp');
     focused('Earlier action');
   } finally {
-    await act(async () => root.unmount());
-    await browser.happyDOM.close();
-    for (const [name, descriptor] of original) {
-      if (descriptor === undefined) Reflect.deleteProperty(globalThis, name);
-      else Object.defineProperty(globalThis, name, descriptor);
-    }
+    await close();
   }
+});
+
+await test('phone sheets keep choices and pinned actions in one menu', async (t) => {
+  const { browser, host, root, close } = menuBrowser(true);
+  t.after(close);
+  const create = t.mock.fn();
+  await act(async () =>
+    root.render(
+      createElement(Menu, {
+        label: 'Workspace: Sample',
+        sheetTitle: 'Workspaces',
+        items: [{ id: 'sample', label: 'Sample', selected: true }],
+        pinned: [{ id: 'create', label: 'New workspace', onSelect: create }],
+      }),
+    ),
+  );
+  const trigger = host.querySelector('button');
+  assert.ok(trigger);
+  assert.equal(trigger.getAttribute('aria-haspopup'), 'dialog');
+  trigger.focus();
+  await act(async () => trigger.click());
+  const sheet = browser.document.querySelector('[role="dialog"]');
+  assert.ok(sheet);
+  const menus = sheet.querySelectorAll('[role="menu"]');
+  assert.equal(menus.length, 1);
+  const [menu] = menus;
+  assert.ok(menu);
+  const title = browser.document.getElementById(
+    menu.getAttribute('aria-labelledby') ?? '',
+  );
+  assert.equal(title?.textContent, 'Workspaces');
+  const choice = menu.querySelector('[role="menuitemradio"]');
+  const action = menu.querySelector('[role="menuitem"]');
+  assert.ok(choice instanceof browser.HTMLButtonElement);
+  assert.ok(action instanceof browser.HTMLButtonElement);
+  assert.equal(choice.getAttribute('aria-checked'), 'true');
+  assert.equal(action.closest('[data-dialog-footer]'), null);
+
+  choice.focus();
+  await act(async () => {
+    choice.dispatchEvent(
+      new browser.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    );
+  });
+  assert.equal(browser.document.activeElement, action);
+  await act(async () => action.click());
+  assert.equal(create.mock.callCount(), 1);
+  assert.equal(browser.document.querySelector('[role="dialog"]'), null);
+  assert.equal(browser.document.activeElement, trigger);
 });
