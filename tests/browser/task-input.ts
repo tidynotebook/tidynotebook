@@ -139,6 +139,65 @@ waitFor(
 );
 const savedRow = '[data-task-row]:has(' + check + ') [data-task-list-row]';
 browser('wait', savedRow);
+const savedMenu =
+  'button[aria-label=' + JSON.stringify('Actions for ' + title) + ']';
+const savedMenuOpen = `document.querySelector(${JSON.stringify(savedMenu)})?.getAttribute('aria-expanded') === 'true'`;
+const composerClosed = "!document.querySelector('#task-title')";
+
+browser('click', headerAdd);
+waitFor("document.activeElement?.id === 'task-title'");
+browser('click', check);
+waitFor(composerClosed);
+const completing = '[aria-label=' + JSON.stringify('Completing ' + title) + ']';
+waitFor(
+  `!document.querySelector(${JSON.stringify(check + ', ' + completing)})`,
+);
+browser('find', 'role', 'link', 'click', '--name', 'Completed', '--exact');
+const reopenSaved = '[aria-label=' + JSON.stringify('Reopen ' + title) + ']';
+browser('wait', reopenSaved);
+browser('click', reopenSaved);
+waitFor(`!document.querySelector(${JSON.stringify(reopenSaved)})`);
+browser('find', 'role', 'link', 'click', '--name', 'Inbox');
+browser('wait', savedRow);
+
+browser('click', headerAdd);
+waitFor("document.activeElement?.id === 'task-title'");
+browser('hover', savedRow);
+browser('click', savedMenu);
+waitFor(savedMenuOpen);
+waitFor(composerClosed);
+browser('press', 'Escape');
+
+browser('open', inbox + '?add=1');
+waitFor("document.activeElement?.id === 'task-title'");
+browser('click', savedRow);
+browser('wait', '[aria-label="Task actions"]');
+waitFor(composerClosed);
+browser('open', inbox);
+browser('wait', savedRow);
+
+browser('click', headerAdd);
+const draftDescription = 'A draft description';
+const draftTitle = 'A draft title';
+const draftDescriptionField = '#task-line ' + description;
+browser('wait', draftDescriptionField);
+browser('fill', draftDescriptionField, draftDescription);
+browser('hover', savedRow);
+browser('click', savedMenu);
+waitFor(savedMenuOpen);
+assert.equal(browser('get', 'value', draftDescriptionField), draftDescription);
+browser('press', 'Escape');
+browser('fill', '#task-title', draftTitle);
+browser('click', savedRow);
+browser('wait', '[aria-label="Task actions"]');
+assert.equal(browser('get', 'value', '#task-title'), draftTitle);
+assert.equal(browser('get', 'value', draftDescriptionField), draftDescription);
+browser('back');
+browser('wait', '--fn', "location.pathname.endsWith('/tasks/inbox')");
+browser('focus', '#task-title');
+browser('press', 'Escape');
+waitFor(composerClosed);
+
 browser('focus', savedRow);
 browser('press', 'Enter');
 browser(
