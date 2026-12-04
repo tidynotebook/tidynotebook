@@ -35,13 +35,13 @@ function folder(path: string): readonly string[] {
  *
  * A space and a parenthesis would end a Markdown destination, `#` and `?`
  * would start a fragment and a query, `<` and `>` would start or end a
- * destination of their own, and `:` would make the path read as an address
- * with a scheme, so `https:evil.com.md` would open another site. `%` comes first, so an escape is never escaped
- * twice. Every other character stays as the name holds it, so a link reads
- * like its note.
+ * destination of their own, `&` can start a character reference, and `:`
+ * would make the path read as an address with a scheme. `%` comes first so
+ * the other escapes stay intact.
  */
 const pathEscapes: readonly (readonly [string, string])[] = [
   ['%', '%25'],
+  ['&', '%26'],
   [' ', '%20'],
   ['(', '%28'],
   [')', '%29'],
