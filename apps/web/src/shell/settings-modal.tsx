@@ -16,7 +16,14 @@
  * `legacy-settings.tsx`, which opens the modal over the last page of the
  * workspace in this tab that this host records.
  */
-import { lazy, Suspense, useCallback, useEffect, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  type ReactNode,
+} from 'react';
 import { Dialog, DialogBody, DialogClose, Inline } from '@notesapp/ui';
 import { useLocation, useNavigate } from 'react-router';
 import {
@@ -180,6 +187,7 @@ export function SettingsModalHost({
   const account = useSession().account;
   const value = settingsValueOf(location.search);
   const state: unknown = location.state;
+  const restoreLoadingFocus = useRef(false);
 
   // The last page of the workspace in this tab, where an old Settings link
   // opens the modal. The open section is not a part of it.
@@ -190,6 +198,15 @@ export function SettingsModalHost({
       `${location.pathname}${searchWithSettings(location.search, null)}`,
     );
   }, [workspaceId, location.pathname, location.search]);
+
+  useEffect(() => {
+    if (value !== null || !restoreLoadingFocus.current) return;
+    restoreLoadingFocus.current = false;
+    // The history change can finish after the next frame. Wait for the dialog
+    // to unmount and release the inert background before restoring focus.
+    if (document.activeElement === document.body) returnFocus();
+    else opener = null;
+  }, [value]);
 
   /** Opens one section in place, or closes Settings for `null`. */
   const show = useCallback(
@@ -215,8 +232,8 @@ export function SettingsModalHost({
   }, [show]);
 
   const closeLoading = () => {
+    restoreLoadingFocus.current = true;
     close();
-    window.requestAnimationFrame(returnFocus);
   };
 
   if (value === null) return null;
