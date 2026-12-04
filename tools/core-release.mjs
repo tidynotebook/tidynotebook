@@ -142,6 +142,7 @@ async function prepare(tag, version) {
   assert.equal(policy.length, 1);
   assert.equal(record(policy[0]).type, 'tag');
   assert.equal(record(policy[0]).name, 'v*');
+  /** @type {unknown} */
   const refs = JSON.parse(
     gh(['api', 'repos/' + repository + '/git/matching-refs/tags/' + tag]),
   );
