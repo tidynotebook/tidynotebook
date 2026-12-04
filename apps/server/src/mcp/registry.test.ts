@@ -83,10 +83,23 @@ await test('the production registry pins the scopes and operations of every note
           'listTaskAssignees',
         ],
       ],
-      ['create_task', 'tasks:write', ['listWorkspaces', 'createTask']],
-      ['update_task', 'tasks:write', ['updateTask']],
-      ['complete_task', 'tasks:write', ['completeTask', 'reopenTask']],
-      ['delete_task', 'tasks:write', ['trashTask', 'restoreTask']],
+      [
+        'create_task',
+        'tasks:write',
+        ['listWorkspaces', 'createTask', 'mutateTasks'],
+      ],
+      ['update_task', 'tasks:write', ['updateTask', 'mutateTasks']],
+      [
+        'complete_task',
+        'tasks:write',
+        ['completeTask', 'reopenTask', 'mutateTasks'],
+      ],
+      [
+        'delete_task',
+        'tasks:write',
+        ['trashTask', 'restoreTask', 'mutateTasks'],
+      ],
+      ['list_changes', 'notes:read', ['listWorkspaceChanges']],
     ],
   );
   for (const tool of mcpTools) {

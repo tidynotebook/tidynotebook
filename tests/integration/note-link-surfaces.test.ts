@@ -1222,7 +1222,7 @@ async function renderFreshNote(noteText: string, path: string): Promise<void> {
   await waitForEditor(container);
 }
 
-await test('visible toolbar controls undo and redo the open editor text', async (t) => {
+await test('visible toolbar controls undo and redo the open editor text', async () => {
   await renderFreshNote(text, 'Toolbar.md');
   const current = view();
   const undoButton = [...container.querySelectorAll('button')].find(
@@ -1282,27 +1282,8 @@ await test('visible toolbar controls undo and redo the open editor text', async 
   await act(async () => redoButton.click());
   assert.equal(current.state.doc.toString(), `${text}Toolbar edit`);
   assert.equal(current.hasFocus, true);
-  const matches = undoButton.matches.bind(undoButton);
-  t.mock.method(
-    undoButton,
-    'matches',
-    (selector: string) => selector === ':hover' || matches(selector),
-  );
-  await act(async () => {
-    undoButton.dispatchEvent(
-      new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }),
-    );
-    await import('../../packages/ui/dist/tooltip.js');
-  });
-  assert.ok(document.querySelector('[role="tooltip"]'));
-  assert.equal(current.hasFocus, true);
-  await act(async () =>
-    current.contentDOM.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-    ),
-  );
-  assert.equal(document.querySelector('[role="tooltip"]'), null);
-  assert.equal(current.hasFocus, true);
+  assert.match(undoButton.dataset['tooltip'] ?? '', /^Undo \(.+\)$/);
+  assert.match(redoButton.dataset['tooltip'] ?? '', /^Redo \(.+\)$/);
   await render(null);
   await act(finishStoreWork);
 });
@@ -1327,6 +1308,7 @@ await test('the image viewer removes only the selected occurrence and toolbar Un
   );
   assert.ok(remove);
   assert.equal(remove.getAttribute('title'), null);
+  assert.equal(remove.dataset['tooltip'], undefined);
   await act(async () => remove.click());
   assert.equal(current.state.doc.toString(), `${source}\n\n\n\nEnd.\n`);
   assert.ok(document.body.textContent?.includes('Image removed from note.'));

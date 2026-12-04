@@ -816,7 +816,6 @@ function RevisionContributors({
             as="span"
             gap={1}
             key={person.accountId ?? index}
-            title={name}
             className="min-w-0"
           >
             <PresenceAvatar
@@ -826,7 +825,9 @@ function RevisionContributors({
             >
               {person.formerMember ? '?' : initialOf(name)}
             </PresenceAvatar>
-            <span className="truncate">{name}</span>
+            <span className="truncate" data-tooltip={name}>
+              {name}
+            </span>
           </Inline>
         );
       })}

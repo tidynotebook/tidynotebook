@@ -27,13 +27,11 @@ import { WrapText } from './inline-text.tsx';
  * the distances inside itself.
  */
 import { isTouchInput } from './input-focus.ts';
-import { showControlTooltip } from './control-tooltip-intent.ts';
 
 import {
   buttonClassName,
   buttonIconClassName,
   compactButtonVisualClassName,
-  buttonName,
   checkboxClassNames,
   fieldClassName,
   selectClassName,
@@ -130,7 +128,7 @@ export function Meter({
  *
  * A button with no children is an icon only button, so it takes the square
  * shape of its size here rather than at every call site. It needs a `label`,
- * which names it and becomes its tooltip.
+ * which names it for assistive software.
  */
 export function Button({
   type,
@@ -143,7 +141,7 @@ export function Button({
   label,
   icon,
   className: extraClassName,
-  title,
+  tooltip,
   buttonRef,
   ariaControls,
   ariaExpanded,
@@ -180,7 +178,7 @@ export function Button({
   readonly label?: string | undefined;
   readonly icon?: ReactNode | undefined;
   readonly className?: string | undefined;
-  readonly title?: string | undefined;
+  readonly tooltip?: string | undefined;
   readonly buttonRef?: Ref<HTMLButtonElement> | undefined;
   readonly ariaControls?: string | undefined;
   readonly ariaExpanded?: boolean | undefined;
@@ -213,7 +211,6 @@ export function Button({
     className: extraClassName,
   });
 
-  const name = buttonName({ label, title, hasText: hasChildren });
   const labelClassName =
     [
       hideTextOnPhone && 'max-md:hidden',
@@ -253,21 +250,13 @@ export function Button({
       className={`${full ? 'w-full' : ''} ${truncateLabel ? 'max-w-full' : ''} ${classes} ${optical ? 'absolute inset-x-1 top-0 coarse:inset-x-0' : ''} ${settingsRow ? 'ds-row-button coarse:border-0 coarse:bg-transparent' : ''} ${settingsRow && variant === 'secondary' && tone !== 'danger' ? 'coarse:text-accent' : ''}`}
       disabled={disabled ?? false}
       onClick={onClick}
-      aria-label={name.ariaLabel}
+      aria-label={label}
       aria-controls={ariaControls}
       aria-expanded={ariaExpanded}
       aria-haspopup={ariaHasPopup}
       aria-pressed={ariaPressed}
       tabIndex={tabIndex}
-      title={name.title}
-      onFocus={(event) => {
-        nativeProps.onFocus?.(event);
-        if (!hasChildren) showControlTooltip(event, name.title);
-      }}
-      onPointerEnter={(event) => {
-        nativeProps.onPointerEnter?.(event);
-        if (!hasChildren) showControlTooltip(event, name.title);
-      }}
+      data-tooltip={tooltip}
     >
       {compact ? (
         <span

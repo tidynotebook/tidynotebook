@@ -641,7 +641,11 @@ function MemberEmail({
   readonly own?: boolean;
 }): ReactNode {
   return (
-    <span className="block truncate" data-member-email="" title={address}>
+    <span
+      className="block truncate"
+      data-member-email=""
+      data-tooltip={own ? address + ' (you)' : address}
+    >
       {address}
       {own ? ' (you)' : ''}
     </span>

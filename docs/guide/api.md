@@ -98,6 +98,11 @@ the new reminder ID. Give an existing reminder ID in `command.id` to replace
 the reminder. The result includes the saved task and its reminders. Repeat
 the same request and mutation ID after a lost response.
 
+Use `mutateTasks` for up to 20 task changes in one workspace. Each item names
+the single operation and gives its body and any required task ID. The API
+processes the items in order and returns a result or error for each item.
+Reuse the same mutation ID and body to retry an item.
+
 ## Find tasks and assignees
 
 Use `listTasks` with `list=open` for open tasks, or supply filters such as
@@ -109,6 +114,18 @@ workspace, scope, filters and sort.
 Use `listCompletions` to read saved completions for one workspace. Use
 `listTaskAssignees` to find account IDs and task time zones. That endpoint
 returns current members and uses `nextAfterAccountId` to page.
+
+## Read workspace changes
+
+Use `listWorkspaceChanges` to read ordered note and task change summaries.
+Send an ISO timestamp with a time zone as `since`, or continue a previous
+read with `cursor`. Supply `area=notes` or `area=tasks` to select one area.
+With neither `since` nor `cursor`, the API gives a checkpoint for future
+changes.
+
+Use `nextCursor` with the same workspace and area for the next page or poll.
+If a cursor is older than the retained change history, the response is 410.
+Take a new checkpoint, list the current state, and poll from that checkpoint.
 
 ## Revoke or replace a key
 

@@ -10385,6 +10385,110 @@ export type GetAttachmentRevisionResponses = {
 
 export type GetAttachmentRevisionResponse = GetAttachmentRevisionResponses[keyof GetAttachmentRevisionResponses];
 
+export type ListWorkspaceChangesData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: {
+        /**
+         * Largest number of change records in one answer. The server uses 100 when the parameter is absent and accepts at most 500. A page ends only at the end of a commit, so the server stops before a commit that does not fit. When the first commit is larger than the limit, the answer holds that one whole commit.
+         */
+        limit?: number;
+        /**
+         * Read notes, tasks, or both areas if granted.
+         */
+        area?: 'all' | 'notes' | 'tasks';
+        /**
+         * Earliest time to read, inclusive.
+         */
+        since?: string;
+        /**
+         * Opaque nextCursor from a previous response.
+         */
+        cursor?: string;
+    };
+    url: '/api/workspaces/{workspaceId}/changes';
+};
+
+export type ListWorkspaceChangesErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The snapshot expired, is unknown, was invalidated by a purge, or the sync cursor predates the retained 90 day window. The code is snapshot_required. The client starts a fresh snapshot and keeps its local work.
+     */
+    410: ProblemDetails;
+    /**
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. Each of them leaves the accepted state exactly as it was.
+     */
+    422: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type ListWorkspaceChangesError = ListWorkspaceChangesErrors[keyof ListWorkspaceChangesErrors];
+
+export type ListWorkspaceChangesResponses = {
+    /**
+     * A page of change summaries and its continuation.
+     */
+    200: {
+        workspaceId: Uuid;
+        area: 'all' | 'notes' | 'tasks';
+        nextCursor: string;
+        hasMore: boolean;
+        changes: Array<{
+            kind: 'note' | 'attachment' | 'file_purge' | 'task' | 'task_completion' | 'task_reopen' | 'task_purge';
+            at: string;
+            fileId?: Uuid;
+            version?: Uuid;
+            path?: string;
+            deleted?: boolean;
+            taskId?: Uuid;
+            title?: string;
+            revision?: number;
+            state?: 'open' | 'completed';
+            completionId?: Uuid;
+            occurrenceId?: Uuid;
+        }>;
+    };
+};
+
+export type ListWorkspaceChangesResponse = ListWorkspaceChangesResponses[keyof ListWorkspaceChangesResponses];
+
 export type CommitChangesetData = {
     /**
      * One atomic change of one or more files.
@@ -13534,6 +13638,91 @@ export type ListTaskAssigneesResponses = {
 };
 
 export type ListTaskAssigneesResponse = ListTaskAssigneesResponses[keyof ListTaskAssigneesResponses];
+
+export type MutateTasksData = {
+    body: {
+        items: Array<{
+            operation: 'createTask' | 'updateTask' | 'completeTask' | 'reopenTask' | 'trashTask' | 'restoreTask';
+            taskId?: Uuid;
+            /**
+             * The body schema of the named operation applies to this item.
+             */
+            body: {
+                [key: string]: unknown;
+            };
+        }>;
+    };
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/tasks/batch';
+};
+
+export type MutateTasksErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type MutateTasksError = MutateTasksErrors[keyof MutateTasksErrors];
+
+export type MutateTasksResponses = {
+    /**
+     * One result per item, in request order.
+     */
+    200: {
+        results: Array<{
+            result: TaskMutation;
+        } | {
+            error: string;
+        }>;
+    };
+};
+
+export type MutateTasksResponse = MutateTasksResponses[keyof MutateTasksResponses];
 
 export type ListCompletionsData = {
     body?: never;

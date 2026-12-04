@@ -111,6 +111,8 @@ function fakeStore(
     },
     snapshotPage: () => Promise.resolve(null),
     syncChanges: () => Promise.resolve(feed),
+    changeSummaries: () =>
+      assert.fail('This test does not read change summaries.'),
   };
   return {
     documents: documentService,

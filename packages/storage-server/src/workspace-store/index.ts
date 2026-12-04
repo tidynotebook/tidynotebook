@@ -47,6 +47,7 @@ import { purgeObservedTasks } from './task-trash.ts';
 import { taskReads } from './task-reads.ts';
 import { writeTask } from './task-writes.ts';
 import { syncRepository } from './sync-repository.ts';
+import { readChangeSummaries } from './change-summaries.ts';
 import {
   pendingWelcomeNote,
   welcomeNoteRepository,
@@ -284,6 +285,7 @@ function createTransaction(
     ...trashRepository(context),
     ...searchRepository(context),
     ...syncRepository(context, recordRevisionContributors),
+    changeSummaries: (query) => readChangeSummaries(context, query),
   };
 }
 

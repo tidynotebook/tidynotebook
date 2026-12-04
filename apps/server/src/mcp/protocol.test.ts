@@ -138,6 +138,17 @@ await test('all registered note and task handlers send no notification before or
           entered.resolve();
           await release.promise;
           if (id === 'countTasks') return { status: 200, body: { count: 3 } };
+          if (id === 'listWorkspaceChanges')
+            return {
+              status: 200,
+              body: {
+                workspaceId,
+                area: 'all',
+                changes: [],
+                nextCursor: 'cursor',
+                hasMore: false,
+              },
+            };
           if (
             id === 'createTask' ||
             id === 'updateTask' ||
@@ -233,6 +244,7 @@ await test('all registered note and task handlers send no notification before or
           delete_task: task,
           list_workspaces: {},
           list_notes: { workspaceId },
+          list_changes: { workspaceId },
           search_notes: { query: 'find' },
           create_note: { workspaceId, path: 'New.md', text: 'New' },
           edit_note: { ...note, text: 'New' },

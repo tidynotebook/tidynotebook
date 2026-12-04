@@ -184,7 +184,6 @@ function AssigneePicker({
         size={row ? 'field' : 'property'}
         variant="ghost"
         label={'Assignee, ' + value}
-        title={row ? value : undefined}
         icon={
           name ? (
             <TaskAvatar name={name} slot={current?.colorSlot} compact />

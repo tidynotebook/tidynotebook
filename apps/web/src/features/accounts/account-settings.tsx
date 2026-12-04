@@ -1258,7 +1258,7 @@ export function SettingsModal({
                               <span
                                 className="truncate"
                                 data-settings-workspace-name=""
-                                title={workspaceName}
+                                data-tooltip={workspaceName}
                               >
                                 {workspaceName}
                               </span>

@@ -44,6 +44,7 @@ import {
   type ChannelProviders,
 } from './notification-channels.ts';
 import { createTaskHandlers } from './tasks.ts';
+import { createChangeSummaryHandlers } from './change-summaries.ts';
 import { createSyncHandlers } from './sync.ts';
 import { createSearchHandlers } from './search.ts';
 import { createImportHandlers } from './import.ts';
@@ -292,6 +293,9 @@ export function createHandlers(
       },
     ),
     ...createTaskHandlers(dependencies.content ?? missingWorkspaceStore()),
+    ...createChangeSummaryHandlers(
+      dependencies.content ?? missingWorkspaceStore(),
+    ),
     ...createSyncHandlers(
       dependencies.content ?? missingWorkspaceStore(),
       dependencies.noticeProtocols ?? ((): readonly string[] => []),

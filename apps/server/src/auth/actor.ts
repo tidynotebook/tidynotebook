@@ -97,6 +97,7 @@ function allowsDelegatedOperation(id: OperationId, scopes: readonly string[]) {
       'startSnapshot',
       'getSnapshotPage',
       'getChanges',
+      'listWorkspaceChanges',
     ].includes(id)
   )
     return scopes.includes('notes:read') || scopes.includes('tasks:read');

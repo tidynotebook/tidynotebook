@@ -431,7 +431,7 @@ export function ListRow({
           {textValue && value !== undefined ? (
             <span
               className={`min-w-0 ${details ? 'wrap-anywhere' : 'truncate'} ${setting ? 'text-right' : ''} ${stackControl ? 'narrow-coarse:whitespace-normal narrow-coarse:wrap-anywhere' : ''}`}
-              title={typeof value === 'string' ? value : undefined}
+              data-tooltip={typeof value === 'string' ? value : undefined}
             >
               {value}
             </span>

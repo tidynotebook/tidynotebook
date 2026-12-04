@@ -767,11 +767,17 @@ function spacingNode(path, source, node, add) {
 export function scanSource(path, text, context) {
   return scanFile(path, text, context).rules;
 }
+
+const tooltipSource = /^(?:apps\/web\/|packages\/(?:editor|ui)\/)/;
+const tooltipMessage =
+  'Use an explicit shared tooltip only for information the control does not show.';
+
 /** @param {string} path @param {string} text @param {RuleContext} [context] */
 export function scanFile(path, text, context) {
   /** @type {DesignProblem[]} */
   const spacing = [];
   const scoped = spacingScope(path);
+  const appTooltip = tooltipSource.test(path);
   /** @param {string} rule @param {string} match */
   const add = (rule, match) => spacing.push({ file: path, rule, match });
   if (path.endsWith('.css')) {
@@ -815,6 +821,14 @@ export function scanFile(path, text, context) {
       const args = Array.isArray(node.arguments) ? node.arguments : [];
       const property = record(args[0]).value;
       if (
+        appTooltip &&
+        ['setAttribute', 'toggleAttribute'].includes(
+          String(record(callee.property).name),
+        ) &&
+        property === 'title'
+      )
+        report('tooltip', tooltipMessage, node.start);
+      if (
         record(callee.property).name === 'setProperty' &&
         typeof property === 'string' &&
         property.startsWith('--frame-')
@@ -856,6 +870,19 @@ export function scanFile(path, text, context) {
     if (type === 'JSXAttribute') {
       const name = attributeName(node);
       const element = parent === null ? '' : attributeName(parent);
+      const value = record(node.value);
+      const literal = value.value ?? record(value.expression).value;
+      if (
+        appTooltip &&
+        ((name === 'title' &&
+          /^(?:[a-z].*|Button|IconButton|Menu|FieldButton|Link|NavLink|Inline|Stack)$/.test(
+            element,
+          )) ||
+          ((name === 'tooltip' || name === 'data-tooltip') &&
+            typeof literal === 'string' &&
+            (literal.trim().length === 0 || literal.length > 64)))
+      )
+        report('tooltip', tooltipMessage, node.start);
       if (name === 'aria-hidden' && hiddenControlElements.has(element))
         report(
           'hidden-control',
@@ -893,6 +920,13 @@ export function scanFile(path, text, context) {
     if (type === 'AssignmentExpression') {
       const left = record(node.left);
       const property = record(left.property);
+      if (
+        appTooltip &&
+        left.type === 'MemberExpression' &&
+        (left.computed ? property.value : property.name) === 'title' &&
+        record(left.object).name !== 'document'
+      )
+        report('tooltip', tooltipMessage, node.start);
       if (
         String(left.type) === 'MemberExpression' &&
         left.computed !== true &&
@@ -980,6 +1014,11 @@ export function scanDocument(path, text, context) {
     for (const [rule, check] of rules)
       if (!documentRules.has(rule))
         report(rule, check(match[2] ?? '', path, context), match.index);
+  if (tooltipSource.test(path))
+    for (const match of source.matchAll(
+      /<[a-z][\w-]*(?:\s+[\w:-]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*\s+title(?=\s|=|>)/gi,
+    ))
+      report('tooltip', tooltipMessage, match.index);
   return found;
 }
 

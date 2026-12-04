@@ -120,7 +120,7 @@ export const TaskListRow = memo(function TaskListRow({
         </Stack>
       </button>
       {task.assigneeId && task.assigneeId !== accountId && (
-        <span role="img" aria-label={assigneeName} title={assigneeName}>
+        <span role="img" aria-label={assigneeName} data-tooltip={assigneeName}>
           <TaskAvatar name={assigneeName} slot={assignee?.colorSlot} />
         </span>
       )}

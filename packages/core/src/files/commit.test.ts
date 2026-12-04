@@ -306,6 +306,8 @@ function fakeStore(state: FakeWorkspace): WorkspaceStore {
     snapshotPage: () => Promise.resolve(null),
     syncChanges: () =>
       Promise.resolve({ changes: [], highWater: '0', oldestRetained: null }),
+    changeSummaries: () =>
+      assert.fail('This test does not read change summaries.'),
   };
   return {
     documents: documentService,

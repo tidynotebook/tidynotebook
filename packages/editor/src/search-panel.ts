@@ -292,6 +292,7 @@ function button(label: string, run: () => void): HTMLButtonElement {
 /** An icon button has the same target and focus treatment as app controls. */
 function iconButton(
   label: string,
+  tooltip: string | undefined,
   parts: Parameters<typeof glyph>[1],
   run: () => void,
 ): HTMLButtonElement {
@@ -302,7 +303,7 @@ function iconButton(
     iconOnly: true,
   });
   control.setAttribute('aria-label', label);
-  control.title = label;
+  if (tooltip) control.dataset['tooltip'] = tooltip;
   control.replaceChildren(glyph(glyphClass, parts));
   return control;
 }
@@ -389,20 +390,25 @@ class SearchPanel implements Panel {
         size: 'compact',
         className: 'aria-pressed:bg-active',
       });
-      toggle.title = option.label;
+      toggle.dataset['tooltip'] = option.label;
       toggle.setAttribute('aria-label', option.label);
       return toggle;
     });
     // Show replace puts the focus in Replace with, where the next key goes.
     // Hiding the row gives the focus back to Find.
-    const replacementToggle = iconButton('Show replace', replaceParts, () => {
-      if (!this.replaceVisible) {
-        this.openReplace();
-        return;
-      }
-      this.showReplace(false);
-      this.searchField.focus();
-    });
+    const replacementToggle = iconButton(
+      'Show replace',
+      'Show or hide replace',
+      replaceParts,
+      () => {
+        if (!this.replaceVisible) {
+          this.openReplace();
+          return;
+        }
+        this.showReplace(false);
+        this.searchField.focus();
+      },
+    );
 
     replacementToggle.setAttribute('aria-pressed', 'false');
     replacementToggle.classList.add('aria-pressed:bg-active');
@@ -472,13 +478,17 @@ class SearchPanel implements Panel {
       iconOnly: true,
     });
     more.setAttribute('aria-label', 'More find options');
-    more.title = 'More find options';
+    more.dataset['tooltip'] = 'Find options';
     more.replaceChildren(glyph(glyphClass, moreParts));
-    const close = iconButton(searchPanelWords.close, closeParts, () =>
-      closeSearchPanel(view),
+    const close = iconButton(
+      searchPanelWords.close,
+      undefined,
+      closeParts,
+      () => closeSearchPanel(view),
     );
     const previous = iconButton(
       searchPanelWords.previous,
+      'Previous match',
       chevronDownParts,
       () => {
         findPrevious(view);
@@ -486,8 +496,11 @@ class SearchPanel implements Panel {
     );
     previous.querySelector('svg')?.classList.add('rotate-180');
     this.previous = previous;
-    this.next = iconButton(searchPanelWords.next, chevronDownParts, () =>
-      findNext(view),
+    this.next = iconButton(
+      searchPanelWords.next,
+      'Next match',
+      chevronDownParts,
+      () => findNext(view),
     );
     const navigation = group(
       editorSearchClasses.navigation,

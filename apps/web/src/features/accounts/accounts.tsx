@@ -101,7 +101,7 @@ function SignedInFooter({
     <Inline gap={2} align="center" justify="between" as="div">
       <p
         className="m-0 min-w-0 truncate text-secondary text-muted"
-        title={sentence}
+        data-tooltip={sentence}
       >
         {sentence}
       </p>
