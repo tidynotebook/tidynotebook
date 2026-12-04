@@ -71,8 +71,6 @@ function commandOf(operation: TaskWriteOperation, body: unknown): TaskWrite {
           return {
             ...command,
             seenRevision,
-            nextOccurrenceId:
-              command.nextOccurrenceId ?? readText(body, 'mutationId'),
           };
         if (command.kind === 'setReminder')
           return {

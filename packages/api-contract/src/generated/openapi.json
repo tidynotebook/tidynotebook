@@ -22097,11 +22097,6 @@
           "occurrenceId": {
             "$ref": "#/components/schemas/Uuid"
           },
-          "deadlineEditedOccurrenceId": {
-            "$ref": "#/components/schemas/Uuid",
-            "readOnly": true,
-            "description": "The occurrence of the most recent deadline edit, when known."
-          },
           "position": {
             "type": "string",
             "minLength": 1,

@@ -25,7 +25,7 @@ export async function openTaskArchive(
     await client.query(
       `declare export_tasks scroll cursor with hold for
       select section, value from (
-        select 1 as section, t.id, (${taskProjection} || jsonb_build_object('fieldRevisions',t.field_revisions - 'deadlineEditedOccurrenceId'))::text as value
+        select 1 as section, t.id, (${taskProjection} || jsonb_build_object('fieldRevisions',t.field_revisions))::text as value
         from public.tasks t where t.workspace_id=$1
         union all
         select 2, c.id, (${completionProjection})::text

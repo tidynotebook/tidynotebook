@@ -179,9 +179,14 @@ await test('reopening a repeat rolls back its deadline and preserves a new remin
 await test('reopening keeps a deadline edited back to the advanced date after repeat was removed', () => {
   const done = completeForReopen(example());
   const advanced = done.task.due;
+  const nextOccurrenceId = '82051c56-4918-42f2-b737-62a714544395';
   const moved = applyTaskCommand(
     { ...done.task, repeat: null },
-    { kind: 'edit', fields: { due: { date: '2026-12-11', time: '09:00' } } },
+    {
+      kind: 'edit',
+      fields: { due: { date: '2026-12-11', time: '09:00' } },
+      nextOccurrenceId,
+    },
     commandContext,
   );
   assert.ok(moved.kind === 'applied');
@@ -199,7 +204,7 @@ await test('reopening keeps a deadline edited back to the advanced date after re
   );
   assert.ok(reopened.kind === 'reopened');
   assert.deepEqual(reopened.task.due, advanced);
-  assert.equal(reopened.task.occurrenceId, done.task.occurrenceId);
+  assert.equal(reopened.task.occurrenceId, nextOccurrenceId);
 });
 
 function completeForReopen(task: ReturnType<typeof example>) {

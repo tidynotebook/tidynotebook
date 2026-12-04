@@ -360,37 +360,37 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "revision": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared115"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared114"
         },
         "standing": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared116"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared115"
         },
         "removalAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared117"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared116"
         },
         "limitBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared118"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared117"
         },
         "textLimitBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared119"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared118"
         },
         "publishedTransferLimitBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared120"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared119"
         },
         "downloadLimitBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared121"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared120"
         },
         "memberLimit": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared122"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared121"
         },
         "features": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared123"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared122"
         },
         "trialEndsAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared124"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared123"
         },
         "trialState": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared125"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared124"
         }
       }
     },
@@ -404,31 +404,31 @@ export const sharedDefinitions: JsonSchema = {
       "minProperties": 2,
       "properties": {
         "revision": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared210"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared209"
         },
         "standing": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared211"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared210"
         },
         "removalAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared212"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared211"
         },
         "limitBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared213"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared212"
         },
         "textLimitBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared214"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared213"
         },
         "publishedTransferLimitBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared215"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared214"
         },
         "downloadLimitBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared216"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared215"
         },
         "memberLimit": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared217"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared216"
         },
         "features": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared218"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared217"
         }
       }
     },
@@ -503,10 +503,10 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "usedBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared127"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared126"
         },
         "limitBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared134"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared133"
         }
       }
     },
@@ -528,7 +528,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "accountId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared110"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared109"
         },
         "email": {
           "type": [
@@ -549,22 +549,22 @@ export const sharedDefinitions: JsonSchema = {
           "maxLength": 256
         },
         "installationRole": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared132"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared131"
         },
         "state": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared112"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared111"
         },
         "createdAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared113"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared112"
         },
         "lastActiveAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared189"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared188"
         },
         "storage": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared133"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared132"
         },
         "controls": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared190"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared189"
         },
         "self": {
           "type": "boolean",
@@ -586,19 +586,19 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "usedBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared127"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared126"
         },
         "textBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared128"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared127"
         },
         "month": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared129"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared128"
         },
         "publishedTransferBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared130"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared129"
         },
         "downloadBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared131"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared130"
         }
       }
     },
@@ -615,7 +615,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "keyId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared72"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared71"
         },
         "name": {
           "type": "string",
@@ -632,10 +632,10 @@ export const sharedDefinitions: JsonSchema = {
           "maxLength": 64
         },
         "expiresAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared73"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared72"
         },
         "lastUsedAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared74"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared73"
         }
       }
     },
@@ -673,7 +673,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "id": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared136"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared135"
         },
         "email": {
           "type": "string",
@@ -791,7 +791,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "templateFileId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared138"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared137"
         },
         "openOnStart": {
           "type": "boolean",
@@ -799,10 +799,10 @@ export const sharedDefinitions: JsonSchema = {
           "description": "True when the note of today opens when the application starts."
         },
         "folder": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared139"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared138"
         },
         "format": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared140"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared139"
         }
       }
     },
@@ -869,10 +869,10 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "revision": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared76"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared75"
         },
         "accepted": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared77"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared76"
         }
       }
     },
@@ -923,16 +923,16 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "revisionId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared146"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared145"
         },
         "fileId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared147"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared146"
         },
         "path": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared148"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared147"
         },
         "kind": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared149"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared148"
         },
         "deleted": {
           "type": "boolean",
@@ -940,10 +940,10 @@ export const sharedDefinitions: JsonSchema = {
           "description": "True for a tombstone, which is how a deletion is recorded."
         },
         "parents": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared150"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared149"
         },
         "digest": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared151"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared150"
         },
         "size": {
           "type": "integer",
@@ -952,31 +952,31 @@ export const sharedDefinitions: JsonSchema = {
           "minimum": 0
         },
         "text": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared152"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared151"
         },
         "attachmentObjectId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared153"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared152"
         },
         "message": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared154"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared153"
         },
         "restoredFrom": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared155"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared154"
         },
         "clientTime": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared156"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared155"
         },
         "serverTime": {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared34"
         },
         "document": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared157"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared156"
         },
         "epoch": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared158"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared157"
         },
         "merged": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared159"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared158"
         }
       }
     },
@@ -1016,16 +1016,16 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "themeId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared100"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared99"
         },
         "name": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared101"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared100"
         },
         "light": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared102"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared101"
         },
         "dark": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared102"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared101"
         }
       }
     },
@@ -1044,25 +1044,25 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "registrationPolicy": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared160"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared159"
         },
         "registrationPolicySource": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared161"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared160"
         },
         "mailConfigured": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared162"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared161"
         },
         "invitationLifetimeHours": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared163"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared162"
         },
         "defaultLimitBytes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared164"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared163"
         },
         "mail": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared165"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared164"
         },
         "legalDocuments": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared169"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared168"
         }
       }
     },
@@ -1088,19 +1088,19 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "invitationId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared78"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared77"
         },
         "email": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared79"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared78"
         },
         "createdAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared80"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared79"
         },
         "expiresAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared81"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared80"
         },
         "state": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared82"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared81"
         },
         "mailed": {
           "type": "boolean",
@@ -1118,7 +1118,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "invitation": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared204"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared203"
         }
       }
     },
@@ -1147,7 +1147,7 @@ export const sharedDefinitions: JsonSchema = {
           "maxLength": 2048
         },
         "version": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared172"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared171"
         }
       }
     },
@@ -1170,7 +1170,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "kind": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared171"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared170"
         },
         "url": {
           "type": "string",
@@ -1180,7 +1180,7 @@ export const sharedDefinitions: JsonSchema = {
           "maxLength": 2048
         },
         "version": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared172"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared171"
         }
       }
     },
@@ -1195,13 +1195,13 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "source": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared166"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared165"
         },
         "terms": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared170"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared169"
         },
         "privacy": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared170"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared169"
         }
       }
     },
@@ -1234,7 +1234,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "source": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared166"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared165"
         },
         "host": {
           "type": [
@@ -1256,10 +1256,10 @@ export const sharedDefinitions: JsonSchema = {
           "maximum": 65535
         },
         "security": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared167"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared166"
         },
         "username": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared168"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared167"
         },
         "sender": {
           "type": [
@@ -1297,10 +1297,10 @@ export const sharedDefinitions: JsonSchema = {
           "const": "2.0"
         },
         "id": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared200"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared199"
         },
         "error": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared201"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared200"
         }
       }
     },
@@ -1324,13 +1324,13 @@ export const sharedDefinitions: JsonSchema = {
           "description": "The canonical MCP resource of this installation."
         },
         "authorization_servers": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared174"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared173"
         },
         "scopes_supported": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared175"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared174"
         },
         "bearer_methods_supported": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared176"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared175"
         }
       }
     },
@@ -1370,7 +1370,7 @@ export const sharedDefinitions: JsonSchema = {
           "maximum": 2147483647
         },
         "publicConfig": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared83"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared82"
         },
         "lastSuccess": {
           "type": [
@@ -1437,7 +1437,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "error": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared71"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared70"
         },
         "error_description": {
           "type": "string",
@@ -1490,7 +1490,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "accountId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared110"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared109"
         },
         "email": {
           "type": [
@@ -1502,19 +1502,19 @@ export const sharedDefinitions: JsonSchema = {
           "maxLength": 320
         },
         "role": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared111"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared110"
         },
         "state": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared112"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared111"
         },
         "createdAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared113"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared112"
         },
         "controls": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared114"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared113"
         },
         "usage": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared126"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared125"
         }
       }
     },
@@ -1542,10 +1542,10 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "seatOwnerName": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared197"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared196"
         },
         "acceptanceMessage": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared198"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared197"
         },
         "invitationId": {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
@@ -1594,19 +1594,19 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "appearance": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared96"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared95"
         },
         "themeFamily": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared97"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared96"
         },
         "spellCheck": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared98"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared97"
         },
         "themes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared99"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared98"
         },
         "tasks": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared103"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared102"
         }
       }
     },
@@ -1687,7 +1687,7 @@ export const sharedDefinitions: JsonSchema = {
           "const": "folder"
         },
         "path": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared85"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared84"
         }
       }
     },
@@ -1705,16 +1705,16 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "publicationId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared86"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared85"
         },
         "scope": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared87"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared86"
         },
         "createdAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared88"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared87"
         },
         "expiresAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared89"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared88"
         },
         "passwordProtected": {
           "type": "boolean",
@@ -1722,7 +1722,7 @@ export const sharedDefinitions: JsonSchema = {
           "description": "Whether a reader gives a password before it reads the link."
         },
         "takenDown": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared90"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared89"
         }
       }
     },
@@ -1747,7 +1747,7 @@ export const sharedDefinitions: JsonSchema = {
           "const": "note"
         },
         "fileId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared84"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared83"
         }
       }
     },
@@ -1766,10 +1766,10 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "type": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared178"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared177"
         },
         "title": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared179"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared178"
         },
         "status": {
           "type": "integer",
@@ -1778,13 +1778,13 @@ export const sharedDefinitions: JsonSchema = {
           "const": 404
         },
         "detail": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared180"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared179"
         },
         "instance": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared181"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared180"
         },
         "code": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared182"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared181"
         },
         "requestId": {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared7"
@@ -1832,7 +1832,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "name": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared186"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared185"
         },
         "status": {
           "type": "string",
@@ -1844,7 +1844,7 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "detail": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared187"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared186"
         }
       }
     },
@@ -1858,10 +1858,10 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "status": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared184"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared183"
         },
         "checks": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared185"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared184"
         }
       }
     },
@@ -1944,15 +1944,6 @@ export const sharedDefinitions: JsonSchema = {
     "Shared100": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
-        }
-      ],
-      "readOnly": true,
-      "description": "Identifier of the imported theme."
-    },
-    "Shared101": {
-      "allOf": [
-        {
           "type": "string",
           "description": "The name of an imported theme, as a person reads it.",
           "minLength": 1,
@@ -1961,7 +1952,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true
     },
-    "Shared102": {
+    "Shared101": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemePalette"
@@ -1969,7 +1960,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true
     },
-    "Shared103": {
+    "Shared102": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskPreferences"
@@ -1978,17 +1969,17 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The task settings. A server with task support supplies them."
     },
-    "Shared104": {
+    "Shared103": {
       "type": "integer",
       "minimum": 0,
       "readOnly": true,
       "description": "The version that a device sends with its time zone report."
     },
-    "Shared105": {
+    "Shared104": {
       "type": "boolean",
       "description": "Show task names on the lock screen. A change sets this choice for existing and new channels."
     },
-    "Shared106": {
+    "Shared105": {
       "not": {
         "enum": [
           "deadline-asc",
@@ -2009,7 +2000,7 @@ export const sharedDefinitions: JsonSchema = {
         "title-desc"
       ]
     },
-    "Shared107": {
+    "Shared106": {
       "type": [
         "integer",
         "null"
@@ -2023,7 +2014,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "description": "Minutes before a timed deadline, or null to turn the reminder off."
     },
-    "Shared108": {
+    "Shared107": {
       "type": "object",
       "properties": {
         "reportId": {
@@ -2035,13 +2026,22 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "additionalProperties": false
     },
-    "Shared109": {
+    "Shared108": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
         }
       ],
       "description": "Identifier of the new revision."
+    },
+    "Shared109": {
+      "allOf": [
+        {
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+        }
+      ],
+      "readOnly": true,
+      "description": "Identifier of the account."
     },
     "Shared11": {
       "type": "array",
@@ -2055,22 +2055,13 @@ export const sharedDefinitions: JsonSchema = {
     "Shared110": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
-        }
-      ],
-      "readOnly": true,
-      "description": "Identifier of the account."
-    },
-    "Shared111": {
-      "allOf": [
-        {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/InstallationRole"
         }
       ],
       "readOnly": true,
       "description": "The role that decides which account controls can apply."
     },
-    "Shared112": {
+    "Shared111": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountState"
@@ -2079,14 +2070,14 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Whether the account can sign in."
     },
-    "Shared113": {
+    "Shared112": {
       "type": "string",
       "readOnly": true,
       "description": "Instant at which the account was made.",
       "format": "date-time",
       "maxLength": 64
     },
-    "Shared114": {
+    "Shared113": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountControls"
@@ -2095,7 +2086,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The controls of the account and their revision."
     },
-    "Shared115": {
+    "Shared114": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ControlRevision"
@@ -2104,7 +2095,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The revision of these controls."
     },
-    "Shared116": {
+    "Shared115": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountStanding"
@@ -2113,7 +2104,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Whether the account is active or locked."
     },
-    "Shared117": {
+    "Shared116": {
       "oneOf": [
         {
           "type": "string",
@@ -2127,7 +2118,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The instant after which the daily run removes a locked account, or null. Only a locked account has one (record 0201)."
     },
-    "Shared118": {
+    "Shared117": {
       "allOf": [
         {
           "type": "integer",
@@ -2139,7 +2130,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The most bytes that the workspaces of the account can use (record 0112)."
     },
-    "Shared119": {
+    "Shared118": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ByteLimit"
@@ -2147,6 +2138,15 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true,
       "description": "The most bytes of text and history that the workspaces of the account can use, inside the storage limit, or null for no limit."
+    },
+    "Shared119": {
+      "allOf": [
+        {
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ByteLimit"
+        }
+      ],
+      "readOnly": true,
+      "description": "The most bytes that the published pages of the account send in one calendar month in UTC, or null for no limit (record 0193)."
     },
     "Shared12": {
       "type": "string",
@@ -2166,18 +2166,9 @@ export const sharedDefinitions: JsonSchema = {
         }
       ],
       "readOnly": true,
-      "description": "The most bytes that the published pages of the account send in one calendar month in UTC, or null for no limit (record 0193)."
-    },
-    "Shared121": {
-      "allOf": [
-        {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ByteLimit"
-        }
-      ],
-      "readOnly": true,
       "description": "The most bytes that the account downloads in one calendar month in UTC, or null for no limit (record 0193)."
     },
-    "Shared122": {
+    "Shared121": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/MemberLimit"
@@ -2185,7 +2176,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true
     },
-    "Shared123": {
+    "Shared122": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountFeatures"
@@ -2194,7 +2185,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The switch of each switchable feature."
     },
-    "Shared124": {
+    "Shared123": {
       "oneOf": [
         {
           "type": "string",
@@ -2208,7 +2199,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The fixed trial end from account creation, or null for no trial."
     },
-    "Shared125": {
+    "Shared124": {
       "type": "string",
       "enum": [
         "none",
@@ -2219,7 +2210,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Active means timed access remains. Expired means its deadline passed. Ended means an operator or administrator replaced trial access. Existing accounts have none. No state creates a new entitlement."
     },
-    "Shared126": {
+    "Shared125": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountUsage"
@@ -2228,7 +2219,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "What the account uses."
     },
-    "Shared127": {
+    "Shared126": {
       "allOf": [
         {
           "type": "integer",
@@ -2240,7 +2231,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The bytes that the workspaces of the account use."
     },
-    "Shared128": {
+    "Shared127": {
       "allOf": [
         {
           "type": "integer",
@@ -2252,7 +2243,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The part of the used bytes that is text and history."
     },
-    "Shared129": {
+    "Shared128": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/UsageMonth"
@@ -2260,6 +2251,18 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true,
       "description": "The month of the two transfer counts."
+    },
+    "Shared129": {
+      "allOf": [
+        {
+          "type": "integer",
+          "description": "A number of bytes.",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      ],
+      "readOnly": true,
+      "description": "The bytes that the published pages of the account sent in the month."
     },
     "Shared13": {
       "allOf": [
@@ -2280,21 +2283,9 @@ export const sharedDefinitions: JsonSchema = {
         }
       ],
       "readOnly": true,
-      "description": "The bytes that the published pages of the account sent in the month."
-    },
-    "Shared131": {
-      "allOf": [
-        {
-          "type": "integer",
-          "description": "A number of bytes.",
-          "minimum": 0,
-          "maximum": 9007199254740991
-        }
-      ],
-      "readOnly": true,
       "description": "The bytes that the account downloaded in the month."
     },
-    "Shared132": {
+    "Shared131": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/InstallationRole"
@@ -2303,7 +2294,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The role of the account in the installation."
     },
-    "Shared133": {
+    "Shared132": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountStorage"
@@ -2312,7 +2303,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The usage and the limit of the account."
     },
-    "Shared134": {
+    "Shared133": {
       "allOf": [
         {
           "type": "integer",
@@ -2324,7 +2315,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The most bytes that the workspaces of the account can use."
     },
-    "Shared135": {
+    "Shared134": {
       "type": "object",
       "properties": {
         "workspaceId": {
@@ -2340,14 +2331,14 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "additionalProperties": false
     },
-    "Shared136": {
+    "Shared135": {
       "type": "string",
       "readOnly": true,
       "description": "Identifier of the user inside the identity provider.",
       "minLength": 1,
       "maxLength": 128
     },
-    "Shared137": {
+    "Shared136": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/SyncCursorValue"
@@ -2356,7 +2347,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The position of this record in the ordered feed."
     },
-    "Shared138": {
+    "Shared137": {
       "oneOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
@@ -2368,11 +2359,18 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The note whose text a new daily note starts with, or null for a daily note that starts empty."
     },
-    "Shared139": {
+    "Shared138": {
       "type": "string",
       "readOnly": true,
       "description": "The folder that holds every daily note, or an empty text for the top of the workspace.",
       "maxLength": 1024
+    },
+    "Shared139": {
+      "type": "string",
+      "readOnly": true,
+      "description": "The name of a daily note as date tokens, where a slash makes folders, for example YYYY/MM/YYYY-MM-DD dddd.",
+      "minLength": 1,
+      "maxLength": 255
     },
     "Shared14": {
       "type": "integer",
@@ -2382,13 +2380,6 @@ export const sharedDefinitions: JsonSchema = {
       "description": "The available places when the member_limit problem refused a request."
     },
     "Shared140": {
-      "type": "string",
-      "readOnly": true,
-      "description": "The name of a daily note as date tokens, where a slash makes folders, for example YYYY/MM/YYYY-MM-DD dddd.",
-      "minLength": 1,
-      "maxLength": 255
-    },
-    "Shared141": {
       "type": "object",
       "properties": {
         "content": {
@@ -2397,7 +2388,7 @@ export const sharedDefinitions: JsonSchema = {
       },
       "additionalProperties": false
     },
-    "Shared142": {
+    "Shared141": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePath"
@@ -2406,7 +2397,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The accepted path of the file."
     },
-    "Shared143": {
+    "Shared142": {
       "allOf": [
         {
           "type": "string",
@@ -2420,21 +2411,21 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Whether the file holds Markdown or an attachment."
     },
-    "Shared144": {
+    "Shared143": {
       "type": "string",
       "readOnly": true,
       "description": "Instant at which the file was created.",
       "format": "date-time",
       "maxLength": 64
     },
-    "Shared145": {
+    "Shared144": {
       "type": "string",
       "readOnly": true,
       "description": "Instant at which the workspace accepted the last change.",
       "format": "date-time",
       "maxLength": 64
     },
-    "Shared146": {
+    "Shared145": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
@@ -2443,7 +2434,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Identifier of this revision."
     },
-    "Shared147": {
+    "Shared146": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
@@ -2452,7 +2443,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The file that this revision belongs to."
     },
-    "Shared148": {
+    "Shared147": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePath"
@@ -2461,7 +2452,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The path of the file at this revision."
     },
-    "Shared149": {
+    "Shared148": {
       "allOf": [
         {
           "type": "string",
@@ -2474,6 +2465,15 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true,
       "description": "Whether this revision holds Markdown or an attachment."
+    },
+    "Shared149": {
+      "type": "array",
+      "readOnly": true,
+      "description": "The parents of this revision, in submitted order. A first revision has none, a normal revision has one, and an explicit merge has two.",
+      "maxItems": 2,
+      "items": {
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+      }
     },
     "Shared15": {
       "type": "object",
@@ -2488,15 +2488,6 @@ export const sharedDefinitions: JsonSchema = {
       "additionalProperties": false
     },
     "Shared150": {
-      "type": "array",
-      "readOnly": true,
-      "description": "The parents of this revision, in submitted order. A first revision has none, a normal revision has one, and an explicit merge has two.",
-      "maxItems": 2,
-      "items": {
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
-      }
-    },
-    "Shared151": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ContentDigest"
@@ -2505,7 +2496,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Digest of the content of this revision."
     },
-    "Shared152": {
+    "Shared151": {
       "oneOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/MarkdownText"
@@ -2517,7 +2508,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The Markdown of this revision, or null for an attachment revision."
     },
-    "Shared153": {
+    "Shared152": {
       "oneOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
@@ -2529,7 +2520,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The immutable attachment object of this revision, or null for a Markdown revision. Its bytes are transferred separately."
     },
-    "Shared154": {
+    "Shared153": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/CheckpointMessage"
@@ -2538,7 +2529,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The checkpoint name of this revision, or null."
     },
-    "Shared155": {
+    "Shared154": {
       "oneOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
@@ -2550,14 +2541,14 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The historic revision that this one restored, or null. A restore never rewinds history; it adds a revision."
     },
-    "Shared156": {
+    "Shared155": {
       "type": "string",
       "readOnly": true,
       "description": "The clock of the device that wrote the revision. It stays informational, because a device clock cannot be trusted.",
       "format": "date-time",
       "maxLength": 64
     },
-    "Shared157": {
+    "Shared156": {
       "oneOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DocumentUpdate"
@@ -2569,7 +2560,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The whole document of the note at this revision, so a reader can start from it and stay able to merge later work. Null for an attachment revision, and for a file read that asked for the text alone."
     },
-    "Shared158": {
+    "Shared157": {
       "oneOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DocumentEpoch"
@@ -2581,10 +2572,19 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The generation of that document, or null for an attachment revision."
     },
-    "Shared159": {
+    "Shared158": {
       "type": "boolean",
       "readOnly": true,
       "description": "True when the save that made this revision joined work that its device had not seen. Every device reads the mark in History, and the device that saved keeps its own checkpoint for Review."
+    },
+    "Shared159": {
+      "allOf": [
+        {
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/RegistrationPolicy"
+        }
+      ],
+      "readOnly": true,
+      "description": "Who can make an account."
     },
     "Shared16": {
       "allOf": [
@@ -2598,34 +2598,25 @@ export const sharedDefinitions: JsonSchema = {
     "Shared160": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/RegistrationPolicy"
-        }
-      ],
-      "readOnly": true,
-      "description": "Who can make an account."
-    },
-    "Shared161": {
-      "allOf": [
-        {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/SettingSource"
         }
       ],
       "readOnly": true,
       "description": "Where the registration policy comes from (record 0206). With environment, the server environment names it and the application cannot change it."
     },
-    "Shared162": {
+    "Shared161": {
       "type": "boolean",
       "readOnly": true,
       "description": "Whether the installation has a mail transport. Without one, an invitation link appears once for the administrator to copy."
     },
-    "Shared163": {
+    "Shared162": {
       "type": "integer",
       "readOnly": true,
       "description": "How long a new invitation stays valid, in hours.",
       "minimum": 1,
       "maximum": 8760
     },
-    "Shared164": {
+    "Shared163": {
       "allOf": [
         {
           "type": "integer",
@@ -2637,7 +2628,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The limit that a new account starts with."
     },
-    "Shared165": {
+    "Shared164": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/MailSettings"
@@ -2645,7 +2636,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true
     },
-    "Shared166": {
+    "Shared165": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/SettingSource"
@@ -2653,7 +2644,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true
     },
-    "Shared167": {
+    "Shared166": {
       "oneOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/MailSecurity"
@@ -2664,7 +2655,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true
     },
-    "Shared168": {
+    "Shared167": {
       "type": [
         "string",
         "null"
@@ -2673,10 +2664,21 @@ export const sharedDefinitions: JsonSchema = {
       "description": "The user name that signs in to the mail server, or null.",
       "maxLength": 320
     },
-    "Shared169": {
+    "Shared168": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/LegalSettings"
+        }
+      ],
+      "readOnly": true
+    },
+    "Shared169": {
+      "oneOf": [
+        {
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/LegalDocumentSummary"
+        },
+        {
+          "type": "null"
         }
       ],
       "readOnly": true
@@ -2691,17 +2693,6 @@ export const sharedDefinitions: JsonSchema = {
       "description": "The role of the reading account in this workspace."
     },
     "Shared170": {
-      "oneOf": [
-        {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/LegalDocumentSummary"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "readOnly": true
-    },
-    "Shared171": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/LegalDocumentKind"
@@ -2709,14 +2700,14 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true
     },
-    "Shared172": {
+    "Shared171": {
       "type": "string",
       "readOnly": true,
       "description": "The current version, which a consent names.",
       "minLength": 1,
       "maxLength": 64
     },
-    "Shared173": {
+    "Shared172": {
       "type": "object",
       "properties": {
         "document": {
@@ -2732,7 +2723,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "additionalProperties": false
     },
-    "Shared174": {
+    "Shared173": {
       "type": "array",
       "readOnly": true,
       "minItems": 1,
@@ -2743,7 +2734,7 @@ export const sharedDefinitions: JsonSchema = {
       },
       "description": "The application authorization server."
     },
-    "Shared175": {
+    "Shared174": {
       "type": "array",
       "readOnly": true,
       "items": {
@@ -2757,7 +2748,7 @@ export const sharedDefinitions: JsonSchema = {
       },
       "description": "The access scopes of this resource."
     },
-    "Shared176": {
+    "Shared175": {
       "type": "array",
       "readOnly": true,
       "items": {
@@ -2766,7 +2757,7 @@ export const sharedDefinitions: JsonSchema = {
       },
       "description": "A token travels only in the Authorization header."
     },
-    "Shared177": {
+    "Shared176": {
       "type": "array",
       "items": {
         "type": "string",
@@ -2775,7 +2766,7 @@ export const sharedDefinitions: JsonSchema = {
       },
       "description": "Supported protocol values."
     },
-    "Shared178": {
+    "Shared177": {
       "type": "string",
       "readOnly": true,
       "description": "Stable URI reference that identifies the problem type.",
@@ -2783,12 +2774,19 @@ export const sharedDefinitions: JsonSchema = {
       "format": "uri-reference",
       "maxLength": 256
     },
-    "Shared179": {
+    "Shared178": {
       "type": "string",
       "readOnly": true,
       "description": "The one sentence of this refusal. It repeats the detail, because a difference between the two would be a place to hide a cause.",
       "const": "This link is not available.",
       "maxLength": 256
+    },
+    "Shared179": {
+      "type": "string",
+      "readOnly": true,
+      "description": "The one sentence of this refusal.",
+      "const": "This link is not available.",
+      "maxLength": 1024
     },
     "Shared18": {
       "type": "object",
@@ -2805,25 +2803,18 @@ export const sharedDefinitions: JsonSchema = {
     "Shared180": {
       "type": "string",
       "readOnly": true,
-      "description": "The one sentence of this refusal.",
-      "const": "This link is not available.",
-      "maxLength": 1024
-    },
-    "Shared181": {
-      "type": "string",
-      "readOnly": true,
       "description": "Address of the request, without its query. It repeats what the caller sent and it adds nothing.",
       "format": "uri-reference",
       "maxLength": 1024
     },
-    "Shared182": {
+    "Shared181": {
       "type": "string",
       "readOnly": true,
       "description": "The one code of every reader refusal.",
       "const": "published_link_unavailable",
       "maxLength": 64
     },
-    "Shared183": {
+    "Shared182": {
       "type": "object",
       "properties": {
         "token": {
@@ -2835,7 +2826,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "additionalProperties": false
     },
-    "Shared184": {
+    "Shared183": {
       "type": "string",
       "readOnly": true,
       "description": "Overall readiness. The value is degraded when at least one check is degraded.",
@@ -2844,7 +2835,7 @@ export const sharedDefinitions: JsonSchema = {
         "degraded"
       ]
     },
-    "Shared185": {
+    "Shared184": {
       "type": "array",
       "readOnly": true,
       "description": "One entry for every startup requirement that was checked.",
@@ -2854,27 +2845,27 @@ export const sharedDefinitions: JsonSchema = {
         "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ReadinessCheck"
       }
     },
-    "Shared186": {
+    "Shared185": {
       "type": "string",
       "readOnly": true,
       "description": "Stable name of the requirement, for example configuration.",
       "minLength": 1,
       "maxLength": 64
     },
-    "Shared187": {
+    "Shared186": {
       "type": "string",
       "readOnly": true,
       "description": "Operator readable explanation. The field is absent in a summary report and it never contains note content or a secret.",
       "maxLength": 512
     },
-    "Shared188": {
+    "Shared187": {
       "type": "string",
       "readOnly": true,
       "description": "The folder whose notes are the templates, for example Templates or Work/Templates. A note in a subfolder is a template as well.",
       "minLength": 1,
       "maxLength": 1024
     },
-    "Shared189": {
+    "Shared188": {
       "oneOf": [
         {
           "type": "string",
@@ -2887,6 +2878,15 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true,
       "description": "The last instant at which a session of the account was used, or null when the account has no session."
+    },
+    "Shared189": {
+      "allOf": [
+        {
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountControls"
+        }
+      ],
+      "readOnly": true,
+      "description": "The controls of the account and their revision (record 0189)."
     },
     "Shared19": {
       "oneOf": [
@@ -2901,21 +2901,12 @@ export const sharedDefinitions: JsonSchema = {
     "Shared190": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountControls"
-        }
-      ],
-      "readOnly": true,
-      "description": "The controls of the account and their revision (record 0189)."
-    },
-    "Shared191": {
-      "allOf": [
-        {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
         }
       ],
       "readOnly": true
     },
-    "Shared192": {
+    "Shared191": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePath"
@@ -2923,7 +2914,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true
     },
-    "Shared193": {
+    "Shared192": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
@@ -2932,7 +2923,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Stable identifier of the file. A rename never changes it."
     },
-    "Shared194": {
+    "Shared193": {
       "oneOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePageToken"
@@ -2944,20 +2935,20 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Cursor of the next page, or null when this page is the last one. It continues the sort that produced it."
     },
-    "Shared195": {
+    "Shared194": {
       "type": "array",
       "items": {
         "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
       }
     },
-    "Shared196": {
+    "Shared195": {
       "type": "array",
       "maxItems": 100,
       "items": {
         "$ref": "https://notesapp.invalid/contract-definitions#/$defs/PendingWorkspaceInvite"
       }
     },
-    "Shared197": {
+    "Shared196": {
       "type": [
         "string",
         "null"
@@ -2965,7 +2956,7 @@ export const sharedDefinitions: JsonSchema = {
       "maxLength": 256,
       "description": "Name of the owner when seats are limited, or null when they are unlimited."
     },
-    "Shared198": {
+    "Shared197": {
       "description": "Why the current owner setting prevents acceptance, or null when it permits acceptance.",
       "type": [
         "string",
@@ -2973,9 +2964,23 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "maxLength": 256
     },
-    "Shared199": {
+    "Shared198": {
       "type": "string",
       "description": "The time zone that resolves this member's task deadlines. UTC applies until the member sets a zone."
+    },
+    "Shared199": {
+      "description": "The request ID when the protocol can determine it.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "Shared2": {
       "type": "object",
@@ -3000,20 +3005,6 @@ export const sharedDefinitions: JsonSchema = {
       "description": "The work of this save, from the last state the device sent, or null when the save carries no text work. A deletion states what the device had seen and nothing else."
     },
     "Shared200": {
-      "description": "The request ID when the protocol can determine it.",
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "number"
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
-    "Shared201": {
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -3032,7 +3023,7 @@ export const sharedDefinitions: JsonSchema = {
         }
       }
     },
-    "Shared202": {
+    "Shared201": {
       "oneOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/OAuthError"
@@ -3042,7 +3033,7 @@ export const sharedDefinitions: JsonSchema = {
         }
       ]
     },
-    "Shared203": {
+    "Shared202": {
       "type": "array",
       "minItems": 1,
       "maxItems": 1000,
@@ -3050,7 +3041,7 @@ export const sharedDefinitions: JsonSchema = {
         "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
       }
     },
-    "Shared204": {
+    "Shared203": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/InvitationToken"
@@ -3058,7 +3049,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "description": "The token from the invitation link."
     },
-    "Shared205": {
+    "Shared204": {
       "type": "object",
       "properties": {
         "accountId": {
@@ -3070,7 +3061,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "additionalProperties": false
     },
-    "Shared206": {
+    "Shared205": {
       "type": "object",
       "properties": {
         "workspaceId": {
@@ -3086,7 +3077,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "additionalProperties": false
     },
-    "Shared207": {
+    "Shared206": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Password"
@@ -3094,7 +3085,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "description": "The password of the new account."
     },
-    "Shared208": {
+    "Shared207": {
       "type": "array",
       "items": {
         "type": "string",
@@ -3104,7 +3095,7 @@ export const sharedDefinitions: JsonSchema = {
       "description": "Requested client metadata.",
       "writeOnly": true
     },
-    "Shared209": {
+    "Shared208": {
       "type": "object",
       "properties": {
         "workspaceId": {
@@ -3120,6 +3111,15 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "additionalProperties": false
     },
+    "Shared209": {
+      "allOf": [
+        {
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ControlRevision"
+        }
+      ],
+      "writeOnly": true,
+      "description": "The revision of the controls that the writer read."
+    },
     "Shared21": {
       "allOf": [
         {
@@ -3131,22 +3131,13 @@ export const sharedDefinitions: JsonSchema = {
     "Shared210": {
       "allOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ControlRevision"
-        }
-      ],
-      "writeOnly": true,
-      "description": "The revision of the controls that the writer read."
-    },
-    "Shared211": {
-      "allOf": [
-        {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountStanding"
         }
       ],
       "writeOnly": true,
       "description": "The new standing."
     },
-    "Shared212": {
+    "Shared211": {
       "oneOf": [
         {
           "type": "string",
@@ -3160,14 +3151,14 @@ export const sharedDefinitions: JsonSchema = {
       "writeOnly": true,
       "description": "The new removal time of a locked account, or null for none."
     },
-    "Shared213": {
+    "Shared212": {
       "type": "integer",
       "writeOnly": true,
       "description": "The new storage limit, in bytes.",
       "minimum": 1,
       "maximum": 9007199254740991
     },
-    "Shared214": {
+    "Shared213": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ByteLimit"
@@ -3176,7 +3167,7 @@ export const sharedDefinitions: JsonSchema = {
       "writeOnly": true,
       "description": "The new text limit, in bytes, or null for no limit."
     },
-    "Shared215": {
+    "Shared214": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ByteLimit"
@@ -3185,7 +3176,7 @@ export const sharedDefinitions: JsonSchema = {
       "writeOnly": true,
       "description": "The new published transfer limit of one month, in bytes, or null for no limit."
     },
-    "Shared216": {
+    "Shared215": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ByteLimit"
@@ -3194,7 +3185,7 @@ export const sharedDefinitions: JsonSchema = {
       "writeOnly": true,
       "description": "The new download limit of one month, in bytes, or null for no limit."
     },
-    "Shared217": {
+    "Shared216": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/MemberLimit"
@@ -3202,7 +3193,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "writeOnly": true
     },
-    "Shared218": {
+    "Shared217": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AccountFeaturesInput"
@@ -3443,7 +3434,7 @@ export const sharedDefinitions: JsonSchema = {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceTask"
         },
         "conflicts": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared64"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared63"
         }
       },
       "required": [
@@ -3691,25 +3682,16 @@ export const sharedDefinitions: JsonSchema = {
       ]
     },
     "Shared56": {
-      "readOnly": true,
-      "description": "The occurrence of the most recent deadline edit, when known.",
-      "type": "string",
-      "format": "uuid",
-      "minLength": 36,
-      "maxLength": 36,
-      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
-    },
-    "Shared57": {
       "oneOf": [
         {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared58"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared57"
         },
         {
           "type": "null"
         }
       ]
     },
-    "Shared58": {
+    "Shared57": {
       "type": "object",
       "description": "The source of a task. The server supplies the client ID.",
       "additionalProperties": false,
@@ -3758,11 +3740,18 @@ export const sharedDefinitions: JsonSchema = {
         "clientId"
       ]
     },
-    "Shared59": {
+    "Shared58": {
       "type": "string",
       "format": "date-time",
       "readOnly": true,
       "description": "The time recorded when this task was created, when available."
+    },
+    "Shared59": {
+      "type": "array",
+      "items": {
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskReminder"
+      },
+      "maxItems": 10
     },
     "Shared6": {
       "type": "string",
@@ -3772,13 +3761,6 @@ export const sharedDefinitions: JsonSchema = {
       "maxLength": 64
     },
     "Shared60": {
-      "type": "array",
-      "items": {
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskReminder"
-      },
-      "maxItems": 10
-    },
-    "Shared61": {
       "type": "object",
       "description": "One reminder of a task.",
       "additionalProperties": false,
@@ -3798,7 +3780,7 @@ export const sharedDefinitions: JsonSchema = {
         "id"
       ]
     },
-    "Shared62": {
+    "Shared61": {
       "type": "object",
       "description": "One reminder of a task.",
       "additionalProperties": false,
@@ -3824,7 +3806,7 @@ export const sharedDefinitions: JsonSchema = {
         "minutes"
       ]
     },
-    "Shared63": {
+    "Shared62": {
       "type": "object",
       "description": "One reminder of a task.",
       "additionalProperties": false,
@@ -3866,7 +3848,7 @@ export const sharedDefinitions: JsonSchema = {
         "spent"
       ]
     },
-    "Shared64": {
+    "Shared63": {
       "type": "array",
       "items": {
         "type": "string",
@@ -3883,7 +3865,7 @@ export const sharedDefinitions: JsonSchema = {
       },
       "maxItems": 8
     },
-    "Shared65": {
+    "Shared64": {
       "type": "object",
       "description": "The saved result of one task mutation.",
       "additionalProperties": false,
@@ -3898,7 +3880,7 @@ export const sharedDefinitions: JsonSchema = {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceTask"
         },
         "conflicts": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared64"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared63"
         }
       },
       "required": [
@@ -3907,7 +3889,7 @@ export const sharedDefinitions: JsonSchema = {
         "conflicts"
       ]
     },
-    "Shared66": {
+    "Shared65": {
       "type": "object",
       "description": "The saved result of one task mutation.",
       "additionalProperties": false,
@@ -3931,7 +3913,7 @@ export const sharedDefinitions: JsonSchema = {
         "completion"
       ]
     },
-    "Shared67": {
+    "Shared66": {
       "type": "object",
       "description": "The saved result of one task mutation.",
       "additionalProperties": false,
@@ -3955,7 +3937,7 @@ export const sharedDefinitions: JsonSchema = {
         "completionId"
       ]
     },
-    "Shared68": {
+    "Shared67": {
       "type": "object",
       "description": "The saved result of one task mutation.",
       "additionalProperties": false,
@@ -3975,7 +3957,7 @@ export const sharedDefinitions: JsonSchema = {
         "taskId"
       ]
     },
-    "Shared69": {
+    "Shared68": {
       "type": "object",
       "description": "The saved result of one task mutation.",
       "additionalProperties": false,
@@ -3987,7 +3969,7 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "reason": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared70"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared69"
         }
       },
       "required": [
@@ -3995,14 +3977,7 @@ export const sharedDefinitions: JsonSchema = {
         "reason"
       ]
     },
-    "Shared7": {
-      "type": "string",
-      "readOnly": true,
-      "description": "Identifier of the request, repeated in the x-request-id header.",
-      "minLength": 1,
-      "maxLength": 128
-    },
-    "Shared70": {
+    "Shared69": {
       "type": "string",
       "enum": [
         "trashed",
@@ -4015,7 +3990,14 @@ export const sharedDefinitions: JsonSchema = {
         "reminder_not_found"
       ]
     },
-    "Shared71": {
+    "Shared7": {
+      "type": "string",
+      "readOnly": true,
+      "description": "Identifier of the request, repeated in the x-request-id header.",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "Shared70": {
       "type": "string",
       "description": "Protocol value.",
       "maxLength": 4096,
@@ -4039,7 +4021,7 @@ export const sharedDefinitions: JsonSchema = {
         "not_found"
       ]
     },
-    "Shared72": {
+    "Shared71": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
@@ -4048,14 +4030,14 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Identifier used to revoke the key. It is not the secret."
     },
-    "Shared73": {
+    "Shared72": {
       "type": "string",
       "readOnly": true,
       "description": "Time after which the key is refused.",
       "format": "date-time",
       "maxLength": 64
     },
-    "Shared74": {
+    "Shared73": {
       "type": [
         "string",
         "null"
@@ -4065,7 +4047,7 @@ export const sharedDefinitions: JsonSchema = {
       "format": "date-time",
       "maxLength": 64
     },
-    "Shared75": {
+    "Shared74": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/DeviceId"
@@ -4073,7 +4055,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "description": "The device that submitted the change."
     },
-    "Shared76": {
+    "Shared75": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AcceptedRevision"
@@ -4082,7 +4064,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The accepted revision, as the workspace recorded it. Its identifier is the entity tag of the answer. It carries no text: the request that wrote it already holds the content."
     },
-    "Shared77": {
+    "Shared76": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/AcceptedChangeset"
@@ -4091,7 +4073,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The outcome of the changeset that carried the revision."
     },
-    "Shared78": {
+    "Shared77": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
@@ -4100,7 +4082,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Identifier of the invitation record. An administrator names it to revoke the invitation. It is not the token."
     },
-    "Shared79": {
+    "Shared78": {
       "allOf": [
         {
           "type": "string",
@@ -4112,6 +4094,13 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true,
       "description": "The address that the invitation binds."
+    },
+    "Shared79": {
+      "type": "string",
+      "readOnly": true,
+      "description": "Instant at which the invitation was made.",
+      "format": "date-time",
+      "maxLength": 64
     },
     "Shared8": {
       "type": "array",
@@ -4125,18 +4114,11 @@ export const sharedDefinitions: JsonSchema = {
     "Shared80": {
       "type": "string",
       "readOnly": true,
-      "description": "Instant at which the invitation was made.",
-      "format": "date-time",
-      "maxLength": 64
-    },
-    "Shared81": {
-      "type": "string",
-      "readOnly": true,
       "description": "Instant after which the invitation opens nothing.",
       "format": "date-time",
       "maxLength": 64
     },
-    "Shared82": {
+    "Shared81": {
       "type": "string",
       "readOnly": true,
       "description": "pending while the invitation can be used, expired after.",
@@ -4145,7 +4127,7 @@ export const sharedDefinitions: JsonSchema = {
         "expired"
       ]
     },
-    "Shared83": {
+    "Shared82": {
       "oneOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/NtfyChannelConfig"
@@ -4155,7 +4137,7 @@ export const sharedDefinitions: JsonSchema = {
         }
       ]
     },
-    "Shared84": {
+    "Shared83": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
@@ -4163,7 +4145,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "description": "The note that the link opens. A rename keeps the link, because the identifier of a note does not move."
     },
-    "Shared85": {
+    "Shared84": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePath"
@@ -4171,7 +4153,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "description": "The folder that the link opens. Every note below it is published, now and later."
     },
-    "Shared86": {
+    "Shared85": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
@@ -4180,7 +4162,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Identifier of the link record. The owner names it to revoke the link. It is not the token and it opens nothing."
     },
-    "Shared87": {
+    "Shared86": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/PublishedScope"
@@ -4189,14 +4171,14 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "What the link opens."
     },
-    "Shared88": {
+    "Shared87": {
       "type": "string",
       "readOnly": true,
       "description": "Instant at which the owner made the link.",
       "format": "date-time",
       "maxLength": 64
     },
-    "Shared89": {
+    "Shared88": {
       "oneOf": [
         {
           "type": "string",
@@ -4210,6 +4192,11 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Instant after which the link opens nothing, or null for a link that lasts until the owner revokes it."
     },
+    "Shared89": {
+      "type": "boolean",
+      "readOnly": true,
+      "description": "Whether an administrator took the link down after a report. A taken down link opens nothing, and its owner cannot make it live again. It stays in the list for 30 days."
+    },
     "Shared9": {
       "type": "string",
       "readOnly": true,
@@ -4217,11 +4204,6 @@ export const sharedDefinitions: JsonSchema = {
       "maxLength": 256
     },
     "Shared90": {
-      "type": "boolean",
-      "readOnly": true,
-      "description": "Whether an administrator took the link down after a report. A taken down link opens nothing, and its owner cannot make it live again. It stays in the list for 30 days."
-    },
-    "Shared91": {
       "type": "array",
       "maxItems": 20,
       "minItems": 1,
@@ -4233,7 +4215,7 @@ export const sharedDefinitions: JsonSchema = {
         "maxLength": 320
       }
     },
-    "Shared92": {
+    "Shared91": {
       "type": "object",
       "properties": {
         "workspaceId": {
@@ -4249,7 +4231,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "additionalProperties": false
     },
-    "Shared93": {
+    "Shared92": {
       "type": "object",
       "properties": {
         "x-request-id": {
@@ -4263,7 +4245,7 @@ export const sharedDefinitions: JsonSchema = {
         }
       }
     },
-    "Shared94": {
+    "Shared93": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
@@ -4271,7 +4253,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "description": "Identity of this operation, which makes a retry safe."
     },
-    "Shared95": {
+    "Shared94": {
       "type": "object",
       "properties": {
         "channelId": {
@@ -4283,7 +4265,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "additionalProperties": false
     },
-    "Shared96": {
+    "Shared95": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Appearance"
@@ -4292,7 +4274,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The stored appearance choice of the account."
     },
-    "Shared97": {
+    "Shared96": {
       "allOf": [
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ThemeFamily"
@@ -4301,12 +4283,12 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The stored theme family of the account."
     },
-    "Shared98": {
+    "Shared97": {
       "type": "boolean",
       "readOnly": true,
       "description": "True when the editor asks the browser to check the spelling of a note."
     },
-    "Shared99": {
+    "Shared98": {
       "type": "array",
       "readOnly": true,
       "description": "The themes that the account imported, oldest first.",
@@ -4314,6 +4296,15 @@ export const sharedDefinitions: JsonSchema = {
       "items": {
         "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ImportedTheme"
       }
+    },
+    "Shared99": {
+      "allOf": [
+        {
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+        }
+      ],
+      "readOnly": true,
+      "description": "Identifier of the imported theme."
     },
     "SupersededHead": {
       "type": "object",
@@ -4432,7 +4423,7 @@ export const sharedDefinitions: JsonSchema = {
       "additionalProperties": false,
       "properties": {
         "inbox": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared106"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared105"
         },
         "today": {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskListSort"
@@ -4455,6 +4446,9 @@ export const sharedDefinitions: JsonSchema = {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared44"
         },
         {
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared64"
+        },
+        {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared65"
         },
         {
@@ -4465,9 +4459,6 @@ export const sharedDefinitions: JsonSchema = {
         },
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared68"
-        },
-        {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared69"
         }
       ]
     },
@@ -4496,10 +4487,10 @@ export const sharedDefinitions: JsonSchema = {
           "description": "Whether the account takes the time zone of its device."
         },
         "version": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared104"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared103"
         },
         "showTaskName": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared105"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared104"
         },
         "allWorkspaces": {
           "type": "boolean",
@@ -4509,7 +4500,7 @@ export const sharedDefinitions: JsonSchema = {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskListSorts"
         },
         "automaticReminderMinutes": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared107"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared106"
         }
       }
     },
@@ -4517,13 +4508,13 @@ export const sharedDefinitions: JsonSchema = {
       "description": "One reminder of a task.",
       "oneOf": [
         {
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared60"
+        },
+        {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared61"
         },
         {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared62"
-        },
-        {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared63"
         }
       ]
     },
@@ -4568,7 +4559,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "folder": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared188"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared187"
         }
       }
     },
@@ -4830,7 +4821,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "emails": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared91"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared90"
         },
         "role": {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/WorkspaceInviteRole"
@@ -4882,7 +4873,7 @@ export const sharedDefinitions: JsonSchema = {
           "maximum": 2147483647
         },
         "taskTimeZone": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared199"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared198"
         }
       }
     },
@@ -4952,9 +4943,6 @@ export const sharedDefinitions: JsonSchema = {
         "occurrenceId": {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
         },
-        "deadlineEditedOccurrenceId": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared56"
-        },
         "position": {
           "type": "string",
           "minLength": 1,
@@ -4973,13 +4961,13 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "source": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared57"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared56"
         },
         "createdBy": {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
         },
         "createdAt": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared59"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared58"
         },
         "createdByGrant": {
           "oneOf": [
@@ -5010,7 +4998,7 @@ export const sharedDefinitions: JsonSchema = {
           "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared19"
         },
         "reminders": {
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared60"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared59"
         }
       },
       "required": [
@@ -6696,7 +6684,7 @@ export const operations: readonly OperationEntry[] = [
             "description": "Identity of this operation. A retry that repeats it returns the first outcome instead of writing a second time."
           },
           "deviceId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared75"
+            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared74"
           },
           "path": {
             "allOf": [
@@ -7559,7 +7547,7 @@ export const operations: readonly OperationEntry[] = [
             "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared46"
           },
           "reminders": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared60"
+            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared59"
           },
           "source": {
             "type": "object",
@@ -8164,7 +8152,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared92"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared91"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -8174,7 +8162,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared93"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared92"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -8197,7 +8185,7 @@ export const operations: readonly OperationEntry[] = [
             "description": "Identifier of the tombstone revision."
           },
           "mutationId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared94"
+            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared93"
           },
           "deviceId": {
             "allOf": [
@@ -8380,7 +8368,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared95"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared94"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -8734,7 +8722,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared108"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared107"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9310,7 +9298,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared92"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared91"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9603,7 +9591,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared93"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared92"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9628,13 +9616,13 @@ export const operations: readonly OperationEntry[] = [
             "description": "Identifier of the file that holds this attachment revision."
           },
           "revisionId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared109"
+            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared108"
           },
           "mutationId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared94"
+            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared93"
           },
           "deviceId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared75"
+            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared74"
           },
           "path": {
             "allOf": [
@@ -9995,10 +9983,10 @@ export const operations: readonly OperationEntry[] = [
               "maxLength": 256
             },
             "installationRole": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared132"
+              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared131"
             },
             "storage": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared133"
+              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared132"
             },
             "preferences": {
               "allOf": [
@@ -10057,10 +10045,10 @@ export const operations: readonly OperationEntry[] = [
                       "description": "The first instant of the next month in UTC, when every count starts again from zero."
                     },
                     "publishedTransferBytes": {
-                      "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared130"
+                      "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared129"
                     },
                     "downloadBytes": {
-                      "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared131"
+                      "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared130"
                     },
                     "publishedPagesClosed": {
                       "type": "boolean",
@@ -10178,7 +10166,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared135"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared134"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10559,7 +10547,7 @@ export const operations: readonly OperationEntry[] = [
                         ]
                       },
                       "cursor": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared137"
+                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared136"
                       },
                       "fileId": {
                         "allOf": [
@@ -10677,7 +10665,7 @@ export const operations: readonly OperationEntry[] = [
                         ]
                       },
                       "cursor": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared137"
+                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared136"
                       },
                       "fileId": {
                         "allOf": [
@@ -10758,7 +10746,7 @@ export const operations: readonly OperationEntry[] = [
                         ]
                       },
                       "cursor": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared137"
+                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared136"
                       },
                       "fileId": {
                         "allOf": [
@@ -10790,7 +10778,7 @@ export const operations: readonly OperationEntry[] = [
                         ]
                       },
                       "cursor": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared137"
+                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared136"
                       },
                       "accountId": {
                         "allOf": [
@@ -11170,11 +11158,11 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared92"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared91"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared141"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared140"
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11223,10 +11211,10 @@ export const operations: readonly OperationEntry[] = [
               "description": "Stable identifier of the file."
             },
             "path": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared142"
+              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared141"
             },
             "kind": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared143"
+              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared142"
             },
             "headRevisionId": {
               "oneOf": [
@@ -11241,10 +11229,10 @@ export const operations: readonly OperationEntry[] = [
               "description": "The accepted head, which is also the entity tag."
             },
             "createdAt": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared144"
+              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared143"
             },
             "updatedAt": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared145"
+              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared144"
             },
             "head": {
               "oneOf": [
@@ -11528,7 +11516,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared173"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared172"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11621,7 +11609,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared173"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared172"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11652,7 +11640,7 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "source": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared166"
+              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared165"
             },
             "document": {
               "oneOf": [
@@ -11668,7 +11656,7 @@ export const operations: readonly OperationEntry[] = [
                   ],
                   "properties": {
                     "kind": {
-                      "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared171"
+                      "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared170"
                     },
                     "text": {
                       "type": [
@@ -12293,13 +12281,13 @@ export const operations: readonly OperationEntry[] = [
               "maxLength": 4096
             },
             "grant_types_supported": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared177"
+              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared176"
             },
             "code_challenge_methods_supported": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared177"
+              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared176"
             },
             "scopes_supported": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared177"
+              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared176"
             }
           }
         }
@@ -12572,7 +12560,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared183"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared182"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -12853,7 +12841,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared183"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared182"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -12950,11 +12938,11 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared135"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared134"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared141"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared140"
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13966,16 +13954,16 @@ export const operations: readonly OperationEntry[] = [
                 ],
                 "properties": {
                   "revisionId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared146"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared145"
                   },
                   "fileId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared147"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared146"
                   },
                   "path": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared148"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared147"
                   },
                   "kind": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared149"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared148"
                   },
                   "deleted": {
                     "type": "boolean",
@@ -13983,10 +13971,10 @@ export const operations: readonly OperationEntry[] = [
                     "description": "True for a tombstone, which is how a deletion is recorded."
                   },
                   "digest": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared151"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared150"
                   },
                   "text": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared152"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared151"
                   },
                   "document": {
                     "oneOf": [
@@ -14001,7 +13989,7 @@ export const operations: readonly OperationEntry[] = [
                     "description": "The whole document of the note at this revision, so a reader can start from it and stay able to merge later work. Null for an attachment revision or a revision that is no longer the note head."
                   },
                   "epoch": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared158"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared157"
                   },
                   "serverTime": {
                     "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared34"
@@ -15264,7 +15252,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared92"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared91"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -15318,13 +15306,13 @@ export const operations: readonly OperationEntry[] = [
                 ],
                 "properties": {
                   "fileId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared191"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared190"
                   },
                   "path": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared192"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared191"
                   },
                   "revisionId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared191"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared190"
                   }
                 }
               }
@@ -15910,7 +15898,7 @@ export const operations: readonly OperationEntry[] = [
                 ],
                 "properties": {
                   "fileId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared193"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared192"
                   },
                   "path": {
                     "allOf": [
@@ -15922,7 +15910,7 @@ export const operations: readonly OperationEntry[] = [
                     "description": "The path that the file held when it was deleted."
                   },
                   "kind": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared143"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared142"
                   },
                   "headRevisionId": {
                     "allOf": [
@@ -15934,7 +15922,7 @@ export const operations: readonly OperationEntry[] = [
                     "description": "The tombstone revision that deleted the file, which is its accepted head and its entity tag. A restore states it as the expected head."
                   },
                   "createdAt": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared144"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared143"
                   },
                   "deletedAt": {
                     "type": "string",
@@ -15947,7 +15935,7 @@ export const operations: readonly OperationEntry[] = [
               }
             },
             "nextCursor": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared194"
+              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared193"
             }
           }
         }
@@ -16159,13 +16147,13 @@ export const operations: readonly OperationEntry[] = [
                 ],
                 "properties": {
                   "fileId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared193"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared192"
                   },
                   "path": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared142"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared141"
                   },
                   "kind": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared143"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared142"
                   },
                   "headRevisionId": {
                     "oneOf": [
@@ -16180,16 +16168,16 @@ export const operations: readonly OperationEntry[] = [
                     "description": "The accepted head of the file, which is also its entity tag, or null for a file that has no accepted revision yet."
                   },
                   "createdAt": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared144"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared143"
                   },
                   "updatedAt": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared145"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared144"
                   }
                 }
               }
             },
             "nextCursor": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared194"
+              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared193"
             }
           }
         }
@@ -16306,7 +16294,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared92"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared91"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -16383,7 +16371,7 @@ export const operations: readonly OperationEntry[] = [
                     "type": "boolean"
                   },
                   "parents": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared195"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared194"
                   },
                   "digest": {
                     "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ContentDigest"
@@ -16722,7 +16710,7 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "invitations": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared196"
+              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared195"
             },
             "nextAfterInvitationId": {
               "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared19"
@@ -16994,7 +16982,7 @@ export const operations: readonly OperationEntry[] = [
                     "description": "The position of the event."
                   },
                   "accountId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared110"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared109"
                   },
                   "kind": {
                     "allOf": [
@@ -17021,13 +17009,13 @@ export const operations: readonly OperationEntry[] = [
                     "maxLength": 64
                   },
                   "ownerAccountId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared191"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared190"
                   },
                   "memberAccountId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared191"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared190"
                   },
                   "workspaceId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared191"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared190"
                   },
                   "ownerWorkspaceMemberships": {
                     "type": "integer",
@@ -18425,7 +18413,7 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "invitations": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared196"
+              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared195"
             }
           }
         }
@@ -19258,7 +19246,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared202"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared201"
         }
       },
       {
@@ -19362,7 +19350,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared183"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared182"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -19628,7 +19616,7 @@ export const operations: readonly OperationEntry[] = [
         ],
         "properties": {
           "fileIds": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared203"
+            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared202"
           }
         }
       },
@@ -19655,10 +19643,10 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "fileIds": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared195"
+              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared194"
             },
             "revisionIds": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared195"
+              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared194"
             },
             "contentDigests": {
               "type": "array",
@@ -19667,7 +19655,7 @@ export const operations: readonly OperationEntry[] = [
               }
             },
             "attachmentObjectIds": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared195"
+              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared194"
             },
             "blockingReferences": {
               "type": "array",
@@ -19988,7 +19976,7 @@ export const operations: readonly OperationEntry[] = [
             "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
           },
           "fileIds": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared203"
+            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared202"
           }
         }
       },
@@ -20014,10 +20002,10 @@ export const operations: readonly OperationEntry[] = [
               "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
             },
             "purgedFileIds": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared195"
+              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared194"
             },
             "purgedRevisionIds": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared195"
+              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared194"
             },
             "reclaimedBytes": {
               "type": "integer"
@@ -20433,7 +20421,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared205"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared204"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -20537,7 +20525,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared205"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared204"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -20571,7 +20559,7 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "memberLimit": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared122"
+              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared121"
             },
             "membersUsed": {
               "type": "integer",
@@ -20601,7 +20589,7 @@ export const operations: readonly OperationEntry[] = [
                 ],
                 "properties": {
                   "accountId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared191"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared190"
                   },
                   "email": {
                     "type": [
@@ -20652,7 +20640,7 @@ export const operations: readonly OperationEntry[] = [
                     "readOnly": true
                   },
                   "workspaceId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared191"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared190"
                   }
                 }
               }
@@ -21021,7 +21009,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared206"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared205"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -21193,7 +21181,7 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "accountId": {
-              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared110"
+              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared109"
             },
             "email": {
               "type": [
@@ -21310,10 +21298,10 @@ export const operations: readonly OperationEntry[] = [
         ],
         "properties": {
           "invitation": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared204"
+            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared203"
           },
           "password": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared207"
+            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared206"
           },
           "name": {
             "type": "string",
@@ -21516,16 +21504,16 @@ export const operations: readonly OperationEntry[] = [
             "writeOnly": true
           },
           "redirect_uris": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared208"
+            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared207"
           },
           "grant_types": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared208"
+            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared207"
           },
           "response_types": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared208"
+            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared207"
           },
           "contacts": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared208"
+            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared207"
           }
         }
       },
@@ -21860,7 +21848,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared205"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared204"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -21983,7 +21971,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared173"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared172"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -22205,7 +22193,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared205"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared204"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -22467,7 +22455,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared209"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared208"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -22756,7 +22744,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared183"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared182"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -23138,7 +23126,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared92"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared91"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -23344,7 +23332,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared92"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared91"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -24592,7 +24580,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared206"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared205"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -24779,13 +24767,13 @@ export const operations: readonly OperationEntry[] = [
                 ],
                 "properties": {
                   "fileId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared191"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared190"
                   },
                   "path": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared192"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared191"
                   },
                   "revisionId": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared191"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared190"
                   },
                   "excerpt": {
                     "type": "array",
@@ -25282,7 +25270,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared202"
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared201"
         }
       },
       {
@@ -25383,7 +25371,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared205"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared204"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -25832,7 +25820,7 @@ export const operations: readonly OperationEntry[] = [
             "description": "The address of the new account. A link goes to it."
           },
           "password": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared207"
+            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared206"
           },
           "name": {
             "type": "string",
@@ -26404,7 +26392,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared108"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared107"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -26853,7 +26841,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared183"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared182"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -27013,7 +27001,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared205"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared204"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -27382,7 +27370,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared92"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared91"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -27392,7 +27380,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared93"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared92"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -27406,13 +27394,13 @@ export const operations: readonly OperationEntry[] = [
         ],
         "properties": {
           "revisionId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared109"
+            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared108"
           },
           "mutationId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared94"
+            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared93"
           },
           "deviceId": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared75"
+            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared74"
           },
           "path": {
             "allOf": [
@@ -27745,7 +27733,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared173"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared172"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -28086,7 +28074,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared95"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared94"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -28298,7 +28286,7 @@ export const operations: readonly OperationEntry[] = [
                     "type": "boolean"
                   },
                   "showTaskName": {
-                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared105"
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared104"
                   },
                   "allWorkspaces": {
                     "type": "boolean"
@@ -28310,7 +28298,7 @@ export const operations: readonly OperationEntry[] = [
                     "additionalProperties": false,
                     "properties": {
                       "inbox": {
-                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared106"
+                        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared105"
                       },
                       "today": {
                         "$ref": "https://notesapp.invalid/contract-definitions#/$defs/TaskListSort"
@@ -29306,7 +29294,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared209"
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared208"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",

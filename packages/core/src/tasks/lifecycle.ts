@@ -1,5 +1,9 @@
 import { actionsForRole, type Role } from '../identity/actor.ts';
-import type { Task, TaskCompletion } from './model.ts';
+import {
+  rebindAbsoluteReminders,
+  type Task,
+  type TaskCompletion,
+} from './model.ts';
 import { nextOccurrence } from './repeat.ts';
 import { followingOccurrenceId } from './occurrence.ts';
 
@@ -67,11 +71,25 @@ export function completeTask(
   };
 }
 
+export function completionAdvancedDeadline(
+  task: Task,
+  completion: TaskCompletion,
+): boolean {
+  return (
+    task.due !== null &&
+    completion.due !== null &&
+    task.due.time === completion.due.time &&
+    task.occurrenceId ===
+      followingOccurrenceId(completion.occurrenceId, task.due.date)
+  );
+}
+
 export function reopenTask(
   task: Task,
   latest: TaskCompletion | null,
   completionId: string,
   role: Role,
+  deadlineEdited = false,
 ): CompletionChange {
   if (!actionsForRole(role).includes('write'))
     return { kind: 'refused', reason: 'permission' };
@@ -83,28 +101,18 @@ export function reopenTask(
     latest.workspaceId !== task.workspaceId
   )
     return { kind: 'refused', reason: 'later_completion' };
-  // The generated occurrence identifies the deadline set by this completion.
-  // A deadline edit can keep that ID after the repeat rule was removed.
-  const restoreSchedule =
-    task.due !== null &&
-    latest.due !== null &&
-    task.due.time === latest.due.time &&
-    task.occurrenceId !== task.deadlineEditedOccurrenceId &&
-    task.occurrenceId ===
-      followingOccurrenceId(latest.occurrenceId, task.due.date);
-  const schedule = restoreSchedule
-    ? {
-        occurrenceId: latest.occurrenceId,
-        due: latest.due,
-        reminders: task.reminders.map((reminder) =>
-          reminder.kind === 'absolute' &&
-          !reminder.spent &&
-          reminder.occurrenceId === task.occurrenceId
-            ? { ...reminder, occurrenceId: latest.occurrenceId }
-            : reminder,
-        ),
-      }
-    : {};
+  const schedule =
+    !deadlineEdited && completionAdvancedDeadline(task, latest)
+      ? {
+          occurrenceId: latest.occurrenceId,
+          due: latest.due,
+          reminders: rebindAbsoluteReminders(
+            task.reminders,
+            task.occurrenceId,
+            latest.occurrenceId,
+          ),
+        }
+      : {};
   return {
     kind: 'reopened',
     completionId,
