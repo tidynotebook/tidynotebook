@@ -165,7 +165,7 @@ export function TaskDetails({
       {
         kind: 'edit',
         fields,
-        ...(fields.due !== undefined && (task.repeat || fields.repeat)
+        ...(fields.due !== undefined
           ? { nextOccurrenceId: generateUUID() }
           : {}),
       },

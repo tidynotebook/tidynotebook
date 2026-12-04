@@ -1246,6 +1246,7 @@ try {
     const patch = async (
       seenRevision: unknown,
       fields: Record<string, unknown>,
+      mutationId = randomUUID(),
     ) => {
       const response = await app.inject({
         method: 'PATCH',
@@ -1253,7 +1254,7 @@ try {
         headers: browserHeaders,
         payload: {
           deviceId,
-          mutationId: randomUUID(),
+          mutationId,
           seenRevision,
           command: { kind: 'edit', fields },
         },
@@ -1265,11 +1266,89 @@ try {
     const moved = await patch(oneTime.revision, {
       due: { ...advancedDue, date: '2090-12-06' },
     });
-    const edited = await patch(moved.revision, {
+    const [head] = await admin.query<{ cursor: string }>(
+      'select last_cursor as cursor from workspace_cursors where workspace_id=$1',
+      [workspaceId],
+    );
+    assert.ok(head);
+    const acceptedId = randomUUID();
+    const fields = {
       due: advancedDue,
       title: 'Deadline confirmed',
-    });
+    };
+    const edited = await patch(moved.revision, fields, acceptedId);
     assert.equal(edited.occurrenceId, done.occurrenceId);
+
+    const sync = `/api/workspaces/${workspaceId}/sync`;
+    const start = await app.inject({
+      method: 'POST',
+      url: `${sync}/snapshots`,
+      headers: browserHeaders,
+      payload: { syncVersion: 2, pageSize: 100 },
+    });
+    assert.equal(start.statusCode, 200, start.body);
+    const snapshot = await app.inject({
+      url: `${sync}/snapshots/${start.json().token}?limit=100`,
+      headers: browserHeaders,
+    });
+    assert.equal(snapshot.statusCode, 200, snapshot.body);
+    const frozen = items(object(snapshot.json()), 'items').find(
+      (item) => item.kind === 'task' && object(item.task).id === taskId,
+    );
+    assert.ok(frozen);
+    assert.deepEqual(object(frozen.task).due, advancedDue);
+    assert.equal(
+      Object.hasOwn(object(frozen.task), 'deadlineEditedOccurrenceId'),
+      false,
+    );
+    const feed = await app.inject({
+      url: `${sync}/changes?cursor=${head.cursor}&version=2&limit=100`,
+      headers: browserHeaders,
+    });
+    assert.equal(feed.statusCode, 200, feed.body);
+    const savedChange = items(object(feed.json()), 'changes').find(
+      (item) =>
+        item.kind === 'task' &&
+        object(item.task).id === taskId &&
+        object(item.task).title === 'Deadline confirmed',
+    );
+    assert.ok(savedChange);
+    assert.equal(
+      Object.hasOwn(object(savedChange.task), 'deadlineEditedOccurrenceId'),
+      false,
+    );
+    const replayed = await patch(moved.revision, fields, acceptedId);
+    assert.deepEqual(replayed, edited);
+    assert.equal(Object.hasOwn(replayed, 'deadlineEditedOccurrenceId'), false);
+
+    const mutationId = randomUUID();
+    const trash = {
+      method: 'POST' as const,
+      url: `${path}/trash`,
+      headers: browserHeaders,
+      payload: {
+        deviceId,
+        mutationId,
+        seenRevision: made.revision,
+        requireCurrentRevision: true,
+        trashToken: randomUUID(),
+      },
+    };
+    for (const _attempt of [1, 2]) {
+      const refused = await app.inject(trash);
+      assert.equal(refused.statusCode, 200, refused.body);
+      assert.deepEqual(refused.json(), {
+        kind: 'refused',
+        reason: 'stale_revision',
+      });
+    }
+    const receipts = await admin.query<{ value: unknown }>(
+      `select outcome->'taskResult' as value from mutation_receipts where workspace_id=$1 and mutation_id=$2`,
+      [workspaceId, mutationId],
+    );
+    assert.deepEqual(receipts, [
+      { value: { kind: 'refused', reason: 'invalid' } },
+    ]);
 
     const reopened = await app.inject({
       method: 'POST',

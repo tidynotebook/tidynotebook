@@ -22,6 +22,7 @@ export function applyPendingTasks(
   const byId = new Map(tasks.map((task) => [task.id, task]));
   const done = new Map(completions.map((item) => [item.id, item]));
   const pendingCompletions = new Map<string, number>();
+  const editedDeadlineOccurrences = new Map<string, string>();
   const at = new Date(instant).toISOString();
   const member = () => true;
   const purge = (id: string) => {
@@ -99,6 +100,7 @@ export function applyPendingTasks(
             last ?? null,
             command.body.completionId,
             role,
+            editedDeadlineOccurrences.get(task.id) === task.occurrenceId,
           );
         }
         default: {
@@ -115,11 +117,6 @@ export function applyPendingTasks(
                 : {
                     ...command.body.command,
                     seenRevision: command.body.seenRevision,
-                    ...(command.body.command.kind === 'edit' && {
-                      nextOccurrenceId:
-                        command.body.command.nextOccurrenceId ??
-                        command.body.mutationId,
-                    }),
                   }
               : command.operation === 'trashTask'
                 ? {
@@ -135,12 +132,19 @@ export function applyPendingTasks(
             automaticId: null,
             member,
             fieldRevisions: {},
+            mutationId: command.body.mutationId,
           });
         }
       }
     };
     const result = resolve();
     if ('task' in result) byId.set(task.id, result.task);
+    if (
+      result.kind === 'applied' &&
+      (task.due?.date !== result.task.due?.date ||
+        task.due?.time !== result.task.due?.time)
+    )
+      editedDeadlineOccurrences.set(task.id, result.task.occurrenceId);
     if (result.kind === 'completed') {
       done.set(result.completion.id, result.completion);
       pendingCompletions.set(result.completion.id, sequence);

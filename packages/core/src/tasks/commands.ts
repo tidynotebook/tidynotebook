@@ -1,5 +1,9 @@
 import type { Task, TaskFields, TaskReminder } from './model.ts';
-import { validTask, reminderForOccurrence } from './model.ts';
+import {
+  validTask,
+  reminderForOccurrence,
+  rebindAbsoluteReminders,
+} from './model.ts';
 import { actionsForRole, type Role } from '../identity/actor.ts';
 
 export type TaskSourceChange = {
@@ -63,6 +67,7 @@ export interface TaskCommandContext {
   readonly automaticId: string | null;
   readonly member: (id: string) => boolean;
   readonly fieldRevisions: Readonly<Partial<Record<TaskEditField, number>>>;
+  readonly mutationId?: string;
   readonly sourceClientId?: string | undefined;
 }
 
@@ -167,21 +172,34 @@ function applyEdit(
         }
       : {};
   if (automatic.reminders) changed.push('reminders');
-  const deadlineChanged = changed.includes('due');
-  if (deadlineChanged && (task.repeat || fields.repeat)) {
-    if (
-      !command.nextOccurrenceId ||
-      command.nextOccurrenceId === task.occurrenceId
-    )
+  const repeating = task.repeat || fields.repeat;
+  // An advanced occurrence can remain after someone turns off repeat.
+  const advancing = task.state === 'open' && task.occurrenceId[14] === '5';
+  const nextOccurrenceId =
+    command.nextOccurrenceId ?? (repeating ? ctx.mutationId : undefined);
+  if (
+    changed.includes('due') &&
+    (repeating || (advancing && nextOccurrenceId))
+  ) {
+    if (!nextOccurrenceId || nextOccurrenceId === task.occurrenceId)
       return { kind: 'refused', reason: 'invalid' };
+    const currentReminders = automatic.reminders ?? task.reminders;
+    const reminders = repeating
+      ? currentReminders
+      : rebindAbsoluteReminders(
+          currentReminders,
+          task.occurrenceId,
+          nextOccurrenceId,
+        );
+    if (reminders !== currentReminders && !automatic.reminders)
+      changed.push('reminders');
     return applyChanges(
       task,
       {
         ...fields,
         ...source,
-        ...automatic,
-        occurrenceId: command.nextOccurrenceId,
-        deadlineEditedOccurrenceId: command.nextOccurrenceId,
+        reminders,
+        occurrenceId: nextOccurrenceId,
       },
       [...changed, 'occurrenceId'],
       conflicts,
@@ -190,12 +208,7 @@ function applyEdit(
   }
   return applyChanges(
     task,
-    {
-      ...fields,
-      ...source,
-      ...automatic,
-      ...(deadlineChanged && { deadlineEditedOccurrenceId: task.occurrenceId }),
-    },
+    { ...fields, ...source, ...automatic },
     changed,
     conflicts,
     ctx.member,

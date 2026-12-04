@@ -36,7 +36,6 @@ export interface Task extends TaskFields {
   readonly revision: number;
   readonly state: 'open' | 'completed';
   readonly occurrenceId: string;
-  readonly deadlineEditedOccurrenceId?: string;
   readonly position: string;
   readonly source: {
     readonly url: string | null;
@@ -123,4 +122,20 @@ export function reminderForOccurrence(
     reminder.kind !== 'absolute' ||
     (!reminder.spent && reminder.occurrenceId === occurrenceId)
   );
+}
+
+export function rebindAbsoluteReminders(
+  reminders: readonly TaskReminder[],
+  previous: string,
+  next: string,
+): readonly TaskReminder[] {
+  const moves = (reminder: TaskReminder) =>
+    reminder.kind === 'absolute' &&
+    !reminder.spent &&
+    reminder.occurrenceId === previous;
+  return reminders.some(moves)
+    ? reminders.map((reminder) =>
+        moves(reminder) ? { ...reminder, occurrenceId: next } : reminder,
+      )
+    : reminders;
 }

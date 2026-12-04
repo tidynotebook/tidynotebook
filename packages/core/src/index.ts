@@ -722,6 +722,7 @@ export {
 } from './tasks/commands.ts';
 export {
   completeTask,
+  completionAdvancedDeadline,
   emptyTaskTrash,
   type ObservedTaskTrash,
   reopenTask,

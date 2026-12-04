@@ -406,7 +406,7 @@ function TaskListContent({
         const saved = await update(task, {
           kind: 'edit',
           fields: { due },
-          ...(task.repeat ? { nextOccurrenceId: generateUUID() } : {}),
+          nextOccurrenceId: generateUUID(),
         });
         return (
           saved && taskDueState({ ...task, due }, instant, zone) === 'today'

@@ -4,6 +4,7 @@ import {
   applyTaskCommand,
   authorize,
   completeTask,
+  completionAdvancedDeadline,
   createTask,
   fail,
   floatingTimeAt,
@@ -36,6 +37,32 @@ interface TaskRow {
 }
 type Change = { result: TaskWriteResult; changed: readonly string[] };
 
+function taskReceipt(result: TaskWriteResult) {
+  // Older servers validate taskResult before answering a retry. Keep the
+  // new reason or conflict names in a separate part of the receipt.
+  if (
+    result.kind === 'refused' &&
+    !['invalid', 'trashed', 'not_in_trash', 'later_completion'].includes(
+      result.reason,
+    )
+  )
+    return {
+      taskResult: { ...result, reason: 'invalid' },
+      taskResultDetails: { reason: result.reason },
+    };
+  if (result.kind === 'applied' || result.kind === 'unchanged') {
+    const conflicts = result.conflicts.filter(
+      (field) => field !== 'source' && field !== 'reminders',
+    );
+    if (conflicts.length < result.conflicts.length)
+      return {
+        taskResult: { ...result, conflicts },
+        taskResultDetails: { conflicts: result.conflicts },
+      };
+  }
+  return { taskResult: result };
+}
+
 async function taskWithSourceKey(
   ctx: RepositoryContext,
   clientId: string,
@@ -46,6 +73,27 @@ async function taskWithSourceKey(
     [ctx.workspaceId, clientId, key],
   );
   return result.rows[0]?.task;
+}
+
+async function deadlineEditedAfterCompletion(
+  ctx: RepositoryContext,
+  taskId: string,
+) {
+  // A reopen removes the latest completion. In reverse revision order, each
+  // reopen cancels a complete before the query reaches the remaining ones.
+  const result = await ctx.client.query<{ edited: boolean }>(
+    `with history as (
+       select revision, command,
+         sum(case command when 'complete' then 1 when 'reopen' then -1 else 0 end)
+           over (order by revision desc) as remaining
+       from task_events where workspace_id=$1 and task_id=$2
+         and (command in ('complete','reopen') or (command='edit' and changed_fields ? 'due'))
+     ) select coalesce(max(revision) filter (where command='edit'),0) >
+              coalesce(max(revision) filter (where command='complete' and remaining>0),0) as edited
+       from history`,
+    [ctx.workspaceId, taskId],
+  );
+  return result.rows[0]?.edited === true;
 }
 
 async function nextChange(
@@ -155,11 +203,17 @@ async function nextChange(
       where c.workspace_id=$1 and c.task_id=$2 order by completed_at desc,id desc limit 1`,
       [workspaceId, taskId],
     );
+    const completion = latest.rows[0]?.completion ?? null;
+    const deadlineEdited =
+      completion?.id === command.completionId &&
+      completionAdvancedDeadline(task, completion) &&
+      (await deadlineEditedAfterCompletion(ctx, taskId));
     outcome = reopenTask(
       task,
-      latest.rows[0]?.completion ?? null,
+      completion,
       command.completionId,
       role,
+      deadlineEdited,
     );
   } else {
     const edit = applyTaskCommand(task, command, {
@@ -168,6 +222,7 @@ async function nextChange(
       automaticId,
       at,
       fieldRevisions: row.field_revisions,
+      mutationId: request.mutationId,
       sourceClientId: sourceClientId ?? undefined,
     });
     if (edit.kind === 'unchanged') conflicts = edit.conflicts;
@@ -241,9 +296,6 @@ async function persistTask(
   const fieldRevisions = {
     ...previous?.field_revisions,
     ...Object.fromEntries(changed.map((key) => [key, task.revision])),
-    ...(task.deadlineEditedOccurrenceId !== undefined && {
-      deadlineEditedOccurrenceId: task.deadlineEditedOccurrenceId,
-    }),
   };
   const values = {
     title: task.title,
@@ -424,7 +476,8 @@ export async function writeTask(
     request_digest: string;
     value: TaskWriteResult | null;
   }>(
-    "select request_digest,outcome->'taskResult' as value from mutation_receipts where workspace_id=$1 and actor_account_id=$2 and mutation_id=$3",
+    `select request_digest,(outcome->'taskResult') || coalesce(outcome->'taskResultDetails','{}'::jsonb) as value
+     from mutation_receipts where workspace_id=$1 and actor_account_id=$2 and mutation_id=$3`,
     [workspaceId, actor.accountId, request.mutationId],
   );
   const receipt = receipts.rows[0];
@@ -438,7 +491,7 @@ export async function writeTask(
       actorAccountId: actor.accountId,
       mutationId: request.mutationId,
       requestDigest: request.digest,
-      outcome: { taskResult: value },
+      outcome: taskReceipt(value),
     });
     return ok(value);
   };

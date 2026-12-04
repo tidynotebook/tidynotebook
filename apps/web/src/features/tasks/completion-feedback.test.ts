@@ -308,4 +308,27 @@ await test('a second click queues Undo after the pending offline completion and 
   assert.deepEqual(edited?.due, due);
   assert.equal(edited?.occurrenceId, editedOccurrenceId);
   assert.equal(edited?.title, 'Saved offline');
+
+  queue.splice(1);
+  const legacyEdits = [{ repeat: null }, { due }, { due: next.due }];
+  for (const [offset, fields] of legacyEdits.entries()) {
+    enqueue({
+      operation: 'updateTask',
+      taskId: task.id,
+      body: {
+        deviceId: body.deviceId,
+        mutationId: `legacy-edit-${offset}`,
+        seenRevision: next.revision + offset,
+        command: { kind: 'edit', fields },
+      },
+    });
+  }
+  enqueue({
+    operation: 'reopenTask',
+    taskId: task.id,
+    body: { ...body, mutationId: 'reopen-after-legacy-edit' },
+  });
+  const reopenedLegacy = project().tasks.find(({ id }) => id === task.id);
+  assert.deepEqual(reopenedLegacy?.due, next.due);
+  assert.equal(reopenedLegacy?.occurrenceId, next.occurrenceId);
 });
