@@ -290,6 +290,22 @@ the task, call `delete_task` with that revision and set `action` to `restore`.
 If you lose the response, repeat the same call to get its saved result. If
 the tool reports a change, read the task again before you try a new write.
 
+## Read what changed
+
+Use `list_changes` with `workspaceId` and an ISO date and time in `since`,
+such as `2026-12-04T08:00:00+05:30`. The result shows ordered note and task
+changes in the areas that the app can read. Set `area` to `notes` or `tasks`
+to read one area. For each result, use the file ID and version to read a note,
+or the task ID to read a task.
+
+Save `nextCursor`. When `hasMore` is true, pass that cursor on the next call
+to get more results. When `hasMore` is false, use the cursor on your next
+scheduled check. Use the same workspace and area each time. Leave out both
+`since` and `cursor` to get a checkpoint for future changes.
+
+Changes are kept for 90 days. If your cursor expires, get a new checkpoint,
+list the current items, and then resume polling from the new cursor.
+
 ## Revoke a connected app
 
 1. Select your avatar at the right end of the header, then select **Settings**.

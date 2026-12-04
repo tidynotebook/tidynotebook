@@ -1851,6 +1851,103 @@ try {
     return { head: found.data.head, history: history.data };
   }
 
+  await test('change summaries page through a commit and stay inside the granted areas', async () => {
+    const both = await token('notes:read tasks:read tasks:write');
+    const tasks = await token('tasks:read');
+    const poll = (
+      credential: string,
+      input: Record<string, unknown>,
+      era = 'modern',
+    ) => callRead('list_changes', { workspaceId, ...input }, era, credential);
+    const checkpoint = success(await poll(both, {}));
+    assert.equal(checkpoint.area, 'all');
+    assert.deepEqual(checkpoint.changes, []);
+    const since = new Date().toISOString();
+    const first = randomUUID(),
+      second = randomUUID();
+    const batch = changeset(workspaceId, [
+      revision({
+        id: randomUUID(),
+        fileId: first,
+        path: 'Changes A.md',
+        text: 'Private text one.',
+      }),
+      revision({
+        id: randomUUID(),
+        fileId: second,
+        path: 'Changes B.md',
+        text: 'Private text two.',
+      }),
+    ]);
+    const accepted = await commitChangeset(
+      contentStore,
+      memberActor(grantIdentity.accountId, workspaceId),
+      batch,
+      `mcp-${batch.mutationId}`,
+    );
+    assert.ok(accepted.ok);
+    const task = success(
+      await callRead(
+        'create_task',
+        { workspaceId, title: 'Summarize changes' },
+        'modern',
+        both,
+      ),
+    );
+    const complete = success(
+      await callRead(
+        'complete_task',
+        {
+          workspaceId,
+          taskId: task.taskId,
+          seenRevision: task.revision,
+          occurrenceId: task.occurrenceId,
+        },
+        'modern',
+        both,
+      ),
+    );
+    const changes = [];
+    let cursor = stringField(checkpoint, 'nextCursor');
+    for (let i = 0; i < 5; i += 1) {
+      const page = success(await poll(both, { cursor, limit: 1 }, 'legacy'));
+      changes.push(...items(page, 'changes'));
+      cursor = stringField(page, 'nextCursor');
+      assert.equal(page.hasMore, i < 4);
+    }
+    assert.deepEqual(
+      new Set(changes.slice(0, 2).map((change) => change.fileId)),
+      new Set([first, second]),
+    );
+    assert.ok(
+      changes.slice(2).every((change) => change.taskId === task.taskId),
+    );
+    assert.ok(
+      changes.some((change) => change.completionId === complete.completionId),
+    );
+    assert.ok(
+      changes.every(
+        (change) => change.text === undefined && change.document === undefined,
+      ),
+    );
+    assert.deepEqual(success(await poll(both, { cursor })).changes, []);
+    const onlyNotes = success(await poll(read, { since }));
+    const onlyTasks = success(await poll(tasks, { since }));
+    assert.equal(onlyNotes.area, 'notes');
+    assert.equal(onlyTasks.area, 'tasks');
+    assert.deepEqual(onlyNotes.changes, changes.slice(0, 2));
+    assert.deepEqual(onlyTasks.changes, changes.slice(2));
+    failure(
+      await poll(tasks, { area: 'notes', since }),
+      /Check the connected app grant/,
+    );
+    failure(await poll(tasks, { cursor }), /same workspace and area/);
+    failure(
+      await poll(read, { since: '2000-01-01T00:00:00Z' }),
+      /Get a new cursor/,
+    );
+  });
+
   async function browserEdit(id: string, text: string) {
     const before = await noteState(id);
     assert.ok(before.head.document && before.head.epoch);

@@ -242,7 +242,7 @@ export function createMcpProtocol(
       ) {
         const name = message.params?.name;
         const tool = tools.find((entry) => entry.definition.name === name);
-        if (tool && !grant.scopes.includes(tool.scope))
+        if (tool && !permitsTool(grant, tool))
           return challenge(resource, tool.scope);
       }
       return serve(
@@ -267,6 +267,14 @@ function protocolMessage(request: FastifyRequest) {
   }
 }
 
+function permitsTool(grant: OAuthTokenIdentity, tool: McpTool): boolean {
+  return (
+    grant.scopes.includes(tool.scope) ||
+    (tool.alternativeReadScope !== undefined &&
+      grant.scopes.includes(tool.alternativeReadScope))
+  );
+}
+
 /** Both protocol eras register this exact handler. */
 export function createToolHandler(
   grant: OAuthTokenIdentity,
@@ -282,7 +290,7 @@ export function createToolHandler(
         METHOD_NOT_FOUND,
         'This tool is not available. Read the tool list and try again.',
       );
-    if (!grant.scopes.includes(tool.scope))
+    if (!permitsTool(grant, tool))
       throw new ProtocolError(
         INVALID_REQUEST,
         'This grant cannot call this tool. Ask for the required access and try again.',

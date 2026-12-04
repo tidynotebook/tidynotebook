@@ -98,6 +98,7 @@ function fakeStore(files: readonly FileRecord[]): WorkspaceStore & {
     startSnapshot: unused,
     snapshotPage: unused,
     syncChanges: unused,
+    changeSummaries: unused,
   });
   return {
     stored,

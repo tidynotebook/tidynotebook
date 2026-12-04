@@ -253,6 +253,8 @@ paths:
     $ref: './paths/api_workspaces_workspaceId_sync_revisions.yaml'
   /api/workspaces/{workspaceId}/sync/changes:
     $ref: './paths/api_workspaces_workspaceId_sync_changes.yaml'
+  /api/workspaces/{workspaceId}/changes:
+    $ref: './paths/api_workspaces_workspaceId_changes.yaml'
   /api/workspaces/{workspaceId}/export:
     $ref: './paths/api_workspaces_workspaceId_export.yaml'
   /api/workspaces/{workspaceId}/imports:
