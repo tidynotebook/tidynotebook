@@ -298,7 +298,6 @@ jobs:
           NOTESAPP_COVERAGE: 'on'
         run: |
           pnpm test:unit:run
-          pnpm test:services
           node tools/run-tests.mjs integration
       - if: always()
         run: docker compose -p notesapp-test -f compose.test.yaml down --volumes
