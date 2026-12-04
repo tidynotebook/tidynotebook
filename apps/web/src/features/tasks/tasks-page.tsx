@@ -139,6 +139,12 @@ function TaskListContent({
   const [changeMessage, setChangeMessage] = useState<{ text: string } | null>(
     null,
   );
+  const [olderLoad, setOlderLoad] = useState<{
+    focus: boolean;
+    ids: readonly string[];
+  } | null>(null);
+  const [olderMessage, setOlderMessage] = useState('');
+  const olderButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!changeMessage) return;
     const timeout = window.setTimeout(() => setChangeMessage(null), 5000);
@@ -592,11 +598,58 @@ function TaskListContent({
   const showSort = !completedList && rows.length > 0;
   const olderCompletions = history &&
     !view.loading &&
-    (history.available || history.failed) && (
-      <Button variant="ghost" disabled={history.busy} onClick={history.more}>
-        {history.failed ? 'Try again' : 'Load older completions'}
+    (history.available || history.failed || (olderLoad && history.busy)) && (
+      <Button
+        ref={olderButton}
+        variant="ghost"
+        aria-disabled={history.busy}
+        onClick={(event) => {
+          if (history.busy) return;
+          setOlderMessage('');
+          setOlderLoad({
+            focus: document.activeElement === event.currentTarget,
+            ids: history.more(),
+          });
+        }}
+      >
+        {history.busy
+          ? 'Loading older completions'
+          : history.failed
+            ? 'Try again'
+            : 'Load older completions'}
       </Button>
     );
+  useLayoutEffect(() => {
+    if (!olderLoad || history?.busy) return;
+    const newRows = rows.filter(
+      ({ completion }) => completion && olderLoad.ids.includes(completion.id),
+    );
+    if (newRows.length > 0) {
+      setOlderMessage(
+        newRows.length === 1
+          ? 'Loaded 1 older completion.'
+          : `Loaded ${newRows.length} older completions.`,
+      );
+    } else if (!history?.failed && !history?.available) {
+      setOlderMessage('No more older completions.');
+    }
+    if (
+      olderLoad.focus &&
+      !olderButton.current &&
+      document.activeElement === document.body
+    ) {
+      const firstId = newRows[0]?.completion?.id;
+      const first = firstId
+        ? document.getElementById(`task-completion-${firstId}`)
+        : null;
+      const target = first ?? document.querySelector<HTMLElement>('main h1');
+      if (target) {
+        if (!first) target.tabIndex = -1;
+        target.focus();
+      }
+    }
+    setOlderLoad(null);
+  }, [history?.available, history?.busy, history?.failed, olderLoad, rows]);
   const emptyDescriptions = {
     inbox: 'Tasks without a deadline show here.',
     today:
@@ -623,7 +676,6 @@ function TaskListContent({
             : 'No tasks in this list'
       }
       description={emptyDescriptions[list.id]}
-      action={olderCompletions}
     />
   );
   return (
@@ -793,10 +845,15 @@ function TaskListContent({
           </Stack>
         );
       })}
-      {!empty && olderCompletions && (
-        <Stack align="start" gap={0}>
+      {olderCompletions && (
+        <Stack align={empty ? 'center' : 'start'} gap={0}>
           {olderCompletions}
         </Stack>
+      )}
+      {completedList && (
+        <span role="status" className="sr-only">
+          {olderMessage}
+        </span>
       )}
       {history?.failed && (
         <Notice

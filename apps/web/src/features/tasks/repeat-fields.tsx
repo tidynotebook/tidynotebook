@@ -18,6 +18,7 @@ import {
 } from '@notesapp/ui';
 
 import { repeatLabel } from './task-facts.tsx';
+import { moveTaskChoiceFocus } from './task-choices.tsx';
 
 const days = [
   [1, 'Monday'],
@@ -36,10 +37,13 @@ const ordinals = [
   ['last', 'Last'],
 ] as const;
 
-function repeatPreset(rule: TaskRepeat | null, date: string): string | null {
+export function repeatPreset(
+  rule: TaskRepeat | null,
+  date: string,
+): string | null {
   if (!rule) return '';
   const anchor = parseCalendarDate(date);
-  if (!anchor || rule.interval !== 1) return null;
+  if (!anchor || rule.interval !== 1 || rule.until !== undefined) return null;
   const { pattern } = rule;
   const { weekday, ordinal } = monthlyWeekdayOf(anchor);
   switch (pattern.frequency) {
@@ -119,7 +123,12 @@ export function RepeatFields({
   }
   return (
     <Stack gap={2}>
-      <Stack role="menu" aria-label="Repeat options" gap={0}>
+      <Stack
+        role="menu"
+        aria-label="Repeat options"
+        gap={0}
+        onKeyDown={(event) => moveTaskChoiceFocus(event, event.currentTarget)}
+      >
         {[
           { value: '', label: 'None' },
           { value: 'daily', label: 'Daily' },
@@ -161,7 +170,7 @@ export function RepeatFields({
                   interval: 1,
                   pattern: patternOf('daily'),
                 });
-              setCustom(!custom);
+              setCustom(true);
             },
           }}
         />

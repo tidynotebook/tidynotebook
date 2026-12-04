@@ -28,7 +28,7 @@ import { localDateOrder, useTaskParser } from './parser.ts';
 import { repeatLabel } from './task-facts.tsx';
 import { dayLabel, deadlineLabel } from './date-labels.ts';
 import { TaskCalendar } from './task-calendar.tsx';
-import { RepeatFields } from './repeat-fields.tsx';
+import { RepeatFields, repeatPreset } from './repeat-fields.tsx';
 
 type Deadline = { due: TaskDue | null; repeat: TaskRepeat | null };
 const shortWeekday = new Intl.DateTimeFormat(undefined, {
@@ -322,7 +322,15 @@ function DeadlineForm({
             }
             value={value.repeat ? repeatLabel(value.repeat) : 'None'}
             trailing={{ kind: 'value' }}
-            onClick={() => setChoosingRepeat(true)}
+            onClick={() => {
+              setCustom(
+                repeatPreset(
+                  value.repeat,
+                  date || floatingTimeAt(now, zone).date,
+                ) === null,
+              );
+              setChoosingRepeat(true);
+            }}
           />
           {needsTime && !time && (
             <Notice message="Remove the reminders that use the deadline time first." />

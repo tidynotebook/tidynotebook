@@ -22,7 +22,7 @@ import {
 import { TaskAvatar } from './task-avatar.tsx';
 import { taskMemberName } from '../../lib/task-member-name.ts';
 
-export function moveAssigneeFocus(event: KeyboardEvent, list: HTMLElement) {
+export function moveTaskChoiceFocus(event: KeyboardEvent, list: HTMLElement) {
   if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
   const rows = [...list.querySelectorAll<HTMLButtonElement>('[data-menu-row]')];
   if (!rows.length) return;
@@ -207,7 +207,9 @@ function AssigneePicker({
           <Stack
             gap={1}
             pad={{ fine: 1, coarse: 0 }}
-            onKeyDown={(event) => moveAssigneeFocus(event, event.currentTarget)}
+            onKeyDown={(event) =>
+              moveTaskChoiceFocus(event, event.currentTarget)
+            }
           >
             <TextField
               id={id + '-search'}

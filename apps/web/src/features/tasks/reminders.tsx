@@ -33,7 +33,7 @@ import {
   SelectField,
 } from '@notesapp/ui';
 import { dayLabel } from './date-labels.ts';
-import { TaskFieldRow } from './task-choices.tsx';
+import { moveTaskChoiceFocus, TaskFieldRow } from './task-choices.tsx';
 import { TaskCalendar } from './task-calendar.tsx';
 import { absoluteReminderTime } from './reminder-time.ts';
 
@@ -269,7 +269,14 @@ function AddReminder({
           </SegmentedControl>
           {kind === 'relative' ? (
             <>
-              <Stack gap={0} role="menu" aria-label="Time before the deadline">
+              <Stack
+                gap={0}
+                role="menu"
+                aria-label="Time before the deadline"
+                onKeyDown={(event) =>
+                  moveTaskChoiceFocus(event, event.currentTarget)
+                }
+              >
                 {[
                   ...[0, 10, 60, 1440].map((value) => ({
                     id: String(value),

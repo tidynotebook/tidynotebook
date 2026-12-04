@@ -31,7 +31,7 @@ import {
 import { ReminderButton } from './reminders.tsx';
 import {
   AssigneeMemberRow,
-  moveAssigneeFocus,
+  moveTaskChoiceFocus,
   TaskChoices,
 } from './task-choices.tsx';
 import { TaskRepeatChoice } from './repeat-fields.tsx';
@@ -301,7 +301,7 @@ function TaskEditor({
             setHideChoices(false);
             return;
           }
-          if (list) moveAssigneeFocus(event, list);
+          if (list) moveTaskChoiceFocus(event, list);
           if (event.defaultPrevented) return;
         }
         if (event.key === 'Escape') {

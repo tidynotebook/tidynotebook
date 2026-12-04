@@ -92,10 +92,12 @@ function useOlderCompletions(
     }
   }
   function more() {
+    if (pending.current) return [];
     const visible = [...items, ...next];
     setItems(visible);
     setNext([]);
     void prepare(visible);
+    return next.map(({ completion }) => completion.id);
   }
   return { items, more, busy, available: next.length > 0, failed };
 }
