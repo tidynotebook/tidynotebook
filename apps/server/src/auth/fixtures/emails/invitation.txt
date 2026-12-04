@@ -1,26 +1,10 @@
-Invitation
+You are invited to Tidy Notebook
 
-You're invited to Tidy Notebook
-===============================
+Alexandra Fernández de la Cruz invited you to create an account. Choose a password to accept.
 
-Alex Morgan invited you to create an account on Tidy Notebook at notes.example.com.
+Accept invitation
+https://notebook.northshore-research.example.test/invitation#EXAMPLE_ONLY_gT4vrQ9mV7nC1bkW8zK2FnR0XpA6cQxK3vP8sZhW1uT7eJ5
 
-Write in Markdown, keep drafts offline, and use version history to return to earlier work.
+The link expires in 7 days and works once. Ignore this email if you do not want an account.
 
-Choose a password to accept your invitation. This link is just for you, so don't share it.
-
-Accept invitation:
-https://notes.example.com/invitation#EXAMPLE-NOT-A-REAL-TOKEN
-
-The link works once, for 7 days.
-
-If you don't want an account, you can ignore this email.
-
-You're receiving this email because Alex Morgan invited you to create an account.
-
-This is an automated email, so replies aren't read.
-
-For help, contact your installation administrator.
-
--- 
-Tidy Notebook at notes.example.com
+Sent by Tidy Notebook at notebook.northshore-research.example.test.

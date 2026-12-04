@@ -159,16 +159,20 @@ await test('a mail goes 30 days and 7 days before the removal, and never twice',
   await run();
   const first = mailer.sent.filter((message) => message.to === person.email);
   assert.equal(first.length, 1);
-  assert.match(first[0]?.subject ?? '', /will be deleted in 20 days$/);
-  assert.match(first[0]?.text ?? '', /ask your administrator/);
+  assert.match(first[0]?.text ?? '', /ask your installation administrator/);
   const scheduledDate = new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
     timeZone: 'UTC',
   }).format(removalAt);
+  const shortDate = scheduledDate.replace(/ \d{4}$/, '');
+  assert.equal(
+    first[0]?.subject,
+    `Tidy Notebook account deletion on ${shortDate}`,
+  );
   assert.ok(
-    first[0]?.text.includes(`Your account will be deleted on ${scheduledDate}`),
+    first[0]?.text.includes(`Permanent deletion\n${scheduledDate} (UTC)`),
   );
   await run();
   assert.equal(
@@ -179,7 +183,10 @@ await test('a mail goes 30 days and 7 days before the removal, and never twice',
   await run(new Date(Date.now() + 14 * day));
   const second = mailer.sent.filter((message) => message.to === person.email);
   assert.equal(second.length, 2);
-  assert.match(second[1]?.subject ?? '', /will be deleted in 6 days$/);
+  assert.equal(
+    second[1]?.subject,
+    `Final reminder before account deletion on ${shortDate}`,
+  );
   await run(new Date(Date.now() + 15 * day));
   assert.equal(
     mailer.sent.filter((message) => message.to === person.email).length,

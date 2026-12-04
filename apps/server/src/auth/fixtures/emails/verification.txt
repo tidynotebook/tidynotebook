@@ -1,26 +1,10 @@
-Confirm your email
-
 Confirm your email address
-==========================
 
-Someone asked to create an account on Tidy Notebook at notes.example.com with this email address.
+Someone used this email address to sign up for Tidy Notebook. Confirm the address to create the account.
 
-Write in Markdown, keep drafts offline, and use version history to return to earlier work.
+Confirm email address
+https://notebook.northshore-research.example.test/verify#EXAMPLE_ONLY_gT4vrQ9mV7nC1bkW8zK2FnR0XpA6cQxK3vP8sZhW1uT7eJ5
 
-Confirm that the address is yours to finish creating your account.
+The link expires in 24 hours. If you did not sign up, ignore this email.
 
-Confirm email address:
-https://notes.example.com/verify#EXAMPLE-NOT-A-REAL-TOKEN
-
-The link works for 1 day.
-
-If you didn't ask for an account, you can ignore this email. No account is created unless you confirm.
-
-You're receiving this email because someone asked to create an account with this email address.
-
-This is an automated email, so replies aren't read.
-
-For help, contact your installation administrator.
-
--- 
-Tidy Notebook at notes.example.com
+Sent by Tidy Notebook at notebook.northshore-research.example.test.

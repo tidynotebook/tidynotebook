@@ -1,22 +1,12 @@
-Account notice
-
 You already have an account
-===========================
 
-Someone asked to create a new account on Tidy Notebook at notes.example.com with this email address. You already have an account, so nothing changed.
+Someone tried to sign up with this email address. Your existing Tidy Notebook account did not change.
 
-Sign in with your existing account. If you don't remember your password, select Forgot password.
+To use your account, sign in. If you forgot your password, select Forgot password on the sign-in page.
 
-Sign in:
-https://notes.example.com/login
+Sign in
+https://notebook.northshore-research.example.test/login
 
-If this wasn't you, you can ignore this email. Your account is safe.
+If you did not try to sign up, ignore this email.
 
-You're receiving this email because someone tried to sign up with your email address.
-
-This is an automated email, so replies aren't read.
-
-For help, contact your installation administrator.
-
--- 
-Tidy Notebook at notes.example.com
+Sent by Tidy Notebook at notebook.northshore-research.example.test.

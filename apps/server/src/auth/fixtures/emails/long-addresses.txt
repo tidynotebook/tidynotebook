@@ -1,27 +1,13 @@
-Invitation
+You are invited to Tidy Notebook
 
-You're invited to Tidy Notebook
-===============================
+Alexandra LongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongname invited you to create an account. Choose a password to accept.
 
-Alexandra LongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongname invited you to create an account on Tidy Notebook at long-installation-name-long-installation-name-example.notes.example.com.
-
-Write in Markdown, keep drafts offline, and use version history to return to earlier work.
-
-Choose a password to accept your invitation. This link is just for you, so don't share it.
-
-Accept invitation:
+Accept invitation
 https://long-installation-name-long-installation-name-example.notes.example.com/invitation#EXAMPLE-NOT-A-REAL-TOKEN-EXAMPLE-NOT-A-REAL-TOKEN-EXAMPLE-NOT-A-REAL-TOKEN-EXAMPLE-NOT-A-REAL-TOKEN-EXAMPLE-NOT-A-REAL-TOKEN-EXAMPLE-NOT-A-REAL-TOKEN-EXAMPLE-NOT-A-REAL-TOKEN-EXAMPLE-NOT-A-REAL-TOKEN-EXAMPLE-NOT-A-REAL-TOKEN-EXAMPLE-NOT-A-REAL-TOKEN-EXAMPLE-NOT-A-REAL-TOKEN-EXAMPLE-NOT-A-REAL-TOKEN-EXAMPLE-NOT-A-REAL-TOKEN-EXAMPLE-NOT-A-REAL-TOKEN-EXAMPLE-NOT-A-REAL-TOKEN-EXAMPLE-NOT-A-REAL-TOKEN-
 
-The link works once, for 1 hour.
+The link expires in 1 hour and works once. Ignore this email if you do not want an account.
 
-If you don't want an account, you can ignore this email.
+Sent by Tidy Notebook at long-installation-name-long-installation-name-example.notes.example.com.
 
-You're receiving this email because Alexandra LongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongnameLongname invited you to create an account.
-
-This is an automated email, so replies aren't read.
-
-For help, contact support:
+Get support
 https://support.example.test/long-support-path/long-support-path/long-support-path/long-support-path/long-support-path/long-support-path/long-support-path/long-support-path/long-support-path/long-support-path/long-support-path/long-support-path/
-
--- 
-Tidy Notebook at long-installation-name-long-installation-name-example.notes.example.com

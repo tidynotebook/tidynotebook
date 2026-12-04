@@ -228,7 +228,7 @@ await test('a test message goes to the administrator and a failure names its kin
   assert.equal(responseOf(tested.response).status, 200);
   assert.deepEqual(tested.data, { to: ownerEmail });
   assert.equal(sent.at(-1)?.to, ownerEmail);
-  assert.match(sent.at(-1)?.subject ?? '', /^Test email from Tidy Notebook/);
+  assert.equal(sent.at(-1)?.subject, 'Tidy Notebook test email');
   failure = Object.assign(new Error('535 5.7.8 rejected for notes'), {
     code: 'EAUTH',
     responseCode: 535,
@@ -252,7 +252,7 @@ await test('a password reset goes through the stored transport', async () => {
   });
   assert.equal(responseOf(asked.response).status, 200);
   await until(() => sent.length === before + 1);
-  assert.match(sent.at(-1)?.subject ?? '', /^Reset your password/);
+  assert.equal(sent.at(-1)?.subject, 'Reset your Tidy Notebook password');
 });
 
 await test('a new user name with no password is refused', async () => {

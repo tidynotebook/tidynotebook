@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><meta name="x-apple-disable-message-reformatting"><meta name="format-detection" content="telephone=no,date=no,address=no,email=no"><title>You are invited to Tidy Notebook</title>
+<style>
+:root{color-scheme:light dark;supported-color-schemes:light dark}
+body{margin:0;padding:0}
+a,.link{color:#185ab1!important}
+.button{color:#ffffff!important}
+@media screen and (max-width:480px){.shell{padding:20px 12px!important}.content{padding:9px 8px!important}.heading{font-size:30px!important;line-height:35px!important}.button-table{width:100%!important}.button{display:block!important}}
+@media (prefers-color-scheme:dark){.page{background-color:#191919!important}
+.rule{border-color:#454545!important}
+.text{color:#d0cfcc!important}
+.strong{color:#f5f4f2!important}
+.muted{color:#a5a39e!important}
+a,.link{color:#89b7fa!important}
+.button{background-color:#ececea!important;border-color:currentColor!important;color:#141414!important}
+.logo-light{display:none!important}
+.logo-dark{display:inline-block!important}}
+</style><style>[data-ogsc] .page{background-color:#191919!important}
+[data-ogsc] .rule{border-color:#454545!important}
+[data-ogsc] .text{color:#d0cfcc!important}
+[data-ogsc] .strong{color:#f5f4f2!important}
+[data-ogsc] .muted{color:#a5a39e!important}
+[data-ogsc] a,[data-ogsc] .link{color:#89b7fa!important}
+[data-ogsc] .button{background-color:#ececea!important;border-color:currentColor!important;color:#141414!important}
+[data-ogsc] .logo-light{display:none!important}
+[data-ogsc] .logo-dark{display:inline-block!important}
+[data-ogsb] .page{background-color:#191919!important}
+[data-ogsb] .rule{border-color:#454545!important}
+[data-ogsb] .text{color:#d0cfcc!important}
+[data-ogsb] .strong{color:#f5f4f2!important}
+[data-ogsb] .muted{color:#a5a39e!important}
+[data-ogsb] a,[data-ogsb] .link{color:#89b7fa!important}
+[data-ogsb] .button{background-color:#ececea!important;border-color:currentColor!important;color:#141414!important}
+[data-ogsb] .logo-light{display:none!important}
+[data-ogsb] .logo-dark{display:inline-block!important}</style></head>
+<body class="page" bgcolor="#ffffff" style="margin:0;padding:0;background-color:#ffffff">
+<div aria-hidden="true" style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all">Create an account on your installation.&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="page" bgcolor="#ffffff" style="width:100%;background-color:#ffffff;table-layout:fixed"><tr><td align="center" class="shell" style="padding:39px 14px">
+<!--[if mso]><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="592"><tr><td><![endif]-->
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;max-width:592px;table-layout:fixed"><tr><td class="content" style="padding:12px 16px 10px;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;table-layout:fixed">
+<tr><td class="strong" style="padding-bottom:32px;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:16px;line-height:24px;color:#191917"><img class="logo-light" src="cid:notebook-light@notesapp" alt="" width="24" height="24" style="width:24px;height:24px;border:0;vertical-align:middle;margin-right:7px;display:inline-block"><img class="logo-dark" src="cid:notebook-dark@notesapp" alt="" width="24" height="24" style="width:24px;height:24px;border:0;vertical-align:middle;margin-right:7px;display:none;mso-hide:all"><span style="vertical-align:middle;text-transform:lowercase">Tidy Notebook</span></td></tr>
+<tr><td style="overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;"><h1 class="heading strong" style="margin:0;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:34px;line-height:40px;color:#191917;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;">You are invited to Tidy Notebook</h1></td></tr>
+<tr><td style="padding-top:15px;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;"><p class="text" style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:25px;color:#37352f;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;">An installation administrator invited you to create an account. Choose a password to accept.</p></td></tr>
+
+
+<tr><td style="padding-top:23px;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" class="button-table"><tr><td>
+<a class="button" href="https://notebook.northshore-research.example.test/invitation#EXAMPLE_ONLY_gT4vrQ9mV7nC1bkW8zK2FnR0XpA6cQxK3vP8sZhW1uT7eJ5" style="display:inline-block;background-color:#1a1917;border:1px solid #1a1917;border-color:currentColor;border-radius:5px;color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:16px;line-height:22px;padding:12px 19px;mso-padding-alt:0;text-align:center;text-decoration:none;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;"><!--[if mso]><i hidden style="mso-font-width:100%;mso-text-raise:24pt">&emsp;</i><span style="mso-text-raise:50%;"><![endif]--><span>Accept invitation</span><!--[if mso]></span><i hidden style="mso-font-width:100%">&emsp;&#8203;</i><![endif]--></a>
+</td></tr></table></td></tr>
+<tr><td style="padding-top:14px;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;"><p class="muted" style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:25px;color:#67655f;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;font-size:15px;line-height:23px;">The link expires in 7 days and works once. Ignore this email if you do not want an account.</p></td></tr>
+<tr><td style="padding-top:28px">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;table-layout:fixed"><tr><td class="rule" style="padding-top:16px;border-top:1px solid #d9d7d1;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;">
+<p class="muted" style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:25px;color:#67655f;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;font-size:13px;line-height:20px;">If the button does not work, copy this link into your browser.</p>
+<p class="muted" style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:25px;color:#67655f;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;margin-top:3px;font-size:13px;line-height:20px;"><a class="link" href="https://notebook.northshore-research.example.test/invitation#EXAMPLE_ONLY_gT4vrQ9mV7nC1bkW8zK2FnR0XpA6cQxK3vP8sZhW1uT7eJ5" style="color:#185ab1;text-decoration:underline;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;word-break:break-all;">https://notebook.northshore-research.example.test/invitation#EXAMPLE_ONLY_gT4vrQ9mV7nC1bkW8zK2FnR0XpA6cQxK3vP8sZhW1uT7eJ5</a></p>
+<p class="muted" style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:25px;color:#67655f;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;margin-top:14px;font-size:13px;line-height:20px;">Sent by Tidy Notebook at notebook.northshore-research.example.test.</p>
+</td></tr></table></td></tr>
+</table></td></tr></table>
+<!--[if mso]></td></tr></table><![endif]-->
+</td></tr></table></body></html>

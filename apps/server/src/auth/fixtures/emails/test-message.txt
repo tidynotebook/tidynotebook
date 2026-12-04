@@ -1,24 +1,7 @@
-Test email
-
 Your test email arrived
-=======================
 
-This email checks the mail settings of Tidy Notebook at notes.example.com.
+An administrator requested a test from the mail settings. This message has an HTML version and a plain text version. Check both in your mail app.
 
-Your mail settings work, so invitations and password resets will be delivered.
+If this message arrived in spam, check the sender address and the SPF, DKIM and DMARC records.
 
-This email has a formatted version and a plain text version. Check both in your mail application.
-
-Open your notebook:
-https://notes.example.com/
-
-If this email landed in spam, check the sender address and your domain's SPF, DKIM and DMARC records.
-
-You're receiving this email because an administrator requested a test email to this address.
-
-This is an automated email, so replies aren't read.
-
-For help, contact your installation administrator.
-
--- 
-Tidy Notebook at notes.example.com
+Sent by Tidy Notebook at notebook.northshore-research.example.test.

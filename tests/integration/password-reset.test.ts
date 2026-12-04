@@ -216,10 +216,7 @@ await test('a reset link opens the application and replaces the password', async
   // The answer does not wait for the message, so the test waits for it.
   await until(() => mailsTo(person.email).length === before + 1);
   const [reset] = mailsTo(person.email).slice(before);
-  assert.equal(
-    reset?.subject,
-    'Reset your password on Tidy Notebook at 127.0.0.1',
-  );
+  assert.equal(reset?.subject, 'Reset your Tidy Notebook password');
   const token = lastToken(person.email, '/reset-password');
 
   const changed = await resetPassword({
@@ -241,16 +238,13 @@ await test('a reset link opens the application and replaces the password', async
   // The owner of the address learns that the password changed.
   await until(() => mailsTo(person.email).length === before + 2);
   const notice = mailsTo(person.email).at(-1);
-  assert.equal(
-    notice?.subject,
-    'Your password on Tidy Notebook at 127.0.0.1 was changed',
-  );
+  assert.equal(notice?.subject, 'Your Tidy Notebook password changed');
   assert.ok(
     notice?.text.split('\n').includes('http://127.0.0.1/forgot-password'),
   );
   assert.match(
     notice?.text ?? '',
-    /was changed on \d{1,2} [A-Z][a-z]+ \d{4} at \d{2}:\d{2} UTC\./,
+    /Changed at\n\d{1,2} [A-Z][a-z]+ \d{4} at \d{2}:\d{2} UTC/,
   );
   // A link works once.
   const again = await resetPassword({

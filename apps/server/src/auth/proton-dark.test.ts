@@ -52,26 +52,17 @@ await test('currentColor is skipped and unchanged inline fills create no overrid
   );
 });
 
-await test('the action owns its fill and has a fixed border before currentColor', () => {
+await test('the action has a fixed border followed by currentColor', () => {
   for (const { name, message } of emailExamples) {
+    if (name === 'test-message' || name === 'support') continue;
     assert.match(
       message.html,
-      /class="button-cell"[^>]*style="border-radius:8px;mso-padding-alt:0"/,
+      /class="button"[^>]*background-color:#1a1917;border:1px solid #1a1917;border-color:currentColor/,
       name,
     );
     assert.match(
       message.html,
-      /class="button-link"[^>]*padding:10px 20px;background-color:#1a1917;border:2px solid #1a1917;border-color:currentColor/,
-      name,
-    );
-    assert.match(
-      message.html,
-      /\.button-link\{background-color:#ececea!important\}/,
-      name,
-    );
-    assert.match(
-      message.html,
-      /stroke="t" strokecolor="#ffffff" strokeweight="2px"/,
+      /\.button\{background-color:#ececea!important;border-color:currentColor!important/,
       name,
     );
   }
@@ -92,7 +83,7 @@ await test('the action boundary and label survive both Proton fill paths and ful
     assert.ok(contrast('#ffffff', fill) >= 4.5, 'Proton label');
   }
   for (const palette of Object.values(emailPalettes)) {
-    const card = invert(palette.surfaceCard),
+    const card = invert(palette.background),
       fill = invert(palette.accentFill),
       text = invert(palette.accentOnFill);
     assert.ok(Math.max(contrast(text, card), contrast(fill, card)) >= 3);
@@ -100,64 +91,48 @@ await test('the action boundary and label survive both Proton fill paths and ful
   }
 });
 
-await test('authored dark and Outlook dark rules include unclassed auto-links', () => {
+await test('authored dark and Outlook dark rules keep auto-links and buttons legible', () => {
   for (const { name, message } of emailExamples) {
-    assert.match(message.html, /a\{color:#1a63c4!important/, name);
-    assert.ok(
-      message.html.includes(
-        '.button-cell .button-link{color:#ffffff!important}',
-      ),
-      name,
-    );
+    assert.match(message.html, /a,\.link\{color:#185ab1!important/, name);
+    assert.match(message.html, /\.button\{color:#ffffff!important\}/, name);
     assert.match(
       message.html,
-      /@media\(prefers-color-scheme:dark\)\{[^\n]*\.button-cell \.button-link\{color:#141414!important\}/,
+      /@media \(prefers-color-scheme:dark\)\{[\s\S]*?\.button\{[^}]*color:#141414!important/,
       name,
     );
-    for (const hook of ['data-ogsc', 'data-ogsb'])
+    for (const hook of ['data-ogsc', 'data-ogsb']) {
       assert.ok(
         message.html.includes(
-          `[${hook}] .button-cell .button-link{color:#141414!important}`,
+          `[${hook}] a,[${hook}] .link{color:#89b7fa!important}`,
         ),
         name,
       );
-
-    assert.match(message.html, /a,\.link\{color:#6fa8f5!important\}/, name);
-    for (const hook of ['data-ogsc', 'data-ogsb'])
       assert.ok(
         message.html.includes(
-          `[${hook}] a,[${hook}] .link{color:#6fa8f5!important}`,
+          `[${hook}] .button{background-color:#ececea!important;border-color:currentColor!important;color:#141414!important}`,
         ),
         name,
       );
-    assert.ok(
-      contrast(emailPalettes.dark.accentText, emailPalettes.dark.surfaceCard) >=
-        4.5,
-    );
-    assert.ok(contrast(protonColor('#1a63c4', 'foreground'), '#191927') >= 4.5);
+    }
   }
-  // Proton's own auto-link colour explains the purple in the inbox image.
+  assert.ok(contrast('#185ab1', emailPalettes.light.background) >= 4.5);
+  assert.ok(contrast('#89b7fa', emailPalettes.dark.background) >= 4.5);
+  assert.ok(contrast(protonColor('#185ab1', 'foreground'), '#191927') >= 4.5);
+  // Proton uses this purple for some links that it creates itself.
   assert.ok(contrast('#8a6eff', '#191927') >= 4.5);
 });
 
-await test('the cool panel stays distinct in light, dark and both Proton paths', () => {
+await test('secondary instructions keep text contrast on the page', () => {
+  for (const { textMuted, background } of Object.values(emailPalettes)) {
+    assert.ok(contrast(textMuted, background) >= 4.5);
+    assert.ok(
+      contrast(
+        protonColor(textMuted, 'foreground'),
+        protonColor(background, 'background'),
+      ) >= 4.5,
+    );
+  }
   for (const { name, message } of emailExamples) {
-    const light = /class="panel" bgcolor="(#[0-9a-f]{6})"/.exec(
-      message.html,
-    )?.[1];
-    const dark = /\.panel\{background-color:(#[0-9a-f]{6})!important\}/.exec(
-      message.html,
-    )?.[1];
-    assert.ok(light && dark, name);
-    assert.ok(contrast(light, emailPalettes.light.surfaceCard) >= 1.15, name);
-    assert.ok(contrast(dark, emailPalettes.dark.surfaceCard) >= 1.15, name);
-    assert.ok(contrast(emailPalettes.light.textMuted, light) >= 4.5, name);
-    assert.ok(contrast(emailPalettes.dark.textMuted, dark) >= 4.5, name);
-    for (const fill of [light, dark]) {
-      const transformed = protonColor(fill, 'background');
-      assert.ok(contrast(transformed, '#191927') >= 1.15, name);
-      assert.ok(contrast('#ffffff', transformed) >= 4.5, name);
-    }
     assert.match(
       message.html,
       /name="color-scheme" content="light dark"/,
