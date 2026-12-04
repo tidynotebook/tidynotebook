@@ -73,7 +73,6 @@ export {
   themeNameMaximumLength,
 } from './theme-file.ts';
 export type {
-  ButtonName,
   ButtonSize,
   ButtonTone,
   ButtonVariant,
@@ -85,7 +84,6 @@ export {
   badgeClassName,
   bareFieldClassName,
   buttonClassName,
-  buttonName,
   calendarDayClassName,
   calendarNoteMarkClassName,
   checkboxClassNames,
@@ -157,6 +155,7 @@ export {
   PageRegion,
 } from './layout.tsx';
 export { Page } from './page.tsx';
+export { installTooltips } from './tooltip.ts';
 export { hasVisibleFocus, trackFocusInput } from './focus-input.ts';
 export type { PageSection } from './layout-classes.ts';
 export {

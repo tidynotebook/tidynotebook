@@ -420,7 +420,7 @@ export function ListRow({
           {trailing?.kind === 'value' ? (
             <span
               className={`min-w-0 truncate ${stackControl ? 'narrow-coarse:whitespace-normal narrow-coarse:wrap-anywhere' : ''}`}
-              title={typeof value === 'string' ? value : undefined}
+              data-tooltip={typeof value === 'string' ? value : undefined}
             >
               {value}
             </span>

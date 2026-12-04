@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { showControlTooltip } from './control-tooltip-intent.ts';
 import {
   historyButtonClassName,
   historyButtonName,
@@ -25,9 +24,7 @@ export function HistoryButton({
   return (
     <span className="group relative inline-flex shrink-0">
       <button
-        title={name.tooltip}
-        onPointerEnter={showControlTooltip}
-        onFocus={showControlTooltip}
+        data-tooltip={name.tooltip}
         type="button"
         data-toolbar-leading={action === 'undo' ? '' : undefined}
         className={`${historyButtonClassName()} ${action === 'undo' ? 'wide-coarse:justify-start wide-coarse:ps-0.5' : ''}`}

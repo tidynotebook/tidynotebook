@@ -228,7 +228,7 @@ export function FormatToolbar({
                     variant="ghost"
                     compact
                     label={formatActionOf(tool.id).label}
-                    title={titleOf(tool.id)}
+                    tooltip={titleOf(tool.id)}
                     glyph={actionIcon(tool.icon)}
                     tabIndex={at === tabStop ? 0 : -1}
                     disabled={enabled[at] !== true}

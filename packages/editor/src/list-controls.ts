@@ -103,7 +103,7 @@ class ListControls {
     this.grip.className = 'cm-np-list-grip';
     this.grip.tabIndex = -1;
     this.grip.setAttribute('aria-label', listControlLabels.grip);
-    this.grip.title = listControlLabels.grip;
+    this.grip.dataset['tooltip'] = 'Drag to move this item';
     this.grip.append(glyph('cm-np-list-grip-mark', gripParts(true)));
     this.dropLine = document.createElement('div');
     this.dropLine.className = 'cm-np-list-drop';

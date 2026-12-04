@@ -422,7 +422,7 @@ export function NotePresence({
         ariaHasPopup="dialog"
         ariaExpanded={open}
         label={`People in this note: ${label}`}
-        title={label}
+        tooltip="People in this note"
         onClick={() => setOpen(!open)}
         icon={
           <PresenceAvatarStack

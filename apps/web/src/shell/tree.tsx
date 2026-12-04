@@ -1178,7 +1178,7 @@ function TreeRow({
       <span
         data-tree-name
         className="min-w-0 max-w-full flex-1 truncate max-md:whitespace-normal max-md:wrap-anywhere coarse:whitespace-normal coarse:wrap-anywhere frame-drawer:whitespace-normal frame-drawer:wrap-anywhere coarse:max-md:line-clamp-2"
-        title={row.name}
+        data-tooltip={row.name}
       >
         {row.name}
       </span>
@@ -1214,7 +1214,7 @@ function TreeRow({
     );
   const badge =
     row.kind === 'note' && (row.note.localOnly || row.note.unsent) ? (
-      <span className="shrink-0" title="On this device only">
+      <span className="shrink-0" data-tooltip="On this device only">
         <Badge>Local</Badge>
       </span>
     ) : null;

@@ -1,52 +1,38 @@
-import {
-  overlayGap,
-  overlayMargin,
-  overlaySpace,
-  placeOverlay,
-} from './overlay-position.ts';
-import { followVisibleArea, readVisibleArea } from './visible-area.ts';
-import { hasVisibleFocus } from './focus-input.ts';
+import { overlaySpace } from './overlay-position.ts';
+import { readVisibleArea } from './visible-area.ts';
 
-type PointerPosition = Pick<PointerEvent, 'clientX' | 'clientY'>;
+const selector = '[data-tooltip]';
+const delay = 450;
+const inactive = '[inert], :disabled, [aria-haspopup][aria-expanded="true"]';
 
-let active:
-  | {
-      anchor: HTMLElement;
-      close: () => void;
-      contains: (position: PointerPosition) => boolean;
-    }
-  | undefined;
+type Point = Pick<PointerEvent, 'clientX' | 'clientY'>;
 
-export function showTooltip(
-  anchor: HTMLElement,
-  text: string,
-  pointer: PointerPosition | null,
-): void {
-  const popupOpen = (): boolean =>
-    anchor.hasAttribute('aria-haspopup') &&
-    anchor.getAttribute('aria-expanded') === 'true';
-  if (
-    !anchor.isConnected ||
-    popupOpen() ||
-    (pointer === null
-      ? !hasVisibleFocus(anchor)
-      : !anchor.matches(':hover') || active?.contains(pointer)) ||
-    active?.anchor === anchor
-  )
-    return;
-  active?.close();
+function controlAt(target: EventTarget | null): HTMLElement | null {
+  const anchor = target instanceof Element ? target.closest(selector) : null;
+  return anchor instanceof HTMLElement ? anchor : null;
+}
 
+function contains(rect: DOMRect, { clientX, clientY }: Point): boolean {
+  return (
+    clientX >= rect.left &&
+    clientX < rect.right &&
+    clientY >= rect.top &&
+    clientY < rect.bottom
+  );
+}
+
+function makeTooltip(anchor: HTMLElement, text: string, rect: DOMRect) {
+  const space = overlaySpace(readVisibleArea());
+  if (rect.bottom <= space.top || rect.top >= space.bottom) return null;
   const tip = document.createElement('span');
-  const preferAbove = anchor.hasAttribute('data-tooltip-above');
-  const disclosureTree = anchor.matches('[data-row-disclosure]')
-    ? anchor.closest('[role="tree"]')
-    : null;
   tip.setAttribute('role', 'tooltip');
   tip.setAttribute('aria-hidden', 'true');
-  tip.className = `pointer-events-none fixed inset-auto z-70 m-0 overflow-visible bg-transparent ${disclosureTree ? 'w-max' : 'py-1'}`;
+  tip.className =
+    'pointer-events-none fixed inset-auto z-70 m-0 w-max max-w-xs overflow-visible bg-transparent py-1';
   const surface = document.createElement('span');
   surface.className =
     'block wrap-anywhere rounded-md border border-overlay-edge bg-strong px-2 py-1 text-secondary text-app shadow-raised';
+  surface.style.maxWidth = `${String(space.right - space.left)}px`;
   surface.textContent = text;
   tip.append(surface);
   (anchor.closest('[data-notes-dialog-root]') ?? document.body).append(tip);
@@ -54,129 +40,171 @@ export function showTooltip(
     tip.popover = 'manual';
     tip.showPopover();
   }
+  const { width, height } = tip.getBoundingClientRect();
+  const above = rect.top - height;
+  const top = above >= space.top ? above : rect.bottom;
+  if (top + height > space.bottom) {
+    tip.remove();
+    return null;
+  }
+  const center = rect.left + (rect.width - width) / 2;
+  tip.style.left = `${String(Math.max(space.left, Math.min(center, space.right - width)))}px`;
+  tip.style.top = `${String(top)}px`;
+  return tip;
+}
 
-  const title = anchor.getAttribute('title');
-  const escape = anchor.getAttribute('data-dialog-escape');
-  anchor.removeAttribute('title');
-  anchor.setAttribute('data-dialog-escape', 'local');
-  let timer: number | undefined;
-  let dismissed = false;
-  let tipHovered = false;
-
-  // Use geometry so readers can hover the tooltip while clicks reach the page.
-  const contains = ({ clientX, clientY }: PointerPosition): boolean => {
-    if (dismissed) return false;
-    const { left, right, top, bottom } = tip.getBoundingClientRect();
-    return (
-      clientX >= left && clientX < right && clientY >= top && clientY < bottom
-    );
-  };
-
+/** Show the text a control supplies through data-tooltip. */
+export function installTooltips(): () => void {
   const events = new window.AbortController();
   const { signal } = events;
-  const place = (): void => {
-    const screen = readVisibleArea();
-    const rect = anchor.getBoundingClientRect();
-    if (disclosureTree !== null) {
-      // Nested rows can put their disclosure farther to the right.
-      let right = rect.right;
-      for (const disclosure of disclosureTree.querySelectorAll(
-        '[data-row-disclosure]',
-      ))
-        right = Math.max(right, disclosure.getBoundingClientRect().right);
-      const space = overlaySpace(screen);
-      const left = right + overlayGap;
-      if (left < space.right) {
-        surface.style.maxWidth = `${String(space.right - left)}px`;
-        const height = tip.getBoundingClientRect().height;
-        const center = rect.top + (rect.height - height) / 2;
-        tip.style.top = `${String(Math.max(space.top, Math.min(center, space.bottom - height)))}px`;
-        tip.style.left = `${String(left)}px`;
+  let pointer: Point | null = null;
+  let keyboardNavigation = false;
+  let navigationTimer = 0;
+  let frame = 0;
+  let tip: HTMLElement | null = null;
+  let anchor: HTMLElement | null = null;
+  let pointerIntent = false;
+
+  function close(): void {
+    window.cancelAnimationFrame(frame);
+    tip?.remove();
+    tip = null;
+    anchor = null;
+  }
+
+  function reset(): void {
+    close();
+    pointer = null;
+    keyboardNavigation = false;
+  }
+
+  function start(control: HTMLElement, byPointer: boolean): void {
+    if (anchor === control) return;
+    close();
+    const text = control.dataset['tooltip']?.trim() ?? '';
+    if (!text || control.closest(inactive)) return;
+    anchor = control;
+    pointerIntent = byPointer;
+    const initial = control.getBoundingClientRect();
+    const deadline = window.performance.now() + delay;
+    function check(now: number): void {
+      const rect = control.getBoundingClientRect();
+      if (
+        !control.isConnected ||
+        !document.hasFocus() ||
+        control.closest(inactive) ||
+        control.dataset['tooltip']?.trim() !== text ||
+        rect.top !== initial.top ||
+        rect.left !== initial.left ||
+        rect.width !== initial.width ||
+        rect.height !== initial.height ||
+        (byPointer
+          ? pointer === null ||
+            (!control.contains(
+              document.elementFromPoint(pointer.clientX, pointer.clientY),
+            ) &&
+              !(tip && contains(tip.getBoundingClientRect(), pointer)))
+          : document.activeElement !== control)
+      ) {
+        close();
         return;
       }
+      if (!tip && now >= deadline) {
+        if (
+          control.innerText?.trim() !== text ||
+          control.scrollWidth > control.clientWidth ||
+          control.scrollHeight > control.clientHeight
+        )
+          tip = makeTooltip(control, text, rect);
+        if (!tip) {
+          close();
+          return;
+        }
+      }
+      frame = window.requestAnimationFrame(check);
     }
-    surface.style.maxWidth = `${String(screen.right - screen.left - 2 * overlayMargin)}px`;
-    const size = tip.getBoundingClientRect();
-    const position = placeOverlay({
-      anchor: rect,
-      overlay: size,
-      screen,
-      align: preferAbove ? 'end' : 'start',
-    });
-    const above = rect.top - size.height - overlayGap;
-    const top =
-      preferAbove && above >= screen.top + overlayMargin
-        ? above
-        : position.top + (position.above ? overlayGap : -overlayGap);
-    tip.style.top = `${String(top)}px`;
-    tip.style.left = `${String(position.left)}px`;
-  };
-  const stop = followVisibleArea(place);
-  const observe = new window.MutationObserver(() => {
-    if (!anchor.isConnected || anchor.closest('[inert]') || popupOpen())
-      close();
-  });
-  const releaseEscape = (): void => {
-    if (escape === null) anchor.removeAttribute('data-dialog-escape');
-    else anchor.setAttribute('data-dialog-escape', escape);
-  };
-  const close = (): void => {
-    window.clearTimeout(timer);
-    events.abort();
-    observe.disconnect();
-    stop();
-    tip.remove();
-    if (title !== null && !anchor.hasAttribute('title'))
-      anchor.setAttribute('title', title);
-    if (!dismissed) releaseEscape();
-    active = undefined;
-  };
-  active = { anchor, close, contains };
-  observe.observe(document.body, { childList: true, subtree: true });
-  observe.observe(anchor, {
-    attributes: true,
-    attributeFilter: ['aria-expanded'],
-  });
-  const closeOutside = (): void => {
-    window.clearTimeout(timer);
-    timer = window.setTimeout(() => {
-      if (!anchor.matches(':hover') && !hasVisibleFocus(anchor) && !tipHovered)
-        close();
-    }, 120);
-  };
-  anchor.addEventListener('pointerleave', closeOutside, { signal });
-  anchor.addEventListener('blur', closeOutside, { signal });
-  const setTipHovered = (hovered: boolean): void => {
-    if (tipHovered && !hovered) closeOutside();
-    tipHovered = hovered;
-  };
-  window.addEventListener(
+    frame = window.requestAnimationFrame(check);
+  }
+
+  document.addEventListener(
     'pointermove',
-    (event) => setTipHovered(contains(event)),
-    { capture: true, passive: true, signal },
+    (event) => {
+      if (
+        event.pointerType === 'touch' ||
+        (event.clientX === pointer?.clientX &&
+          event.clientY === pointer.clientY)
+      )
+        return;
+      pointer = event;
+      // The transparent padding bridges the gap without intercepting clicks.
+      if (tip && contains(tip.getBoundingClientRect(), event)) return;
+      const control = controlAt(event.target);
+      if (control) start(control, true);
+      else if (pointerIntent) close();
+    },
+    { passive: true, capture: true, signal },
   );
-  document.addEventListener('pointerleave', () => setTipHovered(false), {
-    signal,
-  });
-  window.addEventListener('click', close, { capture: true, signal });
-  if (pointer === null)
-    window.addEventListener('pointerdown', close, { capture: true, signal });
-  window.addEventListener('scroll', place, { capture: true, signal });
+  document.documentElement.addEventListener(
+    'pointerleave',
+    () => {
+      pointer = null;
+      if (pointerIntent) close();
+    },
+    { signal },
+  );
   window.addEventListener(
     'keydown',
     (event) => {
-      if (event.key !== 'Escape' || dismissed) return;
-      if (document.activeElement === anchor) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
+      keyboardNavigation =
+        !event.isComposing &&
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        /^(Tab|Arrow(Up|Down|Left|Right)|Home|End|Page(Up|Down))$/.test(
+          event.key,
+        );
+      window.clearTimeout(navigationTimer);
+      // Focus from this key may be set by the browser after keydown dispatch.
+      if (keyboardNavigation)
+        navigationTimer = window.setTimeout(() => (keyboardNavigation = false));
+      if (event.key === 'Escape' && anchor) {
+        if (tip && document.activeElement === anchor) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+        close();
       }
-      dismissed = true;
-      tipHovered = false;
-      tip.remove();
-      releaseEscape();
-      closeOutside();
     },
     { capture: true, signal },
   );
-  place();
+  document.addEventListener(
+    'focusin',
+    (event) => {
+      if (!keyboardNavigation) return;
+      const control = controlAt(event.target);
+      if (control && control === event.target) start(control, false);
+    },
+    { signal },
+  );
+  document.addEventListener(
+    'focusout',
+    () => {
+      if (!pointerIntent) close();
+    },
+    { signal },
+  );
+  window.addEventListener('pointerdown', close, { capture: true, signal });
+  window.addEventListener('click', close, { capture: true, signal });
+  window.addEventListener('scroll', close, { capture: true, signal });
+  window.addEventListener('blur', reset, { signal });
+  window.addEventListener('resize', close, { signal });
+  window.visualViewport?.addEventListener('resize', close, { signal });
+  window.visualViewport?.addEventListener('scroll', close, { signal });
+  document.addEventListener('visibilitychange', reset, { signal });
+
+  return () => {
+    events.abort();
+    window.clearTimeout(navigationTimer);
+    reset();
+  };
 }

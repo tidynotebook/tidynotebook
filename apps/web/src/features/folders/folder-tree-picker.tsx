@@ -90,14 +90,20 @@ export function FolderField({
         aria-expanded={open}
         aria-controls={open ? `${id}-tree` : undefined}
         aria-describedby={error === undefined ? undefined : `${id}-error`}
-        title={value === '' ? rootName : value}
+        aria-haspopup="dialog"
+        data-tooltip={value.includes('/') ? value : undefined}
         invalid={error !== undefined}
         onClick={() => setOpen((now) => !now)}
       >
         <span className="inline-flex shrink-0 text-muted" aria-hidden="true">
           <FolderIcon />
         </span>
-        <span className="min-w-0 flex-1 truncate">{shown}</span>
+        <span
+          className="min-w-0 flex-1 truncate"
+          data-tooltip={value.includes('/') ? undefined : shown}
+        >
+          {shown}
+        </span>
         <span className="inline-flex shrink-0 text-muted" aria-hidden="true">
           <ChevronDownIcon />
         </span>

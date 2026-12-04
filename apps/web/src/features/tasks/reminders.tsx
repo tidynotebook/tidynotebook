@@ -392,7 +392,7 @@ export function TaskReminders({
             label={index === 0 ? 'Reminders' : undefined}
           >
             <Inline gap={0} justify="between">
-              <Inline gap={2} padX={2} className="min-w-0" title={label}>
+              <Inline gap={2} padX={2} className="min-w-0">
                 <FieldValue icon={<BellIcon />}>{label}</FieldValue>
               </Inline>
               {!readOnly && (

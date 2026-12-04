@@ -391,14 +391,15 @@ function Breadcrumb({
                 </span>
               )}
               <Link
-                title={part.label}
                 className={`${index === parts.length - 1 ? 'max-w-full' : 'max-w-32'} inline-flex items-center coarse:h-touch-target coarse:min-w-touch-target rounded-md text-muted no-underline hover:text-strong ${transitionSurface} ${focusOutline}`}
                 to={part.to}
                 onClick={() => {
                   if (part.folder !== null) onSelectFolder(part.folder);
                 }}
               >
-                <span className="truncate">{part.label}</span>
+                <span className="truncate" data-tooltip={part.label}>
+                  {part.label}
+                </span>
               </Link>
             </Inline>
           ),
@@ -642,7 +643,6 @@ function Sidebar({
           <IconButton
             size="toolbar"
             label="Close navigation"
-            title="Close navigation"
             glyph={<CloseIcon />}
             onClick={onClose}
           />
@@ -670,7 +670,7 @@ function Sidebar({
                           ? 'New note'
                           : `New note in ${selectedFolder}`
                       }
-                      title="New note"
+                      tooltip="New note"
                       glyph={actionIcon('new-note')}
                       onClick={() => onNewNoteIn(selectedFolder)}
                     />
@@ -686,7 +686,7 @@ function Sidebar({
                         void NewFolderDialog.preload();
                       }}
                       label="New folder"
-                      title="New folder"
+                      tooltip="New folder"
                       glyph={actionIcon('new-folder')}
                       onClick={() => onNewFolderIn('')}
                     />
@@ -702,7 +702,7 @@ function Sidebar({
                         void NewFromTemplateDialog.preload();
                       }}
                       label="New note from template"
-                      title="New note from template"
+                      tooltip="New note from template"
                       glyph={actionIcon('template')}
                       onClick={() => onFromTemplate(selectedFolder)}
                     />
@@ -711,6 +711,7 @@ function Sidebar({
                 <div className={actionLayout.compact ? 'hidden' : 'contents'}>
                   <Menu
                     label="Sort notes"
+                    tooltip="Sort notes"
                     trigger="toolbar"
                     icon={actionIcon('sort')}
                     triggerClassName="ui-sidebar-action"
@@ -723,7 +724,7 @@ function Sidebar({
 
                     className="ui-sidebar-action"
                     label={folderExpansionLabels[expansion]}
-                    title={folderExpansionLabels[expansion]}
+                    tooltip={folderExpansionLabels[expansion]}
                     glyph={actionIcon(
                       expansion === 'expand' ? 'expand-all' : 'collapse-all',
                     )}
@@ -1909,7 +1910,6 @@ function ShellFrame({
               variant="ghost"
               slotClassName={geometry.drawer ? '' : 'md:hidden'}
               label="Open navigation"
-              title="Open navigation"
               glyph={<MenuIcon />}
               ariaControls="notes-sidebar"
               ariaExpanded={drawerOpen}
@@ -1929,10 +1929,8 @@ function ShellFrame({
                     ? 'Show the sidebar'
                     : 'Hide the sidebar'
                 }
-                title={
-                  displayedSidebar.collapsed
-                    ? 'Show the sidebar'
-                    : 'Hide the sidebar'
+                tooltip={
+                  displayedSidebar.collapsed ? 'Show sidebar' : 'Hide sidebar'
                 }
                 glyph={<PanelLeftIcon />}
                 ariaControls="notes-sidebar"
@@ -1971,7 +1969,6 @@ function ShellFrame({
               hideTextOnPhone
               icon={<SearchIcon />}
               label="Search"
-              title="Search"
               buttonRef={searchButton}
               onClick={() => {
                 searchButton.current?.focus({ preventScroll: true });
@@ -1995,6 +1992,7 @@ function ShellFrame({
                 label={
                   sideVisible ? 'Hide the side region' : 'Show the side region'
                 }
+                tooltip={sideVisible ? 'Hide side panel' : 'Show side panel'}
                 ariaControls="frame-side"
                 ariaExpanded={sideVisible}
                 onClick={() => toggleSide(sideButton.current)}
@@ -2002,6 +2000,7 @@ function ShellFrame({
             )}
             <Menu
               label={accountLabel}
+              tooltip="Account"
               icon={<span className={avatarClassName()}>{accountInitial}</span>}
               header={
                 <>

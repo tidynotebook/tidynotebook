@@ -1299,3 +1299,22 @@ await test('a dialog must use the shared action footer', () => {
       1,
     );
 });
+
+await test('controls opt in to short shared tooltips', () => {
+  const file = 'apps/web/src/example.tsx';
+  for (const source of [
+    '<button title="Actions" />',
+    '<IconButton title={label} />',
+    'element.title = label',
+    "element.setAttribute('title', label)",
+    '<button data-tooltip="" />',
+    '<Menu tooltip="' + 'a'.repeat(65) + '" />',
+  ])
+    assert.ok(scanSource(file, source).some(({ rule }) => rule === 'tooltip'));
+  for (const source of [
+    '<button aria-label={label} data-tooltip="Sort" />',
+    '<Dialog title="Settings" />',
+    'document.title = label',
+  ])
+    assert.ok(scanSource(file, source).every(({ rule }) => rule !== 'tooltip'));
+});
