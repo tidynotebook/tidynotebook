@@ -28,6 +28,8 @@ export function TaskActionMenu({
       trigger={row ? 'row-action' : 'toolbar'}
       label={row ? 'Actions for ' + task.title : 'Task actions'}
       icon={<MoreIcon />}
+      phoneSheet
+      sheetTitle="Task actions"
       items={[
         {
           id: 'link',

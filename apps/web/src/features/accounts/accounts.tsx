@@ -72,7 +72,7 @@ import {
 } from '../export/export.ts';
 
 import { useDocumentTitle } from '../../shell/document-title.ts';
-import { productName, normalizeEmail } from '@notesapp/core';
+import { normalizeEmail } from '@notesapp/core';
 
 /** The title of the settings page, which is also its breadcrumb part. */
 export { settingsTitle } from '../../lib/settings-address.ts';
@@ -569,14 +569,16 @@ export function LoginPage({
   return (
     <AuthFrame
       showSignInLink={false}
-      title={status.kind === 'loading' ? productName : title}
+      title={title}
       documents={documents}
       description={
-        setup
-          ? 'This installation has no account yet. What you enter here becomes the first account. It administers the installation and invites other people.'
-          : oauthQuery === undefined
-            ? 'Enter the address and the password of your account.'
-            : oauthSignInDescription
+        status.kind !== 'ready'
+          ? undefined
+          : setup
+            ? 'This installation has no account yet. What you enter here becomes the first account. It administers the installation and invites other people.'
+            : oauthQuery === undefined
+              ? 'Enter the address and the password of your account.'
+              : oauthSignInDescription
       }
       footer={
         status.kind === 'ready' &&

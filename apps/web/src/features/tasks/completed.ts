@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { Task, TaskCompletion } from '@notesapp/core';
 import type { LocalStore } from '@notesapp/sync';
 
@@ -85,13 +91,21 @@ export function CompletedTaskHistory({
   accountId,
   workspaceId,
   recent,
+  loading,
   children,
 }: {
   store: LocalStore | null;
   accountId: string;
   workspaceId: string;
   recent: readonly TaskCompletion[];
+  loading: boolean;
   children: (history: CompletionHistory) => ReactNode;
 }) {
-  return children(useOlderCompletions(store, accountId, workspaceId, recent));
+  const history = useOlderCompletions(store, accountId, workspaceId, recent);
+  const loadEmptyHistory = useEffectEvent(() => void history.more());
+  const checkEmptyHistory = !loading && recent.length === 0;
+  useEffect(() => {
+    if (store && accountId && checkEmptyHistory) loadEmptyHistory();
+  }, [store, accountId, workspaceId, checkEmptyHistory]);
+  return children(history);
 }

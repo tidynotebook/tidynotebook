@@ -36,6 +36,34 @@ const ordinals = [
   ['last', 'Last'],
 ] as const;
 
+function repeatPreset(rule: TaskRepeat | null, date: string): string | null {
+  if (!rule) return '';
+  const anchor = parseCalendarDate(date);
+  if (!anchor || rule.interval !== 1) return null;
+  const { pattern } = rule;
+  const { weekday, ordinal } = monthlyWeekdayOf(anchor);
+  switch (pattern.frequency) {
+    case 'weekly':
+      return pattern.weekdays.length === 1 && pattern.weekdays[0] === weekday
+        ? 'weekly'
+        : null;
+    case 'monthly':
+      return 'ordinal' in pattern.on
+        ? pattern.on.ordinal === ordinal && pattern.on.weekday === weekday
+          ? 'monthlyWeekday'
+          : null
+        : pattern.on.day === anchor.day
+          ? 'monthly'
+          : null;
+    case 'yearly':
+      return pattern.month === anchor.month && pattern.day === anchor.day
+        ? 'yearly'
+        : null;
+    default:
+      return pattern.frequency;
+  }
+}
+
 export function RepeatFields({
   rule,
   date,
@@ -63,11 +91,7 @@ export function RepeatFields({
     pattern?.frequency === 'monthly' && 'ordinal' in pattern.on
       ? 'monthlyWeekday'
       : (pattern?.frequency ?? '');
-  const matchesMonthlyWeekday =
-    pattern?.frequency === 'monthly' &&
-    'ordinal' in pattern.on &&
-    pattern.on.ordinal === monthlyWeekday.ordinal &&
-    pattern.on.weekday === weekday;
+  const preset = repeatPreset(rule, date);
   function patternOf(value: string): TaskRepeat['pattern'] {
     switch (value) {
       case 'daily':
@@ -113,10 +137,7 @@ export function RepeatFields({
             item={{
               id: value,
               label,
-              selected:
-                !custom &&
-                frequency === value &&
-                (value !== 'monthlyWeekday' || matchesMonthlyWeekday),
+              selected: !custom && preset === value,
               onSelect: () => {
                 setCustom(false);
                 choose(
@@ -132,7 +153,7 @@ export function RepeatFields({
           item={{
             id: 'custom',
             label: 'Custom',
-            selected: custom,
+            selected: custom || preset === null,
             onSelect: () => {
               if (!rule)
                 change({
@@ -323,7 +344,7 @@ export function TaskRepeatChoice({
         onClick={() => {
           setStart(date);
           setRule(repeat);
-          setCustom(false);
+          setCustom(repeatPreset(repeat, date) === null);
           setOpen(!open);
         }}
       >

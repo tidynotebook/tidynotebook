@@ -122,7 +122,7 @@ export function WorkspaceMembers({
   const [seats, setSeats] = useState<WorkspaceSeats | null>(null);
   const collaborationOff = collaborationEnabled === false;
   const inviteDisabled = collaborationEnabled !== true;
-  const [count, setCount] = useState(0);
+  const [count, setCount] = useState<number>();
   const [after, setAfter] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const [problem, setProblem] = useState('');

@@ -26,6 +26,7 @@ import {
   MenuIcon,
   MoreIcon,
   type MenuItem,
+  usePhonePicker,
   type MenuAnchor,
   focusOutline,
   FrameSideTarget,
@@ -1453,6 +1454,7 @@ function ShellFrame({
         ? 'theme-light'
         : 'theme-dark';
 
+  const phoneMenu = usePhonePicker();
   const accountItems: readonly MenuItem[] = [
     {
       id: 'theme',
@@ -1473,13 +1475,17 @@ function ShellFrame({
         openSettings();
       },
     },
-    {
-      id: 'shortcuts',
-      label: 'Keyboard shortcuts',
-      hint: <KeyHint keys={shortcutsKeys} />,
-      icon: actionIcon('keyboard'),
-      onSelect: openShortcuts,
-    },
+    ...(phoneMenu
+      ? []
+      : [
+          {
+            id: 'shortcuts',
+            label: 'Keyboard shortcuts',
+            hint: <KeyHint keys={shortcutsKeys} />,
+            icon: actionIcon('keyboard'),
+            onSelect: openShortcuts,
+          },
+        ]),
   ];
 
   // Sign out is the one row that ends the session, so it sits below the
@@ -1599,14 +1605,18 @@ function ShellFrame({
             },
           ]
         : []),
-      {
-        id: 'toggle-sidebar',
-        label: 'Show or hide the sidebar',
-        keywords: 'sidebar panel collapse expand navigation tree',
-        icon: 'sidebar' as const,
-        keys: sidebarKeys,
-        run: toggleSidebar,
-      },
+      ...(phoneMenu
+        ? []
+        : [
+            {
+              id: 'toggle-sidebar',
+              label: 'Show or hide the sidebar',
+              keywords: 'sidebar panel collapse expand navigation tree',
+              icon: 'sidebar' as const,
+              keys: sidebarKeys,
+              run: toggleSidebar,
+            },
+          ]),
       {
         id: 'toggle-theme',
         label: 'Toggle theme',
@@ -1614,14 +1624,18 @@ function ShellFrame({
         icon: themeIconName,
         run: cycleTheme,
       },
-      {
-        id: 'shortcuts',
-        label: 'Show keyboard shortcuts',
-        keywords: 'keys help',
-        keys: shortcutsKeys,
-        icon: 'keyboard' as const,
-        run: openShortcuts,
-      },
+      ...(phoneMenu
+        ? []
+        : [
+            {
+              id: 'shortcuts',
+              label: 'Show keyboard shortcuts',
+              keywords: 'keys help',
+              keys: shortcutsKeys,
+              icon: 'keyboard' as const,
+              run: openShortcuts,
+            },
+          ]),
       ...(noteActions === null
         ? []
         : [
@@ -1821,6 +1835,7 @@ function ShellFrame({
       noteActions,
       openSettings,
       otherWorkspaces,
+      phoneMenu,
       selectedFolder,
       toggleSidebar,
       toggleSide,
@@ -1991,11 +2006,14 @@ function ShellFrame({
               header={
                 <>
                   <p className="m-0 truncate text-title-header text-strong">
-                    {session.account?.name ?? ''}
+                    {accountName}
                   </p>
-                  <p className="m-0 truncate text-secondary text-muted">
-                    {session.account?.email ?? ''}
-                  </p>
+                  {session.account?.email &&
+                  session.account.email !== accountName ? (
+                    <p className="m-0 truncate text-secondary text-muted">
+                      {session.account.email}
+                    </p>
+                  ) : null}
                 </>
               }
               items={accountItems}

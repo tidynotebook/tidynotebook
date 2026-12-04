@@ -524,6 +524,7 @@ export function createPublishedHandlers(
           stylesheets: parts.stylesheets(),
           linkPreview: parts.linkPreview ?? null,
           formAction: reportAddress(token),
+          reportBackHref: pageAddress(token, null, null),
         }),
         headers: publishedDocumentHeaders,
       });

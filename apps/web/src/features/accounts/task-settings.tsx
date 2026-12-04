@@ -102,6 +102,7 @@ export function TaskSettings() {
           label="Time zone"
           help="Used when the switch is off."
           value={zoneLabel(zone)}
+          stackValueOnPhone
           disabled={busy || automatic}
           onClick={() => setEdit('zone')}
         />

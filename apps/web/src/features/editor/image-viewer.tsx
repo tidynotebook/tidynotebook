@@ -14,13 +14,17 @@ import {
   ArrowRightIcon,
   ZoomInIcon,
   ZoomOutIcon,
+  Menu,
+  MoreIcon,
+  TrashIcon,
+  usePhonePicker,
 } from '@notesapp/ui';
 
 /**
  * The image viewer of a note (record 0145).
  *
  * A press on a picture of the note opens it here, in the one dialog of
- * `@notesapp/ui`. The picture stands on the scrim with no panel around it,
+ * `@notesapp/ui`. The picture stands on the viewer background,
  * and one raised bar of tools floats over it, so the picture takes the whole
  * screen. A press on the scrim beside the picture closes the viewer, as
  * Escape and Close do. The picture fits the screen first. The zoom buttons, the
@@ -145,9 +149,7 @@ type ViewerMedia =
 
 /** The zoom a person chose: the fit of the screen, or one fixed scale. */
 type Zoom =
-  | { readonly kind: 'initial' }
-  | { readonly kind: 'fit' }
-  | { readonly kind: 'scale'; readonly value: number };
+  { readonly kind: 'fit' } | { readonly kind: 'scale'; readonly value: number };
 
 const fit: Zoom = { kind: 'fit' };
 
@@ -252,21 +254,14 @@ function ImageViewerBody({
   const pressRef = useRef<PressStart | null>(null);
   const [natural, setNatural] = useState<ImageSize | null>(null);
   const [room, setRoom] = useState<ImageSize>({ width: 0, height: 0 });
-  const [zoom, setZoom] = useState<Zoom>(
-    media.kind === 'vector' ? { kind: 'initial' } : fit,
-  );
+  const [zoom, setZoom] = useState<Zoom>(fit);
+  const phone = usePhonePicker();
   const [failed, setFailed] = useState(false);
   const [message, setMessage] = useState('');
 
   const fitted = natural === null ? 1 : fitZoom(natural, room);
-  const scale =
-    zoom.kind === 'scale'
-      ? zoom.value
-      : zoom.kind === 'initial' && fitted < 0.625
-        ? 1
-        : fitted;
-  const atFit =
-    zoom.kind === 'fit' || (zoom.kind === 'initial' && fitted >= 0.625);
+  const scale = zoom.kind === 'scale' ? zoom.value : fitted;
+  const atFit = zoom.kind === 'fit';
   // The fit of a very large picture can be below the smallest step, and the
   // zoom out reaches it there.
   const lowest = lowestZoom(fitted);
@@ -560,12 +555,15 @@ function ImageViewerBody({
   // The zoom means nothing until the picture states its size, so the tools
   // wait for it and no percentage shows that the picture does not have.
   const idle = failed || natural === null;
+  const remove = () => {
+    if (image?.remove?.() === true) {
+      onRemoved?.();
+      onClose();
+    } else setMessage('This image changed. Open it again.');
+  };
 
   return (
-    <div
-      className={`relative h-full w-full ${media.kind === 'vector' ? 'bg-app' : ''}`}
-      onKeyDown={onKeyDown}
-    >
+    <div className="relative h-full w-full bg-app" onKeyDown={onKeyDown}>
       <Inline
         as="div"
         pad={media.kind === 'vector' ? 4 : 6}
@@ -677,50 +675,72 @@ function ImageViewerBody({
           >
             Fit
           </Button>
-          {image === null
-            ? null
-            : imageActions(image.external).map((action) =>
-                action === 'open' ? (
-                  <a
-                    key={action}
-                    className={buttonClassName({
-                      variant: 'ghost',
-                      size: 'compact',
-                      iconOnly: true,
-                    })}
-                    href={image.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    referrerPolicy="no-referrer"
-                    aria-label={imageActionLabels[action]}
-                    title={imageActionLabels[action]}
-                  >
-                    {actionIcon(action)}
-                  </a>
-                ) : (
-                  <IconButton
-                    key={action}
-                    variant="ghost"
-                    label={imageActionLabels[action]}
-                    glyph={actionIcon(action)}
-                    disabled={actionNeedsPicture(action) && idle}
-                    onClick={() => {
-                      run(action);
-                    }}
-                  />
-                ),
-              )}
-          {image?.remove === undefined ? null : (
-            <Button
-              variant="ghost"
-              size="compact"
-              onClick={() => {
-                if (image.remove?.() === true) {
-                  onRemoved?.();
-                  onClose();
-                } else setMessage('This image changed. Open it again.');
-              }}
-            >
+          {image !== null && phone ? (
+            <Menu
+              phoneSheet
+              label="Image actions"
+              icon={<MoreIcon />}
+              items={[
+                ...imageActions(image.external).map((action) => ({
+                  id: action,
+                  label: imageActionLabels[action],
+                  icon: actionIcon(action),
+                  disabled: actionNeedsPicture(action) && idle,
+                  onSelect: () => {
+                    if (action === 'open')
+                      window.open(image.url, '_blank', 'noopener,noreferrer');
+                    else run(action);
+                  },
+                })),
+                ...(image.remove === undefined
+                  ? []
+                  : [
+                      {
+                        id: 'remove',
+                        label: 'Remove image',
+                        icon: <TrashIcon />,
+                        danger: true,
+                        group: 'remove',
+                        onSelect: remove,
+                      },
+                    ]),
+              ]}
+            />
+          ) : image === null ? null : (
+            imageActions(image.external).map((action) =>
+              action === 'open' ? (
+                <a
+                  key={action}
+                  className={buttonClassName({
+                    variant: 'ghost',
+                    size: 'compact',
+                    iconOnly: true,
+                  })}
+                  href={image.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  referrerPolicy="no-referrer"
+                  aria-label={imageActionLabels[action]}
+                  title={imageActionLabels[action]}
+                >
+                  {actionIcon(action)}
+                </a>
+              ) : (
+                <IconButton
+                  key={action}
+                  variant="ghost"
+                  label={imageActionLabels[action]}
+                  glyph={actionIcon(action)}
+                  disabled={actionNeedsPicture(action) && idle}
+                  onClick={() => {
+                    run(action);
+                  }}
+                />
+              ),
+            )
+          )}
+          {phone || image?.remove === undefined ? null : (
+            <Button variant="ghost" size="compact" onClick={remove}>
               Remove
             </Button>
           )}

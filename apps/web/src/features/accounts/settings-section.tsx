@@ -213,12 +213,14 @@ export function SettingRow({
   children,
   value,
   reserveAction = false,
+  stackValueOnPhone = false,
 }: {
   readonly label: ReactNode;
   readonly help?: string | undefined;
   readonly children?: ReactNode;
   readonly value?: ReactNode;
   readonly reserveAction?: boolean;
+  readonly stackValueOnPhone?: boolean;
 }): ReactNode {
   return (
     <ListRow
@@ -230,6 +232,7 @@ export function SettingRow({
         reserveAction ? <span aria-hidden="true" className="w-12" /> : children
       }
       value={value}
+      stackControlOnPhone={stackValueOnPhone}
       {...(value === undefined ? {} : { trailing: { kind: 'value' as const } })}
     />
   );

@@ -249,7 +249,7 @@ function AddReminder({
           <SegmentedControl label="Reminder time">
             <Button
               variant="ghost"
-              className="flex-1 aria-pressed:bg-active aria-pressed:text-strong aria-pressed:hover:bg-active"
+              className="flex-1 aria-pressed:bg-active aria-pressed:text-strong aria-pressed:inset-ring-1 aria-pressed:inset-ring-edge-line aria-pressed:hover:bg-active"
               size="segment"
               disabled={!due?.time}
               ariaPressed={kind === 'relative'}
@@ -259,7 +259,7 @@ function AddReminder({
             </Button>
             <Button
               variant="ghost"
-              className="flex-1 aria-pressed:bg-active aria-pressed:text-strong aria-pressed:hover:bg-active"
+              className="flex-1 aria-pressed:bg-active aria-pressed:text-strong aria-pressed:inset-ring-1 aria-pressed:inset-ring-edge-line aria-pressed:hover:bg-active"
               size="segment"
               ariaPressed={kind === 'absolute'}
               onClick={() => setKind('absolute')}
