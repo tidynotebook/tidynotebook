@@ -59,10 +59,11 @@ await test('a phone sheet keeps its Close control in the trailing header slot', 
       onClose: () => {},
     }),
   );
-  assert.match(html, /data-header-slot="leading"/);
+  assert.doesNotMatch(html, /data-header-slot="leading"/);
+  assert.match(html, /<h2[^>]*>New folder<\/h2>/);
   assert.match(
     html,
-    /data-header-slot="trailing"[^]*aria-label="Close dialog"/,
+    /<span\b[^>]*data-header-slot="trailing"[^>]*><button\b[^>]*aria-label="Close dialog"/,
   );
   assert.equal((html.match(/aria-label="Close dialog"/g) ?? []).length, 1);
 });

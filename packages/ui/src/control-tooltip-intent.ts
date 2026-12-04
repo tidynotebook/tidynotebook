@@ -9,7 +9,6 @@ export function showControlTooltip(
   const pointer = 'pointerType' in event ? event.nativeEvent : null;
   if (
     text &&
-    window.matchMedia('(any-hover: hover) and (any-pointer: fine)').matches &&
     (pointer === null
       ? hasVisibleFocus(anchor)
       : pointer.pointerType !== 'touch')
