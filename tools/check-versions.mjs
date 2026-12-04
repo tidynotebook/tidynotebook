@@ -64,7 +64,8 @@ export function parseCatalogs(text) {
  * Reads the base images of a Dockerfile.
  *
  * A `FROM` line that names an earlier stage is not an image, so it is left
- * out. A `--platform` flag before the image is skipped.
+ * out. The source-only scratch stage has no base image. A `--platform`
+ * flag before the image is skipped.
  *
  * @param {string} text
  * @returns {string[]}
@@ -80,8 +81,13 @@ export function baseImages(text) {
     );
     if (!from) continue;
     const image = from[1] ?? '';
-    if (!stages.has(image.toLowerCase())) images.push(image);
-    if (from[2]) stages.add(from[2].toLowerCase());
+    const stage = from[2]?.toLowerCase();
+    if (
+      !stages.has(image.toLowerCase()) &&
+      !(image === 'scratch' && stage === 'source-image')
+    )
+      images.push(image);
+    if (stage) stages.add(stage);
   }
   return images;
 }
@@ -113,7 +119,7 @@ export function nodeImageFailures(image, runtime, where) {
 /**
  * The failures of the container images against the pinned runtime.
  *
- * Each stage of `Dockerfile` and the image of the `perf:service` script must
+ * The Node stages of `Dockerfile` and the image of the `perf:service` script must
  * name one reference, so the image that production runs, the image that the
  * service measurement runs and the release that the checks run are the same.
  *

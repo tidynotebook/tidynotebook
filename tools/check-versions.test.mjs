@@ -341,17 +341,19 @@ await test('a tree with no Dockerfile is refused', () => {
   assert.match(result.output, /Dockerfile names no base image/);
 });
 
-await test('the image reader skips a stage name and a platform flag', () => {
+await test('the image reader skips stage names, platform flags and the source-only scratch stage', () => {
   assert.deepEqual(
     baseImages(
       [
         `FROM --platform=linux/amd64 ${image} AS base`,
         'FROM base AS builder',
+        'FROM scratch AS source-image',
         `from ${image}`,
       ].join('\n'),
     ),
     [image, image],
   );
+  assert.deepEqual(baseImages('FROM scratch AS runner'), ['scratch']);
 });
 
 await test('an exact tag with no variant passes', () => {
