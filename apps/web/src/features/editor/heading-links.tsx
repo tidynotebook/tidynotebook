@@ -85,6 +85,9 @@ export function useHeadingLinks(
   );
   return {
     action,
-    toast: notice === null ? null : <Toast message={notice.message} />,
+    toast:
+      notice === null ? null : (
+        <Toast message={notice.message} onDismiss={() => setNotice(null)} />
+      ),
   };
 }

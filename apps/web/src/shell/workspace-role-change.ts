@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Role } from '@notesapp/core';
 import { useWorkspace } from '../app.tsx';
 
-export function useWorkspaceRoleChange(workspaceId: string): boolean {
+export function useWorkspaceRoleChange(workspaceId: string) {
   const { state } = useWorkspace();
   const role =
     state.status === 'ready'
@@ -27,5 +27,5 @@ export function useWorkspaceRoleChange(workspaceId: string): boolean {
     const timer = window.setTimeout(() => setNotice(null), 8000);
     return () => window.clearTimeout(timer);
   }, [workspaceId, role]);
-  return notice === workspaceId;
+  return { visible: notice === workspaceId, dismiss: () => setNotice(null) };
 }

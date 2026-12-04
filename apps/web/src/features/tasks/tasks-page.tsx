@@ -841,7 +841,12 @@ function TaskListContent({
         }
       />
       {editor}
-      {changeMessage && <Toast message={changeMessage.text} />}
+      {changeMessage && (
+        <Toast
+          message={changeMessage.text}
+          onDismiss={() => setChangeMessage(null)}
+        />
+      )}
       {requestedTask && !localTask && verified && !selected && (
         <Notice
           message={

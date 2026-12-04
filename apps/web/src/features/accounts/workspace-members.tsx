@@ -215,7 +215,11 @@ export function WorkspaceMembers({
         <InviteCopyProblem problem={copyProblem} />
       )}
       {phoneCopies > 0 ? (
-        <Toast key={phoneCopies} message={inviteLinkCopied} />
+        <Toast
+          key={phoneCopies}
+          message={inviteLinkCopied}
+          onDismiss={() => setPhoneCopies(0)}
+        />
       ) : null}
       {seats === null ? null : (
         <WorkspaceSeatStatus seats={seats} hasPortal={hasPortal} />

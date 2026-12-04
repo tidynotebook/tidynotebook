@@ -39,6 +39,7 @@ const find = (selector: string) =>
 const openFirst = find(taskCheck(`Complete ${first}`));
 const checkedFirst = find(taskCheck(`Reopen ${first}`));
 const undoFirst = named(`Undo completion of ${first}`);
+const closeNotice = `[data-toast-layer] ${named('Close this notice')}`;
 
 browser('set', 'viewport', '1440', '900');
 browser('set', 'media', 'light');
@@ -160,4 +161,33 @@ assert.equal(
 );
 browser('click', undoFirst);
 waitFor(`!!${openFirst}`);
-process.stdout.write('Task completion and Undo passed.\n');
+
+const openSecond = find(taskCheck(`Complete ${second}`));
+const checkedSecond = find(taskCheck(`Reopen ${second}`));
+const undoSecond = named(`Undo completion of ${second}`);
+browser('click', taskCheck(`Complete ${second}`));
+waitFor(`${find(undoSecond)} && ${find(closeNotice)}`);
+waitFor(`!${checkedSecond}`);
+browser('focus', add);
+browser('focus', undoSecond);
+browser('press', 'Tab');
+assert.equal(
+  browser(
+    'eval',
+    `(() => {
+  const close = ${find(closeNotice)};
+  return close === document.activeElement && close.matches(':focus-visible') &&
+    parseFloat(getComputedStyle(close).outlineWidth) > 0 &&
+    close.offsetWidth >= 44 && close.offsetHeight >= 44;
+})()`,
+  ),
+  'true',
+);
+browser('press', 'Enter');
+waitFor(
+  `!${find('[data-toast-message]')} && document.activeElement === ${find(add)}`,
+);
+assert.equal(browser('eval', `Boolean(${openSecond})`), 'false');
+browser('open', new URL('completed', inbox).href);
+browser('wait', '--text', second);
+process.stdout.write('Task completion, Undo, and close passed.\n');

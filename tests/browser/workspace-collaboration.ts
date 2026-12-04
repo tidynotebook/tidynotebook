@@ -743,7 +743,7 @@ try {
     .getByRole('status')
     .filter({ hasText: 'Your unsent text is in Personal' });
   await downgradeToast
-    .getByRole('button', { name: 'Dismiss', exact: true })
+    .getByRole('button', { name: 'Close this notice', exact: true })
     .waitFor();
   const cardBox = await downgradeToast.boundingBox();
   const roleBox = await editor
@@ -803,7 +803,7 @@ try {
     .getByRole('status')
     .filter({ hasText: 'Your unsent text is in Personal' });
   await removalToast
-    .getByRole('button', { name: 'Dismiss', exact: true })
+    .getByRole('button', { name: 'Close this notice', exact: true })
     .waitFor();
   await removalToast.getByRole('button', { name: 'Open', exact: true }).click();
   await editorText

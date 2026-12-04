@@ -89,14 +89,19 @@ function TaskCompletionToastCard({
       align="end"
       announce={false}
       truncateMessage
+      onDismiss={busy || failure ? undefined : () => feedback.dismiss(notice)}
       onFocus={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget)) return;
         previousFocus.current =
           event.relatedTarget instanceof HTMLElement
             ? event.relatedTarget
             : null;
         setInteracting((state) => ({ ...state, focused: true }));
       }}
-      onBlur={() => setInteracting((state) => ({ ...state, focused: false }))}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget))
+          setInteracting((state) => ({ ...state, focused: false }));
+      }}
       onPointerEnter={(event) => {
         if (event.pointerType !== 'touch')
           setInteracting((state) => ({ ...state, hovered: true }));
