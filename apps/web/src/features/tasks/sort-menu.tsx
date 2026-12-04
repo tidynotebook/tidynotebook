@@ -76,6 +76,8 @@ export function TaskSortMenu({
       label="Sort tasks"
       icon={<SortIcon />}
       trigger="toolbar"
+      triggerClassName="min-h-control min-w-control"
+      tooltipAbove
       items={items}
     />
   );

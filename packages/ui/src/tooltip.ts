@@ -37,15 +37,16 @@ export function showTooltip(
   active?.close();
 
   const tip = document.createElement('span');
+  const preferAbove = anchor.hasAttribute('data-tooltip-above');
   const disclosureTree = anchor.matches('[data-row-disclosure]')
     ? anchor.closest('[role="tree"]')
     : null;
   tip.setAttribute('role', 'tooltip');
   tip.setAttribute('aria-hidden', 'true');
-  tip.className = `pointer-events-none fixed inset-auto z-70 m-0 ${disclosureTree ? 'w-max bg-transparent' : 'py-1'}`;
+  tip.className = `pointer-events-none fixed inset-auto z-70 m-0 overflow-visible bg-transparent ${disclosureTree ? 'w-max' : 'py-1'}`;
   const surface = document.createElement('span');
   surface.className =
-    'block wrap-anywhere rounded-lg border border-overlay-edge bg-overlay p-2 text-secondary text-strong shadow-overlay';
+    'block wrap-anywhere rounded-md border border-overlay-edge bg-strong px-2 py-1 text-secondary text-app shadow-raised';
   surface.textContent = text;
   tip.append(surface);
   (anchor.closest('[data-notes-dialog-root]') ?? document.body).append(tip);
@@ -95,13 +96,19 @@ export function showTooltip(
       }
     }
     surface.style.maxWidth = `${String(screen.right - screen.left - 2 * overlayMargin)}px`;
+    const size = tip.getBoundingClientRect();
     const position = placeOverlay({
       anchor: rect,
-      overlay: tip.getBoundingClientRect(),
+      overlay: size,
       screen,
-      align: 'start',
+      align: preferAbove ? 'end' : 'start',
     });
-    tip.style.top = `${String(position.top + (position.above ? overlayGap : -overlayGap))}px`;
+    const above = rect.top - size.height - overlayGap;
+    const top =
+      preferAbove && above >= screen.top + overlayMargin
+        ? above
+        : position.top + (position.above ? overlayGap : -overlayGap);
+    tip.style.top = `${String(top)}px`;
     tip.style.left = `${String(position.left)}px`;
   };
   const stop = followVisibleArea(place);
