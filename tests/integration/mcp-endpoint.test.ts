@@ -2331,6 +2331,73 @@ try {
       ),
     );
   });
+  await test('successive pages keep the selected repeated heading and its version', async () => {
+    const version = randomUUID();
+    const heading = '## Next steps';
+    const first = `${heading}\n\nFirst section.\n\n`;
+    const second = `${heading}\n\n${'second item '.repeat(1600)}\n\n`;
+    const fileId = await seedNote(
+      workspaceId,
+      'Repeated headings.md',
+      `# Plan\n\n${first}${second}## Stop here\n`,
+      randomUUID(),
+      version,
+    );
+    const note = { workspaceId, fileId, heading };
+    failure(await callRead('read_note', note), /Use a number from 1 to 2/);
+    const smaller = success(
+      await callRead('read_note', { ...note, headingOccurrence: 1 }),
+    );
+    assert.equal(smaller.text, first);
+    const page = success(
+      await callRead('read_note', { ...note, headingOccurrence: 2 }),
+    );
+    const nextCursor = stringField(page, 'nextCursor');
+
+    const changed = success(
+      await callWrite('patch_note', {
+        workspaceId,
+        fileId,
+        version,
+        changes: [
+          {
+            operation: 'replace_section',
+            heading,
+            headingOccurrence: 2,
+            text: 'Updated second section.',
+          },
+        ],
+        returnText: { heading, headingOccurrence: 2 },
+      }),
+    );
+    assert.match(
+      stringField(object(changed.savedText), 'text'),
+      /Updated second section/,
+    );
+    assert.equal(
+      success(await callRead('read_note', { ...note, headingOccurrence: 1 }))
+        .text,
+      first,
+    );
+    const rest = success(
+      await callRead('read_note', { cursor: nextCursor }, 'legacy'),
+    );
+    assert.equal(rest.version, page.version);
+    assert.equal(rest.nextOffset, null);
+    assert.equal(stringField(page, 'text') + stringField(rest, 'text'), second);
+    failure(
+      await callRead('read_note', { cursor: 'invalid' }),
+      /Read the first page again/,
+    );
+    failure(
+      await callRead('read_note', {
+        workspaceId,
+        fileId,
+        headingOccurrence: 1,
+      }),
+      /Give the exact Markdown heading/,
+    );
+  });
 
   await test('incremental calls serve both eras, create separate History versions, and deduplicate a lost answer', async () => {
     for (const era of ['modern', 'legacy']) {

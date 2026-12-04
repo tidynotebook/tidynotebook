@@ -6,7 +6,21 @@ export const headingSchema = {
   minLength: 1,
   maxLength: 1024 * 1024,
 };
+export const headingOccurrenceSchema = { type: 'integer', minimum: 1 };
 export class NoteStateFailure extends ToolFailure {}
+
+export function headingSelection(input: Record<string, unknown>) {
+  const heading = typeof input.heading === 'string' ? input.heading : undefined;
+  const occurrence =
+    typeof input.headingOccurrence === 'number'
+      ? input.headingOccurrence
+      : undefined;
+  if (heading === undefined && occurrence !== undefined)
+    throw new NoteStateFailure(
+      'Give the exact Markdown heading with headingOccurrence.',
+    );
+  return { heading, occurrence };
+}
 
 type MarkdownNode = {
   readonly type: string;
@@ -48,6 +62,7 @@ function section(
   source: string,
   root: MarkdownNode,
   heading: string,
+  occurrence?: number,
   includeNested = false,
 ) {
   const headings: {
@@ -78,10 +93,14 @@ function section(
   if (includeNested) visit(root, addHeading);
   else root.children?.forEach(addHeading);
   const matches = headings.filter((item) => item.line === heading);
-  const match = matches[0];
-  if (match === undefined || matches.length !== 1)
+  if (!matches.length)
     throw new NoteStateFailure(
       'The heading must occur once. Read the note and use its exact Markdown heading, including its markers.',
+    );
+  const match = matches[(occurrence ?? 1) - 1];
+  if (match === undefined || (occurrence === undefined && matches.length !== 1))
+    throw new NoteStateFailure(
+      `The heading must occur once unless you give headingOccurrence. Use a number from 1 to ${matches.length} in note order.`,
     );
   return {
     start: match.start,
@@ -96,9 +115,10 @@ function section(
 export function noteSection(
   source: string,
   heading: string,
+  occurrence?: number,
   includeNested = false,
 ) {
-  return section(source, markdown(source), heading, includeNested);
+  return section(source, markdown(source), heading, occurrence, includeNested);
 }
 
 function selectTableRow(
@@ -106,11 +126,12 @@ function selectTableRow(
   root: MarkdownNode,
   firstCell: string,
   heading?: string,
+  occurrence?: number,
 ) {
   const target =
     heading === undefined
       ? { start: 0, end: source.length }
-      : section(source, root, heading);
+      : section(source, root, heading, occurrence);
   const bomUnits = source.charCodeAt(0) === 0xfeff ? 1 : 0;
   const matches: { start: number; end: number }[] = [];
   visit(root, (node) => {
@@ -139,8 +160,9 @@ export function noteSelections(source: string) {
   let root: MarkdownNode | undefined;
   const parsed = () => (root ??= markdown(source));
   return {
-    section: (heading: string) => section(source, parsed(), heading),
-    tableRow: (firstCell: string, heading?: string) =>
-      selectTableRow(source, parsed(), firstCell, heading),
+    section: (heading: string, occurrence?: number) =>
+      section(source, parsed(), heading, occurrence),
+    tableRow: (firstCell: string, heading?: string, occurrence?: number) =>
+      selectTableRow(source, parsed(), firstCell, heading, occurrence),
   };
 }
