@@ -16,7 +16,6 @@ import {
   ZoomOutIcon,
   Menu,
   MoreIcon,
-  TrashIcon,
   usePhonePicker,
 } from '@notesapp/ui';
 
@@ -698,7 +697,6 @@ function ImageViewerBody({
                       {
                         id: 'remove',
                         label: 'Remove image',
-                        icon: <TrashIcon />,
                         danger: true,
                         group: 'remove',
                         onSelect: remove,

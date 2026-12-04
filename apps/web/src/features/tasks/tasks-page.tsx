@@ -32,6 +32,7 @@ import {
   Button,
   CheckCircleIcon,
   Dialog,
+  DialogBody,
   EmptyState,
   FrameSide,
   FrameSideTarget,
@@ -822,11 +823,13 @@ function TaskListContent({
         >
           <Suspense
             fallback={
-              <LoadingState
-                shape="list"
-                rows={2}
-                label="Loading task details"
-              />
+              <DialogBody>
+                <LoadingState
+                  shape="list"
+                  rows={2}
+                  label="Loading task details"
+                />
+              </DialogBody>
             }
           >
             {details}

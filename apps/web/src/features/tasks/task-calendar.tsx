@@ -41,7 +41,8 @@ export function TaskCalendar({
           >
             <div className="h-4 w-16 rounded-md bg-hover" />
           </div>
-          <div aria-hidden="true" className="pt-6 motion-safe:animate-pulse">
+          <div aria-hidden="true" className="motion-safe:animate-pulse">
+            <div className="h-6" />
             {weeks.map((week) => (
               <div
                 key={formatCalendarDate(week[0]?.date ?? today)}
