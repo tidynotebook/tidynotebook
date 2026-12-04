@@ -12,6 +12,7 @@ import {
   serviceExitCode,
 } from './service-policy.ts';
 import {
+  actionsForRole,
   commitChangeset,
   workspaceText,
   searchFiles,
@@ -20,6 +21,7 @@ import {
   type Actor,
   type ChangesetInput,
   type RevisionInput,
+  type Role,
 } from '@notesapp/core';
 import {
   createDocumentService,
@@ -99,11 +101,15 @@ async function resourceProfile(): Promise<ResourceProfile> {
 }
 
 /** Makes one permission checked actor for a workspace. */
-function actor(accountId: string, workspaceId: string): Actor {
+function actor(
+  accountId: string,
+  workspaceId: string,
+  role: Role = 'owner',
+): Actor {
   const result = verifyActor(accountId, [
     {
       workspaceId,
-      actions: ['read', 'write', 'history', 'purge'],
+      actions: actionsForRole(role),
     },
   ]);
   if ('ok' in result) {
@@ -196,12 +202,21 @@ try {
   await provisionAccounts(migrationUrl, accountIds, {
     limitBytes: 2n * 1024n * 1024n * 1024n + 64n * 1024n * 1024n,
   });
+  // The membership insert skips conflicts with the one-owner index.
+  const members = accountIds.map(
+    (accountId, index): { accountId: string; role: Role } => ({
+      accountId,
+      role: index === 0 ? 'owner' : 'viewer',
+    }),
+  );
   await provisionWorkspace(migrationUrl, {
     workspaceId,
     name: 'Performance corpus',
-    members: accountIds.map((accountId) => ({ accountId, role: 'owner' })),
+    members,
   });
-  const actors = accountIds.map((accountId) => actor(accountId, workspaceId));
+  const actors = members.map(({ accountId, role }) =>
+    actor(accountId, workspaceId, role),
+  );
   const heads = new Map<
     number,
     { readonly fileId: string; readonly revisionId: string }
