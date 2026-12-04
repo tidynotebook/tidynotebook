@@ -114,12 +114,20 @@ jobs:
     name: Integration ${{ matrix.shard }}/4
     needs: scope
     if: needs.scope.outputs.source == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        include:
+          - shard: 1
+            runner: ubuntu-24.04-arm
+          - shard: 2
+            runner: ubuntu-24.04-arm
+          - shard: 3
+            runner: ubuntu-24.04
+          - shard: 4
+            runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

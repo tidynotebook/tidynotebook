@@ -48,12 +48,14 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
   for (const [name, job] of Object.entries(jobs))
     if (name !== 'scope')
       assert.equal(record(record(job).permissions).checks, undefined);
+  /** @type {Record<string, string>} */
+  const runners = {
+    image_arm64: 'ubuntu-24.04-arm',
+    integration: '${{ matrix.runner }}',
+  };
   for (const [name, value] of Object.entries(jobs)) {
     const job = record(value);
-    assert.equal(
-      job['runs-on'],
-      name === 'image_arm64' ? 'ubuntu-24.04-arm' : 'ubuntu-latest',
-    );
+    assert.equal(job['runs-on'], runners[name] ?? 'ubuntu-latest');
     assert.ok(typeof job['timeout-minutes'] === 'number');
   }
   assert.deepEqual(
@@ -61,8 +63,13 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
     [1, 2, 3],
   );
   assert.deepEqual(
-    record(record(record(jobs.integration).strategy).matrix).shard,
-    [1, 2, 3, 4],
+    record(record(record(jobs.integration).strategy).matrix).include,
+    [
+      { shard: 1, runner: 'ubuntu-24.04-arm' },
+      { shard: 2, runner: 'ubuntu-24.04-arm' },
+      { shard: 3, runner: 'ubuntu-24.04' },
+      { shard: 4, runner: 'ubuntu-24.04-arm' },
+    ],
   );
   const staticSteps = record(jobs.static).steps;
   assert.ok(Array.isArray(staticSteps));
