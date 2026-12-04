@@ -98,6 +98,11 @@ the new reminder ID. Give an existing reminder ID in `command.id` to replace
 the reminder. The result includes the saved task and its reminders. Repeat
 the same request and mutation ID after a lost response.
 
+Use `mutateTasks` for up to 20 task changes in one workspace. Each item names
+the single operation and gives its body and any required task ID. The API
+processes the items in order and returns a result or error for each item.
+Reuse the same mutation ID and body to retry an item.
+
 ## Find tasks and assignees
 
 Use `listTasks` with `list=open` for open tasks, or supply filters such as

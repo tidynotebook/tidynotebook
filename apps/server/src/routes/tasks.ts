@@ -31,6 +31,14 @@ type TaskWriteOperation =
   | 'trashTask'
   | 'restoreTask'
   | 'purgeTask';
+const batchOperations = [
+  'createTask',
+  'updateTask',
+  'completeTask',
+  'reopenTask',
+  'trashTask',
+  'restoreTask',
+] as const satisfies readonly TaskWriteOperation[];
 
 type UpdateCommand =
   | Exclude<
@@ -164,43 +172,93 @@ function json(body: unknown): HandlerResult {
 }
 
 export function createTaskHandlers(store: WorkspaceStore): HandlerMap {
+  async function runWrite(
+    sender: ReturnType<typeof taskActor>,
+    workspaceId: string,
+    taskId: string | null,
+    operation: TaskWriteOperation,
+    body: unknown,
+  ) {
+    const command = commandOf(operation, body);
+    const id = command.kind === 'create' ? command.task.id : taskId;
+    if (id === null)
+      throw new RequestContractError('body', [
+        { path: '/taskId', message: 'Give the ID of the task to change.' },
+      ]);
+    const seenRevision = readProperty(body, 'seenRevision');
+    const checkRevision =
+      (command.kind === 'trash' || command.kind === 'restore') &&
+      readProperty(body, 'requireCurrentRevision') === true;
+    const digest = await requestDigest(
+      operation,
+      { workspaceId, taskId: id },
+      body,
+    );
+    return store.transact(sender.actor, workspaceId, (tx) =>
+      tx.tasks().write({
+        command,
+        taskId: id,
+        digest,
+        mutationId: readText(body, 'mutationId'),
+        deviceId: readText(body, 'deviceId'),
+        grantId: sender.delegatedGrantId ?? null,
+        ...(checkRevision && typeof seenRevision === 'number'
+          ? { expectedRevision: seenRevision }
+          : {}),
+      }),
+    );
+  }
   const write =
     (operation: TaskWriteOperation) => async (request: FastifyRequest) => {
-      const sender = taskActor(request, true),
-        workspaceId = readText(request.params, 'workspaceId');
-      const command = commandOf(operation, request.body);
-      const taskId =
-        command.kind === 'create'
-          ? command.task.id
-          : readText(request.params, 'taskId');
-      const seenRevision = readProperty(request.body, 'seenRevision');
-      const checkRevision =
-        (command.kind === 'trash' || command.kind === 'restore') &&
-        readProperty(request.body, 'requireCurrentRevision') === true;
-      const digest = await requestDigest(
-        operation,
-        { workspaceId, taskId },
-        request.body,
-      );
       return json(
         unwrapDomain(
-          await store.transact(sender.actor, workspaceId, (tx) =>
-            tx.tasks().write({
-              command,
-              taskId,
-              digest,
-              mutationId: readText(request.body, 'mutationId'),
-              deviceId: readText(request.body, 'deviceId'),
-              grantId: sender.delegatedGrantId ?? null,
-              ...(checkRevision && typeof seenRevision === 'number'
-                ? { expectedRevision: seenRevision }
-                : {}),
-            }),
+          await runWrite(
+            taskActor(request, true),
+            readText(request.params, 'workspaceId'),
+            readOptionalText(request.params, 'taskId'),
+            operation,
+            request.body,
           ),
         ),
       );
     };
   return {
+    mutateTasks: async (request) => {
+      const sender = taskActor(request, true);
+      const workspaceId = readText(request.params, 'workspaceId');
+      const items: unknown = readProperty(request.body, 'items');
+      if (!Array.isArray(items))
+        throw new RequestContractError('body', [
+          { path: '/items', message: 'Give the task writes to run.' },
+        ]);
+      const results = [];
+      for (const item of items) {
+        const operation = batchOperations.find(
+          (op) => op === readProperty(item, 'operation'),
+        );
+        const body = readProperty(item, 'body');
+        const taskId = readOptionalText(item, 'taskId');
+        if (
+          !operation ||
+          (operation !== 'createTask' && taskId === null) ||
+          !requestValidator(operation, 'body')?.(body)
+        ) {
+          results.push({ error: 'invalid_request' });
+          continue;
+        }
+        const result = await runWrite(
+          sender,
+          workspaceId,
+          taskId,
+          operation,
+          body,
+        );
+        results.push(
+          result.ok ? { result: result.value } : { error: result.error.code },
+        );
+      }
+      return json({ results });
+    },
     emptyTaskTrash: async (request) => {
       const { actor } = taskActor(request, true);
       const workspaceId = readText(request.params, 'workspaceId'),

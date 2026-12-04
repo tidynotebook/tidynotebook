@@ -290,6 +290,19 @@ the task, call `delete_task` with that revision and set `action` to `restore`.
 If you lose the response, repeat the same call to get its saved result. If
 the tool reports a change, read the task again before you try a new write.
 
+### Change several tasks in one call
+
+Use `create_task`, `update_task`, `complete_task` or `delete_task` with a
+workspace ID and an `items` array of up to 20 entries. Each entry takes the
+same fields as a single call, with the workspace ID set for the entire batch.
+Give a batch `requestId` UUID for create and update. Keep the same request ID
+and item order if you retry a lost response.
+
+The tool processes the items in order. Check each result for an error before
+using it. An error in one item still allows the other items to run. If the
+result is too large, the tool gives each task's saved state and revision and
+sets `tasksOmitted` to true to mark the omitted task details.
+
 ## Read what changed
 
 Use `list_changes` with `workspaceId` and an ISO date and time in `since`,

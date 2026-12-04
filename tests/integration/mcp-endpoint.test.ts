@@ -1504,6 +1504,92 @@ try {
     assert.equal(object(latest.task).id, next.taskId);
     assert.equal(object(latest.completion).id, done.completionId);
   });
+  await test('task batches use one workspace, report each result, and replay safe writes', async () => {
+    const tasks = await token('tasks:read tasks:write');
+    const batch = async (
+      name: string,
+      input: Record<string, unknown>,
+      era = 'modern',
+    ) => success(await callRead(name, { workspaceId, ...input }, era, tasks));
+    const create = {
+      requestId: randomUUID(),
+      items: [
+        { title: 'Batch audit first' },
+        { title: '', due: { date: '2020-02-02' } },
+        { title: 'Batch audit last' },
+      ],
+    };
+    const created = await batch('create_task', create);
+    assert.deepEqual(await batch('create_task', create, 'legacy'), created);
+    const entries = items(created, 'results');
+    assert.deepEqual(
+      entries.map((entry) => entry.index),
+      [0, 1, 2],
+    );
+    assert.match(
+      stringField(object(entries[1]), 'error'),
+      /Check the field names/,
+    );
+    const first = object(object(entries[0]).result);
+    const last = object(object(entries[2]).result);
+    const edit = {
+      requestId: randomUUID(),
+      items: [
+        {
+          taskId: first.taskId,
+          command: { kind: 'edit', fields: { priority: 2 } },
+        },
+      ],
+    };
+    const changed = object(
+      object(items(await batch('update_task', edit), 'results')[0]).result,
+    );
+    assert.equal(object(changed.task).priority, 2);
+    const complete = {
+      items: [
+        {
+          taskId: last.taskId,
+          seenRevision: last.revision,
+          occurrenceId: last.occurrenceId,
+        },
+      ],
+    };
+    const done = object(
+      object(
+        items(await batch('complete_task', complete, 'legacy'), 'results')[0],
+      ).result,
+    );
+    assert.equal(done.state, 'completed');
+    assert.ok(done.completionId);
+    const remove = {
+      items: [
+        { taskId: first.taskId, seenRevision: first.revision },
+        { taskId: last.taskId, seenRevision: done.revision },
+      ],
+    };
+    const deleted = await batch('delete_task', remove);
+    assert.deepEqual(await batch('delete_task', remove, 'legacy'), deleted);
+    const deletedItems = items(deleted, 'results');
+    assert.match(
+      stringField(object(deletedItems[0]), 'error'),
+      /The task changed/,
+    );
+    const trashed = object(object(deletedItems[1]).result);
+    assert.equal(typeof trashed.trashedAt, 'string');
+    const restored = await batch('delete_task', {
+      items: [
+        {
+          taskId: last.taskId,
+          seenRevision: trashed.revision,
+          action: 'restore',
+        },
+      ],
+    });
+    assert.equal(
+      object(object(items(restored, 'results')[0]).result).trashedAt,
+      null,
+    );
+  });
   await test('each production read tool serves real notes through both protocol eras', async () => {
     for (const era of ['modern', 'legacy']) {
       const workspaces = success(await callRead('list_workspaces', {}, era));

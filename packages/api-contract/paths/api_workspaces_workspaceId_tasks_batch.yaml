@@ -1,0 +1,88 @@
+post:
+  operationId: mutateTasks
+  summary: Apply several task changes in one workspace.
+  description: >-
+    Run each item in order with the rules of its named task operation. Give
+    the same taskId and body as a single write. A failed item does not block
+    later items. Repeat the same body and mutation ID to retry an item.
+  tags:
+    - tasks
+  parameters:
+    - $ref: ../components/parameters/RequestId.yaml
+    - $ref: ../components/parameters/WorkspaceId.yaml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required: [items]
+          properties:
+            items:
+              type: array
+              minItems: 1
+              maxItems: 20
+              items:
+                type: object
+                additionalProperties: false
+                required: [operation, body]
+                properties:
+                  operation:
+                    type: string
+                    enum:
+                      [
+                        createTask,
+                        updateTask,
+                        completeTask,
+                        reopenTask,
+                        trashTask,
+                        restoreTask,
+                      ]
+                  taskId:
+                    $ref: ../components/schemas/Uuid.yaml
+                  body:
+                    type: object
+                    description: The body schema of the named operation applies to this item.
+  responses:
+    '200':
+      description: One result per item, in request order.
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [results]
+            properties:
+              results:
+                type: array
+                items:
+                  oneOf:
+                    - type: object
+                      additionalProperties: false
+                      required: [result]
+                      properties:
+                        result:
+                          $ref: ../components/schemas/TaskMutation.yaml
+                    - type: object
+                      additionalProperties: false
+                      required: [error]
+                      properties:
+                        error:
+                          type: string
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '413':
+      $ref: ../components/responses/PayloadTooLarge.yaml
+    '415':
+      $ref: ../components/responses/UnsupportedMediaType.yaml
+    '423':
+      $ref: ../components/responses/AccountLocked.yaml
+    '500':
+      $ref: ../components/responses/ServerError.yaml

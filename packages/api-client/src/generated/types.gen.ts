@@ -13639,6 +13639,91 @@ export type ListTaskAssigneesResponses = {
 
 export type ListTaskAssigneesResponse = ListTaskAssigneesResponses[keyof ListTaskAssigneesResponses];
 
+export type MutateTasksData = {
+    body: {
+        items: Array<{
+            operation: 'createTask' | 'updateTask' | 'completeTask' | 'reopenTask' | 'trashTask' | 'restoreTask';
+            taskId?: Uuid;
+            /**
+             * The body schema of the named operation applies to this item.
+             */
+            body: {
+                [key: string]: unknown;
+            };
+        }>;
+    };
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/tasks/batch';
+};
+
+export type MutateTasksErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type MutateTasksError = MutateTasksErrors[keyof MutateTasksErrors];
+
+export type MutateTasksResponses = {
+    /**
+     * One result per item, in request order.
+     */
+    200: {
+        results: Array<{
+            result: TaskMutation;
+        } | {
+            error: string;
+        }>;
+    };
+};
+
+export type MutateTasksResponse = MutateTasksResponses[keyof MutateTasksResponses];
+
 export type ListCompletionsData = {
     body?: never;
     headers?: {
