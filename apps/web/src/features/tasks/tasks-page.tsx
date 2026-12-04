@@ -592,14 +592,13 @@ function TaskListContent({
   const showSort = !completedList && rows.length > 0;
   const olderCompletions = history &&
     !view.loading &&
-    !history.finished &&
-    (!empty || history.failed) && (
+    (history.available || history.failed) && (
       <Button
         variant="ghost"
         disabled={history.busy}
         onClick={() => void history.more()}
       >
-        {history.busy ? 'Loading completions' : 'Load older completions'}
+        {history.failed ? 'Try again' : 'Load older completions'}
       </Button>
     );
   const emptyDescriptions = {

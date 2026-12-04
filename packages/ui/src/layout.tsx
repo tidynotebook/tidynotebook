@@ -131,7 +131,7 @@ export function PageHeader({
   const back = useContext(PageBackContext);
   return (
     <Inline
-      gap={4}
+      gap={actionLayout === 'inline' ? { fine: 4, coarse: 1 } : 4}
       align={actionAlignment}
       justify="between"
       wrap
