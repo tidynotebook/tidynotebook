@@ -89,12 +89,16 @@ function TaskEditor({
   const directory = useTaskDirectory();
   const members = directory.get(workspace);
   const people = members?.length ? members : [self];
-  const insidePress = useRef<Event | null>(null);
+  const pressInsideEditor = useRef(false);
   useEffect(() => {
     if (line || description) return;
-    function outside(event: PointerEvent) {
+    function startPress() {
+      pressInsideEditor.current = false;
+    }
+    function outside(event: MouseEvent) {
       if (
-        event !== insidePress.current &&
+        event.detail !== 0 &&
+        !pressInsideEditor.current &&
         !(
           event.target instanceof Element &&
           event.target.closest('[aria-controls="task-line"], #task-add-notice')
@@ -102,8 +106,13 @@ function TaskEditor({
       )
         close(false);
     }
-    document.addEventListener('pointerdown', outside);
-    return () => document.removeEventListener('pointerdown', outside);
+    // By click capture the target is fixed, and the form can close before a row navigates.
+    document.addEventListener('pointerdown', startPress, true);
+    document.addEventListener('click', outside, true);
+    return () => {
+      document.removeEventListener('pointerdown', startPress, true);
+      document.removeEventListener('click', outside, true);
+    };
   }, [line, description, close]);
   const order = localDateOrder(instant);
   const selectedZone =
@@ -252,8 +261,8 @@ function TaskEditor({
         event.preventDefault();
         void add();
       }}
-      onPointerDownCapture={(event) => {
-        insidePress.current = event.nativeEvent;
+      onPointerDownCapture={() => {
+        pressInsideEditor.current = true;
       }}
       onKeyDown={(event) => {
         if (
