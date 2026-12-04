@@ -21,7 +21,9 @@ oneOf:
             - priority
             - repeat
             - title
-        maxItems: 6
+            - source
+            - reminders
+        maxItems: 8
     required:
       - kind
       - task
@@ -47,7 +49,9 @@ oneOf:
             - priority
             - repeat
             - title
-        maxItems: 6
+            - source
+            - reminders
+        maxItems: 8
     required:
       - kind
       - task
@@ -113,6 +117,9 @@ oneOf:
           - not_in_trash
           - later_completion
           - stale_revision
+          - source_key_owner
+          - source_key_conflict
+          - reminder_not_found
     required:
       - kind
       - reason

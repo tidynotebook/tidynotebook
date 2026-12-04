@@ -31,15 +31,22 @@ type TaskWriteOperation =
   | 'purgeTask';
 
 type UpdateCommand =
-  | Exclude<TaskCommand, { kind: 'purge' | 'restore' | 'trash' | 'edit' }>
-  | Omit<Extract<TaskCommand, { kind: 'edit' }>, 'seenRevision'>;
+  | Exclude<
+      TaskCommand,
+      { kind: 'purge' | 'restore' | 'trash' | 'edit' | 'setReminder' }
+    >
+  | Omit<Extract<TaskCommand, { kind: 'edit' }>, 'seenRevision'>
+  | (Pick<
+      Extract<TaskCommand, { kind: 'setReminder' }>,
+      'kind' | 'reminder'
+    > & { id?: string });
 
 function createBody(body: unknown): body is CreateTask {
   return requestValidator('createTask', 'body')?.(body) === true;
 }
 function editBody(
   body: unknown,
-): body is { seenRevision: number; command: UpdateCommand } {
+): body is { seenRevision?: number; command: UpdateCommand } {
   return requestValidator('updateTask', 'body')?.(body) === true;
 }
 function commandOf(operation: TaskWriteOperation, body: unknown): TaskWrite {
@@ -48,10 +55,25 @@ function commandOf(operation: TaskWriteOperation, body: unknown): TaskWrite {
       if (createBody(body)) return { kind: 'create', task: body };
       break;
     case 'updateTask':
-      if (editBody(body))
-        return body.command.kind === 'edit'
-          ? { ...body.command, seenRevision: body.seenRevision }
-          : body.command;
+      if (editBody(body)) {
+        const { command, seenRevision } = body;
+        if (command.kind === 'edit')
+          return {
+            ...command,
+            seenRevision,
+            nextOccurrenceId:
+              command.nextOccurrenceId ?? readText(body, 'mutationId'),
+          };
+        if (command.kind === 'setReminder')
+          return {
+            kind: 'setReminder',
+            id: readText(body, 'mutationId'),
+            replaceId: command.id,
+            reminder: command.reminder,
+            seenRevision,
+          };
+        return command;
+      }
       if (validateLegacyTaskReorder(body)) return { kind: 'legacyReorder' };
       break;
     case 'completeTask':

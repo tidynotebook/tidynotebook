@@ -1,10 +1,5 @@
-import type { Tool } from '@modelcontextprotocol/server';
 import { randomUUID } from 'node:crypto';
-import {
-  findOperation,
-  standaloneContractSchema,
-  type OperationId,
-} from '@notesapp/api-contract';
+import type { OperationId } from '@notesapp/api-contract';
 import { toolMutationId } from './mutation-id.ts';
 import {
   cursorSchema,
@@ -24,37 +19,6 @@ import {
 import type { ContractCall, ContractInput } from './registry.ts';
 import { writeTool } from './write-tools.ts';
 
-type ToolProperties = NonNullable<Tool['inputSchema']['properties']>;
-function isToolProperties(value: unknown): value is ToolProperties {
-  return (
-    !!value &&
-    typeof value === 'object' &&
-    !Array.isArray(value) &&
-    Object.values(value).every(
-      (field) => field && typeof field === 'object' && !Array.isArray(field),
-    )
-  );
-}
-function bodyProperties(operation: OperationId) {
-  const body = record(
-    standaloneContractSchema(findOperation(operation)?.request.body),
-  );
-  if (!isToolProperties(body.properties))
-    throw new Error('The operation needs an object schema for its body.');
-  return body.properties;
-}
-function field(properties: ToolProperties, key: string) {
-  const schema = properties[key];
-  if (!schema) throw new Error('The contract field is missing.');
-  return schema;
-}
-function responseShape(operation: OperationId) {
-  return record(
-    standaloneContractSchema(
-      findOperation(operation)?.responses.find((r) => r.status === 200)?.schema,
-    ),
-  );
-}
 async function taskCall(
   call: ContractCall,
   id: OperationId,
@@ -77,7 +41,9 @@ async function taskCall(
           ? 'This account is locked. Open the application to unlock it.'
           : reply.status === 429 || reply.status >= 500
             ? 'The server cannot finish the task request. Try again later.'
-            : 'The request did not finish. Check the task fields and the current revision.',
+            : record(reply.body).code === 'mutation_reused'
+              ? 'This request ID was already used for different input. Use a new request ID for a different change.'
+              : 'The task request is invalid. Check the field names, values and date formats.',
     );
   return record(reply.body);
 }
@@ -94,9 +60,69 @@ async function workspace(input: Record<string, unknown>, call: ContractCall) {
   return text(personal, 'workspaceId');
 }
 
-const listShape = responseShape('listTasks'),
-  singleShape = responseShape('getTask'),
-  countShape = responseShape('countTasks');
+const string = { type: 'string' };
+const nullableString = { type: ['string', 'null'] };
+const revision = { type: 'integer', minimum: 1 };
+const taskFields = {
+  title: string,
+  description: string,
+  due: {
+    ...objectSchema({ date: string, time: string }, ['date']),
+    type: ['object', 'null'],
+  },
+  priority: { enum: [1, 2, 3, 4] },
+  assigneeId: nullableString,
+  repeat: {
+    ...objectSchema(
+      {
+        pattern: objectSchema(
+          {
+            frequency: {
+              enum: ['daily', 'weekdays', 'weekly', 'monthly', 'yearly'],
+            },
+            weekdays: {
+              type: 'array',
+              items: { type: 'integer' },
+              description: 'Monday is 1 and Sunday is 7.',
+            },
+            on: {
+              type: 'object',
+              description: 'Monthly day, or ordinal and weekday.',
+            },
+            month: { type: 'integer' },
+            day: { type: 'integer' },
+          },
+          ['frequency'],
+        ),
+        anchor: string,
+        interval: { type: 'integer' },
+        until: string,
+      },
+      ['pattern', 'anchor', 'interval'],
+    ),
+    type: ['object', 'null'],
+  },
+  source: {
+    ...objectSchema({ url: nullableString, key: nullableString }),
+    type: ['object', 'null'],
+  },
+};
+const taskShape = {
+  type: 'object',
+  properties: {
+    ...taskFields,
+    repeat: { type: ['object', 'null'] },
+    source: { type: ['object', 'null'] },
+    id: string,
+    workspaceId: string,
+    occurrenceId: string,
+    revision,
+    state: { enum: ['open', 'completed'] },
+    trashedAt: nullableString,
+    reminders: { type: 'array', items: { type: 'object' } },
+  },
+  required: ['id', 'workspaceId', 'revision', 'state'],
+};
 const listTasks = readTool(
   {
     name: 'list_tasks',
@@ -136,10 +162,12 @@ const listTasks = readTool(
         }),
       ],
     },
-    outputSchema: {
-      type: 'object',
-      oneOf: [listShape, singleShape, countShape],
-    },
+    outputSchema: objectSchema({
+      tasks: { type: 'array', items: taskShape },
+      nextCursor: nullableString,
+      task: taskShape,
+      count: { type: 'integer' },
+    }),
   },
   ['listWorkspaces', 'listTasks', 'getTask', 'countTasks'],
   async (input, call) => {
@@ -174,9 +202,6 @@ const listTasks = readTool(
   'tasks:read',
 );
 
-const createFields = bodyProperties('createTask'),
-  updateFields = bodyProperties('updateTask');
-const revision = field(updateFields, 'seenRevision');
 const writeShape = objectSchema(
   {
     taskId: idSchema,
@@ -187,16 +212,34 @@ const writeShape = objectSchema(
     outcome: { enum: ['applied', 'unchanged', 'completed', 'reopened'] },
     completionId: idSchema,
     conflicts: { type: 'array', items: { type: 'string' } },
+    task: taskShape,
+    descriptionOmitted: { type: 'boolean' },
   },
   ['taskId', 'workspaceId', 'occurrenceId', 'revision', 'state', 'outcome'],
 );
 function writeResult(answer: Record<string, unknown>) {
-  if (answer.kind === 'refused')
+  if (answer.kind === 'refused') {
+    const messages: Record<string, string> = {
+      source_key_owner:
+        'Another app owns this source key. You can edit the source URL. Use the app that set the key to change it.',
+      source_key_conflict:
+        'A task already uses that source key. Choose a different key.',
+      reminder_not_found:
+        'This reminder is unavailable. Read the task and use a current reminder ID.',
+      trashed:
+        'The task is in Trash. Restore it with delete_task before changing it.',
+      invalid:
+        'The task fields do not form a valid task. Check the deadline, repeat, reminders and assignee.',
+    };
     throw new ToolFailure(
-      'The task changed or this command is unavailable. Read the task again.',
+      typeof answer.reason === 'string' &&
+        Object.hasOwn(messages, answer.reason)
+        ? messages[answer.reason]
+        : 'The task changed or this command is unavailable. Read the task again.',
     );
+  }
   const task = record(answer.task);
-  return {
+  const summary = {
     taskId: task.id,
     workspaceId: task.workspaceId,
     occurrenceId: task.occurrenceId,
@@ -209,11 +252,15 @@ function writeResult(answer: Record<string, unknown>) {
       : {}),
     ...(answer.completionId ? { completionId: answer.completionId } : {}),
   };
+  const body = { ...summary, task };
+  if (fits(body)) return body;
+  const { description: _description, ...shortTask } = task;
+  return { ...summary, task: shortTask, descriptionOmitted: true };
 }
 const reminderProperties = {
-  minutes: { type: 'integer', minimum: 0, maximum: 40320 },
-  date: { type: 'string', format: 'date' },
-  time: { type: 'string', pattern: '^(?:[01][0-9]|2[0-3]):[0-5][0-9]$' },
+  minutes: { type: 'integer' },
+  date: string,
+  time: string,
 };
 const reminderInput = {
   oneOf: [
@@ -236,18 +283,14 @@ const createTask = writeTool(
   {
     name: 'create_task',
     description:
-      'Create a task in Personal unless you give workspaceId. Omit due for Inbox. Give due.date as YYYY-MM-DD and optional due.time as HH:mm in the assignee account time zone. For an unassigned task, use your account time zone. If no zone is saved, use UTC. Convert times from other zones before you send them. The account can add an automatic reminder for a timed deadline. Find reminders by kind or ID. Use a stable source.key to get the same task on subsequent calls.',
+      'Create a task in Personal unless you give workspaceId. Omit due for Inbox. Use due.date YYYY-MM-DD and due.time HH:mm in the assignee time zone, or your zone if unassigned. Use repeat.pattern.frequency with anchor date and interval. Give a requestId UUID and reuse the same input to retry a lost response. A stable source.key finds the same task from this app.',
     inputSchema: objectSchema(
       {
         workspaceId: idSchema,
-        title: field(createFields, 'title'),
-        description: field(createFields, 'description'),
-        due: field(createFields, 'due'),
-        priority: field(createFields, 'priority'),
-        assigneeId: field(createFields, 'assigneeId'),
-        repeat: field(createFields, 'repeat'),
-        source: field(createFields, 'source'),
-        reminders: { type: 'array', maxItems: 10, items: reminderInput },
+        ...taskFields,
+        source: objectSchema({ url: string, key: string }),
+        reminders: { type: 'array', items: reminderInput },
+        requestId: idSchema,
       },
       ['title'],
     ),
@@ -255,16 +298,25 @@ const createTask = writeTool(
     annotations: { idempotentHint: false },
   },
   ['listWorkspaces', 'createTask'],
-  async (input, call) => {
+  async (input, call, grantId) => {
     const workspaceId = await workspace(input, call);
-    const { workspaceId: _workspaceId, reminders, ...fields } = input;
-    const occurrenceId = randomUUID();
+    const {
+      workspaceId: _workspaceId,
+      requestId,
+      reminders,
+      ...fields
+    } = input;
+    const stableId = (name: string) =>
+      requestId === undefined
+        ? randomUUID()
+        : toolMutationId(grantId, name, { workspaceId, requestId });
+    const occurrenceId = stableId('create_task:occurrence');
     const mapped = Array.isArray(reminders)
-      ? reminders.map((value) => {
+      ? reminders.map((value, index) => {
           const r = record(value);
           return {
             ...r,
-            id: randomUUID(),
+            id: stableId(`create_task:reminder:${index}`),
             ...(r.kind === 'absolute' ? { occurrenceId, spent: false } : {}),
           };
         })
@@ -273,9 +325,9 @@ const createTask = writeTool(
       params: { workspaceId },
       body: {
         ...fields,
-        id: randomUUID(),
+        id: stableId('create_task:task'),
         occurrenceId,
-        mutationId: randomUUID(),
+        mutationId: stableId('create_task'),
         deviceId: 'mcp',
         position: 'z',
         reminders: mapped,
@@ -297,37 +349,82 @@ const updateTask = writeTool(
   {
     name: 'update_task',
     description:
-      'Change fields with command.kind set to edit and the changes in command.fields. Change one reminder with a reminder command. Get seenRevision from list_tasks in get mode. Read the task again if the result names conflicting fields.',
+      'Edit task fields with command.kind edit and command.fields. Omit seenRevision to edit the current task. Give it to detect field conflicts. Set source or its url or key to null to clear it. Use setReminder with reminder and optional id to add or replace it, or removeReminder with id. Use a requestId UUID to retry a lost response.',
     inputSchema: objectSchema(
-      { ...target, command: field(updateFields, 'command') },
-      [...targetKeys, 'command'],
+      {
+        ...target,
+        requestId: idSchema,
+        command: {
+          type: 'object',
+          oneOf: [
+            objectSchema(
+              {
+                kind: { const: 'edit' },
+                fields: { ...objectSchema(taskFields), minProperties: 1 },
+                nextOccurrenceId: idSchema,
+              },
+              ['kind', 'fields'],
+            ),
+            objectSchema(
+              { kind: { const: 'addReminder' }, reminder: { type: 'object' } },
+              ['kind', 'reminder'],
+            ),
+            objectSchema(
+              {
+                kind: { const: 'setReminder' },
+                reminder: reminderInput,
+                id: idSchema,
+              },
+              ['kind', 'reminder'],
+            ),
+            objectSchema({ kind: { const: 'removeReminder' }, id: idSchema }, [
+              'kind',
+              'id',
+            ]),
+          ],
+        },
+      },
+      ['workspaceId', 'taskId', 'command'],
     ),
     outputSchema: writeShape,
-    annotations: { destructiveHint: true },
+    annotations: { destructiveHint: true, idempotentHint: false },
   },
   ['updateTask'],
   async (input, call, grantId) => {
+    const { requestId, seenRevision } = input;
+    const workspaceId = text(input, 'workspaceId');
+    const taskId = text(input, 'taskId');
     const command = record(input.command);
-    const mutationId = toolMutationId(grantId, 'update_task', input);
+    const reminder =
+      command.kind === 'addReminder' ? record(command.reminder) : null;
+    const mutationId =
+      requestId !== undefined
+        ? toolMutationId(grantId, 'update_task', {
+            workspaceId,
+            taskId,
+            requestId,
+          })
+        : seenRevision === undefined
+          ? randomUUID()
+          : toolMutationId(grantId, 'update_task', input);
     const answer = await taskCall(call, 'updateTask', {
-      params: {
-        workspaceId: text(input, 'workspaceId'),
-        taskId: text(input, 'taskId'),
-      },
+      params: { workspaceId, taskId },
       body: {
         mutationId,
         deviceId: 'mcp',
-        seenRevision: input.seenRevision,
+        ...(seenRevision === undefined ? {} : { seenRevision }),
         command:
-          command.kind === 'edit' && !command.nextOccurrenceId
-            ? { ...command, nextOccurrenceId: mutationId }
-            : command,
+          reminder !== null && reminder.id === undefined
+            ? { kind: 'setReminder', reminder }
+            : command.kind === 'edit' && !command.nextOccurrenceId
+              ? { ...command, nextOccurrenceId: mutationId }
+              : command,
       },
     });
     return writeResult(answer);
   },
   'tasks:write',
-  'Give workspaceId, taskId, seenRevision and command. To edit fields, use command: {kind: "edit", fields: {...}}.',
+  'Give workspaceId, taskId and command. To change fields, set command.kind to edit and give command.fields.',
 );
 const completeTask = writeTool(
   {

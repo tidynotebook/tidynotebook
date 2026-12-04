@@ -3689,11 +3689,11 @@ export type TaskListSorts = {
 export type TaskMutation = {
     kind: 'applied';
     task: WorkspaceTask;
-    conflicts: Array<'assigneeId' | 'description' | 'due' | 'priority' | 'repeat' | 'title'>;
+    conflicts: Array<'assigneeId' | 'description' | 'due' | 'priority' | 'repeat' | 'title' | 'source' | 'reminders'>;
 } | {
     kind: 'unchanged';
     task: WorkspaceTask;
-    conflicts: Array<'assigneeId' | 'description' | 'due' | 'priority' | 'repeat' | 'title'>;
+    conflicts: Array<'assigneeId' | 'description' | 'due' | 'priority' | 'repeat' | 'title' | 'source' | 'reminders'>;
 } | {
     kind: 'completed';
     task: WorkspaceTask;
@@ -3707,7 +3707,7 @@ export type TaskMutation = {
     taskId: Uuid;
 } | {
     kind: 'refused';
-    reason: 'trashed' | 'invalid' | 'not_in_trash' | 'later_completion' | 'stale_revision';
+    reason: 'trashed' | 'invalid' | 'not_in_trash' | 'later_completion' | 'stale_revision' | 'source_key_owner' | 'source_key_conflict' | 'reminder_not_found';
 };
 
 /**
@@ -3779,6 +3779,20 @@ export type TaskReminder = {
 };
 
 /**
+ * A reminder for the current occurrence. The server assigns its ID.
+ */
+export type TaskReminderSetting = {
+    kind: 'automatic';
+} | {
+    kind: 'relative';
+    minutes: number;
+} | {
+    kind: 'absolute';
+    date: string;
+    time: string;
+};
+
+/**
  * An anchored repeat rule with an inclusive end date.
  */
 export type TaskRepeat = {
@@ -3806,6 +3820,14 @@ export type TaskRepeat = {
     interval: number;
     until?: string;
 };
+
+/**
+ * Change source fields. Null clears the source or the named field.
+ */
+export type TaskSourceChange = {
+    url?: string | null;
+    key?: string | null;
+} | null;
 
 /**
  * One task from the open workspace.
@@ -3972,12 +3994,12 @@ export type UpdateNotificationChannelInput = {
 };
 
 /**
- * Change one task at the revision the device saw.
+ * Change one task. Give the revision to check for concurrent changes.
  */
 export type UpdateTaskInput = {
     mutationId: Uuid;
     deviceId: DeviceId;
-    seenRevision: number;
+    seenRevision?: number;
     /**
      * A change to one task.
      */
@@ -3993,11 +4015,16 @@ export type UpdateTaskInput = {
             priority?: 1 | 2 | 3 | 4;
             assigneeId?: Uuid | null;
             repeat?: TaskRepeat | null;
+            source?: TaskSourceChange;
         };
         nextOccurrenceId?: Uuid;
     } | {
         kind: 'addReminder';
         reminder: TaskReminder;
+    } | {
+        kind: 'setReminder';
+        id?: Uuid;
+        reminder: TaskReminderSetting;
     } | {
         kind: 'removeReminder';
         id: Uuid;
@@ -4869,11 +4896,11 @@ export type TaskListWritable = {
 export type TaskMutationWritable = {
     kind: 'applied';
     task: WorkspaceTaskWritable;
-    conflicts: Array<'assigneeId' | 'description' | 'due' | 'priority' | 'repeat' | 'title'>;
+    conflicts: Array<'assigneeId' | 'description' | 'due' | 'priority' | 'repeat' | 'title' | 'source' | 'reminders'>;
 } | {
     kind: 'unchanged';
     task: WorkspaceTaskWritable;
-    conflicts: Array<'assigneeId' | 'description' | 'due' | 'priority' | 'repeat' | 'title'>;
+    conflicts: Array<'assigneeId' | 'description' | 'due' | 'priority' | 'repeat' | 'title' | 'source' | 'reminders'>;
 } | {
     kind: 'completed';
     task: WorkspaceTaskWritable;
@@ -4887,7 +4914,7 @@ export type TaskMutationWritable = {
     taskId: Uuid;
 } | {
     kind: 'refused';
-    reason: 'trashed' | 'invalid' | 'not_in_trash' | 'later_completion' | 'stale_revision';
+    reason: 'trashed' | 'invalid' | 'not_in_trash' | 'later_completion' | 'stale_revision' | 'source_key_owner' | 'source_key_conflict' | 'reminder_not_found';
 };
 
 /**

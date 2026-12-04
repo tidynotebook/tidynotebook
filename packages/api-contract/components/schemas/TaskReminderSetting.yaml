@@ -1,0 +1,32 @@
+description: A reminder for the current occurrence. The server assigns its ID.
+oneOf:
+  - type: object
+    additionalProperties: false
+    properties:
+      kind:
+        const: automatic
+    required: [kind]
+  - type: object
+    additionalProperties: false
+    properties:
+      kind:
+        const: relative
+      minutes:
+        type: integer
+        minimum: 0
+        maximum: 40320
+    required: [kind, minutes]
+  - type: object
+    additionalProperties: false
+    properties:
+      kind:
+        const: absolute
+      date:
+        type: string
+        format: date
+        minLength: 10
+        maxLength: 10
+      time:
+        type: string
+        pattern: ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$
+    required: [kind, date, time]

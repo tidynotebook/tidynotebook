@@ -1,7 +1,7 @@
 import type { ObservedTaskTrash } from './lifecycle.ts';
-import type { TaskCommand } from './commands.ts';
+import type { TaskCommand, TaskEditField } from './commands.ts';
 import type { CreateTask } from './create.ts';
-import type { Task, TaskCompletion, TaskFields } from './model.ts';
+import type { Task, TaskCompletion } from './model.ts';
 import type { Result } from '../files/model.ts';
 
 export type TaskListKind =
@@ -42,7 +42,7 @@ export type TaskWriteResult =
   | {
       readonly kind: 'applied' | 'unchanged';
       readonly task: Task;
-      readonly conflicts: readonly (keyof TaskFields)[];
+      readonly conflicts: readonly TaskEditField[];
     }
   | {
       readonly kind: 'completed';
@@ -62,7 +62,10 @@ export type TaskWriteResult =
         | 'trashed'
         | 'not_in_trash'
         | 'later_completion'
-        | 'stale_revision';
+        | 'stale_revision'
+        | 'source_key_owner'
+        | 'source_key_conflict'
+        | 'reminder_not_found';
     };
 
 export interface TaskRepository {

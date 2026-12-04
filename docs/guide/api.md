@@ -84,6 +84,20 @@ For a conditional restore, give the deleted revision as `expectedHead`.
 You can omit `clientTime` to use the server time. Repeat the same request
 with the same mutation ID to get the saved result after a lost response.
 
+## Update tasks
+
+Use `updateTask` with `command.kind` set to `edit` and give the changes in
+`command.fields`. Leave out `seenRevision` to edit the current task. Give it
+to report fields changed since the client read the task. `source` can contain
+`url` or `key`. Set either field to `null` to clear it, or set `source` to
+`null` to clear both. The server keeps the source client identity.
+
+Use `command.kind` set to `setReminder` and give `command.reminder` with
+`kind` and the time fields for that kind. The server uses the mutation ID as
+the new reminder ID. Give an existing reminder ID in `command.id` to replace
+the reminder. The result includes the saved task and its reminders. Repeat
+the same request and mutation ID after a lost response.
+
 ## Revoke or replace a key
 
 Under **API keys**, each row shows the name, when the key expires, and when the

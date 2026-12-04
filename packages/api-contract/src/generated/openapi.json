@@ -19489,10 +19489,12 @@
                     "due",
                     "priority",
                     "repeat",
-                    "title"
+                    "title",
+                    "source",
+                    "reminders"
                   ]
                 },
-                "maxItems": 6
+                "maxItems": 8
               }
             },
             "required": [
@@ -19525,10 +19527,12 @@
                     "due",
                     "priority",
                     "repeat",
-                    "title"
+                    "title",
+                    "source",
+                    "reminders"
                   ]
                 },
-                "maxItems": 6
+                "maxItems": 8
               }
             },
             "required": [
@@ -19623,7 +19627,10 @@
                   "invalid",
                   "not_in_trash",
                   "later_completion",
-                  "stale_revision"
+                  "stale_revision",
+                  "source_key_owner",
+                  "source_key_conflict",
+                  "reminder_not_found"
                 ]
               }
             },
@@ -19821,6 +19828,65 @@
               "time",
               "occurrenceId",
               "spent"
+            ]
+          }
+        ]
+      },
+      "TaskReminderSetting": {
+        "description": "A reminder for the current occurrence. The server assigns its ID.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "automatic"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "relative"
+              },
+              "minutes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 40320
+              }
+            },
+            "required": [
+              "kind",
+              "minutes"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "absolute"
+              },
+              "date": {
+                "type": "string",
+                "format": "date",
+                "minLength": 10,
+                "maxLength": 10
+              },
+              "time": {
+                "type": "string",
+                "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+              }
+            },
+            "required": [
+              "kind",
+              "date",
+              "time"
             ]
           }
         ]
@@ -20039,6 +20105,38 @@
           "pattern",
           "anchor",
           "interval"
+        ]
+      },
+      "TaskSourceChange": {
+        "description": "Change source fields. Null clears the source or the named field.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 2048,
+                "format": "uri"
+              },
+              "key": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 1024
+              }
+            }
+          },
+          {
+            "type": "null"
+          }
         ]
       },
       "TaskView": {
@@ -20433,7 +20531,7 @@
       },
       "UpdateTaskInput": {
         "type": "object",
-        "description": "Change one task at the revision the device saw.",
+        "description": "Change one task. Give the revision to check for concurrent changes.",
         "additionalProperties": false,
         "properties": {
           "mutationId": {
@@ -20515,6 +20613,9 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "source": {
+                        "$ref": "#/components/schemas/TaskSourceChange"
                       }
                     },
                     "minProperties": 1
@@ -20550,6 +20651,26 @@
               },
               {
                 "type": "object",
+                "description": "Add a reminder or replace the reminder with the given ID.",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "const": "setReminder"
+                  },
+                  "id": {
+                    "$ref": "#/components/schemas/Uuid"
+                  },
+                  "reminder": {
+                    "$ref": "#/components/schemas/TaskReminderSetting"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "reminder"
+                ]
+              },
+              {
+                "type": "object",
                 "description": "A change to one task.",
                 "additionalProperties": false,
                 "properties": {
@@ -20574,7 +20695,6 @@
         "required": [
           "mutationId",
           "deviceId",
-          "seenRevision",
           "command"
         ]
       },

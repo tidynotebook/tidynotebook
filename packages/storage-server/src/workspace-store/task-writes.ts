@@ -12,7 +12,7 @@ import {
   type Role,
   type Task,
   type TaskCompletion,
-  type TaskFields,
+  type TaskEditField,
   type TaskFeedRecord,
   type TaskWriteRequest,
   type TaskWriteResult,
@@ -32,9 +32,21 @@ import { taskProjection, completionProjection } from './task-projections.ts';
 
 interface TaskRow {
   task: Task;
-  field_revisions: Partial<Record<keyof TaskFields, number>>;
+  field_revisions: Partial<Record<TaskEditField, number>>;
 }
 type Change = { result: TaskWriteResult; changed: readonly string[] };
+
+async function taskWithSourceKey(
+  ctx: RepositoryContext,
+  clientId: string,
+  key: string,
+) {
+  const result = await ctx.client.query<{ task: Task }>(
+    `select ${taskProjection} as task from tasks t where t.workspace_id=$1 and t.source_client_id=$2 and t.source_key=$3`,
+    [ctx.workspaceId, clientId, key],
+  );
+  return result.rows[0]?.task;
+}
 
 async function nextChange(
   ctx: RepositoryContext,
@@ -119,6 +131,7 @@ async function nextChange(
           'assigneeId',
           'repeat',
           'reminders',
+          'source',
         ],
       });
     return result.reason === 'permission'
@@ -126,7 +139,7 @@ async function nextChange(
       : ok({ result: { kind: 'refused', reason: 'invalid' }, changed: [] });
   }
   if (!task || !row) return fail('not_found');
-  let conflicts: readonly (keyof TaskFields)[] = [];
+  let conflicts: readonly TaskEditField[] = [];
   let outcome;
   if (command.kind === 'complete') {
     outcome = completeTask(task, {
@@ -155,6 +168,7 @@ async function nextChange(
       automaticId,
       at,
       fieldRevisions: row.field_revisions,
+      sourceClientId: sourceClientId ?? undefined,
     });
     if (edit.kind === 'unchanged') conflicts = edit.conflicts;
     outcome = edit;
@@ -179,6 +193,17 @@ async function nextChange(
     case 'purged':
       return ok({ result: outcome, changed: [] });
     case 'applied':
+      if (outcome.changed.includes('source')) {
+        const { clientId, key } = outcome.task.source ?? {};
+        if (clientId && key) {
+          const existing = await taskWithSourceKey(ctx, clientId, key);
+          if (existing && existing.id !== taskId)
+            return ok({
+              result: { kind: 'refused', reason: 'source_key_conflict' },
+              changed: [],
+            });
+        }
+      }
       return ok({
         result: {
           kind: 'applied',
@@ -228,19 +253,22 @@ async function persistTask(
     state: task.state,
     fieldRevisions,
   };
+  const source = {
+    sourceKey: task.source?.key ?? null,
+    sourceClientId: task.source?.clientId ?? null,
+    sourceUrl: task.source?.url ?? null,
+  };
   if (previous) {
     await db
       .update(tasks)
-      .set(values)
+      .set(changed.includes('source') ? { ...values, ...source } : values)
       .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, task.id)));
   } else {
     await db.insert(tasks).values({
       ...values,
+      ...source,
       workspaceId,
       id: task.id,
-      sourceKey: task.source?.key,
-      sourceClientId: task.source?.clientId,
-      sourceUrl: task.source?.url,
       createdBy: task.createdBy,
       createdByGrant: task.createdByGrant,
     });
@@ -384,7 +412,11 @@ export async function writeTask(
   };
   const { command } = request;
   let sourceClientId: string | null = null;
-  if (command.kind === 'create' && request.grantId) {
+  if (
+    request.grantId &&
+    (command.kind === 'create' ||
+      (command.kind === 'edit' && command.fields.source !== undefined))
+  ) {
     const source = await client.query<{ id: string | null }>(
       'select notesapp_task_source_client($1) as id',
       [request.grantId],
@@ -393,14 +425,15 @@ export async function writeTask(
     if (!sourceClientId) return fail('forbidden');
   }
   if (command.kind === 'create' && sourceClientId && command.task.source?.key) {
-    const existing = await client.query<{ task: Task }>(
-      `select ${taskProjection} as task from tasks t where t.workspace_id=$1 and t.source_client_id=$2 and t.source_key=$3`,
-      [workspaceId, sourceClientId, command.task.source.key],
+    const existing = await taskWithSourceKey(
+      ctx,
+      sourceClientId,
+      command.task.source.key,
     );
-    if (existing.rows[0])
+    if (existing)
       return remember({
         kind: 'unchanged',
-        task: existing.rows[0].task,
+        task: existing,
         conflicts: [],
       });
   }
