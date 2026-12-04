@@ -16,7 +16,11 @@ import {
   type OfflineProblem,
 } from '../../lib/offline-files.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
-import { SettingsSection, SettingSwitchRow } from './settings-section.tsx';
+import {
+  SettingRow,
+  SettingsSection,
+  SettingSwitchRow,
+} from './settings-section.tsx';
 
 /** The storage operations used by this section. */
 export type OfflineSettingsStore = Pick<
@@ -218,9 +222,11 @@ export function OfflineSettingsSection({
             tone="problem"
             message="Can't read offline settings. Try again."
           />
-          <Button variant="secondary" onClick={offline.retry}>
-            Try again
-          </Button>
+          <SettingRow label={null}>
+            <Button variant="secondary" onClick={offline.retry}>
+              Try again
+            </Button>
+          </SettingRow>
         </>
       ) : offline.status === 'loading' ? (
         // A choice that nothing has read yet is not a choice that is off

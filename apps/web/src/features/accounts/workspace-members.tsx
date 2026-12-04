@@ -62,7 +62,7 @@ import {
   type InviteSeatQuote,
 } from './invite-addresses.ts';
 import { SettingsDialog } from './settings-dialog.tsx';
-import { usePhoneSettings } from './settings-section.tsx';
+import { SettingRow, usePhoneSettings } from './settings-section.tsx';
 import {
   CopyInviteButton,
   InviteCopyProblem,
@@ -280,7 +280,6 @@ export function WorkspaceMembers({
                           <Menu
                             label={`Actions for ${invite.email}`}
                             icon={<MoreIcon />}
-                            trigger="content-edge"
                             compact
                             items={[
                               ...(collaborationOff
@@ -391,7 +390,7 @@ export function WorkspaceMembers({
                         <Menu
                           label={`Role for ${member.displayName ?? member.email}`}
                           items={memberMenu(member)}
-                          trigger="content-edge"
+                          trigger="value"
                           compact
                         >
                           {roleName(member.role)}
@@ -408,25 +407,27 @@ export function WorkspaceMembers({
           </Card>
         )}
         {after === null ? null : (
-          <Button
-            variant="secondary"
-            onClick={() => {
-              void listWorkspaceMembers({
-                path: { workspaceId },
-                query: { afterAccountId: after },
-              }).then((result) => {
-                if (result.data === undefined)
-                  setProblem(problemMessage(result.error));
-                else {
-                  const page = result.data;
-                  setMembers((items) => [...(items ?? []), ...page.members]);
-                  setAfter(page.nextAfterAccountId);
-                }
-              });
-            }}
-          >
-            Show more members
-          </Button>
+          <SettingRow label={null}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                void listWorkspaceMembers({
+                  path: { workspaceId },
+                  query: { afterAccountId: after },
+                }).then((result) => {
+                  if (result.data === undefined)
+                    setProblem(problemMessage(result.error));
+                  else {
+                    const page = result.data;
+                    setMembers((items) => [...(items ?? []), ...page.members]);
+                    setAfter(page.nextAfterAccountId);
+                  }
+                });
+              }}
+            >
+              Show more members
+            </Button>
+          </SettingRow>
         )}
       </Stack>
       {manage && phone && phoneFooter !== null

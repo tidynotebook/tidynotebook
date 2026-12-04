@@ -6,10 +6,8 @@ import {
   SectionHeading,
   Stack,
   Card,
-  RowCopy,
   Button,
   Badge,
-  ChevronRightIcon,
   MetaFacts,
   WrapText,
   buttonClassName,
@@ -414,36 +412,37 @@ function AccountsPage({
                     </SettingMessage>
                   ) : (
                     state.invitations.map((invitation) => (
-                      <ListRow key={invitation.invitationId}>
-                        <RowCopy>
-                          <p className="m-0 break-words text-body text-strong">
-                            {invitation.email}
-                          </p>
+                      <ListRow
+                        key={invitation.invitationId}
+                        label={invitation.email}
+                        help={
                           <MetaFacts
-                            className="ui-settings-meta"
+                            as="span"
                             facts={invitationFacts(invitation, now)}
                           />
-                        </RowCopy>
-                        <Button
-                          variant="secondary"
-                          size="compact"
-                          label={`Revoke the invitation of ${invitation.email}`}
-                          disabled={busy}
-                          onClick={() =>
-                            change(
-                              () =>
-                                revokeInvitation({
-                                  path: {
-                                    invitationId: invitation.invitationId,
-                                  },
-                                }),
-                              `The invitation of ${invitation.email} is revoked.`,
-                            )
-                          }
-                        >
-                          Revoke
-                        </Button>
-                      </ListRow>
+                        }
+                        control={
+                          <Button
+                            variant="secondary"
+                            size="compact"
+                            label={`Revoke the invitation of ${invitation.email}`}
+                            disabled={busy}
+                            onClick={() =>
+                              change(
+                                () =>
+                                  revokeInvitation({
+                                    path: {
+                                      invitationId: invitation.invitationId,
+                                    },
+                                  }),
+                                `The invitation of ${invitation.email} is revoked.`,
+                              )
+                            }
+                          >
+                            Revoke
+                          </Button>
+                        }
+                      />
                     ))
                   )}
                   {phone ? (
@@ -466,52 +465,47 @@ function AccountsPage({
                         account,
                         enabledAdministrators(state.accounts),
                       );
-                    const content = (
-                      <>
-                        <span
-                          className="inline-flex shrink-0 text-muted"
-                          aria-hidden="true"
+                    const content = {
+                      leading: <UsersIcon />,
+                      label: (
+                        <Inline
+                          gap={2}
+                          wrap
+                          align="center"
+                          as="span"
+                          className="text-body text-strong"
                         >
-                          <UsersIcon />
-                        </span>
-                        <RowCopy>
-                          <Inline
-                            gap={2}
-                            wrap
-                            align="center"
-                            as="p"
-                            className="text-body text-strong"
-                          >
-                            <span>{name}</span>
-                            {account.installationRole === 'administrator' ? (
-                              <Badge>Administrator</Badge>
-                            ) : null}
-                            {account.state === 'disabled' ? (
-                              <Badge>Disabled</Badge>
-                            ) : null}
-                          </Inline>
-                          <MetaFacts
-                            className="ui-settings-meta"
-                            facts={[
-                              ...(account.email && account.email !== name
-                                ? [account.email]
-                                : []),
-                              storageLine(account.storage),
-                              account.lastActiveAt === null
-                                ? 'Not signed in'
-                                : `Active ${relativeTime(account.lastActiveAt, now)}`,
-                            ].filter(Boolean)}
-                          />
-                        </RowCopy>
-                      </>
-                    );
+                          <span>{name}</span>
+                          {account.installationRole === 'administrator' ? (
+                            <Badge>Administrator</Badge>
+                          ) : null}
+                          {account.state === 'disabled' ? (
+                            <Badge>Disabled</Badge>
+                          ) : null}
+                        </Inline>
+                      ),
+                      help: (
+                        <MetaFacts
+                          as="span"
+                          facts={[
+                            ...(account.email && account.email !== name
+                              ? [account.email]
+                              : []),
+                            storageLine(account.storage),
+                            account.lastActiveAt === null
+                              ? 'Not signed in'
+                              : `Active ${relativeTime(account.lastActiveAt, now)}`,
+                          ].filter(Boolean)}
+                        />
+                      ),
+                    };
                     return phone ? (
                       <li key={account.accountId}>
                         <ListRow
                           as="button"
                           density="setting"
-
-                          className="ui-settings-row flex w-full text-left text-body text-strong"
+                          {...content}
+                          trailing={{ kind: 'chevron' }}
                           aria-label={`Account: ${name}`}
                           onClick={(event) => {
                             if (
@@ -522,27 +516,27 @@ function AccountsPage({
                             setDetail(account);
                             setFailure('');
                           }}
-                        >
-                          {content}
-                          <ChevronRightIcon />
-                        </ListRow>
+                        />
                       </li>
                     ) : (
-                      <ListRow key={account.accountId}>
-                        {content}
-                        <Menu
-                          label={`Change the account of ${name}`}
-                          icon={<MoreIcon />}
-                          compact
-                          items={actions.map((action) => ({
-                            id: action,
-                            label: accountActionLabel(action),
-                            danger: action === 'remove',
-                            disabled: busy,
-                            onSelect: () => runAction(account, action),
-                          }))}
-                        />
-                      </ListRow>
+                      <ListRow
+                        key={account.accountId}
+                        {...content}
+                        control={
+                          <Menu
+                            label={`Change the account of ${name}`}
+                            icon={<MoreIcon />}
+                            compact
+                            items={actions.map((action) => ({
+                              id: action,
+                              label: accountActionLabel(action),
+                              danger: action === 'remove',
+                              disabled: busy,
+                              onSelect: () => runAction(account, action),
+                            }))}
+                          />
+                        }
+                      />
                     );
                   })}
                 </Stack>
@@ -565,69 +559,73 @@ function AccountsPage({
                   <SettingMessage as="li">No pending reports.</SettingMessage>
                 ) : (
                   state.reports.map((report) => (
-                    <ListRow key={report.reportId} className="flex-wrap">
-                      <RowCopy>
-                        <p className="m-0 text-body text-strong">
-                          {reportReasonWord(report.reason)}
-                        </p>
-                        <MetaFacts
-                          className="ui-settings-meta"
-                          facts={reportFacts(report, now)}
-                        />
-                        {report.note === null ? null : (
-                          <p className="m-0 text-secondary text-muted">
-                            <WrapText>{report.note}</WrapText>
-                          </p>
-                        )}
-                      </RowCopy>
-                      <Inline gap={2} wrap as="div">
-                        {report.address === null ? null : (
-                          <a
-                            className={buttonClassName({
-                              variant: phone ? 'ghost' : 'secondary',
-                            })}
-                            href={report.address}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            Open link
-                          </a>
-                        )}
-                        {canTakeDown(report) ? (
+                    <ListRow
+                      key={report.reportId}
+                      label={reportReasonWord(report.reason)}
+                      help={
+                        <>
+                          <MetaFacts
+                            as="span"
+                            facts={reportFacts(report, now)}
+                          />
+                          {report.note === null ? null : (
+                            <span className="block">
+                              <WrapText>{report.note}</WrapText>
+                            </span>
+                          )}
+                        </>
+                      }
+                      stackControlOnPhone
+                      control={
+                        <Inline gap={2} justify="end" wrap as="span">
+                          {report.address === null ? null : (
+                            <a
+                              className={buttonClassName({
+                                variant: phone ? 'ghost' : 'secondary',
+                              })}
+                              href={report.address}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              Open link
+                            </a>
+                          )}
+                          {canTakeDown(report) ? (
+                            <Button
+                              variant="secondary"
+                              tone="danger"
+                              disabled={busy}
+                              onClick={() =>
+                                change(
+                                  () =>
+                                    takeDownReportedLink({
+                                      path: { reportId: report.reportId },
+                                    }),
+                                  reportNotice('take-down'),
+                                )
+                              }
+                            >
+                              Take down
+                            </Button>
+                          ) : null}
                           <Button
                             variant="secondary"
-                            tone="danger"
                             disabled={busy}
                             onClick={() =>
                               change(
                                 () =>
-                                  takeDownReportedLink({
+                                  dismissReport({
                                     path: { reportId: report.reportId },
                                   }),
-                                reportNotice('take-down'),
+                                reportNotice('close'),
                               )
                             }
                           >
-                            Take down
+                            Close
                           </Button>
-                        ) : null}
-                        <Button
-                          variant="secondary"
-                          disabled={busy}
-                          onClick={() =>
-                            change(
-                              () =>
-                                dismissReport({
-                                  path: { reportId: report.reportId },
-                                }),
-                              reportNotice('close'),
-                            )
-                          }
-                        >
-                          Close
-                        </Button>
-                      </Inline>
-                    </ListRow>
+                        </Inline>
+                      }
+                    />
                   ))
                 )}
               </Stack>
@@ -646,11 +644,11 @@ function AccountsPage({
           <DialogBody>
             <Stack gap={{ fine: 6, coarse: 4 }}>
               <AdminGroup title="Account">
-                <SettingRow label="Email">
-                  <span className="text-body text-muted">
-                    {selected.email ?? 'No address linked'}
-                  </span>
-                </SettingRow>
+                <SettingRow
+                  label="Email"
+                  value={selected.email ?? 'No address linked'}
+                  stackValueOnPhone
+                />
                 <SettingChoiceRow
                   label="Role"
                   help=""
@@ -665,13 +663,14 @@ function AccountsPage({
                     setDialog({ kind: 'controls', account: selected })
                   }
                 />
-                <SettingRow label="Last active">
-                  <span className="text-body text-muted">
-                    {selected.lastActiveAt === null
+                <SettingRow
+                  label="Last active"
+                  value={
+                    selected.lastActiveAt === null
                       ? 'Not signed in'
-                      : relativeTime(selected.lastActiveAt, now)}
-                  </span>
-                </SettingRow>
+                      : relativeTime(selected.lastActiveAt, now)
+                  }
+                />
               </AdminGroup>
               <AdminGroup title="Danger zone" danger>
                 {accountActions(selected, enabledAdministrators(state.accounts))

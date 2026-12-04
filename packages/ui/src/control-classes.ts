@@ -217,8 +217,9 @@ export function buttonClassName(
     rail: square,
     stack: 'h-compact-control coarse:h-touch-target coarse:min-w-touch-target',
   } as const;
-  const textPadding =
-    options.textEdge === 'end'
+  const textPadding = options.settingsRow
+    ? 'px-2 coarse:px-0'
+    : options.textEdge === 'end'
       ? 'ps-2 narrow-coarse:ps-4'
       : options.textEdge === 'start'
         ? 'pe-2 narrow-coarse:pe-4'
@@ -973,7 +974,7 @@ export function switchClassNames(checked: boolean): {
       flush: true,
       className: 'w-full text-left py-3 px-0 coarse:px-4',
     }),
-    compact: `inline-flex h-compact-control w-11 items-center justify-center rounded-md bg-transparent p-0 coarse:h-touch-target disabled:cursor-not-allowed ${focusOutlineInset}`,
+    compact: `inline-flex h-compact-control w-11 items-center rounded-md bg-transparent p-0 coarse:h-touch-target disabled:cursor-not-allowed ${focusOutlineInset}`,
     track: `inline-flex h-5 w-8 shrink-0 items-center rounded-full border border-edge p-0.5 ${checked ? 'justify-end bg-accent-fill' : 'justify-start bg-hover'}`,
     thumb: `size-3 rounded-full forced-colors:border-2 forced-colors:border-current ${checked ? 'bg-on-accent' : 'bg-muted'}`,
   };

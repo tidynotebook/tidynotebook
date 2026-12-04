@@ -370,8 +370,6 @@ export {
   ContentHeader,
   HeaderTitle,
   HeaderSlot,
-  RowCopy,
-  RowControl,
   ContentGroups,
 } from './content-header.tsx';
 export {

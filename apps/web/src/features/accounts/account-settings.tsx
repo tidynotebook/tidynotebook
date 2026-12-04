@@ -10,7 +10,6 @@ import {
   Card,
   Divider,
   Inset,
-  RowCopy,
   ContentHeader,
   FixedDialogLayout,
   HeaderSlot,
@@ -337,22 +336,11 @@ function SessionsSettings(): ReactNode {
             <Stack gap={2}>
               <SectionHeading label={<>This device</>} divider />
               <Card as="ul" responsive aria-label="This device">
-                <ListRow>
-                  <span
-                    className="inline-flex shrink-0 items-center text-muted"
-                    aria-hidden="true"
-                  >
-                    <ComputerIcon />
-                  </span>
-                  <RowCopy>
-                    <p className="m-0 truncate text-body text-strong">
-                      {deviceName(current.userAgent)}
-                    </p>
-                    <p className="ui-settings-meta m-0 text-secondary text-muted">
-                      To sign out of this device, use the account menu.
-                    </p>
-                  </RowCopy>
-                </ListRow>
+                <ListRow
+                  leading={<ComputerIcon />}
+                  label={deviceName(current.userAgent)}
+                  help="To sign out of this device, use the account menu."
+                />
               </Card>
             </Stack>
           )}
@@ -388,48 +376,34 @@ function SessionsSettings(): ReactNode {
               {others.map((session) => {
                 const name = deviceName(session.userAgent);
                 return (
-                  <ListRow key={session.sessionId} className="flex-wrap">
-                    <span
-                      className="inline-flex shrink-0 items-center text-muted"
-                      aria-hidden="true"
-                    >
-                      <ComputerIcon />
-                    </span>
-                    <RowCopy>
-                      <p
-                        data-setting-label
-                        className="m-0 truncate text-body text-strong"
+                  <ListRow
+                    key={session.sessionId}
+                    leading={<ComputerIcon />}
+                    label={name}
+                    help={
+                      <MetaFacts as="span" facts={sessionFacts(session, now)} />
+                    }
+                    control={
+                      <Button
+                        variant="secondary"
+                        size="compact"
+                        disabled={busy}
+                        label={`Sign out ${name}`}
+                        onClick={() => {
+                          change(async () => ({
+                            error: (
+                              await revokeSession({
+                                path: { sessionId: session.sessionId },
+                              })
+                            ).error,
+                            done: `${name} is signed out.`,
+                          }));
+                        }}
                       >
-                        {name}
-                      </p>
-                      <MetaFacts
-                        facts={sessionFacts(session, now)}
-                        className="ui-settings-meta"
-                      />
-                    </RowCopy>
-                    {session.current ? null : (
-                      <span data-setting-control>
-                        <Button
-                          variant="secondary"
-                          size="compact"
-                          disabled={busy}
-                          label={`Sign out ${name}`}
-                          onClick={() => {
-                            change(async () => ({
-                              error: (
-                                await revokeSession({
-                                  path: { sessionId: session.sessionId },
-                                })
-                              ).error,
-                              done: `${name} is signed out.`,
-                            }));
-                          }}
-                        >
-                          Sign out
-                        </Button>
-                      </span>
-                    )}
-                  </ListRow>
+                        Sign out
+                      </Button>
+                    }
+                  />
                 );
               })}
               {phone && others.length > 0 ? (
@@ -654,21 +628,18 @@ function ProfileSettings({
           label="Name"
           help=""
           value={name ?? ''}
+          stackValueOnPhone
           onClick={() => {
             setEditing(true);
             setSaved(false);
           }}
         />
       ) : (
-        <SettingRow label="Name">
-          <span className="min-w-0 truncate text-body text-muted">
-            {name ?? ''}
-          </span>
+        <SettingRow label="Name" value={name ?? ''}>
           <Button
             variant="secondary"
             size="compact"
             label="Edit name"
-            className="min-w-12"
             buttonRef={nameButton}
             onClick={() => {
               setEditing(true);
@@ -686,7 +657,6 @@ function ProfileSettings({
         label="Email"
         help="Use this address to sign in."
         value={email ?? 'No address linked'}
-        reserveAction={!phone}
         stackValueOnPhone
       />
     </SettingsSection>

@@ -212,14 +212,12 @@ export function SettingRow({
   help,
   children,
   value,
-  reserveAction = false,
   stackValueOnPhone = false,
 }: {
   readonly label: ReactNode;
   readonly help?: string | undefined;
   readonly children?: ReactNode;
   readonly value?: ReactNode;
-  readonly reserveAction?: boolean;
   readonly stackValueOnPhone?: boolean;
 }): ReactNode {
   return (
@@ -228,12 +226,9 @@ export function SettingRow({
       density="setting"
       label={label}
       help={help?.trim() ? <WrapText>{help}</WrapText> : undefined}
-      control={
-        reserveAction ? <span aria-hidden="true" className="w-12" /> : children
-      }
+      control={children}
       value={value}
       stackControlOnPhone={stackValueOnPhone}
-      {...(value === undefined ? {} : { trailing: { kind: 'value' as const } })}
     />
   );
 }
@@ -266,10 +261,19 @@ export function SettingChoiceRow({
       label={label}
       help={help.trim() ? <WrapText>{help}</WrapText> : undefined}
       value={
-        <Inline as="span" gap={2} align="center" className="min-w-0">
-          {valueIcon}
-          <span className="truncate">{value}</span>
-        </Inline>
+        valueIcon === undefined ? (
+          value
+        ) : (
+          <Inline as="span" gap={2} align="center" className="min-w-0">
+            {valueIcon}
+            <span
+              className={`min-w-0 truncate ${stackValueOnPhone ? 'narrow-coarse:whitespace-normal narrow-coarse:wrap-anywhere' : ''}`}
+              title={value}
+            >
+              {value}
+            </span>
+          </Inline>
+        )
       }
       trailing={{ kind: 'chevron' }}
       disabled={disabled}

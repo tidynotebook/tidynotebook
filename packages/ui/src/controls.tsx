@@ -108,20 +108,18 @@ export function Meter({
     </div>
   );
   if (trackOnly) return track;
+  if (settings)
+    return (
+      <ListRow
+        as="div"
+        label={label}
+        value={<span className={classes.settingsValue}>{words}</span>}
+        details={track}
+      />
+    );
   return (
-    <Stack
-      gap={2}
-      padY={settings ? 3 : 0}
-      padX={settings ? { fine: 0, coarse: 4 } : 0}
-    >
-      {settings ? (
-        <Inline gap={4} justify="between">
-          <span className="text-body text-strong">{label}</span>
-          <span className={classes.settingsValue}>{words}</span>
-        </Inline>
-      ) : (
-        <p className={classes.text}>{words}</p>
-      )}
+    <Stack gap={2}>
+      <p className={classes.text}>{words}</p>
       {track}
     </Stack>
   );
@@ -252,7 +250,7 @@ export function Button({
           : undefined
       }
       type={type ?? 'button'}
-      className={`${full ? 'w-full' : ''} ${truncateLabel ? 'max-w-full' : ''} ${classes} ${optical ? 'absolute inset-x-1 top-0 coarse:inset-x-0' : ''} ${settingsRow ? 'ds-row-button absolute left-0 top-1/2 -translate-y-1/2 h-7 w-full px-2 coarse:h-touch-target coarse:border-0 coarse:bg-transparent coarse:px-0 ' : ''} ${settingsRow && variant === 'secondary' && tone !== 'danger' ? 'coarse:text-accent' : ''}`}
+      className={`${full ? 'w-full' : ''} ${truncateLabel ? 'max-w-full' : ''} ${classes} ${optical ? 'absolute inset-x-1 top-0 coarse:inset-x-0' : ''} ${settingsRow ? 'ds-row-button coarse:border-0 coarse:bg-transparent' : ''} ${settingsRow && variant === 'secondary' && tone !== 'danger' ? 'coarse:text-accent' : ''}`}
       disabled={disabled ?? false}
       onClick={onClick}
       aria-label={name.ariaLabel}
@@ -302,19 +300,7 @@ export function Button({
         {button}
       </span>
     );
-  return settingsRow ? (
-    <span className="ui-settings-button-slot relative inline-flex h-compact-control shrink-0 items-center coarse:h-touch-target coarse:min-w-touch-target">
-      <span
-        aria-hidden="true"
-        className="ui-settings-button-measure invisible inline-flex items-center gap-2 px-2 text-label coarse:px-0"
-      >
-        {content}
-      </span>
-      {button}
-    </span>
-  ) : (
-    button
-  );
+  return button;
 }
 
 /**
@@ -859,6 +845,7 @@ export function Switch({
 }): ReactNode {
   const hintId = useId(),
     classes = switchClassNames(checked);
+  const settingsRow = useSettingsRowActions();
   if (hideLabel)
     return (
       <span className="inline-flex shrink-0 items-center justify-center">
@@ -868,7 +855,7 @@ export function Switch({
           aria-label={label}
           aria-checked={checked}
           disabled={disabled}
-          className={classes.compact}
+          className={`${classes.compact} ${settingsRow ? 'justify-end' : 'justify-center'}`}
           onClick={() => onChange(!checked)}
         >
           <span className={classes.track}>

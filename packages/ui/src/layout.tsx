@@ -295,7 +295,7 @@ export function listRowClasses(
   ownsTouchTarget = false,
 ): string {
   return density === 'setting'
-    ? 'ui-settings-row ui-setting-fill fine:isolate fine:before:pointer-events-auto fine:before:absolute fine:before:inset-y-0 fine:before:-inset-x-2 fine:before:-z-10 fine:before:rounded-md fine:before:bg-inherit text-left relative flex min-w-0 w-full items-center gap-4 py-3 px-0 coarse:px-4 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:border-b after:border-edge-subtle coarse:after:left-4 last:after:hidden'
+    ? 'ui-settings-row ui-setting-fill fine:isolate fine:before:pointer-events-auto fine:before:absolute fine:before:inset-y-0 fine:before:-inset-x-2 fine:before:-z-10 fine:before:rounded-md fine:before:bg-inherit text-left relative flex min-w-0 w-full items-center gap-4 py-3 px-0 coarse:px-4 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:border-b after:border-edge-subtle coarse:after:inset-x-4 last:after:hidden'
     : `flex min-w-0 w-full items-center gap-2 rounded-md text-left coarse:rounded-lg ${ownsTouchTarget ? 'py-menu-row coarse:py-0' : rowPadding[density === 'menu' ? 'menu' : 'compact']} ${contentEdge ? 'px-0 ' + contentEdgeRowClassName : 'px-2 narrow-coarse:px-3'}`;
 }
 export function ListRow({
@@ -349,8 +349,10 @@ export function ListRow({
 }): ReactNode {
   const settings = useSettingsSurface(),
     rowDensity = density ?? (settings ? 'setting' : 'tree');
+  const setting = rowDensity === 'setting';
   const structured = children === undefined;
-  const stackControl = rowDensity === 'setting' && stackControlOnPhone;
+  const stackControl = setting && stackControlOnPhone;
+  const textValue = setting || trailing?.kind === 'value';
   const controlColumn = leading
     ? 'narrow-coarse:col-start-2'
     : 'narrow-coarse:col-start-1';
@@ -358,7 +360,7 @@ export function ListRow({
     customControl ??
     (trailing?.kind === 'chevron' ? (
       <ChevronRightIcon />
-    ) : trailing?.kind === 'value' ? (
+    ) : trailing?.kind === 'value' && !setting ? (
       <span className="inline-block w-4 shrink-0" aria-hidden="true" />
     ) : trailing?.kind === 'switch' ? (
       <span
@@ -391,20 +393,20 @@ export function ListRow({
     ) : null);
   const body = structured ? (
     <>
-      {leading ?? (details ? <span /> : null)}
+      {leading}
       <span
-        data-setting-text={rowDensity === 'setting' ? '' : undefined}
-        className={`ui-settings-copy text-left flex min-w-0 flex-1 flex-col gap-0.5 ${stackControl ? `${controlColumn} narrow-coarse:-col-end-1` : ''}`}
+        data-setting-text={setting ? '' : undefined}
+        className={`ui-settings-copy text-left flex min-w-0 flex-1 flex-col gap-0.5 ${setting ? 'wrap-anywhere' : ''} ${details && !leading ? 'col-span-2' : ''} ${stackControl ? `${controlColumn} narrow-coarse:-col-end-1` : ''}`}
       >
         <span
-          data-setting-label={rowDensity === 'setting' ? '' : undefined}
+          data-setting-label={setting ? '' : undefined}
           className={`${selected || current ? 'text-label' : 'text-body'} ${labelTone === 'danger' ? 'text-danger' : labelTone === 'accent' ? 'text-accent' : 'text-strong'} ${rowDensity === 'tree' ? 'truncate' : ''}`}
         >
           {label}
         </span>
         {help ? (
           <span
-            data-setting-help={rowDensity === 'setting' ? '' : undefined}
+            data-setting-help={setting ? '' : undefined}
             id={helpId}
             className="text-secondary text-muted"
           >
@@ -414,12 +416,12 @@ export function ListRow({
       </span>
       {value !== undefined || control ? (
         <span
-          data-setting-control={rowDensity === 'setting' ? '' : undefined}
-          className={`ui-settings-control inline-flex shrink-0 items-center justify-end gap-2 text-body text-muted ${rowDensity === 'setting' ? 'h-7 coarse:h-5' : ''} ${trailing?.kind === 'value' ? 'max-w-1/2' : ''} ${stackControl ? `${controlColumn} narrow-coarse:-col-end-1 narrow-coarse:h-auto narrow-coarse:min-w-0 narrow-coarse:max-w-full` : ''} ${stackControl && value !== undefined ? 'narrow-coarse:justify-between' : ''}`}
+          data-setting-control={setting ? '' : undefined}
+          className={`ui-settings-control inline-flex min-w-0 shrink-0 items-center justify-end gap-2 text-body text-muted ${setting && !details ? 'h-7 coarse:h-5' : ''} ${textValue && value !== undefined && !details ? 'max-w-1/2' : ''} ${stackControl ? `${controlColumn} narrow-coarse:-col-end-1 narrow-coarse:h-auto narrow-coarse:max-w-full` : ''}`}
         >
-          {trailing?.kind === 'value' ? (
+          {textValue && value !== undefined ? (
             <span
-              className={`min-w-0 truncate ${stackControl ? 'narrow-coarse:whitespace-normal narrow-coarse:wrap-anywhere' : ''}`}
+              className={`min-w-0 ${details ? 'wrap-anywhere' : 'truncate'} ${setting ? 'text-right' : ''} ${stackControl ? 'narrow-coarse:whitespace-normal narrow-coarse:wrap-anywhere' : ''}`}
               title={typeof value === 'string' ? value : undefined}
             >
               {value}
@@ -431,7 +433,9 @@ export function ListRow({
         </span>
       ) : null}
       {details ? (
-        <div className="col-span-2 col-start-2 row-start-2 min-w-0">
+        <div
+          className={`${leading ? 'col-start-2' : 'col-start-1'} -col-end-1 row-start-2 min-w-0`}
+        >
           {details}
         </div>
       ) : null}
@@ -439,12 +443,11 @@ export function ListRow({
   ) : (
     children
   );
-  const content =
-    rowDensity === 'setting' ? (
-      <SettingsRowActions>{body}</SettingsRowActions>
-    ) : (
-      body
-    );
+  const content = setting ? (
+    <SettingsRowActions>{body}</SettingsRowActions>
+  ) : (
+    body
+  );
   const classes = `${listRowClasses(rowDensity, contentEdge, ownsTouchTarget)} ${rowClassName(
     {
       layout: false,
