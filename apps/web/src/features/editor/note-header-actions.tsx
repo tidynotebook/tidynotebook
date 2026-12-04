@@ -125,8 +125,7 @@ export function NoteHeaderActions({
       ? []
       : [
           {
-            id: row.id,
-            label: row.label,
+            ...row,
             icon: actionIcon(row.icon),
             onIntent: () => {
               if (row.id === 'publish') void PublishDialog.preload();
@@ -170,7 +169,7 @@ export function NoteHeaderActions({
               ]
         }
         information={<NoteWordCount initialText={initialText} menu />}
-        fitTouchViewport
+        fitViewportHeight
         triggerClassName={noteMenuTriggerClassName}
         compact
       />

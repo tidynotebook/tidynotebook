@@ -17,24 +17,22 @@ await test('History and Publish are rows of the note menu', () => {
   const ids = everyRow.map((row) => row.id);
   assert.ok(ids.includes('history'));
   assert.ok(ids.includes('publish'));
-  assert.equal(ids[0], 'history');
-  assert.equal(ids[1], 'publish');
 });
 
 await test('the menu groups its rows by what they act on', () => {
   assert.deepEqual(
-    everyRow.map((row) => row.id),
+    everyRow.map(({ id, group }) => [id, group]),
     [
-      'history',
-      'publish',
-      'rename',
-      'move',
-      'duplicate',
-      'copy-link',
-      'copy-markdown',
-      'attach-image',
-      'export',
-      'print',
+      ['history', 'view'],
+      ['rename', 'edit'],
+      ['move', 'edit'],
+      ['duplicate', 'edit'],
+      ['attach-image', 'edit'],
+      ['publish', 'share'],
+      ['copy-link', 'share'],
+      ['copy-markdown', 'share'],
+      ['export', 'share'],
+      ['print', 'share'],
     ],
   );
 });
@@ -50,9 +48,9 @@ await test('a row with no dialog behind it is absent', () => {
     'history',
     'rename',
     'duplicate',
+    'attach-image',
     'copy-link',
     'copy-markdown',
-    'attach-image',
     'export',
     'print',
   ]);
@@ -97,10 +95,10 @@ await test('a note row of the tree offers the note menu with Open and Copy link'
     [
       'open',
       'history',
-      'publish',
       'rename',
       'move',
       'duplicate',
+      'publish',
       'copy-link',
       'export',
     ],

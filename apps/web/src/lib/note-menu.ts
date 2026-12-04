@@ -6,12 +6,8 @@
  * header never spends a button of its own on either one and a phone keeps
  * that width for the name of the note.
  *
- * The order groups the rows by what they act on. History and Publish read and
- * share the note as it stands. Rename, Move to folder and Duplicate change
- * the note as a file. Attach an image and Export as Markdown carry content in
- * and out. Move to Trash destroys, so it is not in this list: it is the
- * pinned row under the separator, away from the row a person reaches for by
- * mistake.
+ * The groups open the note or its history, change the note, or share its
+ * content. Move to Trash stays in the pinned region under the separator.
  *
  * Each row names a glyph of `lib/palette-items.ts`, so the menu, the palette
  * and the sidebar cannot show three marks for one action (decision 0065).
@@ -53,6 +49,7 @@ export type NoteMenuRow = {
   readonly id: NoteMenuAction;
   readonly label: string;
   readonly icon: ActionIconName;
+  readonly group?: 'view' | 'edit' | 'share' | undefined;
 };
 
 /**
@@ -80,62 +77,83 @@ export type NoteMenuOffer = {
 const allRows: readonly (NoteMenuRow & {
   readonly surfaces: readonly NoteMenuSurface[];
 })[] = [
-  { id: 'open', label: 'Open', icon: 'open', surfaces: ['tree'] },
+  {
+    id: 'open',
+    label: 'Open',
+    icon: 'open',
+    group: 'view',
+    surfaces: ['tree'],
+  },
   {
     id: 'history',
     label: 'Version history',
     icon: 'history',
-    surfaces: ['header', 'tree'],
-  },
-  {
-    id: 'publish',
-    label: 'Publish',
-    icon: 'publish',
+    group: 'view',
     surfaces: ['header', 'tree'],
   },
   {
     id: 'rename',
     label: 'Rename',
     icon: 'rename',
+    group: 'edit',
     surfaces: ['header', 'tree'],
   },
   {
     id: 'move',
-    label: 'Move',
+    label: 'Move to folder',
     icon: 'move',
+    group: 'edit',
     surfaces: ['header', 'tree'],
   },
   {
     id: 'duplicate',
     label: 'Make a copy',
     icon: 'duplicate',
+    group: 'edit',
+    surfaces: ['header', 'tree'],
+  },
+  {
+    id: 'attach-image',
+    label: 'Attach an image',
+    icon: 'image',
+    group: 'edit',
+    surfaces: ['header'],
+  },
+  {
+    id: 'publish',
+    label: 'Publish',
+    icon: 'publish',
+    group: 'share',
     surfaces: ['header', 'tree'],
   },
   {
     id: 'copy-link',
     label: 'Copy link',
     icon: 'copy-link',
+    group: 'share',
     surfaces: ['header', 'tree'],
   },
   {
     id: 'copy-markdown',
     label: 'Copy as Markdown',
     icon: 'copy-markdown',
-    surfaces: ['header'],
-  },
-  {
-    id: 'attach-image',
-    label: 'Attach an image',
-    icon: 'image',
+    group: 'share',
     surfaces: ['header'],
   },
   {
     id: 'export',
     label: 'Export as Markdown',
     icon: 'export',
+    group: 'share',
     surfaces: ['header', 'tree'],
   },
-  { id: 'print', label: 'Print note', icon: 'print', surfaces: ['header'] },
+  {
+    id: 'print',
+    label: 'Print note',
+    icon: 'print',
+    group: 'share',
+    surfaces: ['header'],
+  },
 ];
 
 /** The one name of the action that moves a note or a folder to Trash. */
@@ -166,5 +184,5 @@ export function noteMenuRows(offer: NoteMenuOffer): readonly NoteMenuRow[] {
         (row.id !== 'move' || offer.canMove) &&
         (row.id !== 'publish' || offer.canPublish),
     )
-    .map(({ id, label, icon }) => ({ id, label, icon }));
+    .map(({ id, label, icon, group }) => ({ id, label, icon, group }));
 }

@@ -20,8 +20,8 @@ import {
   noteMenuRows,
   noteTrashRow,
   type NoteMenuAction,
+  type NoteMenuRow,
 } from './note-menu.ts';
-import type { ActionIconName } from './palette-items.ts';
 
 /** One row of the tree that an action can start from. */
 export type TreeTarget =
@@ -37,10 +37,8 @@ export type TreeAction =
   NoteMenuAction | 'new-note' | 'new-folder' | 'move-to-trash';
 
 /** One row of a tree menu, before the screen gives it a glyph and a handler. */
-export type TreeActionRow = {
+export type TreeActionRow = Omit<NoteMenuRow, 'id'> & {
   readonly id: TreeAction;
-  readonly label: string;
-  readonly icon: ActionIconName;
 };
 
 /** The rows of one tree menu and the name of the menu. */

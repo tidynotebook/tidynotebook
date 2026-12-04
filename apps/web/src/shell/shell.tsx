@@ -1737,7 +1737,7 @@ function ShellFrame({
               : [
                   {
                     id: 'duplicate-note',
-                    label: 'Duplicate this note',
+                    label: 'Make a copy of this note',
                     keywords: 'duplicate copy clone',
                     icon: 'duplicate' as const,
                     run: noteActions.duplicate,
