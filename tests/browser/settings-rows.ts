@@ -72,13 +72,14 @@ assert.ok(
 );
 
 const dailySettings = `${origin}/api/workspaces/${workspace}/daily-note-settings`;
+const longFolder = 'LayoutFixture/' + 'LongFolderName'.repeat(12);
 browser(
   'network',
   'route',
   dailySettings,
   '--body',
   JSON.stringify({
-    folder: 'LayoutFixture/' + 'LongFolderName'.repeat(12),
+    folder: longFolder,
     templateFileId: null,
     openOnStart: false,
     format: 'YYYY-MM-DD',
@@ -87,7 +88,7 @@ browser(
 try {
   browser('set', 'viewport', '1440', '900');
   browser('open', `${origin}/w/${workspace}?settings=daily-notes`);
-  const value = 'button[aria-label="Folder"] [title^="LayoutFixture/"]';
+  const value = 'button[aria-label="Folder"] [data-tooltip^="LayoutFixture/"]';
   browser('wait', value, '--timeout', '10000');
   const iconsKeepSize = browser(
     'eval',
@@ -104,6 +105,9 @@ try {
     'true',
     'The folder text must shorten while both icons keep their size.',
   );
+  browser('hover', value);
+  browser('wait', '[role="tooltip"]', '--timeout', '5000');
+  assert.equal(browser('get', 'text', '[role="tooltip"]'), longFolder);
 } finally {
   browser('network', 'unroute', dailySettings);
 }
@@ -149,6 +153,7 @@ try {
       width: Math.round(target.width),
       height: Math.round(target.height),
       leftSideTappable: button.contains(tap),
+      hasTooltip: button.hasAttribute('data-tooltip') || button.hasAttribute('title'),
     };
   })()`,
   );
@@ -157,6 +162,7 @@ try {
     width: 44,
     height: 44,
     leftSideTappable: true,
+    hasTooltip: false,
   });
 } finally {
   browser('network', 'unroute', invitations);
