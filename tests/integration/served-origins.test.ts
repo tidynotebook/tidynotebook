@@ -5,7 +5,7 @@
  * while the trusted list of the identity routes accepted a scheme and a port
  * that it invented for every allowed host, so the two answered differently for
  * the same origin. Both now read `config.servedOrigins`. See
- * [decision 0039](../../docs/decisions/0039-one-list-of-served-origins.md).
+ * [decision 0039](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0039-one-list-of-served-origins.md).
  *
  * This file sends the same candidate origin down both paths against a real
  * listening server, and it compares the two answers. The write path reaches
@@ -16,7 +16,7 @@
  * The Host allowlist reads the same list. Issue 282: the probe operations
  * answer any host, because Railway probes a replica with a host of its own,
  * and every other address still refuses that host. See
- * [decision 0199](../../docs/decisions/0199-the-cloud-runs-on-railway-behind-cloudflare.md).
+ * [decision 0199](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0199-the-cloud-runs-on-railway-behind-cloudflare.md).
  */
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';

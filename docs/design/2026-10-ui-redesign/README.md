@@ -5,7 +5,7 @@ Status: active
 Approved by the owner on 2026-10-27: "Wireframes approved but ensure the issues are fixed for desktop as well." The approved structure, flows and icon-only Undo and Redo are frozen. Every fix applies on phone and on desktop at medium (1024 px) and wide widths.
 Scope: user-facing UI shipped between v0.21.0 and v0.22.0 (source b430eb97).
 
-Implementation authority: [Approved implementation scope](approved-scope.md).
+Implementation authority: [Approved implementation scope](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/design/2026-10-ui-redesign/approved-scope.md).
 The baseline is frozen at `2b7a9ebf`. The later pages guide styling only.
 The new behaviour proposals below do not change that scope.
 The original frozen parent remains `4f70eab1d32ed9241a0f31bfc2e46a2a3aa8c3a0`.

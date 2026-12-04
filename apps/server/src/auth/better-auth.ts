@@ -21,10 +21,10 @@
  *     deployment, which are the only trusted origins. That list is the one in
  *     `config.servedOrigins`, and the cookie write check of `actor.ts` reads
  *     the same list, so the two cannot accept a different set. See
- *     [decision 0039](../../../../docs/decisions/0039-one-list-of-served-origins.md).
+ *     [decision 0039](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0039-one-list-of-served-origins.md).
  *   * One client address, which this server resolves and the adapter passes
  *     on. The library reads no forwarded header of the caller. See
- *     [decision 0043](../../../../docs/decisions/0043-one-decider-of-the-client-address.md).
+ *     [decision 0043](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0043-one-decider-of-the-client-address.md).
  *   * Password hashing and token lifetime owned by Better Auth. The bounds of
  *     a new password come from `passwordBounds` of `@notesapp/core`, and a
  *     new password is checked against the range service of Have I Been
@@ -798,7 +798,7 @@ function isForwardedHeader(name: string): boolean {
  * forwarded. Without this step the library would believe the header of any
  * caller, and the attempt limit of the identity routes would count a new
  * client for each forged address. See
- * [decision 0043](../../../../docs/decisions/0043-one-decider-of-the-client-address.md).
+ * [decision 0043](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0043-one-decider-of-the-client-address.md).
  */
 export function toRequestHeaders(request: FastifyRequest): Headers {
   const headers = new Headers();

@@ -62,15 +62,14 @@ export function useFiles() {
 export function useTemplates() {
   return { settings: { status: 'ready', settings: { folder: 'Templates' } } };
 }
+type CreateNoteHook =
+  typeof import('../../../apps/web/dist/features/notes/new-note.js').useCreateNote;
+
 export function useCreateNote(
-  _store: unknown,
-  _accountId: string | null,
-  _workspaceId: string,
-  onError?: (message: string | null) => void,
-  onCreationStart?: () => (message: string | null) => boolean | void,
-) {
+  ...[, , , onError, onCreationStart]: Parameters<CreateNoteHook>
+): Pick<ReturnType<CreateNoteHook>, 'create' | 'error'> {
   return {
-    create: (folder: string, text?: string, name?: string): void => {
+    create: (folder = '', text, name) => {
       creations.push(
         name === undefined ? { folder, text } : { folder, text, name },
       );

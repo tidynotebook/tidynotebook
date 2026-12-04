@@ -11,7 +11,7 @@
  * it cannot be a utility class. This module decides those numbers. Every
  * other decision of an overlay, its colour, its edge, its radius, its padding
  * and its depth, stays in the named scales. See
- * [decision 0058](../../../docs/decisions/0058-an-overlay-is-placed-on-the-screen.md).
+ * [decision 0058](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0058-an-overlay-is-placed-on-the-screen.md).
  *
  * The room is the visible part of the screen (`./visible-area.ts`), so a menu
  * that opens while the keyboard of a phone is up stays above the keyboard.

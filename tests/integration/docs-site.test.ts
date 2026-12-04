@@ -83,13 +83,11 @@ const pages = await Promise.all(
 const idsOf = (html: string): Set<string> =>
   new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1] ?? ''));
 
-await test('the repository guide uses source links without a hosted site claim', async () => {
+await test('the README links to the repository guide and names its build command', async () => {
   const readme = await readFile(join(root, 'README.md'), 'utf8');
   assert.match(readme, /\[docs\/guide\/\]\(docs\/guide\/README\.md\)/);
-  assert.match(
-    readme,
-    /\[The documentation site\]\(docs\/development\/docs-site\.md\)/,
-  );
+  assert.match(readme, /\[Documentation\]\(docs\/README\.md\)/);
+  assert.match(readme, /`pnpm docs:build`/);
 });
 
 await test('the built documentation site', async (t) => {

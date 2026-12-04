@@ -15,9 +15,8 @@
  * A directory that `.gitignore` names is therefore never opened, whoever owns
  * it, and a file that a contributor just wrote is still checked.
  *
- * A symbolic link is left out. `.claude/skills/` links to `.agents/skills/`,
- * and Prettier refuses a link that is named explicitly. The file behind it is
- * in the list under its own name.
+ * Prettier refuses a symbolic link named explicitly. Pass the tracked target
+ * under its own name.
  *
  * Usage: `node tools/format.mjs --check` or `node tools/format.mjs --write`.
  */

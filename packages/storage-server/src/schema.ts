@@ -1321,8 +1321,8 @@ export const publicationReports = pgTable(
  *
  * These tables are not scoped by a workspace. Sign-in has to find a user by an
  * address before any identity exists, so no row policy can narrow them by the
- * account of the transaction. `docs/development/identity.md` records that
- * exception and the table rights that bound it.
+ * account of the transaction. The migration grants access to the identity
+ * service role so workspace queries cannot use these tables.
  */
 export const authUser = pgTable('auth_user', {
   id: text('id').primaryKey(),

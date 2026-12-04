@@ -5,7 +5,7 @@
  * check, the trusted list of the identity routes, and the Host allowlist all
  * read that one list, so no two of them can answer "is this origin ours" with
  * a different set. See
- * [decision 0039](../../../docs/decisions/0039-one-list-of-served-origins.md).
+ * [decision 0039](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0039-one-list-of-served-origins.md).
  *
  * The operator names each origin in full. This module adds no scheme and no
  * port, and it refuses a value that is not exactly one origin.

@@ -47,9 +47,9 @@ export async function filesIn(directory) {
  * The files that git tracks, plus the new ones it would track.
  *
  * A directory that `.gitignore` names is never opened, whoever owns it, and a
- * file that a contributor just wrote is still listed. A symbolic link and a
- * submodule are left out: `.claude/skills/` links to `.agents/skills/`, and
- * the file behind the link is in the list under its own name.
+ * file that a contributor just wrote is still listed. Skip symbolic links
+ * and submodules to avoid scanning the same file twice or crossing into a
+ * different checkout.
  *
  * @param {string} directory
  * @returns {string[]} Paths relative to the directory.

@@ -32,8 +32,8 @@
       type="font/woff2"
       crossorigin
     />
-    <!-- The build writes one link for each icon it emits, at an address that
-         follows the bytes of that icon. See decision 0074. -->
+    <!-- The build gives each icon a URL based on its bytes so a browser
+         cannot reuse a cached icon after the image changes. -->
     __NOTESAPP_ICON_LINKS__
     <title>__NOTESAPP_PRODUCT_NAME__</title>
     <script>

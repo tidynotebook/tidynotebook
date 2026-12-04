@@ -426,7 +426,7 @@ Each item is one pull request that merges and deploys alone.
 
 ## Decisions
 
-[Record 0232](../../decisions/0232-every-core-email-has-html-and-plain-text.md)
+[Record 0232](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0232-every-core-email-has-html-and-plain-text.md)
 amends record 0141 for core email. It was approved by the orchestrator on the
 owner's delegation, 2026-10-22. The shared renderer is
 `apps/server/src/auth/email-template.ts`. `MailMessage` requires both parts.
@@ -440,5 +440,5 @@ orchestrator's instruction, using an approved `@bhu.sh` inbox. No outside email
 is sent during implementation. The review HTML above is the original proposal;
 the PR screenshots show the implemented emails.
 
-The [Proton dark mode follow-up](proton-dark-mode.md) records the client source
+The [Proton dark mode follow-up](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/design/028-emails-and-link-previews/proton-dark-mode.md) records the client source
 review, the forced-colour fix and the separate cloud mirror changes.

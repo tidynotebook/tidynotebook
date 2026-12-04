@@ -225,6 +225,11 @@ A restore puts one backup into a new, empty installation. It never replaces
 data that exists. The easiest way is a fresh installation that has started
 once and has no notes.
 
+Record the exact target installation and archive. Run the verification above
+with the saved key and installation identity. If a restore may have written
+part of the archive, inspect the target state before trying again. Keep the
+partial target until the operator decides how to recover it.
+
 The script refuses to run when the database already has a workspace or the
 storage folder is not empty. With S3, it also refuses a bucket that contains
 any object. Use a dedicated empty target bucket, a new empty database, and an

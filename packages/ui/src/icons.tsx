@@ -13,7 +13,7 @@
  * `./index.ts` is what keeps the set and its exports in step.
  *
  * See
- * [decision 0065](../../../docs/decisions/0065-one-recipe-for-a-control-and-one-grid-for-an-icon.md).
+ * [decision 0065](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0065-one-recipe-for-a-control-and-one-grid-for-an-icon.md).
  */
 import type { ReactNode } from 'react';
 import { defaultIconSize, iconAttributes } from './icon-grid.ts';

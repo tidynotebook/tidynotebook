@@ -104,7 +104,7 @@ export type ServerConfig = {
    * It is the first entry of `servedOrigins`. It decides the base URL of the
    * identity routes and the secure cookie flag. It does not decide the
    * listening socket, which `listen` below holds. See
-   * [decision 0042](../../../docs/decisions/0042-the-listening-socket-is-not-the-public-origin.md).
+   * [decision 0042](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0042-the-listening-socket-is-not-the-public-origin.md).
    */
   readonly origin: string;
   /** Optional support address shown in every email (record 0232). */
@@ -143,8 +143,8 @@ export type ServerConfig = {
    * It is the one list. The cookie write check, the trusted list of the
    * identity routes, and the Host allowlist all read it, and only an
    * `application` origin is trusted for a write. See
-   * [decision 0039](../../../docs/decisions/0039-one-list-of-served-origins.md)
-   * and [record 0118](../../../docs/decisions/0118-a-published-page-of-a-public-installation-has-its-own-origin.md).
+   * [decision 0039](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0039-one-list-of-served-origins.md)
+   * and [record 0118](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0118-a-published-page-of-a-public-installation-has-its-own-origin.md).
    */
   readonly servedOrigins: readonly ServedOrigin[];
   /**
@@ -163,7 +163,7 @@ export type ServerConfig = {
    * An empty list trusts nothing, so the client address is the peer address
    * of the socket. `apps/server/src/trusted-proxies.ts` builds the list and
    * `apps/server/src/app.ts` gives it to Fastify. See
-   * [decision 0043](../../../docs/decisions/0043-one-decider-of-the-client-address.md).
+   * [decision 0043](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0043-one-decider-of-the-client-address.md).
    */
   readonly trustedProxies: readonly string[];
   /** Level of the structured log. `silent` disables logging. */
@@ -619,7 +619,7 @@ const multipartEnvelopeBytes = 5 * mebibyte;
  * a container and reaches the network through an address that it cannot know.
  * The image and the Compose file both publish port 3000 of that container on
  * the loopback address of the host. See
- * [decision 0042](../../../docs/decisions/0042-the-listening-socket-is-not-the-public-origin.md).
+ * [decision 0042](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0042-the-listening-socket-is-not-the-public-origin.md).
  */
 const defaultListenHost = '0.0.0.0';
 const defaultListenPort = 3000;

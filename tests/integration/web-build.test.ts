@@ -217,8 +217,7 @@ await test('the shell and the manifest name icons that the build wrote', async (
   }
   assert.equal(named.length, appIcons.length);
   for (const address of named) {
-    // A fixed address is what a stale cache entry answers, so no icon keeps
-    // one. See decision 0074.
+    // A changed icon needs a new URL so the browser fetches the new bytes.
     assert.ok(address.startsWith(hashedDirectory), address);
     assert.ok(emitted.has(address), address);
   }

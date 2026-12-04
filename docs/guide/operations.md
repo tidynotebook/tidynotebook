@@ -427,6 +427,30 @@ The four health and readiness addresses answer any host, because a platform
 such as Railway checks a container with a host name of its own. Their answers
 hold no address and set no cookie.
 
+Check the named installation with the readiness request above. For host disk
+checks, use `tools/ops/check-host.sh --help` and pass the installation's actual
+data, backup, and temporary paths. Use [Backup and restore](backup-and-restore.md)
+to create or verify an archive. Record the target and check results without
+secret values.
+
+## Change an installation credential
+
+Identify the installation, the credential, and each consumer. Check current
+readiness and the secret file mode. Save the old secret in a protected recovery
+file. Create the replacement in a new protected file.
+
+For a database role, change the password with the database administration
+procedure and prove that the role can make a new connection. For an operator
+token, update its named consumers. Check the effect on sessions before an
+authentication secret change. For a backup key, retain each old key for its
+archives and verify a new archive with the replacement key.
+
+Reload the named services. Check readiness and make a request that uses the
+new credential from each consumer. Revoke the old credential after these
+checks pass. If a password change or revoke has an uncertain result, read the
+target state before retrying. Record the target, consumers, protected file
+locations, check results, and revocation state without secret values.
+
 ## Stopping the server
 
 `docker compose stop` and `docker compose down` send a stop signal to the
@@ -447,6 +471,11 @@ The container health check accepts the readiness answer of a server that
 stops, so a normal stop does not mark the container unhealthy. The Compose file
 gives the container more time than the deadline, so Docker never ends a stop
 that still runs.
+
+To retire a named installation, verify its backup and record where it is kept.
+In its Compose project, stop the specified service with `docker compose stop app`
+and check its stopped state with `docker compose ps -a app`. Keep the database,
+objects, backups, and credentials. Any permanent removal needs explicit scope.
 
 ## Uploads and imports
 

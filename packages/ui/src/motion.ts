@@ -13,7 +13,7 @@
  * refuses a transition, a duration, and an easing utility everywhere else.
  *
  * See
- * [decision 0054](../../../docs/decisions/0054-motion-is-a-named-scale-in-one-module.md).
+ * [decision 0054](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0054-motion-is-a-named-scale-in-one-module.md).
  */
 
 /**

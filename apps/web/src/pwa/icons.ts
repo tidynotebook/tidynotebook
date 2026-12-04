@@ -10,7 +10,7 @@
  * answers nothing. A fixed address was pinned for a year by
  * `apps/server/src/plugins/static-assets.ts`, and an installed icon on an
  * iPhone stayed at the drawing of the deployment that first served it. See
- * [decision 0074](../../../../docs/decisions/0074-the-build-names-every-cached-asset.md).
+ * [decision 0074](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0074-the-build-names-every-cached-asset.md).
  *
  * This module is pure. `vite.config.ts` reads the bytes and holds the effects.
  */

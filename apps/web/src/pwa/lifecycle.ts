@@ -127,7 +127,7 @@ export function describeStorageFailure(error: unknown): string {
  * that the document needs for its own modules, and the screen waits behind the
  * worker. The `load` event is the point where the document has what it asked
  * for, so the worker starts there and the person sees the screen first. See
- * [decision 0044](../../../../docs/decisions/0044-the-worker-stays-out-of-the-first-load.md).
+ * [decision 0044](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0044-the-worker-stays-out-of-the-first-load.md).
  *
  * Safe to call where no worker is supported and where there is no document.
  */

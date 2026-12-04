@@ -28,7 +28,7 @@
  * whole load and the worker controls the next navigation instead. Its precache
  * takes at most half of the connections that a browser opens to one host, so
  * the page keeps a share of them for its own modules. See
- * [decision 0044](../../../../docs/decisions/0044-the-worker-stays-out-of-the-first-load.md).
+ * [decision 0044](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0044-the-worker-stays-out-of-the-first-load.md).
  */
 import {
   showPushMessage,

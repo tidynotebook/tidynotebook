@@ -6,12 +6,12 @@
  * account. The frame cannot know those actions, because they belong to the
  * screen, and the screen cannot reach the header, because it renders below
  * it. This module is the one link between the two. See
- * [decision 0064](../../../../docs/decisions/0064-the-frame-header-is-the-context-of-the-route.md).
+ * [decision 0064](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0064-the-frame-header-is-the-context-of-the-route.md).
  *
  * The last part of the breadcrumb is the second place. It names the route, so
  * a route that writes that name itself, such as the note route with its name
  * field, claims the part and the frame draws no word of its own. See
- * [decision 0069](../../../../docs/decisions/0069-the-note-name-is-the-last-part-of-the-breadcrumb.md).
+ * [decision 0069](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0069-the-note-name-is-the-last-part-of-the-breadcrumb.md).
  *
  * A slot is a portal and not a node held in state. A route passes a new
  * element on every render, so a provider that kept the element in state would

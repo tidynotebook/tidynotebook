@@ -19,7 +19,7 @@
  * handler of the worker deletes the older one. A fixed name kept an entry
  * whose address never changes, such as `/index.html`, until the browser
  * evicted it. See
- * [decision 0045](../../../../docs/decisions/0045-the-build-names-the-precache.md).
+ * [decision 0045](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0045-the-build-names-the-precache.md).
  */
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';

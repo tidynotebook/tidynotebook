@@ -25,7 +25,7 @@ access to the database or the disk.
 - **Passwords:** the operator cannot read a password. The database stores a
   password as a hash. Only the identity database role can reach the hash, and
   the application role cannot read that table. See
-  [Accounts and identity](../development/identity.md).
+  [Accounts and identity](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/development/identity.md).
 
 ## What the product expects from you
 
