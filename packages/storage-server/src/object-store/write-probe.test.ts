@@ -1,13 +1,8 @@
 /** Checks the readiness probe of an S3 store (record 0192). */
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
 import test from 'node:test';
-import {
-  DeleteObjectCommand,
-  GetObjectCommand,
-  HeadBucketCommand,
-  PutObjectCommand,
-  S3Client,
-} from '@aws-sdk/client-s3';
 import { openS3ObjectStore } from './s3-store.ts';
 import {
   createWriteProbe,
@@ -103,29 +98,50 @@ await test(
     const writtenKeys: string[] = [];
     const twoWrites = Promise.withResolvers<void>();
     const finishWrites = Promise.withResolvers<void>();
-    t.mock.method(S3Client.prototype, 'send', async (command: unknown) => {
-      if (command instanceof HeadBucketCommand) return {};
-      if (command instanceof PutObjectCommand) {
-        const { Key, Body } = command.input;
-        assert.ok(Key && typeof Body === 'string');
-        objects.set(Key, Body);
-        writtenKeys.push(Key);
-        if (writtenKeys.length === 2) twoWrites.resolve();
-        await finishWrites.promise;
-        return {};
+    const server = createServer((request, response) => {
+      const key = new URL(request.url ?? '/', 'http://localhost').pathname;
+      switch (request.method) {
+        case 'HEAD':
+          response.end();
+          break;
+        case 'PUT': {
+          let body = '';
+          request.setEncoding('utf8');
+          request.on('data', (chunk: string) => {
+            body += chunk;
+          });
+          request.on('end', () => {
+            objects.set(key, body);
+            writtenKeys.push(key);
+            if (new Set(writtenKeys).size === 2) twoWrites.resolve();
+            void finishWrites.promise.then(() => response.end());
+          });
+          break;
+        }
+        case 'GET':
+          response.end(objects.get(key) ?? '');
+          break;
+        case 'DELETE':
+          objects.delete(key);
+          response.writeHead(204).end();
+          break;
+        default:
+          response.writeHead(405).end();
       }
-      if (command instanceof GetObjectCommand) {
-        const contents = objects.get(command.input.Key ?? '');
-        return { Body: { transformToString: async () => contents ?? '' } };
-      }
-      assert.ok(command instanceof DeleteObjectCommand);
-      objects.delete(command.input.Key ?? '');
-      return {};
     });
+    t.after(() => {
+      finishWrites.resolve();
+      server.close();
+      server.closeAllConnections();
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
     const settings = {
       bucket: 'probe-test',
       region: 'us-east-1',
-      endpoint: null,
+      endpoint: `http://127.0.0.1:${address.port}`,
       accessKeyId: 'test',
       secretAccessKey: 'test',
     };
