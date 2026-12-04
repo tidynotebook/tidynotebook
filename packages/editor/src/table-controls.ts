@@ -101,7 +101,10 @@ function handle(kind: 'row' | 'column'): HTMLButtonElement {
   button.className = `cm-np-table-handle cm-np-table-handle-${kind}`;
   button.tabIndex = -1;
   button.setAttribute('aria-label', label);
-  button.title = label;
+  button.dataset['tooltip'] =
+    kind === 'row'
+      ? 'Drag row or open row actions'
+      : 'Drag column or open column actions';
   const grip = document.createElement('span');
   grip.className = 'cm-np-table-grip';
   grip.append(glyph('cm-np-table-control-mark', gripParts(kind === 'row')));
@@ -118,7 +121,7 @@ function addBar(kind: 'row' | 'column'): HTMLButtonElement {
   button.className = `cm-np-table-add cm-np-table-add-${kind}`;
   button.tabIndex = -1;
   button.setAttribute('aria-label', label);
-  button.title = label;
+  button.dataset['tooltip'] = kind === 'row' ? 'Add row' : 'Add column';
   button.append(glyph('cm-np-table-control-mark', plusParts));
   return button;
 }

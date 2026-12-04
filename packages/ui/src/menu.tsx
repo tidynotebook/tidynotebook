@@ -1,5 +1,4 @@
 import { rowActionVisibility } from './icon-button.tsx';
-import { showControlTooltip } from './control-tooltip-intent.ts';
 import { Stack, Inset, Divider, FieldValue } from './primitives.tsx';
 import { listRowClasses } from './layout.tsx';
 import { usePhonePicker } from './use-phone-picker.ts';
@@ -423,7 +422,7 @@ export function Menu({
   trigger = 'default',
   align = trigger === 'property' ? 'start' : 'end',
   triggerClassName,
-  tooltipAbove = false,
+  tooltip,
   compact = false,
   children,
   sheetTitle = label,
@@ -467,7 +466,7 @@ export function Menu({
     | 'content-edge'
     | 'default';
   readonly triggerClassName?: string | undefined;
-  readonly tooltipAbove?: boolean;
+  readonly tooltip?: string | undefined;
   /**
    * Keeps the touch target of the trigger and draws a smaller surface inside
    * it, the way a compact `Button` does.
@@ -601,14 +600,7 @@ export function Menu({
           // to say that it opens the workspace menu. The visible text stays
           // inside the name, so speech input still reaches it.
           aria-label={label}
-          // A trigger with visible text needs no tooltip. An icon-only one does,
-          // because nothing else on the screen states its purpose.
-          title={children === undefined ? label : undefined}
-          data-tooltip-above={tooltipAbove ? '' : undefined}
-          onFocus={children === undefined ? showControlTooltip : undefined}
-          onPointerEnter={
-            children === undefined ? showControlTooltip : undefined
-          }
+          data-tooltip={tooltip}
           onClick={(event) => {
             setOpening(open ? null : [0, event.detail === 0]);
           }}

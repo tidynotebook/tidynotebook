@@ -91,6 +91,7 @@ export function SidebarViewBar({
               size="rail"
               glyph={viewIcons[candidate]}
               label={sidebarViewLabels[candidate]}
+              tooltip={sidebarViewLabels[candidate]}
               id={candidate === 'tasks' ? taskRailButtonId : undefined}
               aria-labelledby={
                 candidate === 'tasks'
@@ -139,6 +140,7 @@ export function SidebarViewBar({
               size="rail"
               glyph={item.icon}
               label={item.name}
+              tooltip={item.name}
               current={current}
               render={(props) => (
                 <Link

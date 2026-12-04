@@ -882,39 +882,6 @@ export function calendarNoteMarkClassName(): string {
   return 'pointer-events-none absolute bottom-0.5 size-1 rounded-full bg-muted forced-colors:border forced-colors:border-current';
 }
 
-/** The accessible name and the tooltip of one button. */
-export type ButtonName = {
-  readonly ariaLabel: string | undefined;
-  readonly title: string | undefined;
-};
-
-/**
- * How a button names itself.
- *
- * A `label` names the button whether or not the button also shows text. One
- * word on a row of a list, such as `Restore` or `Delete`, names
- * the action and never the row it acts on, so every row of that list carried
- * the same name while a label given to a button with text was dropped.
- *
- * WCAG 2.5.3 Label in Name still holds, and the caller holds it: a label for
- * a button that also shows text starts with that exact text, so speech input
- * reaches the control by the words a person reads on it.
- *
- * A tooltip belongs to an icon-only button alone. A button with visible text
- * already states its purpose on the screen, so a tooltip there repeats it. An
- * explicit `title` wins, because a caller can have a reason for one.
- */
-export function buttonName(options: {
-  readonly label?: string | undefined;
-  readonly title?: string | undefined;
-  readonly hasText: boolean;
-}): ButtonName {
-  return {
-    ariaLabel: options.label,
-    title: options.title ?? (options.hasText ? undefined : options.label),
-  };
-}
-
 /**
  * The approved history controls are tools of the format row.
  *

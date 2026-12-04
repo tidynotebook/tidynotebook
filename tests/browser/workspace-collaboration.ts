@@ -430,7 +430,11 @@ try {
     .waitFor();
   assert.equal(
     await avatarColor(
-      owner.locator('[title="Casey Editor"] [data-presence-slot]').first(),
+      owner
+        .getByText('Casey Editor', { exact: true })
+        .first()
+        .locator('..')
+        .locator('[data-presence-slot]'),
     ),
     caseyColor,
   );

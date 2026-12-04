@@ -153,7 +153,7 @@ export function DeleteToast({
         variant="secondary"
         size="compact"
         aria-disabled={busy}
-        title={restoreLabel}
+        label={busy ? undefined : restoreLabel}
         onClick={restore}
       >
         {busy ? 'Restoring' : 'Restore'}

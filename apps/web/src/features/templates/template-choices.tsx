@@ -291,7 +291,6 @@ export default function TemplateChoices({
           </h2>
           <button
             type="button"
-            title="Manage templates"
             onClick={manage}
             className={buttonClassName({ variant: 'ghost', size: 'compact' })}
           >

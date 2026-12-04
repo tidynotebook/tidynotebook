@@ -18,7 +18,6 @@ import {
   badgeClassName,
   bareFieldClassName,
   buttonClassName,
-  buttonName,
   calendarDayClassName,
   calendarNoteMarkClassName,
   checkboxClassNames,
@@ -621,40 +620,6 @@ await test('a key cap is the quietest step in the code face', () => {
 await test('a badge sits on a surface the contrast test holds', () => {
   assert.ok(badgeClassName().includes('bg-active'));
   assert.ok(badgeClassName().includes('text-muted'));
-});
-
-await test('a label reaches a button that has no text', () => {
-  const name = buttonName({ label: 'Close navigation', hasText: false });
-  assert.equal(name.ariaLabel, 'Close navigation');
-  assert.equal(name.title, 'Close navigation');
-});
-
-await test('a label reaches a button that also has text', () => {
-  // The row actions of Trash and of the attention screen each show one word
-  // and act on one note, so the label is the only thing that tells two rows
-  // apart. Dropping it gave every row of the list the same name.
-  const name = buttonName({ label: 'Restore Shopping list', hasText: true });
-  assert.equal(name.ariaLabel, 'Restore Shopping list');
-});
-
-await test('a button with text carries no tooltip of its own', () => {
-  const name = buttonName({ label: 'Restore Shopping list', hasText: true });
-  assert.equal(name.title, undefined);
-});
-
-await test('an explicit title wins over the label', () => {
-  const name = buttonName({
-    label: 'Restore Shopping list',
-    title: 'Restore this note',
-    hasText: true,
-  });
-  assert.equal(name.title, 'Restore this note');
-});
-
-await test('a button with no label names itself by its text alone', () => {
-  const name = buttonName({ hasText: true });
-  assert.equal(name.ariaLabel, undefined);
-  assert.equal(name.title, undefined);
 });
 
 await test('a row that destroys something reads in the danger tone', () => {

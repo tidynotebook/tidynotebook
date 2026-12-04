@@ -810,7 +810,7 @@ class RichWidgetType extends WidgetType {
       open.type = 'button';
       open.className = `${imageOpenClassName} ${focusOutline}`;
       open.setAttribute('aria-label', label);
-      open.title = label;
+      open.dataset['tooltip'] = 'Open image viewer';
       open.addEventListener('click', (): void => {
         const editor = this.editor;
         const source = this.widget.source;

@@ -33,7 +33,7 @@ function iconRow(): string {
 await test('the template action is the third icon of the sidebar row', () => {
   const row = iconRow();
   const order = [
-    'title="New note"',
+    ': `New note in ${selectedFolder}`',
     'label="New folder"',
     'label="New note from template"',
     'label="Sort notes"',
@@ -51,7 +51,7 @@ await test('the template action is the third icon of the sidebar row', () => {
   for (const part of [
     'variant="ghost"',
     'size="toolbar"',
-    'title="New note from template"',
+    'tooltip="New note from template"',
     "glyph={actionIcon('template')}",
     'onClick={() => onFromTemplate(selectedFolder)}',
   ])

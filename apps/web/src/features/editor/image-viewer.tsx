@@ -645,7 +645,7 @@ function ImageViewerBody({
             disabled={idle}
             aria-disabled={scale === 1}
             label={`${zoomPercent(scale)}, reset zoom to 100%`}
-            title="Reset zoom to 100%"
+            tooltip="Reset zoom"
             onClick={() => {
               if (scale !== 1) zoomTo(1);
             }}
@@ -719,7 +719,7 @@ function ImageViewerBody({
                   rel="noopener noreferrer"
                   referrerPolicy="no-referrer"
                   aria-label={imageActionLabels[action]}
-                  title={imageActionLabels[action]}
+                  data-tooltip={imageActionLabels[action]}
                 >
                   {actionIcon(action)}
                 </a>
@@ -728,6 +728,7 @@ function ImageViewerBody({
                   key={action}
                   variant="ghost"
                   label={imageActionLabels[action]}
+                  tooltip={imageActionLabels[action]}
                   glyph={actionIcon(action)}
                   disabled={actionNeedsPicture(action) && idle}
                   onClick={() => {

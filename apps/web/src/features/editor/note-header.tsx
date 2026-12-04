@@ -71,7 +71,7 @@ export function NoteHeader({
       <HeaderLeaf>
         <span
           className={noteNameReadOnlyClassName}
-          title={name}
+          data-tooltip={name}
           data-note-header-title=""
         >
           {name}

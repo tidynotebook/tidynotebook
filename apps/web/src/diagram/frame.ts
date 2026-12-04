@@ -641,7 +641,7 @@ export function createDiagramFrame(options: DiagramFrameOptions): {
 
     const iframe = document.createElement('iframe');
     iframe.className = 'notes-diagram-frame';
-    iframe.setAttribute('title', 'Diagram preview');
+    iframe.setAttribute('aria-label', 'Diagram preview');
     iframe.setAttribute('tabindex', '-1');
     iframe.setAttribute('sandbox', 'allow-scripts');
     iframe.setAttribute('referrerpolicy', 'no-referrer');

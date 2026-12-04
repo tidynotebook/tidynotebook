@@ -77,7 +77,7 @@ export function TaskSortMenu({
       icon={<SortIcon />}
       trigger="toolbar"
       triggerClassName="size-control"
-      tooltipAbove
+      tooltip="Sort tasks"
       items={items}
     />
   );
