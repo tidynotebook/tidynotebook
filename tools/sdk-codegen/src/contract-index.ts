@@ -19,7 +19,7 @@ const httpMethods = [
 
 export type HttpMethod = (typeof httpMethods)[number];
 
-export type ParameterLocation = 'path' | 'query' | 'header' | 'cookie';
+export type ParameterLocation = 'path' | 'query' | 'header';
 
 export type ParameterSerialization = {
   name: string;
@@ -153,12 +153,7 @@ function isHttpMethod(value: string): value is HttpMethod {
 }
 
 function isParameterLocation(value: string): value is ParameterLocation {
-  return ['path', 'query', 'header', 'cookie'].includes(value);
-}
-
-/** OpenAPI default serialization, stated explicitly so nothing is implied. */
-function defaultStyle(location: ParameterLocation): string {
-  return location === 'query' || location === 'cookie' ? 'form' : 'simple';
+  return ['path', 'query', 'header'].includes(value);
 }
 
 function objectSchema(
@@ -188,6 +183,8 @@ function readParameters(
   return raw.map((entry, position) => {
     const parameter = asRecord(entry, `${where} parameter ${position}`);
     const location = asString(parameter.in, `${where} parameter in`);
+    if (location === 'cookie')
+      fail(`${where} must declare cookies through a security scheme.`);
     if (!isParameterLocation(location))
       fail(`${where} parameter uses unsupported location ${location}.`);
     const required = parameter.required === true || location === 'path';
@@ -197,10 +194,7 @@ function readParameters(
       fail(
         `${where} parameter ${asString(parameter.name, 'name')} must set style and explode.`,
       );
-    const style = asString(
-      parameter.style ?? defaultStyle(location),
-      `${where} parameter style`,
-    );
+    const style = asString(parameter.style, `${where} parameter style`);
     return {
       name: asString(parameter.name, `${where} parameter name`),
       location,
@@ -226,7 +220,6 @@ function requestSchemas(
     header: { properties: {}, required: [] },
   };
   parameters.forEach((parameter, position) => {
-    if (parameter.location === 'cookie') return;
     const group = groups[parameter.location];
     // Node lowercases every received header name.
     const key =

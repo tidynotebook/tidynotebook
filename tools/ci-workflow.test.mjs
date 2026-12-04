@@ -76,11 +76,11 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
     String(fetchComparison?.run),
     'git fetch --depth=1 --no-tags origin "$COMPARISON_BASE"',
   );
-  const migrationHistory = staticActions.find(
-    (step) => step.name === 'Check migration history',
+  const protectedHistory = staticActions.find(
+    (step) => step.name === 'Check protected history',
   );
   assert.equal(
-    record(migrationHistory?.env).COMPARISON_BASE,
+    record(protectedHistory?.env).COMPARISON_BASE,
     '${{ needs.scope.outputs.comparison }}',
   );
   const documents = staticSteps
