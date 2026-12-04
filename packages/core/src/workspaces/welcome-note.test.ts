@@ -127,6 +127,7 @@ function fakeStore(code: DomainErrorCode | null, state: Partial<State> = {}) {
     startSnapshot: unused,
     snapshotPage: unused,
     syncChanges: unused,
+    changeSummaries: unused,
   };
   const store: WelcomeNoteStore = {
     pendingWelcomeNote: () => Promise.resolve(true),

@@ -805,3 +805,10 @@ export type {
   NotificationWork,
   SendResult,
 } from './tasks/notifications.ts';
+export {
+  listWorkspaceChanges,
+  type ChangePosition,
+  type ChangeSummary,
+  type ChangeSummaryPage,
+  type ChangeSummaryQuery,
+} from './files/change-summary.ts';

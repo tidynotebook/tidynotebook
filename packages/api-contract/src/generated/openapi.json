@@ -4980,6 +4980,194 @@
         }
       }
     },
+    "/api/workspaces/{workspaceId}/changes": {
+      "get": {
+        "operationId": "listWorkspaceChanges",
+        "summary": "Read a page of note and task changes.",
+        "description": "Returns workspace change summaries in commit order. Give since to read retained history or cursor to continue a previous read. With neither, returns a checkpoint for future changes. Keep the same workspace and area when sending nextCursor. Only areas that the caller can read are returned.",
+        "tags": [
+          "files"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/SyncLimit"
+          },
+          {
+            "name": "area",
+            "in": "query",
+            "style": "form",
+            "explode": true,
+            "description": "Read notes, tasks, or both areas if granted.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "notes",
+                "tasks"
+              ]
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "style": "form",
+            "explode": true,
+            "description": "Earliest time to read, inclusive.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "style": "form",
+            "explode": true,
+            "description": "Opaque nextCursor from a previous response.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of change summaries and its continuation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "workspaceId",
+                    "area",
+                    "changes",
+                    "nextCursor",
+                    "hasMore"
+                  ],
+                  "properties": {
+                    "workspaceId": {
+                      "$ref": "#/components/schemas/Uuid"
+                    },
+                    "area": {
+                      "type": "string",
+                      "enum": [
+                        "all",
+                        "notes",
+                        "tasks"
+                      ]
+                    },
+                    "nextCursor": {
+                      "type": "string"
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    },
+                    "changes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "kind",
+                          "at"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "note",
+                              "attachment",
+                              "file_purge",
+                              "task",
+                              "task_completion",
+                              "task_reopen",
+                              "task_purge"
+                            ]
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "fileId": {
+                            "$ref": "#/components/schemas/Uuid"
+                          },
+                          "version": {
+                            "$ref": "#/components/schemas/Uuid"
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "deleted": {
+                            "type": "boolean"
+                          },
+                          "taskId": {
+                            "$ref": "#/components/schemas/Uuid"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "revision": {
+                            "type": "integer"
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "open",
+                              "completed"
+                            ]
+                          },
+                          "completionId": {
+                            "$ref": "#/components/schemas/Uuid"
+                          },
+                          "occurrenceId": {
+                            "$ref": "#/components/schemas/Uuid"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "410": {
+            "$ref": "#/components/responses/SnapshotRequired"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
     "/api/workspaces/{workspaceId}/changesets": {
       "post": {
         "operationId": "commitChangeset",

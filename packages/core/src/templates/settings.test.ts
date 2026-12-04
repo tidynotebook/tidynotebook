@@ -81,6 +81,7 @@ function fakeStore(): WorkspaceStore & {
     startSnapshot: unused,
     snapshotPage: unused,
     syncChanges: unused,
+    changeSummaries: unused,
   });
   return {
     stored,

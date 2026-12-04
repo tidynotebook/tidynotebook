@@ -11,6 +11,10 @@
  * use case runs its reads and its `accept` call inside that one transaction.
  */
 import type { TaskRepository } from '../tasks/repository.ts';
+import type {
+  ChangeSummaryPage,
+  ChangeSummaryQuery,
+} from './change-summary.ts';
 import type { Task, TaskCompletion } from '../tasks/model.ts';
 import type { Actor, Role } from '../identity/actor.ts';
 import type {
@@ -488,6 +492,9 @@ export type WorkspaceTransaction = {
     version?: number,
     areas?: SyncAreas,
   ): Promise<SyncChangeFeed>;
+  changeSummaries(
+    query: ChangeSummaryQuery,
+  ): Promise<Result<ChangeSummaryPage>>;
 };
 
 /** One historic revision item for history listing. */

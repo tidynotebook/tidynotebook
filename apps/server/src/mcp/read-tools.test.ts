@@ -261,6 +261,13 @@ await test('each MCP read tool projects valid REST responses', async () => {
   };
   const reference = { fileId, path: file.path, revisionId: version };
   const excerpt = [{ text: 'Text', marked: true }];
+  const changes = {
+    workspaceId,
+    area: 'notes',
+    changes: [],
+    nextCursor: 'next',
+    hasMore: false,
+  };
   const data: Partial<Record<OperationId, unknown>> = {
     listWorkspaces: {
       workspaces: [{ ...workspace, memberCount: 2 }],
@@ -271,6 +278,7 @@ await test('each MCP read tool projects valid REST responses', async () => {
     getRevision: noteHead,
     searchFiles: { hits: [{ ...reference, excerpt }] },
     listBacklinks: { backlinks: [reference], nextCursor: null },
+    listWorkspaceChanges: changes,
     listHistory: {
       revisions: [
         {
@@ -297,6 +305,7 @@ await test('each MCP read tool projects valid REST responses', async () => {
   const summary = { ...identity, version };
   const read = { ...summary, text: 'Text', offset: 0, nextOffset: null };
   const cases = [
+    ['list_changes', { workspaceId }, ['listWorkspaceChanges'], changes],
     ['list_workspaces', {}, ['listWorkspaces'], { workspaces: [workspace] }],
     [
       'list_notes',

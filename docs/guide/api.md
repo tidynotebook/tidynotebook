@@ -110,6 +110,18 @@ Use `listCompletions` to read saved completions for one workspace. Use
 `listTaskAssignees` to find account IDs and task time zones. That endpoint
 returns current members and uses `nextAfterAccountId` to page.
 
+## Read workspace changes
+
+Use `listWorkspaceChanges` to read ordered note and task change summaries.
+Send an ISO timestamp with a time zone as `since`, or continue a previous
+read with `cursor`. Supply `area=notes` or `area=tasks` to select one area.
+With neither `since` nor `cursor`, the API gives a checkpoint for future
+changes.
+
+Use `nextCursor` with the same workspace and area for the next page or poll.
+If a cursor is older than the retained change history, the response is 410.
+Take a new checkpoint, list the current state, and poll from that checkpoint.
+
 ## Revoke or replace a key
 
 Under **API keys**, each row shows the name, when the key expires, and when the
