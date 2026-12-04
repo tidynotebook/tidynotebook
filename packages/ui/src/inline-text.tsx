@@ -28,12 +28,14 @@ export function WrapText({
 export function MetaFacts({
   facts,
   className = '',
+  as: Tag = 'p',
 }: {
   readonly facts: readonly string[];
   readonly className?: string;
+  readonly as?: 'p' | 'span';
 }): ReactNode {
   return (
-    <p
+    <Tag
       className={`ui-meta-facts flex flex-wrap gap-x-1 gap-y-0 text-secondary text-muted ${className}`}
     >
       {facts.map((fact, index) => (
@@ -42,6 +44,6 @@ export function MetaFacts({
           {index === facts.length - 1 ? '' : ' ·'}
         </span>
       ))}
-    </p>
+    </Tag>
   );
 }

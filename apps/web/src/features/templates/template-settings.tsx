@@ -59,6 +59,7 @@ function FolderField({
         label="Templates folder"
         valueIcon={<FolderIcon />}
         value={settings.folder}
+        stackValueOnPhone
         help={
           files.loading
             ? 'Loading templates'

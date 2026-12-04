@@ -62,6 +62,7 @@ export function DailyTemplatePicker({
             : displayNoteName(note.path.split('/').at(-1) ?? note.path)
         }
         disabled={files.loading}
+        stackValueOnPhone
         onClick={() => setOpen(true)}
       />
       {open ? (

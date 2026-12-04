@@ -518,6 +518,7 @@
 }
 
 @custom-variant glyph (& > svg);
+@custom-variant settings-trailing-icon (& .ui-icon-button:last-child, & .ui-icon-button:last-child > span);
 @custom-variant content-tree (& [role=tree]);
 @custom-variant content-figure-notes-code (& figure.notes-code);
 @custom-variant content-notes-code-label (& .notes-code-label);

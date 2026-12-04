@@ -1,7 +1,5 @@
 import {
-  Inset,
   Stack,
-  RowCopy,
   Button,
   DialogBody,
   DialogFooter,
@@ -33,6 +31,7 @@ import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { useNow } from '../../shell/now.ts';
 import {
   SettingMessage,
+  SettingRow,
   SettingsSection,
   usePhoneSettings,
 } from './settings-section.tsx';
@@ -80,9 +79,11 @@ export function ConnectedAppSettings(): ReactNode {
           error === '' ? (
             <LoadingState label="Loading connected apps" />
           ) : (
-            <Button variant="secondary" onClick={() => setLoad(load + 1)}>
-              Try again
-            </Button>
+            <SettingRow label={null}>
+              <Button variant="secondary" onClick={() => setLoad(load + 1)}>
+                Try again
+              </Button>
+            </SettingRow>
           )
         ) : apps.length === 0 ? (
           <SettingMessage>
@@ -93,45 +94,35 @@ export function ConnectedAppSettings(): ReactNode {
             {apps.map((app) => (
               <ListRow
                 key={app.grantId}
-                className="flex items-center justify-between"
-              >
-                <RowCopy>
-                  <p className="m-0 break-words text-body text-strong">
-                    Name claimed by app: {connectedAppName(app)}
-                  </p>
-                  {phone ? (
-                    <p className="ui-settings-meta m-0 text-secondary text-muted">
-                      {connectedAppIdentity(app)} ·{' '}
-                      {connectedAppFacts(app, now)}
-                    </p>
+                label={`Name claimed by app: ${connectedAppName(app)}`}
+                help={
+                  phone ? (
+                    `${connectedAppIdentity(app)} · ${connectedAppFacts(app, now)}`
                   ) : (
                     <>
-                      <Inset
-                        as="p"
-                        className="break-words text-secondary text-muted"
-                      >
-                        {connectedAppIdentity(app)}
-                      </Inset>
-                      <Inset as="p" className="text-secondary text-muted">
+                      <span className="block">{connectedAppIdentity(app)}</span>
+                      <span className="block">
                         {connectedAppFacts(app, now)}
-                      </Inset>
+                      </span>
                     </>
-                  )}
-                </RowCopy>
-                <Button
-                  variant="secondary"
-                  tone="danger"
-                  label={`Revoke ${connectedAppName(app)}`}
-                  buttonRef={(button) => {
-                    if (button === null)
-                      revokeButtons.current.delete(app.grantId);
-                    else revokeButtons.current.set(app.grantId, button);
-                  }}
-                  onClick={() => setRevoking(app)}
-                >
-                  Revoke
-                </Button>
-              </ListRow>
+                  )
+                }
+                control={
+                  <Button
+                    variant="secondary"
+                    tone="danger"
+                    label={`Revoke ${connectedAppName(app)}`}
+                    buttonRef={(button) => {
+                      if (button === null)
+                        revokeButtons.current.delete(app.grantId);
+                      else revokeButtons.current.set(app.grantId, button);
+                    }}
+                    onClick={() => setRevoking(app)}
+                  >
+                    Revoke
+                  </Button>
+                }
+              />
             ))}
           </Stack>
         )}

@@ -127,7 +127,6 @@ export function NotificationSettings() {
           leading={c.kind === 'ntfy' ? <MailIcon /> : <BellIcon />}
           label={name}
           help={channelHelp}
-          className="[&_[data-setting-help]]:wrap-anywhere"
           stackControlOnPhone
           control={
             <Inline as="span" align="center" gap={2}>
@@ -155,7 +154,6 @@ export function NotificationSettings() {
                 Test
               </Button>
               <IconButton
-                size="row"
                 glyph={<MoreIcon />}
                 label={'Settings for ' + name}
                 onClick={() => {

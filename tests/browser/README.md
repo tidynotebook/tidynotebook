@@ -52,6 +52,11 @@ keyboard test needs at least one note and a folder in the workspace.
   settings.
 - `node tests/browser/lazy-surfaces.ts` checks that action menus and settings
   load on demand while the page and focus stay in place.
+- `node tests/browser/settings-rows.ts` checks the right edges in Profile,
+  the scroll area during editing, the icons beside a long folder value, and
+  the invite menu icon and touch target on a phone. Set `BROWSER_TEST_SESSION`
+  to an agent-browser session signed in as a test workspace owner and set
+  `SETTINGS_WORKSPACE_ID` to that workspace ID.
 
 ## Tasks and notifications
 

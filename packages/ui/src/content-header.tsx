@@ -71,37 +71,6 @@ export function HeaderSlot({
     </span>
   );
 }
-export function RowCopy({
-  children,
-  className = '',
-  ...props
-}: ComponentPropsWithRef<'div'>): ReactNode {
-  return (
-    <Stack
-      {...props}
-      gap={0.5}
-      className={`ui-settings-copy min-w-0 flex-1 ${className}`}
-    >
-      {children}
-    </Stack>
-  );
-}
-export function RowControl({
-  children,
-  className = '',
-  ...props
-}: ComponentPropsWithRef<'div'>): ReactNode {
-  return (
-    <Inline
-      {...props}
-      gap={2}
-      justify="end"
-      className={`ui-settings-control h-7 max-w-3/5 shrink-0 coarse:h-5 ${className}`}
-    >
-      {children}
-    </Inline>
-  );
-}
 /** One group owns its heading and its rows. A title block is another group. */
 export function ContentGroups({
   children,

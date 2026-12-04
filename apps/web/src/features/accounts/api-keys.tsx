@@ -4,7 +4,6 @@ import {
   Inset,
   Stack,
   Inline,
-  RowCopy,
   SectionHeading,
   Button,
   DialogBody,
@@ -40,6 +39,7 @@ import { useNow } from '../../shell/now.ts';
 import { relativeTime } from '../../lib/relative-time.ts';
 import {
   SettingMessage,
+  SettingRow,
   SettingsSection,
   usePhoneSettings,
 } from './settings-section.tsx';
@@ -98,9 +98,11 @@ export function ApiKeySettings(): ReactNode {
         error === '' ? (
           <LoadingState label="Loading API keys" />
         ) : (
-          <Button variant="secondary" onClick={() => setLoad(load + 1)}>
-            Try again
-          </Button>
+          <SettingRow label={null}>
+            <Button variant="secondary" onClick={() => setLoad(load + 1)}>
+              Try again
+            </Button>
+          </SettingRow>
         )
       ) : (
         <>
@@ -127,14 +129,10 @@ export function ApiKeySettings(): ReactNode {
               {keys.map((key) => (
                 <ListRow
                   key={key.keyId}
-                  className="flex items-center justify-between"
-                >
-                  <RowCopy>
-                    <p className="m-0 break-words text-body text-strong">
-                      {key.name}
-                    </p>
+                  label={key.name}
+                  help={
                     <MetaFacts
-                      className="ui-settings-meta"
+                      as="span"
                       facts={[
                         `Created ${relativeTime(key.createdAt, now)}`,
                         key.lastUsedAt === null
@@ -142,17 +140,21 @@ export function ApiKeySettings(): ReactNode {
                           : `Last used ${relativeTime(key.lastUsedAt, now)}`,
                       ]}
                     />
-                  </RowCopy>
-                  <Button
-                    variant="secondary"
-                    tone="danger"
-                    label={`Revoke ${key.name}`}
-                    buttonRef={key === keys[0] ? firstRevokeButton : undefined}
-                    onClick={() => setRevoking(key)}
-                  >
-                    Revoke
-                  </Button>
-                </ListRow>
+                  }
+                  control={
+                    <Button
+                      variant="secondary"
+                      tone="danger"
+                      label={`Revoke ${key.name}`}
+                      buttonRef={
+                        key === keys[0] ? firstRevokeButton : undefined
+                      }
+                      onClick={() => setRevoking(key)}
+                    >
+                      Revoke
+                    </Button>
+                  }
+                />
               ))}
             </Stack>
           )}
@@ -166,7 +168,6 @@ export function ApiKeySettings(): ReactNode {
             <ListRow
               as="button"
               density="setting"
-
               buttonRef={createButton}
               aria-label="Create API key"
               className="text-left"
@@ -175,7 +176,7 @@ export function ApiKeySettings(): ReactNode {
               leading={<PlusIcon />}
               disabled={keys.length >= maxApiKeys}
               onClick={() => setCreating(true)}
-            ></ListRow>
+            />
           ) : null}
         </>
       )}
