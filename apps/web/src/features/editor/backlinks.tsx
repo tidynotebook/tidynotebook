@@ -19,7 +19,7 @@ import { listBacklinks } from '@notesapp/api-client';
 import { localBacklinks, type LocalStore } from '@notesapp/sync';
 
 import { Link } from 'react-router';
-import { displayNoteName } from '../../lib/note-name.ts';
+import { baseNameOf, displayNoteName, folderOf } from '../../lib/note-name.ts';
 import { useFiles } from '../../shell/files.tsx';
 import {
   backlinksEmptyMessage,
@@ -155,18 +155,28 @@ export function Backlinks({
         </p>
       ) : null}
       <Inset pad={0} as="ul" className="list-none">
-        {state.rows.map((item) => (
-          <li key={item.fileId}>
-            <Link
-              className={rowClassName({ contentEdge: true })}
-              to={`/w/${workspaceId}/notes/${item.fileId}`}
-            >
-              <span className="min-w-0 flex-1 truncate">
-                {displayNoteName(item.path)}
-              </span>
-            </Link>
-          </li>
-        ))}
+        {state.rows.map((item) => {
+          const name = displayNoteName(baseNameOf(item.path));
+          const folder = folderOf(item.path);
+          return (
+            <li key={item.fileId}>
+              <Link
+                className={rowClassName({ contentEdge: true })}
+                to={`/w/${workspaceId}/notes/${item.fileId}`}
+                aria-label={folder === '' ? name : `${name}, in ${folder}`}
+              >
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="wrap-anywhere">{name}</span>
+                  {folder === '' ? null : (
+                    <span className="wrap-anywhere text-secondary text-muted">
+                      {folder}
+                    </span>
+                  )}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
       </Inset>
     </Stack>
   );
