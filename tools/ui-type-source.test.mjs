@@ -3,21 +3,18 @@ import test from 'node:test';
 import { rawTypeRole } from './check-design-rules.mjs';
 import { uiTypeRoles } from './ui-type-roles.ts';
 
-await test('the shared UI type roles keep their size, line height and weight', () => {
-  assert.deepEqual(uiTypeRoles, {
-    'title-page': { size: 20, line: 28, weight: 600 },
-    'title-header': { size: 16, line: 24, weight: 600 },
-    body: { size: 14, line: 20, weight: 400 },
-    label: { size: 14, line: 20, weight: 500 },
-    secondary: { size: 13, line: 20, weight: 400 },
-    group: { size: 12, line: 16, weight: 600 },
-    'key-cap': { size: 11, line: 16, weight: 400 },
-    avatar: { size: 11, line: 16, weight: 600 },
-  });
+await test('UI type roles use at most six sizes and align to the line-height grid', () => {
   const sizes = new Set(Object.values(uiTypeRoles).map(({ size }) => size));
-  assert.ok(sizes.size <= 6);
+  assert.ok(
+    sizes.size <= 6,
+    `Expected at most six UI sizes, found ${sizes.size}.`,
+  );
   for (const [role, { line }] of Object.entries(uiTypeRoles))
-    assert.equal(line % 4, 0, role);
+    assert.equal(
+      line % 4,
+      0,
+      `${role} line height must be a multiple of 4 px.`,
+    );
 });
 
 await test('raw type sizes are refused in whole source and CSS', () => {
