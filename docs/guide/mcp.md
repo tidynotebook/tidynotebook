@@ -93,9 +93,10 @@ the client. Check the choices for Notes and Tasks before you select **Allow**.
 
 ## Page through workspaces
 
-Starting in 0.26.0, `list_workspaces` takes `cursor` and `limit`. The default
-limit is 20 and the maximum is 50. Pass `nextCursor` as `cursor` if the result
-includes it. The first call needs no cursor.
+Starting in 0.26.0, `list_workspaces` takes `cursor` and `limit`. MCP lists
+default to 20 results per page. A request for more than 50 returns up to 50.
+Pass `nextCursor` as `cursor` if the result includes it. The first call needs
+no cursor.
 
 Replace `offset` and `nextOffset` with cursors. If you still have an
 account-wide `search_notes` cursor from an earlier version, start the search
@@ -209,6 +210,21 @@ request ID to retry a lost response, even if the date has changed.
 
 The tools use the time zone saved in your account, or UTC if you have not
 saved one. Set `daily.timeZone` to an IANA time zone to choose a different one.
+
+### Use templates, note copies and links
+
+Call `list_notes` with `mode: "templates"` to list notes in your template
+folder. To fill a template for a new note, pass its ID as `templateFileId`
+to `create_note` with the new `path`. To copy a note, pass `copyFromFileId`
+instead. A copy contains the saved text. When the new note is in a different
+folder, the tool updates relative links to keep their targets.
+
+Pass `workspaceId` and `path` to `read_note` to open a note by its stored
+path or its `/notes/<fileId>` link. For a relative Markdown link such as
+`../Reference.md`, also give the source note's path as `fromPath`.
+
+Call `list_notes` with `mode: "attachments"` to list private attachment
+names, paths, file IDs and versions. The tool returns metadata.
 
 ### Restore a note
 

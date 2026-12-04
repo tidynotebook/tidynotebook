@@ -15815,6 +15815,13 @@ export const operations: readonly OperationEntry[] = [
         "required": false,
         "style": "form",
         "explode": true
+      },
+      {
+        "name": "kind",
+        "location": "query",
+        "required": false,
+        "style": "form",
+        "explode": true
       }
     ],
     "request": {
@@ -15840,6 +15847,13 @@ export const operations: readonly OperationEntry[] = [
           "folder": {
             "type": "string",
             "maxLength": 1024
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "note",
+              "attachment"
+            ]
           }
         },
         "additionalProperties": false
@@ -16042,6 +16056,13 @@ export const operations: readonly OperationEntry[] = [
         "explode": true
       },
       {
+        "name": "kind",
+        "location": "query",
+        "required": false,
+        "style": "form",
+        "explode": true
+      },
+      {
         "name": "path",
         "location": "query",
         "required": false,
@@ -16072,6 +16093,13 @@ export const operations: readonly OperationEntry[] = [
           "folder": {
             "type": "string",
             "maxLength": 1024
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "note",
+              "attachment"
+            ]
           },
           "path": {
             "$ref": "https://notesapp.invalid/contract-definitions#/$defs/FilePath"

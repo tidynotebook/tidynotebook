@@ -1,0 +1,8 @@
+name: kind
+in: query
+style: form
+explode: true
+description: Select notes or attachments before pagination.
+schema:
+  type: string
+  enum: [note, attachment]

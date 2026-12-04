@@ -41,6 +41,7 @@ await test('note writes declare their contract operations and annotations', () =
         'listFiles',
         'getFile',
         'createFile',
+        'getTemplateSettings',
         'getMutationReceipt',
         'getRevision',
         'commitChangeset',

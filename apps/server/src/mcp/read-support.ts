@@ -26,7 +26,6 @@ export const offsetSchema = {
 export const limitSchema = {
   type: 'integer',
   minimum: 1,
-  maximum: maxToolPageSize,
   default: defaultToolPageSize,
 } as const;
 export const cursorSchema = {
@@ -81,6 +80,9 @@ export function number(
 ): number {
   const member = value[key];
   return typeof member === 'number' ? member : fallback;
+}
+export function pageLimit(input: Record<string, unknown>): number {
+  return Math.min(number(input, 'limit', defaultToolPageSize), maxToolPageSize);
 }
 export function rows(
   value: Record<string, unknown>,

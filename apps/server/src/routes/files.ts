@@ -409,6 +409,7 @@ export function listingRequest(request: FastifyRequest): FilePageRequest {
   const limit = readProperty(request.query, 'limit');
   const sort = fileSort(readProperty(request.query, 'sort'));
   const folder = readOptionalText(request.query, 'folder');
+  const kind = readOptionalText(request.query, 'kind');
   const normalized =
     folder === null || folder === '' ? null : normalizePath(folder, 'folder');
   if (normalized && !normalized.ok)
@@ -428,6 +429,7 @@ export function listingRequest(request: FastifyRequest): FilePageRequest {
     limit: typeof limit === 'number' ? limit : defaultPageSize,
     sort,
     ...(folder === null ? {} : { folder: normalized?.value ?? folder }),
+    ...(kind === 'note' || kind === 'attachment' ? { kind } : {}),
   };
 }
 

@@ -41,7 +41,7 @@ export const dailyNoteOperations = [
   'createFile',
 ] as const;
 
-async function readZone(call: ContractCall): Promise<string> {
+export async function readZone(call: ContractCall): Promise<string> {
   const account = await readContract(call, 'getAccount');
   const tasks = record(account.preferences).tasks;
   return tasks === undefined

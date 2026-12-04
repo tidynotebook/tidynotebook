@@ -5452,6 +5452,9 @@
             "$ref": "#/components/parameters/FolderFilter"
           },
           {
+            "$ref": "#/components/parameters/FileKindFilter"
+          },
+          {
             "name": "path",
             "in": "query",
             "required": false,
@@ -8571,6 +8574,9 @@
           },
           {
             "$ref": "#/components/parameters/FolderFilter"
+          },
+          {
+            "$ref": "#/components/parameters/FileKindFilter"
           }
         ],
         "responses": {
@@ -10031,6 +10037,20 @@
         "schema": {
           "type": "string",
           "maxLength": 1024
+        }
+      },
+      "FileKindFilter": {
+        "name": "kind",
+        "in": "query",
+        "style": "form",
+        "explode": true,
+        "description": "Select notes or attachments before pagination.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "note",
+            "attachment"
+          ]
         }
       },
       "PublishedNote": {

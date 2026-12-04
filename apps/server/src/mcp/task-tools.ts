@@ -5,12 +5,11 @@ import { taskListSorts, workspaceRoles } from '@notesapp/core';
 import { toolMutationId } from './mutation-id.ts';
 import {
   cursorSchema,
-  defaultToolPageSize,
   fits,
   idSchema,
   limitSchema,
-  number,
   objectSchema,
+  pageLimit,
   readTool,
   record,
   rows,
@@ -253,7 +252,7 @@ const listTasks = readTool(
       : input.list === 'completed'
         ? 'listCompletions'
         : 'listTasks';
-    let limit = number(input, 'limit', defaultToolPageSize);
+    let limit = pageLimit(input);
     for (;;) {
       const result = await taskCall(call, operation, {
         params: { workspaceId },

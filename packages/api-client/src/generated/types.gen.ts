@@ -5246,6 +5246,11 @@ export type AfterAccountId = Uuid;
 export type FolderFilter = string;
 
 /**
+ * Select notes or attachments before pagination.
+ */
+export type FileKindFilter = 'note' | 'attachment';
+
+/**
  * The note of a folder link that the page shows. Leave it out to read the list of every note that the link opens. A link over one note opens that note, so it needs no value here.
  */
 export type PublishedNote = PublishedNoteReference;
@@ -10878,6 +10883,10 @@ export type ListFilesData = {
          */
         folder?: string;
         /**
+         * Select notes or attachments before pagination.
+         */
+        kind?: 'note' | 'attachment';
+        /**
          * Return only a live file with this exact stored path.
          */
         path?: FilePath;
@@ -14702,6 +14711,10 @@ export type ListDeletedFilesData = {
          * List files below this folder. An empty string lists files at the root.
          */
         folder?: string;
+        /**
+         * Select notes or attachments before pagination.
+         */
+        kind?: 'note' | 'attachment';
     };
     url: '/api/workspaces/{workspaceId}/trash';
 };

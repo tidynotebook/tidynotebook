@@ -84,6 +84,7 @@ export function trashRepository(
             isNotNull(files.headRevisionId),
             listingBound(from),
             listingFolder(page.folder),
+            page.kind === undefined ? undefined : eq(files.kind, page.kind),
           ),
         )
         .orderBy(...listingOrder(page.sort))

@@ -154,6 +154,7 @@ export function notesRepository(
             isNotNull(files.headRevisionId),
             listingBound(from),
             listingFolder(page.folder),
+            page.kind === undefined ? undefined : eq(files.kind, page.kind),
             target === undefined ? undefined : inArray(files.id, target),
           ),
         )

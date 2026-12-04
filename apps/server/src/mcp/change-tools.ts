@@ -1,11 +1,10 @@
 import {
   cursorSchema,
-  defaultToolPageSize,
   fits,
   idSchema,
   limitSchema,
-  number,
   objectSchema,
+  pageLimit,
   readContractAnswer,
   readTool,
   text,
@@ -49,7 +48,7 @@ export const listChanges = {
         throw new ToolFailure(
           'Use since to start a list or nextCursor to continue it.',
         );
-      let limit = number(input, 'limit', defaultToolPageSize);
+      let limit = pageLimit(input);
       for (;;) {
         const answer = await call('listWorkspaceChanges', {
           params: { workspaceId: text(input, 'workspaceId') },
