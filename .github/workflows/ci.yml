@@ -84,7 +84,18 @@ jobs:
           node tools/check-operation-ids.mjs "$COMPARISON_BASE"
       - name: Check source and bundle budget
         if: needs.scope.outputs.source == 'true'
-        run: pnpm contract:lint && pnpm generated:check && pnpm typecheck && pnpm lint && pnpm format:check && pnpm perf:bundle
+        shell: bash
+        run: |
+          pnpm format:check &
+          format_pid=$!
+          trap 'kill "$format_pid" 2>/dev/null || true' EXIT
+          pnpm contract:lint
+          pnpm generated:check
+          pnpm typecheck
+          pnpm lint
+          pnpm perf:bundle
+          wait "$format_pid"
+          trap - EXIT
 
   unit:
     name: Unit ${{ matrix.shard }}/3
@@ -136,8 +147,16 @@ jobs:
       - uses: ./.github/actions/setup # zizmor: ignore[self-repository]
       - name: Check the delayed filesystem-write test tool
         run: strace --version
-      - run: pnpm build
-      - run: pnpm test:services
+      - name: Build and prepare integration services
+        shell: bash
+        run: |
+          pnpm test:services:start &
+          services_pid=$!
+          trap 'kill "$services_pid" 2>/dev/null || true' EXIT
+          pnpm build
+          wait "$services_pid"
+          trap - EXIT
+          pnpm test:services:migrate
       - name: Run integration shard
         env:
           SHARD: ${{ matrix.shard }}
@@ -209,9 +228,8 @@ jobs:
 
   workflows:
     name: Workflow lint
-    # Static finishes before this job starts.
-    needs: [scope, static]
-    if: ${{ !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.workflows == 'true' }}
+    needs: scope
+    if: needs.scope.outputs.workflows == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

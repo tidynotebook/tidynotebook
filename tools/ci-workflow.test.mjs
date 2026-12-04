@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { record, root } from './workspace.mjs';
@@ -99,8 +101,11 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
     record(documents?.env).DOCS_BASE,
     '${{ needs.scope.outputs.base }}',
   );
-  assert.deepEqual(record(jobs.workflows).needs, ['scope', 'static']);
-  assert.match(String(record(jobs.workflows).if), /!cancelled\(\)/);
+  assert.equal(record(jobs.workflows).needs, 'scope');
+  assert.equal(
+    record(jobs.workflows).if,
+    "needs.scope.outputs.workflows == 'true'",
+  );
   assert.equal(record(jobs.nightly).needs, 'check');
   assert.equal(
     record(jobs.nightly).if,
@@ -143,6 +148,66 @@ await test('CI selects hosted checks and has one fail-closed aggregate', async (
     String(record(jobs.scope).if),
     /head.repo.full_name != github.repository/,
   );
+});
+
+await test('parallel check steps require both tasks to pass', async (context) => {
+  const workflow = await loadYaml('.github/workflows/ci.yml');
+  const jobs = record(workflow.jobs);
+  const directory = await mkdtemp(join(tmpdir(), 'parallel-checks-'));
+  context.after(() => rm(directory, { recursive: true, force: true }));
+  await writeFile(
+    join(directory, 'pnpm'),
+    [
+      '#!/bin/sh',
+      'if [ "$1" = "$FAIL" ]; then exit 17; fi',
+      'if [ "$1" = test:services:migrate ]; then',
+      '  test -f "$PWD/build" && test -f "$PWD/test:services:start" || exit 18',
+      'fi',
+      'touch "$1"',
+    ].join('\n'),
+    { mode: 0o700 },
+  );
+  for (const [job, name, commands] of [
+    [
+      'static',
+      'Check source and bundle budget',
+      ['format:check', 'generated:check'],
+    ],
+    [
+      'integration',
+      'Build and prepare integration services',
+      ['build', 'test:services:start'],
+    ],
+  ]) {
+    assert.ok(typeof job === 'string' && Array.isArray(commands));
+    const steps = record(jobs[job]).steps;
+    assert.ok(Array.isArray(steps));
+    const run = steps.map(record).find((step) => step.name === name)?.run;
+    assert.equal(typeof run, 'string');
+    for (const failure of [...commands, '']) {
+      for (const file of [
+        'build',
+        'test:services:start',
+        'test:services:migrate',
+      ])
+        await rm(join(directory, file), { force: true });
+      const result = spawnSync('bash', ['-eo', 'pipefail', '-c', String(run)], {
+        cwd: directory,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          FAIL: failure,
+          PATH: `${directory}:${process.env.PATH}`,
+        },
+        timeout: 5_000,
+      });
+      assert.equal(result.status, failure ? 17 : 0, result.stderr);
+      if (job === 'integration' && failure)
+        await assert.rejects(
+          readFile(join(directory, 'test:services:migrate')),
+        );
+    }
+  }
 });
 
 await test('only main saves the dependency cache', async () => {

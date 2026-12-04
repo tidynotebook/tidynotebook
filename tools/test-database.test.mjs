@@ -24,7 +24,18 @@ await test('test services wait for Compose health, migrate once, and stop on fai
     );
     writeFileSync(
       join(directory, 'pnpm'),
-      '#!/bin/sh\ntest -z "${NOTESAPP_TEST_DATABASE_URL+x}${NOTESAPP_RUNTIME_PASSWORD+x}${NOTESAPP_AUTH_DATABASE_PASSWORD+x}" || exit 44\necho "pnpm $*" >> calls\nexit "$MIGRATE_EXIT"\n',
+      [
+        '#!/bin/sh',
+        'case "$1" in',
+        'test:services:start) exec sh -c "$SERVICE_START";;',
+        'test:services:migrate) exec sh -c "$SERVICE_MIGRATE";;',
+        'db:migrate)',
+        '  test -z "${NOTESAPP_TEST_DATABASE_URL+x}${NOTESAPP_RUNTIME_PASSWORD+x}${NOTESAPP_AUTH_DATABASE_PASSWORD+x}" || exit 44',
+        '  echo "pnpm $*" >> calls',
+        '  exit "$MIGRATE_EXIT";;',
+        '*) exit 43;;',
+        'esac',
+      ].join('\n'),
       { mode: 0o700 },
     );
     for (const [compose, migrate, expected] of [
@@ -39,6 +50,8 @@ await test('test services wait for Compose health, migrate once, and stop on fai
         env: {
           ...process.env,
           PATH: `${directory}:${process.env.PATH}`,
+          SERVICE_START: String(scripts['test:services:start']),
+          SERVICE_MIGRATE: String(scripts['test:services:migrate']),
           COMPOSE_EXIT: String(compose),
           NOTESAPP_TEST_DATABASE_URL: 'postgres://stale.invalid/notesapp_test',
           NOTESAPP_RUNTIME_PASSWORD: 'stale-runtime',
@@ -71,7 +84,7 @@ await test('integration starts only after its build and service migration succee
     const scripts = record(manifest.scripts);
     writeFileSync(
       join(directory, 'pnpm'),
-      '#!/bin/sh\ncase "$1" in\nrun) echo build >> calls; exit "$BUILD_EXIT";;\ntest:services) exec sh -c "$SERVICE_SCRIPT";;\ndb:migrate) echo migrate >> calls; exit "$MIGRATE_EXIT";;\n*) exit 43;;\nesac\n',
+      '#!/bin/sh\ncase "$1" in\nrun) echo build >> calls; exit "$BUILD_EXIT";;\ntest:services) exec sh -c "$SERVICE_SCRIPT";;\ntest:services:start) exec sh -c "$SERVICE_START";;\ntest:services:migrate) exec sh -c "$SERVICE_MIGRATE";;\ndb:migrate) echo migrate >> calls; exit "$MIGRATE_EXIT";;\n*) exit 43;;\nesac\n',
       { mode: 0o700 },
     );
     writeFileSync(
@@ -103,6 +116,8 @@ await test('integration starts only after its build and service migration succee
             PATH: `${directory}:${process.env.PATH}`,
             SERVICE_SCRIPT: String(scripts['test:services']),
             BUILD_EXIT: String(build),
+            SERVICE_START: String(scripts['test:services:start']),
+            SERVICE_MIGRATE: String(scripts['test:services:migrate']),
             COMPOSE_EXIT: String(compose),
             MIGRATE_EXIT: String(migrate),
             TEST_EXIT: String(tests),
