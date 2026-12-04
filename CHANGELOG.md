@@ -7,6 +7,23 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.31.4 - 2026-12-04
+
+### Changed
+
+- Use the name Tidy Notebook in the app, emails, documentation, and ChatGPT plugin. ([PR 784](https://github.com/tidynotebook/tidynotebook/pull/784))
+- Give account and workspace emails a new layout, with the same information in HTML and plain text. ([PR 787](https://github.com/tidynotebook/tidynotebook/pull/787))
+
+<!-- Add the notice close button after its PR merges. -->
+
+### Fixed
+
+- Share overlapping S3 readiness checks on each server instance. This prevents false failures while keeping HTTP 503 when storage is unavailable. ([PR 786](https://github.com/tidynotebook/tidynotebook/pull/786))
+
+### Operator changes
+
+- This release has no database migrations. The install and upgrade guides now record the previous v0.31.3 release and its image digest. ([PR 785](https://github.com/tidynotebook/tidynotebook/pull/785))
+
 ## 0.31.3 - 2026-12-04
 
 ### Fixed
