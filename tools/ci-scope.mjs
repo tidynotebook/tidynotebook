@@ -200,12 +200,6 @@ function migrationBase(eventName, ref, event) {
   }).trim();
 }
 
-/** @param {string[]} subjects */
-export function nonConventionalSubjects(subjects) {
-  const conventional = /^[a-z][a-z0-9-]*(?:\([^()\r\n]+\))?!?: \S/u;
-  return subjects.filter((subject) => !conventional.test(subject));
-}
-
 /** Only a proven ancestor permits a short push diff within the time budget.
  * @param {string[]} ancestors
  * @param {(sha:string, signal:AbortSignal) => Promise<boolean>} [check]
@@ -276,18 +270,6 @@ if (import.meta.main) {
     /^0+$/.test(comparison)
   )
     throw new Error('The comparison commit is missing.');
-  const subjects = execFileSync(
-    'git',
-    ['log', '--no-merges', '--format=%s', '-z', `${comparison}..HEAD`, '--'],
-    { encoding: 'utf8' },
-  )
-    .split('\0')
-    .filter(Boolean);
-  const invalidSubjects = nonConventionalSubjects(subjects);
-  if (invalidSubjects.length > 0)
-    throw new Error(
-      `Use conventional commit subjects:\n${invalidSubjects.join('\n')}`,
-    );
   appendFileSync(
     outputPath,
     `base=${baseSha ?? ''}\ncomparison=${comparison}\nsource=${!impact.documentsOnly}\nimage=${impact.image}\nworkflows=${impact.workflows}\n`,

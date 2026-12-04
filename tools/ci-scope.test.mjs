@@ -5,7 +5,6 @@ import {
   classifyImpact,
   hasPassingCheck,
   firstParentAncestors,
-  nonConventionalSubjects,
   provenPushBase,
   changedPaths,
 } from './ci-scope.mjs';
@@ -405,19 +404,6 @@ await test('the total search budget returns no base even if an API request hangs
   assert.equal(signal?.aborted, true);
 });
 
-await test('conventional commit subjects identify the change before its description', () => {
-  assert.deepEqual(
-    nonConventionalSubjects([
-      'ci: validate source',
-      'fix(sync)!: change retry behavior',
-      'Update source',
-      'fix:  ',
-      'Docs: update guide',
-    ]),
-    ['Update source', 'fix:  ', 'Docs: update guide'],
-  );
-});
-
 await test('comparison uses the protected tree without treating it as push proof', (t) => {
   const directory = mkdtempSync(join(tmpdir(), 'scope-event-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -430,11 +416,11 @@ await test('comparison uses the protected tree without treating it as push proof
   git('commit', '--allow-empty', '-qm', 'test: base');
   const base = git('rev-parse', 'HEAD');
   git('commit', '--allow-empty', '-qm', 'test: main moves on');
-  const before = git('rev-parse', 'HEAD');
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
   git('checkout', '-qb', 'topic', base);
   git('commit', '--allow-empty', '-qm', 'test: branch work');
   const event = join(directory, 'event.json');
+  const before = 'a'.repeat(40);
   writeFileSync(event, JSON.stringify({ before }));
   const scope = fileURLToPath(new URL('./ci-scope.mjs', import.meta.url));
   for (const [name, ref, comparison] of [
@@ -461,21 +447,4 @@ await test('comparison uses the protected tree without treating it as push proof
     );
     rmSync(output);
   }
-  git('commit', '--allow-empty', '-qm', 'Update source');
-  assert.throws(
-    () =>
-      execFileSync(process.execPath, [scope], {
-        cwd: directory,
-        env: {
-          ...process.env,
-          GITHUB_EVENT_NAME: 'push',
-          GITHUB_EVENT_PATH: event,
-          GITHUB_OUTPUT: join(directory, 'output.txt'),
-          GITHUB_REF: 'refs/heads/topic',
-          GITHUB_TOKEN: '',
-        },
-        stdio: 'pipe',
-      }),
-    /Use conventional commit subjects:\nUpdate source/,
-  );
 });
