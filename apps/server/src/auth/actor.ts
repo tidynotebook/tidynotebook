@@ -294,7 +294,7 @@ export type OriginDecision = 'accepted' | 'foreign' | 'missing';
  *
  * The list is the one that `config.servedOrigins` holds, which is the same
  * list that the identity routes trust. See
- * [decision 0039](../../../../docs/decisions/0039-one-list-of-served-origins.md).
+ * [decision 0039](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0039-one-list-of-served-origins.md).
  * Only an `application` origin is trusted, so a page on the published origin
  * cannot write (record 0118).
  */

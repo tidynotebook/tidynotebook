@@ -22,9 +22,9 @@ import { Inline } from './primitives.tsx';
  * type and in alignment. A dialog never grows past the screen: the panel
  * scrolls between its title and its action row, which `dialog-classes.ts`
  * states and tests. See
- * [decision 0063](../../../docs/decisions/0063-the-resting-edge-of-a-control-is-the-divider.md)
+ * [decision 0063](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0063-the-resting-edge-of-a-control-is-the-divider.md)
  * and
- * [decision 0065](../../../docs/decisions/0065-one-recipe-for-a-control-and-one-grid-for-an-icon.md).
+ * [decision 0065](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0065-one-recipe-for-a-control-and-one-grid-for-an-icon.md).
  */
 import {
   Children,

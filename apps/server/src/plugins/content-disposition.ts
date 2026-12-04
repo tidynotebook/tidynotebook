@@ -7,7 +7,7 @@
  * not the route. An attachment image is served `inline`, because the product
  * points a browser straight at that address: the note surface shows the
  * picture, and the published reader page of
- * [decision 0031](../../../../docs/decisions/0031-the-reader-path-is-a-closed-read-only-boundary.md)
+ * [decision 0031](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0031-the-reader-path-is-a-closed-read-only-boundary.md)
  * will resolve an image reference to the same address. Those bytes are safe to
  * render, because the upload accepts only the image types of
  * `allowedMediaTypes`, every answer carries `nosniff`, and the data content

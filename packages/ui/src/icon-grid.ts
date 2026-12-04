@@ -8,7 +8,7 @@
  * state, which is the fault decision 0065 answers.
  *
  * See
- * [decision 0065](../../../docs/decisions/0065-one-recipe-for-a-control-and-one-grid-for-an-icon.md).
+ * [decision 0065](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0065-one-recipe-for-a-control-and-one-grid-for-an-icon.md).
  */
 
 /** The drawing grid and the two sizes an icon renders at. */

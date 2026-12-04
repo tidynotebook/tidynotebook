@@ -14,12 +14,19 @@ Create a git worktree for your branch, then install dependencies there:
 pnpm install --frozen-lockfile
 ```
 
-The optional `test-application` skill gives the fresh local Docker setup.
+For a disposable local application, run `tools/local/application.sh start`.
+Run `tools/local/application.sh bootstrap EMAIL` to create the first account.
+Use `tools/local/application.sh stop` to remove that deployment and its volumes.
+For visible changes, check the application at phone and desktop widths and
+include screenshots with the PR.
 Unit tests sit beside the code. Integration tests use the services in
 `compose.test.yaml`. `pnpm verify` starts these named services, waits for their
 health checks, and runs the test-profile migration. Externally managed test
 services on the same ports are no longer used. Stop them before running checks.
-Use [verification](docs/development/verification.md) for focused test commands.
+For a focused unit test, run `node --test path/to/file.test.ts`.
+Build the affected package with `pnpm --filter PACKAGE... build` when its tests
+import compiled output. Run `pnpm contract:lint` and `pnpm generated:check`
+for API changes.
 
 ## Review and merge
 
@@ -35,6 +42,15 @@ deletion remain blocked, and no actor can bypass the rules.
 The fast-forward workflows and the `ff-merge` and `/ff-merge` comment commands
 are retired. Use the GitHub merge action, or `gh pr merge --merge`, instead.
 A merge to `main` starts the normal push CI and main image workflow.
+
+## Core releases
+
+With release authorization, run `node tools/core-release.mjs prepare vMAJOR.MINOR.PATCH`.
+It checks the source and prints the tag commands. After the publication run,
+use `node tools/core-release.mjs verify vMAJOR.MINOR.PATCH` for anonymous
+image readback, provenance, and the release notes command. If publication
+fails after the registry accepts a version, preserve the tag and tested
+artifacts. Recovery of that fixed digest needs a separate reviewed workflow.
 
 ## License
 

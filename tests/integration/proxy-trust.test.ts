@@ -4,7 +4,7 @@
  * A forwarded header is a claim of the caller. The server believes it only
  * when `NOTESAPP_TRUSTED_PROXIES` names the sender, and every part of the
  * server then reads that one answer. See
- * [decision 0043](../../docs/decisions/0043-one-decider-of-the-client-address.md).
+ * [decision 0043](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0043-one-decider-of-the-client-address.md).
  */
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';

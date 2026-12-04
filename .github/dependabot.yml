@@ -8,8 +8,7 @@
 # The cadence is monthly, to save the hosted CI minutes of the free plan
 # (record 0224).
 #
-# Each ecosystem groups its wave into one change, so a review reads one branch
-# and not forty. See docs/development/versions.md.
+# Each ecosystem groups its updates so they can be reviewed together.
 version: 2
 updates:
   - package-ecosystem: npm

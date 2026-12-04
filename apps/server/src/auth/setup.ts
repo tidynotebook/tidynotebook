@@ -139,7 +139,7 @@ export function createSetupHandlers(
     ): Promise<HandlerResult> => {
       // This is a write that a stranger can reach, and it answers with a
       // session cookie. It reads the one served origin list of
-      // [decision 0039](../../../../docs/decisions/0039-one-list-of-served-origins.md),
+      // [decision 0039](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0039-one-list-of-served-origins.md),
       // the same list that every guarded write reads, so no page of another
       // origin can start the installation on behalf of the person who runs it.
       requireWriteOrigin(servedOrigins, request);

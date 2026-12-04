@@ -29,10 +29,10 @@ import { useSettingsSurface, SettingsRowActions } from './settings-layout.tsx';
  * and the card fill, so a light palette shows the shadow and a dark palette
  * shows the edge. An `EmptyState` is not a surface at all: it is an icon, a
  * title, one sentence and one action on the page, with no box around it. See
- * [decision 0052](../../../docs/decisions/0052-three-planes-and-one-elevation-scale.md),
- * [decision 0063](../../../docs/decisions/0063-the-resting-edge-of-a-control-is-the-divider.md)
+ * [decision 0052](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0052-three-planes-and-one-elevation-scale.md),
+ * [decision 0063](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0063-the-resting-edge-of-a-control-is-the-divider.md)
  * and
- * [decision 0065](../../../docs/decisions/0065-one-recipe-for-a-control-and-one-grid-for-an-icon.md).
+ * [decision 0065](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0065-one-recipe-for-a-control-and-one-grid-for-an-icon.md).
  */
 import {
   createElement,

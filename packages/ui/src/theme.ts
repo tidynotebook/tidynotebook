@@ -22,13 +22,13 @@
  * - The divider is not a token. It is derived from `border` and `background`,
  *   and it lands between `borderSubtle` and `border` in every palette. See
  *   {@link derivedPropertyNames} and
- *   [decision 0053](../../../docs/decisions/0053-the-divider-is-derived-from-the-palette.md).
+ *   [decision 0053](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0053-the-divider-is-derived-from-the-palette.md).
  * - A control fill carries its own label token: `accentOnFill` on
  *   `accentFill`, and `onDanger` on `dangerFill`.
  * - The hover state of a control fill is not a token either. It is derived by
  *   moving the fill away from the page background, and the label of the fill
  *   still meets 4.5 to 1 on it. See {@link fillHoverShift} and
- *   [decision 0057](../../../docs/decisions/0057-a-control-fill-states-its-hover-in-the-palette.md).
+ *   [decision 0057](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0057-a-control-fill-states-its-hover-in-the-palette.md).
  * - The surface of a tone is derived as well, from the tone text and the page
  *   background. `textStrong`, `textMuted` and the tone text all meet 4.5 to 1
  *   on it, so a notice can state its tone with a fill and still be read. See

@@ -567,6 +567,8 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
             // A parked save whose work this save carried is done: the
             // server holds every word of it now (record 0183).
             changes.push(...(await dropSupersededSaves(ctx, entry)));
+            // A receipt confirms this write. Only applying feed records can
+            // advance the read cursor, or this device can miss intervening edits.
             await tables.receipts.put({
               serverOrigin,
               accountId,

@@ -1631,8 +1631,9 @@ export function previewNeedsRebuild(signal: PreviewRebuildSignal): boolean {
  * mark of a lower place wraps the marks of a higher one:
  *
  * - The cells of {@link layoutClasses} are outer decorations, which wrap
- *   every other mark. A find match, a remote selection and a mark of the
- *   spell check sit inside a cell and never split it.
+ *   every other mark. CodeMirror splits a nested mark at the edges of a
+ *   partial overlap. An outer cell stays one element across a find match,
+ *   remote selection, or spell-check mark.
  * - The look of the text has the lowest precedence of the plain decorations.
  *   A mark that only tints text, such as a find match, then sits inside a
  *   code span or a key, and the span keeps one box with one padding.

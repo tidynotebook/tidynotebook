@@ -33,7 +33,7 @@ import { Region, fixedRegionClasses } from './scroll-region.tsx';
  * one of its five actions, and a row deep in a narrow sidebar lost its left
  * edge. `./overlay-position.ts` decides the place and this file is the one
  * that writes it. See
- * [decision 0058](../../../docs/decisions/0058-an-overlay-is-placed-on-the-screen.md).
+ * [decision 0058](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0058-an-overlay-is-placed-on-the-screen.md).
  */
 import {
   Fragment,

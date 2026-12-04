@@ -360,7 +360,7 @@ export function documentStylesheetHrefs(
  * language of this product, so it needs the whole style of that language, and
  * the first load of the application is untouched, which is what record 0044
  * protects. See
- * [decision 0060](../../../../docs/decisions/0060-the-published-page-takes-every-style.md).
+ * [decision 0060](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0060-the-published-page-takes-every-style.md).
  */
 export function builtStylesheetHrefs(
   assetsDirectory: string,
