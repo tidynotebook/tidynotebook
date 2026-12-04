@@ -23,30 +23,27 @@ export { deadlineLabel } from './date-labels.ts';
 export function TaskCheck({
   task,
   completed,
-  completing = false,
+  checking = false,
   disabled,
   change,
 }: {
   task: Task;
   completed: boolean;
-  completing?: boolean;
+  checking?: boolean;
   disabled: boolean;
   change: MouseEventHandler<HTMLButtonElement>;
 }) {
-  const checked = completed || completing;
+  const checked = completed || checking;
   return (
     <button
       type="button"
       disabled={disabled}
-      aria-disabled={completing || undefined}
       onClick={change}
-      aria-label={
-        (completing ? 'Completing ' : completed ? 'Reopen ' : 'Complete ') +
-        task.title
-      }
+      aria-label={(checked ? 'Reopen ' : 'Complete ') + task.title}
       className={taskCheckTargetClassName()}
     >
       <span
+        data-task-check-pulse={checking ? '' : undefined}
         className={
           'inline-flex items-center justify-center ' + taskBoxClassName(checked)
         }

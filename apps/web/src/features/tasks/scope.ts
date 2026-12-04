@@ -3,7 +3,7 @@ import { listTasks, type ListTasksData } from '@notesapp/api-client';
 import { useWorkspace } from '../../app.tsx';
 import type { Task } from '@notesapp/core';
 import type { TaskListId } from './lists.ts';
-import { tasksWithPending, unappliedCompletions } from './pending.ts';
+import { tasksWithPending, unappliedTaskChecks } from './pending.ts';
 import type { useTasks } from './use-tasks.ts';
 
 type RemoteList = NonNullable<NonNullable<ListTasksData['query']>['list']>;
@@ -39,7 +39,7 @@ export function useTaskScope(
     key: string;
     tasks: readonly Task[];
     refusals: readonly { workspaceId: string; count: number }[];
-    unapplied: ReadonlyMap<string, ReturnType<typeof unappliedCompletions>>;
+    unapplied: ReadonlyMap<string, ReturnType<typeof unappliedTaskChecks>>;
   } | null>(null);
   useEffect(() => {
     if (!request || !store || !accountId || !spaces.length) return;
@@ -73,7 +73,7 @@ export function useTaskScope(
               tasks: view.tasks,
               workspaceId: space.workspaceId,
               count: queue.filter((entry) => entry.refusal !== null).length,
-              unapplied: unappliedCompletions(queue),
+              unapplied: unappliedTaskChecks(queue),
             };
           }),
       );

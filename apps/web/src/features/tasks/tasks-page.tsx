@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from 'react';
 import type { TaskCompletionContext } from '../../lib/task-completion-selection.ts';
 import {
@@ -65,6 +66,14 @@ import { TaskSortMenu } from './sort-menu.tsx';
 import { useTaskListSort } from './use-list-sort.ts';
 import { FirstNoteInvitation } from '../notes/first-note-invitation.tsx';
 import type { CompletionHistory } from './completed.ts';
+import { completeTaskFromList } from './complete.ts';
+import {
+  createCompletionFeedback,
+  taskKey,
+  tasksDuringCompletion,
+  type CompletionFeedback,
+} from './completion-feedback.ts';
+import { TaskCompletionToast } from './completion-toast.tsx';
 const TaskComposer = lazy(async () => ({
   default: (await import('./editor.tsx')).TaskComposer,
 }));
@@ -76,21 +85,54 @@ const CompletedTaskHistory = lazy(async () => ({
 }));
 const TaskRefusalNotice = lazy(() => import('./task-refusal-notice.tsx'));
 
+function TaskRowMotion({
+  phase,
+  heading = false,
+  children,
+}: {
+  phase: 'checked' | 'leaving' | 'hidden' | 'restoring' | undefined;
+  heading?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div data-task-motion={phase ?? ''} inert={phase === 'leaving'}>
+      <div data-task-motion-content="">
+        <div data-task-motion-space={heading ? 'heading' : 'row'}>
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function TasksView() {
   const params = useParams(),
     workspaceId = params.workspaceId ?? '',
     list = taskLists.find((list) => list.id === params.list) ?? taskLists[1];
+  const [, refresh] = useState(0);
+  const [feedback] = useState(() =>
+    createCompletionFeedback(
+      () => refresh((value) => value + 1),
+      () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    ),
+  );
+  useEffect(() => () => feedback.clear(), [feedback]);
   return (
-    <TaskListPage
-      key={workspaceId + list.id}
-      workspaceId={workspaceId}
-      list={list}
-    />
+    <>
+      <TaskListPage
+        key={workspaceId + list.id}
+        workspaceId={workspaceId}
+        list={list}
+        feedback={feedback}
+      />
+      <TaskCompletionToast feedback={feedback} />
+    </>
   );
 }
 type TaskListProps = {
   workspaceId: string;
   list: (typeof taskLists)[number];
+  feedback: CompletionFeedback;
 };
 
 function TaskListPage(props: TaskListProps) {
@@ -121,6 +163,7 @@ function TaskListContent({
   list,
   view,
   history,
+  feedback,
 }: TaskListProps & {
   view: ReturnType<typeof useTasks>;
   history?: CompletionHistory;
@@ -194,9 +237,7 @@ function TaskListContent({
       side.open(opener);
     }
   }, [requestedTask, location.key, side]);
-  const knownTasks = new Map(
-    scope.tasks.map((task) => [task.workspaceId + task.id, task]),
-  );
+  const knownTasks = new Map(scope.tasks.map((task) => [taskKey(task), task]));
   const knownCompletions = new Map(
     view.completions.map((item) => [item.id, item]),
   );
@@ -215,6 +256,9 @@ function TaskListContent({
         knownCompletions.set(completion.id, completion);
     }
   }
+  useLayoutEffect(() => {
+    feedback.observe(knownTasks, scope.unapplied);
+  });
   const readOnly = !view.role || view.role === 'viewer';
   const cachedTask = requestedTask
     ? knownTasks.get(workspaceId + requestedTask)
@@ -265,21 +309,40 @@ function TaskListContent({
     cachedTask.revision > verified.task.revision
       ? cachedTask
       : verified?.task);
-  const selected = chosenTask?.trashedAt ? undefined : chosenTask;
+  const detailAttempt =
+    chosenTask && feedback.attempts.get(taskKey(chosenTask));
+  const checkingDetail =
+    detailAttempt?.phase === 'checked' || detailAttempt?.phase === 'leaving';
+  const selected = chosenTask?.trashedAt
+    ? undefined
+    : checkingDetail || detailAttempt?.phase === 'restoring'
+      ? detailAttempt.task
+      : chosenTask;
   useDocumentTitle(selected?.title ?? list.label);
   const detailMembers =
     directory.get(selected?.workspaceId ?? workspaceId) ?? [];
-  const rows = rowsForList(
+  const completions = [...knownCompletions.values()];
+  const listRows = (tasks: readonly Task[]) =>
+    rowsForList(
       list.id,
-      [...knownTasks.values()],
-      [...knownCompletions.values()],
+      tasks,
+      completions,
       accountId,
       now,
       view.zoneOf,
       sort.sort,
-    ),
-    today = floatingTimeAt(now, view.zone).date;
+    );
+  const openRows = listRows([...knownTasks.values()]);
+  const rows =
+    completedList || !feedback.attempts.size
+      ? openRows
+      : listRows(tasksDuringCompletion(knownTasks, feedback.attempts));
+  const today = floatingTimeAt(now, view.zone).date;
   const groups = groupTaskRows(list.id, rows, now, view.zone, view.zoneOf);
+  const openGroups =
+    rows === openRows
+      ? null
+      : new Map(groupTaskRows(list.id, openRows, now, view.zone, view.zoneOf));
   const latest = new Map<string, string>();
   for (const { task, completion } of rows) {
     if (completion && !latest.has(task.id)) latest.set(task.id, completion.id);
@@ -372,9 +435,10 @@ function TaskListContent({
         ?.querySelectorAll<HTMLElement>('[data-task-row]') ?? [],
     ).filter(
       (row) =>
-        removing !== 'task' ||
         row === current ||
-        row.dataset.taskRow !== current?.dataset.taskRow,
+        (!row.closest('[inert]') &&
+          (removing !== 'task' ||
+            row.dataset.taskRow !== current?.dataset.taskRow)),
     );
     const index = rows.findIndex((row) => row === current);
     const next =
@@ -389,22 +453,33 @@ function TaskListContent({
     task: Task,
     completion?: TaskCompletion,
     trigger?: HTMLButtonElement,
-    mutationId?: string,
   ) {
     const focused = trigger === document.activeElement ? trigger : undefined;
-    const next = focused && rowFocusTarget(focused, 1, 'row');
     const heading = focused?.closest('main')?.querySelector('h1');
-    try {
-      const { completeTaskFromList } = await import('./complete.ts');
-      const saved = await completeTaskFromList(
-        task,
-        completion,
-        ids(mutationId),
-        enqueue,
-        { selected, groups, context: completionContext },
-      );
+    function moveFocus(next: HTMLButtonElement | null | undefined) {
+      if (
+        !focused ||
+        (document.activeElement !== focused &&
+          (focused.isConnected || document.activeElement !== document.body))
+      )
+        return;
+      if (next?.isConnected && !next.disabled) next.focus();
+      else if (heading?.isConnected) {
+        heading.tabIndex = -1;
+        heading.focus();
+      }
+    }
+    const reopen = (completionId: string, mutationId?: string) =>
+      act(task.workspaceId, {
+        operation: 'reopenTask',
+        taskId: task.id,
+        body: { ...ids(mutationId), seenRevision: task.revision, completionId },
+      });
+    if (completion) {
+      const next = focused && rowFocusTarget(focused, 1, 'row');
+      const saved = await reopen(completion.id);
       const role = scope.roles.get(task.workspaceId);
-      if (saved && completion && role) {
+      if (saved && role) {
         const result = reopenTask(task, completion, completion.id, role);
         if (result.kind === 'reopened') {
           const destination = taskDestination(
@@ -420,23 +495,50 @@ function TaskListContent({
           }
         }
       }
-      if (
-        saved &&
-        focused &&
-        (document.activeElement === focused ||
-          (!focused.isConnected && document.activeElement === document.body))
-      ) {
-        if (next?.isConnected && !next.disabled) next.focus();
-        else if (heading?.isConnected) {
-          heading.tabIndex = -1;
-          heading.focus();
-        }
-      }
+      if (saved) moveFocus(next);
       return saved;
-    } catch {
-      setFailure('The task change could not be saved on this device.');
-      return false;
     }
+    const attempt = feedback.attempts.get(taskKey(task));
+    if (attempt?.phase === 'checked' || attempt?.phase === 'leaving')
+      return feedback.undo(attempt, generateUUID());
+    const completionId = generateUUID();
+    const commandIds = ids();
+    const clearIntent = () => {
+      if (completionContext.intent?.completionIds.includes(completionId))
+        completionContext.intent = null;
+    };
+    return feedback.start({
+      task,
+      completionId,
+      mutationId: commandIds.mutationId,
+      async save() {
+        try {
+          return await completeTaskFromList(
+            task,
+            completionId,
+            commandIds,
+            enqueue,
+            {
+              selected,
+              groups,
+              context: completionContext,
+            },
+          );
+        } catch {
+          clearIntent();
+          setFailure('The task change could not be saved on this device.');
+          return false;
+        }
+      },
+      async reopen(mutationId) {
+        const saved = await reopen(completionId, mutationId);
+        if (saved) clearIntent();
+        return saved;
+      },
+      onExit() {
+        if (focused) moveFocus(rowFocusTarget(focused, 1, 'row'));
+      },
+    });
   }
   const closeAdd = (restoreFocus: boolean) => {
     restoreAddFocus.current = restoreFocus;
@@ -580,6 +682,7 @@ function TaskListContent({
         detailOpener,
         addButton,
       }}
+      checking={checkingDetail}
       complete={async (completion) => {
         await complete(selected, completion);
       }}
@@ -705,7 +808,9 @@ function TaskListContent({
       <PageHeader
         title={list.label}
         description={list.id === 'today' ? dayLabel(today, true) : undefined}
-        count={view.loading || rows.length === 0 ? undefined : rows.length}
+        count={
+          view.loading || openRows.length === 0 ? undefined : openRows.length
+        }
         actionAlignment="center"
         actionLayout="inline"
         actions={
@@ -782,69 +887,103 @@ function TaskListContent({
       {view.loading && (
         <LoadingState shape="list" rows={4} label="Loading tasks" />
       )}
-      {groups.map(([group, items]) => {
-        return (
-          <Stack as="section" gap={1} key={group}>
-            {group && (
-              <SectionHeading
-                divider
-                label={
-                  <Inline as="span" gap={2}>
-                    {/^\d{4}-\d{2}-\d{2}$/.test(group)
-                      ? dayLabel(group, true)
-                      : group}
-                    <span className="text-secondary text-muted">
-                      {items.length}
-                    </span>
-                  </Inline>
-                }
-                action={
-                  group === 'Overdue' && !readOnly ? (
-                    <Button
-                      variant="link"
-                      textEdge="end"
-                      onClick={() => void moveToToday(items)}
+      {groups.length > 0 && (
+        <Stack gap={0} data-task-groups={groups[0]?.[0] ? 'sections' : 'rows'}>
+          {groups.map(([group, items]) => {
+            const motionOf = ({ task }: TaskRow) => {
+              if (completedList) return undefined;
+              const attempt = feedback.attempts.get(taskKey(task));
+              if (attempt?.phase !== 'restoring' || attempt.animateReturn)
+                return attempt?.phase;
+            };
+            const inGroup = openGroups ? (openGroups.get(group) ?? []) : items;
+            const headingMotion = items.every(
+              (item) => motionOf(item) === 'leaving',
+            )
+              ? 'leaving'
+              : items.every((item) => motionOf(item) === 'restoring')
+                ? 'restoring'
+                : undefined;
+            return (
+              <Stack as="section" gap={0} key={group}>
+                {group && (
+                  <TaskRowMotion heading phase={headingMotion}>
+                    <SectionHeading
+                      divider
+                      label={
+                        <Inline as="span" gap={2}>
+                          {/^\d{4}-\d{2}-\d{2}$/.test(group)
+                            ? dayLabel(group, true)
+                            : group}
+                          <span className="text-secondary text-muted">
+                            {inGroup.length}
+                          </span>
+                        </Inline>
+                      }
+                      action={
+                        group === 'Overdue' && !readOnly ? (
+                          <Button
+                            variant="link"
+                            textEdge="end"
+                            disabled={inGroup.length === 0}
+                            onClick={() => void moveToToday(inGroup)}
+                          >
+                            Move to today
+                          </Button>
+                        ) : null
+                      }
+                    />
+                  </TaskRowMotion>
+                )}
+                {items.map((item) => {
+                  const { task, completion } = item;
+                  const phase = motionOf(item);
+                  const leaving = phase === 'leaving';
+                  return (
+                    <TaskRowMotion
+                      key={task.workspaceId + (completion?.id ?? task.id)}
+                      phase={phase}
                     >
-                      Move to today
-                    </Button>
-                  ) : null
-                }
-              />
-            )}
-            {items.map(({ task, completion }) => (
-              <TaskListRow
-                key={task.workspaceId + (completion?.id ?? task.id)}
-                task={task}
-                completion={completion}
-                actions={actions}
-                list={list.id}
-                accountId={accountId}
-                assignee={directory
-                  .get(task.workspaceId)
-                  ?.find((member) => member.accountId === task.assigneeId)}
-                selected={
-                  selected?.id === task.id &&
-                  selected.workspaceId === task.workspaceId
-                }
-                canComplete={
-                  scope.roles.get(task.workspaceId) !== 'viewer' &&
-                  (!completion || latest.get(task.id) === completion.id)
-                }
-                unapplied={scope.unapplied(task)}
-                readOnly={taskReadOnly(task)}
-                now={(completion ? completion.due : task.due) ? now : 0}
-                zone={view.zoneOf(task)}
-                displayZone={view.zone}
-                overdueGroup={group === 'Overdue'}
-                workspace={
-                  scope.all ? scope.names.get(task.workspaceId) : undefined
-                }
-                reportLink={setLinkMessage}
-              />
-            ))}
-          </Stack>
-        );
-      })}
+                      <TaskListRow
+                        task={task}
+                        completion={completion}
+                        actions={actions}
+                        list={list.id}
+                        accountId={accountId}
+                        assignee={directory
+                          .get(task.workspaceId)
+                          ?.find(
+                            (member) => member.accountId === task.assigneeId,
+                          )}
+                        selected={
+                          selected?.id === task.id &&
+                          selected.workspaceId === task.workspaceId
+                        }
+                        canComplete={
+                          scope.roles.get(task.workspaceId) !== 'viewer' &&
+                          (!completion || latest.get(task.id) === completion.id)
+                        }
+                        checking={phase === 'checked' || leaving}
+                        readOnly={taskReadOnly(task)}
+                        now={(completion ? completion.due : task.due) ? now : 0}
+                        zone={view.zoneOf(task)}
+                        displayZone={view.zone}
+                        overdueGroup={group === 'Overdue'}
+                        workspace={
+                          scope.all
+                            ? scope.names.get(task.workspaceId)
+                            : undefined
+                        }
+                        reportLink={setLinkMessage}
+                      />
+                    </TaskRowMotion>
+                  );
+                })}
+              </Stack>
+            );
+          })}
+        </Stack>
+      )}
       {olderCompletions && (
         <Stack align={empty ? 'center' : 'start'} gap={0}>
           {olderCompletions}

@@ -1,11 +1,11 @@
-import { generateUUID, type Task, type TaskCompletion } from '@notesapp/core';
+import type { Task } from '@notesapp/core';
 import type { QueuedTaskCommand } from '@notesapp/sync';
 import type { TaskCompletionContext } from '../../lib/task-completion-selection.ts';
 import type { groupTaskRows } from './lists.ts';
 
 export async function completeTaskFromList(
   task: Task,
-  completion: TaskCompletion | undefined,
+  completionId: string,
   ids: { mutationId: string; deviceId: string },
   enqueue: (
     workspaceId: string,
@@ -17,14 +17,9 @@ export async function completeTaskFromList(
     context: TaskCompletionContext;
   },
 ) {
-  const completionId = completion?.id ?? generateUUID();
   const body = { ...ids, seenRevision: task.revision, completionId };
   const { context, groups, selected } = selection;
-  if (
-    !completion &&
-    selected?.id === task.id &&
-    selected.workspaceId === task.workspaceId
-  ) {
+  if (selected?.id === task.id && selected.workspaceId === task.workspaceId) {
     if ((await context.flush?.()) === false) return false;
     context.intent = {
       task,
@@ -32,15 +27,10 @@ export async function completeTaskFromList(
       completionIds: [...(context.intent?.completionIds ?? []), completionId],
     };
   }
-  await enqueue(
-    task.workspaceId,
-    completion
-      ? { operation: 'reopenTask', taskId: task.id, body }
-      : {
-          operation: 'completeTask',
-          taskId: task.id,
-          body: { ...body, occurrenceId: task.occurrenceId },
-        },
-  );
+  await enqueue(task.workspaceId, {
+    operation: 'completeTask',
+    taskId: task.id,
+    body: { ...body, occurrenceId: task.occurrenceId },
+  });
   return true;
 }

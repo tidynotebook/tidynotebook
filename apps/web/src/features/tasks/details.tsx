@@ -13,6 +13,7 @@ import {
   Button,
   DialogHeaderAction,
   DialogBody,
+  DialogFooter,
   Notice,
   Inline,
   Stack,
@@ -32,16 +33,11 @@ import { writableRepeat } from './input.ts';
 import { TaskActionMenu, taskPath } from './action-menu.tsx';
 import {
   taskAfterCompletion,
+  taskRowButton,
   type TaskCompletionContext,
 } from '../../lib/task-completion-selection.ts';
 import type { TaskRow } from './lists.ts';
 type Edit = Extract<UpdateTaskInput['command'], { kind: 'edit' }>['fields'];
-
-function taskRowButton(task: Task) {
-  return document.querySelector<HTMLButtonElement>(
-    `[data-task-row="${CSS.escape(task.workspaceId + task.id)}"] [data-task-list-row]`,
-  );
-}
 
 export function TaskDetails({
   task,
@@ -57,6 +53,7 @@ export function TaskDetails({
   workspaceName,
   accountId,
   selection,
+  checking,
   complete,
   copy,
   phone,
@@ -78,6 +75,7 @@ export function TaskDetails({
   zone: string;
   workspaceName: string;
   accountId: string;
+  checking: boolean;
   selection: {
     context: TaskCompletionContext;
     rows: readonly TaskRow[];
@@ -126,6 +124,7 @@ export function TaskDetails({
       }
     }
     const intent = context.intent;
+    if (checking) return;
     if (!intent?.completionIds.some((id) => knownCompletions.has(id))) return;
     const next = taskAfterCompletion(
       intent.before,
@@ -225,6 +224,11 @@ export function TaskDetails({
       reportLink={setLinkMessage}
     />
   );
+  const completionAction = !readOnly && (!done || completion) && (
+    <Button full onClick={() => void complete(completion)}>
+      {done || checking ? 'Reopen' : 'Complete'}
+    </Button>
+  );
   const content = (
     <Stack
       ref={panel}
@@ -255,10 +259,11 @@ export function TaskDetails({
       {linkMessage && <Notice message={linkMessage} />}
       <Stack gap={1}>
         <Inline gap={2} align="start">
-          {(!phone || done) && (
+          {(!phone || done || checking) && (
             <TaskCheck
               task={task}
               completed={done}
+              checking={checking}
               disabled={readOnly || (done && !completion)}
               change={() => void complete(completion)}
             />
@@ -348,11 +353,7 @@ export function TaskDetails({
             created.time}
         .
       </span>
-      {(phone || done) && !readOnly && (!done || completion) && (
-        <Button full onClick={() => void complete(completion)}>
-          {done ? 'Reopen' : 'Complete'}
-        </Button>
-      )}
+      {!phone && done && completionAction}
       {task.source?.url && /^https?:\/\//i.test(task.source.url) && (
         <a href={task.source.url} target="_blank" rel="noreferrer">
           Open source
@@ -360,5 +361,12 @@ export function TaskDetails({
       )}
     </Stack>
   );
-  return phone ? <DialogBody>{content}</DialogBody> : content;
+  return phone ? (
+    <>
+      <DialogBody>{content}</DialogBody>
+      {completionAction && <DialogFooter>{completionAction}</DialogFooter>}
+    </>
+  ) : (
+    content
+  );
 }

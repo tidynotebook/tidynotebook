@@ -9,6 +9,12 @@ export type TaskCompletionContext = {
   flush: (() => Promise<boolean>) | null;
 };
 
+export function taskRowButton(task: Task) {
+  return document.querySelector<HTMLButtonElement>(
+    `[data-task-row="${CSS.escape(task.workspaceId + task.id)}"] [data-task-list-row]`,
+  );
+}
+
 export function taskAfterCompletion(
   before: readonly Task[],
   visible: readonly Task[],
