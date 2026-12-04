@@ -1,7 +1,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { rawTypeRole } from './check-design-rules.mjs';
-import { uiTypeRoles } from './ui-type-roles.ts';
+import { readUiTypeRoles, uiTypeRoles } from './ui-type-roles.ts';
+
+await test('all declared UI type roles are read in any declaration order', () => {
+  const source = `@theme static {
+    --text-note: 1rem;
+    --text-note-reference: 0.8125rem;
+    --text-title--font-weight: 600;
+    --text-title--line-height: 1.75rem;
+    --text-title: 20px;
+    --text-label: 14px;
+    --text-label--line-height: 20px;
+    --text-label--font-weight: 500;
+  }`;
+  assert.deepEqual(readUiTypeRoles(source), {
+    title: { size: 20, line: 28, weight: 600 },
+    label: { size: 14, line: 20, weight: 500 },
+  });
+  assert.throws(
+    () => readUiTypeRoles(`${source}\n@theme static { --text-caption: 13px; }`),
+    /Incomplete or invalid UI type role: caption/,
+  );
+});
 
 await test('UI type roles use at most six sizes and align to the line-height grid', () => {
   const sizes = new Set(Object.values(uiTypeRoles).map(({ size }) => size));
