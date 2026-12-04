@@ -83,6 +83,7 @@ import {
   SettingRow,
   SettingChoiceRow,
   SettingActionRow,
+  SettingMessage,
   SettingSwitchRow,
   usePhoneSettings,
 } from './settings-section.tsx';
@@ -408,14 +409,9 @@ function AccountsPage({
               >
                 <Stack gap={0} pad={0} as="ul">
                   {state.invitations.length === 0 ? (
-                    <Inset
-                      padY={{ fine: 3, coarse: 4 }}
-                      padX={{ fine: 0, coarse: 4 }}
-                      as="li"
-                      className="text-secondary text-muted"
-                    >
-                      No invitation waits.
-                    </Inset>
+                    <SettingMessage as="li">
+                      No pending invitations.
+                    </SettingMessage>
                   ) : (
                     state.invitations.map((invitation) => (
                       <ListRow key={invitation.invitationId}>
@@ -566,14 +562,7 @@ function AccountsPage({
             <AdminGroup>
               <Stack gap={0} pad={0} as="ul">
                 {state.reports.length === 0 ? (
-                  <Inset
-                    padY={3}
-                    padX={{ fine: 0, coarse: 4 }}
-                    as="li"
-                    className="text-secondary text-muted"
-                  >
-                    No report waits.
-                  </Inset>
+                  <SettingMessage as="li">No pending reports.</SettingMessage>
                 ) : (
                   state.reports.map((report) => (
                     <ListRow key={report.reportId} className="flex-wrap">
