@@ -7,6 +7,37 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.31.0 - 2026-12-04
+
+### Added
+
+- Print the open note or save it as a PDF, with your latest edits. Use **Copy as Markdown** to copy the text in the editor. ([PR 704](https://github.com/tidynotebook/tidynotebook/pull/704), [PR 707](https://github.com/tidynotebook/tidynotebook/pull/707))
+- Copy a private link to a heading and count the words in selected text. History shows which version you restored. ([PR 697](https://github.com/tidynotebook/tidynotebook/pull/697), [PR 708](https://github.com/tidynotebook/tidynotebook/pull/708), [PR 709](https://github.com/tidynotebook/tidynotebook/pull/709))
+- Find tasks by their name or description in Search. It uses the tasks saved on this device in the current workspace and works offline. ([PR 717](https://github.com/tidynotebook/tidynotebook/pull/717))
+- Open the original note or folder from **Published links**. Start your first note from **Today**. ([PR 698](https://github.com/tidynotebook/tidynotebook/pull/698), [PR 719](https://github.com/tidynotebook/tidynotebook/pull/719))
+- Connected assistants can open and append to daily notes, read or replace a Markdown section, update a table row, and read back the saved text. They can also restore notes from Trash or History and page through all backlinks. The HTTP API can look up a note by its exact path, return only the text of a revision, and page through backlinks. ([PR 692](https://github.com/tidynotebook/tidynotebook/pull/692), [PR 699](https://github.com/tidynotebook/tidynotebook/pull/699), [PR 700](https://github.com/tidynotebook/tidynotebook/pull/700), [PR 701](https://github.com/tidynotebook/tidynotebook/pull/701))
+
+### Changed
+
+- Open the app and switch notes faster. Search can show server results while the device searches. Backlinks and large task lists have less work to do when the view changes. ([PR 681](https://github.com/tidynotebook/tidynotebook/pull/681), [PR 682](https://github.com/tidynotebook/tidynotebook/pull/682), [PR 685](https://github.com/tidynotebook/tidynotebook/pull/685), [PR 694](https://github.com/tidynotebook/tidynotebook/pull/694), [PR 695](https://github.com/tidynotebook/tidynotebook/pull/695), [PR 696](https://github.com/tidynotebook/tidynotebook/pull/696), [PR 726](https://github.com/tidynotebook/tidynotebook/pull/726), [PR 727](https://github.com/tidynotebook/tidynotebook/pull/727), [PR 728](https://github.com/tidynotebook/tidynotebook/pull/728), [PR 730](https://github.com/tidynotebook/tidynotebook/pull/730))
+- See task completion as soon as you select the check box. See where a task goes when you reopen it or move it to **Today**. Task entry has clearer focus and deadline labels. ([PR 691](https://github.com/tidynotebook/tidynotebook/pull/691), [PR 716](https://github.com/tidynotebook/tidynotebook/pull/716), [PR 731](https://github.com/tidynotebook/tidynotebook/pull/731))
+- Find related actions together in the note menu. The menu fits on small screens, the editor toolbar shows when more buttons are off screen, and backlinks show the folder below the note name. ([PR 734](https://github.com/tidynotebook/tidynotebook/pull/734), [PR 735](https://github.com/tidynotebook/tidynotebook/pull/735), [PR 736](https://github.com/tidynotebook/tidynotebook/pull/736))
+- Follow clearer steps to write your first note, send your first API request, and work with dates and note edits in connected apps. Large API reads use Zstandard compression when the client requests it. ([PR 715](https://github.com/tidynotebook/tidynotebook/pull/715), [PR 723](https://github.com/tidynotebook/tidynotebook/pull/723), [PR 724](https://github.com/tidynotebook/tidynotebook/pull/724))
+
+### Fixed
+
+- Complete a task, open it, or use its menu on the first click while the empty **Add task** form is open. Text you already entered stays in the form. ([PR 738](https://github.com/tidynotebook/tidynotebook/pull/738))
+- Keep keyboard focus inside the open dialog and return it after you close Settings, including while Settings is loading. Move focus to invalid fields after you submit a form. Keep the rejected password field marked. ([PR 703](https://github.com/tidynotebook/tidynotebook/pull/703), [PR 718](https://github.com/tidynotebook/tidynotebook/pull/718), [PR 722](https://github.com/tidynotebook/tidynotebook/pull/722), [PR 733](https://github.com/tidynotebook/tidynotebook/pull/733), [PR 737](https://github.com/tidynotebook/tidynotebook/pull/737))
+- Make text and control states easier to see in menus and lists, including in forced colors. Keep tooltips from blocking clicks and make Search easier to edit and close with the keyboard. ([PR 684](https://github.com/tidynotebook/tidynotebook/pull/684), [PR 687](https://github.com/tidynotebook/tidynotebook/pull/687), [PR 689](https://github.com/tidynotebook/tidynotebook/pull/689), [PR 706](https://github.com/tidynotebook/tidynotebook/pull/706), [PR 712](https://github.com/tidynotebook/tidynotebook/pull/712), [PR 720](https://github.com/tidynotebook/tidynotebook/pull/720), [PR 721](https://github.com/tidynotebook/tidynotebook/pull/721))
+- Keep deeply nested names readable and sidebar rows steady when you open a note. Restore focus when you close an image. Let the navigation drawer finish closing and give tablet users a way to close the side panel. ([PR 688](https://github.com/tidynotebook/tidynotebook/pull/688), [PR 693](https://github.com/tidynotebook/tidynotebook/pull/693), [PR 702](https://github.com/tidynotebook/tidynotebook/pull/702), [PR 705](https://github.com/tidynotebook/tidynotebook/pull/705), [PR 711](https://github.com/tidynotebook/tidynotebook/pull/711))
+- Keep table scroll controls outside the note text and show the column you select with the keyboard. Reuse editor styles to limit memory use during long sessions. ([PR 690](https://github.com/tidynotebook/tidynotebook/pull/690), [PR 725](https://github.com/tidynotebook/tidynotebook/pull/725), [PR 729](https://github.com/tidynotebook/tidynotebook/pull/729))
+- Return a temporary error (HTTP 503) when storage is unavailable. Wait for the first consent request to finish when a connected app sends another at the same time. ([PR 713](https://github.com/tidynotebook/tidynotebook/pull/713), [PR 714](https://github.com/tidynotebook/tidynotebook/pull/714))
+
+### Operator changes
+
+- This release has no PostgreSQL migrations or IndexedDB schema upgrades. It adds checks for draft recovery when local and server saves overlap and for the documentation search index. ([PR 710](https://github.com/tidynotebook/tidynotebook/pull/710), [PR 732](https://github.com/tidynotebook/tidynotebook/pull/732))
+- The v0.30.1 update already included the fix for edit conflicts after an older browser sends a queued reorder. Its install guides record that version and image digest. ([PR 683](https://github.com/tidynotebook/tidynotebook/pull/683), [PR 686](https://github.com/tidynotebook/tidynotebook/pull/686))
+
 ## 0.30.1 - 2026-12-04
 
 ### Fixed
