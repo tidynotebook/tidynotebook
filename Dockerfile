@@ -45,8 +45,6 @@ RUN node tools/runtime-dependencies.mjs /prod/server && \
     node tools/distribution-notices.mjs /prod/server /prod/licenses && \
     node tools/distribution-notices.mjs /usr/local/lib/node_modules/npm /prod/licenses/base-npm
 FROM base AS runner
-RUN mkdir -p /app/licenses && \
-    dpkg-query -W -f='${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n' > /app/licenses/debian-base.tsv
 RUN apt-get update && apt-get install --no-install-recommends -y \
     libpcre2-8-0=10.42-1+deb12u2 perl-base=5.36.0-7+deb12u4 && \
     rm -rf /var/lib/apt/lists/*
@@ -69,7 +67,10 @@ COPY --link --chown=10001:10001 --from=builder /prod/server /app/server
 COPY --link --chown=10001:10001 --from=builder /app/apps/web/dist /app/web/dist
 COPY --link --from=builder /prod/licenses /app/licenses
 COPY --link tools/sharp-binaries.json /app/licenses/sharp-binaries.json
-RUN dpkg-query -W -f='${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n' > /app/licenses/debian-runtime.tsv
+RUN --mount=type=bind,from=base,source=/var/lib/dpkg,target=/tmp/base-dpkg \
+    format='${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n' && \
+    dpkg-query --admindir=/tmp/base-dpkg -W -f="$format" > /app/licenses/debian-base.tsv && \
+    dpkg-query -W -f="$format" > /app/licenses/debian-runtime.tsv
 ARG SOURCE_COMMIT
 RUN --mount=type=bind,source=tools,target=/tmp/tools \
     node /tmp/tools/image-sources.mjs /app/licenses "$SOURCE_COMMIT"

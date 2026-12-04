@@ -17,7 +17,6 @@ runs:
     - name: Build amd64 with Actions cache
       shell: bash
       run: |
-        export SOURCE_COMMIT="$GITHUB_SHA"
         docker compose version
         node tools/ci-cache.mjs compose
     - shell: bash
