@@ -35,7 +35,8 @@ browser('wait', '#task-title');
 assert.equal(
   browser(
     'eval',
-    `getComputedStyle(document.querySelector('${taskForm}')).outlineWidth === '2px' &&
+    `document.querySelector('${taskForm}').hasAttribute('data-text-focus') &&
+      getComputedStyle(document.querySelector('${taskForm}')).outlineWidth === '1px' &&
       getComputedStyle(document.querySelector('#task-title')).outlineStyle === 'none'`,
   ),
   'true',

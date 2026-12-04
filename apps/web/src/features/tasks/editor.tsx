@@ -255,7 +255,19 @@ function TaskEditor({
       id="task-line"
       aria-label="New task"
       ref={editor}
-      className="focus-within:outline-2 focus-within:outline-offset-0 focus-within:outline-focus md:flex-row md:flex-wrap"
+      className="data-text-focus:outline-offset-0 data-text-focus:outline-edge-line md:flex-row md:flex-wrap"
+      onFocus={(event) => {
+        const form = event.currentTarget;
+        if (
+          event.target instanceof HTMLTextAreaElement &&
+          form.contains(event.target)
+        )
+          form.setAttribute('data-text-focus', '');
+      }}
+      onBlur={(event) => {
+        if (event.target instanceof HTMLTextAreaElement)
+          event.currentTarget.removeAttribute('data-text-focus');
+      }}
       onSubmit={(event) => {
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
