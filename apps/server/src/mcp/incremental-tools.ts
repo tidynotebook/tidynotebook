@@ -15,6 +15,8 @@ import {
 } from './read-support.ts';
 import {
   headingSchema,
+  headingOccurrenceSchema,
+  headingSelection,
   noteSection,
   NoteStateFailure,
   noteSelections,
@@ -136,9 +138,10 @@ function appendRanges(
   input: Record<string, unknown>,
   source: string,
 ): DocumentRangeEdit[] {
+  const { heading, occurrence } = headingSelection(input);
   const offset =
-    typeof input.heading === 'string'
-      ? noteSection(source, input.heading, true).end
+    heading !== undefined
+      ? noteSection(source, heading, occurrence, true).end
       : source.length;
   let value = text(input, 'text');
   if (offset > 0 && !/[\r\n]$/.test(source.slice(0, offset)))
@@ -159,7 +162,11 @@ function patchRanges(
     if (operation === 'insert_at_end')
       return { offset: source.length, length: 0, text: value };
     if (operation === 'replace_section') {
-      const { headingEnd, end } = selection.section(text(change, 'heading'));
+      const { occurrence } = headingSelection(change);
+      const { headingEnd, end } = selection.section(
+        text(change, 'heading'),
+        occurrence,
+      );
       const newline =
         /^\r\n|^[\r\n]/.exec(source.slice(headingEnd))?.[0] ?? '\n';
       let body = newline + value;
@@ -176,9 +183,11 @@ function patchRanges(
         throw new NoteStateFailure(
           'Give the replacement table row as one line of Markdown.',
         );
+      const { heading, occurrence } = headingSelection(change);
       const { start, end } = selection.tableRow(
         text(change, 'firstCell'),
-        typeof change.heading === 'string' ? change.heading : undefined,
+        heading,
+        occurrence,
       );
       return { offset: start, length: end - start, text: value };
     }
@@ -201,7 +210,12 @@ function incrementalTool(
     source: string,
   ) => DocumentRangeEdit[],
 ) {
-  const replyOptions = { returnText: objectSchema({ heading: headingSchema }) };
+  const replyOptions = {
+    returnText: objectSchema({
+      heading: headingSchema,
+      headingOccurrence: headingOccurrenceSchema,
+    }),
+  };
   const inputSchema = {
     ...objectSchema(
       { ...identity, requestId: idSchema, ...replyOptions, ...properties },
@@ -414,14 +428,18 @@ function incrementalTool(
 }
 const append = incrementalTool(
   'append_to_note',
-  'Append whole lines to a note or section. Pass daily instead of fileId to append to a daily note, creating it from its template when needed. Give a new UUID as requestId, or the last version if you target a fileId. Reuse that identity only to retry this call. Concurrent text merges. Each accepted call creates one History version. Use returnText: {} for the first page of saved text, or set returnText.heading to read one saved section.',
-  { text: textSchema, heading: anchorSchema },
+  'Append whole lines to a note or section. Use headingOccurrence for a repeated heading, counting from 1. Pass daily instead of fileId to append to a daily note. Give a new requestId UUID or the last version and reuse it only for a retry. Use returnText: {} for the first saved page or give a heading for a saved section.',
+  {
+    text: textSchema,
+    heading: anchorSchema,
+    headingOccurrence: headingOccurrenceSchema,
+  },
   ['text'],
   appendRanges,
 );
 const patch = incrementalTool(
   'patch_note',
-  'Apply up to 100 changes in one History version. Put each operation in the changes array, for example changes: [{operation: "replace_table_row", firstCell: "T-54", text: "| T-54 | Done |"}]. Each exact anchor, heading or row must match once. Ranges and insert points must be separate. Give the last version you read or a new UUID as requestId. Use the same identity to retry. Set returnText to {} to read the first page of saved text, or give returnText.heading for one saved section. Concurrent text merges.',
+  'Apply up to 100 separate changes in one History version. Match exact anchors and table cells. Use headingOccurrence for a repeated heading, counting from 1. Give the last version or a new requestId UUID and reuse it for a retry. Use returnText: {} for the first saved page or give a heading for a saved section.',
   {
     changes: {
       type: 'array',
@@ -449,6 +467,7 @@ const patch = incrementalTool(
             {
               operation: { const: 'replace_section' },
               heading: headingSchema,
+              headingOccurrence: headingOccurrenceSchema,
               text: {
                 ...textSchema,
                 description:
@@ -470,6 +489,7 @@ const patch = incrementalTool(
                 description:
                   'Optional exact heading to limit the search to one section.',
               },
+              headingOccurrence: headingOccurrenceSchema,
               text: {
                 ...anchorSchema,
                 description: 'The complete new row as one line of Markdown.',

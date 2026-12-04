@@ -132,6 +132,14 @@ Use `nextCursor` with the same workspace and area for the next page or poll.
 If a cursor is older than the retained change history, the response is 410.
 Take a new checkpoint, list the current state, and poll from that checkpoint.
 
+## Read a saved note version
+
+Use `getFile` with `content=text` for the current saved text. Use
+`getRevision` with the returned revision ID to read the same text after
+the note changes. For a section or a page of text, see the MCP guide.
+
+[Read and update one section](mcp.md#read-and-update-one-section)
+
 ## Revoke or replace a key
 
 Under **API keys**, each row shows the name, when the key expires, and when the

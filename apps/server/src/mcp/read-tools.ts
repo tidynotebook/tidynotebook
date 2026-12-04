@@ -7,7 +7,17 @@ import {
   maxWorkspaceCursorLength,
 } from '../workspace-cursor.ts';
 import type { ContractCall, McpTool } from './registry.ts';
-import { headingSchema, noteSection } from './note-sections.ts';
+import {
+  headingOccurrenceSchema,
+  headingSchema,
+  headingSelection,
+  noteSection,
+} from './note-sections.ts';
+import {
+  decodeNoteCursor,
+  encodeNoteCursor,
+  noteCursorSchema,
+} from './note-page-cursor.ts';
 import {
   arraySchema,
   cursorSchema,
@@ -245,18 +255,21 @@ export async function readNotePage(
   call: ContractCall,
   fitsPage = fits,
 ) {
-  const workspaceId = text(input, 'workspaceId');
-  const fileId = text(input, 'fileId');
-  const offset = number(input, 'offset', 0);
-  if (offset > 0 && input.version === undefined)
+  const continuation =
+    typeof input.cursor === 'string' ? decodeNoteCursor(input.cursor) : null;
+  const workspaceId = continuation?.workspaceId ?? text(input, 'workspaceId');
+  const fileId = continuation?.fileId ?? text(input, 'fileId');
+  const offset = continuation?.offset ?? number(input, 'offset', 0);
+  const version = continuation?.version ?? input.version;
+  if (offset > 0 && version === undefined)
     throw new ToolFailure(
       'A text continuation needs its version. Pass the version of the first page.',
     );
   let revision: Record<string, unknown>;
   let metadata: Record<string, unknown>;
-  if (typeof input.version === 'string') {
+  if (typeof version === 'string') {
     revision = await readContract(call, 'getRevision', {
-      params: { workspaceId, revisionId: input.version },
+      params: { workspaceId, revisionId: version },
       query: { content: 'text' },
     });
     metadata = revision;
@@ -281,12 +294,21 @@ export async function readNotePage(
     throw new ToolFailure(
       'This version has no text for this note. Read the note list and try again.',
     );
-  const heading = typeof input.heading === 'string' ? input.heading : undefined;
-  let source = revision.text;
-  if (heading !== undefined) {
-    const part = noteSection(source, heading);
-    source = source.slice(part.start, part.end);
-  }
+  const { heading, occurrence } = headingSelection(input);
+  const selection =
+    continuation ??
+    (heading === undefined
+      ? { start: 0, end: revision.text.length }
+      : noteSection(revision.text, heading, occurrence));
+  if (
+    selection.end > revision.text.length ||
+    splitPair(revision.text, selection.start) ||
+    splitPair(revision.text, selection.end)
+  )
+    throw new ToolFailure(
+      'This note cursor is invalid. Read the first page again.',
+    );
+  const source = revision.text.slice(selection.start, selection.end);
   if (offset > source.length || splitPair(source, offset))
     throw new ToolFailure(
       'This text position is not valid. Use the next position from the last page.',
@@ -295,12 +317,26 @@ export async function readNotePage(
   for (;;) {
     let end = offset + length;
     if (splitPair(source, end)) end += length === 1 ? 1 : -1;
+    const savedVersion = text(revision, 'revisionId');
+    const nextOffset = end < source.length ? end : null;
     const body = {
       ...noteIdentity(workspaceId, metadata),
-      version: text(revision, 'revisionId'),
+      version: savedVersion,
       text: source.slice(offset, end),
       offset,
-      nextOffset: end < source.length ? end : null,
+      nextOffset,
+      ...(nextOffset === null
+        ? {}
+        : {
+            nextCursor: encodeNoteCursor({
+              workspaceId,
+              fileId,
+              version: savedVersion,
+              start: selection.start,
+              end: selection.end,
+              offset: nextOffset,
+            }),
+          }),
     };
     if (fitsPage(body)) return body;
     if (length <= 1) tooLarge();
@@ -315,6 +351,7 @@ export const noteTextPageSchema = objectSchema(
     text: { type: 'string', maxLength: notePageUnits },
     offset: offsetSchema,
     nextOffset: nextOffsetSchema,
+    nextCursor: noteCursorSchema,
   },
   [...noteRequired, 'version', 'text', 'offset', 'nextOffset'],
 );
@@ -323,16 +360,23 @@ const readNote = readTool(
   {
     name: 'read_note',
     description:
-      'Read the current note text and version by workspaceId and fileId. Give version to read earlier text. Use heading to read one section by its exact Markdown heading, including its markers. Text positions count UTF-16 code units from the start of the selection. To continue, pass the returned version, nextOffset as offset, and the same heading if you used one.',
-    inputSchema: objectSchema(
-      {
-        ...noteInput,
-        version: idSchema,
-        offset: offsetSchema,
-        heading: headingSchema,
-      },
-      noteKeys,
-    ),
+      'Read a note by workspaceId and fileId. Give version for earlier text. Use the exact Markdown heading to read one section. Set headingOccurrence for a repeated heading, counting from 1. To get the next page, pass its nextCursor as cursor.',
+    inputSchema: {
+      type: 'object',
+      oneOf: [
+        objectSchema(
+          {
+            ...noteInput,
+            version: idSchema,
+            offset: offsetSchema,
+            heading: headingSchema,
+            headingOccurrence: headingOccurrenceSchema,
+          },
+          noteKeys,
+        ),
+        objectSchema({ cursor: noteCursorSchema }, ['cursor']),
+      ],
+    },
     outputSchema: noteTextPageSchema,
   },
   ['getFile', 'getRevision'],

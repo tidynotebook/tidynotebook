@@ -109,9 +109,6 @@ const taskFields = {
 const taskShape = {
   type: 'object',
   properties: {
-    ...taskFields,
-    repeat: { type: ['object', 'null'] },
-    source: { type: ['object', 'null'] },
     id: string,
     workspaceId: string,
     occurrenceId: string,
