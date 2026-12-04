@@ -5,7 +5,7 @@ import {
   taskBoxClassName,
   textAreaClassName,
 } from './control-classes.ts';
-import { transitionSurface, transitionField } from './motion.ts';
+import { transitionSurface } from './motion.ts';
 export { publicLayout } from './public-layout.ts';
 export { codeFigureClassName } from './code-figure.ts';
 const withoutMotion = (classes: string, motion: string) =>
@@ -17,16 +17,10 @@ export const staticButtonClasses = withoutMotion(
   buttonClassName(),
   transitionSurface,
 );
-export const staticFieldClasses = withoutMotion(
-  fieldClassName(),
-  transitionField,
-);
+export const staticFieldClasses = fieldClassName();
 export const staticTaskBoxClasses = taskBoxClassName()
   .split(' ')
   .map((name) => `content-task-list-item-input:${name}`)
   .join(' ');
 
-export const staticTextAreaClasses = withoutMotion(
-  textAreaClassName({ size: 'short' }),
-  transitionField,
-);
+export const staticTextAreaClasses = textAreaClassName({ size: 'short' });

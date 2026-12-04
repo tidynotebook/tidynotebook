@@ -1,4 +1,5 @@
 import type { FocusEvent, PointerEvent } from 'react';
+import { hasVisibleFocus } from './focus-input.ts';
 
 export function showControlTooltip(
   event: FocusEvent<HTMLElement> | PointerEvent<HTMLElement>,
@@ -10,7 +11,7 @@ export function showControlTooltip(
     text &&
     window.matchMedia('(any-hover: hover) and (any-pointer: fine)').matches &&
     (pointer === null
-      ? anchor.matches(':focus-visible')
+      ? hasVisibleFocus(anchor)
       : pointer.pointerType !== 'touch')
   )
     void import('./tooltip.ts').then(

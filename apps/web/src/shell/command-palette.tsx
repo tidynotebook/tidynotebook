@@ -7,6 +7,7 @@ import {
   Inline,
   Inset,
   bareFieldClassName,
+  focusOutlineInset,
   Button,
   Dialog,
   DialogClose,
@@ -540,7 +541,7 @@ function PaletteDialog({
         <input
           ref={inputRef}
           type="text"
-          className={bareFieldClassName()}
+          className={`${bareFieldClassName()} ${focusOutlineInset}`}
           value={query}
           placeholder={
             step === null && contentInset === 4 ? 'Search' : placeholder

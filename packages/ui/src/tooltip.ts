@@ -5,6 +5,7 @@ import {
   placeOverlay,
 } from './overlay-position.ts';
 import { followVisibleArea, readVisibleArea } from './visible-area.ts';
+import { hasVisibleFocus } from './focus-input.ts';
 
 type PointerPosition = Pick<PointerEvent, 'clientX' | 'clientY'>;
 
@@ -28,7 +29,7 @@ export function showTooltip(
     !anchor.isConnected ||
     popupOpen() ||
     (pointer === null
-      ? !anchor.matches(':focus-visible')
+      ? !hasVisibleFocus(anchor)
       : !anchor.matches(':hover') || active?.contains(pointer)) ||
     active?.anchor === anchor
   )
@@ -132,7 +133,8 @@ export function showTooltip(
   const closeOutside = (): void => {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => {
-      if (!anchor.matches(':hover, :focus-visible') && !tipHovered) close();
+      if (!anchor.matches(':hover') && !hasVisibleFocus(anchor) && !tipHovered)
+        close();
     }, 120);
   };
   anchor.addEventListener('pointerleave', closeOutside, { signal });
@@ -150,6 +152,8 @@ export function showTooltip(
     signal,
   });
   window.addEventListener('click', close, { capture: true, signal });
+  if (pointer === null)
+    window.addEventListener('pointerdown', close, { capture: true, signal });
   window.addEventListener('scroll', place, { capture: true, signal });
   window.addEventListener(
     'keydown',

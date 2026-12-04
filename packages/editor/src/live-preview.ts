@@ -55,7 +55,7 @@ import {
   type SyntaxNodeRef,
   type Tree,
 } from '@lezer/common';
-import { glyph } from '@notesapp/ui';
+import { focusOutline, glyph } from '@notesapp/ui';
 import {
   alertMarkerLength,
   alertTitle,
@@ -455,7 +455,7 @@ class TaskCheckboxWidget extends WidgetType {
   toDOM(view: EditorView): HTMLElement {
     const box = document.createElement('input');
     box.type = 'checkbox';
-    box.className = 'cm-np-task';
+    box.className = `cm-np-task ${focusOutline}`;
     this.updateInput(box);
     const shell = document.createElement('span');
     shell.className = taskBoxClassName;

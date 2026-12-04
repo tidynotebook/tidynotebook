@@ -26,15 +26,6 @@ export const transitionSurface =
   'motion-safe:transition-colors motion-safe:duration-100 motion-safe:ease-quick';
 
 /**
- * How the edge of a field answers focus.
- *
- * A field draws its focus state with a ring as well as a colour, so it needs
- * the shadow property that `transitionSurface` does not carry.
- */
-export const transitionField =
-  'motion-safe:transition-shadow motion-safe:duration-100 motion-safe:ease-quick';
-
-/**
  * How a panel of the frame slides.
  *
  * The navigation drawer is the one panel of the product. It travels the whole

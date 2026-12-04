@@ -132,8 +132,16 @@ async function compileClient(output: string): Promise<string> {
     { stdio: 'inherit' },
   );
   for (const name of await readdir(compiled))
-    if (name.endsWith('.js'))
+    if (name.endsWith('.js') && name !== 'docs.js')
       await cp(join(compiled, name), join(output, 'assets', name));
+  await cp(
+    new URL('./focus-input.js', import.meta.resolve('@notesapp/ui')),
+    join(output, 'assets', 'focus-input.js'),
+  );
+  await write(
+    join(output, 'assets', 'docs.js'),
+    `import { trackFocusInput } from './focus-input.js';\ntrackFocusInput(document);\n${await readFile(join(compiled, 'docs.js'), 'utf8')}`,
+  );
   return 'docs.js';
 }
 

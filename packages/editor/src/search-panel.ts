@@ -356,7 +356,7 @@ class SearchPanel implements Panel {
     this.searchField = field(searchPanelWords.find, this.query.search);
     // `openSearchPanel` of the package selects the field with this mark.
     this.searchField.setAttribute('main-field', 'true');
-    this.searchField.className = bareFieldClassName();
+    this.searchField.className = `${bareFieldClassName()} outline-none`;
     this.replaceField = field(searchPanelWords.replace, this.query.replace);
     this.replaceField.className = fieldClassName({
       className: editorSearchClasses.replacement,

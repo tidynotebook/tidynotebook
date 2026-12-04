@@ -406,7 +406,7 @@ await test('a table is a grid of outlined cells that scrolls on its own', () => 
   // The active cell takes the one focus treatment, inside its own edge.
   assert.equal(
     rule('.cm-np-table-active').outline,
-    '2px solid var(--notes-focus)',
+    'var(--notes-focus-outline, none)',
   );
   // No rule draws a separator, because no separator is on the screen.
   const style = noteSurfaceStyle();
@@ -432,7 +432,7 @@ await test('the focus ring goes round the whole code card and never one line', (
       assert.ok(!JSON.stringify(declarations).includes('outline'), selector);
   assert.equal(
     rule('&.cm-focused .cm-np-code-block-active').borderColor,
-    'var(--notes-focus)',
+    'var(--notes-focus-indicator, var(--notes-border-line))',
   );
   // A match reads by its tint and draws no edge of its own.
   for (const selector of [

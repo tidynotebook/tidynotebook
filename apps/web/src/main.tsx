@@ -9,6 +9,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { configureClient, getAccount } from '@notesapp/api-client';
+import { trackFocusInput } from '@notesapp/ui';
 import { AppProviders } from './app.tsx';
 import { AppRouter } from './router.tsx';
 import { registerServiceWorker } from './pwa/lifecycle.ts';
@@ -16,6 +17,7 @@ import { startSyncTab } from './pwa/sync-tab.ts';
 import './tailwind.css';
 import { removeRetiredWritingTips } from './lib/retired-writing-tips.ts';
 
+trackFocusInput(document);
 removeRetiredWritingTips();
 configureClient(window.location.origin, undefined);
 const initialAccount = getAccount();

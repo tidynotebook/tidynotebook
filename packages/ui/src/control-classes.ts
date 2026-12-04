@@ -13,11 +13,7 @@
  * row, a field or a keyboard hint. See
  * [decision 0065](../../../docs/decisions/0065-one-recipe-for-a-control-and-one-grid-for-an-icon.md).
  */
-import {
-  transitionField,
-  transitionRaise,
-  transitionSurface,
-} from './motion.ts';
+import { transitionRaise, transitionSurface } from './motion.ts';
 
 /**
  * The focus treatment of a control with room around it.
@@ -26,8 +22,7 @@ import {
  * `theme.test.ts` holds to the 3 to 1 non text minimum on every surface. The
  * outline sits outside the control, so it never covers the label.
  *
- * `focus-visible` and never `focus`, so a pointer press does not leave a ring
- * behind on a control a person already clicked.
+ * The shared `focus-visible` variant follows the current input method.
  */
 export const focusOutline =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
@@ -46,7 +41,7 @@ const forcedSelection =
   'forced-colors:outline-1 forced-colors:-outline-offset-1 forced-colors:focus-visible:outline-2 forced-colors:focus-visible:-outline-offset-2';
 
 const forcedFieldFocus =
-  'forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-offset-2';
+  'forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-offset-2 forced-colors:focus-visible:outline-solid';
 
 /** How a button looks. */
 export type ButtonVariant =
@@ -558,13 +553,12 @@ export function tabClassName(options: { readonly selected: boolean }): string {
  * field.
  */
 export function inlineFieldClassName(): string {
-  return `ui-field h-control px-3 coarse:h-touch-target min-w-0 flex-1 rounded-md border bg-app text-body placeholder:text-body text-strong outline-none ${transitionField} border-edge-line focus-visible:border-focus ${forcedFieldFocus}`;
+  return `ui-field h-control px-3 coarse:h-touch-target min-w-0 flex-1 rounded-md border bg-app text-body placeholder:text-body text-strong border-edge-line ${focusOutlineInset}`;
 }
 
 /**
- * The task line shows focus with its focus-within tint and the text caret.
- * Its text areas have no border or ring. The title uses a separate text
- * layer for highlights, so its native text stays transparent.
+ * The title uses a separate text layer for highlights, so its native text
+ * stays transparent.
  */
 export function inlineTextAreaClassName(
   part: 'title' | 'description' | 'detail-title',
@@ -575,7 +569,7 @@ export function inlineTextAreaClassName(
       : part === 'detail-title'
         ? 'text-title-header text-strong'
         : 'text-secondary placeholder:text-secondary text-strong';
-  return `block w-full resize-none field-sizing-content border-0 bg-transparent caret-strong outline-none coarse:min-h-touch-target coarse:py-touch-row placeholder:text-muted ${text}`;
+  return `block w-full resize-none field-sizing-content border-0 bg-transparent caret-strong ${focusOutlineInset} coarse:min-h-touch-target coarse:py-touch-row placeholder:text-muted ${text}`;
 }
 
 export const inlineTaskEditTarget = 'coarse:min-h-touch-target';
@@ -700,11 +694,8 @@ export const menuSurfaceValues: readonly {
  * field read as a cage around every form of the product. Record 0063 states
  * the trade, so nobody reports it as a defect.
  *
- * The active state is the focus colour on the edge and a ring at a quarter of
- * its strength. `focus-visible` carries it, not `focus`: a browser always
- * matches `:focus-visible` on a control a person types into, however the
- * focus arrived, so one prefix covers the whole product and a pointer press
- * on a button still leaves no ring behind.
+ * Keyboard focus adds the focus colour on the edge and a ring at a quarter
+ * of its strength.
  *
  * `invalid` is the error state, and it is the one other edge a field changes.
  */
@@ -724,7 +715,7 @@ export function fieldClassName(
 }
 
 /** The box, the fill and the focus ring that every field shares. */
-const fieldSurface = `rounded-md border bg-app px-3 text-strong outline-none ${transitionField} focus-visible:ring-2 focus-visible:ring-focus/25 ${forcedFieldFocus}`;
+const fieldSurface = `rounded-md border bg-app px-3 text-strong outline-none focus-visible:ring-2 focus-visible:ring-focus/25 ${forcedFieldFocus}`;
 
 /** The edge of a field at rest and in its error state. */
 function fieldEdge(invalid: boolean): string {
@@ -761,7 +752,7 @@ export function textAreaClassName(
  * equal inner block padding, including the space above a containing row edge.
  */
 export function bareFieldClassName(): string {
-  return `ui-field ui-bare-field h-control coarse:h-touch-target py-field-block coarse:py-touch-row min-w-0 flex-1 border-0 bg-transparent text-body placeholder:text-body text-strong outline-none placeholder:text-muted`;
+  return `ui-field ui-bare-field h-control coarse:h-touch-target py-field-block coarse:py-touch-row min-w-0 flex-1 border-0 bg-transparent text-body placeholder:text-body text-strong placeholder:text-muted`;
 }
 
 /**

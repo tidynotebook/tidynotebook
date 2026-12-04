@@ -323,7 +323,7 @@ export const noteBodyClasses = [
   // offset of the editor, so neither moves its line, and small text the
   // small step.
   '[&_sub]:static [&_sub]:align-sub [&_sub]:text-note-script [&_sup]:static [&_sup]:align-super [&_sup]:text-note-script [&_small]:text-note-small',
-  '[&_details]:my-4 [&_summary]:cursor-pointer [&_summary]:rounded-sm [&_summary:focus-visible]:outline-2 [&_summary:focus-visible]:outline-offset-2 [&_summary:focus-visible]:outline-focus',
+  '[&_details]:my-4 [&_summary]:cursor-pointer [&_summary]:rounded-sm content-summary:focus-visible:outline-2 content-summary:focus-visible:outline-offset-2 content-summary:focus-visible:outline-focus',
   // A diagram that the script of record 0158 draws stands where its source
   // stood.
   '[&_.notes-diagram]:my-4',
@@ -332,7 +332,7 @@ export const noteBodyClasses = [
   // A table is a grid that sizes to its text and scrolls on its own when it
   // cannot fit, as `.cm-np-table` draws it (record 0147). The collapsed edges
   // pass to the rows, and a header cell takes the alignment of its column.
-  'content-table-scroll:my-4 content-table-scroll:w-fit content-table-scroll:overflow-x-auto content-table-focus:outline-2 content-table-focus:-outline-offset-2 content-table-focus:outline-focus content-table-scroll:max-w-full content-table-cell:max-w-table-cell content-table-cell:min-w-table-cell-min content-table-cell:wrap-break-word [&_table]:border-collapse [&_table]:text-note-mono',
+  'content-table-scroll:my-4 content-table-scroll:w-fit content-table-scroll:overflow-x-auto content-table-scroll:focus-visible:outline-2 content-table-scroll:focus-visible:-outline-offset-2 content-table-scroll:focus-visible:outline-focus content-table-scroll:max-w-full content-table-cell:max-w-table-cell content-table-cell:min-w-table-cell-min content-table-cell:wrap-break-word [&_table]:border-collapse [&_table]:text-note-mono',
   '[&_th]:border [&_th]:border-edge-line [&_th]:bg-hover [&_th]:px-3 [&_th]:py-1.5 [&_th]:text-start [&_th]:align-top [&_th]:font-note-heading [&_th]:text-strong',
   '[&_td]:border [&_td]:border-edge-line [&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top',
   '[&_:is(th,td)[align=center]]:text-center [&_:is(th,td)[align=right]]:text-right [&_:is(th,td)[align=left]]:text-left',

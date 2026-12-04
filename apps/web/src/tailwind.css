@@ -17,6 +17,7 @@
   }
 }
 @import 'tailwindcss';
+@custom-variant focus-visible (&:focus:where(:focus-visible, [data-focus-input='keyboard'] *):not(:where([data-focus-input='pointer'] *)));
 @source "../../../packages/ui/src";
 @source "../../../packages/editor/src";
 /* The UI spacing helper composes these typed classes. */
@@ -537,10 +538,25 @@
 @custom-variant content-a (& a);
 @custom-variant content-table (& table);
 @custom-variant content-table-scroll (& .notes-table-scroll);
-@custom-variant content-table-focus (& .notes-table-scroll:focus-visible);
+@custom-variant content-summary (& summary);
 @custom-variant content-table-cell (& :is(th, td));
 @custom-variant content-td (& td);
 @custom-variant content-img (& img);
+
+@layer base {
+  :where([data-focus-input='pointer'] *):focus {
+    outline: none;
+  }
+
+  :focus {
+    @variant focus-visible {
+      outline: 2px solid var(--color-focus);
+      outline-offset: 2px;
+      --notes-focus-indicator: var(--color-focus);
+      --notes-focus-outline: 2px solid var(--color-focus);
+    }
+  }
+}
 
 @utility state-overlay {
   --notes-surface-hover: var(--notes-overlay-hover);
