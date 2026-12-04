@@ -23,7 +23,6 @@ import {
   useLayoutEffect,
   useRef,
   type ComponentPropsWithRef,
-  type MouseEvent,
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -98,44 +97,26 @@ export function Toast({
   readonly children?: ReactNode | undefined;
 }): ReactNode {
   const stacked = useContext(ToastStackContext);
+  const focusedCard = useRef<HTMLDivElement | null>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
 
-  function dismiss(event: MouseEvent<HTMLButtonElement>) {
-    const { ownerDocument } = event.currentTarget;
-    const restoreFocus = ownerDocument.activeElement === event.currentTarget;
-    onDismiss?.();
-    if (!restoreFocus) return;
-    requestAnimationFrame(() => {
-      if (ownerDocument.activeElement !== ownerDocument.body) return;
+  useLayoutEffect(() => {
+    return () => {
+      const card = focusedCard.current;
+      if (!card?.contains(card.ownerDocument.activeElement)) return;
       const previous = previousFocus.current;
-      if (previous?.isConnected && !previous.closest('[inert]')) {
-        previous.focus({ preventScroll: true });
-        if (ownerDocument.activeElement !== ownerDocument.body) return;
-      }
-      const target =
-        Array.from(
-          ownerDocument.querySelectorAll<HTMLElement>('[aria-modal="true"]'),
-        ).findLast((dialog) => !dialog.closest('[inert]')) ??
-        ownerDocument.querySelector<HTMLElement>('main');
-      if (!target) return;
-      if (!target.hasAttribute('tabindex')) {
-        target.tabIndex = -1;
-        target.addEventListener(
-          'blur',
-          () => target.removeAttribute('tabindex'),
-          {
-            once: true,
-          },
-        );
-      }
-      target.focus({ preventScroll: true });
-    });
-  }
+      // A toast action such as Undo can move focus on the first frame.
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => restoreFocusAfterRemoval(card, previous));
+      });
+    };
+  }, []);
 
   const card = (
     <div
       {...interaction}
       onFocus={(event) => {
+        focusedCard.current = event.currentTarget;
         if (!event.currentTarget.contains(event.relatedTarget)) {
           previousFocus.current =
             event.relatedTarget instanceof HTMLElement
@@ -161,7 +142,7 @@ export function Toast({
               glyph={<CloseIcon />}
               label="Close this notice"
               tooltip="Close this notice"
-              onClick={dismiss}
+              onClick={onDismiss}
             />
           )}
         </div>
@@ -169,4 +150,30 @@ export function Toast({
     </div>
   );
   return stacked ? card : <ToastLayer align={align}>{card}</ToastLayer>;
+}
+
+function restoreFocusAfterRemoval(
+  card: HTMLElement,
+  previous: HTMLElement | null,
+) {
+  const { ownerDocument } = card;
+  if (card.isConnected || ownerDocument.activeElement !== ownerDocument.body)
+    return;
+  if (previous?.isConnected && !previous.closest('[inert]')) {
+    previous.focus({ preventScroll: true });
+    if (ownerDocument.activeElement !== ownerDocument.body) return;
+  }
+  const target =
+    Array.from(
+      ownerDocument.querySelectorAll<HTMLElement>('[aria-modal="true"]'),
+    ).findLast((dialog) => !dialog.closest('[inert]')) ??
+    ownerDocument.querySelector<HTMLElement>('main');
+  if (!target) return;
+  if (!target.hasAttribute('tabindex')) {
+    target.tabIndex = -1;
+    target.addEventListener('blur', () => target.removeAttribute('tabindex'), {
+      once: true,
+    });
+  }
+  target.focus({ preventScroll: true });
 }
