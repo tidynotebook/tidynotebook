@@ -143,8 +143,9 @@ One-line rows get their height from the line box and equal vertical padding. Ext
   button and adds the safe area at the bottom.
 - `Dialog` owns equal desktop padding and title, body and footer gaps. The command frame owns block insets and gaps; regions own equal side insets (desktop 6, phone 4) for row fills.
   The query field owns equal block padding. Its divider stays outside layout.
-  The phone handle and safe area are sheet chrome outside the content inset. Use DialogFooter for action groups. Keep it outside the scrolling body and align inline actions to the end.
+  The phone handle and safe area are sheet chrome outside the content inset. Use DialogFooter for form actions. Keep it outside the scrolling body and align inline actions to the end.
 - `Menu` and `Popover` own equal padding, the overlay surface and menu rows. Open at the trigger edge. Keep the surface within the content column and visible viewport.
+  Pinned rows in a menu sheet share the width and content edge of the scrolling rows.
 - A single-choice picker uses a sheet on a narrow coarse pointer. A choice takes effect and closes the picker. Put multi-field actions in the shared footer.
   When a desktop picker has actions, its fields scroll separately from its footer.
 

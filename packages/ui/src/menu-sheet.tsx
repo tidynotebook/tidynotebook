@@ -6,7 +6,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { Dialog, DialogBody, DialogFooter } from './dialog.tsx';
+import { Dialog } from './dialog.tsx';
 import {
   menuSheetKeyIndex,
   readMenuSheet,
@@ -15,6 +15,7 @@ import {
 } from './menu-groups.ts';
 import { menuButtons, MenuRow, type MenuItem } from './menu-row.tsx';
 import { Divider, Inset, Stack } from './primitives.tsx';
+import { Region } from './scroll-region.tsx';
 
 export default function MenuSheet({
   id,
@@ -36,23 +37,26 @@ export default function MenuSheet({
     focus: null,
   });
   const [showFocus, setShowFocus] = useState(true);
-  const list = useRef<HTMLDivElement>(null);
-  const actions = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const current = readMenuSheet([...items, ...pinned], navigation);
   if (current.navigation !== navigation) setNavigation(current.navigation);
   const { submenu } = current;
+  const title = submenu?.label ?? label;
   const choices = submenu?.submenu ?? items;
-  const leadingSlot = [...choices, ...pinned].some(
+  const actions = submenu ? [] : pinned;
+  const compact = pinned.length > 0;
+  const padX = compact ? 1 : 4;
+  const leadingSlot = [...choices, ...actions].some(
     (item) => item.icon !== undefined,
   );
   useLayoutEffect(() => {
     const id = navigation.focus;
-    if (id === null || !list.current) return;
-    const options = menuButtons(list.current, actions.current);
+    if (id === null || !menu.current) return;
+    const options = menuButtons(menu.current);
     (
       options.find((option) => option.dataset.menuRow === id) ??
       options[0] ??
-      list.current
+      menu.current
     ).focus();
   }, [navigation]);
   const back = () => {
@@ -72,7 +76,7 @@ export default function MenuSheet({
   const pointer = () => setShowFocus(false);
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {
     setShowFocus(true);
-    const buttons = menuButtons(list.current, actions.current);
+    const buttons = menuButtons(event.currentTarget);
     const index = buttons.findIndex((button) => button === event.target);
     const next = menuSheetKeyIndex(event.key, index, buttons.length);
     if (next < 0) return;
@@ -83,23 +87,26 @@ export default function MenuSheet({
     <Dialog
       open
       narrowSheet
-      title={submenu?.label ?? label}
+      compactHandle={compact}
+      title={title}
       titleId={id + '-title'}
       panelId={id}
       onClose={() => onClose(true)}
       onBack={submenu ? back : undefined}
     >
-      <DialogBody>
-        {submenu === undefined ? header : null}
-        <Stack
-          ref={list}
-          role="menu"
-          aria-label={submenu?.label ?? label}
-          gap={0}
-          tabIndex={-1}
-          onPointerDown={pointer}
-          onKeyDown={keys}
-        >
+      <Stack
+        ref={menu}
+        role="menu"
+        aria-labelledby={id + '-title'}
+        className="min-h-0"
+        tabIndex={-1}
+        onPointerDown={pointer}
+        onKeyDown={keys}
+      >
+        <Region padX={padX} padY={compact ? 1 : 4}>
+          {submenu === undefined && header !== undefined ? (
+            <Inset padY={compact ? 1 : 3}>{header}</Inset>
+          ) : null}
           {choices.map((item, index) => (
             <Fragment key={item.id}>
               {startsGroup(choices, index) ? (
@@ -116,19 +123,19 @@ export default function MenuSheet({
               />
             </Fragment>
           ))}
-        </Stack>
-      </DialogBody>
-      {!submenu && pinned.length > 0 ? (
-        <DialogFooter>
-          <Stack
-            ref={actions}
-            gap={0}
-            role="menu"
-            aria-label={label + ' actions'}
-            onPointerDown={pointer}
-            onKeyDown={keys}
+        </Region>
+        {actions.length === 0 ? null : (
+          <Region
+            scroll="none"
+            edge="top"
+            padX={padX}
+            padY={1}
+            role="group"
+            aria-label="Actions"
+            data-edge-always={choices.length > 0 ? '' : undefined}
+            data-menu-sheet-actions=""
           >
-            {pinned.map((item) => (
+            {actions.map((item) => (
               <MenuRow
                 key={item.id}
                 item={item}
@@ -138,11 +145,10 @@ export default function MenuSheet({
                 onRun={run}
               />
             ))}
-          </Stack>
-        </DialogFooter>
-      ) : (
-        <div aria-hidden="true" className="h-safe shrink-0" />
-      )}
+          </Region>
+        )}
+      </Stack>
+      <div aria-hidden="true" className="h-safe shrink-0" />
     </Dialog>
   );
 }
