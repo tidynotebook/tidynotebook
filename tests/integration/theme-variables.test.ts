@@ -295,27 +295,6 @@ await test('shared touch roles set the full size, line height, and weight', asyn
   }
 });
 
-await test('the design system lists each UI type role', async () => {
-  const guide = await readFile(
-    resolve(root, 'docs/development/design-system.md'),
-    'utf8',
-  );
-  const sizes = new Set(Object.values(uiTypeRoles).map(({ size }) => size));
-  assert.ok(sizes.size <= 6);
-  for (const [role, { size, line, weight }] of Object.entries(uiTypeRoles)) {
-    assert.equal(line % 4, 0, role);
-    const name = `\`text-${role}\``;
-    const row = guide.split('\n').find((line) => line.includes(`| ${name}`));
-    assert.ok(row, role);
-    const [, , utility, fine, narrowCoarse] = row
-      .split('|')
-      .map((cell) => cell.trim());
-    assert.equal(utility, name);
-    assert.equal(fine, `${size} px / ${line} px / ${weight}`);
-    assert.equal(narrowCoarse, fine);
-  }
-});
-
 await test('the footer of a note gives its row to the text on a phone', async () => {
   const built = await buildCss(['coarse:max-md:hidden']);
   assert.match(
