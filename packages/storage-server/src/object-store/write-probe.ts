@@ -34,7 +34,10 @@ export function createWriteProbe(
   calls: WriteProbeCalls,
 ): () => Promise<boolean> {
   let checked: { readonly at: number; readonly passed: boolean } | null = null;
-  return async () => {
+  // Concurrent checks would write different markers to the same probe object.
+  let pending: Promise<boolean> | null = null;
+
+  async function check(): Promise<boolean> {
     if (!(await calls.head())) return false;
     const now = calls.now();
     const holds =
@@ -50,5 +53,12 @@ export function createWriteProbe(
     }
     checked = { at: now, passed };
     return passed;
+  }
+
+  return () => {
+    pending ??= check().finally(() => {
+      pending = null;
+    });
+    return pending;
   };
 }

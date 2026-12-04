@@ -2,6 +2,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadBucketCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
+import { openS3ObjectStore } from './s3-store.ts';
+import {
   createWriteProbe,
   failedWriteCheckMs,
   writeCheckMs,
@@ -86,3 +94,55 @@ await test('a failed write is tried again sooner than a passed one', async () =>
   assert.equal(await service.probe(), true);
   assert.equal(service.writes, 2);
 });
+
+await test(
+  'overlapping probes write once per replica to separate keys',
+  { timeout: 5000 },
+  async (t) => {
+    const objects = new Map<string, string>();
+    const writtenKeys: string[] = [];
+    const twoWrites = Promise.withResolvers<void>();
+    const finishWrites = Promise.withResolvers<void>();
+    t.mock.method(S3Client.prototype, 'send', async (command: unknown) => {
+      if (command instanceof HeadBucketCommand) return {};
+      if (command instanceof PutObjectCommand) {
+        const { Key, Body } = command.input;
+        assert.ok(Key && typeof Body === 'string');
+        objects.set(Key, Body);
+        writtenKeys.push(Key);
+        if (writtenKeys.length === 2) twoWrites.resolve();
+        await finishWrites.promise;
+        return {};
+      }
+      if (command instanceof GetObjectCommand) {
+        const contents = objects.get(command.input.Key ?? '');
+        return { Body: { transformToString: async () => contents ?? '' } };
+      }
+      assert.ok(command instanceof DeleteObjectCommand);
+      objects.delete(command.input.Key ?? '');
+      return {};
+    });
+    const settings = {
+      bucket: 'probe-test',
+      region: 'us-east-1',
+      endpoint: null,
+      accessKeyId: 'test',
+      secretAccessKey: 'test',
+    };
+    const first = openS3ObjectStore(settings);
+    const second = openS3ObjectStore(settings);
+    t.after(() => {
+      first.close();
+      second.close();
+    });
+
+    const results = Promise.all([first.probe(), first.probe(), second.probe()]);
+    await twoWrites.promise;
+    finishWrites.resolve();
+
+    assert.deepEqual(await results, [true, true, true]);
+    assert.equal(writtenKeys.length, 2);
+    assert.equal(new Set(writtenKeys).size, 2);
+    assert.equal(objects.size, 0);
+  },
+);
