@@ -104,6 +104,7 @@ export const TaskListRow = memo(function TaskListRow({
       />
       <button
         type="button"
+        id={completion && `task-completion-${completion.id}`}
         data-task-list-row=""
         className="flex min-w-0 flex-1 self-stretch items-center text-left focus-visible:outline-none"
         onKeyDown={(event) => {
