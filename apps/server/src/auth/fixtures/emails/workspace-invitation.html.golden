@@ -3,14 +3,16 @@
 <style>
 :root{color-scheme:light dark;supported-color-schemes:light dark}
 body{margin:0;padding:0}
+a,.link{color:#185ab1!important}
+.button{color:#ffffff!important}
 @media screen and (max-width:480px){.shell{padding:20px 12px!important}.content{padding:9px 8px!important}.heading{font-size:30px!important;line-height:35px!important}.button-table{width:100%!important}.button{display:block!important}}
 @media (prefers-color-scheme:dark){.page{background-color:#191919!important}
 .rule{border-color:#454545!important}
 .text{color:#d0cfcc!important}
 .strong{color:#f5f4f2!important}
 .muted{color:#a5a39e!important}
-.link{color:#89b7fa!important}
-.button{background-color:#ececea!important;border-color:#ececea!important;color:#141414!important}
+a,.link{color:#89b7fa!important}
+.button{background-color:#ececea!important;border-color:currentColor!important;color:#141414!important}
 .logo-light{display:none!important}
 .logo-dark{display:inline-block!important}}
 </style><style>[data-ogsc] .page{background-color:#191919!important}
@@ -18,8 +20,8 @@ body{margin:0;padding:0}
 [data-ogsc] .text{color:#d0cfcc!important}
 [data-ogsc] .strong{color:#f5f4f2!important}
 [data-ogsc] .muted{color:#a5a39e!important}
-[data-ogsc] .link{color:#89b7fa!important}
-[data-ogsc] .button{background-color:#ececea!important;border-color:#ececea!important;color:#141414!important}
+[data-ogsc] a,[data-ogsc] .link{color:#89b7fa!important}
+[data-ogsc] .button{background-color:#ececea!important;border-color:currentColor!important;color:#141414!important}
 [data-ogsc] .logo-light{display:none!important}
 [data-ogsc] .logo-dark{display:inline-block!important}
 [data-ogsb] .page{background-color:#191919!important}
@@ -27,8 +29,8 @@ body{margin:0;padding:0}
 [data-ogsb] .text{color:#d0cfcc!important}
 [data-ogsb] .strong{color:#f5f4f2!important}
 [data-ogsb] .muted{color:#a5a39e!important}
-[data-ogsb] .link{color:#89b7fa!important}
-[data-ogsb] .button{background-color:#ececea!important;border-color:#ececea!important;color:#141414!important}
+[data-ogsb] a,[data-ogsb] .link{color:#89b7fa!important}
+[data-ogsb] .button{background-color:#ececea!important;border-color:currentColor!important;color:#141414!important}
 [data-ogsb] .logo-light{display:none!important}
 [data-ogsb] .logo-dark{display:inline-block!important}</style></head>
 <body class="page" bgcolor="#ffffff" style="margin:0;padding:0;background-color:#ffffff">
@@ -44,7 +46,7 @@ body{margin:0;padding:0}
     <td class="rule" width="62%" valign="top" style="padding:11px 0;border-top:1px solid #d9d7d1;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;"><p class="strong" style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:25px;color:#191917;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;font-size:15px;line-height:21px;font-weight:bold;">Northshore Field Research and Accessibility Working Group</p></td></tr></table></td></tr>
 <tr><td style="padding-top:16px;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;"><p class="text" style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:25px;color:#37352f;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;">Sign in or create an account with this email address to join.</p></td></tr>
 <tr><td style="padding-top:23px;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" class="button-table"><tr><td>
-<a class="button" href="https://notebook.northshore-research.example.test/join#EXAMPLE_ONLY_gT4vrQ9mV7nC1bkW8zK2FnR0XpA6cQxK3vP8sZhW1uT7eJ5_nQ7dK3aM8cY4wZ1vL6fF2hJ0sP5eW9qB7uG4vA1nT0rC5zX6mH3" style="display:inline-block;background-color:#1a1917;border:1px solid #1a1917;border-radius:5px;color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:16px;line-height:22px;padding:12px 19px;mso-padding-alt:0;text-align:center;text-decoration:none;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;"><!--[if mso]><i hidden style="mso-font-width:100%;mso-text-raise:24pt">&emsp;</i><span style="mso-text-raise:50%;"><![endif]--><span>Open workspace invitation</span><!--[if mso]></span><i hidden style="mso-font-width:100%">&emsp;&#8203;</i><![endif]--></a>
+<a class="button" href="https://notebook.northshore-research.example.test/join#EXAMPLE_ONLY_gT4vrQ9mV7nC1bkW8zK2FnR0XpA6cQxK3vP8sZhW1uT7eJ5_nQ7dK3aM8cY4wZ1vL6fF2hJ0sP5eW9qB7uG4vA1nT0rC5zX6mH3" style="display:inline-block;background-color:#1a1917;border:1px solid #1a1917;border-color:currentColor;border-radius:5px;color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:16px;line-height:22px;padding:12px 19px;mso-padding-alt:0;text-align:center;text-decoration:none;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;"><!--[if mso]><i hidden style="mso-font-width:100%;mso-text-raise:24pt">&emsp;</i><span style="mso-text-raise:50%;"><![endif]--><span>Open workspace invitation</span><!--[if mso]></span><i hidden style="mso-font-width:100%">&emsp;&#8203;</i><![endif]--></a>
 </td></tr></table></td></tr>
 <tr><td style="padding-top:14px;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;"><p class="muted" style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:25px;color:#67655f;overflow-wrap:anywhere;word-wrap:break-word;word-break:break-word;font-size:15px;line-height:23px;">The link expires in 7 days and works once. Ignore this email if you do not want to join.</p></td></tr>
 <tr><td style="padding-top:28px">

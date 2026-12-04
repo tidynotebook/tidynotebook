@@ -6,44 +6,36 @@ import {
   type EmailContent,
 } from './email-template.ts';
 
+const origin = 'https://notes.example.test';
 const hostile = `A <script>alert("x")</script> & 'value'`;
-const footer = {
-  attribution: hostile,
-  receipt: hostile,
-  supportIntro: hostile,
-  supportLabel: hostile,
-  installationName: hostile,
-  help: hostile,
-  linkFallback: hostile,
-  automatic: hostile,
-};
-const content: EmailContent = {
-  label: hostile,
+const content = {
   heading: hostile,
   preview: hostile,
   paragraphs: [hostile],
+  details: [[hostile, hostile]],
+  guidance: hostile,
   action: {
     label: hostile,
-    url: `https://notes.example.test/reset#${hostile}`,
+    url: `${origin}/reset#${hostile}`,
   },
-  lifetime: hostile,
-  panel: hostile,
-  reason: hostile,
-};
+  note: hostile,
+} as const satisfies EmailContent;
 
 await test('every dynamic content field is escaped in HTML and stays readable in text', () => {
+  const supportUrl = `https://support.example.test/?q=${hostile}`;
   const message = renderEmail({
-    origin: 'https://notes.example.test',
-    footer,
+    origin,
     subject: hostile,
-    supportUrl: `https://support.example.test/?q=${hostile}`,
+    supportUrl,
     content,
   });
   assert.doesNotMatch(message.html, /<script>|alert\("x"\)/);
   assert.ok(message.html.includes(escapeEmail(hostile)));
   assert.ok(message.html.includes(`href="${escapeEmail(content.action.url)}"`));
+  assert.ok(message.html.includes(`href="${escapeEmail(supportUrl)}"`));
   assert.ok(message.text.includes(hostile));
   assert.ok(message.text.includes(content.action.url));
+  assert.ok(message.text.includes(supportUrl));
   assert.equal(escapeEmail(`&<>"'`), '&amp;&lt;&gt;&quot;&#39;');
 });
 
@@ -56,8 +48,7 @@ await test('links refuse active schemes, credentials and foreign action origins'
   ]) {
     assert.throws(() =>
       renderEmail({
-        origin: 'https://notes.example.test',
-        footer,
+        origin,
         subject: 'Test',
         content: { ...content, action: { label: 'Open', url } },
       }),
@@ -65,8 +56,7 @@ await test('links refuse active schemes, credentials and foreign action origins'
   }
   assert.throws(() =>
     renderEmail({
-      origin: 'https://notes.example.test',
-      footer,
+      origin,
       subject: 'Test',
       content,
       supportUrl: 'javascript:alert(1)',
@@ -74,56 +64,53 @@ await test('links refuse active schemes, credentials and foreign action origins'
   );
 });
 
-await test('every instruction in HTML is also present in the text alternative', () => {
-  const message = renderEmail({
-    origin: 'https://notes.example.test',
-    footer,
-    subject: 'Test',
-    content,
-  });
-  for (const value of [
-    content.label,
-    content.heading,
-    ...content.paragraphs,
-    content.action.label,
-    content.lifetime,
-    content.panel,
-    content.reason,
-    ...Object.values(footer),
-  ])
-    assert.ok(value && message.text.includes(value));
+await test('the text alternative presents each instruction in the same order', () => {
+  const action = { label: 'Open account', url: origin + '/login' };
+  const words = {
+    heading: 'Test heading',
+    preview: 'Preview',
+    paragraphs: ['Account details follow.'],
+    details: [['Status', 'Locked']],
+    guidance: 'Signing in opens account settings.',
+    action,
+    note: 'Review this message.',
+  } as const satisfies EmailContent;
+  const message = renderEmail({ origin, subject: 'Test', content: words });
+  assert.equal(
+    message.text,
+    [
+      words.heading,
+      words.paragraphs[0],
+      'Status\nLocked',
+      words.guidance,
+      action.label + '\n' + action.url,
+      words.note,
+      'Sent by Tidy Notebook at notes.example.test.\n',
+    ].join('\n\n'),
+  );
+  assert.ok(
+    message.html.indexOf(words.note) <
+      message.html.indexOf('If the button does not work'),
+  );
 });
 
-await test('the layout includes client safeguards and clear plain text', () => {
-  const message = renderEmail({
-    origin: 'https://notes.example.test',
-    footer,
-    subject: 'Test',
-    content: { ...content, heading: 'Test heading' },
-  });
-  assert.match(message.text, /Test heading\n============/);
-  assert.match(message.html, /<v:roundrect/);
+await test('the layout includes color, date and fallback link safeguards', () => {
+  const message = renderEmail({ origin, subject: 'Test', content });
   assert.match(message.html, /\[data-ogsc\]/);
   assert.match(message.html, /\[data-ogsb\]/);
   assert.match(message.html, /telephone=no,date=no,address=no,email=no/);
-  assert.doesNotMatch(message.html, /word-break:break-all/);
-  assert.equal((message.html.match(/&#847;&zwnj;&nbsp;/g) ?? []).length, 90);
+  assert.match(message.html, /class="link"[^>]*word-break:break-all/);
+  assert.equal((message.html.match(/&#847;&zwnj;&nbsp;/g) ?? []).length, 32);
 });
 
-await test('Outlook can show either logo without a second button background', () => {
-  const message = renderEmail({
-    origin: 'https://notes.example.test',
-    footer,
-    subject: 'Test',
-    content,
-  });
+await test('Outlook gets padding inside the anchor, and both logos are optional', () => {
+  const message = renderEmail({ origin, subject: 'Test', content });
+  assert.match(message.html, /class="logo-dark"[^>]*display:none;mso-hide:all/);
+  assert.equal((message.html.match(/alt=""/g) ?? []).length, 2);
+  assert.equal((message.html.match(/class="button"/g) ?? []).length, 1);
   assert.match(
     message.html,
-    /<div class="logo-dark" style="display:none;mso-hide:all"><img/,
+    /<a class="button"[^>]*>\s*<!--\[if mso\]><i hidden style="mso-font-width:100%;mso-text-raise:24pt"/,
   );
-  assert.equal((message.html.match(/alt=""/g) ?? []).length, 2);
-  assert.doesNotMatch(message.html, /class="button-cell"[^>]*bgcolor/);
-  assert.match(message.html, /\.button-cell\{background:none!important\}/);
-  assert.match(message.html, /<center[^>]*font-weight:bold/);
-  assert.doesNotMatch(message.html, /\n \.logo-dark/);
+  assert.match(message.html, /text-transform:lowercase">Tidy Notebook/);
 });

@@ -246,7 +246,9 @@ await test('a known and a new address get the same status and body', async () =>
   // address gets its link.
   const [notice] = mailsTo(ownerEmail);
   assert.ok(
-    notice?.text.includes('You already have an account, so nothing changed.'),
+    notice?.text.includes(
+      'Your existing Tidy Notebook account did not change.',
+    ),
   );
   assert.ok(!notice?.text.includes('/verify#'));
   lastToken(fresh);

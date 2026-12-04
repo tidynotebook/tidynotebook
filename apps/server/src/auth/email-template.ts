@@ -78,10 +78,10 @@ const darkRules = [
   ['.text', `color:${dark.text}`],
   ['.strong', `color:${dark.textStrong}`],
   ['.muted', `color:${dark.textMuted}`],
-  ['.link', `color:${linkColor.dark}`],
+  ['a,.link', `color:${linkColor.dark}`],
   [
     '.button',
-    `background-color:${dark.accentFill};border-color:${dark.accentFill};color:${dark.accentOnFill}`,
+    `background-color:${dark.accentFill};border-color:currentColor;color:${dark.accentOnFill}`,
   ],
   ['.logo-light', 'display:none'],
   ['.logo-dark', 'display:inline-block'],
@@ -91,7 +91,12 @@ function darkCss(prefix = ''): string {
   return darkRules
     .map(
       ([selector, declarations]) =>
-        `${prefix}${selector}{${declarations.split(';').join('!important;')}!important}`,
+        `${selector
+          .split(',')
+          .map((name) => `${prefix}${name}`)
+          .join(
+            ',',
+          )}{${declarations.split(';').join('!important;')}!important}`,
     )
     .join('\n');
 }
@@ -134,7 +139,7 @@ function detailRows(details: NonNullable<EmailContent['details']>): string {
 function actionButton(url: string, label: string): string {
   // Word-based Outlook uses the conditional spaces for padding inside the link.
   return `<table ${present} class="button-table"><tr><td>
-<a class="button" href="${escapeEmail(url)}" style="display:inline-block;background-color:${light.accentFill};border:1px solid ${light.accentFill};border-radius:5px;color:${light.accentOnFill};${font}font-weight:bold;font-size:16px;line-height:22px;padding:12px 19px;mso-padding-alt:0;text-align:center;text-decoration:none;${wrap}"><!--[if mso]><i hidden style="mso-font-width:100%;mso-text-raise:24pt">&emsp;</i><span style="mso-text-raise:50%;"><![endif]--><span>${escapeEmail(label)}</span><!--[if mso]></span><i hidden style="mso-font-width:100%">&emsp;&#8203;</i><![endif]--></a>
+<a class="button" href="${escapeEmail(url)}" style="display:inline-block;background-color:${light.accentFill};border:1px solid ${light.accentFill};border-color:currentColor;border-radius:5px;color:${light.accentOnFill};${font}font-weight:bold;font-size:16px;line-height:22px;padding:12px 19px;mso-padding-alt:0;text-align:center;text-decoration:none;${wrap}"><!--[if mso]><i hidden style="mso-font-width:100%;mso-text-raise:24pt">&emsp;</i><span style="mso-text-raise:50%;"><![endif]--><span>${escapeEmail(label)}</span><!--[if mso]></span><i hidden style="mso-font-width:100%">&emsp;&#8203;</i><![endif]--></a>
 </td></tr></table>`;
 }
 
@@ -206,6 +211,8 @@ export function renderEmail(input: {
 <style>
 :root{color-scheme:light dark;supported-color-schemes:light dark}
 body{margin:0;padding:0}
+a,.link{color:${linkColor.light}!important}
+.button{color:${light.accentOnFill}!important}
 @media screen and (max-width:480px){.shell{padding:20px 12px!important}.content{padding:9px 8px!important}.heading{font-size:30px!important;line-height:35px!important}.button-table{width:100%!important}.button{display:block!important}}
 @media (prefers-color-scheme:dark){${darkCss()}}
 </style><style>${darkCss('[data-ogsc] ')}

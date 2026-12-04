@@ -3,14 +3,16 @@
 <style>
 :root{color-scheme:light dark;supported-color-schemes:light dark}
 body{margin:0;padding:0}
+a,.link{color:#185ab1!important}
+.button{color:#ffffff!important}
 @media screen and (max-width:480px){.shell{padding:20px 12px!important}.content{padding:9px 8px!important}.heading{font-size:30px!important;line-height:35px!important}.button-table{width:100%!important}.button{display:block!important}}
 @media (prefers-color-scheme:dark){.page{background-color:#191919!important}
 .rule{border-color:#454545!important}
 .text{color:#d0cfcc!important}
 .strong{color:#f5f4f2!important}
 .muted{color:#a5a39e!important}
-.link{color:#89b7fa!important}
-.button{background-color:#ececea!important;border-color:#ececea!important;color:#141414!important}
+a,.link{color:#89b7fa!important}
+.button{background-color:#ececea!important;border-color:currentColor!important;color:#141414!important}
 .logo-light{display:none!important}
 .logo-dark{display:inline-block!important}}
 </style><style>[data-ogsc] .page{background-color:#191919!important}
@@ -18,8 +20,8 @@ body{margin:0;padding:0}
 [data-ogsc] .text{color:#d0cfcc!important}
 [data-ogsc] .strong{color:#f5f4f2!important}
 [data-ogsc] .muted{color:#a5a39e!important}
-[data-ogsc] .link{color:#89b7fa!important}
-[data-ogsc] .button{background-color:#ececea!important;border-color:#ececea!important;color:#141414!important}
+[data-ogsc] a,[data-ogsc] .link{color:#89b7fa!important}
+[data-ogsc] .button{background-color:#ececea!important;border-color:currentColor!important;color:#141414!important}
 [data-ogsc] .logo-light{display:none!important}
 [data-ogsc] .logo-dark{display:inline-block!important}
 [data-ogsb] .page{background-color:#191919!important}
@@ -27,8 +29,8 @@ body{margin:0;padding:0}
 [data-ogsb] .text{color:#d0cfcc!important}
 [data-ogsb] .strong{color:#f5f4f2!important}
 [data-ogsb] .muted{color:#a5a39e!important}
-[data-ogsb] .link{color:#89b7fa!important}
-[data-ogsb] .button{background-color:#ececea!important;border-color:#ececea!important;color:#141414!important}
+[data-ogsb] a,[data-ogsb] .link{color:#89b7fa!important}
+[data-ogsb] .button{background-color:#ececea!important;border-color:currentColor!important;color:#141414!important}
 [data-ogsb] .logo-light{display:none!important}
 [data-ogsb] .logo-dark{display:inline-block!important}</style></head>
 <body class="page" bgcolor="#ffffff" style="margin:0;padding:0;background-color:#ffffff">
