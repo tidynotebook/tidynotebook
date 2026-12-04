@@ -423,7 +423,7 @@ export function ListRow({
       {value !== undefined || valueIcon || control ? (
         <span
           data-setting-control={setting ? '' : undefined}
-          className={`ui-settings-control inline-flex min-w-0 shrink-0 items-center justify-end gap-2 text-body text-muted ${setting && !details ? 'h-7 coarse:h-5' : ''} ${textValue && value !== undefined && !details ? 'max-w-1/2' : ''} ${stackControl ? `${controlColumn} narrow-coarse:-col-end-1 narrow-coarse:h-auto narrow-coarse:max-w-full` : ''}`}
+          className={`ui-settings-control inline-flex min-w-0 shrink-0 items-center justify-end gap-2 text-body text-muted ${setting ? 'settings-trailing-icon:justify-end' : ''} ${setting && !details ? 'h-7 coarse:h-5' : ''} ${textValue && value !== undefined && !details ? 'max-w-1/2' : ''} ${stackControl ? `${controlColumn} narrow-coarse:-col-end-1 narrow-coarse:h-auto narrow-coarse:max-w-full` : ''}`}
         >
           {valueIcon === undefined ? null : (
             <span className="inline-flex shrink-0">{valueIcon}</span>

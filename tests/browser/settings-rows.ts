@@ -107,3 +107,58 @@ try {
 } finally {
   browser('network', 'unroute', dailySettings);
 }
+
+const invitations = `${origin}/api/workspaces/${workspace}/invitations`;
+const inviteEmail = 'pending-layout@example.test';
+browser(
+  'network',
+  'route',
+  invitations,
+  '--body',
+  JSON.stringify({
+    invitations: [
+      {
+        invitationId: 'e018efa6-f69a-45ad-9ac3-6b1fc4a0bec3',
+        workspaceId: workspace,
+        workspaceName: 'Layout test',
+        email: inviteEmail,
+        role: 'editor',
+        inviterName: 'Layout reviewer',
+        expiresAt: '2099-01-01T00:00:00.000Z',
+        acceptanceMessage: null,
+        seatOwnerName: null,
+      },
+    ],
+  }),
+);
+try {
+  browser('set', 'device', 'iPhone 15');
+  browser('open', `${origin}/w/${workspace}?settings=members`);
+  const trigger = `button[aria-label="Actions for ${inviteEmail}"]`;
+  browser('wait', trigger, '--timeout', '10000');
+  const geometry = browser(
+    'eval',
+    `(() => {
+    const button = document.querySelector(${JSON.stringify(trigger)});
+    const control = button.closest('[data-setting-control]');
+    const icon = button.querySelector('svg').getBoundingClientRect();
+    const target = button.getBoundingClientRect();
+    const tap = document.elementFromPoint(target.left + 2, target.top + target.height / 2);
+    return {
+      gap: Math.round(control.getBoundingClientRect().right - icon.right),
+      width: Math.round(target.width),
+      height: Math.round(target.height),
+      leftSideTappable: button.contains(tap),
+    };
+  })()`,
+  );
+  assert.deepEqual(JSON.parse(geometry), {
+    gap: 0,
+    width: 44,
+    height: 44,
+    leftSideTappable: true,
+  });
+} finally {
+  browser('network', 'unroute', invitations);
+  browser('set', 'viewport', '1440', '900');
+}
