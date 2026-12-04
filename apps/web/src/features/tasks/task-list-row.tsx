@@ -1,5 +1,5 @@
-import { memo, useState, type RefObject } from 'react';
-import { generateUUID, type Task, type TaskCompletion } from '@notesapp/core';
+import { memo, type RefObject } from 'react';
+import type { Task, TaskCompletion } from '@notesapp/core';
 import type { TaskDirectoryMember } from '@notesapp/sync';
 import { Inline, Stack, rowClassName } from '@notesapp/ui';
 import { taskMemberName } from '../../lib/task-member-name.ts';
@@ -13,7 +13,6 @@ type RowActions = {
     task: Task,
     completion: TaskCompletion | undefined,
     trigger: HTMLButtonElement,
-    mutationId?: string,
   ): Promise<boolean>;
   open(task: Task, opener: HTMLButtonElement): void;
   copy(task: Task, opener: Element | null): Promise<void>;
@@ -29,7 +28,7 @@ export const TaskListRow = memo(function TaskListRow({
   assignee,
   selected,
   canComplete,
-  unapplied,
+  checking,
   readOnly,
   now,
   zone,
@@ -46,7 +45,7 @@ export const TaskListRow = memo(function TaskListRow({
   assignee: TaskDirectoryMember | undefined;
   selected: boolean;
   canComplete: boolean;
-  unapplied: ReadonlySet<string> | undefined;
+  checking: boolean;
   readOnly: boolean;
   now: number;
   zone: string;
@@ -56,29 +55,8 @@ export const TaskListRow = memo(function TaskListRow({
   reportLink: (message: string) => void;
 }) {
   const assigneeName = taskMemberName(assignee?.name ?? 'Assigned member');
-  const [attempt, setAttempt] = useState<{
-    mutationId: string;
-    occurrenceId: string;
-  } | null>(null);
-  const expired =
-    attempt !== null &&
-    (attempt.occurrenceId !== task.occurrenceId ||
-      unapplied?.has(attempt.mutationId));
-  if (expired) setAttempt(null);
-  const completing = attempt !== null && !expired;
-
-  async function change(trigger: HTMLButtonElement) {
-    if (!canComplete || completing) return;
-    if (completion) {
-      await actions.current.complete(task, completion, trigger);
-      return;
-    }
-    const mutationId = generateUUID();
-    setAttempt({ mutationId, occurrenceId: task.occurrenceId });
-    if (!(await actions.current.complete(task, undefined, trigger, mutationId)))
-      setAttempt((current) =>
-        current?.mutationId === mutationId ? null : current,
-      );
+  function change(trigger: HTMLButtonElement) {
+    if (canComplete) void actions.current.complete(task, completion, trigger);
   }
 
   return (
@@ -98,9 +76,9 @@ export const TaskListRow = memo(function TaskListRow({
       <TaskCheck
         task={task}
         completed={!!completion}
-        completing={completing}
+        checking={checking}
         disabled={!canComplete}
-        change={(event) => void change(event.currentTarget)}
+        change={(event) => change(event.currentTarget)}
       />
       <button
         type="button"
@@ -118,7 +96,7 @@ export const TaskListRow = memo(function TaskListRow({
               ?.focus();
           } else if (event.key === ' ' && !event.repeat) {
             event.preventDefault();
-            void change(event.currentTarget);
+            change(event.currentTarget);
           }
         }}
         onClick={(event) => actions.current.open(task, event.currentTarget)}

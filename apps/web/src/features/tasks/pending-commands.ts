@@ -21,6 +21,7 @@ export function applyPendingTasks(
 ) {
   const byId = new Map(tasks.map((task) => [task.id, task]));
   const done = new Map(completions.map((item) => [item.id, item]));
+  const pendingCompletions = new Map<string, number>();
   const at = new Date(instant).toISOString();
   const member = () => true;
   const purge = (id: string) => {
@@ -28,7 +29,7 @@ export function applyPendingTasks(
     for (const completion of done.values())
       if (completion.taskId === id) done.delete(completion.id);
   };
-  for (const { command, refusal, accepted, createdAt } of entries) {
+  for (const { command, refusal, accepted, createdAt, sequence } of entries) {
     if (refusal !== null) continue;
     if (accepted) {
       if ('task' in accepted) {
@@ -80,7 +81,7 @@ export function applyPendingTasks(
             ...command.body,
             accountId,
             role,
-            at,
+            at: createdAt ?? at,
             today: floatingTimeAt(instant, zoneOf(task)).date,
           });
         case 'reopenTask': {
@@ -88,6 +89,8 @@ export function applyPendingTasks(
             .filter((c) => c.taskId === task.id)
             .sort(
               (a, b) =>
+                (pendingCompletions.get(b.id) ?? 0) -
+                  (pendingCompletions.get(a.id) ?? 0) ||
                 b.completedAt.localeCompare(a.completedAt) ||
                 b.id.localeCompare(a.id),
             )[0];
@@ -125,8 +128,10 @@ export function applyPendingTasks(
     };
     const result = resolve();
     if ('task' in result) byId.set(task.id, result.task);
-    if (result.kind === 'completed')
+    if (result.kind === 'completed') {
       done.set(result.completion.id, result.completion);
+      pendingCompletions.set(result.completion.id, sequence);
+    }
     if (result.kind === 'reopened') done.delete(result.completionId);
     if (result.kind === 'purged') purge(task.id);
   }

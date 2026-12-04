@@ -1,11 +1,12 @@
 import type { TaskQueueEntry } from '@notesapp/sync';
 import type { applyPendingTasks } from './pending-commands.ts';
 
-export function unappliedCompletions(queue: readonly TaskQueueEntry[]) {
+export function unappliedTaskChecks(queue: readonly TaskQueueEntry[]) {
   const byTask = new Map<string, Set<string>>();
   for (const { command, refusal, accepted, mutationId } of queue) {
     if (
-      command.operation !== 'completeTask' ||
+      (command.operation !== 'completeTask' &&
+        command.operation !== 'reopenTask') ||
       (refusal === null &&
         !(accepted && 'kind' in accepted && accepted.kind === 'unchanged'))
     )

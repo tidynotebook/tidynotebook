@@ -32,7 +32,13 @@ import { followToastPosition } from './toast-position.ts';
 
 const ToastStackContext = createContext(false);
 
-function ToastLayer({ children }: { readonly children: ReactNode }): ReactNode {
+function ToastLayer({
+  children,
+  align,
+}: {
+  readonly children: ReactNode;
+  readonly align?: 'end' | undefined;
+}): ReactNode {
   const layer = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (layer.current !== null) return followToastPosition(layer.current);
@@ -41,7 +47,7 @@ function ToastLayer({ children }: { readonly children: ReactNode }): ReactNode {
     <div
       ref={layer}
       data-toast-layer=""
-      className={`pointer-events-none fixed inset-x-0 bottom-0 z-60 flex flex-col items-center gap-2 pb-4 ${pageGutter}`}
+      className={`pointer-events-none fixed inset-x-0 bottom-0 z-60 flex flex-col ${align === 'end' ? 'items-end' : 'items-center'} gap-2 pb-4 ${pageGutter}`}
     >
       {children}
     </div>,
@@ -70,12 +76,16 @@ export function ToastStack({
 export function Toast({
   message,
   children,
+  align,
+  announce = true,
   ...interaction
 }: Pick<
   ComponentPropsWithRef<'div'>,
   'ref' | 'onFocus' | 'onBlur' | 'onPointerEnter' | 'onPointerLeave'
 > & {
   readonly message: string;
+  readonly align?: 'end';
+  readonly announce?: boolean;
   /** The one action of the toast, such as Undo. */
   readonly children?: ReactNode | undefined;
 }): ReactNode {
@@ -83,7 +93,7 @@ export function Toast({
   const card = (
     <div
       {...interaction}
-      role="status"
+      role={announce ? 'status' : undefined}
       className={`pointer-events-auto flex w-full max-w-md flex-wrap items-center gap-4 rounded-lg border border-overlay-edge bg-overlay p-3 coarse:p-4 text-body text-strong shadow-overlay ${transitionRaise}`}
     >
       <span
@@ -95,5 +105,5 @@ export function Toast({
       {children}
     </div>
   );
-  return stacked ? card : <ToastLayer>{card}</ToastLayer>;
+  return stacked ? card : <ToastLayer align={align}>{card}</ToastLayer>;
 }
