@@ -17685,7 +17685,6 @@
         "required": [
           "mutationId",
           "deviceId",
-          "clientTime",
           "revisionId"
         ],
         "properties": {
@@ -17699,7 +17698,8 @@
             "type": "string",
             "format": "date-time",
             "minLength": 20,
-            "maxLength": 64
+            "maxLength": 64,
+            "description": "Time of the request. If absent, the server uses its current time."
           },
           "revisionId": {
             "$ref": "#/components/schemas/Uuid"
@@ -17777,6 +17777,10 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
+          },
+          "requireCurrentRevision": {
+            "type": "boolean",
+            "description": "Refuse the change if the current revision differs from seenRevision."
           }
         },
         "required": [
@@ -19618,7 +19622,8 @@
                   "trashed",
                   "invalid",
                   "not_in_trash",
-                  "later_completion"
+                  "later_completion",
+                  "stale_revision"
                 ]
               }
             },
@@ -20303,6 +20308,10 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
+          },
+          "requireCurrentRevision": {
+            "type": "boolean",
+            "description": "Refuse the change if the current revision differs from seenRevision."
           },
           "trashToken": {
             "$ref": "#/components/schemas/Uuid"

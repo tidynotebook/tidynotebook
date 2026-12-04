@@ -215,17 +215,24 @@ Pass `version` for the current version and `restoreVersion` for the earlier
 version from `list_note_history`. The restored text becomes a new History
 version.
 
-To restore from Trash, set `trash` to true in `list_notes` to find the deleted
-note and its version. Use `edit_note` with that `version` and set
-`restoreFromTrash` to true. The restore returns the file ID and actual path.
-When the old name is already in use, the note gets a restored name.
+Use `delete_note` with `workspaceId`, `fileId` and the current `version` to
+move a note to Trash. It returns the deleted version. You can also find that
+version with `list_notes` and `trash: true`. To restore the note, call
+`delete_note` with the deleted version and set `action` to `restore`. The
+restore returns the file ID and actual path. When the old name is in use,
+the note gets a restored name.
+
+If you lose the response, repeat the same call to get its saved result.
+Clients can still use `move_note_to_trash` and `edit_note` with
+`restoreFromTrash`.
 
 ## Work with tasks
 
 Task access is separate from note access. With **Read**, the assistant can
 use `list_tasks` to read a list, inspect one task or count tasks due today
-or earlier. **Read and write** also allows `create_task`, `update_task` and
-`complete_task`. These tools use structured deadlines, repeats and reminders.
+or earlier. **Read and write** also allows `create_task`, `update_task`,
+`complete_task` and `delete_task`. These tools use structured deadlines,
+repeats and reminders.
 
 A task created without a workspace goes to your Personal workspace. The
 default list is Inbox. For future deadlines, set `list` to `upcoming`.
@@ -242,6 +249,13 @@ deadline. Find reminders by kind or ID.
 A stable `source.key` returns the existing task on a repeated creation from
 the same client in the same workspace. To reopen a task, use the revision and
 completion ID from the last completion.
+
+Use `delete_task` with `workspaceId`, `taskId` and the current `seenRevision`
+to move a task to Trash. The result includes `trashedAt` and the new revision.
+You can also find the task with `list_tasks` and `list: "trash"`. To restore
+the task, call `delete_task` with that revision and set `action` to `restore`.
+If you lose the response, repeat the same call to get its saved result. If
+the tool reports a change, read the task again before you try a new write.
 
 ## Revoke a connected app
 

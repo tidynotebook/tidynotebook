@@ -116,6 +116,10 @@ export function createTaskHandlers(store: WorkspaceStore): HandlerMap {
         command.kind === 'create'
           ? command.task.id
           : readText(request.params, 'taskId');
+      const seenRevision = readProperty(request.body, 'seenRevision');
+      const checkRevision =
+        (command.kind === 'trash' || command.kind === 'restore') &&
+        readProperty(request.body, 'requireCurrentRevision') === true;
       const digest = await requestDigest(
         operation,
         { workspaceId, taskId },
@@ -131,6 +135,9 @@ export function createTaskHandlers(store: WorkspaceStore): HandlerMap {
               mutationId: readText(request.body, 'mutationId'),
               deviceId: readText(request.body, 'deviceId'),
               grantId: sender.delegatedGrantId ?? null,
+              ...(checkRevision && typeof seenRevision === 'number'
+                ? { expectedRevision: seenRevision }
+                : {}),
             }),
           ),
         ),

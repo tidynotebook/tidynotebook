@@ -71,6 +71,19 @@ cursor as an opaque string.
 Update programs that used one request to get every workspace. For MCP clients,
 see [Page through workspaces](mcp.md#page-through-workspaces).
 
+## Move a task or note to Trash
+
+Use `trashTask` and `restoreTask` to move a task to and from Trash. Set
+`requireCurrentRevision` to `true` and give the revision you read in
+`seenRevision` to make the write conditional. If the revision changes, the
+result has `kind: "refused"` and `reason: "stale_revision"`. Read the current
+task and use a new mutation ID if you still want to make the change.
+
+Use `deleteFile` to move a note to Trash and `restoreFile` to bring it back.
+For a conditional restore, give the deleted revision as `expectedHead`.
+You can omit `clientTime` to use the server time. Repeat the same request
+with the same mutation ID to get the saved result after a lost response.
+
 ## Revoke or replace a key
 
 Under **API keys**, each row shows the name, when the key expires, and when the

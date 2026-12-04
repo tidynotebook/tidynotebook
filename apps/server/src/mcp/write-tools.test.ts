@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { createDocumentService } from '@notesapp/storage-server';
 import { mcpTools, type ContractCall } from './registry.ts';
 import { record, maxToolResultBytes } from './read-support.ts';
+import { toolMutationId } from './mutation-id.ts';
 
 const documents = createDocumentService();
 const workspaceId = randomUUID();
@@ -675,13 +676,12 @@ await test('used receipt returns only earlier-attempt fields without reading any
   }
 });
 await test('identity and probe depend only on canonical input and grant, never on note state', async () => {
-  const { incrementalMutationId, incrementalProbe } =
-    await import('./incremental-tools.ts');
+  const { incrementalProbe } = await import('./incremental-tools.ts');
   const { requestDigest } = await import('@notesapp/core');
   const input = { ...existing, text: 'new' };
   assert.equal(
-    incrementalMutationId(grantId, 'append_to_note', input),
-    incrementalMutationId(grantId, 'append_to_note', {
+    toolMutationId(grantId, 'append_to_note', input),
+    toolMutationId(grantId, 'append_to_note', {
       text: 'new',
       version,
       fileId,
@@ -689,12 +689,12 @@ await test('identity and probe depend only on canonical input and grant, never o
     }),
   );
   assert.notEqual(
-    incrementalMutationId(grantId, 'append_to_note', input),
-    incrementalMutationId('new-grant', 'append_to_note', input),
+    toolMutationId(grantId, 'append_to_note', input),
+    toolMutationId('new-grant', 'append_to_note', input),
   );
   assert.notEqual(
-    incrementalMutationId(grantId, 'append_to_note', input),
-    incrementalMutationId(grantId, 'append_to_note', {
+    toolMutationId(grantId, 'append_to_note', input),
+    toolMutationId(grantId, 'append_to_note', {
       ...input,
       version: randomUUID(),
     }),
@@ -713,7 +713,7 @@ await test('identity and probe depend only on canonical input and grant, never o
       query = request?.query;
       assert.deepEqual(request?.params, {
         workspaceId,
-        mutationId: incrementalMutationId(grantId, 'append_to_note', input),
+        mutationId: toolMutationId(grantId, 'append_to_note', input),
       });
       return { status: 200, body: { status: 'other_request' } };
     },

@@ -3958,7 +3958,8 @@ export const sharedDefinitions: JsonSchema = {
             "trashed",
             "invalid",
             "not_in_trash",
-            "later_completion"
+            "later_completion",
+            "stale_revision"
           ]
         }
       },
@@ -22309,7 +22310,6 @@ export const operations: readonly OperationEntry[] = [
         "required": [
           "mutationId",
           "deviceId",
-          "clientTime",
           "revisionId"
         ],
         "properties": {
@@ -22323,7 +22323,8 @@ export const operations: readonly OperationEntry[] = [
             "type": "string",
             "format": "date-time",
             "minLength": 20,
-            "maxLength": 64
+            "maxLength": 64,
+            "description": "Time of the request. If absent, the server uses its current time."
           },
           "revisionId": {
             "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
@@ -22734,6 +22735,10 @@ export const operations: readonly OperationEntry[] = [
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
+          },
+          "requireCurrentRevision": {
+            "type": "boolean",
+            "description": "Refuse the change if the current revision differs from seenRevision."
           }
         },
         "required": [
@@ -25857,6 +25862,10 @@ export const operations: readonly OperationEntry[] = [
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
+          },
+          "requireCurrentRevision": {
+            "type": "boolean",
+            "description": "Refuse the change if the current revision differs from seenRevision."
           },
           "trashToken": {
             "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"

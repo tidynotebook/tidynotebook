@@ -4,7 +4,6 @@ additionalProperties: false
 required:
   - mutationId
   - deviceId
-  - clientTime
   - revisionId
 properties:
   mutationId:
@@ -16,6 +15,7 @@ properties:
     format: date-time
     minLength: 20
     maxLength: 64
+    description: Time of the request. If absent, the server uses its current time.
   revisionId:
     $ref: './Uuid.yaml'
   expectedHead:
