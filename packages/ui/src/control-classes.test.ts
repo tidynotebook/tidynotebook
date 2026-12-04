@@ -555,8 +555,12 @@ await test('every field uses the shared body role; iOS focus zoom is handled by 
 
 await test('a bare field is a field with no box of its own', () => {
   const parts = bareFieldClassName().split(' ');
-  for (const part of ['border-0', 'bg-transparent', 'outline-none'])
+  for (const part of ['border-0', 'bg-transparent'])
     assert.ok(parts.includes(part), part);
+  assert.ok(
+    !parts.includes('outline-none'),
+    'the focus outline stays available',
+  );
   assert.ok(parts.includes('text-body'), 'the body step of the chrome');
   for (const part of [
     'h-control',
@@ -584,10 +588,14 @@ await test('a text area is a field of several lines in the code face', () => {
   assert.ok(textAreaClassName({ invalid: true }).includes('border-danger'));
 });
 
-await test('inline task fields leave the focus tint to the row', () => {
+await test('inline task fields show a ring only for keyboard focus', () => {
   for (const part of ['title', 'description'] as const) {
     const classes = inlineTextAreaClassName(part).split(' ');
-    for (const token of ['border-0', 'outline-none', 'caret-strong'])
+    for (const token of [
+      'border-0',
+      'caret-strong',
+      ...focusOutlineInset.split(' '),
+    ])
       assert.ok(classes.includes(token), token);
     assert.ok(!classes.some((token) => token.includes('ring-')));
   }
@@ -848,7 +856,7 @@ await test('a field inside a row keeps the shared field geometry', () => {
   const field = inlineFieldClassName();
   assert.ok(field.split(' ').includes('ui-field'));
   assert.ok(field.includes('border-edge-line'));
-  assert.ok(field.includes('focus-visible:border-focus'));
+  assert.ok(field.includes(focusOutlineInset));
   assert.ok(field.includes('text-body'));
 });
 

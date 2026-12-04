@@ -58,6 +58,7 @@ import {
   classifyUrl,
   diagramFence,
 } from '@notesapp/markdown';
+import { focusOutline } from '@notesapp/ui';
 
 /** The kinds of region that render as a widget. */
 export type RichWidgetKind =
@@ -807,7 +808,7 @@ class RichWidgetType extends WidgetType {
       }
       const open = document.createElement('button');
       open.type = 'button';
-      open.className = imageOpenClassName;
+      open.className = `${imageOpenClassName} ${focusOutline}`;
       open.setAttribute('aria-label', label);
       open.title = label;
       open.addEventListener('click', (): void => {

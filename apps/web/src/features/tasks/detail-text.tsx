@@ -70,7 +70,7 @@ export function TaskDetailText({
         maxLength={title ? 500 : 10000}
         value={draft}
         enterKeyHint="done"
-        className={`${inlineTextAreaClassName(title ? 'detail-title' : 'description')} wrap-anywhere bg-hover ${focusOutlineInset}`}
+        className={`${inlineTextAreaClassName(title ? 'detail-title' : 'description')} wrap-anywhere bg-hover`}
         onChange={(event) => setDraft(event.currentTarget.value)}
         onBlur={(event) => void finish('blur', event.currentTarget.value)}
         onKeyDown={(event) => {

@@ -21,6 +21,8 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
+import { Window } from 'happy-dom';
+import { hasVisibleFocus, trackFocusInput } from '@notesapp/ui';
 import {
   assetHashLength,
   cacheControlFor,
@@ -56,6 +58,71 @@ import {
 } from '../../apps/web/src/pwa/precache.ts';
 
 const distribution = join(import.meta.dirname, '../../apps/web/dist/web');
+
+await test('only keyboard navigation shows the focus outline after pointer input', async (t) => {
+  const browser = new Window();
+  const names = ['document', 'KeyboardEvent', 'PointerEvent'] as const;
+  const previous = names.map((name) =>
+    Object.getOwnPropertyDescriptor(globalThis, name),
+  );
+  for (const name of names)
+    Object.defineProperty(globalThis, name, {
+      configurable: true,
+      value: browser[name],
+    });
+  t.after(async () => {
+    names.forEach((name, index) => {
+      const descriptor = previous[index];
+      if (descriptor === undefined) Reflect.deleteProperty(globalThis, name);
+      else Object.defineProperty(globalThis, name, descriptor);
+    });
+    await browser.happyDOM.close();
+  });
+
+  const shell = await readFile(join(distribution, 'index.html'), 'utf8');
+  const stylesheet = shell.match(/href="(\/assets\/[^"]+\.css)"/)?.[1];
+  assert.ok(stylesheet);
+  const css = await readFile(join(distribution, stylesheet), 'utf8');
+  const outline = css.match(/\.focus-visible\\:outline-2[^{}]*\{[^{}]*\}/)?.[0];
+  assert.match(
+    outline ?? '',
+    /:focus:where\(:focus-visible,\[data-focus-input=keyboard\] \*\):not\(:where\(\[data-focus-input=pointer\] \*\)\).*outline-width:2px/,
+  );
+
+  const field = document.createElement('input');
+  const close = document.createElement('button');
+  document.body.append(field, close);
+  field.focus();
+  assert.ok(hasVisibleFocus(field));
+
+  trackFocusInput(document);
+  const press = (key: string): void => {
+    field.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  };
+  for (const pointerType of ['mouse', 'touch']) {
+    field.dispatchEvent(
+      new PointerEvent('pointerdown', { pointerType, bubbles: true }),
+    );
+    field.focus();
+    for (const key of ['a', ' ', 'Enter']) press(key);
+    assert.equal(hasVisibleFocus(field), false);
+    close.focus();
+    assert.equal(hasVisibleFocus(close), false);
+
+    field.focus();
+    press('Tab');
+    close.focus();
+    assert.equal(hasVisibleFocus(close), true);
+    close.dispatchEvent(
+      new PointerEvent('pointerdown', { pointerType, bubbles: true }),
+    );
+    close.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+    );
+    field.focus();
+    assert.equal(hasVisibleFocus(field), true);
+  }
+});
 
 /** The emitted directory, whose names carry a hash of their bytes. */
 const hashedDirectory = '/assets/';

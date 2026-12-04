@@ -12,8 +12,10 @@
  * With no script, a reader reads the source of each diagram and each code
  * block with its language.
  */
+import { trackFocusInput } from '@notesapp/ui';
 import { startCodeCopy } from './code-copy.ts';
 import { startDiagrams } from './diagrams.ts';
 
+trackFocusInput(document);
 startDiagrams();
 startCodeCopy();
