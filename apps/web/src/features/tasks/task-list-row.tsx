@@ -102,7 +102,9 @@ export const TaskListRow = memo(function TaskListRow({
         onClick={(event) => actions.current.open(task, event.currentTarget)}
       >
         <Stack gap={0.5} className="min-w-0">
-          <span className="text-body text-strong">{task.title}</span>
+          <span className="overflow-hidden text-ellipsis text-body text-strong">
+            {task.title}
+          </span>
           {task.description && (
             <span className="truncate text-secondary text-muted">
               {task.description}
