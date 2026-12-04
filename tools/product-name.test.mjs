@@ -39,6 +39,7 @@ const compatibility = new Map([
   ],
 ]);
 
+/** @param {string} source */
 function* misspellings(source) {
   for (const match of source.matchAll(writtenName)) {
     if (`${match[1]} ${match[2]}` !== productName) yield match[0];
