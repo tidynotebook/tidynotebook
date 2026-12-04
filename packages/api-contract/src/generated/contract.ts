@@ -85,6 +85,7 @@ export type OperationId =
   | 'listPublishedLinks'
   | 'listReports'
   | 'listSessions'
+  | 'listTaskAssignees'
   | 'listTasks'
   | 'listWorkspaceInvites'
   | 'listWorkspaceMembers'
@@ -17523,6 +17524,184 @@ export const operations: readonly OperationEntry[] = [
     "noContent": []
   },
   {
+    "id": "listTaskAssignees",
+    "method": "get",
+    "path": "/api/workspaces/{workspaceId}/tasks/assignees",
+    "protocol": null,
+    "security": [
+      {
+        "sessionCookie": []
+      },
+      {
+        "personalApiKey": []
+      }
+    ],
+    "parameters": [
+      {
+        "name": "x-request-id",
+        "location": "header",
+        "required": false,
+        "style": "simple",
+        "explode": false
+      },
+      {
+        "name": "workspaceId",
+        "location": "path",
+        "required": true,
+        "style": "simple",
+        "explode": false
+      },
+      {
+        "name": "afterAccountId",
+        "location": "query",
+        "required": false,
+        "style": "form",
+        "explode": true
+      },
+      {
+        "name": "limit",
+        "location": "query",
+        "required": false,
+        "style": "form",
+        "explode": true
+      }
+    ],
+    "request": {
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared18"
+      },
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "afterAccountId": {
+            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          }
+        },
+        "additionalProperties": false
+      },
+      "headers": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+      },
+      "body": null,
+      "bodyMediaType": null
+    },
+    "responses": [
+      {
+        "status": 200,
+        "mediaType": "application/json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "assignees",
+            "nextAfterAccountId"
+          ],
+          "properties": {
+            "assignees": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "accountId",
+                  "name",
+                  "role",
+                  "timeZone"
+                ],
+                "properties": {
+                  "accountId": {
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "role": {
+                    "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Role"
+                  },
+                  "timeZone": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "nextAfterAccountId": {
+              "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared19"
+            }
+          }
+        }
+      },
+      {
+        "status": 400,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 401,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 403,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 404,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 423,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 500,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 503,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      }
+    ],
+    "noContent": []
+  },
+  {
     "id": "listTasks",
     "method": "get",
     "path": "/api/workspaces/{workspaceId}/tasks",
@@ -17577,6 +17756,62 @@ export const operations: readonly OperationEntry[] = [
         "required": false,
         "style": "form",
         "explode": true
+      },
+      {
+        "name": "query",
+        "location": "query",
+        "required": false,
+        "style": "form",
+        "explode": true
+      },
+      {
+        "name": "dueFrom",
+        "location": "query",
+        "required": false,
+        "style": "form",
+        "explode": true
+      },
+      {
+        "name": "dueThrough",
+        "location": "query",
+        "required": false,
+        "style": "form",
+        "explode": true
+      },
+      {
+        "name": "overdue",
+        "location": "query",
+        "required": false,
+        "style": "form",
+        "explode": true
+      },
+      {
+        "name": "priority",
+        "location": "query",
+        "required": false,
+        "style": "form",
+        "explode": true
+      },
+      {
+        "name": "assigneeId",
+        "location": "query",
+        "required": false,
+        "style": "form",
+        "explode": true
+      },
+      {
+        "name": "sourceKey",
+        "location": "query",
+        "required": false,
+        "style": "form",
+        "explode": true
+      },
+      {
+        "name": "sort",
+        "location": "query",
+        "required": false,
+        "style": "form",
+        "explode": true
       }
     ],
     "request": {
@@ -17592,6 +17827,7 @@ export const operations: readonly OperationEntry[] = [
             "type": "string",
             "enum": [
               "inbox",
+              "open",
               "today",
               "upcoming",
               "assignedToMe",
@@ -17615,6 +17851,60 @@ export const operations: readonly OperationEntry[] = [
             "type": "integer",
             "minimum": 1,
             "maximum": 500
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "dueFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "dueThrough": {
+            "type": "string",
+            "format": "date"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "priority": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              4
+            ]
+          },
+          "assigneeId": {
+            "oneOf": [
+              {
+                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Uuid"
+              },
+              {
+                "const": "unassigned"
+              }
+            ]
+          },
+          "sourceKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "default",
+              "deadline-asc",
+              "deadline-desc",
+              "priority-asc",
+              "priority-desc",
+              "added-asc",
+              "added-desc",
+              "title-asc",
+              "title-desc"
+            ]
           }
         },
         "additionalProperties": false

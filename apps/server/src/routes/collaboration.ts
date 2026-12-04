@@ -12,7 +12,11 @@ import {
   type CollaborationStore,
   type WorkspaceInvite,
 } from '@notesapp/core';
-import { requireSessionActor, requireWriteOrigin } from '../auth/actor.ts';
+import {
+  requireActor,
+  requireSessionActor,
+  requireWriteOrigin,
+} from '../auth/actor.ts';
 import type { Mailer } from '../auth/mail.ts';
 import { workspaceInvitationMessage } from '../auth/messages.ts';
 import {
@@ -113,6 +117,43 @@ export function createCollaborationHandlers(
   }
 
   return {
+    listTaskAssignees: async (request) => {
+      const { actor } = requireActor(request);
+      const workspaceId = readText(request.params, 'workspaceId');
+      const after = readOptionalText(request.query, 'afterAccountId');
+      const size = readProperty(request.query, 'limit');
+      const limit =
+        typeof size === 'number'
+          ? Math.min(size, workspaceMemberPageSize)
+          : workspaceMemberPageSize;
+      return answer(
+        unwrapDomain(
+          await workspaceCollaboration(
+            store,
+            actor,
+            workspaceId,
+            'read',
+            async (tx) => {
+              const { members, nextAfterAccountId } = await tx.members(after);
+              const slice = members.slice(0, limit);
+              return ok({
+                assignees: slice.map((member) => ({
+                  accountId: member.accountId,
+                  name: member.displayName,
+                  role: member.role,
+                  timeZone: member.taskTimeZone ?? 'UTC',
+                })),
+                nextAfterAccountId:
+                  members.length > limit
+                    ? (slice.at(-1)?.accountId ?? null)
+                    : nextAfterAccountId,
+              });
+            },
+          ),
+        ),
+        true,
+      );
+    },
     listWorkspaceMembers: async (request) => {
       const { actor } = requireSessionActor(request);
       const workspaceId = readText(request.params, 'workspaceId');

@@ -5014,7 +5014,7 @@ export type TaskListScope = 'workspace' | 'all';
 /**
  * The list to read.
  */
-export type TaskListKind = 'inbox' | 'today' | 'upcoming' | 'assignedToMe' | 'assignedToOthers' | 'trash';
+export type TaskListKind = 'inbox' | 'open' | 'today' | 'upcoming' | 'assignedToMe' | 'assignedToOthers' | 'trash';
 
 /**
  * Identifier of the notification channel.
@@ -13280,7 +13280,7 @@ export type ListTasksData = {
         /**
          * The list to read.
          */
-        list?: 'inbox' | 'today' | 'upcoming' | 'assignedToMe' | 'assignedToOthers' | 'trash';
+        list?: 'inbox' | 'open' | 'today' | 'upcoming' | 'assignedToMe' | 'assignedToOthers' | 'trash';
         /**
          * Workspaces to include in this read.
          */
@@ -13293,6 +13293,38 @@ export type ListTasksData = {
          * Maximum number of records in one page.
          */
         limit?: number;
+        /**
+         * Find each word in the title or description, ignoring case.
+         */
+        query?: string;
+        /**
+         * First matching due date, inclusive.
+         */
+        dueFrom?: string;
+        /**
+         * Last matching due date, inclusive.
+         */
+        dueThrough?: string;
+        /**
+         * Filter by whether the deadline passed in the task time zone.
+         */
+        overdue?: boolean;
+        /**
+         * Task priority.
+         */
+        priority?: 1 | 2 | 3 | 4;
+        /**
+         * Account ID or unassigned.
+         */
+        assigneeId?: Uuid | 'unassigned';
+        /**
+         * Exact task source key.
+         */
+        sourceKey?: string;
+        /**
+         * Sort the result by this field and direction.
+         */
+        sort?: 'default' | 'deadline-asc' | 'deadline-desc' | 'priority-asc' | 'priority-desc' | 'added-asc' | 'added-desc' | 'title-asc' | 'title-desc';
     };
     url: '/api/workspaces/{workspaceId}/tasks';
 };
@@ -13425,6 +13457,83 @@ export type CreateTaskResponses = {
 };
 
 export type CreateTaskResponse = CreateTaskResponses[keyof CreateTaskResponses];
+
+export type ListTaskAssigneesData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: {
+        /**
+         * Continue after the last account identifier of the previous page.
+         */
+        afterAccountId?: Uuid;
+        /**
+         * Maximum number of records in one page.
+         */
+        limit?: number;
+    };
+    url: '/api/workspaces/{workspaceId}/tasks/assignees';
+};
+
+export type ListTaskAssigneesErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type ListTaskAssigneesError = ListTaskAssigneesErrors[keyof ListTaskAssigneesErrors];
+
+export type ListTaskAssigneesResponses = {
+    /**
+     * Members in order by account ID.
+     */
+    200: {
+        assignees: Array<{
+            accountId: Uuid;
+            name: string | null;
+            role: Role;
+            timeZone: string;
+        }>;
+        nextAfterAccountId: Uuid | null;
+    };
+};
+
+export type ListTaskAssigneesResponse = ListTaskAssigneesResponses[keyof ListTaskAssigneesResponses];
 
 export type ListCompletionsData = {
     body?: never;

@@ -1380,6 +1380,130 @@ try {
       false,
     );
   });
+  await test('task lookup filters before paging and returns assignees and completions', async () => {
+    const writeTasks = await token('tasks:read tasks:write');
+    const readTasks = await token('tasks:read');
+    const list = async (input: Record<string, unknown>) =>
+      success(
+        await callRead(
+          'list_tasks',
+          { workspaceId, ...input },
+          'modern',
+          readTasks,
+        ),
+      );
+    const owner = items(
+      await list({ mode: 'assignees', limit: 1 }),
+      'assignees',
+    )[0];
+    assert.ok(owner);
+    assert.equal(owner.accountId, grantIdentity.accountId);
+    assert.equal(owner.role, 'owner');
+    assert.equal(owner.timeZone, 'UTC');
+    assert.equal(owner.email, undefined);
+    const make = async (input: Record<string, unknown>) =>
+      success(
+        await callRead(
+          'create_task',
+          { workspaceId, ...input },
+          'modern',
+          writeTasks,
+        ),
+      );
+    const first = await make({
+      title: 'Travel audit B',
+      description: 'Hotel',
+      priority: 2,
+      due: { date: '2020-01-01' },
+      source: { key: 'audit-b' },
+    });
+    const next = await make({
+      title: 'Travel audit C',
+      description: 'Hotel',
+      priority: 2,
+      due: { date: '2020-01-02' },
+    });
+    const inbox = await make({
+      title: 'Travel audit A',
+      description: 'Hotel',
+      priority: 2,
+      assigneeId: null,
+    });
+    const future = await make({
+      title: 'Travel audit D',
+      description: 'Hotel',
+      priority: 2,
+      due: { date: '2040-01-01' },
+    });
+    const filters = {
+      query: 'hotel AUDIT',
+      overdue: true,
+      priority: 2,
+      sort: 'title-desc',
+      limit: 1,
+      scope: 'all',
+    };
+    const page = await list(filters);
+    assert.deepEqual(
+      items(page, 'tasks').map((task) => task.id),
+      [next.taskId],
+    );
+    const input = { ...filters, cursor: stringField(page, 'nextCursor') };
+    const rest = await list(input);
+    assert.deepEqual(
+      items(rest, 'tasks').map((task) => task.id),
+      [first.taskId],
+    );
+    assert.equal(rest.nextCursor, null);
+    const badCursor = await callRead(
+      'list_tasks',
+      { ...input, workspaceId, priority: 1 },
+      'legacy',
+      readTasks,
+    );
+    assert.equal(badCursor.isError, true);
+    assert.match(JSON.stringify(badCursor.content), /Start the list again/);
+
+    const idList = async (query: Record<string, unknown>) =>
+      items(await list(query), 'tasks').map((task) => task.id);
+    assert.deepEqual(
+      await idList({ sourceKey: 'audit-b', assigneeId: owner.accountId }),
+      [first.taskId],
+    );
+    assert.deepEqual(
+      await idList({ query: 'audit', assigneeId: 'unassigned' }),
+      [inbox.taskId],
+    );
+    assert.deepEqual(
+      await idList({
+        query: 'audit',
+        dueFrom: '2020-01-02',
+        dueThrough: '2040-01-01',
+        sort: 'deadline-asc',
+      }),
+      [next.taskId, future.taskId],
+    );
+    const done = success(
+      await callRead(
+        'complete_task',
+        {
+          workspaceId,
+          taskId: next.taskId,
+          seenRevision: next.revision,
+          occurrenceId: next.occurrenceId,
+        },
+        'modern',
+        writeTasks,
+      ),
+    );
+    const latest = items(
+      await list({ list: 'completed', limit: 1 }),
+      'items',
+    )[0];
+    assert.ok(latest);
+    assert.equal(object(latest.task).id, next.taskId);
+    assert.equal(object(latest.completion).id, done.completionId);
+  });
   await test('each production read tool serves real notes through both protocol eras', async () => {
     for (const era of ['modern', 'legacy']) {
       const workspaces = success(await callRead('list_workspaces', {}, era));

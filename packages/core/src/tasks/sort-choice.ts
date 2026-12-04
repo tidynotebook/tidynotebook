@@ -5,7 +5,7 @@ const sortableLists = [
   'assigned-to-me',
   'assigned-to-others',
 ] as const;
-const taskListSorts = [
+export const taskListSorts = [
   'default',
   'deadline-asc',
   'deadline-desc',
@@ -19,6 +19,9 @@ const taskListSorts = [
 
 export type SortableTaskList = (typeof sortableLists)[number];
 export type TaskListSort = (typeof taskListSorts)[number];
+export function isTaskListSort(value: unknown): value is TaskListSort {
+  return taskListSorts.some((choice) => choice === value);
+}
 export type TaskListSorts = Readonly<
   Partial<Record<SortableTaskList, TaskListSort>>
 >;
@@ -31,7 +34,7 @@ export function isTaskListSorts(value: unknown): value is TaskListSorts {
     Object.entries(value).every(
       ([list, sort]) =>
         sortableLists.some((id) => id === list) &&
-        taskListSorts.some((choice) => choice === sort) &&
+        isTaskListSort(sort) &&
         (list !== 'inbox' ||
           (sort !== 'deadline-asc' && sort !== 'deadline-desc')),
     )

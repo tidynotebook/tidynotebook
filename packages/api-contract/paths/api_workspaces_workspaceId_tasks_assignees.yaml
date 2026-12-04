@@ -1,0 +1,52 @@
+get:
+  operationId: listTaskAssignees
+  summary: Read the task assignees of one workspace.
+  description: Read workspace member IDs, display names, roles and task time zones.
+  tags:
+    - tasks
+  parameters:
+    - $ref: ../components/parameters/RequestId.yaml
+    - $ref: ../components/parameters/WorkspaceId.yaml
+    - $ref: ../components/parameters/AfterAccountId.yaml
+    - $ref: ../components/parameters/TaskPageLimit.yaml
+  responses:
+    '200':
+      description: Members in order by account ID.
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [assignees, nextAfterAccountId]
+            properties:
+              assignees:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [accountId, name, role, timeZone]
+                  properties:
+                    accountId:
+                      $ref: ../components/schemas/Uuid.yaml
+                    name:
+                      type: [string, 'null']
+                    role:
+                      $ref: ../components/schemas/Role.yaml
+                    timeZone:
+                      type: string
+              nextAfterAccountId:
+                oneOf:
+                  - $ref: ../components/schemas/Uuid.yaml
+                  - type: 'null'
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '423':
+      $ref: ../components/responses/AccountLocked.yaml
+    '500':
+      $ref: ../components/responses/ServerError.yaml

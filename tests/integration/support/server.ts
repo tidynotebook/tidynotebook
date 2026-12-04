@@ -90,6 +90,7 @@ export function completeTestHandlers(handlers: HandlerMap): HandlerMap {
     declineWorkspaceInvite: collaborationUnavailable,
     leaveWorkspace: collaborationUnavailable,
     listMyWorkspaceInvites: collaborationUnavailable,
+    listTaskAssignees: collaborationUnavailable,
     listWorkspaceInvites: collaborationUnavailable,
     listWorkspaceMembers: collaborationUnavailable,
     readWorkspaceInvite: collaborationUnavailable,

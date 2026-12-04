@@ -87,6 +87,8 @@ paths:
     $ref: './paths/api_workspaces_workspaceId_tasks_completions.yaml'
   /api/workspaces/{workspaceId}/tasks/count:
     $ref: './paths/api_workspaces_workspaceId_tasks_count.yaml'
+  /api/workspaces/{workspaceId}/tasks/assignees:
+    $ref: './paths/api_workspaces_workspaceId_tasks_assignees.yaml'
   /api/workspaces/{workspaceId}/tasks:
     $ref: './paths/api_workspaces_workspaceId_tasks.yaml'
   /mcp:

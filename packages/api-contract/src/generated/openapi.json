@@ -7193,7 +7193,7 @@
       "get": {
         "operationId": "listTasks",
         "summary": "Read a page of tasks.",
-        "description": "Read a page of tasks.",
+        "description": "Read a page of tasks. Filters apply before pagination. If no list is given, filters search open tasks. With no filters the list defaults to Inbox.",
         "tags": [
           "tasks"
         ],
@@ -7215,6 +7215,116 @@
           },
           {
             "$ref": "#/components/parameters/TaskPageLimit"
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "style": "form",
+            "explode": true,
+            "description": "Find each word in the title or description, ignoring case.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "dueFrom",
+            "in": "query",
+            "style": "form",
+            "explode": true,
+            "description": "First matching due date, inclusive.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "dueThrough",
+            "in": "query",
+            "style": "form",
+            "explode": true,
+            "description": "Last matching due date, inclusive.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "overdue",
+            "in": "query",
+            "style": "form",
+            "explode": true,
+            "description": "Filter by whether the deadline passed in the task time zone.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "style": "form",
+            "explode": true,
+            "description": "Task priority.",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3,
+                4
+              ]
+            }
+          },
+          {
+            "name": "assigneeId",
+            "in": "query",
+            "style": "form",
+            "explode": true,
+            "description": "Account ID or unassigned.",
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Uuid"
+                },
+                {
+                  "const": "unassigned"
+                }
+              ]
+            }
+          },
+          {
+            "name": "sourceKey",
+            "in": "query",
+            "style": "form",
+            "explode": true,
+            "description": "Exact task source key.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "style": "form",
+            "explode": true,
+            "description": "Sort the result by this field and direction.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "default",
+                "deadline-asc",
+                "deadline-desc",
+                "priority-asc",
+                "priority-desc",
+                "added-asc",
+                "added-desc",
+                "title-asc",
+                "title-desc"
+              ]
+            }
           }
         ],
         "responses": {
@@ -7305,6 +7415,110 @@
         },
         "requestBody": {
           "$ref": "#/components/requestBodies/CreateTask"
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/tasks/assignees": {
+      "get": {
+        "operationId": "listTaskAssignees",
+        "summary": "Read the task assignees of one workspace.",
+        "description": "Read workspace member IDs, display names, roles and task time zones.",
+        "tags": [
+          "tasks"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/AfterAccountId"
+          },
+          {
+            "$ref": "#/components/parameters/TaskPageLimit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Members in order by account ID.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "assignees",
+                    "nextAfterAccountId"
+                  ],
+                  "properties": {
+                    "assignees": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "accountId",
+                          "name",
+                          "role",
+                          "timeZone"
+                        ],
+                        "properties": {
+                          "accountId": {
+                            "$ref": "#/components/schemas/Uuid"
+                          },
+                          "name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "role": {
+                            "$ref": "#/components/schemas/Role"
+                          },
+                          "timeZone": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "nextAfterAccountId": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
         }
       }
     },
@@ -8940,6 +9154,7 @@
           "type": "string",
           "enum": [
             "inbox",
+            "open",
             "today",
             "upcoming",
             "assignedToMe",

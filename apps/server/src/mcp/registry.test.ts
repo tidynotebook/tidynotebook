@@ -74,7 +74,14 @@ await test('the production registry pins the scopes and operations of every note
       [
         'list_tasks',
         'tasks:read',
-        ['listWorkspaces', 'listTasks', 'getTask', 'countTasks'],
+        [
+          'listWorkspaces',
+          'listTasks',
+          'getTask',
+          'countTasks',
+          'listCompletions',
+          'listTaskAssignees',
+        ],
       ],
       ['create_task', 'tasks:write', ['listWorkspaces', 'createTask']],
       ['update_task', 'tasks:write', ['updateTask']],
