@@ -156,6 +156,12 @@ function TaskListContent({
   const location = useLocation();
   const requestedTask = useParams().taskId ?? query.get('task');
   const addButton = useRef<HTMLButtonElement>(null);
+  const restoreAddFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (adding || !restoreAddFocus.current) return;
+    restoreAddFocus.current = false;
+    addButton.current?.focus();
+  }, [adding]);
   const detailOpener = useRef<HTMLElement | null>(null);
   const completionContext = useMemo<TaskCompletionContext>(
     () => ({ intent: null, flush: null }),
@@ -425,10 +431,10 @@ function TaskListContent({
     }
   }
   const closeAdd = (restoreFocus: boolean) => {
+    restoreAddFocus.current = restoreFocus;
     setAdding(false);
     setAddedTo(null);
     resetEditor(0);
-    if (restoreFocus) addButton.current?.focus();
     if (query.has('add')) {
       const next = createSearchParams(query);
       next.delete('add');
@@ -436,10 +442,6 @@ function TaskListContent({
       setQuery(next, { replace: true });
     }
   };
-  function openAdd() {
-    if (adding) document.getElementById('task-title')?.focus();
-    else setAdding(true);
-  }
   const editor =
     adding && !readOnly && view.store ? (
       <Suspense
@@ -584,6 +586,8 @@ function TaskListContent({
     />
   ) : null;
   const empty = !editor && !view.loading && !view.failed && rows.length === 0;
+  const showAddButton = !completedList && !readOnly && !editor;
+  const showSort = !completedList && rows.length > 0;
   const olderCompletions = history && !view.loading && !history.finished && (
     <Button
       variant="ghost"
@@ -644,35 +648,38 @@ function TaskListContent({
       <PageHeader
         title={list.label}
         description={list.id === 'today' ? dayLabel(today, true) : undefined}
-        count={view.loading ? undefined : rows.length}
+        count={view.loading || rows.length === 0 ? undefined : rows.length}
+        actionAlignment="center"
         actionLayout={
           list.id === 'assigned-to-me' || list.id === 'assigned-to-others'
             ? 'cluster'
             : 'inline'
         }
         actions={
-          list.id === 'completed' ? undefined : (
+          showAddButton || showSort ? (
             <>
-              <TaskSortMenu
-                list={list.id}
-                sort={sort.sort}
-                setSort={(choice) => void sort.choose(choice)}
-                busy={sort.busy}
-              />
-              {!readOnly && (
+              {showSort && (
+                <TaskSortMenu
+                  list={list.id}
+                  sort={sort.sort}
+                  setSort={(choice) => void sort.choose(choice)}
+                  busy={sort.busy}
+                />
+              )}
+              {showAddButton && (
                 <Button
                   ref={addButton}
                   ariaControls="task-line"
-                  ariaExpanded={adding}
+                  ariaExpanded={false}
                   disabled={!view.store}
-                  onClick={openAdd}
+                  onClick={() => setAdding(true)}
                   icon={<PlusIcon />}
                 >
                   Add task
                 </Button>
               )}
             </>
-          )
+          ) : undefined
         }
       />
       {editor}

@@ -26,6 +26,7 @@ const inbox = new URL('/w/' + workspace + '/tasks/inbox', origin).href;
 browser('set', 'viewport', '1440', '900');
 browser('open', inbox);
 const headerAdd = '.ui-page-header button[aria-controls="task-line"]';
+const taskForm = '#task-line';
 browser('wait', headerAdd);
 assert.equal(browser('get', 'text', headerAdd), 'Add task');
 browser('focus', headerAdd);
@@ -39,8 +40,10 @@ assert.equal(browser('get', 'attr', '#task-title', 'aria-required'), 'true');
 const submitAdd = '#task-line button[type="submit"]';
 assert.equal(browser('get', 'text', submitAdd), 'Add task');
 assert.equal(browser('is', 'enabled', submitAdd), 'false');
+assert.equal(browser('get', 'count', headerAdd), '0');
+assert.equal(browser('get', 'count', '#task-line [role="checkbox"]'), '0');
 const taskRowFill =
-  'getComputedStyle(document.querySelector("#task-title").closest(".ui-tree-row")).backgroundColor';
+  'getComputedStyle(document.querySelector("#task-line")).backgroundColor';
 const composerFill = browser('eval', taskRowFill);
 assert.notEqual(composerFill, '"rgba(0, 0, 0, 0)"');
 browser('fill', '#task-title', 'p1');
@@ -49,7 +52,7 @@ assert.equal(browser('is', 'enabled', submitAdd), 'false');
 browser('press', 'Enter');
 assert.equal(browser('get', 'value', '#task-title'), 'p1');
 browser('fill', '#task-title', title);
-browser('click', headerAdd);
+browser('click', '#task-title');
 browser(
   'wait',
   '--fn',
@@ -655,7 +658,40 @@ assert.equal(
   browser('eval', 'document.querySelector("#task-line kbd") === null'),
   'true',
 );
-browser('press', 'Escape');
+const options = '#task-line [aria-label="Task options"]';
+assert.equal(
+  browser(
+    'eval',
+    `(() => {
+      const options = document.querySelector('${options}');
+      const bounds = Array.from(options.querySelectorAll('button'), button => button.getBoundingClientRect());
+      return options.scrollWidth > options.clientWidth &&
+        bounds.every(box => box.top === bounds[0].top && box.height >= 44 && box.width >= 44);
+    })()`,
+  ),
+  'true',
+);
+assert.equal(
+  browser(
+    'eval',
+    `document.querySelector('${taskForm}').getBoundingClientRect().left === document.querySelector('main h1').getBoundingClientRect().left`,
+  ),
+  'true',
+);
+browser('fill', '#task-title', 'Discard this phone draft');
+browser('set', 'viewport', '390', '300');
+waitFor(
+  `document.querySelector('${submitAdd}').getBoundingClientRect().bottom <= window.visualViewport.height`,
+);
+browser('find', 'role', 'button', 'click', '--name', 'Cancel', '--exact');
+waitFor(composerClosed);
+waitFor(`document.activeElement?.matches(${JSON.stringify(headerAdd)})`);
+browser('set', 'viewport', '390', '844');
+browser('open', inbox + '?add=1&title=Discard%20this%20draft');
+waitFor("document.activeElement?.id === 'task-title'");
+browser('find', 'role', 'button', 'click', '--name', 'Cancel', '--exact');
+waitFor(composerClosed);
+waitFor("!new URLSearchParams(location.search).has('add')");
 browser('open', address);
 browser('wait', updatedTitle);
 browser('click', updatedTitle);

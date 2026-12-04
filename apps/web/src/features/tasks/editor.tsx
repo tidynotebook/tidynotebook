@@ -16,17 +16,16 @@ import type {
 } from '@notesapp/api-client';
 import {
   Button,
+  Card,
   Inline,
+  Inset,
   Stack,
   WorkspaceIcon,
   Notice,
   Menu,
   inlineTextAreaClassName,
   LoadingState,
-  taskBoxClassName,
-  taskCheckTargetClassName,
-  rowClassName,
-  taskPropertyRowClassName,
+  controlStripClassName,
 } from '@notesapp/ui';
 import { ReminderButton } from './reminders.tsx';
 import {
@@ -250,12 +249,12 @@ function TaskEditor({
   if (!parser && !parserFailed)
     return <LoadingState shape="list" rows={1} label="Loading task editor" />;
   return (
-    <Stack
+    <Card
       as="form"
       id="task-line"
       aria-label="New task"
       ref={editor}
-      gap={1}
+      className="md:flex-row md:flex-wrap"
       onSubmit={(event) => {
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
@@ -295,7 +294,7 @@ function TaskEditor({
         if (event.key === 'Escape') {
           event.preventDefault();
           event.stopPropagation();
-          close(true);
+          if (!busy) close(true);
         }
         if (
           event.key === 'Enter' &&
@@ -306,173 +305,170 @@ function TaskEditor({
         }
       }}
     >
+      <Stack gap={0.5} padX={3} padY={1} className="min-w-0 md:basis-full">
+        <TaskTitleField
+          field={titleField}
+          line={line}
+          parts={parts}
+          change={changeTitle}
+          remove={remove}
+          memberName={name}
+        />
+        <textarea
+          rows={1}
+          aria-label="Description"
+          placeholder="Description"
+          enterKeyHint="done"
+          value={description}
+          className={inlineTextAreaClassName('description', {
+            showFocus: true,
+          })}
+          onChange={(event) => setDescription(event.currentTarget.value)}
+        />
+        {ambiguous && !hideChoices && (
+          <Stack gap={1}>
+            <span role="status">Choose a member</span>
+            <Stack
+              ref={choiceList}
+              role="menu"
+              data-assignee-choices=""
+              aria-label="Choose a member"
+              gap={0}
+            >
+              {people
+                .filter((member) =>
+                  ambiguous.accounts.includes(member.accountId),
+                )
+                .map((member) => (
+                  <AssigneeMemberRow
+                    key={member.accountId}
+                    member={member}
+                    accountId={accountId}
+                    selected={false}
+                    choose={(id) => {
+                      setAssignee(null);
+                      setAssigneeChoices((choices) => [
+                        ...choices.filter(
+                          (choice) => choice.start !== ambiguous.start,
+                        ),
+                        {
+                          start: ambiguous.start,
+                          end: ambiguous.end,
+                          accountId: id,
+                        },
+                      ]);
+                      titleField.current?.focus();
+                    }}
+                  />
+                ))}
+            </Stack>
+          </Stack>
+        )}
+        {parsed?.issues
+          .filter((issue) => issue.reason !== 'ambiguous_member')
+          .map((issue) => (
+            <p key={issue.start} className="text-secondary text-muted">
+              {issue.reason === 'invalid_repeat'
+                ? 'The repeat rule has no deadline in this period.'
+                : 'One part conflicts with another part.'}
+            </p>
+          ))}
+        {parserFailed && (
+          <Notice
+            tone="problem"
+            message="Task input could not load. Open the editor again."
+          />
+        )}
+        {failure && <Notice tone="problem" message={failure} />}
+      </Stack>
+      <Inset padX={2} className="min-w-0 md:flex md:grow md:items-center">
+        <Inline
+          role="group"
+          aria-label="Task options"
+          gap={1}
+          padX={1}
+          className={`${controlStripClassName()} min-w-0 max-md:overscroll-x-contain max-md:*:shrink-0 md:flex-wrap md:overflow-visible`}
+        >
+          <TaskDeadline
+            due={due}
+            needsTime={reminders.some((r) => r.kind !== 'absolute')}
+            repeat={repeatRule}
+            zone={dueZone}
+            displayZone={zone}
+            now={instant}
+            change={({ due, repeat }) => {
+              setDate(due?.date ?? '');
+              setTime(due?.time ?? '');
+              setRepeat(repeat);
+            }}
+          />
+          <TaskRepeatChoice
+            inLine
+            date={day}
+            repeat={repeatRule}
+            change={(first, rule) => {
+              if (!day) setDate(first);
+              setRepeat(rule);
+            }}
+          />
+          <TaskChoices
+            priority={level}
+            assignee={person}
+            members={people}
+            accountId={accountId}
+            setPriority={setPriority}
+            setAssignee={setAssignee}
+          >
+            <ReminderButton
+              draft={{
+                reminders,
+                remove: (id) =>
+                  setReminders((values) => values.filter((r) => r.id !== id)),
+              }}
+              due={due}
+              zone={dueZone}
+              occurrenceId={occurrenceId}
+              save={async (reminder) =>
+                setReminders((values) => [...values, reminder])
+              }
+            />
+          </TaskChoices>
+          {workspaces.length > 0 && (
+            <Menu
+              trigger="property"
+              label={'Workspace, ' + workspaceName}
+              icon={<WorkspaceIcon />}
+              items={workspaces.map(({ id, name }) => ({
+                id,
+                label: name,
+                selected: workspace === id,
+                onSelect: () => {
+                  setWorkspace(id);
+                  setAssignee(null);
+                  setAssigneeChoices([]);
+                  setHideChoices(false);
+                },
+              }))}
+            >
+              {workspaceName}
+            </Menu>
+          )}
+        </Inline>
+      </Inset>
       <Inline
         gap={2}
-        align="start"
-        className={rowClassName({
-          density: 'list',
-          contentEdge: true,
-          interactive: false,
-          className: 'items-start! bg-hover',
-        })}
+        pad={2}
+        justify="end"
+        className="bg-card-raised max-md:sticky max-md:bottom-0 max-md:z-10 rounded-b-xl md:grow"
       >
-        <span
-          aria-hidden="true"
-          className={
-            taskCheckTargetClassName() + ' h-lh! coarse:h-touch-target!'
-          }
-        >
-          <span className={taskBoxClassName()} />
-        </span>
-        <Stack gap={0.5} className="min-w-0 flex-1">
-          <TaskTitleField
-            field={titleField}
-            line={line}
-            parts={parts}
-            change={changeTitle}
-            remove={remove}
-            memberName={name}
-          />
-          <textarea
-            rows={1}
-            aria-label="Description"
-            placeholder="Description"
-            enterKeyHint="done"
-            value={description}
-            className={inlineTextAreaClassName('description')}
-            onChange={(event) => setDescription(event.currentTarget.value)}
-          />
-          {ambiguous && !hideChoices && (
-            <Stack gap={1}>
-              <span role="status">Choose a member</span>
-              <Stack
-                ref={choiceList}
-                role="menu"
-                data-assignee-choices=""
-                aria-label="Choose a member"
-                gap={0}
-              >
-                {people
-                  .filter((member) =>
-                    ambiguous.accounts.includes(member.accountId),
-                  )
-                  .map((member) => (
-                    <AssigneeMemberRow
-                      key={member.accountId}
-                      member={member}
-                      accountId={accountId}
-                      selected={false}
-                      choose={(id) => {
-                        setAssignee(null);
-                        setAssigneeChoices((choices) => [
-                          ...choices.filter(
-                            (choice) => choice.start !== ambiguous.start,
-                          ),
-                          {
-                            start: ambiguous.start,
-                            end: ambiguous.end,
-                            accountId: id,
-                          },
-                        ]);
-                        titleField.current?.focus();
-                      }}
-                    />
-                  ))}
-              </Stack>
-            </Stack>
-          )}
-          {parsed?.issues
-            .filter((issue) => issue.reason !== 'ambiguous_member')
-            .map((issue) => (
-              <p key={issue.start} className="text-secondary text-muted">
-                {issue.reason === 'invalid_repeat'
-                  ? 'The repeat rule has no deadline in this period.'
-                  : 'One part conflicts with another part.'}
-              </p>
-            ))}
-          <Inline gap={2} wrap justify="end">
-            <Inline gap={1} wrap className={taskPropertyRowClassName + ' grow'}>
-              <TaskDeadline
-                due={due}
-                needsTime={reminders.some((r) => r.kind !== 'absolute')}
-                repeat={repeatRule}
-                zone={dueZone}
-                displayZone={zone}
-                now={instant}
-                change={({ due, repeat }) => {
-                  setDate(due?.date ?? '');
-                  setTime(due?.time ?? '');
-                  setRepeat(repeat);
-                }}
-              />
-              <TaskRepeatChoice
-                inLine
-                date={day}
-                repeat={repeatRule}
-                change={(first, rule) => {
-                  if (!day) setDate(first);
-                  setRepeat(rule);
-                }}
-              />
-              <TaskChoices
-                priority={level}
-                assignee={person}
-                members={people}
-                accountId={accountId}
-                setPriority={setPriority}
-                setAssignee={setAssignee}
-              >
-                <ReminderButton
-                  draft={{
-                    reminders,
-                    remove: (id) =>
-                      setReminders((values) =>
-                        values.filter((r) => r.id !== id),
-                      ),
-                  }}
-                  due={due}
-                  zone={dueZone}
-                  occurrenceId={occurrenceId}
-                  save={async (reminder) =>
-                    setReminders((values) => [...values, reminder])
-                  }
-                />
-              </TaskChoices>
-              {workspaces.length > 0 && (
-                <Menu
-                  trigger="property"
-                  label={'Workspace, ' + workspaceName}
-                  icon={<WorkspaceIcon />}
-                  items={workspaces.map(({ id, name }) => ({
-                    id,
-                    label: name,
-                    selected: workspace === id,
-                    onSelect: () => {
-                      setWorkspace(id);
-                      setAssignee(null);
-                      setAssigneeChoices([]);
-                      setHideChoices(false);
-                    },
-                  }))}
-                >
-                  {workspaceName}
-                </Menu>
-              )}
-            </Inline>
-            <Button type="submit" disabled={!canAdd}>
-              Add task
-            </Button>
-          </Inline>
-          {parserFailed && (
-            <Notice
-              tone="problem"
-              message="Task input could not load. Open the editor again."
-            />
-          )}
-          {failure && <Notice tone="problem" message={failure} />}
-        </Stack>
+        <Button variant="ghost" disabled={busy} onClick={() => close(true)}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={!canAdd}>
+          Add task
+        </Button>
       </Inline>
-    </Stack>
+    </Card>
   );
 }
 

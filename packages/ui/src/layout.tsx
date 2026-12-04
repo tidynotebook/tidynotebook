@@ -117,6 +117,7 @@ export function PageHeader({
   description,
   actions,
   actionLayout = 'cluster',
+  actionAlignment = 'start',
   id,
 }: {
   readonly title: string;
@@ -124,13 +125,14 @@ export function PageHeader({
   readonly description?: string | undefined;
   readonly actions?: ReactNode | undefined;
   readonly actionLayout?: PageHeaderActionLayout | undefined;
+  readonly actionAlignment?: 'start' | 'center';
   readonly id?: string | undefined;
 }): ReactNode {
   const back = useContext(PageBackContext);
   return (
     <Inline
       gap={4}
-      align="start"
+      align={actionAlignment}
       justify="between"
       wrap
       className="ui-page-header"
