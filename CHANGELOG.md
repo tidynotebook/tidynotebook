@@ -9,12 +9,14 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## 0.31.4 - 2026-12-04
 
+### Added
+
+- Use **Close this notice** to dismiss messages such as task completion or a note moved to Trash. On a task completion notice, the close button is next to **Undo**. Closing the notice keeps the task in **Completed**. ([PR 789](https://github.com/tidynotebook/tidynotebook/pull/789))
+
 ### Changed
 
 - Use the name Tidy Notebook in the app, emails, documentation, and ChatGPT plugin. ([PR 784](https://github.com/tidynotebook/tidynotebook/pull/784))
 - Give account and workspace emails a new layout, with the same information in HTML and plain text. ([PR 787](https://github.com/tidynotebook/tidynotebook/pull/787))
-
-<!-- Add the notice close button after its PR merges. -->
 
 ### Fixed
 
