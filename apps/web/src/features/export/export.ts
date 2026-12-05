@@ -254,8 +254,14 @@ export async function downloadOwnedWorkspaces(): Promise<void> {
  * here writes it. The check before it plans the archive and runs no job, so
  * a refusal reaches the person as a sentence instead of a failed download.
  */
-export async function downloadAll(workspaceId: string): Promise<void> {
-  const checked = await inspectWorkspaceExport({ path: { workspaceId } });
+export async function downloadAll(
+  workspaceId: string,
+  part?: string,
+): Promise<string | null> {
+  const checked = await inspectWorkspaceExport({
+    path: { workspaceId },
+    ...(part === undefined ? {} : { query: { part } }),
+  });
   const status = checked.response?.status ?? 0;
   if (checked.error !== undefined || status !== 200) {
     const cause = exportCheckCause(
@@ -266,14 +272,20 @@ export async function downloadAll(workspaceId: string): Promise<void> {
       throw new Error(downloadRefusalMessage({ code: 'download_limit' }));
     throw new Error(exportCheckMessage(status));
   }
+  const checkedPart =
+    checked.response?.headers.get('notesapp-export-part') ?? part;
   const anchor = document.createElement('a');
-  anchor.href = exportWorkspaceAddress({ workspaceId });
+  anchor.href = exportWorkspaceAddress(
+    { workspaceId },
+    checkedPart === undefined ? undefined : { part: checkedPart },
+  );
   // An empty name keeps the name that the answer states.
   anchor.download = '';
   anchor.rel = 'noopener';
   document.body.append(anchor);
   anchor.click();
   anchor.remove();
+  return checked.response?.headers.get('notesapp-next-export-part') ?? null;
 }
 
 /** The header that names the limit of the month of a refusal (record 0193). */

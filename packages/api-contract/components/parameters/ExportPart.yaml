@@ -1,0 +1,12 @@
+name: part
+in: query
+style: form
+explode: true
+description: >-
+  Start with start. For later parts, use the cursor in notesapp-next-export-part.
+  After a HEAD check, use notesapp-export-part to download the checked part.
+schema:
+  type: string
+  minLength: 1
+  maxLength: 8192
+  pattern: '^[A-Za-z0-9_-]+(\.[a-f0-9]{64})?$'

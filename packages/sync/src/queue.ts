@@ -28,7 +28,13 @@ import type {
   NoteRefusal,
 } from '@notesapp/core';
 import { generateUUID } from '@notesapp/core';
-import type { Draft, LocalStore, QueueEntry } from './local-port.ts';
+import {
+  LocalStorageError,
+  type Draft,
+  type LocalStore,
+  type QueueEntry,
+  type RecoveryInput,
+} from './local-port.ts';
 import { createNote } from './create-note.ts';
 import type { ProtocolFit } from './protocol.ts';
 
@@ -361,17 +367,18 @@ type SubmissionAction = 'preserve' | 'leave' | 'paused' | 'access-lost';
 /**
  * Classifies one failed submission.
  *
- * A quota failure stays queued for a later cycle because space may appear,
- * and so does the refusal of a locked account, because the account may
- * become active again (record 0201). Anything else the server can never accept is preserved as a conflict so it
- * is neither dropped nor retried forever. A refused precondition reaches
+ * A managed account can keep a refused edit as a recovery copy and export
+ * it while it is over quota. Other size refusals stay queued. A locked
+ * account may become active again, so its edits also stay queued (record
+ * 0201). A refused precondition reaches
  * `preserve` as well, and `submitSingle` recovers it before it parks the
  * entry.
  */
 function submissionAction(problem: Problem): SubmissionAction {
   if (problem.status === 401) return 'paused';
   if (problem.status === 403 || problem.status === 404) return 'access-lost';
-  if (problem.status === 413) return 'leave';
+  if (problem.status === 413)
+    return problem.code === 'managed_quota_exceeded' ? 'preserve' : 'leave';
   if (isLockedRefusal(problem)) return 'leave';
   return 'preserve';
 }
@@ -402,21 +409,20 @@ export async function parkRefusedSave(
   noteRefusal: NoteRefusal | null = null,
 ): Promise<void> {
   const workspaceId = entry.input.workspaceId;
-  await local.markConflict(accountId, entry.input.mutationId, {
-    errorCode: code,
-  });
+  const recovery: RecoveryInput[] = [];
   for (const revision of entry.input.revisions) {
     if (revision.content.kind !== 'markdown') continue;
-    // The save carries work, so its text comes from the checkpoint that
-    // froze it. A checkpoint that this device no longer holds keeps nothing
-    // to show, and the entry stays parked with its reason.
     const text = await local.readRevisionText(
       accountId,
       workspaceId,
       revision.id,
     );
-    if (text === null) continue;
-    await local.addRecovery(accountId, workspaceId, {
+    if (text === null)
+      throw new LocalStorageError(
+        'corrupt',
+        'a refused save has no checkpoint text',
+      );
+    recovery.push({
       fileId: revision.fileId,
       path: revision.path,
       text,
@@ -426,6 +432,10 @@ export async function parkRefusedSave(
       mutationId: entry.input.mutationId,
     });
   }
+  await local.markConflict(accountId, entry.input.mutationId, {
+    errorCode: code,
+    recovery,
+  });
 }
 
 /**

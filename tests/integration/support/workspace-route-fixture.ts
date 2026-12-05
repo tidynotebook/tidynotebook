@@ -20,7 +20,7 @@ export function inspectWorkspaceExport({
   path: { workspaceId: string };
 }) {
   exportRequests.push(path.workspaceId);
-  return Promise.resolve({ response: { status: 200 } });
+  return Promise.resolve({ response: { status: 200, headers: new Headers() } });
 }
 export function exportWorkspaceAddress({
   workspaceId,

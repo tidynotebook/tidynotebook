@@ -737,6 +737,14 @@ export function SettingsModal({
   const store = useLocalStore();
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
+  const [exportPart, setExportPart] = useState<{
+    workspaceId: string;
+    current: string;
+    next: string | null;
+  } | null>(null);
+  const workspaceExport =
+    exportPart?.workspaceId === workspaceId ? exportPart : null;
+  const nextExportPart = workspaceExport?.next ?? null;
   const [importing, setImporting] = useState(false);
   const [importNotice, setImportNotice] = useState('');
   // A refused import is a problem, not news, so it has its own notice.
@@ -887,6 +895,19 @@ export function SettingsModal({
     )
       title.focus({ preventScroll: true });
   }, [focusScope, wideLayout, listLevel]);
+  async function startExport(part?: string): Promise<void> {
+    setExportError('');
+    setExporting(true);
+    try {
+      const next = await downloadAll(workspaceId, part);
+      if (part !== undefined)
+        setExportPart({ workspaceId, current: part, next });
+    } catch (failure: unknown) {
+      setExportError(transferFailureMessage(failure));
+    } finally {
+      setExporting(false);
+    }
+  }
   const closeSettings = (): void => {
     lastFocus.current = null;
     onClose();
@@ -956,21 +977,38 @@ export function SettingsModal({
       >
         <SettingActionRow
           label="Export this workspace"
-          actionLabel="Export"
-          help="Includes your notes, images, tasks, reminders and completion history."
+          actionLabel={
+            workspaceExport === null ? 'Export' : 'Download this part again'
+          }
+          help={
+            workspaceExport === null
+              ? 'Includes your notes, images, tasks, reminders and completion history.'
+              : 'If the download fails, download this part again.'
+          }
           disabled={exporting}
           onClick={() => {
-            setExportError('');
-            setExporting(true);
-            void downloadAll(workspaceId)
-              .catch((failure: unknown) => {
-                setExportError(transferFailureMessage(failure));
-              })
-              .finally(() => {
-                setExporting(false);
-              });
+            const useParts = session.account?.controls.planLimits !== undefined;
+            void startExport(
+              useParts ? (workspaceExport?.current ?? 'start') : undefined,
+            );
           }}
         />
+        {nextExportPart !== null ? (
+          <SettingActionRow
+            label="Next part"
+            actionLabel="Download next part"
+            help="Download the next part after the current file saves."
+            disabled={exporting}
+            onClick={() => void startExport(nextExportPart)}
+          />
+        ) : workspaceExport !== null && workspaceExport.current !== 'start' ? (
+          <SettingActionRow
+            label="New export"
+            actionLabel="Start a new export"
+            disabled={exporting}
+            onClick={() => void startExport('start')}
+          />
+        ) : null}
         {exportError === '' ? null : (
           <Notice tone="problem" message={exportError} />
         )}

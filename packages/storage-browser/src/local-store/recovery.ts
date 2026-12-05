@@ -54,6 +54,7 @@ import {
   signOutMarkerName,
   type AccountRow,
   type LocalStoreContext,
+  writeRecovery,
 } from './shared.ts';
 import { forgetReviews } from './reviews.ts';
 
@@ -110,7 +111,7 @@ function matchesAcceptedText(
 }
 
 export function createRecoverySlice(ctx: LocalStoreContext): RecoverySlice {
-  const { serverOrigin, db, tables, nowIso, newId, publish } = ctx;
+  const { serverOrigin, db, tables, publish } = ctx;
 
   /** Deletes every private row of one workspace partition. */
   const clearWorkspacePartition = async (
@@ -645,29 +646,9 @@ export function createRecoverySlice(ctx: LocalStoreContext): RecoverySlice {
       entry: RecoveryInput,
     ): Promise<RecoveryRecord> {
       const record = await guard('keeping a recovery copy', () =>
-        db.transaction('rw', tables.recovery, async () => {
-          if (entry.fileId === '' || entry.path === '')
-            throw new LocalStorageError(
-              'corrupt',
-              'the recovery copy names no file',
-            );
-          const record: RecoveryRecord = {
-            serverOrigin,
-            accountId,
-            workspaceId,
-            recoveryId: entry.recoveryId ?? newId(),
-            fileId: entry.fileId,
-            path: entry.path,
-            text: entry.text,
-            reason: entry.reason,
-            code: entry.code ?? null,
-            noteRefusal: entry.noteRefusal ?? null,
-            mutationId: entry.mutationId ?? null,
-            createdAt: entry.createdAt ?? nowIso(),
-          };
-          await tables.recovery.put(validateRecovery(record));
-          return record;
-        }),
+        db.transaction('rw', tables.recovery, () =>
+          writeRecovery(ctx, accountId, workspaceId, entry),
+        ),
       );
       // The Needs attention list reads this table, so a kept copy is a
       // durable change that other views must learn about.
