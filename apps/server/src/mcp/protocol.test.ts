@@ -103,7 +103,8 @@ await test('the exact registered handler refuses a write before tool or contract
 await test('all registered note and task handlers send no notification before or with their result', async (t) => {
   const { InMemoryTransport } = await import('@modelcontextprotocol/server');
   const { createMcpServer } = await import('./protocol.ts');
-  const { mcpTools } = await import('./registry.ts');
+  const { createMcpTools } = await import('./registry.ts');
+  const mcpTools = createMcpTools('https://pages.notes.invalid');
   const { randomUUID } = await import('node:crypto');
   const workspaceId = randomUUID();
   const fileId = randomUUID();
@@ -138,6 +139,15 @@ await test('all registered note and task handlers send no notification before or
           entered.resolve();
           await release.promise;
           if (id === 'countTasks') return { status: 200, body: { count: 3 } };
+          if (id === 'createPublishedLink')
+            return {
+              status: 201,
+              body: { link: { publicationId: fileId }, token: 'example' },
+            };
+          if (id === 'listPublishedLinks')
+            return { status: 200, body: { links: [] } };
+          if (id === 'revokePublishedLink')
+            return { status: 200, body: { removed: true } };
           if (id === 'listWorkspaceChanges')
             return {
               status: 200,
@@ -248,6 +258,8 @@ await test('all registered note and task handlers send no notification before or
           complete_task: { ...task, occurrenceId: version },
           delete_task: task,
           list_workspaces: {},
+          list_published_links: { workspaceId },
+          revoke_published_link: { workspaceId, publicationId: fileId },
           list_notes: { workspaceId },
           list_changes: { workspaceId },
           search_notes: { query: 'find' },

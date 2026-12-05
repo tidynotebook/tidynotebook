@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   checkToolRegistry,
-  mcpTools,
+  createMcpTools,
   runTool,
   type McpTool,
 } from './registry.ts';
+
+const mcpTools = createMcpTools('https://pages.notes.invalid');
 
 await test('the production registry pins the scopes and operations of every note and task tool', () => {
   assert.deepEqual(
@@ -119,6 +121,9 @@ await test('the production registry pins the scopes and operations of every note
         ['trashTask', 'restoreTask', 'mutateTasks'],
       ],
       ['list_changes', 'notes:read', ['listWorkspaceChanges']],
+      ['publish_note', 'notes:write', ['createPublishedLink']],
+      ['list_published_links', 'notes:read', ['listPublishedLinks']],
+      ['revoke_published_link', 'notes:write', ['revokePublishedLink']],
     ],
   );
   for (const tool of mcpTools) {
@@ -136,8 +141,9 @@ await test('the production registry pins the scopes and operations of every note
         'update_task',
         'complete_task',
         'delete_task',
+        'revoke_published_link',
       ].includes(tool.definition.name),
-      idempotentHint: !['create_task', 'update_task'].includes(
+      idempotentHint: !['create_task', 'update_task', 'publish_note'].includes(
         tool.definition.name,
       ),
       openWorldHint: false,
@@ -146,9 +152,9 @@ await test('the production registry pins the scopes and operations of every note
   checkToolRegistry(mcpTools);
 });
 
-await test('the tool list fits below its size before task editing and Trash support', () => {
+await test('the full tool list fits within 64 KiB', () => {
   const tools = mcpTools.map(({ definition }) => definition);
-  assert.ok(Buffer.byteLength(JSON.stringify({ tools })) < 52_996);
+  assert.ok(Buffer.byteLength(JSON.stringify({ tools })) < 64 * 1024);
 });
 const definition = {
   name: 'test_only',

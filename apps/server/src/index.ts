@@ -45,7 +45,7 @@ export {
   mcpProtocolError,
 } from './mcp/protocol.ts';
 export {
-  mcpTools,
+  createMcpTools,
   checkToolRegistry,
   runTool,
   type McpTool,
