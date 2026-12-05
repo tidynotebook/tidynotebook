@@ -1102,7 +1102,7 @@ await test('the hosted plan is private, revision-bound, and independent of its d
     assert.ok(initial.data);
     await listWorkspaces({ headers: someone.headers });
     const revision = initial.data.controls.revision;
-    const receiptHeader = 'X-Notesapp-Hosted-Plan-Controls-Source-Revision';
+    const receiptHeader = 'Tidy-Notebook-Hosted-Plan-Controls-Source-Revision';
     const before = await readOperatorAccount({ headers: operator, path });
     assert.equal(responseOf(before.response).headers.get(receiptHeader), null);
     const free = {

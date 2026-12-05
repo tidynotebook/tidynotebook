@@ -11847,7 +11847,7 @@
       "OperatorAccount": {
         "description": "One account as a service of the operator reads it.",
         "headers": {
-          "X-Notesapp-Hosted-Plan-Controls-Source-Revision": {
+          "Tidy-Notebook-Hosted-Plan-Controls-Source-Revision": {
             "description": "Source revision of the hosted plan write that applied the current account controls. A display-only write leaves this receipt unchanged. Omitted when no hosted plan write applied the current controls.",
             "schema": {
               "$ref": "#/components/schemas/ControlRevision"

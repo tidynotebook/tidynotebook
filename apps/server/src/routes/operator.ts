@@ -72,7 +72,7 @@ function accountAnswer(record: OperatorAccountRecord): HandlerResult {
       : {
           headers: [
             [
-              'X-Notesapp-Hosted-Plan-Controls-Source-Revision',
+              'Tidy-Notebook-Hosted-Plan-Controls-Source-Revision',
               String(record.hostedPlanControlsSourceRevision),
             ],
           ],
