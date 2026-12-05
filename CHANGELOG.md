@@ -7,6 +7,22 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.32.0 - 2026-12-05
+
+### Added
+
+- Send task reminders through Bark, Discord, Gotify, Microsoft Teams Workflows, Pushover, Slack, Telegram, and HTTPS webhooks. Choose and test a service in **Settings > Notifications**. Webhook signing is optional. ([PR 791](https://github.com/tidynotebook/tidynotebook/pull/791), [PR 792](https://github.com/tidynotebook/tidynotebook/pull/792))
+
+### Changed
+
+- Manage existing ntfy channels in the same form as the new services. Saved ntfy settings and browser push subscriptions continue to work. ([PR 791](https://github.com/tidynotebook/tidynotebook/pull/791))
+- The reminder worker removes expired deliveries. A service that comes back online can send only reminders scheduled in the last 12 hours. ([PR 791](https://github.com/tidynotebook/tidynotebook/pull/791))
+
+### Operator changes
+
+- Run database migrations `0056` and `0057` before switching traffic. Migration `0056` lets old and new workers share the database during an upgrade. Migration `0057` gives each delivery a stable ID for signed webhook retries. ([PR 791](https://github.com/tidynotebook/tidynotebook/pull/791), [PR 792](https://github.com/tidynotebook/tidynotebook/pull/792))
+- The install and upgrade guides record the previous v0.31.4 release and its image digest. ([PR 790](https://github.com/tidynotebook/tidynotebook/pull/790))
+
 ## 0.31.4 - 2026-12-04
 
 ### Added
