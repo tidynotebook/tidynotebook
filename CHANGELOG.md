@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Fixed
+
+- Return HTTP 404 for unknown paths under `/health/`.
+
 ## 0.35.6 - 2026-12-06
 
 ### Fixed
