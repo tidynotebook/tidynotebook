@@ -63,14 +63,14 @@ export function monthEndText(endsAt: string, locale?: string): string {
 export function monthNotices(
   month: AccountMonth,
   locale?: string,
-  separateExport = false,
+  exportAccess: 'paused' | 'unknown' = 'paused',
 ): readonly string[] {
   const end = monthEndText(month.endsAt, locale);
   const notices: string[] = [];
   if (month.downloadsPaused)
     notices.push(
-      separateExport
-        ? `Downloads and full sync resume on ${end}. You can still export your workspace.`
+      exportAccess === 'unknown'
+        ? `Downloads and full sync resume on ${end}. You can still write and save notes.`
         : `Exports, images and the first sync of a new device wait until ${end}, because the download limit of this month is used. You can still write and save notes.`,
     );
   if (month.uploadsPaused)

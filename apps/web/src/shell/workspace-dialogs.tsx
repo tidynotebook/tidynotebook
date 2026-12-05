@@ -58,10 +58,12 @@ export function NewWorkspaceDialog({
     setName('');
     setError(null);
     setSaving(false);
+    setPlanLimit(false);
   }, [open]);
 
   const create = (): void => {
     if (saving) return;
+    setPlanLimit(false);
     const wanted = name.trim();
     const problem = nameProblem(
       wanted,

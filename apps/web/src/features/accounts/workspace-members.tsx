@@ -627,16 +627,15 @@ function WorkspaceSeatStatus({
 }): ReactNode {
   const total = seats.memberLimit + 1;
   const used = seats.membersUsed + seats.pendingInvites + 1;
-  const portal = hasPortal ? <SeatPortalLink label="Manage seats" /> : null;
+  const portal = hostedOwner ? (
+    <HostedPlanSeatAction />
+  ) : hasPortal ? (
+    <SeatPortalLink label="Manage seats" />
+  ) : null;
   if (seats.freePlaces === 0) {
     const inUse =
       total === 1 ? 'Your seat is in use.' : `All ${total} seats are in use.`;
-    if (hostedOwner)
-      return (
-        <Notice message={inUse}>
-          <HostedPlanSeatAction />
-        </Notice>
-      );
+    if (hostedOwner) return <Notice message={inUse}>{portal}</Notice>;
     return (
       <SeatNotice
         message={
@@ -651,7 +650,7 @@ function WorkspaceSeatStatus({
   const text = `${used} of ${total} seats used`;
   return (
     <Stack gap={2}>
-      <Inline gap={2} justify="between" align="center">
+      <Inline wrap gap={2} justify="between" align="center">
         <Inline wrap gapX={1}>
           <span className="text-body text-strong whitespace-nowrap">
             {text}

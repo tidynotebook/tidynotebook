@@ -141,12 +141,14 @@ function CurrentPlan({
               </p>
             ) : null}
           </Stack>
-          {action === null ? null : (
+          {action === null && pro === null ? null : (
             <Inline wrap gap={2}>
-              <HostedPlanActionButton
-                action={action.action}
-                label={action.label}
-              />
+              {action === null ? null : (
+                <HostedPlanActionButton
+                  action={action.action}
+                  label={action.label}
+                />
+              )}
               {pro === null ? null : (
                 <HostedPlanActionButton
                   action={pro}
@@ -235,7 +237,7 @@ function Usage({ view }: { readonly view: HostedPlanView }): ReactNode {
         Note text and history count toward storage. Monthly transfer resets{' '}
         {monthEndText(month.endsAt)} at 00:00 UTC.
       </p>
-      {monthNotices(month, undefined, true).map((notice) => (
+      {monthNotices(month, undefined, 'unknown').map((notice) => (
         <Notice key={notice} message={notice} />
       ))}
     </Stack>

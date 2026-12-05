@@ -21,14 +21,14 @@ import {
 } from '../../lib/hosted-plan.ts';
 import { useOpenPortal } from './open-portal.ts';
 
-export function useHostedPlan() {
+export function useHostedPlan(enabled = true) {
   const { account } = useSession();
   const accountId = account?.accountId;
-  const plan = account?.hostedPlan;
+  const plan = enabled ? account?.hostedPlan : undefined;
   const key =
     plan === undefined
       ? null
-      : `${accountId}:${String(account?.controls.revision)}:${plan.id}`;
+      : `${accountId}:${String(account?.controls.revision)}:${plan.id}:${String(plan.canUpgrade)}`;
   const [generation, setGeneration] = useState(0);
   const [result, setResult] = useState<{
     readonly key: string;
@@ -44,14 +44,7 @@ export function useHostedPlan() {
       .then(({ data }) => receive(data ?? null))
       .catch(() => receive(null));
     return () => request.abort();
-  }, [key, generation]);
-  const enabled = key !== null;
-  useEffect(() => {
-    if (!enabled) return;
-    const refresh = (): void => setGeneration((current) => current + 1);
-    window.addEventListener('focus', refresh);
-    return () => window.removeEventListener('focus', refresh);
-  }, [enabled]);
+  }, [key, generation, plan]);
   return {
     view: result?.key === key ? result.view : undefined,
     retry: () => setGeneration((current) => current + 1),
