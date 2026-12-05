@@ -342,7 +342,7 @@ await test('the database stops legacy scheduled removal and still lets a person 
       removalAt: past.toISOString(),
     });
   });
-  assert.equal(after, 'changed');
+  assert.equal(after, 'scheduled_removal_disabled');
   const setup = await openSession(database.migrationUrl);
   try {
     await setup.query(

@@ -218,6 +218,8 @@ export function setOperatorControls(
     if (written === 'missing') return fail<OperatorAccountRecord>('not_found');
     if (written === 'changed')
       return fail<OperatorAccountRecord>('controls_changed');
+    if (written === 'scheduled_removal_disabled')
+      return fail<OperatorAccountRecord>(written);
     const after = await tx.account(accountId, month);
     return after === null
       ? fail<OperatorAccountRecord>('not_found')

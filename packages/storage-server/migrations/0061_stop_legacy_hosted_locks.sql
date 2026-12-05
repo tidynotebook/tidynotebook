@@ -65,10 +65,6 @@ CREATE OR REPLACE FUNCTION public.notesapp_set_account_controls(
 			RAISE EXCEPTION 'notesapp: only an administrator or the operator can change the controls'
 				USING ERRCODE = '42501';
 		END IF;
-		IF p_standing = 'locked' AND p_removal_at IS NOT NULL
-			AND public.notesapp_is_operator() AND NOT public.notesapp_scheduled_access_enabled() THEN
-			RETURN 'changed';
-		END IF;
 		PERFORM public.notesapp_lock_account(p_account_id);
 		SELECT a.controls_revision INTO stored FROM public.accounts a
 		WHERE a.id = p_account_id AND a.removed_at IS NULL;
@@ -77,6 +73,10 @@ CREATE OR REPLACE FUNCTION public.notesapp_set_account_controls(
 		END IF;
 		IF stored <> p_revision THEN
 			RETURN 'changed';
+		END IF;
+		IF p_standing = 'locked' AND p_removal_at IS NOT NULL
+			AND public.notesapp_is_operator() AND NOT public.notesapp_scheduled_access_enabled() THEN
+			RETURN 'scheduled_removal_disabled';
 		END IF;
 		UPDATE public.accounts SET
 			standing = p_standing,

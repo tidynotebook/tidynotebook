@@ -6,6 +6,9 @@ patch:
     revision that it read (record 0189). A write that names an old revision
     answers 409 with the code controls_changed and changes nothing, so a
     write that was made from an old state cannot replace a newer one.
+    If the installation has stopped scheduled account removal, a request
+    to set a lock with a removal date answers 403 with the code
+    scheduled_removal_disabled.
   tags:
     - operator
   security:

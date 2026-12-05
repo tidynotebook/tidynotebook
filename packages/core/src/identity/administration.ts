@@ -174,6 +174,8 @@ export function updateAccount(
       const written = await tx.setControls(accountId, revision, controls);
       if (written === 'missing') return fail<AccountRecord>('not_found');
       if (written === 'changed') return fail<AccountRecord>('controls_changed');
+      if (written === 'scheduled_removal_disabled')
+        return fail<AccountRecord>(written);
     }
     if (roleChanges && !demotion && role !== undefined)
       await tx.setRole(accountId, role);

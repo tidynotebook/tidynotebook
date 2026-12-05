@@ -1000,6 +1000,32 @@ await test('the operator API reports temporary database resource failure', async
   }
 });
 
+await test('a scheduled lock refused during cutover answers 403 and preserves the controls', async () => {
+  const someone = await member();
+  const path = { accountId: someone.accountId };
+  const before = await readOperatorAccount({ headers: operator, path });
+  assert.ok(before.data);
+  const identity = openIdentityStore(database.runtimeUrl);
+  try {
+    await identity.disableScheduledAccountRemoval();
+    const rejected = await setOperatorAccountControls({
+      headers: operator,
+      path,
+      body: {
+        revision: before.data.controls.revision,
+        standing: 'locked',
+        removalAt: '2030-01-01T00:00:00.000Z',
+      },
+    });
+    assert.equal(responseOf(rejected.response).status, 403);
+    assert.equal(codeOf(rejected.error), 'scheduled_removal_disabled');
+    const after = await readOperatorAccount({ headers: operator, path });
+    assert.deepEqual(after.data?.controls, before.data.controls);
+  } finally {
+    await identity.close();
+  }
+});
+
 await app.close();
 await offApp.close();
 await limitedApp.close();
