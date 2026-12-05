@@ -138,6 +138,7 @@ export {
   redeemHandoff,
   removeOperatorAccount,
   setOperatorControls,
+  readOperatorHostedPlanWriter,
   claimOperatorHostedPlanWriter,
   releaseOperatorHostedPlanWriter,
   setOperatorHostedPlan,

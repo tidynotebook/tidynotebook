@@ -54,7 +54,7 @@ export const authRole = 'notesapp_auth';
  * `migrations/meta/_journal.json`. The readiness probe compares its answer
  * with this constant, so one value describes the required set.
  */
-export const requiredSchemaVersion = 68;
+export const requiredSchemaVersion = 69;
 
 /**
  * One PostgreSQL advisory lock serializes every migration run.

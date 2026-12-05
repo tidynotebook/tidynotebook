@@ -9482,6 +9482,76 @@ export type RedeemAccountHandoffResponses = {
 
 export type RedeemAccountHandoffResponse = RedeemAccountHandoffResponses[keyof RedeemAccountHandoffResponses];
 
+export type ReadOperatorHostedPlanWriterCapabilityData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/operator/hosted-plan-writer';
+};
+
+export type ReadOperatorHostedPlanWriterCapabilityErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The operator API is off, with the code operator_off, or the request names no account or no valid handoff, with the code not_found.
+     */
+    404: ProblemDetails;
+    /**
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193). The code names the cause: rate_limited, archive_job_running or download_limit. Nothing changed.
+     */
+    429: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type ReadOperatorHostedPlanWriterCapabilityError = ReadOperatorHostedPlanWriterCapabilityErrors[keyof ReadOperatorHostedPlanWriterCapabilityErrors];
+
+export type ReadOperatorHostedPlanWriterCapabilityResponses = {
+    /**
+     * The writer fence protocol of this Core process.
+     */
+    200: {
+        writerFence: 1;
+        active: boolean;
+        /**
+         * The last issued epoch, or null before the first claim.
+         */
+        writerEpoch: ControlRevision | null;
+        /**
+         * The opaque identifier of this serving replica.
+         */
+        replicaId: string | null;
+        /**
+         * The deployment identifier assigned by the hosting platform.
+         */
+        deploymentId: string | null;
+        /**
+         * The source commit of the serving image.
+         */
+        buildCommit: string | null;
+    };
+};
+
+export type ReadOperatorHostedPlanWriterCapabilityResponse = ReadOperatorHostedPlanWriterCapabilityResponses[keyof ReadOperatorHostedPlanWriterCapabilityResponses];
+
 export type ClaimOperatorHostedPlanWriterData = {
     body?: never;
     headers?: {

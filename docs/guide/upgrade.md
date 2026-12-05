@@ -178,6 +178,20 @@ can add.
 Do not copy a database without its attachments. Do not copy attachments
 without the database from the same moment. The two parts are one backup.
 
+## Check hosted plan writers during an upgrade
+
+Before the first claim in a rolling upgrade, use the hosting platform's
+deployment inventory to identify the replicas and images that can serve
+Billing. With the operator token, call
+`GET /api/operator/hosted-plan-writer` at the Core application origin or the
+configured private operator address. Each response must include
+`replicaId`, `deploymentId`, and `buildCommit`, and all three must match the
+serving inventory. Repeated answers from one replica count once. Wait for
+the expected capability from every serving replica before you enable the
+fence. Keep delivery on the legacy path if a replica is missing, a request
+fails, or a response has a missing identifier or invalid capability. An
+older Core can respond with HTTP 404 or HTTP 400 on the private address.
+
 ## Roll back a hosted plan writer
 
 If you use an external service that writes hosted plans, keep Core on v0.35.5

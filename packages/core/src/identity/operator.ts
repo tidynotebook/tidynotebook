@@ -119,6 +119,10 @@ export type OperatorTransaction = {
     revision: number,
     controls: AccountControls,
   ): Promise<ControlsWrite>;
+  readHostedPlanWriter?(): Promise<{
+    active: boolean;
+    writerEpoch: number | null;
+  } | null>;
   claimHostedPlanWriter?(): Promise<number>;
   releaseHostedPlanWriter?(
     writerEpoch: number,
@@ -238,6 +242,15 @@ export function setOperatorControls(
     return after === null
       ? fail<OperatorAccountRecord>('not_found')
       : ok(after);
+  });
+}
+
+export function readOperatorHostedPlanWriter(
+  store: OperatorStore,
+): Promise<Result<{ active: boolean; writerEpoch: number | null }>> {
+  return store.operator(async (tx) => {
+    const state = await tx.readHostedPlanWriter?.();
+    return state == null ? fail('not_found') : ok(state);
   });
 }
 

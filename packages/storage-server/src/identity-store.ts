@@ -1212,6 +1212,21 @@ export function openIdentityStore(
         return writeControls(client, accountId, revision, controls);
       },
 
+      async readHostedPlanWriter() {
+        const { rows } = await client.query<{
+          active: boolean;
+          epoch: string | null;
+        }>(
+          'select active, writer_epoch::text as epoch from public.notesapp_operator_hosted_plan_writer()',
+        );
+        const state = rows[0];
+        if (state === undefined) return null;
+        return {
+          active: state.active,
+          writerEpoch: state.epoch === null ? null : Number(state.epoch),
+        };
+      },
+
       async claimHostedPlanWriter() {
         const { rows } = await client.query<{ epoch: string }>(
           'select public.notesapp_claim_hosted_plan_writer()::text as epoch',
