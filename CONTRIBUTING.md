@@ -28,6 +28,17 @@ Build the affected package with `pnpm --filter PACKAGE... build` when its tests
 import compiled output. Run `pnpm contract:lint` and `pnpm generated:check`
 for API changes.
 
+For MCP tool schema changes, use a new tool name if existing clients cannot
+use the new schema. Keep the existing tool for clients that use it. Run these
+commands to record compatible changes and check them against the last release.
+
+```sh
+pnpm --filter @notesapp/server... build
+node tools/check-mcp-contract.mjs snapshot > tools/mcp-tool-contract-changes.json
+pnpm exec prettier --write tools/mcp-tool-contract-changes.json
+node tools/check-mcp-contract.mjs
+```
+
 ## Review and merge
 
 CodeRabbit posts review comments. Automatic approvals and requests for

@@ -98,9 +98,9 @@ default to 20 results per page. A request for more than 50 returns up to 50.
 Pass `nextCursor` as `cursor` if the result includes it. The first call needs
 no cursor.
 
-Replace `offset` and `nextOffset` with cursors. If you still have an
-account-wide `search_notes` cursor from an earlier version, start the search
-again with the same query.
+Replace `offset` and `nextOffset` with cursors. You can continue an
+account-wide `search_notes` cursor from an earlier release with the same
+query.
 
 To page through all backlinks, pass `cursor: null` on the first
 `list_backlinks` call. Use the returned `nextCursor` as `cursor` to continue.
@@ -134,10 +134,10 @@ reports. Report the client version and the failed step instead.
 
 ## Refresh the tool list after a server update
 
-An open session can keep an earlier tool list. For example, an earlier
-workspace list can send `offset` when the server expects `cursor`.
+Server updates keep your OAuth connection. An open session can keep an
+earlier tool list. Refresh that list to see new tools.
 
-- In Claude Code, reconnect the server from `/mcp` and start the request again.
+- In Claude Code, start a new session and check the tools in `/mcp`.
 - In Codex CLI, start a new session and check the tools in `/mcp`.
 - For a custom connection in ChatGPT, open the connection in Plugins, select
   **Refresh**, and then start a new chat.
@@ -146,10 +146,10 @@ For a published ChatGPT or Codex plugin, OpenAI keeps the published definition
 of a changed tool until its checks pass. The publisher can check the live
 definition in the submission portal.
 
-When you maintain an MCP server, keep the previous tool inputs and results
-compatible during the update. If the change needs an incompatible schema,
-give it a new tool name. Keep the earlier tool available while clients move
-to the new one.
+When you maintain an MCP server, keep the previous tool inputs, results and
+pagination tokens compatible during the update. Add optional fields only
+where the released schema accepts them. Give an incompatible change a new
+tool name and keep the earlier tool available while clients move to it.
 
 ## Choose the access
 

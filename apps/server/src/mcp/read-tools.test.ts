@@ -905,9 +905,9 @@ await test('account search continues after a workspace loses access', async () =
   const oldCursor = Buffer.from(
     JSON.stringify({ query: 'find', workspace: 0, offset: 1 }),
   ).toString('base64url');
-  assert.match(
-    await fails('search_notes', { query: 'find', cursor: oldCursor }, call),
-    /Start the search again/,
+  assert.deepEqual(
+    await invoke('search_notes', { query: 'find', cursor: oldCursor }, call),
+    second,
   );
 });
 

@@ -88,6 +88,10 @@ on the Docker host until the upgrade and backup checks are complete.
    docker compose logs app
    ```
 
+Keep the database and the application and MCP origins when you upgrade an
+installation with connected apps. Keep `auth_secret` to preserve browser
+sessions and OAuth consent requests that are still in progress.
+
 ## What happens at the start
 
 The application container applies the database migrations before it serves.
