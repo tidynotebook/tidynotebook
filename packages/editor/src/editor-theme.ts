@@ -1071,23 +1071,16 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     '.cm-np-table-controls-shown .cm-np-table-drop.cm-np-table-control-off, .cm-np-table-controls-shown .cm-np-table-marked.cm-np-table-control-off':
       { visibility: 'hidden' },
     '@media (pointer: coarse)': {
-      // Keep the same gap after the last line of a task, including when it wraps.
-      '.cm-np-list-line:has(.cm-np-task-box)': {
-        '--cm-np-task-padding':
-          'max(0px, calc((var(--spacing-touch-target) - 1lh - var(--spacing-note-list-item)) / 2))',
-        height: 'var(--spacing-touch-target)',
-        paddingBlock:
-          'var(--cm-np-task-padding) calc(var(--cm-np-task-padding) + var(--spacing-note-list-item))',
-      },
       '.cm-np-list-lead:has(.cm-np-task-box)': {
         position: 'relative',
       },
       '.cm-np-task-box': { position: 'static' },
       '.cm-np-task-hit': {
-        insetBlock: 'calc(-1 * var(--cm-np-task-padding)) auto',
+        insetBlock: 'calc((1lh - var(--spacing-touch-target)) / 2) auto',
         insetInline: 'auto 0',
         width: 'var(--spacing-touch-target)',
         height: 'var(--spacing-touch-target)',
+        pointerEvents: 'none',
       },
       '.cm-tooltip.cm-tooltip-autocomplete > ul > li': {
         minHeight: 'var(--spacing-touch-target)',
