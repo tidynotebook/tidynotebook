@@ -1,5 +1,6 @@
 import type { Actor } from './actor.ts';
 import type { AccountControls } from './controls.ts';
+import type { InstallationRole } from './installation.ts';
 
 export type HostedPlanWrite = {
   readonly sourceRevision: number;
@@ -7,6 +8,7 @@ export type HostedPlanWrite = {
 };
 
 export type HostedPlanUsage = {
+  readonly role: InstallationRole;
   readonly plan: unknown;
   readonly controls: AccountControls;
   readonly usedBytes: bigint;

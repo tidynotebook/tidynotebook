@@ -21,6 +21,7 @@ import {
 } from '@notesapp/ui';
 import { useLayoutEffect, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
+import { useSession } from '../../app.tsx';
 import { formatBytes } from '../../lib/accounts.ts';
 import {
   billingDate,
@@ -299,6 +300,7 @@ function Features({ view }: { readonly view: HostedPlanView }): ReactNode {
 }
 
 export function HostedPlanSettings(): ReactNode {
+  const canOpenBilling = useSession().account?.installationRole === 'member';
   const { view, retry } = useHostedPlan();
   if (view === undefined)
     return <LoadingState label="Loading plan and billing" />;
@@ -308,11 +310,13 @@ export function HostedPlanSettings(): ReactNode {
         <Button variant="secondary" onClick={retry}>
           Try again
         </Button>
-        <HostedPlanActionButton
-          action="billing"
-          label="Open billing"
-          variant="secondary"
-        />
+        {canOpenBilling ? (
+          <HostedPlanActionButton
+            action="billing"
+            label="Open billing"
+            variant="secondary"
+          />
+        ) : null}
       </Notice>
     );
   }

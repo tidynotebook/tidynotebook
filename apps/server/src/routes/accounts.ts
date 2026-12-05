@@ -58,6 +58,12 @@ import {
 /** Media type of every answer in this module. */
 const jsonMediaType = 'application/json';
 
+const administratorPlan = {
+  id: 'manual',
+  state: 'active',
+  actions: [],
+} as const;
+
 /**
  * Turns a domain result into a value or the matching problem.
  *
@@ -257,7 +263,8 @@ export function createAccountHandlers(
         mediaType: jsonMediaType,
         headers: [['cache-control', 'no-store']],
         body: {
-          plan: details.plan,
+          plan:
+            details.role === 'administrator' ? administratorPlan : details.plan,
           storage: {
             usedBytes: Number(details.usedBytes),
             limitBytes: Number(details.controls.limitBytes),
@@ -277,19 +284,20 @@ export function createAccountHandlers(
       const standing = unwrap(await readOwnStanding(store, resolved.actor));
       const consent = unwrap(await readConsent(store, resolved.actor));
       const month = await usage.accountMonth(resolved.actor.accountId);
-      const showPlan =
-        hostedPlans !== undefined &&
-        standing.role === 'member' &&
-        resolved.sessionId !== null;
-      const plan = showPlan
-        ? await hostedPlans.hostedPlan(
-            resolved.actor,
-            standing.controls.revision,
-          )
-        : null;
+      const showPlan = hostedPlans !== undefined && resolved.sessionId !== null;
+      const isAdministrator = standing.role === 'administrator';
+      const plan =
+        showPlan && !isAdministrator
+          ? await hostedPlans.hostedPlan(
+              resolved.actor,
+              standing.controls.revision,
+            )
+          : null;
       const planActions = readProperty(plan, 'actions');
       const planLabel = {
-        id: readProperty(plan, 'id') ?? 'unavailable',
+        id: isAdministrator
+          ? administratorPlan.id
+          : (readProperty(plan, 'id') ?? 'unavailable'),
         canUpgrade:
           Array.isArray(planActions) && planActions.includes('upgrade'),
       };

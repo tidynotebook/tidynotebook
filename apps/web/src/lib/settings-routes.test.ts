@@ -59,6 +59,13 @@ await test('billing and connected apps keep their server capability rules', () =
     hosted.find((page) => page.path === 'devices')?.group,
     'Security',
   );
+  const administratorBilling = visibleSettingsPages({
+    accountPortal: true,
+    hostedPlan: { id: 'manual', canUpgrade: false },
+    installationRole: 'administrator',
+  }).find((page) => page.path === 'billing');
+  assert.equal(administratorBilling?.group, 'Account');
+  assert.equal(administratorBilling?.scope, 'Your access and usage.');
   assert.deepEqual(
     cloud.find((page) => page.path === 'api-keys-apps')?.sections,
     ['api-keys', 'connected-apps'],
