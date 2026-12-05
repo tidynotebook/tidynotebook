@@ -10,10 +10,11 @@ export interface NotificationMessage {
   readonly badge?: number;
 }
 
-export type SendResult =
+export type SendResult = (
   | { readonly kind: 'accepted' }
   | { readonly kind: 'retry'; readonly afterSeconds?: number }
-  | { readonly kind: 'gone' | 'refused'; readonly reason: string };
+  | { readonly kind: 'gone' | 'refused'; readonly reason: string }
+) & { readonly statusCode?: number | undefined };
 
 export interface NotificationConfig {
   readonly public: unknown;

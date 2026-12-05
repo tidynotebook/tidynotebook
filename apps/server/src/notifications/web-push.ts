@@ -36,7 +36,7 @@ export function createWebPushAdapter(
 ): ChannelAdapter<AbortSignal> {
   return {
     kind: 'webpush',
-    capabilities: { badge: true, replaceByTag: true, priority: true },
+    capabilities: { badge: true, replaceByTag: true, priority: false },
     validate(input) {
       const browser = readProperty(input, 'browser');
       if (typeof browser !== 'string') throw new Error('Enter a browser name.');
@@ -69,7 +69,7 @@ export function createWebPushAdapter(
           JSON.stringify(message),
           {
             TTL: ttl,
-            urgency: message.priority === 1 ? 'high' : 'normal',
+            urgency: 'high',
             vapidDetails: vapid,
           },
         );

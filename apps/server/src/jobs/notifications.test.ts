@@ -6,6 +6,7 @@ import type {
   NotificationWork,
   SendResult,
 } from '@notesapp/core';
+import { createLogger, createMemorySink } from '@notesapp/logging';
 import { createNotificationChannelSeal } from '../auth/seal.ts';
 import { setImmediate } from 'node:timers/promises';
 import {
@@ -13,10 +14,16 @@ import {
   startNotificationJobs,
 } from './notifications.ts';
 
-await test('the sender opens the channel secret after dispatch and returns the adapter result under the claim', async () => {
+await test('the sender opens the channel secret, records the result and logs only Web Push metadata', async (t) => {
+  const time = '2026-12-05T05:30:01.000Z';
+  const now = Date.parse(time);
+  t.mock.timers.enable({ apis: ['Date'], now });
+  const { sink, records } = createMemorySink();
+  const logger = createLogger(sink);
   const seal = createNotificationChannelSeal('test only');
   const dispatch: Dispatch = {
-    kind: 'test',
+    kind: 'webpush',
+    deliveryId: 'delivery',
     publicConfig: { name: 'browser' },
     sealedConfig: seal.seal(JSON.stringify({ key: 'value' })),
     message: {
@@ -25,6 +32,7 @@ await test('the sender opens the channel secret after dispatch and returns the a
       url: '/task',
       tag: 'test',
       priority: 4,
+      timestamp: now - 1_000,
     },
   };
   let selected: Dispatch | null = dispatch;
@@ -41,7 +49,7 @@ await test('the sender opens the channel secret after dispatch and returns the a
     },
   };
   const adapter: ChannelAdapter<AbortSignal> = {
-    kind: 'test',
+    kind: 'webpush',
     capabilities: { badge: true, replaceByTag: true, priority: false },
     validate: () => ({ public: {}, secret: {} }),
     async send(message, config, signal) {
@@ -51,12 +59,12 @@ await test('the sender opens the channel secret after dispatch and returns the a
         public: { name: 'browser' },
         secret: { key: 'value' },
       });
-      return { kind: 'accepted' };
+      return { kind: 'accepted', statusCode: 201 };
     },
   };
-  const jobs = createNotificationJobs(store, [adapter], seal);
+  const jobs = createNotificationJobs(store, [adapter], seal, logger);
   assert.equal(await jobs.send(), true);
-  assert.deepEqual(results.pop(), { kind: 'accepted' });
+  assert.deepEqual(results.pop(), { kind: 'accepted', statusCode: 201 });
   selected = { ...dispatch, sealedConfig: 'invalid' };
   await jobs.send();
   assert.deepEqual(results.pop(), {
@@ -78,6 +86,7 @@ await test('the sender opens the channel secret after dispatch and returns the a
       },
     ],
     seal,
+    logger,
   ).send();
   assert.deepEqual(results.pop(), { kind: 'retry' });
   selected = null;
@@ -85,6 +94,18 @@ await test('the sender opens the channel secret after dispatch and returns the a
   claimed = null;
   assert.equal(await jobs.send(), false);
   assert.deepEqual(results, []);
+  const attempt = {
+    event: 'notification.webpush_attempted',
+    level: 'info',
+    time,
+    deliveryId: dispatch.deliveryId,
+    scheduledAtMs: dispatch.message.timestamp,
+    startedAtMs: now,
+  };
+  assert.deepEqual(records, [
+    { ...attempt, statusCode: 201, outcome: 'accepted' },
+    { ...attempt, statusCode: null, outcome: 'retry' },
+  ]);
 });
 
 await test('one 15 second cycle computes and plans before sending every due delivery', async (t) => {

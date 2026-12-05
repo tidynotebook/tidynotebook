@@ -177,7 +177,12 @@ export function createChannelTransport(
           headers: input.headers,
           signal,
         },
-        (response) => void channelReply(response, input.response).then(resolve),
+        (response) => {
+          const statusCode = response.statusCode;
+          void channelReply(response, input.response).then((result) =>
+            resolve({ ...result, statusCode }),
+          );
+        },
       );
       outgoing.on('error', (error) =>
         resolve(error instanceof RefusedAddress ? refused : { kind: 'retry' }),
