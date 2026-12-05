@@ -75,6 +75,7 @@ import {
   listMarkerOf,
   selectionShowsMarker,
   taskBoxClassName,
+  taskHitClassName,
   type ListMarker,
 } from './list-marker.ts';
 import { noteMarkdown, parsedWhole } from './language.ts';
@@ -459,7 +460,10 @@ class TaskCheckboxWidget extends WidgetType {
     this.updateInput(box);
     const shell = document.createElement('span');
     shell.className = taskBoxClassName;
-    shell.append(box, taskCheckMark());
+    const hit = document.createElement('span');
+    hit.className = taskHitClassName;
+    hit.setAttribute('aria-hidden', 'true');
+    shell.append(hit, box, taskCheckMark());
     const toggle = (): void => {
       if (view.state.readOnly) return;
       const spec = taskToggleAt(view.state, view.posAtDOM(shell));
@@ -886,6 +890,35 @@ export function buildPreview(
       );
   };
 
+  // Blank source lines separate loose Markdown items. Keep them editable
+  // while the selection is there and use the regular task gap in the preview.
+  const compactTaskSeparator = (item: SyntaxNode, lineNumber: number): void => {
+    let before = lineNumber - 1;
+    while (before > 0 && /^[ \t]*$/.test(doc.line(before).text)) before -= 1;
+    if (before === 0 || before === lineNumber - 1) return;
+    const firstBlank = doc.line(before + 1).from;
+    const lastBlank = doc.line(lineNumber - 1).to;
+    if (touches(firstBlank, lastBlank)) return;
+    const previous = doc.line(before);
+    let previousItem: SyntaxNode | null = syntaxTree(state).resolveInner(
+      previous.from + previous.text.trimEnd().length,
+      -1,
+    );
+    while (previousItem !== null && previousItem.name !== 'ListItem')
+      previousItem = previousItem.parent;
+    if (previousItem === null || !listMarkerOf(state, previousItem)?.task)
+      return;
+    for (let list = item.parent; list !== null; list = list.parent) {
+      if (
+        list.from <= previousItem.from &&
+        (list.name === 'BulletList' || list.name === 'OrderedList')
+      ) {
+        lineClass(firstBlank, lastBlank, 'cm-np-task-separator');
+        return;
+      }
+    }
+  };
+
   /**
    * Puts the marker of one list item beside its text instead of above it.
    *
@@ -906,6 +939,7 @@ export function buildPreview(
     const line = doc.lineAt(marker.lineFrom);
     const content = marker.contentFrom;
     lineClass(line.from, line.from, 'cm-np-list-line');
+    if (marker.task !== null) compactTaskSeparator(item, line.number);
     const showsSource =
       selectionShowsMarker(marker, selection) ||
       (marker.task === null &&

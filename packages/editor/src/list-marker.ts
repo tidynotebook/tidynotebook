@@ -29,6 +29,7 @@ import type { SyntaxNode } from '@lezer/common';
 
 /** The class of the shell of a task box, which owns its own events. */
 export const taskBoxClassName = 'cm-np-task-box';
+export const taskHitClassName = 'cm-np-task-hit';
 
 /** Where the marker of one list item stands on its first line. */
 export type ListMarker = {
@@ -277,6 +278,21 @@ export function takeMarginTaps(
     const box = view.scrollDOM.getBoundingClientRect();
     if (touch.clientX >= box.left) return null;
     if (touch.clientY < box.top || touch.clientY > box.bottom) return null;
+    // The scrollport clips the part of the checkbox target in the page margin.
+    const hit = margin.ownerDocument.elementFromPoint(
+      box.left + 1,
+      touch.clientY,
+    );
+    if (
+      hit instanceof HTMLElement &&
+      hit.classList.contains(taskHitClassName) &&
+      view.contentDOM.contains(hit) &&
+      touch.clientX >= hit.getBoundingClientRect().left
+    ) {
+      event.preventDefault();
+      hit.click();
+      return null;
+    }
     return view.posAtCoords({ x: box.left, y: touch.clientY }, false);
   });
 }

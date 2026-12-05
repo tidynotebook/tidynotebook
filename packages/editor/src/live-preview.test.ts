@@ -513,6 +513,17 @@ await test('only the marker line of an item is a row', () => {
   );
 });
 
+await test('loose tasks use the regular gap within the same list', () => {
+  const doc = '- [x] Parent\n  - [x] Child\n\n- [ ] Next\n\n* [ ] New list\n';
+  const between = doc.indexOf('\n\n') + 1;
+  const separators = (selection?: { from: number; to: number }) =>
+    describe(doc, selection)
+      .filter((item) => item.value === 'cm-np-task-separator')
+      .map((item) => item.from);
+  assert.deepEqual(separators(), [between]);
+  assert.deepEqual(separators({ from: between, to: between }), []);
+});
+
 await test('an item with no text grows no body', () => {
   // A mark decoration may not be empty, so an item that holds only its marker
   // gets the lead alone.

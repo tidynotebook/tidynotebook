@@ -701,6 +701,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       lineHeight: 'var(--leading-note-list)',
       paddingBlockEnd: 'var(--spacing-note-list-item)',
     },
+    '.cm-np-task-separator': { lineHeight: '0' },
     '.cm-np-list-lead': {
       display: 'table-cell',
       verticalAlign: 'top',
@@ -741,8 +742,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // The drawn box is 16 px, which is small for a finger. The shell takes
     // the click (record 0132), so this layer grows the area that reaches it
     // to 24 px, the minimum target of WCAG 2.5.8, and the box stays its size.
-    '.cm-np-task-box::after': {
-      content: '""',
+    '.cm-np-task-hit': {
       position: 'absolute',
       inset: 'calc(var(--spacing) * -1)',
     },
@@ -1071,18 +1071,20 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     '.cm-np-table-controls-shown .cm-np-table-drop.cm-np-table-control-off, .cm-np-table-controls-shown .cm-np-table-marked.cm-np-table-control-off':
       { visibility: 'hidden' },
     '@media (pointer: coarse)': {
-      // Give the target room in the leading gutter so the text remains editable.
-      '.cm-content': {
-        paddingInlineStart:
-          'max(var(--spacing-note-text-edge), calc(var(--spacing-touch-target) - var(--spacing-note-list-indent)))',
+      // Keep the same gap after the last line of a task, including when it wraps.
+      '.cm-np-list-line:has(.cm-np-task-box)': {
+        '--cm-np-task-padding':
+          'max(0px, calc((var(--spacing-touch-target) - 1lh - var(--spacing-note-list-item)) / 2))',
+        height: 'var(--spacing-touch-target)',
+        paddingBlock:
+          'var(--cm-np-task-padding) calc(var(--cm-np-task-padding) + var(--spacing-note-list-item))',
       },
       '.cm-np-list-lead:has(.cm-np-task-box)': {
         position: 'relative',
-        height: 'var(--spacing-touch-target)',
       },
       '.cm-np-task-box': { position: 'static' },
-      '.cm-np-task-box::after': {
-        insetBlock: '0 auto',
+      '.cm-np-task-hit': {
+        insetBlock: 'calc(-1 * var(--cm-np-task-padding)) auto',
         insetInline: 'auto 0',
         width: 'var(--spacing-touch-target)',
         height: 'var(--spacing-touch-target)',
