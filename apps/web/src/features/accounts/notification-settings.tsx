@@ -322,7 +322,11 @@ export function NotificationSettings() {
           {...(serviceForm.channel ? { channel: serviceForm.channel } : {})}
           defaultShowName={showName ?? true}
           returnFocus={() => addButton.current?.focus()}
-          onClose={() => setServiceForm(null)}
+          onClose={() =>
+            setServiceForm((current) =>
+              current === serviceForm ? null : current,
+            )
+          }
           onSave={(saved) => {
             setChannels((previous) => {
               const current = previous ?? [];

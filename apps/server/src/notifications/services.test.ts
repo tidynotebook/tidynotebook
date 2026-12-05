@@ -172,3 +172,21 @@ await test('edits keep credentials for the same destination and require a new ke
         'Enter an HTTPS address without sign-in details, a query or a fragment.',
     });
 });
+
+await test('server address validation applies the length limit after URL normalization', () => {
+  const gotify = notificationService('gotify');
+  assert.ok(gotify);
+  const settings = (server: string) =>
+    serviceSettings(gotify, {
+      server,
+      applicationToken: 'example-application-token',
+    });
+  assert.equal(
+    settings('https://gotify.example/café').public['server'],
+    'https://gotify.example/caf%C3%A9',
+  );
+  assert.throws(
+    () => settings('https://gotify.example/' + 'é'.repeat(400)),
+    /Enter an HTTPS address/,
+  );
+});

@@ -214,7 +214,7 @@ export function normalizeNotificationField(
 ): string | null {
   if (typeof input !== 'string') return null;
   const value = field.secret ? input : input.trim();
-  return value.length > 0 && value.length <= 2048
-    ? field.normalize(value)
-    : null;
+  if (value.length === 0 || value.length > 2048) return null;
+  const normalized = field.normalize(value);
+  return normalized && normalized.length <= 2048 ? normalized : null;
 }
