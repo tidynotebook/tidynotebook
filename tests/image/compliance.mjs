@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  lstat,
   mkdtemp,
   readFile,
   realpath,
@@ -41,6 +42,13 @@ assert.equal(process.platform, 'linux');
 assert.equal(process.getuid?.(), 10001);
 assert.ok(['x64', 'arm64'].includes(process.arch));
 const arch = process.arch;
+for (const path of [
+  '/app/integrations',
+  '/app/tools/connector-package.mjs',
+  '/app/server/integrations',
+  '/app/server/src',
+])
+  await assert.rejects(lstat(path), { code: 'ENOENT' }, path);
 const require = createRequire('/app/server/package.json');
 /** @type {unknown} */
 const sharp = require('sharp');
