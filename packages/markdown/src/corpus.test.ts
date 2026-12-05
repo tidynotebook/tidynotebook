@@ -212,7 +212,7 @@ await test('a block quote nests and carries no presentation', () => {
 await test('an unclosed fence renders as a highlighted code block', () => {
   assert.ok(
     html.includes(
-      '<pre><code class="language-js"><span class="notes-code-keyword">const</span> unclosed <span class="notes-code-punctuation">=</span> <span class="notes-code-number">true</span><span class="notes-code-punctuation">;</span>\n</code></pre>',
+      '<pre tabindex="0" role="region" aria-label="Code block"><code class="language-js"><span class="notes-code-keyword">const</span> unclosed <span class="notes-code-punctuation">=</span> <span class="notes-code-number">true</span><span class="notes-code-punctuation">;</span>\n</code></pre>',
     ),
   );
 });

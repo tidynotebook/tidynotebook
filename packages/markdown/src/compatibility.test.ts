@@ -66,7 +66,11 @@ await test('a complete copied Markdown note renders its block structure', () => 
   assert.ok(html.includes('<blockquote>'));
   assert.ok(html.includes('<hr>'));
   assert.ok(html.includes('<table>'));
-  assert.ok(html.includes('<pre><code class="language-typescript">'));
+  assert.ok(
+    html.includes(
+      '<pre tabindex="0" role="region" aria-label="Code block"><code class="language-typescript">',
+    ),
+  );
   assert.ok(html.includes('<section data-footnotes class="footnotes">'));
 });
 
@@ -78,7 +82,11 @@ await test('a complete copied Markdown note renders inline syntax', () => {
   assert.ok(html.includes('<code>inline code</code>'));
   assert.ok(html.includes('a | b'));
   assert.ok(html.includes('class="notes-math notes-math-inline"'));
-  assert.ok(html.includes('class="notes-math notes-math-display"'));
+  assert.ok(
+    html.includes(
+      'class="notes-math notes-math-display" data-math="display" tabindex="0" role="region" aria-label="Display math"',
+    ),
+  );
 });
 
 await test('the application attachment route survives sanitizing', () => {

@@ -6,9 +6,7 @@
  * absolutely positioned markup that needs those font faces and strut heights,
  * and without them a formula reads as a run of loose glyphs (MD-02).
  *
- * The stylesheet is a third-party file that belongs to the DOM this module
- * renders. No selector is written by hand here or anywhere else in the
- * application.
+ * The module loads the third-party stylesheet with the markup it renders.
  */
 import 'katex/dist/katex.min.css';
 

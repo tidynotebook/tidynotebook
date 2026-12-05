@@ -704,16 +704,14 @@ class RichWidgetType extends WidgetType {
   }
 
   /**
-   * The editor ignores the events of the button of a picture, so a press, a
-   * key and a focus there belong to the button and never move the caret into
-   * the source (record 0145). Every other event of a widget is the editor's.
+   * Widget controls and scroll regions handle their own keyboard input.
    */
   override ignoreEvent(event: Event): boolean {
     const target = event.target;
     return (
       target instanceof Element &&
       target.closest(
-        `.${imageOpenClassName}, [data-diagram-action], [data-diagram-scroll]`,
+        `.${imageOpenClassName}, [data-diagram-action], [data-diagram-scroll], .notes-math-display`,
       ) !== null
     );
   }
@@ -860,8 +858,13 @@ class RichWidgetType extends WidgetType {
     if (view.kind === 'math') {
       const holder = document.createElement('span');
       holder.className = view.display
-        ? 'cm-np-math cm-np-math-display'
+        ? 'cm-np-math cm-np-math-display notes-math-display'
         : 'cm-np-math cm-np-math-inline';
+      if (view.display) {
+        holder.tabIndex = 0;
+        holder.setAttribute('role', 'region');
+        holder.setAttribute('aria-label', 'Display math');
+      }
       // The resolver returns sanitized markup: `renderMath` in
       // `@notesapp/markdown` strips every element and every attribute that
       // is not part of the KaTeX drawing set before it returns.

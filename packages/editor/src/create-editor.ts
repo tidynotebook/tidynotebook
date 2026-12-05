@@ -181,6 +181,7 @@ export function livePreviewExtensions(
     richCompartment.of(richWidgets(resolvers)),
     tableGridView(),
     highlightActiveLine(),
+    // CodeMirror uses this extension for line measurement and caret placement.
     EditorView.lineWrapping,
   ];
 }

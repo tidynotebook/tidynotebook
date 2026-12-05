@@ -168,6 +168,7 @@
   --spacing-note-list-indent: calc(
     var(--spacing-note-list-marker) + var(--spacing-note-list-gap)
   );
+  --spacing-note-list-min-content: 12rem;
   --spacing-note-list-item: calc(0.5 * var(--spacing));
   --spacing-note-list-marker-offset: calc(
     (1lh - var(--spacing-note-list-marker)) / 2
@@ -569,6 +570,49 @@
       --notes-focus-indicator: var(--color-focus);
       --notes-focus-outline: 2px solid var(--color-focus);
     }
+  }
+}
+
+@layer components {
+  .note-prose {
+    overflow-wrap: anywhere;
+
+    & :where(ol, ul) {
+      /* Stop adding indentation when the list reaches its reading width. */
+      padding-inline-start: clamp(
+        0px,
+        100% - var(--spacing-note-list-min-content),
+        var(--spacing-note-list-indent)
+      );
+    }
+
+    & .notes-table-scroll {
+      width: fit-content;
+    }
+
+    & :where(th, td) {
+      overflow-wrap: break-word;
+    }
+  }
+
+  :where(.note-prose :is(pre, .notes-table-scroll), .notes-math-display) {
+    max-width: 100%;
+    overflow-x: auto;
+
+    @variant focus-visible {
+      outline: 2px solid var(--color-focus);
+      outline-offset: -2px;
+    }
+  }
+
+  .notes-math-display {
+    display: block;
+  }
+
+  .notes-math-display > .katex-display {
+    /* Keep both ends of a wide centered formula within its scroll area. */
+    width: max-content;
+    min-width: 100%;
   }
 }
 

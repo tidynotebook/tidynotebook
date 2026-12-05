@@ -224,12 +224,16 @@ await test('every class of the published document reaches the stylesheet', async
     'h1 {\n    font-size: var(--text-note-h1);',
     'code {\n    font-size: var(--text-note-mono);',
     'ul {\n    list-style-type: disc;',
-    ':is(ul, ol) {\n    padding-inline-start: var(--spacing-note-list-indent);',
     ':is(ul, ol) {\n    --tw-leading: var(--leading-note-list);\n    line-height: var(--leading-note-list);',
     'li {\n    margin-block: var(--spacing-note-list-item);',
     'table {\n    border-collapse: collapse;',
   ])
     assert.ok(css.includes(rule), rule);
+  assert.match(css, /\.note-prose \{\s*overflow-wrap: anywhere;/);
+  assert.match(
+    css,
+    /:where\(ol, ul\) \{\s*padding-inline-start: clamp\(\s*0px,\s*100% - var\(--spacing-note-list-min-content\),\s*var\(--spacing-note-list-indent\)\s*\);/,
+  );
   // The one column and the colours come from the same compilation, so the
   // page cannot drift from the theme.
   assert.ok(
@@ -266,9 +270,6 @@ await test('the published page draws what the live preview draws', async () => {
     'input:checked + .notes-task-mark {\n    display: inline-block;',
     // A table sizes to its text and scrolls on its own, and a header cell
     // follows the alignment of its column.
-    '.notes-table-scroll {\n    max-width: 100%;',
-    '.notes-table-scroll {\n    width: fit-content;',
-    '.notes-table-scroll {\n    overflow-x: auto;',
     'th {\n    text-align: start;',
     ':is(th, td)[align=right] {\n    text-align: right;',
     ':is(th, td)[align=center] {\n    text-align: center;',
@@ -283,6 +284,11 @@ await test('the published page draws what the live preview draws', async () => {
     'small {\n    font-size: var(--text-note-small);',
   ])
     assert.ok(css.includes(rule), rule);
+  assert.match(css, /\.notes-table-scroll \{\s*width: fit-content;/);
+  assert.match(
+    css,
+    /:where\(\.note-prose :is\(pre, \.notes-table-scroll\), \.notes-math-display\) \{\s*max-width: 100%;\s*overflow-x: auto;/,
+  );
   // A header cell no longer forces the left edge over its alignment.
   assert.ok(!css.includes('th {\n    text-align: left;'));
   // A table no longer fills the column.

@@ -610,7 +610,7 @@ await test('a code block shows its language and names the script with no frame',
   const page = await readPage(folder.token, { note: elementsId });
   assert.ok(
     page.html.includes(
-      '<figure class="notes-code"><figcaption class="notes-code-label">TypeScript</figcaption><pre><code class="language-ts">',
+      '<figure class="notes-code"><figcaption class="notes-code-label">TypeScript</figcaption><pre tabindex="0" role="region" aria-label="Code block"><code class="language-ts">',
     ),
     page.html,
   );

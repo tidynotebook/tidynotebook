@@ -201,7 +201,7 @@ const listHeading = 'Notes';
 const listLinkWords = 'All notes';
 
 /** The layout of the one column of a page that shows content. */
-export const pageClasses = `${publicLayout.reading} py-8 wrap-anywhere`;
+export const pageClasses = `${publicLayout.reading} py-8`;
 
 /**
  * The layout of a page that shows no content: a link that opens nothing and
@@ -253,7 +253,7 @@ export const publishedCodeFigureClasses = codeFigureClassName;
 export const noteBodyClasses = [
   // The note is the product, so its body reads in the strong text colour, as
   // the editor draws it.
-  'text-note text-strong',
+  'note-prose text-note text-strong',
   // The heading ramp of the note: one weight, the size of the step states the
   // level, and the two large steps tighten their letters (`headingRules`).
   '[&_h1]:mt-8 [&_h1]:mb-4 [&_h1]:text-note-h1 [&_h1]:font-note-heading [&_h1]:tracking-display [&_h1]:text-strong',
@@ -263,7 +263,7 @@ export const noteBodyClasses = [
   '[&_h5]:mt-4 [&_h5]:mb-2 [&_h5]:text-note-h5 [&_h5]:font-note-heading [&_h5]:text-strong',
   '[&_h6]:mt-4 [&_h6]:mb-2 [&_h6]:text-note-h6 [&_h6]:font-note-heading [&_h6]:text-strong',
   '[&_p]:my-4',
-  '[&_:is(ul,ol)]:my-4 [&_:is(ul,ol)]:ps-note-list-indent [&_:is(ul,ol)]:leading-note-list',
+  '[&_:is(ul,ol)]:my-4 [&_:is(ul,ol)]:leading-note-list',
   '[&_li]:my-note-list-item [&_li>:is(ul,ol)]:mt-note-list-item [&_li>:is(ul,ol)]:mb-0',
   '[&_ul]:list-disc',
   '[&_ol]:list-decimal',
@@ -304,7 +304,7 @@ export const noteBodyClasses = [
   // A code block is one card of the note: the chrome fill, the hairline of a
   // raised surface and the card radius, as `.cm-np-code-block-line` draws it.
   // The code inside it keeps the size of the block.
-  '[&_pre]:my-4 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:border [&_pre]:border-edge-subtle [&_pre]:bg-surface [&_pre]:px-4 [&_pre]:py-3 [&_pre]:font-mono [&_pre]:text-note-mono',
+  '[&_pre]:my-4 [&_pre]:rounded-lg [&_pre]:border [&_pre]:border-edge-subtle [&_pre]:bg-surface [&_pre]:px-4 [&_pre]:py-3 [&_pre]:font-mono [&_pre]:text-note-mono',
   // A code block is a figure with its language in a bar at the top of the
   // card, and the script of the page puts the copy action at the other end
   // of the bar (record 0174), as `code-controls.ts` of the editor draws it.
@@ -336,7 +336,7 @@ export const noteBodyClasses = [
   // A table is a grid that sizes to its text and scrolls on its own when it
   // cannot fit, as `.cm-np-table` draws it (record 0147). The collapsed edges
   // pass to the rows, and a header cell takes the alignment of its column.
-  'content-table-scroll:my-4 content-table-scroll:w-fit content-table-scroll:overflow-x-auto content-table-scroll:focus-visible:outline-2 content-table-scroll:focus-visible:-outline-offset-2 content-table-scroll:focus-visible:outline-focus content-table-scroll:max-w-full content-table-cell:max-w-table-cell content-table-cell:min-w-table-cell-min content-table-cell:wrap-break-word [&_table]:border-collapse [&_table]:text-note-mono',
+  'content-table-scroll:my-4 content-table-cell:max-w-table-cell content-table-cell:min-w-table-cell-min [&_table]:border-collapse [&_table]:text-note-mono',
   '[&_th]:border [&_th]:border-edge-line [&_th]:bg-hover [&_th]:px-3 [&_th]:py-1.5 [&_th]:text-start [&_th]:align-top [&_th]:font-note-heading [&_th]:text-strong',
   '[&_td]:border [&_td]:border-edge-line [&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top',
   '[&_:is(th,td)[align=center]]:text-center [&_:is(th,td)[align=right]]:text-right [&_:is(th,td)[align=left]]:text-left',
@@ -356,7 +356,7 @@ const pageHeadingClasses =
 export const linkClasses = 'text-accent underline';
 
 /** The classes of the list of a folder link. */
-const listClasses = 'my-4 flex flex-col gap-2';
+const listClasses = 'my-4 flex flex-col gap-2 note-prose';
 
 /** The classes of the report form. */
 const formClasses = 'my-4 flex flex-col gap-4';

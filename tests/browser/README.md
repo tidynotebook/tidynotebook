@@ -76,8 +76,10 @@ node tests/browser/ntfy-settings.ts
 
 `published-overflow.ts` publishes a synthetic note in a disposable workspace.
 It checks that long words, URLs and inline code wrap at 360, 390, 768 and
-1440 px. It also checks that a wide image and diagram fit the note, and that
-the reader can scroll a long code block and wide table inside their own areas.
+1440 px, including in deep lists, tasks, and footnotes. It checks that a wide
+image and diagram fit the note and that wide code blocks, formulas, and tables
+scroll within their own areas. It uses the keyboard to reach and scroll code
+and formulas.
 Bootstrap `owner@example.com` as for the account tests. The script uses
 agent-browser and removes the workspace when it finishes.
 

@@ -203,7 +203,7 @@ function codeBlock(node: Code): Element {
   const pre: Element = {
     type: 'element',
     tagName: 'pre',
-    properties: {},
+    properties: { tabIndex: 0, role: 'region', ariaLabel: 'Code block' },
     children: [code],
   };
   // A block is a figure with its language as its caption (record 0174), so a
@@ -792,8 +792,9 @@ function renderMathPlaceholders(html: string): string {
       } catch {
         return full;
       }
-      const variant = display ? 'notes-math-display' : 'notes-math-inline';
-      return `<span class="notes-math ${variant}" data-math="${mode}">${rendered}</span>`;
+      if (display)
+        return `<span class="notes-math notes-math-display" data-math="display" tabindex="0" role="region" aria-label="Display math">${rendered}</span>`;
+      return `<span class="notes-math notes-math-inline" data-math="inline">${rendered}</span>`;
     },
   );
 }

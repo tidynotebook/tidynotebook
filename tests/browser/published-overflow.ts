@@ -32,6 +32,13 @@ const text = [
   `- ${token}`,
   `> ${token}`,
   `> [!NOTE]\n> ${token}`,
+  Array.from(
+    { length: 21 },
+    (_, depth) =>
+      '  '.repeat(depth) +
+      (depth === 20 ? `- [x] ${token}` : `- Level ${depth + 1}`),
+  ).join('\n'),
+  '$$\n' + String.raw`\text{${token}}` + '\n$$',
   '```text\n' + token + '\n```',
   [
     row(columns),
@@ -40,6 +47,8 @@ const text = [
   ].join('\n'),
   '![Wide synthetic image](attachments/wide.png)',
   '```mermaid\nflowchart LR\nA[Start] --> B[Plan] --> C[Review] --> D[Finish]\n```',
+  'See the footnote.[^layout]',
+  `[^layout]: ${token}`,
 ].join('\n\n');
 
 function browser(...args: string[]): string {
@@ -65,6 +74,8 @@ function layoutProblems(width: number): string[] {
     'li',
     'blockquote:not(.notes-alert) > p',
     '.notes-alert > p:not(.notes-alert-title)',
+    'li.task-list-item',
+    '.footnotes li > p',
   ]) {
     const element = article.querySelector(selector);
     if (element === null) {
@@ -78,12 +89,32 @@ function layoutProblems(width: number): string[] {
       problems.push(`Text in ${selector} does not wrap inside the article.`);
   }
 
-  for (const selector of ['figure.notes-code > pre', '.notes-table-scroll']) {
+  const task = article.querySelector('li.task-list-item');
+  if (task === null || !task.matches('ul '.repeat(21) + 'li')) {
+    problems.push('The task is missing from the deepest list.');
+  } else {
+    const checkbox = task.querySelector('input[type="checkbox"]:checked');
+    if (checkbox === null || !insideArticle(checkbox.getBoundingClientRect()))
+      problems.push('The nested task marker is outside the article.');
+  }
+
+  for (const selector of [
+    'figure.notes-code > pre',
+    '.notes-table-scroll',
+    '.notes-math-display',
+  ]) {
     const region = article.querySelector(selector);
     if (region === null) {
       problems.push(`Missing ${selector}.`);
       continue;
     }
+    const formula = region.querySelector('.katex-html .base');
+    if (
+      formula &&
+      formula.getBoundingClientRect().left <
+        region.getBoundingClientRect().left - 1
+    )
+      problems.push('The start of the formula cannot be reached.');
     region.scrollLeft = region.scrollWidth;
     if (
       !insideArticle(region.getBoundingClientRect()) ||
@@ -107,10 +138,38 @@ function layoutProblems(width: number): string[] {
   if (diagram === null || !insideArticle(diagram.getBoundingClientRect()))
     problems.push('The diagram does not fit inside the article.');
 
-  if (innerWidth !== width || document.documentElement.scrollWidth > width)
+  if (innerWidth !== width)
+    problems.push(`Viewport width is ${innerWidth} px. Expected ${width} px.`);
+  const { scrollWidth, clientWidth } = document.documentElement;
+  if (scrollWidth > clientWidth)
     problems.push(
-      `Page width is ${document.documentElement.scrollWidth} at ${width} px.`,
+      `Page width is ${scrollWidth} px, with ${clientWidth} px available.`,
     );
+  return problems;
+}
+
+function keyboardProblems(): string[] {
+  const problems: string[] = [];
+  browser('focus', 'main article > p > a');
+  for (const selector of ['.notes-math-display', 'figure.notes-code > pre']) {
+    browser('press', 'Tab');
+    const focused = `document.activeElement.matches(${JSON.stringify(selector)})`;
+    const namedRegion =
+      `${focused} && document.activeElement.getAttribute('role') === 'region' && ` +
+      `Boolean(document.activeElement.getAttribute('aria-label'))`;
+    if (browser('eval', namedRegion) !== 'true') {
+      problems.push(`Tab did not reach a named region for ${selector}.`);
+      continue;
+    }
+    browser('press', 'ArrowRight');
+    browser(
+      'wait',
+      '--fn',
+      `${focused} && document.activeElement.scrollLeft > 0 && scrollX === 0`,
+      '--timeout',
+      '2000',
+    );
+  }
   return problems;
 }
 
@@ -205,6 +264,7 @@ try {
         problems.every((problem: unknown) => typeof problem === 'string'),
       'The browser did not return layout problems as strings.',
     );
+    problems.push(...keyboardProblems());
     if (problems.length === 0) process.stdout.write(`PASS ${width} px\n`);
     failures.push(...problems.map((problem) => `${width} px: ${problem}`));
   }

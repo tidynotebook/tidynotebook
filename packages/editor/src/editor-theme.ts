@@ -54,6 +54,7 @@ export const editorThemeVariables: readonly string[] = [
   '--spacing-note-list-marker',
   '--spacing-note-list-gap',
   '--spacing-note-list-indent',
+  '--spacing-note-list-min-content',
   '--spacing-note-list-item',
   '--leading-note-list',
   '--alignment-note-task',
@@ -707,7 +708,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       verticalAlign: 'top',
       whiteSpace: 'pre',
       paddingInlineStart:
-        'calc(var(--spacing-note-list-indent) * var(--cm-np-list-depth, 0))',
+        'clamp(0px, 100% - var(--spacing-note-list-min-content) - var(--spacing-note-list-indent), var(--spacing-note-list-indent) * var(--cm-np-list-depth, 0))',
       paddingInlineEnd: 'var(--spacing-note-list-gap)',
     },
     // The body takes every remaining pixel of the measure, which is what
