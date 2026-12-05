@@ -67,6 +67,16 @@ function accountAnswer(record: OperatorAccountRecord): HandlerResult {
   return {
     status: 200,
     mediaType: jsonMediaType,
+    ...(record.hostedPlanControlsSourceRevision === undefined
+      ? {}
+      : {
+          headers: [
+            [
+              'Tidy-Notebook-Hosted-Plan-Controls-Source-Revision',
+              String(record.hostedPlanControlsSourceRevision),
+            ],
+          ],
+        }),
     body: operatorAccountBody(record),
   };
 }
