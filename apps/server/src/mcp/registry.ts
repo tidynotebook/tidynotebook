@@ -5,6 +5,7 @@ import type { CallToolResult, Tool } from '@modelcontextprotocol/server';
 import { taskTools } from './task-tools.ts';
 import { listChanges } from './change-tools.ts';
 import { withNoteBatch } from './note-batches.ts';
+import { publicationTools } from './publication-tools.ts';
 import { readTools } from './read-tools.ts';
 import { incrementalTools } from './incremental-tools.ts';
 import { writeTools } from './write-tools.ts';
@@ -40,14 +41,18 @@ export type McpTool = {
   ) => Promise<CallToolResult>;
 };
 
-/** The note tools, including the incremental edits of design 027. */
-export const mcpTools: readonly McpTool[] = [
-  ...readTools,
-  ...writeTools.map(withNoteBatch),
-  ...incrementalTools,
-  ...taskTools,
-  listChanges,
-];
+const noteWrites = writeTools.map(withNoteBatch);
+
+export function createMcpTools(readerOrigin: string): readonly McpTool[] {
+  return [
+    ...readTools,
+    ...noteWrites,
+    ...incrementalTools,
+    ...taskTools,
+    listChanges,
+    ...publicationTools(readerOrigin),
+  ];
+}
 
 export function checkToolRegistry(tools: readonly McpTool[]): void {
   const names = new Set<string>();

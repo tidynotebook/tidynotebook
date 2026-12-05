@@ -30,10 +30,10 @@ import { secretDigest } from '../auth/publication-secrets.ts';
 import type { ServerConfig } from '../config.ts';
 import type { AttemptCounter } from '../plugins/attempt-store.ts';
 import type { ProtocolAdapter, ProtocolResult } from '../plugins/register.ts';
-import { applicationOrigins } from '../served-origins.ts';
+import { applicationOrigins, publishedOrigin } from '../served-origins.ts';
 import {
   checkToolRegistry,
-  mcpTools,
+  createMcpTools,
   runTool,
   type ContractCall,
   type McpTool,
@@ -107,7 +107,7 @@ export type McpDependencies = {
   readonly identity: Pick<IdentityStoreHandle, 'oauthTokenIdentity'>;
   readonly attempts: AttemptCounter;
   readonly app: () => FastifyInstance;
-  /** Test composition only. The production composition always uses mcpTools. */
+  /** Test composition only. */
   readonly tools?: readonly McpTool[];
 };
 
@@ -178,7 +178,8 @@ export function createMcpProtocol(
   dependencies: McpDependencies,
 ): ProtocolAdapter {
   const { config, identity, attempts } = dependencies;
-  const tools = dependencies.tools ?? mcpTools;
+  const readerOrigin = publishedOrigin(config.servedOrigins) ?? config.origin;
+  const tools = dependencies.tools ?? createMcpTools(readerOrigin);
   checkToolRegistry(tools);
   const call = contractCall(dependencies.app, config.origin);
   return {

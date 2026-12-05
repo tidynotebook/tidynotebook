@@ -10,7 +10,7 @@ import {
   type OperationId,
 } from '@notesapp/api-contract';
 import {
-  mcpTools,
+  createMcpTools,
   runTool,
   type ContractCall,
   type ContractInput,
@@ -27,6 +27,7 @@ import {
   text,
 } from './read-support.ts';
 
+const mcpTools = createMcpTools('https://pages.notes.invalid');
 const workspaceId = randomUUID();
 const fileId = randomUUID();
 const version = randomUUID();
@@ -279,6 +280,7 @@ await test('each MCP read tool projects valid REST responses', async () => {
     searchFiles: { hits: [{ ...reference, excerpt }] },
     listBacklinks: { backlinks: [reference], nextCursor: null },
     listWorkspaceChanges: changes,
+    listPublishedLinks: { links: [] },
     listHistory: {
       revisions: [
         {
@@ -306,6 +308,12 @@ await test('each MCP read tool projects valid REST responses', async () => {
   const read = { ...summary, text: 'Text', offset: 0, nextOffset: null };
   const cases = [
     ['list_changes', { workspaceId }, ['listWorkspaceChanges'], changes],
+    [
+      'list_published_links',
+      { workspaceId },
+      ['listPublishedLinks'],
+      { links: [], nextOffset: null },
+    ],
     ['list_workspaces', {}, ['listWorkspaces'], { workspaces: [workspace] }],
     [
       'list_notes',

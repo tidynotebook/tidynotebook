@@ -59,7 +59,7 @@ import {
   requestActor,
   withToolDelegation,
   type McpTool,
-  mcpTools,
+  createMcpTools,
 } from '@notesapp/server';
 import {
   openIdentityStore,
@@ -98,6 +98,7 @@ const config = loadServerConfig({
   NOTESAPP_RATE_LIMIT_MAX: '2000',
   NOTESAPP_LOG_LEVEL: 'warn',
 });
+const mcpTools = createMcpTools('http://pages.notes.invalid');
 await bootstrapOwner({
   config,
   email: 'mcp@notes.invalid',
@@ -985,6 +986,83 @@ try {
     assert.ok(Array.isArray(value));
     return value.map(object);
   }
+  await test('MCP publishes a note at the reader origin and revokes access to it', async () => {
+    const input = { workspaceId, fileId: backlinkId };
+    const refused = await callRead(
+      'publish_note',
+      { ...input, workspaceId: randomUUID() },
+      'modern',
+      write,
+    );
+    failure(refused, /cannot manage published links/);
+    const published = success(
+      await callRead('publish_note', input, 'modern', write),
+    );
+    const publicationId = stringField(published, 'publicationId');
+    const url = new URL(stringField(published, 'url'));
+    assert.equal(url.origin, 'http://pages.notes.invalid');
+    protectedValues.push(url.pathname.split('/').at(-1) ?? '');
+    const readPage = () =>
+      app.inject({ url: url.pathname, headers: { host: url.host } });
+    const page = await readPage();
+    assert.equal(page.statusCode, 200, page.body);
+    assert.match(page.body, /needleword/);
+
+    const listed = success(
+      await callRead('list_published_links', { workspaceId }, 'legacy'),
+    );
+    const link = items(listed, 'links').find(
+      (entry) => entry.publicationId === publicationId,
+    );
+    assert.ok(link);
+    assert.deepEqual(link.scope, { kind: 'note', fileId: backlinkId });
+    assert.equal(link.passwordProtected, false);
+    assert.ok(!JSON.stringify(listed).includes(url.href));
+
+    const revoked = success(
+      await callRead(
+        'revoke_published_link',
+        { workspaceId, publicationId },
+        'legacy',
+        write,
+      ),
+    );
+    assert.deepEqual(revoked, { removed: true });
+    const closed = await readPage();
+    assert.equal(closed.statusCode, 200);
+    assert.match(closed.body, /This link is not available/);
+    assert.doesNotMatch(closed.body, /needleword/);
+  });
+
+  await test('an MCP grant cannot send account or workspace invitations', async () => {
+    const grant = await identity.oauthTokenIdentity(
+      createHash('sha256').update(write).digest('hex'),
+      resource,
+    );
+    assert.ok(grant);
+    const email = 'mcp-invite-refused@notes.invalid';
+    for (const options of [
+      { url: '/api/invitations', payload: { email } },
+      {
+        url: `/api/workspaces/${workspaceId}/invitations`,
+        payload: { emails: [email], role: 'editor' },
+      },
+    ]) {
+      const request = { ...options, method: 'POST' as const };
+      const direct = await app.inject({
+        ...request,
+        headers: { authorization: `Bearer ${write}` },
+      });
+      assert.equal(direct.statusCode, 401, direct.body);
+      const delegated = await withToolDelegation(
+        grant,
+        ['createInvitation', 'createWorkspaceInvites'],
+        () => app.inject(request),
+      );
+      assert.equal(delegated.statusCode, 401, delegated.body);
+    }
+  });
+
   await test('an issued tasks-only grant changes a Personal task through both MCP protocols and cannot read notes', async () => {
     const tasks = await token('tasks:read tasks:write');
     const readTasks = await token('tasks:read');

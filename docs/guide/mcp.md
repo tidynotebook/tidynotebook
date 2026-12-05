@@ -158,10 +158,24 @@ and earlier versions, search, and read backlinks and History. It cannot
 change a note.
 
 **Read and write** also lets the assistant create, edit, rename and move
-notes, and move them to Trash. It can restore notes and earlier versions.
+notes, and move them to Trash. It can restore notes and earlier versions,
+publish notes, and revoke published links where you are an owner or admin.
 
-Neither kind of access lets the assistant delete a note for good, publish a
-link, or change accounts, workspaces, members, API keys or connected apps.
+Invite people from the Tidy Notebook app. MCP has no access to invitations,
+permanent deletion, or settings for accounts, workspaces, members, API keys
+or connected apps.
+
+### Publish and share a note
+
+Ask the assistant to publish a specific note. `publish_note` takes its
+`workspaceId` and `fileId` and returns a read-only share URL and a
+`publicationId`. Anyone with the URL can open the note unless you set a
+password. You can set an expiry time in `expiresAt`.
+
+`list_published_links` lists link records in a workspace you own or
+administer. It shows link IDs and settings. The share URL appears only when
+you create the link. To stop sharing, use `revoke_published_link` with the
+workspace and link IDs.
 
 ### Read and update one section
 

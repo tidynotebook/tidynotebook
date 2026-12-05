@@ -458,7 +458,10 @@ export function createIdentityAdapter(
         !delegation.active ||
         !delegation.operations.has(operation.id) ||
         !schemes.includes(apiKeyScheme) ||
-        schemes.includes(operatorScheme)
+        schemes.includes(operatorScheme) ||
+        operation.id === 'createInvitation' ||
+        operation.id === 'listInvitations' ||
+        operation.id === 'revokeInvitation'
       )
         throw new UnauthenticatedError('This tool cannot call this operation.');
       if (!allowsDelegatedOperation(operation.id, delegation.grant.scopes))

@@ -18,7 +18,7 @@ import {
   bootstrapOwner,
   createApp,
   loadServerConfig,
-  mcpTools,
+  createMcpTools,
   type McpTool,
 } from '@notesapp/server';
 import { createDisposableDatabase } from './support/database.ts';
@@ -119,6 +119,7 @@ await test(
     });
     const served = [...initial.servedOrigins];
     const config = { ...initial, servedOrigins: served };
+    const mcpTools = createMcpTools(config.origin);
     await bootstrapOwner({
       config,
       email: 'conformance@notes.invalid',
