@@ -58,7 +58,7 @@ import {
   classifyUrl,
   diagramFence,
 } from '@notesapp/markdown';
-import { focusOutline } from '@notesapp/ui';
+import { focusOutline, observeInlineMathScroll } from '@notesapp/ui';
 
 /** The kinds of region that render as a widget. */
 export type RichWidgetKind =
@@ -137,19 +137,18 @@ export type DiagramHandle = {
 };
 
 /**
- * The release of the diagram that one widget element holds.
+ * The release of a diagram frame or a formula size observer.
  *
  * A widget is filled again when its source or its resolvers change, and it is
  * destroyed when it leaves the screen. Both paths pass through the release
- * below, so a diagram frame never outlives the element that shows it.
+ * below, so these resources do not outlive the widget.
  */
-const diagramReleases = new WeakMap<HTMLElement, () => void>();
+const widgetReleases = new WeakMap<HTMLElement, () => void>();
 
-/** Releases the diagram of one widget element, if it holds one. */
-function releaseDiagram(parent: HTMLElement): void {
-  const release = diagramReleases.get(parent);
+function releaseWidget(parent: HTMLElement): void {
+  const release = widgetReleases.get(parent);
   if (release === undefined) return;
-  diagramReleases.delete(parent);
+  widgetReleases.delete(parent);
   release();
 }
 
@@ -704,16 +703,14 @@ class RichWidgetType extends WidgetType {
   }
 
   /**
-   * The editor ignores the events of the button of a picture, so a press, a
-   * key and a focus there belong to the button and never move the caret into
-   * the source (record 0145). Every other event of a widget is the editor's.
+   * Widget controls and scroll regions handle their own keyboard input.
    */
   override ignoreEvent(event: Event): boolean {
     const target = event.target;
     return (
       target instanceof Element &&
       target.closest(
-        `.${imageOpenClassName}, [data-diagram-action], [data-diagram-scroll]`,
+        `.${imageOpenClassName}, [data-diagram-action], [data-diagram-scroll], .notes-math`,
       ) !== null
     );
   }
@@ -727,7 +724,7 @@ class RichWidgetType extends WidgetType {
    */
   override updateDOM(dom: HTMLElement, view: EditorView): boolean {
     this.editor = view;
-    releaseDiagram(dom);
+    releaseWidget(dom);
     dom.textContent = '';
     this.fill(dom);
     return true;
@@ -735,7 +732,7 @@ class RichWidgetType extends WidgetType {
 
   /** Releases a removed widget promptly, which stops a frame from loading. */
   override destroy(dom: HTMLElement): void {
-    releaseDiagram(dom);
+    releaseWidget(dom);
     dom.textContent = '';
   }
 
@@ -860,16 +857,23 @@ class RichWidgetType extends WidgetType {
     if (view.kind === 'math') {
       const holder = document.createElement('span');
       holder.className = view.display
-        ? 'cm-np-math cm-np-math-display'
-        : 'cm-np-math cm-np-math-inline';
+        ? 'cm-np-math cm-np-math-display notes-math notes-math-display'
+        : 'cm-np-math cm-np-math-inline notes-math notes-math-inline';
+      if (view.display) {
+        holder.tabIndex = 0;
+        holder.setAttribute('role', 'region');
+        holder.setAttribute('aria-label', 'Display math');
+      }
       // The resolver returns sanitized markup: `renderMath` in
       // `@notesapp/markdown` strips every element and every attribute that
       // is not part of the KaTeX drawing set before it returns.
       holder.innerHTML = view.html;
       parent.appendChild(holder);
+      const release = observeInlineMathScroll(parent);
+      if (release !== undefined) widgetReleases.set(parent, release);
       return;
     }
-    diagramReleases.set(parent, view.dispose);
+    widgetReleases.set(parent, view.dispose);
     parent.appendChild(view.element);
   }
 }

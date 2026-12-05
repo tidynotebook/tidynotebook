@@ -28,6 +28,16 @@ await test('display math renders in display mode', () => {
   assert.ok(html.includes('class="katex"'));
 });
 
+await test('math with suppressed height reserves room for its drawing', () => {
+  const html = renderMath(String.raw`\smash[t]{\rule{20em}{8em}}`, true);
+  const padding =
+    /class="notes-math-overhang" style="(padding-top:(\d+)em)"/.exec(html);
+  assert.ok(padding?.[1]);
+  assert.ok(isSafeMathStyle(padding[1]));
+  assert.ok(Number(padding[2]) >= 8);
+  assert.match(html, /border-top-width:8em/);
+});
+
 await test('an untrusted command renders as text and never as a link', () => {
   const href = renderMath('\\href{https://evil.example}{x}', false);
   assert.ok(!href.includes('<a'));

@@ -88,7 +88,10 @@ const allowedStyleProperties = new Set([
   'margin-top',
   'margin-bottom',
   'padding-left',
+  'padding-top',
+  'padding-bottom',
   'border-bottom-width',
+  'border-top-width',
   'border-right-width',
   'width',
   'min-width',
@@ -340,6 +343,31 @@ export function sanitizeMathHtml(html: string): string {
 }
 
 /**
+ * KaTeX can paint outside its line box when `\smash` suppresses its height
+ * or depth. Reserve space on each suppressed side before the scroll area
+ * clips that paint. The drawing's vertical sizes include nested stacks.
+ */
+function reserveMathOverhang(html: string, clean: string): string {
+  const padded = html.match(/<mpadded\b[^>]*>/g) ?? [];
+  const collapsedHeight = padded.some((tag) => /\bheight="0px"/.test(tag));
+  const collapsedDepth = padded.some((tag) => /\bdepth="0px"/.test(tag));
+  if (!collapsedHeight && !collapsedDepth) return clean;
+  let overhang = 0;
+  for (const [, style = ''] of clean.matchAll(/ style="([^"]+)"/g)) {
+    for (const size of style.matchAll(
+      /(?:^|;)(?:height|top|vertical-align|border-top-width|border-bottom-width):(-?\d*\.?\d+)em(?=;|$)/g,
+    ))
+      overhang = Math.max(overhang, Math.abs(Number(size[1])));
+  }
+  const padding = `${Math.ceil(overhang) + 1}em`;
+  const styles = [
+    collapsedHeight ? `padding-top:${padding}` : '',
+    collapsedDepth ? `padding-bottom:${padding}` : '',
+  ].filter(Boolean);
+  return `<span class="notes-math-overhang" style="${styles.join(';')}">${clean}</span>`;
+}
+
+/**
  * Renders one math source into sanitized KaTeX markup.
  *
  * Throws `MathRenderError` with reason `limit` when the source exceeds
@@ -374,5 +402,5 @@ export function renderMath(source: string, display: boolean): string {
       error instanceof Error ? error.message : 'KaTeX refused the source';
     throw new MathRenderError('syntax', detail);
   }
-  return sanitizeMathHtml(html);
+  return reserveMathOverhang(html, sanitizeMathHtml(html));
 }

@@ -168,6 +168,12 @@
   --spacing-note-list-indent: calc(
     var(--spacing-note-list-marker) + var(--spacing-note-list-gap)
   );
+  --spacing-note-min-content: 12rem;
+  --spacing-note-indent: clamp(
+    0px,
+    100% - var(--spacing-note-min-content),
+    var(--spacing-note-list-indent)
+  );
   --spacing-note-list-item: calc(0.5 * var(--spacing));
   --spacing-note-list-marker-offset: calc(
     (1lh - var(--spacing-note-list-marker)) / 2
@@ -556,6 +562,15 @@
 @custom-variant content-table-cell (& :is(th, td));
 @custom-variant content-td (& td);
 @custom-variant content-img (& img);
+@custom-variant content-note-indent (& :where(ol, ul, blockquote));
+@custom-variant content-note-quote (& blockquote);
+/* Extreme KaTeX overhang can clip inside its scroll area while the page keeps its width. */
+@custom-variant content-note-scroll (& :where(pre, .notes-table-scroll, .notes-math, :is(a[href], button, label, select, summary, textarea, [role=link], [role=button]):has(.notes-math-inline)));
+@custom-variant content-math-inline (& .notes-math-inline, & :is(a[href], [role=link]):has(.notes-math-inline));
+@custom-variant content-interactive-math (& :is(a[href], button, label, select, summary, textarea, [role=link], [role=button]) .notes-math-inline);
+@custom-variant content-math-display (& .notes-math-display);
+@custom-variant content-math-display-body (& .notes-math-display .katex-display);
+@custom-variant content-math-overhang (& .notes-math-overhang);
 
 @layer base {
   :where([data-focus-input='pointer'] *):focus {

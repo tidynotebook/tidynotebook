@@ -74,6 +74,32 @@ node tests/browser/ntfy-settings.ts
 
 ## Notes, tables and Find
 
+`published-overflow.ts` publishes a synthetic note in a disposable workspace.
+It checks that long words, URLs and inline code wrap at 360, 390, 768 and
+1440 px, including in deep lists, quotes, tasks, and footnotes. It checks that
+a wide image and diagram fit the note and that tall math remains visible.
+The test uses Tab and the arrow keys to reach and scroll wide code, front
+matter, diagram source, formulas, and tables.
+Bootstrap `owner@example.com` as for the account tests. The script uses
+agent-browser and removes the workspace when it finishes.
+
+```sh
+BROWSER_TEST_ORIGIN=http://localhost:3000 \
+PUBLISHED_OVERFLOW_OUTPUT=.local-app/screenshots/published-overflow \
+node tests/browser/published-overflow.ts
+```
+
+`PUBLISHED_OVERFLOW_OUTPUT` is optional.
+
+`inline-math.ts` uses the browser Vite configuration shown below. It checks
+that inline math in the editor and template preview stays on the same line
+when it fits, gains a tab stop when it overflows, and updates when the
+viewport changes. It also checks the tab order around a linked formula.
+
+```sh
+BROWSER_TEST_ORIGIN=http://127.0.0.1:3019 node tests/browser/inline-math.ts
+```
+
 `tablet-layout.ts` checks the toolbar and sidebar at 768, 820, 1024, and
 1180 px in portrait and landscape. It checks keyboard focus across a resize,
 the phone drawer, both desktop panels, dark mode, and Chrome at 200% page zoom.

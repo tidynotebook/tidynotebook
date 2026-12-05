@@ -25,7 +25,7 @@ await test('leading YAML front matter is metadata and not a heading', async () =
   );
   assert.equal(
     await renderMarkdown(source),
-    '<pre data-frontmatter="yaml">title: Example\nunsafe: &#x3C;script>alert(1)&#x3C;/script></pre>\n<h1 id="user-content-body">Body</h1>',
+    '<pre data-frontmatter="yaml" tabindex="0" role="region" aria-label="Front matter">title: Example\nunsafe: &#x3C;script>alert(1)&#x3C;/script></pre>\n<h1 id="user-content-body">Body</h1>',
   );
 });
 
@@ -77,7 +77,11 @@ await test('an internal note link carries no rel attribute', async () => {
 
 await test('a language class that is not a plain word is dropped', async () => {
   const html = await renderMarkdown('```c++ evil"\ncode\n```\n');
-  assert.ok(html.includes('<pre><code>code\n</code></pre>'));
+  assert.ok(
+    html.includes(
+      '<pre tabindex="0" role="region" aria-label="Code block"><code>code\n</code></pre>',
+    ),
+  );
   assert.ok(!html.includes('language-'));
   // The label names the language, and the rest of the info string leaves.
   assert.ok(
@@ -90,11 +94,11 @@ await test('a code block is a figure with its language as its caption', async ()
   // Record 0174. A reader reads the language of a block with no script.
   assert.equal(
     await renderMarkdown('```py\nx = 1\n```\n'),
-    '<figure class="notes-code"><figcaption class="notes-code-label">Python</figcaption><pre><code class="language-py">x <span class="notes-code-punctuation">=</span> <span class="notes-code-number">1</span>\n</code></pre></figure>',
+    '<figure class="notes-code"><figcaption class="notes-code-label">Python</figcaption><pre tabindex="0" role="region" aria-label="Code block"><code class="language-py">x <span class="notes-code-punctuation">=</span> <span class="notes-code-number">1</span>\n</code></pre></figure>',
   );
   assert.equal(
     await renderMarkdown('    indented\n'),
-    '<figure class="notes-code"><pre><code>indented\n</code></pre></figure>',
+    '<figure class="notes-code"><pre tabindex="0" role="region" aria-label="Code block"><code>indented\n</code></pre></figure>',
   );
   // An author can write a figure and a caption, and never the classes of
   // the renderer, so no figure of an author reads as a code block.
@@ -184,7 +188,14 @@ await test('an unsafe neighbour of a safe element leaves', async () => {
     ['<a href="javascript:alert(1)">words</a>', '<p>words</p>'],
     ['<a href="https://example.com">words</a>', '<p>words</p>'],
     ['<img src="https://example.com/a.png" onerror="x()">', ''],
-    ['<pre data-diagram="mermaid">graph</pre>', '<pre>graph</pre>'],
+    [
+      '<pre data-diagram="mermaid">graph</pre>',
+      '<pre tabindex="0" role="region" aria-label="Code block">graph</pre>',
+    ],
+    [
+      '<pre tabindex="-1" role="button" aria-label="Other">words</pre>',
+      '<pre tabindex="0" role="region" aria-label="Code block">words</pre>',
+    ],
     ['<span data-math="inline">x^2</span>', '<p><span>x^2</span></p>'],
     ['<input type="checkbox" checked disabled>', ''],
     // GFM tagfilter: a frame and a style read as the text of their tags.
@@ -225,7 +236,10 @@ await test('an element of the renderer cannot be forged with its mark', async ()
   const html = await renderMarkdown(
     '<pre data-notes-renderer="x-0" data-diagram="mermaid">graph</pre>\n\n<a data-notes-renderer="x-1" href="https://example.com">words</a>\n',
   );
-  assert.equal(html, '<pre>graph</pre>\n<p>words</p>');
+  assert.equal(
+    html,
+    '<pre tabindex="0" role="region" aria-label="Code block">graph</pre>\n<p>words</p>',
+  );
 });
 
 await test('an alert keeps its words in a note that holds HTML', async () => {
@@ -255,7 +269,7 @@ await test('code in a fence of a known language is highlighted', async () => {
   // list of languages and the one map of tokens that the editor reads.
   assert.equal(
     await renderMarkdown('```ts\nconst a: number = 1; // c\n```\n'),
-    '<figure class="notes-code"><figcaption class="notes-code-label">TypeScript</figcaption><pre><code class="language-ts"><span class="notes-code-keyword">const</span> a<span class="notes-code-punctuation">:</span> <span class="notes-code-tag">number</span> <span class="notes-code-punctuation">=</span> <span class="notes-code-number">1</span><span class="notes-code-punctuation">;</span> <span class="notes-code-comment">// c</span>\n</code></pre></figure>',
+    '<figure class="notes-code"><figcaption class="notes-code-label">TypeScript</figcaption><pre tabindex="0" role="region" aria-label="Code block"><code class="language-ts"><span class="notes-code-keyword">const</span> a<span class="notes-code-punctuation">:</span> <span class="notes-code-tag">number</span> <span class="notes-code-punctuation">=</span> <span class="notes-code-number">1</span><span class="notes-code-punctuation">;</span> <span class="notes-code-comment">// c</span>\n</code></pre></figure>',
   );
   // A script inside HTML is parsed as JavaScript, as the editor parses it.
   const page = await renderMarkdown(
@@ -266,11 +280,11 @@ await test('code in a fence of a known language is highlighted', async () => {
   // An unknown language and a fence with no info string stay plain text.
   assert.equal(
     await renderMarkdown('```cobol\nMOVE A TO B.\n```\n'),
-    '<figure class="notes-code"><figcaption class="notes-code-label">cobol</figcaption><pre><code class="language-cobol">MOVE A TO B.\n</code></pre></figure>',
+    '<figure class="notes-code"><figcaption class="notes-code-label">cobol</figcaption><pre tabindex="0" role="region" aria-label="Code block"><code class="language-cobol">MOVE A TO B.\n</code></pre></figure>',
   );
   assert.equal(
     await renderMarkdown('```\nconst a = 1;\n```\n'),
-    '<figure class="notes-code"><pre><code>const a = 1;\n</code></pre></figure>',
+    '<figure class="notes-code"><pre tabindex="0" role="region" aria-label="Code block"><code>const a = 1;\n</code></pre></figure>',
   );
 });
 
@@ -308,7 +322,11 @@ await test('hostile text inside math or a diagram stays inert', async () => {
   // KaTeX renders the brackets as relation symbols, so the source appears as
   // escaped text inside sanitized spans rather than as markup.
   assert.ok(html.includes('&lt;'));
-  assert.ok(html.includes('<pre data-diagram="mermaid">'));
+  assert.ok(
+    html.includes(
+      '<pre data-diagram="mermaid" tabindex="0" role="region" aria-label="Diagram source">',
+    ),
+  );
 });
 
 await test('a link keeps its title on both sides of the policy', async () => {
@@ -385,7 +403,7 @@ await test('a new line keeps code and alerts as they are', async () => {
   // the line after an alert marker starts the alert with no empty line.
   assert.equal(
     await renderMarkdown('```\na\nb\n```\n'),
-    '<figure class="notes-code"><pre><code>a\nb\n</code></pre></figure>',
+    '<figure class="notes-code"><pre tabindex="0" role="region" aria-label="Code block"><code>a\nb\n</code></pre></figure>',
   );
   assert.equal(
     await renderMarkdown('`one\ntwo`\n'),
@@ -492,7 +510,10 @@ await test('a mermaid fence stays a placeholder on the server path', async () =>
   const html = await renderMarkdown('```mermaid\ngraph TD;\n  A-->B;\n```\n', {
     noteHref: () => null,
   });
-  assert.equal(html, '<pre data-diagram="mermaid">graph TD;\n  A-->B;</pre>');
+  assert.equal(
+    html,
+    '<pre data-diagram="mermaid" tabindex="0" role="region" aria-label="Diagram source">graph TD;\n  A-->B;</pre>',
+  );
   assert.ok(!html.includes('<svg'));
 });
 
@@ -514,7 +535,7 @@ await test('a fence is a diagram by the first word of its info string', async ()
       await renderMarkdown(`\`\`\`${info}\ngraph\n\`\`\`\n`, {
         noteHref: () => null,
       }),
-      '<pre data-diagram="mermaid">graph</pre>',
+      '<pre data-diagram="mermaid" tabindex="0" role="region" aria-label="Diagram source">graph</pre>',
       info,
     );
 });

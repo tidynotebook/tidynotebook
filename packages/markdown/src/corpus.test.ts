@@ -147,7 +147,7 @@ await test('a footnote renders with a matching back reference', () => {
 await test('front matter renders as document content', () => {
   assert.ok(
     html.includes(
-      '<pre data-frontmatter="yaml">title: Corpus example\ntags: [demo, markdown]</pre>',
+      '<pre data-frontmatter="yaml" tabindex="0" role="region" aria-label="Front matter">title: Corpus example\ntags: [demo, markdown]</pre>',
     ),
   );
   const types = new Set<string>();
@@ -182,7 +182,11 @@ await test('math renders to sanitized KaTeX and diagrams stay source', () => {
   assert.ok(html.includes('class="notes-math notes-math-display"'));
   assert.ok(html.includes('class="katex"'));
   assert.ok(!html.includes('<span data-math="inline">E = mc^2</span>'));
-  assert.ok(html.includes('<pre data-diagram="mermaid">graph TD;\n  A-->B;'));
+  assert.ok(
+    html.includes(
+      '<pre data-diagram="mermaid" tabindex="0" role="region" aria-label="Diagram source">graph TD;\n  A-->B;',
+    ),
+  );
 });
 
 await test('a block quote nests and carries no presentation', () => {
@@ -212,7 +216,7 @@ await test('a block quote nests and carries no presentation', () => {
 await test('an unclosed fence renders as a highlighted code block', () => {
   assert.ok(
     html.includes(
-      '<pre><code class="language-js"><span class="notes-code-keyword">const</span> unclosed <span class="notes-code-punctuation">=</span> <span class="notes-code-number">true</span><span class="notes-code-punctuation">;</span>\n</code></pre>',
+      '<pre tabindex="0" role="region" aria-label="Code block"><code class="language-js"><span class="notes-code-keyword">const</span> unclosed <span class="notes-code-punctuation">=</span> <span class="notes-code-number">true</span><span class="notes-code-punctuation">;</span>\n</code></pre>',
     ),
   );
 });

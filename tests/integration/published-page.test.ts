@@ -348,6 +348,10 @@ const formulasText = [
   '',
 ].join('\n');
 const formulasId = await writeNote('notes/trip/formulas.md', formulasText);
+const inlineFormulaId = await writeNote(
+  'notes/trip/inline-formula.md',
+  'Before $x$ after. [Linked $y$](https://example.com).',
+);
 const allowedLinkAddresses = [
   'mailto:a@example.com',
   'tel:+123456789',
@@ -574,12 +578,38 @@ await test('a formula keeps the styles that place it, and an author style does n
   assert.ok(page.html.includes('Over the page'));
 });
 
+await test('inline math loads its scroll controls with no frame permission', async () => {
+  const page = await readPage(folder.token, { note: inlineFormulaId });
+  assert.ok(
+    page.html.includes(`<script src="${diagramAssets.script}" defer></script>`),
+  );
+  const inlineMath = page.html.match(
+    /<span class="notes-math notes-math-inline"[^>]*>/g,
+  );
+  assert.deepEqual(inlineMath, [
+    '<span class="notes-math notes-math-inline" data-math="inline">',
+    '<span class="notes-math notes-math-inline" data-math="inline">',
+  ]);
+  assert.equal(
+    page.response.headers.get('content-security-policy'),
+    publishedScriptContentPolicy(
+      new URL(server.baseUrl).host,
+      diagramAssets,
+      false,
+    ),
+  );
+});
+
 await test('a mermaid fence names the diagram script and keeps its source', async () => {
   // Issue 236 and record 0158. The page drew no diagram. It now names the
   // diagram script of the build, which draws the diagram in the frame of the
   // editor, and the source stays the code block of a reader with no script.
   const page = await readPage(folder.token, { note: dayOneId });
-  assert.ok(page.html.includes('<pre data-diagram="mermaid">graph TD;'));
+  assert.ok(
+    page.html.includes(
+      '<pre data-diagram="mermaid" tabindex="0" role="region" aria-label="Diagram source">graph TD;',
+    ),
+  );
   assert.ok(
     page.html.includes(`<script src="${diagramAssets.script}" defer></script>`),
   );
@@ -610,7 +640,7 @@ await test('a code block shows its language and names the script with no frame',
   const page = await readPage(folder.token, { note: elementsId });
   assert.ok(
     page.html.includes(
-      '<figure class="notes-code"><figcaption class="notes-code-label">TypeScript</figcaption><pre><code class="language-ts">',
+      '<figure class="notes-code"><figcaption class="notes-code-label">TypeScript</figcaption><pre tabindex="0" role="region" aria-label="Code block"><code class="language-ts">',
     ),
     page.html,
   );

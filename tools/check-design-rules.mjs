@@ -705,6 +705,8 @@ function spacingNode(path, source, node, add) {
         (token === 'px-px' || token === '-mx-px')
       )
         continue;
+      if (path === 'packages/ui/src/static.ts' && token === 'ps-note-indent')
+        continue;
       if (/^-?(?:p[xytrblse]?|gap(?:-[xy])?)-/.test(token)) {
         if (app) add('feature-spacing', token);
         else {

@@ -719,6 +719,25 @@ function wrapTables() {
   };
 }
 
+function namePreformattedRegions() {
+  return (tree: HastRoot): undefined => {
+    visit(tree, 'element', (node) => {
+      if (node.tagName !== 'pre') return;
+      const label =
+        node.properties.dataDiagram === 'mermaid'
+          ? 'Diagram source'
+          : node.properties.dataFrontmatter === 'yaml'
+            ? 'Front matter'
+            : 'Code block';
+      Object.assign(node.properties, {
+        tabIndex: 0,
+        role: 'region',
+        ariaLabel: label,
+      });
+    });
+  };
+}
+
 /** Plain text inside one rendered heading. */
 function headingText(node: Element): string {
   let value = '';
@@ -792,8 +811,11 @@ function renderMathPlaceholders(html: string): string {
       } catch {
         return full;
       }
-      const variant = display ? 'notes-math-display' : 'notes-math-inline';
-      return `<span class="notes-math ${variant}" data-math="${mode}">${rendered}</span>`;
+      const variant = display ? 'display' : 'inline';
+      const scrollRegion = display
+        ? ' tabindex="0" role="region" aria-label="Display math"'
+        : '';
+      return `<span class="notes-math notes-math-${variant}" data-math="${variant}"${scrollRegion}>${rendered}</span>`;
     },
   );
 }
@@ -842,6 +864,7 @@ function buildRenderProcessor(options: RenderMarkdownOptions = {}) {
     .use(rehypeSanitize, sanitizeSchema)
     .use(checkSanitizedUrls)
     .use(wrapTables)
+    .use(namePreformattedRegions)
     .use(rehypeStringify)
     .freeze();
 }

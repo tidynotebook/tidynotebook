@@ -3,7 +3,13 @@ import '../../lib/markdown.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { classifyUrl, renderMarkdown } from '@notesapp/markdown';
 import type { LocalStore } from '@notesapp/sync';
-import { Stack, PreviewSurface, LoadingState, Notice } from '@notesapp/ui';
+import {
+  Stack,
+  PreviewSurface,
+  LoadingState,
+  Notice,
+  observeInlineMathScroll,
+} from '@notesapp/ui';
 import { useAttachmentUrls } from '../editor/note-editor-attachments.ts';
 
 const noUploads: ReadonlyMap<string, string> = new Map();
@@ -45,6 +51,7 @@ export default function TemplatePreview({
   useEffect(() => scan(text), [scan, text, path]);
   useEffect(() => {
     let active = true;
+    let stopObservingMath: (() => void) | undefined;
     setState('loading');
     void renderMarkdown(text, {
       sourcePath: path,
@@ -112,6 +119,7 @@ export default function TemplatePreview({
             document.importNode(node, true),
           ),
         );
+        stopObservingMath = observeInlineMathScroll(host.current);
         setState('ready');
       })
       .catch(() => {
@@ -119,6 +127,7 @@ export default function TemplatePreview({
       });
     return () => {
       active = false;
+      stopObservingMath?.();
     };
   }, [text, path, highlights, attachmentUrls]);
   return (
