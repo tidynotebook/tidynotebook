@@ -152,7 +152,7 @@ export type PublishedDependencies = {
 };
 
 /** The placeholder of a diagram, as `renderMarkdown` writes it. */
-const diagramPlaceholder = '<pre data-diagram="mermaid">';
+const diagramPlaceholder = /<pre data-diagram="mermaid"[\s>]/;
 
 /** The figure of a code block, as `renderMarkdown` writes it (record 0174). */
 const codeBlockFigure = `<figure class="${codeBlockClass}">`;
@@ -177,7 +177,7 @@ function pageScriptOf(
   pageScript: () => PublishedPageAssets | null,
 ): ScriptPage | null {
   if (view.kind !== 'note') return null;
-  const frames = view.body.includes(diagramPlaceholder);
+  const frames = diagramPlaceholder.test(view.body);
   if (!frames && !view.body.includes(codeBlockFigure)) return null;
   // The files of the build are read only for a note that needs the script.
   const assets = pageScript();

@@ -229,10 +229,10 @@ await test('every class of the published document reaches the stylesheet', async
     'table {\n    border-collapse: collapse;',
   ])
     assert.ok(css.includes(rule), rule);
-  assert.match(css, /\.note-prose \{\s*overflow-wrap: anywhere;/);
+  assert.match(css, /\.wrap-anywhere \{\s*overflow-wrap: anywhere;/);
   assert.match(
     css,
-    /:where\(ol, ul\) \{\s*padding-inline-start: clamp\(\s*0px,\s*100% - var\(--spacing-note-list-min-content\),\s*var\(--spacing-note-list-indent\)\s*\);/,
+    /:where\(ol, ul, blockquote\) \{\s*padding-inline-start: var\(--spacing-note-indent\);/,
   );
   // The one column and the colours come from the same compilation, so the
   // page cannot drift from the theme.
@@ -287,7 +287,11 @@ await test('the published page draws what the live preview draws', async () => {
   assert.match(css, /\.notes-table-scroll \{\s*width: fit-content;/);
   assert.match(
     css,
-    /:where\(\.note-prose :is\(pre, \.notes-table-scroll\), \.notes-math-display\) \{\s*max-width: 100%;\s*overflow-x: auto;/,
+    /:where\(pre, \.notes-table-scroll, \.notes-math\) \{\s*max-width: 100%;/,
+  );
+  assert.match(
+    css,
+    /:where\(pre, \.notes-table-scroll, \.notes-math\) \{\s*overflow-x: auto;/,
   );
   // A header cell no longer forces the left edge over its alignment.
   assert.ok(!css.includes('th {\n    text-align: left;'));

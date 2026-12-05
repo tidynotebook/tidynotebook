@@ -711,7 +711,7 @@ class RichWidgetType extends WidgetType {
     return (
       target instanceof Element &&
       target.closest(
-        `.${imageOpenClassName}, [data-diagram-action], [data-diagram-scroll], .notes-math-display`,
+        `.${imageOpenClassName}, [data-diagram-action], [data-diagram-scroll], .notes-math`,
       ) !== null
     );
   }
@@ -858,13 +858,14 @@ class RichWidgetType extends WidgetType {
     if (view.kind === 'math') {
       const holder = document.createElement('span');
       holder.className = view.display
-        ? 'cm-np-math cm-np-math-display notes-math-display'
-        : 'cm-np-math cm-np-math-inline';
-      if (view.display) {
-        holder.tabIndex = 0;
-        holder.setAttribute('role', 'region');
-        holder.setAttribute('aria-label', 'Display math');
-      }
+        ? 'cm-np-math cm-np-math-display notes-math notes-math-display'
+        : 'cm-np-math cm-np-math-inline notes-math notes-math-inline';
+      holder.tabIndex = 0;
+      holder.setAttribute('role', 'region');
+      holder.setAttribute(
+        'aria-label',
+        view.display ? 'Display math' : 'Inline math',
+      );
       // The resolver returns sanitized markup: `renderMath` in
       // `@notesapp/markdown` strips every element and every attribute that
       // is not part of the KaTeX drawing set before it returns.

@@ -203,7 +203,7 @@ function codeBlock(node: Code): Element {
   const pre: Element = {
     type: 'element',
     tagName: 'pre',
-    properties: { tabIndex: 0, role: 'region', ariaLabel: 'Code block' },
+    properties: {},
     children: [code],
   };
   // A block is a figure with its language as its caption (record 0174), so a
@@ -719,6 +719,25 @@ function wrapTables() {
   };
 }
 
+function namePreformattedRegions() {
+  return (tree: HastRoot): undefined => {
+    visit(tree, 'element', (node) => {
+      if (node.tagName !== 'pre') return;
+      const label =
+        node.properties.dataDiagram === 'mermaid'
+          ? 'Diagram source'
+          : node.properties.dataFrontmatter === 'yaml'
+            ? 'Front matter'
+            : 'Code block';
+      Object.assign(node.properties, {
+        tabIndex: 0,
+        role: 'region',
+        ariaLabel: label,
+      });
+    });
+  };
+}
+
 /** Plain text inside one rendered heading. */
 function headingText(node: Element): string {
   let value = '';
@@ -792,9 +811,9 @@ function renderMathPlaceholders(html: string): string {
       } catch {
         return full;
       }
-      if (display)
-        return `<span class="notes-math notes-math-display" data-math="display" tabindex="0" role="region" aria-label="Display math">${rendered}</span>`;
-      return `<span class="notes-math notes-math-inline" data-math="inline">${rendered}</span>`;
+      const variant = display ? 'display' : 'inline';
+      const label = display ? 'Display math' : 'Inline math';
+      return `<span class="notes-math notes-math-${variant}" data-math="${variant}" tabindex="0" role="region" aria-label="${label}">${rendered}</span>`;
     },
   );
 }
@@ -843,6 +862,7 @@ function buildRenderProcessor(options: RenderMarkdownOptions = {}) {
     .use(rehypeSanitize, sanitizeSchema)
     .use(checkSanitizedUrls)
     .use(wrapTables)
+    .use(namePreformattedRegions)
     .use(rehypeStringify)
     .freeze();
 }

@@ -408,9 +408,6 @@ export const sanitizeSchema: SanitizeSchema = {
     pre: [
       ['dataDiagram', 'mermaid'],
       ['dataFrontmatter', 'yaml'],
-      ['tabIndex', 0],
-      ['role', 'region'],
-      ['ariaLabel', 'Code block'],
     ],
     section: [
       'dataFootnotes',

@@ -11,6 +11,7 @@
  */
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { withinParseLimits } from '@notesapp/markdown';
+import { noteScrollClassName } from '@notesapp/ui/static';
 import {
   Compartment,
   EditorState,
@@ -181,6 +182,7 @@ export function livePreviewExtensions(
     richCompartment.of(richWidgets(resolvers)),
     tableGridView(),
     highlightActiveLine(),
+    EditorView.editorAttributes.of({ class: noteScrollClassName }),
     // CodeMirror uses this extension for line measurement and caret placement.
     EditorView.lineWrapping,
   ];

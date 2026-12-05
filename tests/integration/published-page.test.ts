@@ -579,7 +579,11 @@ await test('a mermaid fence names the diagram script and keeps its source', asyn
   // diagram script of the build, which draws the diagram in the frame of the
   // editor, and the source stays the code block of a reader with no script.
   const page = await readPage(folder.token, { note: dayOneId });
-  assert.ok(page.html.includes('<pre data-diagram="mermaid">graph TD;'));
+  assert.ok(
+    page.html.includes(
+      '<pre data-diagram="mermaid" tabindex="0" role="region" aria-label="Diagram source">graph TD;',
+    ),
+  );
   assert.ok(
     page.html.includes(`<script src="${diagramAssets.script}" defer></script>`),
   );

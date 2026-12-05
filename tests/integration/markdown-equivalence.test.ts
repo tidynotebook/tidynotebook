@@ -327,7 +327,7 @@ await test('front matter is metadata in both Markdown paths', async () => {
   const html = await renderMarkdown(source);
   assert.equal(
     html,
-    '<pre data-frontmatter="yaml">title: Example\ntags: [one, two]</pre>\n<h1 id="user-content-body">Body</h1>',
+    '<pre data-frontmatter="yaml" tabindex="0" role="region" aria-label="Front matter">title: Example\ntags: [one, two]</pre>\n<h1 id="user-content-body">Body</h1>',
   );
   assert.deepEqual(previewStructureOf(source), [
     { kind: 'front-matter' },

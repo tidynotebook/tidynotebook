@@ -4,6 +4,7 @@ import {
   staticTextAreaClasses,
   staticTaskBoxClasses,
   codeFigureClassName,
+  noteProseClassName,
 } from '@notesapp/ui/static';
 import {
   renderPublicFooter,
@@ -253,7 +254,8 @@ export const publishedCodeFigureClasses = codeFigureClassName;
 export const noteBodyClasses = [
   // The note is the product, so its body reads in the strong text colour, as
   // the editor draws it.
-  'note-prose text-note text-strong',
+  noteProseClassName,
+  'text-note text-strong',
   // The heading ramp of the note: one weight, the size of the step states the
   // level, and the two large steps tighten their letters (`headingRules`).
   '[&_h1]:mt-8 [&_h1]:mb-4 [&_h1]:text-note-h1 [&_h1]:font-note-heading [&_h1]:tracking-display [&_h1]:text-strong',
@@ -289,7 +291,7 @@ export const noteBodyClasses = [
   '[&_strong]:font-semibold [&_b]:font-semibold',
   // A struck run reads in the muted text, as the strike of the editor does.
   '[&_del]:text-muted [&_s]:text-muted [&_strike]:text-muted',
-  '[&_blockquote]:my-4 [&_blockquote]:border-l-2 [&_blockquote]:border-edge-line [&_blockquote]:pl-4 [&_blockquote]:text-muted',
+  '[&_blockquote]:my-4 [&_blockquote]:text-muted',
   // An alert is a quote that states a tone, and the note surface draws the
   // same three colours for the five tones of GitHub. The title word states
   // which tone a person is reading.
@@ -356,7 +358,7 @@ const pageHeadingClasses =
 export const linkClasses = 'text-accent underline';
 
 /** The classes of the list of a folder link. */
-const listClasses = 'my-4 flex flex-col gap-2 note-prose';
+const listClasses = 'my-4 flex flex-col gap-2 wrap-anywhere';
 
 /** The classes of the report form. */
 const formClasses = 'my-4 flex flex-col gap-4';

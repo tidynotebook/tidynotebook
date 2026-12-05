@@ -16,7 +16,7 @@ await test('a diagram draws in the appearance that the device prefers', () => {
 });
 
 await test('the script reads the placeholder that the renderer writes', () => {
-  // `renderMarkdown` writes `<pre data-diagram="mermaid">` for a fence.
+  // `renderMarkdown` puts the diagram marker on the source block.
   assert.equal(publishedDiagramSelector, 'pre[data-diagram="mermaid"]');
 });
 

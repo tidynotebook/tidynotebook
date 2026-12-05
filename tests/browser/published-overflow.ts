@@ -23,22 +23,34 @@ const token = 'LongUnbrokenExample'.repeat(10);
 const url = `https://example.com/${token}`;
 const columns = Array.from({ length: 18 }, (_, index) => `Field ${index + 1}`);
 const row = (cells: string[]) => `| ${cells.join(' | ')} |`;
+const quoteDepth = 24;
+const scrollRegions = [
+  'pre[data-frontmatter]',
+  '.notes-math-inline',
+  '.notes-math-display',
+  'figure.notes-code > pre',
+  '.notes-table-scroll',
+  'pre[data-diagram]:not([hidden])',
+];
 const text = [
+  `---\nlayout: ${token}\n---`,
   '# Published note layout',
   token,
   `<${url}>`,
+  String.raw`Inline formula $\text{${token}}$ in a sentence.`,
   '`' + token + '`',
   `## ${token}`,
   `- ${token}`,
   `> ${token}`,
   `> [!NOTE]\n> ${token}`,
+  '> '.repeat(quoteDepth) + token,
   Array.from(
     { length: 21 },
     (_, depth) =>
       '  '.repeat(depth) +
       (depth === 20 ? `- [x] ${token}` : `- Level ${depth + 1}`),
   ).join('\n'),
-  '$$\n' + String.raw`\text{${token}}` + '\n$$',
+  '$$\n' + String.raw`\smash[t]{\rule{50em}{8em}} + \frac{1}{2}` + '\n$$',
   '```text\n' + token + '\n```',
   [
     row(columns),
@@ -47,6 +59,7 @@ const text = [
   ].join('\n'),
   '![Wide synthetic image](attachments/wide.png)',
   '```mermaid\nflowchart LR\nA[Start] --> B[Plan] --> C[Review] --> D[Finish]\n```',
+  '```mermaid\n' + token.repeat(110) + '\n```',
   'See the footnote.[^layout]',
   `[^layout]: ${token}`,
 ].join('\n\n');
@@ -58,7 +71,11 @@ function browser(...args: string[]): string {
   }).trim();
 }
 
-function layoutProblems(width: number): string[] {
+function layoutProblems(
+  width: number,
+  quoteDepth: number,
+  scrollRegions: string[],
+): string[] {
   const problems: string[] = [];
   const article = document.querySelector('main article');
   if (article === null) return ['Published article is missing.'];
@@ -74,6 +91,7 @@ function layoutProblems(width: number): string[] {
     'li',
     'blockquote:not(.notes-alert) > p',
     '.notes-alert > p:not(.notes-alert-title)',
+    'blockquote '.repeat(quoteDepth) + 'p',
     'li.task-list-item',
     '.footnotes li > p',
   ]) {
@@ -98,33 +116,36 @@ function layoutProblems(width: number): string[] {
       problems.push('The nested task marker is outside the article.');
   }
 
-  for (const selector of [
-    'figure.notes-code > pre',
-    '.notes-table-scroll',
-    '.notes-math-display',
-  ]) {
+  for (const selector of scrollRegions) {
     const region = article.querySelector(selector);
     if (region === null) {
       problems.push(`Missing ${selector}.`);
       continue;
     }
-    const formula = region.querySelector('.katex-html .base');
+    const regionBounds = region.getBoundingClientRect();
+    if (region.matches('.notes-math')) {
+      const formula = region.querySelector('.katex-html .katex-base');
+      if (
+        formula === null ||
+        formula.getBoundingClientRect().left < regionBounds.left - 1
+      )
+        problems.push(`The start of ${selector} cannot be reached.`);
+    }
+    if (region.matches('.notes-math-display')) {
+      const rule = region.querySelector('.katex-rule')?.getBoundingClientRect();
+      if (
+        !rule ||
+        rule.height < 100 ||
+        rule.top < regionBounds.top ||
+        rule.bottom > regionBounds.bottom
+      )
+        problems.push('The tall part of the formula is clipped.');
+    }
     if (
-      formula &&
-      formula.getBoundingClientRect().left <
-        region.getBoundingClientRect().left - 1
+      !insideArticle(regionBounds) ||
+      region.scrollWidth <= region.clientWidth
     )
-      problems.push('The start of the formula cannot be reached.');
-    region.scrollLeft = region.scrollWidth;
-    if (
-      !insideArticle(region.getBoundingClientRect()) ||
-      region.scrollLeft <= 0 ||
-      region.scrollLeft + region.clientWidth < region.scrollWidth - 1
-    )
-      problems.push(
-        `Cannot scroll to the end of ${selector} inside the article.`,
-      );
-    region.scrollLeft = 0;
+      problems.push(`Cannot scroll ${selector} inside the article.`);
   }
 
   const image = article.querySelector('img');
@@ -150,10 +171,12 @@ function layoutProblems(width: number): string[] {
 
 function keyboardProblems(): string[] {
   const problems: string[] = [];
-  browser('focus', 'main article > p > a');
-  for (const selector of ['.notes-math-display', 'figure.notes-code > pre']) {
-    browser('press', 'Tab');
+  for (const selector of scrollRegions) {
     const focused = `document.activeElement.matches(${JSON.stringify(selector)})`;
+    browser('press', 'Tab');
+    // A link or a control can stand between two scroll areas.
+    for (let step = 0; step < 3 && browser('eval', focused) !== 'true'; step++)
+      browser('press', 'Tab');
     const namedRegion =
       `${focused} && document.activeElement.getAttribute('role') === 'region' && ` +
       `Boolean(document.activeElement.getAttribute('aria-label'))`;
@@ -257,7 +280,10 @@ try {
     if (output)
       browser('screenshot', resolve(output, `published-${width}.png`));
     const problems: unknown = JSON.parse(
-      browser('eval', `(${layoutProblems.toString()})(${width})`),
+      browser(
+        'eval',
+        `(${layoutProblems.toString()})(${width}, ${quoteDepth}, ${JSON.stringify(scrollRegions)})`,
+      ),
     );
     assert.ok(
       Array.isArray(problems) &&

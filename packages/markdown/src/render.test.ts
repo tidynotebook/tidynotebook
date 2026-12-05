@@ -25,7 +25,7 @@ await test('leading YAML front matter is metadata and not a heading', async () =
   );
   assert.equal(
     await renderMarkdown(source),
-    '<pre data-frontmatter="yaml">title: Example\nunsafe: &#x3C;script>alert(1)&#x3C;/script></pre>\n<h1 id="user-content-body">Body</h1>',
+    '<pre data-frontmatter="yaml" tabindex="0" role="region" aria-label="Front matter">title: Example\nunsafe: &#x3C;script>alert(1)&#x3C;/script></pre>\n<h1 id="user-content-body">Body</h1>',
   );
 });
 
@@ -188,10 +188,13 @@ await test('an unsafe neighbour of a safe element leaves', async () => {
     ['<a href="javascript:alert(1)">words</a>', '<p>words</p>'],
     ['<a href="https://example.com">words</a>', '<p>words</p>'],
     ['<img src="https://example.com/a.png" onerror="x()">', ''],
-    ['<pre data-diagram="mermaid">graph</pre>', '<pre>graph</pre>'],
     [
+      '<pre data-diagram="mermaid">graph</pre>',
+      '<pre tabindex="0" role="region" aria-label="Code block">graph</pre>',
+    ],
+    [
+      '<pre tabindex="-1" role="button" aria-label="Other">words</pre>',
       '<pre tabindex="0" role="region" aria-label="Code block">words</pre>',
-      '<pre>words</pre>',
     ],
     ['<span data-math="inline">x^2</span>', '<p><span>x^2</span></p>'],
     ['<input type="checkbox" checked disabled>', ''],
@@ -233,7 +236,10 @@ await test('an element of the renderer cannot be forged with its mark', async ()
   const html = await renderMarkdown(
     '<pre data-notes-renderer="x-0" data-diagram="mermaid">graph</pre>\n\n<a data-notes-renderer="x-1" href="https://example.com">words</a>\n',
   );
-  assert.equal(html, '<pre>graph</pre>\n<p>words</p>');
+  assert.equal(
+    html,
+    '<pre tabindex="0" role="region" aria-label="Code block">graph</pre>\n<p>words</p>',
+  );
 });
 
 await test('an alert keeps its words in a note that holds HTML', async () => {
@@ -316,7 +322,11 @@ await test('hostile text inside math or a diagram stays inert', async () => {
   // KaTeX renders the brackets as relation symbols, so the source appears as
   // escaped text inside sanitized spans rather than as markup.
   assert.ok(html.includes('&lt;'));
-  assert.ok(html.includes('<pre data-diagram="mermaid">'));
+  assert.ok(
+    html.includes(
+      '<pre data-diagram="mermaid" tabindex="0" role="region" aria-label="Diagram source">',
+    ),
+  );
 });
 
 await test('a link keeps its title on both sides of the policy', async () => {
@@ -500,7 +510,10 @@ await test('a mermaid fence stays a placeholder on the server path', async () =>
   const html = await renderMarkdown('```mermaid\ngraph TD;\n  A-->B;\n```\n', {
     noteHref: () => null,
   });
-  assert.equal(html, '<pre data-diagram="mermaid">graph TD;\n  A-->B;</pre>');
+  assert.equal(
+    html,
+    '<pre data-diagram="mermaid" tabindex="0" role="region" aria-label="Diagram source">graph TD;\n  A-->B;</pre>',
+  );
   assert.ok(!html.includes('<svg'));
 });
 
@@ -522,7 +535,7 @@ await test('a fence is a diagram by the first word of its info string', async ()
       await renderMarkdown(`\`\`\`${info}\ngraph\n\`\`\`\n`, {
         noteHref: () => null,
       }),
-      '<pre data-diagram="mermaid">graph</pre>',
+      '<pre data-diagram="mermaid" tabindex="0" role="region" aria-label="Diagram source">graph</pre>',
       info,
     );
 });
