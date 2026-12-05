@@ -1,4 +1,5 @@
 import type { OpenHostedCheckoutResponse } from '@notesapp/api-client';
+import { queryValues } from '../../lib/address-query.ts';
 
 type ReadyCheckout = Extract<OpenHostedCheckoutResponse, { kind: 'ready' }>;
 type CheckoutOutcome = 'paid' | 'closed' | 'unavailable';
@@ -72,7 +73,7 @@ export async function openPaddleCheckout(
 ): Promise<CheckoutOutcome> {
   if (
     signal.aborted ||
-    new URLSearchParams(location.search).has('_ptxn') ||
+    queryValues(location.search, '_ptxn')?.length !== 0 ||
     !input.clientToken.startsWith(
       input.environment === 'sandbox' ? 'test_' : 'live_',
     )
@@ -80,7 +81,7 @@ export async function openPaddleCheckout(
     return 'unavailable';
   try {
     const paddle = await loadPaddle();
-    if (signal.aborted || new URLSearchParams(location.search).has('_ptxn'))
+    if (signal.aborted || queryValues(location.search, '_ptxn')?.length !== 0)
       return 'unavailable';
     return await new Promise<CheckoutOutcome>((resolve) => {
       let finished = false;

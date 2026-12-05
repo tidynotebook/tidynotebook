@@ -3,15 +3,16 @@ import { Button, LoadingState, Notice, buttonClassName } from '@notesapp/ui';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { useSession } from '../../app.tsx';
+import { queryAddress, queryValues } from '../../lib/address-query.ts';
 import { signInAddress } from '../../lib/sign-in-return.ts';
 import { AuthFrame } from './accounts.tsx';
 
 const recoveryPath = '/billing/checkout';
 
 function transactionFrom(search: string): string | null {
-  const values = new URLSearchParams(search).getAll('_ptxn');
-  const value = values[0];
-  return values.length === 1 &&
+  const values = queryValues(search, '_ptxn');
+  const value = values?.[0];
+  return values?.length === 1 &&
     value !== undefined &&
     /^txn_[a-z0-9]{26}$/.test(value)
     ? value
@@ -60,7 +61,7 @@ export function CheckoutRecovery(): ReactNode {
   if (session.status === 'signed-out' && transaction !== null)
     return (
       <Navigate
-        to={signInAddress(`${recoveryPath}?_ptxn=${transaction}`)}
+        to={signInAddress(queryAddress(recoveryPath, '_ptxn', transaction))}
         replace
       />
     );

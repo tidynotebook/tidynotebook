@@ -6,7 +6,7 @@
  * input to a use case and maps the domain result back to a declared response.
  * No handler repeats a contract shape and no handler reads the database.
  */
-import { requestValidator, responseValidator } from '@notesapp/api-contract';
+import { requestValidator } from '@notesapp/api-contract';
 import type { FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type {
@@ -47,6 +47,7 @@ import {
   secretDigest,
 } from '../auth/publication-secrets.ts';
 import { accountMonthBody, controlsBody } from './account-controls.ts';
+import { sendHostedCheckout } from '../hosted-checkout.ts';
 import { readProperty } from '../values.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import {
@@ -259,35 +260,18 @@ export function createAccountHandlers(
         throw new NotFoundError();
       const { actor } = requireSessionActor(request);
       const token = newPublishedSecret();
-      const url = new URL(
-        unwrap(
-          await openAccountPortal(store, actor, {
-            portal: accountPortal,
-            path: '/app-checkout',
-            token,
-            tokenDigest: secretDigest.digest(token),
-          }),
-        ),
+      const address = unwrap(
+        await openAccountPortal(store, actor, {
+          portal: accountPortal,
+          path: '/app-checkout',
+          token,
+          tokenDigest: secretDigest.digest(token),
+        }),
       );
-      url.search = '';
       let body: unknown = { kind: 'unavailable' };
       try {
-        const upstream = await fetch(url, {
-          method: 'POST',
-          headers: { 'content-type': jsonMediaType },
-          body: JSON.stringify({ token, operation: request.body }),
-          redirect: 'error',
-          signal: AbortSignal.timeout(15_000),
-        });
-        if (upstream.ok) {
-          const result: unknown = await upstream.json();
-          const accepts = responseValidator(
-            'openHostedCheckout',
-            200,
-            jsonMediaType,
-          );
-          if (accepts?.(result)) body = result;
-        }
+        const result = await sendHostedCheckout(address, token, request.body);
+        if (result !== null) body = result;
       } catch {
         request.log.warn('Hosted checkout service unavailable');
       }

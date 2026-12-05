@@ -143,6 +143,8 @@ const socketFiles = new Set([
 // They remain subject to imports, dependency direction, and package cycle checks.
 const protocolFiles = new Set([
   'apps/server/src/auth/better-auth.ts',
+  // The hosted operator endpoint belongs to the external account portal.
+  'apps/server/src/hosted-checkout.ts',
   'apps/server/src/mcp/protocol.ts',
 ]);
 // The installed worker routes by address, so it reads a URL that no generated

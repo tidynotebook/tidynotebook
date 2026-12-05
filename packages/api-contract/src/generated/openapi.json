@@ -557,6 +557,9 @@
           "415": {
             "$ref": "#/components/responses/UnsupportedMediaType"
           },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           },
