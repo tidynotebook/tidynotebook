@@ -185,7 +185,14 @@ export function createChannelTransport(
         },
       );
       outgoing.on('error', (error) =>
-        resolve(error instanceof RefusedAddress ? refused : { kind: 'retry' }),
+        resolve(
+          error instanceof RefusedAddress
+            ? refused
+            : {
+                kind: 'retry',
+                failure: signal.aborted ? 'timeout' : 'network',
+              },
+        ),
       );
       outgoing.end(input.body);
     });

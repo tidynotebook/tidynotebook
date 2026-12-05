@@ -103,3 +103,43 @@ await test('notification clicks reuse an app window and open one when none exist
   await openNotification(url, clients);
   assert.deepEqual(calls, ['focus', url, 'open ' + url]);
 });
+
+await test('the worker reports a receipt after display and retries a temporary receipt failure', async () => {
+  const id = '67bdf601-59f8-46ea-baaf-4aba4c9298aa';
+  const receipt = id + '.' + 'A'.repeat(43);
+  const images = { icon: '/icon.png', badge: '/badge.png' };
+  const message = {
+    title: 'Reminder',
+    body: 'Due today',
+    tag: id,
+    url: '/w/' + id + '/tasks/today/' + id,
+    receipt,
+  };
+  const calls: string[] = [];
+  let failDisplay = true;
+  let status = 503;
+  const scope: PushScope = {
+    location: { origin: 'https://notes.example' },
+    registration: {
+      async showNotification() {
+        calls.push('display');
+        if (failDisplay) throw new Error('Display permission is unavailable.');
+      },
+    },
+    navigator: {},
+    async fetch(input, init) {
+      assert.equal(input, '/api/notification-receipt');
+      assert.equal(init.credentials, 'omit');
+      assert.equal(init.body, JSON.stringify({ receipt }));
+      calls.push('receipt');
+      const response = new Response(null, { status });
+      status = 204;
+      return response;
+    },
+  };
+  await assert.rejects(showPushMessage(message, scope, images));
+  assert.deepEqual(calls, ['display']);
+  failDisplay = false;
+  await showPushMessage(message, scope, images);
+  assert.deepEqual(calls, ['display', 'display', 'receipt', 'receipt']);
+});

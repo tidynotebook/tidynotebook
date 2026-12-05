@@ -8,11 +8,16 @@ export interface NotificationMessage {
   readonly priority: Priority;
   readonly timestamp?: number;
   readonly badge?: number;
+  readonly receipt?: string;
 }
 
 export type SendResult = (
   | { readonly kind: 'accepted' }
-  | { readonly kind: 'retry'; readonly afterSeconds?: number }
+  | {
+      readonly kind: 'retry';
+      readonly afterSeconds?: number;
+      readonly failure?: 'timeout' | 'network';
+    }
   | { readonly kind: 'gone' | 'refused'; readonly reason: string }
 ) & { readonly statusCode?: number | undefined };
 
@@ -40,9 +45,21 @@ export interface ChannelAdapter<Signal> {
 export interface Dispatch {
   readonly kind: string;
   readonly deliveryId?: string;
+  readonly receiptId?: string | null;
+  readonly received?: boolean;
   readonly message: NotificationMessage;
   readonly publicConfig: unknown;
   readonly sealedConfig: string;
+}
+
+export interface NotificationHealth {
+  readonly overdueSchedules: number;
+  readonly overdueDeliveries: number;
+  readonly missedSchedules: number;
+  readonly failedAttempts: number;
+  readonly deadLetters: number;
+  readonly acceptedWithoutReceipt: number;
+  readonly maxDispatchLagSeconds: number;
 }
 
 export interface NotificationWork {

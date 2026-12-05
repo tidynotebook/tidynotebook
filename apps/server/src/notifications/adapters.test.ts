@@ -81,10 +81,31 @@ await test('the channel transport separates public addresses from approved priva
   }
   assert.equal(channelResponse(302, undefined).kind, 'refused');
   assert.equal(channelResponse(410, undefined).kind, 'gone');
+  assert.equal(channelResponse(400, undefined).kind, 'refused');
+  assert.deepEqual(channelResponse(503, undefined), { kind: 'retry' });
   assert.deepEqual(channelResponse(429, '120'), {
     kind: 'retry',
     afterSeconds: 120,
   });
+});
+
+await test('an expired request records a timeout without a provider response', async () => {
+  const send = createChannelTransport([]);
+  const signal = AbortSignal.abort(
+    new DOMException('Test timeout', 'TimeoutError'),
+  );
+  assert.deepEqual(
+    await send(
+      {
+        kind: 'webpush',
+        url: 'https://push.example.com/test',
+        body: Buffer.alloc(0),
+        headers: {},
+      },
+      signal,
+    ),
+    { kind: 'retry', failure: 'timeout' },
+  );
 });
 await test('the socket receives a single checked DNS answer and rejects mixed public and private answers', async () => {
   let lookups = 0;
@@ -155,6 +176,37 @@ await test('Web Push encrypts the payload and signs the request before it reache
     'gone',
   );
   assert.equal(calls, 1);
+});
+
+await test('Web Push groups retries for one delivery without grouping separate reminders', async () => {
+  const vapid = { ...pair(), subject: 'mailto:admin@example.com' };
+  const topics: unknown[] = [];
+  const adapter = createWebPushAdapter(vapid, async ({ headers }) => {
+    topics.push(headers['Topic']);
+    return { kind: 'accepted' };
+  });
+  const config = adapter.validate({
+    browser: 'Browser',
+    endpoint: 'https://push.example.com/test',
+    keys: {
+      auth: randomBytes(16).toString('base64url'),
+      p256dh: pair().publicKey,
+    },
+  });
+  const message = {
+    title: 'Reminder',
+    body: 'Due 09:00',
+    url: '/',
+    tag: 'task',
+    priority: 4,
+  } as const;
+  const signal = new AbortController().signal;
+  for (const delivery of ['first', 'first', 'second']) {
+    await adapter.send(message, config, signal, delivery);
+  }
+  assert.match(String(topics[0]), /^[A-Za-z0-9_-]{32}$/);
+  assert.equal(topics[0], topics[1]);
+  assert.notEqual(topics[0], topics[2]);
 });
 
 await test('Web Push requests immediate delivery at every task priority and keeps the reminder expiry', async (t) => {

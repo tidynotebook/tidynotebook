@@ -107,6 +107,7 @@ await test('one 15 second cycle computes and plans before sending every due deli
       },
     },
     (job) => assert.fail(job),
+    1,
   );
   await setImmediate();
   assert.deepEqual(calls, [
@@ -124,4 +125,28 @@ await test('one 15 second cycle computes and plans before sending every due deli
   t.mock.timers.tick(15_000);
   await setImmediate();
   assert.equal(calls.length, 3);
+});
+
+await test('a stalled provider does not block other sends on the same worker', async () => {
+  const slow = Promise.withResolvers<boolean>();
+  let claimed = 0;
+  const stop = startNotificationJobs(
+    {
+      compute: async () => 0,
+      plan: async () => 0,
+      send: async () => {
+        claimed += 1;
+        return claimed === 1 ? slow.promise : claimed === 2;
+      },
+    },
+    (job) => assert.fail(job),
+    2,
+  );
+  try {
+    await setImmediate();
+    assert.equal(claimed, 3);
+  } finally {
+    slow.resolve(false);
+    await stop();
+  }
 });

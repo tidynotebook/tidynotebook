@@ -72,6 +72,11 @@ import {
   startNotificationJobs,
 } from './jobs/notifications.ts';
 import { notificationProviders } from './notifications/providers.ts';
+import { startNotificationHealth } from './notifications/health.ts';
+import {
+  createNotificationReceipts,
+  mountNotificationReceipt,
+} from './notifications/receipts.ts';
 import { seedWelcomeNote } from './auth/welcome-note.ts';
 import { readProperty } from './values.ts';
 import { createMcpProtocol } from './mcp/protocol.ts';
@@ -1360,11 +1365,20 @@ async function composeApp(
     notifications.adapters.map((adapter) => adapter.kind),
   );
   opened.push(() => notificationWork.close());
+  const receipts = createNotificationReceipts(config.authSecret);
+  mountNotificationReceipt(app, receipts, notificationWork.recordReceipt);
+  const stopNotificationHealth = startNotificationHealth(
+    app,
+    notificationWork.health,
+    (health) => logger.emit('notifications.health', health),
+  );
+  opened.push(stopNotificationHealth);
   const stopNotifications = startNotificationJobs(
     createNotificationJobs(
       notificationWork,
       notifications.adapters,
       createNotificationChannelSeal(config.authSecret),
+      receipts.issue,
     ),
     (job) => logger.emit('maintenance.failed', { job }),
   );
@@ -1381,6 +1395,7 @@ async function composeApp(
         await liveCluster.close();
         clearInterval(cleanupTimer);
         await stopNotifications();
+        await stopNotificationHealth();
         await notificationWork.close();
         await auth.close();
         await authPool.end();

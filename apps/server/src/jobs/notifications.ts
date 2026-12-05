@@ -9,12 +9,14 @@ export function createNotificationJobs(
   store: NotificationWork,
   adapters: readonly ChannelAdapter<AbortSignal>[],
   seal: Seal,
+  issueReceipt?: (id: string) => string,
 ) {
   const registry = new Map(adapters.map((adapter) => [adapter.kind, adapter]));
 
   async function deliver(token: string): Promise<SendResult | null> {
     const dispatch = await store.beginDispatch(token);
     if (!dispatch) return null;
+    if (dispatch.received) return { kind: 'accepted' };
     const adapter = registry.get(dispatch.kind);
     if (!adapter) return { kind: 'retry' };
     const plain = seal.open(dispatch.sealedConfig);
@@ -25,15 +27,20 @@ export function createNotificationJobs(
     } catch {
       return { kind: 'gone', reason: 'Enter the channel settings again.' };
     }
+    const signal = AbortSignal.timeout(20_000);
     try {
       return await adapter.send(
-        dispatch.message,
+        dispatch.receiptId && issueReceipt
+          ? { ...dispatch.message, receipt: issueReceipt(dispatch.receiptId) }
+          : dispatch.message,
         { public: dispatch.publicConfig, secret },
-        AbortSignal.timeout(20_000),
+        signal,
         dispatch.deliveryId,
       );
     } catch {
-      return { kind: 'retry' };
+      return signal.aborted
+        ? { kind: 'retry', failure: 'timeout' }
+        : { kind: 'retry' };
     }
   }
 
@@ -53,6 +60,7 @@ export function createNotificationJobs(
 export function startNotificationJobs(
   jobs: ReturnType<typeof createNotificationJobs>,
   failed: (job: 'schedules' | 'planner' | 'sender') => void,
+  senders = 4,
 ) {
   let stopping = false;
   let planning: Promise<void> | undefined;
@@ -62,20 +70,26 @@ export function startNotificationJobs(
   async function drain() {
     do {
       sendRequested = false;
-      while (!stopping && (await jobs.send())) {
-        // Each attempt releases its claim before the next one starts.
-      }
+      await Promise.all(
+        Array.from({ length: senders }, async () => {
+          try {
+            while (!stopping && (await jobs.send())) {
+              // Each sender releases its claim before it takes another.
+            }
+          } catch {
+            failed('sender');
+          }
+        }),
+      );
     } while (sendRequested && !stopping);
   }
 
   function wakeSender() {
     sendRequested = true;
-    sending ??= drain()
-      .catch(() => failed('sender'))
-      .finally(() => {
-        sending = undefined;
-        if (sendRequested && !stopping) wakeSender();
-      });
+    sending ??= drain().finally(() => {
+      sending = undefined;
+      if (sendRequested && !stopping) wakeSender();
+    });
   }
 
   async function plan() {

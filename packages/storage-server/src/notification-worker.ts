@@ -1,14 +1,21 @@
-import type { Dispatch, NotificationWork } from '@notesapp/core';
+import type {
+  Dispatch,
+  NotificationHealth,
+  NotificationWork,
+} from '@notesapp/core';
 import { notificationWorkerUrl } from './notification-worker-role.ts';
 import { openPool, poolSizes } from './pool.ts';
 
 export function openNotificationWork(
   runtimeUrl: string,
   kinds: readonly string[] = ['ntfy', 'webpush'],
-): NotificationWork & { close(): Promise<void> } {
+) {
   const pool = openPool({
     connectionString: notificationWorkerUrl(runtimeUrl),
     max: poolSizes.notifications,
+    connectionTimeoutMillis: 3_000,
+    statement_timeout: 5_000,
+    query_timeout: 8_000,
   });
   return {
     async computeSchedules() {
@@ -39,16 +46,30 @@ export function openNotificationWork(
     },
     async recordDeliveryResult(token, result) {
       await pool.query(
-        'select public.record_delivery_result($1, $2, $3, $4, $5)',
+        'select public.record_delivery_result($1, $2, $3, $4, $5, $6)',
         [
           token,
           result.kind,
           result.kind === 'retry' ? (result.afterSeconds ?? null) : null,
           'reason' in result ? result.reason : null,
           result.statusCode ?? null,
+          result.kind === 'retry' ? (result.failure ?? null) : null,
         ],
       );
     },
+    async recordReceipt(id: string) {
+      await pool.query('select public.record_notification_receipt($1)', [id]);
+    },
+    async health() {
+      const answer = await pool.query<{ health: NotificationHealth }>(
+        'select public.notification_delivery_health() as health',
+      );
+      return answer.rows[0]?.health;
+    },
     close: () => pool.end(),
+  } satisfies NotificationWork & {
+    recordReceipt(id: string): Promise<void>;
+    health(): Promise<NotificationHealth | undefined>;
+    close(): Promise<void>;
   };
 }

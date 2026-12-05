@@ -2,6 +2,7 @@ import { notificationAddress } from './routing.ts';
 
 export interface PushScope {
   readonly location: { readonly origin: string };
+  fetch?(input: string, init: RequestInit): Promise<Response>;
   readonly registration: {
     showNotification(
       title: string,
@@ -12,6 +13,28 @@ export interface PushScope {
     setAppBadge?(count: number): Promise<void>;
     clearAppBadge?(): Promise<void>;
   };
+}
+
+async function acknowledge(scope: PushScope, payload: object): Promise<void> {
+  if (
+    !scope.fetch ||
+    !('receipt' in payload) ||
+    typeof payload.receipt !== 'string' ||
+    !/^[a-f0-9-]{36}\.[A-Za-z0-9_-]{43}$/.test(payload.receipt)
+  )
+    return;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await scope
+      .fetch('/api/notification-receipt', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ receipt: payload.receipt }),
+        credentials: 'omit',
+        signal: AbortSignal.timeout(4_000),
+      })
+      .catch(() => undefined);
+    if (response && response.status < 500) return;
+  }
 }
 export async function showPushMessage(
   payload: unknown,
@@ -59,7 +82,9 @@ export async function showPushMessage(
       : {}),
   };
   await Promise.all([
-    scope.registration.showNotification(payload.title, options),
+    scope.registration
+      .showNotification(payload.title, options)
+      .then(() => acknowledge(scope, payload)),
     (badge === null
       ? undefined
       : badge === 0
