@@ -43,6 +43,10 @@ await test('a known refusal code reads as one sentence', () => {
     parkedSaveReason('save_refused', 'deleted_remotely'),
     'The note was deleted on the server.',
   );
+  assert.equal(
+    parkedSaveReason('save_refused', 'quota_exceeded'),
+    'Your account is out of storage. Free space or change plans, then retry.',
+  );
   // Work of release 0.4 that the upgrade could not place (record 0088).
   assert.equal(
     parkedSaveReason('save_refused', 'unplaced_work'),
