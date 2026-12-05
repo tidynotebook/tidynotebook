@@ -7,6 +7,16 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.35.2 - 2026-12-05
+
+### Fixed
+
+- Let hosted billing confirm which plan write applied the current controls after a lost response. A display refresh preserves the receipt. ([PR 820](https://github.com/tidynotebook/tidynotebook/pull/820))
+
+### Operator changes
+
+- Run database migration `0065` before switching traffic. The operator API returns the receipt in an optional response header. Locks from before the migration have no receipt. ([PR 820](https://github.com/tidynotebook/tidynotebook/pull/820))
+
 ## 0.35.1 - 2026-12-05
 
 ### Fixed
