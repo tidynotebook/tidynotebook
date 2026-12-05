@@ -20,6 +20,7 @@ test('both local clients use the requested address and the same skill and icons'
   const url = 'http://127.0.0.1:40321/mcp';
   try {
     execFileSync(process.execPath, [script, '--local', output, url]);
+    /** @param {string} path */
     const readMcp = async (path) =>
       JSON.parse(await readFile(join(output, path), 'utf8')).mcpServers[
         'tidy-notebook'

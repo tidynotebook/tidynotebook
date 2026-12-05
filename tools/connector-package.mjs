@@ -6,7 +6,9 @@ import { format } from 'prettier';
 const source = fileURLToPath(
   new URL('../integrations/tidy-notebook/', import.meta.url),
 );
+/** @param {unknown} value */
 const jsonText = (value) => JSON.stringify(value, null, 2) + '\n';
+/** @param {string} path */
 const readJson = async (path) =>
   JSON.parse(await readFile(join(source, path), 'utf8'));
 const plugin = await readJson('plugin.json');
@@ -32,6 +34,7 @@ const claude = {
   termsOfServiceUrl: listing.termsOfServiceURL,
 };
 
+/** @param {string} url */
 function claudeMcp(url) {
   return { mcpServers: { [plugin.name]: { type: 'http', url } } };
 }
