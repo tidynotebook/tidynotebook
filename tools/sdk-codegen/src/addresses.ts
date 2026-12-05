@@ -21,6 +21,7 @@ export type BrowserAddress = {
   readonly path: string;
   /** The path parameters, in the order of the path. */
   readonly pathParameters: readonly string[];
+  readonly queryParameters: readonly string[];
 };
 
 const methods = [
@@ -84,20 +85,34 @@ export function readBrowserAddresses(
         fail(`${id} is a ${method.toUpperCase()}, and a browser reads a GET.`);
       if (operation['requestBody'] !== undefined)
         fail(`${id} takes a request body, which a browser does not send.`);
-      const required = requiredOutsideThePath([
+      const parameters = [
         ...list(pathItem['parameters']),
         ...list(operation['parameters']),
-      ]);
+      ];
+      const required = requiredOutsideThePath(parameters);
       if (required.length > 0)
         fail(
           `${id} requires ${required.join(', ')}, which a browser does not send.`,
         );
+      const queryParameters = parameters.flatMap((parameter) => {
+        const entry = record(parameter);
+        if (entry?.['in'] !== 'query') return [];
+        const name = entry['name'];
+        if (
+          typeof name !== 'string' ||
+          record(entry['schema'])?.['type'] !== 'string' ||
+          (entry['style'] !== undefined && entry['style'] !== 'form')
+        )
+          fail(`${id} has an unsupported query parameter ${String(name)}.`);
+        return [name];
+      });
       addresses.push({
         id,
         path,
         pathParameters: [...path.matchAll(/\{([^}]+)\}/g)].map(
           (match) => match[1] ?? '',
         ),
+        queryParameters,
       });
     }
   }
@@ -109,12 +124,29 @@ export function emitAddressModule(
   addresses: readonly BrowserAddress[],
 ): string {
   const builders = addresses.map((address) => {
-    const parameters =
+    const pathParameter =
       address.pathParameters.length === 0
         ? ''
         : `path: { ${address.pathParameters
             .map((name) => `readonly ${name}: string`)
             .join('; ')} }`;
+    const queryNames = address.queryParameters.map((name) =>
+      JSON.stringify(name),
+    );
+    const queryParameter =
+      queryNames.length === 0
+        ? ''
+        : `query?: { ${queryNames.map((name) => `readonly ${name}?: string`).join('; ')} }`;
+    const parameters = [pathParameter, queryParameter]
+      .filter(Boolean)
+      .join(', ');
+    const search =
+      queryNames.length === 0
+        ? ''
+        : `const params = new URLSearchParams();
+  ${queryNames.map((name) => `if (query?.[${name}] !== undefined) params.set(${name}, query[${name}]);`).join('\n  ')}
+  const search = params.size === 0 ? '' : '?' + params.toString();
+  `;
     const template = address.path.replace(
       /\{([^}]+)\}/g,
       (_match, name: string) => `\${segment(path.${name})}`,
@@ -125,7 +157,7 @@ export function emitAddressModule(
  * 0178), from the base URL of the client.
  */
 export function ${address.id}Address(${parameters}): string {
-  return \`\${client.getConfig().baseUrl ?? ''}${template}\`;
+  ${search}return \`\${client.getConfig().baseUrl ?? ''}${template}${search === '' ? '' : '${search}'}\`;
 }
 `;
   });

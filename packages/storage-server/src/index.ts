@@ -143,7 +143,7 @@ export {
   type AccountSeed,
   type WorkspaceSeed,
 } from './provision.ts';
-export { writeChargeBytes } from './workspace-store/sync-repository.ts';
+export { writeChargeBytes } from './workspace-store/sync-quota.ts';
 
 export {
   oauthAccessToken,

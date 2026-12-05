@@ -57,50 +57,7 @@ import {
   updateAcceptedIndexes,
 } from './portable-links.ts';
 
-/**
- * Bytes charged for the metadata of one accepted revision.
- *
- * The charge covers the revision row, its parent rows, its incremental sync
- * record, and its entry in the stored mutation receipt, which repeats the
- * accepted record so a retry can be answered without a read.
- */
-const revisionOverheadBytes = 1024n;
-
-/** Bytes charged for one retained mutation receipt. */
-const receiptOverheadBytes = 512n;
-
-/**
- * Quota headroom that only a control operation may use.
- *
- * A changeset that adds no new content is a control operation: a deletion, a
- * rename, or a restore of content that the workspace already holds. Such an
- * operation may use the whole limit of the owner account, so a full account
- * stays manageable. A changeset that adds content must fit below the limit
- * minus this reserve, so the headroom cannot be consumed by new content
- * (record 0112).
- */
-const controlReserveBytes = 1n << 20n;
-
-/**
- * The bytes that `changesets` changesets of `revisions` new revisions and
- * `contentBytes` new content charge to the owner, by the rule of the write
- * below. An import reads it to check the room of the owner before its first
- * commit (record 0170).
- */
-export function writeChargeBytes(
-  contentBytes: bigint,
-  revisions: number,
-  changesets: number,
-): bigint {
-  return (
-    contentBytes +
-    BigInt(revisions) * revisionOverheadBytes +
-    BigInt(changesets) * receiptOverheadBytes
-  );
-}
-
-/** The headroom of the owner that a write of new content must leave. */
-export const contentWriteReserveBytes = controlReserveBytes;
+import { contentWriteReserveBytes, writeChargeBytes } from './sync-quota.ts';
 
 /** The SHA-256 digest of UTF-8 Markdown, in lower case hexadecimal. */
 function markdownDigest(text: string): string {
@@ -596,10 +553,7 @@ async function writeChangeset(
   // live in PostgreSQL beside the Markdown, so they count as text, and the
   // bytes of an attachment count toward the storage limit alone (record
   // 0189).
-  const addedBytes =
-    contentBytes +
-    BigInt(input.revisions.length) * revisionOverheadBytes +
-    receiptOverheadBytes;
+  const addedBytes = writeChargeBytes(contentBytes, input.revisions.length, 1);
   const textBytes = addedBytes - attachmentBytes;
   // The limit belongs to the account that owns the workspace, and the owner
   // pays for every workspace it owns (record 0112). The read takes the lock of
@@ -646,7 +600,7 @@ async function writeChangeset(
   const control =
     contentBytes === 0n &&
     input.revisions.every((revision) => revision.deleted);
-  const reserve = control ? 0n : controlReserveBytes;
+  const reserve = control ? 0n : contentWriteReserveBytes;
   const aboveQuota =
     usage.bytesUsed + addedBytes > usage.limitBytes - reserve ||
     (usage.textLimitBytes !== null &&
@@ -655,7 +609,7 @@ async function writeChangeset(
   if (
     aboveQuota &&
     control &&
-    textBytes <= controlReserveBytes &&
+    textBytes <= contentWriteReserveBytes &&
     locked.every((row) => !row.deleted) &&
     locked.length === fileIds.length &&
     input.revisions.length === fileIds.length
@@ -672,8 +626,10 @@ async function writeChangeset(
   // owner. A member can therefore not raise its own quota or reset the commit
   // order.
   await client.query(
-    'select notesapp_add_usage($1, $2::bigint, $3::bigint, $4)',
-    [workspaceId, textBytes.toString(), attachmentBytes.toString(), reclaiming],
+    reclaiming
+      ? 'select notesapp_add_usage($1, $2::bigint, $3::bigint, true)'
+      : 'select notesapp_add_usage($1, $2::bigint, $3::bigint)',
+    [workspaceId, textBytes.toString(), attachmentBytes.toString()],
   );
   const allocated = await client.query<{ cursor: string }>(
     'select notesapp_next_cursor($1) as cursor',
