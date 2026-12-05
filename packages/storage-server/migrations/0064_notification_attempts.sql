@@ -17,19 +17,22 @@ CREATE INDEX "notification_attempts_started_idx" ON "notification_attempts" USIN
 CREATE OR REPLACE FUNCTION public.begin_dispatch(token uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE dispatch jsonb;
-  delivery_id text;
+  delivery record;
 BEGIN
   dispatch := public.notesapp_begin_dispatch(token);
   IF dispatch IS NULL THEN RETURN NULL; END IF;
-  INSERT INTO public.notification_attempts
-    (workspace_id,schedule_id,generation,channel_id,attempt,scheduled_at,started_at)
-  SELECT d.workspace_id,d.schedule_id,d.generation,d.channel_id,d.attempt,s.instant,clock_timestamp()
-    FROM public.notification_deliveries d
-    JOIN public.reminder_schedule s ON (s.workspace_id,s.id)=(d.workspace_id,d.schedule_id)
-    WHERE d.claim_token=token
-  RETURNING schedule_id::text || '_' || generation::text || '_' || channel_id::text
-    INTO STRICT delivery_id;
-  RETURN dispatch || jsonb_build_object('deliveryId', delivery_id);
+  SELECT d.workspace_id,d.schedule_id,d.generation,d.channel_id,d.attempt INTO STRICT delivery
+    FROM public.notification_deliveries d WHERE d.claim_token=token;
+  BEGIN
+    INSERT INTO public.notification_attempts
+      (workspace_id,schedule_id,generation,channel_id,attempt,scheduled_at,started_at)
+    SELECT delivery.workspace_id,delivery.schedule_id,delivery.generation,delivery.channel_id,delivery.attempt,s.instant,clock_timestamp()
+      FROM public.reminder_schedule s WHERE (s.workspace_id,s.id)=(delivery.workspace_id,delivery.schedule_id);
+  EXCEPTION WHEN query_canceled OR OTHERS THEN
+    NULL;
+  END;
+  RETURN dispatch || jsonb_build_object('deliveryId',
+    delivery.schedule_id::text || '_' || delivery.generation::text || '_' || delivery.channel_id::text);
 END;
 $$;
 --> statement-breakpoint
@@ -44,10 +47,15 @@ BEGIN
   SELECT d.workspace_id,d.schedule_id,d.generation,d.channel_id,d.attempt INTO delivery
     FROM public.notification_deliveries d WHERE d.claim_token=token AND d.state='dispatching';
   PERFORM public.notesapp_record_delivery_result(token,result,after_seconds,reason);
-  UPDATE public.notification_attempts a SET finished_at=clock_timestamp(), status_code=http_status, outcome=result
-    WHERE (a.workspace_id,a.schedule_id,a.generation,a.channel_id,a.attempt)=
-      (delivery.workspace_id,delivery.schedule_id,delivery.generation,delivery.channel_id,delivery.attempt)
-      AND a.finished_at IS NULL;
+  BEGIN
+    UPDATE public.notification_attempts a SET finished_at=clock_timestamp(), status_code=http_status, outcome=result
+      WHERE (a.workspace_id,a.schedule_id,a.generation,a.channel_id,a.attempt)=
+        (delivery.workspace_id,delivery.schedule_id,delivery.generation,delivery.channel_id,delivery.attempt)
+        AND a.finished_at IS NULL;
+  EXCEPTION WHEN query_canceled OR OTHERS THEN
+    -- The outbox result must survive a failure to write diagnostics.
+    NULL;
+  END;
 END;
 $$;
 --> statement-breakpoint
@@ -71,15 +79,19 @@ REVOKE EXECUTE ON FUNCTION public.notesapp_plan_due_schedules() FROM notesapp_wo
 CREATE FUNCTION public.plan_due_schedules() RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-  WITH expired AS (
-    SELECT a.workspace_id,a.schedule_id,a.generation,a.channel_id,a.attempt
-      FROM public.notification_attempts a
-      WHERE a.started_at < now()-interval '168 hours'
-      ORDER BY a.started_at LIMIT 256 FOR UPDATE SKIP LOCKED
-  )
-  DELETE FROM public.notification_attempts a USING expired e
+  BEGIN
+    WITH expired AS (
+      SELECT a.workspace_id,a.schedule_id,a.generation,a.channel_id,a.attempt
+        FROM public.notification_attempts a
+        WHERE a.started_at < now()-interval '168 hours'
+        ORDER BY a.started_at LIMIT 256 FOR UPDATE SKIP LOCKED
+    )
+    DELETE FROM public.notification_attempts a USING expired e
     WHERE (a.workspace_id,a.schedule_id,a.generation,a.channel_id,a.attempt)=
       (e.workspace_id,e.schedule_id,e.generation,e.channel_id,e.attempt);
+  EXCEPTION WHEN query_canceled OR OTHERS THEN
+    NULL;
+  END;
   RETURN public.notesapp_plan_due_schedules();
 END;
 $$;

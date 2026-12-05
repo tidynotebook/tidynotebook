@@ -235,6 +235,77 @@ await test('a reminder keeps its generation and its deliveries across device zon
   assert.equal((await schedule())[0]?.state, 'stale');
 });
 
+await test('a diagnostics write failure cannot roll back an accepted delivery', async (t) => {
+  const db = await createDisposableDatabase();
+  const owner = randomUUID();
+  const workspace = randomUUID();
+  const task = randomUUID();
+  const sql = await openSession(db.migrationUrl);
+  const jobs = openNotificationWork(db.runtimeUrl, ['webpush']);
+  t.after(async () => {
+    try {
+      await Promise.all([sql.close(), jobs.close()]);
+    } finally {
+      await db.destroy();
+    }
+  });
+  await seedWorkspace(db, workspace, [{ accountId: owner, role: 'owner' }]);
+  await sql.query(
+    "insert into account_preferences(account_id,time_zone) values($1,'UTC') on conflict(account_id) do update set time_zone='UTC'",
+    [owner],
+  );
+  await sql.query(
+    `insert into tasks(workspace_id,id,title,occurrence_id,position,assignee_id,created_by,revision,field_revisions,due_date,due_time)
+    values ($1,$2,'Reminder',gen_random_uuid(),'a',$3,$3,1,'{}',(now() at time zone 'UTC')::date,to_char(now() at time zone 'UTC','HH24:MI'))`,
+    [workspace, task, owner],
+  );
+  await sql.query(
+    "insert into task_reminders(workspace_id,task_id,id,kind) values($1,$2,gen_random_uuid(),'automatic')",
+    [workspace, task],
+  );
+  await sql.query(
+    `insert into task_events(workspace_id,task_id,revision,account_id,command,changed_fields)
+    values($1,$2,1,$3,'create','["due"]')`,
+    [workspace, task, owner],
+  );
+  await sql.query(
+    `insert into notification_channels(account_id,id,kind,name,public_config,sealed_config)
+    values($1,gen_random_uuid(),'webpush','Browser','{}','sealed')`,
+    [owner],
+  );
+  await jobs.computeSchedules();
+  assert.equal(await jobs.planDueSchedules(), 1);
+  const token = await jobs.claimDelivery();
+  assert.ok(token);
+  assert.ok(await jobs.beginDispatch(token));
+  await sql.query(`create function refuse_attempt_update() returns trigger
+    language plpgsql as $$ begin raise exception 'Diagnostics storage is full' using errcode = '53100'; end $$`);
+  await sql.query(`create trigger refuse_attempt_update before update on notification_attempts
+    for each row execute function refuse_attempt_update()`);
+
+  await jobs.recordDeliveryResult(token, { kind: 'accepted', statusCode: 201 });
+
+  assert.deepEqual(
+    await sql.query(
+      'select state,attempt,claim_token from notification_deliveries',
+    ),
+    [{ state: 'accepted', attempt: 1, claim_token: null }],
+  );
+  assert.deepEqual(
+    await sql.query(
+      'select last_success is not null as accepted from notification_channels',
+    ),
+    [{ accepted: true }],
+  );
+  assert.deepEqual(
+    await sql.query(
+      'select finished_at,status_code from notification_attempts',
+    ),
+    [{ finished_at: null, status_code: null }],
+  );
+  assert.equal(await jobs.claimDelivery(), null);
+});
+
 await test('dispatch checks task and channel changes, expires claims, retries and spends an absolute reminder once', async (t) => {
   const database = await createDisposableDatabase();
   const owner = randomUUID(),

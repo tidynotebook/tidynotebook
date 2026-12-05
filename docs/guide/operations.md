@@ -565,4 +565,5 @@ credentials are absent. A provider acceptance confirms the server handoff.
 The phone's display time comes from the device.
 
 The reminder planner removes attempt rows after seven days. Deleting a
-delivery also removes its attempt rows.
+delivery also removes its attempt rows. If a diagnostics write fails, the
+reminder can still complete and its attempt record can be incomplete or absent.

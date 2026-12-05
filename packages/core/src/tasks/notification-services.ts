@@ -298,8 +298,6 @@ export const notificationServices: readonly NotificationService[] = [
     kind: 'pushover',
     name: 'Pushover',
     description: 'Get task reminders through Pushover.',
-    notice:
-      'Pushover sends task reminders with high priority, which bypasses Pushover quiet hours.',
     fields: [
       tokenField(
         'userKey',
@@ -322,7 +320,7 @@ export const notificationServices: readonly NotificationService[] = [
         token: field('applicationToken'),
         title: shortText(message.title, 250),
         message: message.body,
-        priority: 1,
+        priority: 0,
         url: click,
         url_title: 'Open task',
       });

@@ -155,7 +155,7 @@ await test('Pushover, Telegram, Discord, Slack and Teams send literal text and c
       token: applicationToken,
       title: message.title,
       message: message.body,
-      priority: 1,
+      priority: 0,
       url: link,
       url_title: 'Open task',
     });
