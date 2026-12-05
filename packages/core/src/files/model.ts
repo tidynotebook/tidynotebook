@@ -368,6 +368,7 @@ export type DomainErrorCode =
   | 'mail_password_required'
   | 'account_locked'
   | 'controls_changed'
+  | 'hosted_plan_writer_fenced'
   | 'scheduled_removal_disabled';
 
 /**

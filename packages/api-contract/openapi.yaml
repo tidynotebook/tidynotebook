@@ -213,6 +213,10 @@ paths:
     $ref: './paths/api_operator_accounts_accountId_plan.yaml'
   /api/operator/accounts/{accountId}/seats:
     $ref: './paths/api_operator_accounts_accountId_seats.yaml'
+  /api/operator/hosted-plan-writer:
+    $ref: './paths/api_operator_hosted-plan-writer.yaml'
+  /api/operator/hosted-plan-writer/release:
+    $ref: './paths/api_operator_hosted-plan-writer_release.yaml'
   /api/operator/totals:
     $ref: './paths/api_operator_totals.yaml'
   /api/operator/events:

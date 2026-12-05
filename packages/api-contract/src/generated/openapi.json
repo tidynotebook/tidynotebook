@@ -3881,7 +3881,7 @@
       "put": {
         "operationId": "setOperatorHostedPlan",
         "summary": "Apply the hosted plan display of one account.",
-        "description": "Stores the display with the controls revision it applies to. A stale source or controls revision refuses the write. Controls in the same request apply atomically with the display.",
+        "description": "Stores the display with the controls revision it applies to. A stale source revision, controls revision, or writer epoch refuses the write. Every write needs the current epoch while the fence is active. Controls in the same request apply atomically with the display.",
         "tags": [
           "operator"
         ],
@@ -3918,7 +3918,14 @@
             "$ref": "#/components/responses/OperatorNotFound"
           },
           "409": {
-            "$ref": "#/components/responses/ControlsChanged"
+            "description": "The code controls_changed directs the writer to reread controls. The code hosted_plan_writer_fenced directs it to stop or claim a new epoch under the delivery lock.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
@@ -4073,6 +4080,156 @@
           },
           "404": {
             "$ref": "#/components/responses/OperatorNotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
+    "/api/operator/hosted-plan-writer": {
+      "post": {
+        "operationId": "claimOperatorHostedPlanWriter",
+        "summary": "Issue the next hosted plan writer epoch.",
+        "description": "Enables the writer fence and issues an epoch for the installation. A worker calls this after it takes its delivery lock and sends the returned epoch with each hosted plan write. Each claim replaces the previous epoch. While the fence is active, writes without the current epoch return hosted_plan_writer_fenced. Upgrading the schema alone keeps existing clients working.",
+        "tags": [
+          "operator"
+        ],
+        "security": [
+          {
+            "operatorToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current epoch for hosted plan writes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "writerEpoch"
+                  ],
+                  "properties": {
+                    "writerEpoch": {
+                      "$ref": "#/components/schemas/ControlRevision"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/OperatorNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
+    "/api/operator/hosted-plan-writer/release": {
+      "post": {
+        "operationId": "releaseOperatorHostedPlanWriter",
+        "summary": "Disable the hosted plan writer fence for rollback.",
+        "description": "Disables the fence for the named current epoch and records the time, epoch, reason, and authenticated operator principal. Repeating a release for the same inactive epoch preserves the original record. A later claim issues a higher epoch and activates the fence again.",
+        "tags": [
+          "operator"
+        ],
+        "security": [
+          {
+            "operatorToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "writerEpoch",
+                  "reason"
+                ],
+                "properties": {
+                  "writerEpoch": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/ControlRevision"
+                      }
+                    ],
+                    "description": "The current epoch returned by the claim."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "pattern": "\\S",
+                    "not": {
+                      "pattern": "[\\u0000-\\u001F\\u007F-\\u009F]"
+                    },
+                    "description": "Why the operator disables the fence. The audit record stores this text without control characters."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The fence is disabled for the named epoch."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/OperatorNotFound"
+          },
+          "409": {
+            "description": "The writer epoch changed. Stop and check the current rollout.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
@@ -15409,6 +15566,14 @@
         "properties": {
           "sourceRevision": {
             "$ref": "#/components/schemas/ControlRevision"
+          },
+          "writerEpoch": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ControlRevision"
+              }
+            ],
+            "description": "The current operator writer epoch. Omit only while the fence is inactive."
           },
           "plan": {
             "$ref": "#/components/schemas/HostedPlan"

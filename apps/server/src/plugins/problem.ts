@@ -100,6 +100,7 @@ export type ProblemCode =
   | 'mail_failed'
   | 'account_locked'
   | 'controls_changed'
+  | 'hosted_plan_writer_fenced'
   | 'scheduled_removal_disabled'
   | 'operator_off'
   | 'download_limit'
@@ -214,6 +215,7 @@ const titles: Readonly<Record<ProblemCode, string>> = {
   rate_limited: 'Too many attempts were made in a short time.',
   account_locked: 'The account is locked.',
   controls_changed: 'The controls of the account changed.',
+  hosted_plan_writer_fenced: 'The hosted plan writer epoch is no longer valid.',
   scheduled_removal_disabled:
     'This installation has stopped scheduled account removal.',
   operator_off: 'This installation serves no operator API.',
@@ -615,6 +617,7 @@ const domainStatus: Readonly<
   account_locked: { status: 423, code: 'account_locked' },
   // A write of the controls named an old revision (record 0189).
   controls_changed: { status: 409, code: 'controls_changed' },
+  hosted_plan_writer_fenced: { status: 409, code: 'hosted_plan_writer_fenced' },
   scheduled_removal_disabled: {
     status: 403,
     code: 'scheduled_removal_disabled',
@@ -705,6 +708,8 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
   scheduled_removal_disabled: titles.scheduled_removal_disabled,
   controls_changed:
     'The controls of the account changed after they were read. Read them again, then write the change.',
+  hosted_plan_writer_fenced:
+    'Stop this hosted plan writer. Claim a new epoch only while holding the delivery lock.',
 };
 
 /**

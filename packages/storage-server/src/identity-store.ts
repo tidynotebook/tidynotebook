@@ -1212,6 +1212,35 @@ export function openIdentityStore(
         return writeControls(client, accountId, revision, controls);
       },
 
+      async claimHostedPlanWriter() {
+        const { rows } = await client.query<{ epoch: string }>(
+          'select public.notesapp_claim_hosted_plan_writer()::text as epoch',
+        );
+        const epoch = Number(rows[0]?.epoch);
+        if (!Number.isSafeInteger(epoch) || epoch < 1)
+          throw new OperationalError(
+            'unexpected',
+            'Tidy Notebook: the hosted plan writer returned an invalid epoch.',
+          );
+        return epoch;
+      },
+
+      async releaseHostedPlanWriter(writerEpoch, reason) {
+        const { rows } = await client.query<{ released: boolean }>(
+          'select public.notesapp_release_hosted_plan_writer($1, $2) as released',
+          [writerEpoch, reason],
+        );
+        return rows[0]?.released === true;
+      },
+
+      async acceptsHostedPlanWriter(writerEpoch) {
+        const { rows } = await client.query<{ accepted: boolean }>(
+          'select public.notesapp_accepts_hosted_plan_writer($1) as accepted',
+          [writerEpoch ?? null],
+        );
+        return rows[0]?.accepted === true;
+      },
+
       async setHostedPlan(accountId, revision, display, controls) {
         assertUuid(accountId, 'the account');
         const parameters =
@@ -1221,18 +1250,20 @@ export function openIdentityStore(
         const { rows } = await client.query<{ outcome: string }>(
           `select notesapp_set_hosted_plan($1, $2::bigint, $3::account_standing,
             $4::timestamptz, $5::bigint, $6::bigint, $7::bigint, $8::bigint,
-            $9, $10, $11::integer, $12::jsonb, $13::bigint, $14::jsonb) as outcome`,
+            $9, $10, $11::integer, $12::jsonb, $13::bigint, $14::jsonb, $15::bigint) as outcome`,
           [
             accountId,
             ...parameters,
             display.sourceRevision,
             JSON.stringify(display.plan),
+            display.writerEpoch ?? null,
           ],
         );
         const outcome = rows[0]?.outcome;
         if (
           outcome === 'written' ||
           outcome === 'changed' ||
+          outcome === 'writer_fenced' ||
           outcome === 'missing' ||
           outcome === 'scheduled_removal_disabled'
         )

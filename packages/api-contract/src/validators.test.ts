@@ -569,12 +569,14 @@ await test('every operator operation takes the operator token alone', () => {
     operation.path.startsWith('/api/operator/'),
   );
   assert.deepEqual(operator.map((operation) => operation.id).sort(), [
+    'claimOperatorHostedPlanWriter',
     'findOperatorAccount',
     'listOperatorAccountEvents',
     'readOperatorAccount',
     'readOperatorAccountSeats',
     'readOperatorTotals',
     'redeemAccountHandoff',
+    'releaseOperatorHostedPlanWriter',
     'removeOperatorAccount',
     'setOperatorAccountControls',
     'setOperatorHostedPlan',

@@ -4,6 +4,7 @@ import type { InstallationRole } from './installation.ts';
 
 export type HostedPlanWrite = {
   readonly sourceRevision: number;
+  readonly writerEpoch?: number;
   readonly plan: unknown;
 };
 

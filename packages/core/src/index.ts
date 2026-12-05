@@ -138,6 +138,8 @@ export {
   redeemHandoff,
   removeOperatorAccount,
   setOperatorControls,
+  claimOperatorHostedPlanWriter,
+  releaseOperatorHostedPlanWriter,
   setOperatorHostedPlan,
   usageMonth,
 } from './identity/operator.ts';

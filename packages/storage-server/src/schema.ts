@@ -386,6 +386,14 @@ export const installationSettings = pgTable(
     scheduledAccountRemoval: boolean('scheduled_account_removal')
       .notNull()
       .default(true),
+    hostedPlanWriterEpoch: bigint('hosted_plan_writer_epoch', {
+      mode: 'number',
+    })
+      .notNull()
+      .default(0),
+    hostedPlanWriterActive: boolean('hosted_plan_writer_active')
+      .notNull()
+      .default(false),
     mailHost: text('mail_host'),
     mailPort: integer('mail_port'),
     mailSecurity: mailSecurity('mail_security'),
@@ -407,6 +415,10 @@ export const installationSettings = pgTable(
   (table) => [
     check('installation_settings_one_row', sql`${table.id}`),
     check(
+      'installation_hosted_plan_writer_epoch',
+      sql`${table.hostedPlanWriterEpoch} between 0 and 9007199254740991 and (not ${table.hostedPlanWriterActive} or ${table.hostedPlanWriterEpoch} > 0)`,
+    ),
+    check(
       'installation_settings_mail_check',
       sql`(${table.mailHost} is null and ${table.mailPort} is null and ${table.mailSecurity} is null and ${table.mailUsername} is null and ${table.mailPasswordSealed} is null and ${table.mailSender} is null) or coalesce((char_length(${table.mailHost}) between 1 and 253 and ${table.mailPort} between 1 and 65535 and ${table.mailSecurity} is not null and char_length(${table.mailSender}) between 3 and 320 and (${table.mailUsername} is null or char_length(${table.mailUsername}) between 1 and 320) and (${table.mailPasswordSealed} is null or ${table.mailUsername} is not null)), false)`,
     ),
@@ -417,6 +429,25 @@ export const installationSettings = pgTable(
     check(
       'installation_settings_privacy_check',
       sql`(${table.privacyKind} is null and ${table.privacyText} is null and ${table.privacyUrl} is null and ${table.privacyVersion} is null) or coalesce((char_length(${table.privacyVersion}) between 1 and 64 and ((${table.privacyKind} = 'text' and ${table.privacyUrl} is null and octet_length(${table.privacyText}) between 1 and 262144) or (${table.privacyKind} = 'address' and ${table.privacyText} is null and ${table.privacyUrl} ~ '^https?://' and char_length(${table.privacyUrl}) <= 2048))), false)`,
+    ),
+  ],
+);
+
+export const hostedPlanWriterReleases = pgTable(
+  'hosted_plan_writer_releases',
+  {
+    writerEpoch: bigint('writer_epoch', { mode: 'number' }).primaryKey(),
+    releasedAt: timestamp('released_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    actor: text('actor').notNull(),
+    reason: text('reason').notNull(),
+  },
+  (table) => [
+    check('hosted_plan_writer_release_actor', sql`${table.actor} = 'operator'`),
+    check(
+      'hosted_plan_writer_release_reason',
+      sql`char_length(${table.reason}) between 1 and 500 and ${table.reason} ~ '[^[:space:]]'`,
     ),
   ],
 );

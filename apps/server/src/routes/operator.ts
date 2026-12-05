@@ -8,6 +8,8 @@
  */
 import type { FastifyRequest } from 'fastify';
 import {
+  claimOperatorHostedPlanWriter,
+  releaseOperatorHostedPlanWriter,
   findOperatorAccount,
   listAccountEvents,
   readOperatorAccount,
@@ -21,7 +23,11 @@ import {
   type OperatorStore,
 } from '@notesapp/core';
 import { secretDigest } from '../auth/publication-secrets.ts';
-import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
+import {
+  noContent,
+  type HandlerMap,
+  type HandlerResult,
+} from '../plugins/register.ts';
 import { RequestContractError, unwrapDomain } from '../plugins/problem.ts';
 import { readProperty } from '../values.ts';
 import { controlsBody, controlsChangeOf } from './account-controls.ts';
@@ -134,8 +140,30 @@ export function createOperatorHandlers(
         ),
       ),
 
+    claimOperatorHostedPlanWriter: async (): Promise<HandlerResult> => ({
+      status: 200,
+      mediaType: jsonMediaType,
+      body: unwrapDomain(await claimOperatorHostedPlanWriter(store)),
+    }),
+
+    releaseOperatorHostedPlanWriter: async (
+      request,
+    ): Promise<HandlerResult> => {
+      const writerEpoch = readProperty(request.body, 'writerEpoch');
+      if (typeof writerEpoch !== 'number')
+        throw new RequestContractError('body', [
+          { path: '/writerEpoch', message: 'name the current writer epoch' },
+        ]);
+      const reason = readString(request.body, 'reason');
+      unwrapDomain(
+        await releaseOperatorHostedPlanWriter(store, writerEpoch, reason),
+      );
+      return noContent(204);
+    },
+
     setOperatorHostedPlan: async (request): Promise<HandlerResult> => {
       const sourceRevision = readProperty(request.body, 'sourceRevision');
+      const writerEpoch = readProperty(request.body, 'writerEpoch');
       const controls = readProperty(request.body, 'controls');
       if (
         typeof sourceRevision !== 'number' ||
@@ -151,7 +179,11 @@ export function createOperatorHandlers(
             store,
             readParameter(request, 'accountId'),
             controlsChangeOf(controls),
-            { sourceRevision, plan: readProperty(request.body, 'plan') },
+            {
+              sourceRevision,
+              plan: readProperty(request.body, 'plan'),
+              ...(typeof writerEpoch === 'number' ? { writerEpoch } : {}),
+            },
             Object.keys(controls).length > 1,
             clock(),
           ),

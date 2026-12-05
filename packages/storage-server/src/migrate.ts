@@ -11,6 +11,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import process from 'node:process';
+import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { DocumentService } from '@notesapp/core';
@@ -32,6 +33,7 @@ import {
 import { migratePortableMarkdown } from './portable-markdown-migration.ts';
 import { migrateNoteDocuments } from './note-document-migration.ts';
 import { migrateSearchIndex } from './search-index-migration.ts';
+import { postgresFailure } from './workspace-store/errors.ts';
 
 /** The name of the runtime role that the migration creates. */
 export const runtimeRole = 'notesapp_app';
@@ -52,15 +54,19 @@ export const authRole = 'notesapp_auth';
  * `migrations/meta/_journal.json`. The readiness probe compares its answer
  * with this constant, so one value describes the required set.
  */
-export const requiredSchemaVersion = 67;
+export const requiredSchemaVersion = 68;
 
 /**
  * One PostgreSQL advisory lock serializes every migration run.
  *
- * This is a session lock because Drizzle can commit between migration files.
+ * This is a session lock because migration work spans multiple transactions.
  * The fixed signed 64 bit key belongs only to the notesapp migration command.
  */
 const migrationLockKey = '6178626538595505297';
+
+const schemaLockTimeout = '250ms';
+const schemaMigrationAttempts = 5;
+const schemaRetryDelayMs = 100;
 
 /**
  * How many times a role password statement runs again after a catalog clash.
@@ -117,9 +123,35 @@ async function setRolePassword(
     } catch (error: unknown) {
       if (attempt >= rolePasswordAttempts || !isBusyCatalogRow(error))
         throw error;
-      const wait = attempt * 25;
-      await new Promise((accept) => setTimeout(accept, wait));
+      await setTimeout(attempt * 25);
     }
+  }
+}
+
+async function migrateSchema(client: pg.Client, folder: string): Promise<void> {
+  await client.query("select set_config('lock_timeout', $1, false)", [
+    schemaLockTimeout,
+  ]);
+  try {
+    const database = drizzle(client);
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        await migrate(database, { migrationsFolder: folder });
+        return;
+      } catch (error: unknown) {
+        const code = postgresFailure(error)?.code;
+        if (code !== '55P03' && code !== '40P01') throw error;
+        if (attempt === schemaMigrationAttempts)
+          throw new Error(
+            `Tidy Notebook: schema migrations could not acquire database locks after ${String(attempt)} attempts (PostgreSQL ${code}). Let active transactions finish, then run the migration again.`,
+            { cause: error },
+          );
+        // Drizzle rolls back all pending migrations before it returns the error.
+        await setTimeout(schemaRetryDelayMs * 2 ** (attempt - 1));
+      }
+    }
+  } finally {
+    await client.query('reset lock_timeout');
   }
 }
 
@@ -174,9 +206,7 @@ export async function runMigrations(run: MigrationRun): Promise<void> {
       migrationLockKey,
     ]);
     try {
-      await migrate(drizzle(client), {
-        migrationsFolder: run.migrationsFolder ?? migrationsFolder(),
-      });
+      await migrateSchema(client, run.migrationsFolder ?? migrationsFolder());
       for (const [role, password] of [
         [runtimeRole, run.runtimePassword],
         [authRole, run.authPassword],

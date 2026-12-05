@@ -7,6 +7,16 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.35.5 - 2026-12-06
+
+### Fixed
+
+- Reject hosted plan writes from a former billing worker after its successor claims the current writer epoch. ([PR 826](https://github.com/tidynotebook/tidynotebook/pull/826))
+
+### Operator changes
+
+- Run migration `0067` before switching traffic. Before the first writer claim, wait until every Core replica that serves Billing traffic runs v0.35.5 or later. Core v0.35.4 returns HTTP 400 for writes that include `writerEpoch`. While the fence is active, each hosted plan write must name the current epoch. Before you start an older writer, use the [writer rollback procedure](https://github.com/tidynotebook/tidynotebook/blob/main/docs/guide/upgrade.md#roll-back-a-hosted-plan-writer). ([PR 826](https://github.com/tidynotebook/tidynotebook/pull/826))
+
 ## 0.35.4 - 2026-12-06
 
 ### Fixed

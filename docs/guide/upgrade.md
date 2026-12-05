@@ -111,6 +111,11 @@ completes.
 
 ## Going back
 
+If you use hosted Billing and roll back to Core v0.35.4 or earlier, stop
+delivery and select a Billing release that works with the old Core before you
+restore it. Follow the combined sequence in
+[Roll back a hosted plan writer](#roll-back-a-hosted-plan-writer).
+
 There is no downward migration. To go back to the old release:
 
 Use a new, empty target. Do not reuse the upgraded database or start an old
@@ -170,6 +175,45 @@ can add.
 
 Do not copy a database without its attachments. Do not copy attachments
 without the database from the same moment. The two parts are one backup.
+
+## Roll back a hosted plan writer
+
+If you use an external service that writes hosted plans, keep Core on v0.35.5
+or later while you roll that service back. Use the operator token for the
+following API calls.
+
+1. Stop all hosted plan writers, let their requests drain, and hold their
+   shared delivery lock.
+2. Call `POST /api/operator/hosted-plan-writer` while you hold the delivery
+   lock. This fences former writers and gives you the current `writerEpoch`.
+   Check the current controls and the
+   `Tidy-Notebook-Hosted-Plan-Controls-Source-Revision` header on
+   `GET /api/operator/accounts/{accountId}` to settle writes whose response was
+   lost. A receipt that matches a write's source revision proves that the
+   write applied the current controls.
+3. Call `POST /api/operator/hosted-plan-writer/release` with a JSON body
+   containing the current `writerEpoch` and a `reason` for the rollback.
+   Core records the time, epoch, reason, and shared operator principal.
+   Wait for HTTP 204 before you release the lock and start the older writer.
+   On HTTP 409, keep the writers stopped and check which service claimed a
+   new epoch.
+4. When you return to a writer that sends epochs, stop the older writer.
+   The next claim under the delivery lock activates the fence with a higher
+   epoch.
+
+If you also roll back Core to v0.35.4 or earlier, use this order:
+
+1. Stop and drain hosted plan delivery. While it stays stopped, select a
+   Billing release that works with the older Core and sends writes without
+   an epoch.
+2. If the current Core still serves the writer API, claim and release the
+   fence as in steps 2 and 3 above. Keep delivery stopped.
+3. Restore the matching old Core and database by following
+   [Going back](#going-back). Check Core readiness, then release the delivery
+   lock and start the compatible Billing writer.
+
+If Core has already rolled back, keep delivery stopped until the matching
+Core and database are ready and the compatible Billing writer is selected.
 
 ## Contributor source builds
 

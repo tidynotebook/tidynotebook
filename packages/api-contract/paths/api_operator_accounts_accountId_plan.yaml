@@ -3,8 +3,9 @@ put:
   summary: Apply the hosted plan display of one account.
   description: >-
     Stores the display with the controls revision it applies to. A stale
-    source or controls revision refuses the write. Controls in the same
-    request apply atomically with the display.
+    source revision, controls revision, or writer epoch refuses the write.
+    Every write needs the current epoch while the fence is active.
+    Controls in the same request apply atomically with the display.
   tags:
     - operator
   security:
@@ -26,7 +27,14 @@ put:
     '404':
       $ref: '../components/responses/OperatorNotFound.yaml'
     '409':
-      $ref: '../components/responses/ControlsChanged.yaml'
+      description: >-
+        The code controls_changed directs the writer to reread controls.
+        The code hosted_plan_writer_fenced directs it to stop or claim a
+        new epoch under the delivery lock.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/schemas/ProblemDetails.yaml'
     '413':
       $ref: '../components/responses/PayloadTooLarge.yaml'
     '415':
