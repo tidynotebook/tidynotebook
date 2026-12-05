@@ -9538,7 +9538,7 @@ export type ReleaseOperatorHostedPlanWriterData = {
          */
         writerEpoch: ControlRevision;
         /**
-         * Why the operator disables the fence. The audit record stores this text.
+         * Why the operator disables the fence. The audit record stores this text without control characters.
          */
         reason: string;
     };

@@ -1,3 +1,7 @@
+LOCK TABLE public.installation_settings IN ACCESS EXCLUSIVE MODE NOWAIT;
+--> statement-breakpoint
+LOCK TABLE public.accounts IN SHARE ROW EXCLUSIVE MODE NOWAIT;
+--> statement-breakpoint
 CREATE TABLE "hosted_plan_writer_releases" (
 	"writer_epoch" bigint PRIMARY KEY NOT NULL,
 	"released_at" timestamp with time zone DEFAULT now() NOT NULL,

@@ -104,6 +104,11 @@ completes.
 
 ## Going back
 
+If you use hosted Billing and roll back to Core v0.35.4 or earlier, stop
+delivery and select a Billing release that works with the old Core before you
+restore it. Follow the combined sequence in
+[Roll back a hosted plan writer](#roll-back-a-hosted-plan-writer).
+
 There is no downward migration. To go back to the old release:
 
 Use a new, empty target. Do not reuse the upgraded database or start an old

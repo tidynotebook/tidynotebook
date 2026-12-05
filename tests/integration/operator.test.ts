@@ -1461,7 +1461,14 @@ await test('the hosted plan writer epoch fences former workers and legacy writes
     payload: { writerEpoch: currentEpoch },
   });
   assert.equal(missingReason.statusCode, 400);
-  for (const invalidReason of [' \t', 'x'.repeat(501)]) {
+  for (const invalidReason of [
+    '   ',
+    'x'.repeat(501),
+    'NUL\0inside',
+    'Trailing line break\n',
+    'DEL\x7finside',
+    'C1\u0085inside',
+  ]) {
     const invalidRelease = await releaseOperatorHostedPlanWriter({
       headers: operator,
       body: { writerEpoch: currentEpoch, reason: invalidReason },

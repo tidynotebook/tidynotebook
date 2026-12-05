@@ -395,6 +395,12 @@ container. A serving container that starts before the migrations are complete
 does not report ready, so the platform sends it no traffic. It reports ready
 when the migrations are complete, with no restart.
 
+The schema migration waits at most 250 milliseconds for each database lock.
+On a lock timeout or a deadlock, Core rolls back the pending schema changes
+and retries them together. It makes up to five attempts with a longer pause
+after each failed attempt. If the last attempt fails, let active transactions
+finish, then run the migration again. The error includes the PostgreSQL code.
+
 Give the command after the path of the entry point. On a platform, set it as
 the start command of the service, for example `/app/entrypoint.sh serve`. With
 Compose, run the migration step like this:

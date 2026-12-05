@@ -22550,7 +22550,10 @@ export const operations: readonly OperationEntry[] = [
             "minLength": 1,
             "maxLength": 500,
             "pattern": "\\S",
-            "description": "Why the operator disables the fence. The audit record stores this text."
+            "not": {
+              "pattern": "[\\u0000-\\u001F\\u007F-\\u009F]"
+            },
+            "description": "Why the operator disables the fence. The audit record stores this text without control characters."
           }
         }
       },
