@@ -7,6 +7,26 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.35.0 - 2026-12-05
+
+### Added
+
+- Connected apps can publish and unpublish notes and manage share links through MCP. Invitations remain in the Tidy Notebook app. ([PR 809](https://github.com/tidynotebook/tidynotebook/pull/809))
+
+### Changed
+
+- New connected apps receive read and write access by default when they request no specific scopes. People still approve the connection. ([PR 808](https://github.com/tidynotebook/tidynotebook/pull/808))
+
+### Fixed
+
+- Request immediate Web Push delivery at every task priority. Pushover respects quiet hours, and a diagnostics write failure leaves an accepted reminder recorded as sent. ([PR 807](https://github.com/tidynotebook/tidynotebook/pull/807))
+- Keep existing MCP connections and account-wide search cursors working across upgrades. Clients that cached the `list_workspaces` schema before v0.26.0 must refresh their tool list once. ([PR 811](https://github.com/tidynotebook/tidynotebook/pull/811))
+
+### Operator changes
+
+- Run database migration `0064` before switching traffic. It adds reminder delivery diagnostics with seven days of retention. ([PR 807](https://github.com/tidynotebook/tidynotebook/pull/807))
+- CI checks MCP tool schemas and access scopes against the latest stable release. ([PR 811](https://github.com/tidynotebook/tidynotebook/pull/811))
+
 ## 0.34.0 - 2026-12-05
 
 ### Added
