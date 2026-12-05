@@ -176,6 +176,11 @@ with `expiresAt`. Create password-protected links in the Tidy Notebook app.
 If a connected app sends the old `password` input, the call returns an error
 before it creates a link.
 
+On Tidy Notebook cloud, the workspace owner's plan controls publishing.
+Standard and Pro allow new links. On Free, publishing returns a message
+that the workspace plan does not include publishing. A workspace owner
+or admin can still revoke an existing link after a downgrade to Free.
+
 `list_published_links` lists link records in a workspace you own or
 administer. It shows link IDs and settings. The share URL appears only when
 you create the link. To stop sharing, use `revoke_published_link` with the

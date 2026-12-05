@@ -7,6 +7,17 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.35.3 - 2026-12-06
+
+### Changed
+
+- The MCP `publish_note` tool refuses requests that include the old `password` input. It returns an error before it creates a link. Create password-protected links in the Tidy Notebook app. ([PR 819](https://github.com/tidynotebook/tidynotebook/pull/819))
+
+### Fixed
+
+- Describe the inputs, outcomes, and effects of each MCP tool. Include a title in the tool annotations and mark tool calls that can affect published notes or external reminders. ([PR 819](https://github.com/tidynotebook/tidynotebook/pull/819))
+- Explain when the workspace plan does not allow new published links. ([PR 819](https://github.com/tidynotebook/tidynotebook/pull/819))
+
 ## 0.35.2 - 2026-12-05
 
 ### Fixed
