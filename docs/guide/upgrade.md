@@ -36,11 +36,12 @@ on the Docker host until the upgrade and backup checks are complete.
 
 When you upgrade from a version earlier than v0.35.4, keep the reminder
 monitor paused. Use the steps below on staging first. Check that
-`/health/reminders` returns HTTP 200. Confirm a browser receipt, then check
-that the server resends a later reminder when the receipt from that browser
-is missing. Complete these checks before upgrading production. Resume the
-monitor after the selected release is live in production and the production
-`/health/reminders` probe returns HTTP 200.
+`/health/reminders` returns HTTP 200 with the plain-text body `ok`. Confirm
+a browser receipt, then check that the server resends a later reminder when
+the receipt from that browser is missing. Complete these checks before
+upgrading production. Resume the monitor after the selected release is live
+in production and the production `/health/reminders` probe returns HTTP 200
+with the plain-text body `ok`.
 
 1. Fetch the new tag and check it out:
 
