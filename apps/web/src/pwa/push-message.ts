@@ -1,8 +1,12 @@
+import { recordNotificationReceipt } from '@notesapp/api-client';
 import { notificationAddress } from './routing.ts';
+import type { DisplayReminder } from './reminder-displays.ts';
 
 export interface PushScope {
   readonly location: { readonly origin: string };
+  readonly receiptTransport?: typeof fetch;
   readonly registration: {
+    getNotifications?(options: { tag: string }): Promise<readonly unknown[]>;
     showNotification(
       title: string,
       options: NotificationOptions,
@@ -13,10 +17,41 @@ export interface PushScope {
     clearAppBadge?(): Promise<void>;
   };
 }
+
+async function acknowledge(scope: PushScope, receipt: string): Promise<void> {
+  const deadline = Date.now() + 15_000;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return;
+    const result = await recordNotificationReceipt({
+      baseUrl: scope.location.origin,
+      body: { receipt },
+      credentials: 'omit',
+      signal: AbortSignal.timeout(Math.min(4_000, remaining)),
+      ...(scope.receiptTransport ? { fetch: scope.receiptTransport } : {}),
+    }).catch(() => undefined);
+    const response = result?.response;
+    if (response && response.status < 500 && response.status !== 429) return;
+    if (attempt === 2) return;
+    const retryAfter = response?.headers.get('retry-after') ?? '';
+    const wait = /^\d+$/.test(retryAfter)
+      ? Number(retryAfter) * 1000
+      : retryAfter
+        ? Date.parse(retryAfter) - Date.now()
+        : 0;
+    const delay = Math.max(
+      250 * 2 ** attempt,
+      Number.isFinite(wait) ? wait : 0,
+    );
+    if (Date.now() + delay >= deadline) return;
+    await new Promise<void>((resolve) => setTimeout(resolve, delay));
+  }
+}
 export async function showPushMessage(
   payload: unknown,
   scope: PushScope,
   images: { icon: string; badge: string },
+  displayReminder?: DisplayReminder,
 ): Promise<void> {
   if (
     !payload ||
@@ -58,8 +93,37 @@ export async function showPushMessage(
       ? { timestamp: payload.timestamp }
       : {}),
   };
+  const receipt =
+    'receipt' in payload &&
+    typeof payload.receipt === 'string' &&
+    /^[a-f0-9-]{36}\.[A-Za-z0-9_-]{43}$/.test(payload.receipt)
+      ? payload.receipt
+      : null;
+  const { title, tag } = payload;
+  // Browsers require a display request for each push, including a repeat.
+  const show = async (repeated: boolean) => {
+    const visible =
+      receipt && !repeated
+        ? await scope.registration
+            .getNotifications?.({ tag })
+            .catch(() => undefined)
+        : undefined;
+    await scope.registration.showNotification(
+      title,
+      repeated || (visible?.length ?? 0) > 0
+        ? { ...options, silent: true }
+        : options,
+    );
+  };
+  const display =
+    receipt && displayReminder
+      ? displayReminder(
+          /^[A-Za-z0-9_-]{32}$/.test(tag) ? tag : receipt.slice(0, 36),
+          show,
+        )
+      : show(false);
   await Promise.all([
-    scope.registration.showNotification(payload.title, options),
+    display.then(() => (receipt ? acknowledge(scope, receipt) : undefined)),
     (badge === null
       ? undefined
       : badge === 0

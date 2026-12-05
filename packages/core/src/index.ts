@@ -812,6 +812,7 @@ export type {
   ChannelAdapter,
   Dispatch,
   NotificationConfig,
+  NotificationHealth,
   NotificationMessage,
   NotificationWork,
   SendResult,

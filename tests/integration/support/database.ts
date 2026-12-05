@@ -82,7 +82,9 @@ export function testIdentityPassword(): string {
 }
 
 /** Creates and migrates one disposable database. */
-export async function createDisposableDatabase(): Promise<TestDatabase> {
+export async function createDisposableDatabase(
+  migration: { readonly migrationsFolder?: string } = {},
+): Promise<TestDatabase> {
   const serverUrl = testServerUrl();
   const name = `notesapp_test_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
   const migrationUrl = await createTestDatabase(serverUrl, name);
@@ -92,6 +94,7 @@ export async function createDisposableDatabase(): Promise<TestDatabase> {
       databaseUrl: migrationUrl,
       runtimePassword: testPassword(),
       authPassword: testIdentityPassword(),
+      ...migration,
     });
   } catch (error) {
     await dropTestDatabase(serverUrl, name);

@@ -2286,6 +2286,7 @@ export const notificationChannels = pgTable(
     lastSuccess: timestamp('last_success', { withTimezone: true }),
     failureCount: integer('failure_count').notNull().default(0),
     disabledReason: text('disabled_reason'),
+    receiptRevision: integer('receipt_revision'),
   },
   (t) => [primaryKey({ columns: [t.accountId, t.id] })],
 );
@@ -2305,6 +2306,8 @@ export const reminderSchedule = pgTable(
     generation: integer('generation').notNull(),
     preferenceVersion: integer('preference_version').notNull(),
     state: text('state').notNull(),
+    outcomeReason: text('outcome_reason'),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
   },
   (t) => [
     primaryKey({ columns: [t.workspaceId, t.id] }),
@@ -2338,6 +2341,9 @@ export const scheduleRequests = pgTable(
     workspaceId: uuid('workspace_id'),
     taskId: uuid('task_id'),
     preferenceVersion: integer('preference_version').notNull(),
+    requestedAt: timestamp('requested_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
     afterWorkspace: uuid('after_workspace'),
     afterTask: uuid('after_task'),
   },
@@ -2369,6 +2375,17 @@ export const notificationDeliveries = pgTable(
     nextAttempt: timestamp('next_attempt', { withTimezone: true }).notNull(),
     claimToken: uuid('claim_token'),
     claimExpiry: timestamp('claim_expiry', { withTimezone: true }),
+    outcomeReason: text('outcome_reason'),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    receiptId: uuid('receipt_id'),
+    receivedAt: timestamp('received_at', { withTimezone: true }),
+    receiptMonitored: boolean('receipt_monitored').notNull().default(false),
+    providerAcceptedAt: timestamp('provider_accepted_at', {
+      withTimezone: true,
+    }),
+    receiptRetryAt: timestamp('receipt_retry_at', { withTimezone: true }),
+    receiptRetriedAt: timestamp('receipt_retried_at', { withTimezone: true }),
+    legacyWebPushTag: boolean('legacy_web_push_tag').notNull().default(false),
   },
   (t) => [
     primaryKey({
@@ -2384,13 +2401,22 @@ export const notificationDeliveries = pgTable(
     }).onDelete('cascade'),
     check(
       'notification_deliveries_state_check',
-      sql`${t.state} in ('pending','claimed','dispatching','retry','cancelled','stale','accepted','gone','refused')`,
+      sql`${t.state} in ('pending','claimed','dispatching','retry','cancelled','stale','accepted','gone','refused','dead_letter')`,
     ),
     index('deliveries_next_idx').on(t.state, t.nextAttempt),
     index('deliveries_claim_idx').on(t.claimExpiry),
     uniqueIndex('deliveries_token_idx')
       .on(t.claimToken)
       .where(sql`${t.claimToken} is not null`),
+    uniqueIndex('deliveries_receipt_idx')
+      .on(t.receiptId)
+      .where(sql`${t.receiptId} is not null`),
+    index('deliveries_finished_idx')
+      .on(t.finishedAt)
+      .where(sql`${t.finishedAt} is not null`),
+    index('deliveries_receipt_retry_idx')
+      .on(t.receiptRetryAt)
+      .where(sql`${t.receiptRetryAt} is not null`),
   ],
 );
 
@@ -2407,6 +2433,8 @@ export const notificationAttempts = pgTable(
     finishedAt: timestamp('finished_at', { withTimezone: true }),
     statusCode: integer('status_code'),
     outcome: text('outcome'),
+    failureKind: text('failure_kind'),
+    receiptRetry: boolean('receipt_retry').notNull().default(false),
   },
   (t) => [
     primaryKey({

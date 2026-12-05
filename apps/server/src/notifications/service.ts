@@ -102,16 +102,17 @@ export function createServiceAdapter(
         return { kind: 'refused', reason: 'Check the channel settings.' };
       }
       const headers = { ...request.headers };
+      if (service.kind === 'webhook' || request.signingSecret) {
+        headers['webhook-id'] = deliveryId ?? randomUUID();
+      }
       if (request.signingSecret) {
-        const id = deliveryId ?? randomUUID();
         const timestamp = String(Math.floor(Date.now() / 1000));
         const signature = createHmac(
           'sha256',
           Buffer.from(request.signingSecret.slice(6), 'base64'),
         )
-          .update(id + '.' + timestamp + '.' + request.body)
+          .update(headers['webhook-id'] + '.' + timestamp + '.' + request.body)
           .digest('base64');
-        headers['webhook-id'] = id;
         headers['webhook-timestamp'] = timestamp;
         headers['webhook-signature'] = 'v1,' + signature;
       }

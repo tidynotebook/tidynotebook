@@ -1,7 +1,8 @@
 import type { LookupAddress } from 'node:dns';
 import { lookup } from 'node:dns/promises';
-import type { IncomingMessage } from 'node:http';
+import type { ClientRequest, IncomingMessage } from 'node:http';
 import { request } from 'node:https';
+import type { RequestOptions } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import ipaddr from 'ipaddr.js';
 import type { NotificationService, SendResult } from '@notesapp/core';
@@ -66,6 +67,7 @@ export interface ChannelRequest {
 export type ChannelTransport = (
   input: ChannelRequest,
   signal: AbortSignal,
+  beforeRequest?: () => Promise<void | (() => Promise<void>)>,
 ) => Promise<SendResult>;
 
 class RefusedAddress extends Error {}
@@ -142,8 +144,13 @@ export function channelLookup(
 
 export function createChannelTransport(
   privateHosts: readonly string[],
+  openRequest: (
+    url: URL,
+    options: RequestOptions,
+    onResponse: (response: IncomingMessage) => void,
+  ) => ClientRequest = request,
 ): ChannelTransport {
-  return async (input, signal) => {
+  return async (input, signal, beforeRequest) => {
     const url = URL.parse(input.url);
     if (
       !url ||
@@ -167,8 +174,14 @@ export function createChannelTransport(
     } as const;
     if (isIP(hostname) && !channelAddressAllowed(hostname, allowPrivate))
       return refused;
-    return new Promise<SendResult>((resolve) => {
-      const outgoing = request(
+    const preSendFailure = (): SendResult => ({
+      kind: 'retry',
+      failure: signal.aborted ? 'timeout' : 'network',
+    });
+    if (signal.aborted) return preSendFailure();
+    return new Promise<SendResult>((resolve, reject) => {
+      let preparing = false;
+      const outgoing = openRequest(
         url,
         {
           method: 'POST',
@@ -184,10 +197,38 @@ export function createChannelTransport(
           );
         },
       );
-      outgoing.on('error', (error) =>
-        resolve(error instanceof RefusedAddress ? refused : { kind: 'retry' }),
-      );
-      outgoing.end(input.body);
+      outgoing.on('error', (error) => {
+        if (!preparing)
+          resolve(error instanceof RefusedAddress ? refused : preSendFailure());
+      });
+      if (!beforeRequest) {
+        outgoing.end(input.body);
+        return;
+      }
+      // Keep the request body out of the socket until TLS and the claim check are complete.
+      outgoing.once('socket', (socket) => {
+        socket.once('secureConnect', () => {
+          if (signal.aborted || outgoing.destroyed) {
+            resolve(preSendFailure());
+            return;
+          }
+          preparing = true;
+          void beforeRequest()
+            .then(async (cancel) => {
+              if (signal.aborted || outgoing.destroyed) {
+                await cancel?.();
+                resolve(preSendFailure());
+              } else {
+                preparing = false;
+                outgoing.end(input.body);
+              }
+            })
+            .catch((error: unknown) => {
+              outgoing.destroy();
+              reject(error);
+            });
+        });
+      });
     });
   };
 }

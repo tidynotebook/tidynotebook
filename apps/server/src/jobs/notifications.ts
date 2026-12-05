@@ -5,16 +5,27 @@ import type {
 } from '@notesapp/core';
 import type { Seal } from '../auth/seal.ts';
 
+class ReceiptResendStartError extends Error {
+  readonly lostClaim: boolean;
+
+  constructor(lostClaim: boolean, cause?: unknown) {
+    super('The receipt resend could not start.', { cause });
+    this.lostClaim = lostClaim;
+  }
+}
+
 export function createNotificationJobs(
   store: NotificationWork,
   adapters: readonly ChannelAdapter<AbortSignal>[],
   seal: Seal,
+  issueReceipt?: (id: string) => string,
 ) {
   const registry = new Map(adapters.map((adapter) => [adapter.kind, adapter]));
 
   async function deliver(token: string): Promise<SendResult | null> {
     const dispatch = await store.beginDispatch(token);
     if (!dispatch) return null;
+    if (dispatch.received) return { kind: 'accepted' };
     const adapter = registry.get(dispatch.kind);
     if (!adapter) return { kind: 'retry' };
     const plain = seal.open(dispatch.sealedConfig);
@@ -25,15 +36,40 @@ export function createNotificationJobs(
     } catch {
       return { kind: 'gone', reason: 'Enter the channel settings again.' };
     }
+    const signal = AbortSignal.timeout(20_000);
+    const receipt = dispatch.receiptId && issueReceipt?.(dispatch.receiptId);
+    if (dispatch.receiptResend && !receipt) return null;
+    const beforeRequest = dispatch.receiptResend
+      ? async () => {
+          let started: boolean;
+          try {
+            started = await store.startReceiptResend(token);
+          } catch (error) {
+            throw new ReceiptResendStartError(false, error);
+          }
+          if (!started) throw new ReceiptResendStartError(true);
+          return () => store.cancelReceiptResend(token);
+        }
+      : undefined;
     try {
-      return await adapter.send(
-        dispatch.message,
+      const result = await adapter.send(
+        receipt ? { ...dispatch.message, receipt } : dispatch.message,
         { public: dispatch.publicConfig, secret },
-        AbortSignal.timeout(20_000),
+        signal,
         dispatch.deliveryId,
+        beforeRequest,
       );
-    } catch {
-      return { kind: 'retry' };
+      return result.kind === 'accepted' && receipt
+        ? { ...result, receiptExpected: true }
+        : result;
+    } catch (error) {
+      if (error instanceof ReceiptResendStartError) {
+        if (error.lostClaim) return null;
+        throw error;
+      }
+      return signal.aborted
+        ? { kind: 'retry', failure: 'timeout' }
+        : { kind: 'retry' };
     }
   }
 
@@ -41,7 +77,7 @@ export function createNotificationJobs(
     compute: () => store.computeSchedules(),
     plan: () => store.planDueSchedules(),
     async send() {
-      const token = await store.claimDelivery();
+      const token = await store.claimDelivery(issueReceipt !== undefined);
       if (!token) return false;
       const result = await deliver(token);
       if (result) await store.recordDeliveryResult(token, result);
@@ -53,29 +89,37 @@ export function createNotificationJobs(
 export function startNotificationJobs(
   jobs: ReturnType<typeof createNotificationJobs>,
   failed: (job: 'schedules' | 'planner' | 'sender') => void,
+  senders = 4,
 ) {
   let stopping = false;
   let planning: Promise<void> | undefined;
-  let sending: Promise<void> | undefined;
-  let sendRequested = false;
+  const slots = Array.from(
+    { length: senders },
+    (): {
+      running?: Promise<void>;
+      requested: boolean;
+    } => ({ requested: false }),
+  );
 
-  async function drain() {
+  async function drain(slot: (typeof slots)[number]) {
     do {
-      sendRequested = false;
-      while (!stopping && (await jobs.send())) {
-        // Each attempt releases its claim before the next one starts.
+      slot.requested = false;
+      try {
+        while (!stopping && (await jobs.send())) {
+          // Each sender releases its claim before it takes another.
+        }
+      } catch {
+        failed('sender');
       }
-    } while (sendRequested && !stopping);
+    } while (slot.requested && !stopping);
   }
 
-  function wakeSender() {
-    sendRequested = true;
-    sending ??= drain()
-      .catch(() => failed('sender'))
-      .finally(() => {
-        sending = undefined;
-        if (sendRequested && !stopping) wakeSender();
-      });
+  function wakeSender(slot: (typeof slots)[number]) {
+    slot.requested = true;
+    slot.running ??= drain(slot).finally(() => {
+      delete slot.running;
+      if (slot.requested && !stopping) wakeSender(slot);
+    });
   }
 
   async function plan() {
@@ -89,7 +133,7 @@ export function startNotificationJobs(
         failed('planner');
         return 0;
       });
-      if (!stopping) wakeSender();
+      if (!stopping) slots.forEach(wakeSender);
       if (!computed && !planned) return;
     }
   }
@@ -106,6 +150,10 @@ export function startNotificationJobs(
     stopping = true;
     clearInterval(timer);
     await planning;
-    await sending;
+    await Promise.all(
+      slots
+        .map((slot) => slot.running)
+        .filter((running) => running !== undefined),
+    );
   };
 }

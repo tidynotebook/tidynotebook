@@ -35,6 +35,9 @@ await test('the sender opens the channel secret after dispatch and returns the a
     planDueSchedules: async () => 0,
     claimDelivery: async () => claimed,
     beginDispatch: async () => selected,
+    startReceiptResend: async () => assert.fail('Unexpected receipt resend.'),
+    cancelReceiptResend: async () =>
+      assert.fail('Unexpected resend cancellation.'),
     async recordDeliveryResult(token, result) {
       assert.equal(token, 'claim');
       results.push(result);
@@ -107,6 +110,7 @@ await test('one 15 second cycle computes and plans before sending every due deli
       },
     },
     (job) => assert.fail(job),
+    1,
   );
   await setImmediate();
   assert.deepEqual(calls, [
@@ -124,4 +128,35 @@ await test('one 15 second cycle computes and plans before sending every due deli
   t.mock.timers.tick(15_000);
   await setImmediate();
   assert.equal(calls.length, 3);
+});
+
+await test('a free sender takes newly planned work while another slot is stalled', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const slow = Promise.withResolvers<boolean>();
+  let claimed = 0;
+  let queued = 1;
+  const stop = startNotificationJobs(
+    {
+      compute: async () => 0,
+      plan: async () => 0,
+      send: async () => {
+        if (queued === 0) return false;
+        queued--;
+        return ++claimed === 1 ? slow.promise : true;
+      },
+    },
+    (job) => assert.fail(job),
+    2,
+  );
+  try {
+    await setImmediate();
+    assert.equal(claimed, 1);
+    queued = 2;
+    t.mock.timers.tick(15_000);
+    await setImmediate();
+    assert.equal(claimed, 3);
+  } finally {
+    slow.resolve(false);
+    await stop();
+  }
 });

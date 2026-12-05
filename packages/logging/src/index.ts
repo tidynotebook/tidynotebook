@@ -42,6 +42,18 @@ export type LogEventFields = {
       | 'oauth-clients'
       | 'usage';
   };
+  readonly 'notifications.health': {
+    readonly overdueSchedules: number;
+    readonly overdueDeliveries: number;
+    readonly missedSchedules: number;
+    readonly failedAttempts: number;
+    readonly deadLetters: number;
+    readonly acceptedWithoutReceipt: number;
+    readonly monitoredReceipts: number;
+    readonly monitoredReceiptGaps: number;
+    readonly receiptResends: number;
+    readonly maxDispatchLagSeconds: number;
+  };
   /**
    * One sync notice stream opened or closed, or one upgrade was refused
    * (record 0129). The record names the reason only: no account, no session,
@@ -108,6 +120,21 @@ export const logEventCatalog = {
     fields: ['operationId', 'statusCode', 'mediaType', 'reason'],
   },
   'maintenance.failed': { level: 'error', fields: ['job'] },
+  'notifications.health': {
+    level: 'info',
+    fields: [
+      'overdueSchedules',
+      'overdueDeliveries',
+      'missedSchedules',
+      'failedAttempts',
+      'deadLetters',
+      'acceptedWithoutReceipt',
+      'monitoredReceipts',
+      'monitoredReceiptGaps',
+      'receiptResends',
+      'maxDispatchLagSeconds',
+    ],
+  },
   'notices.opened': { level: 'debug', fields: [] },
   'notices.closed': { level: 'debug', fields: ['reason'] },
   'notices.refused': { level: 'info', fields: ['reason'] },

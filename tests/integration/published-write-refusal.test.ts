@@ -13,7 +13,7 @@
  * **The drive reads the contract, not a list.** `operations` of
  * `@notesapp/api-contract` is the one registry of the boundary, so a write
  * operation that a later change adds is driven here on the day it lands. An
- * operation that declares a session is expected to refuse; the three kinds
+ * operation that declares a session is expected to refuse; the operations
  * that declare none are named below with the reason each one may, and the
  * lists are compared exactly, so a new public write fails this file until
  * somebody decides which kind it is.
@@ -256,6 +256,8 @@ const setupWrites = [
   'verifyAddress',
 ];
 
+const receiptWrite = 'recordNotificationReceipt';
+
 /** The value of each path parameter, so every address names a real thing. */
 const pathValues: Readonly<Record<string, string>> = {
   workspaceId,
@@ -343,7 +345,7 @@ await test('every write of the contract is guarded or named here', () => {
     .sort();
   assert.deepEqual(
     open,
-    [...readerWrites, ...protocolWrites, ...setupWrites].sort(),
+    [...readerWrites, ...protocolWrites, ...setupWrites, receiptWrite].sort(),
   );
   const guarded = writes.filter((operation) => operation.security.length > 0);
   // The writes that change a note are in the guarded set, so a filter that
@@ -484,6 +486,20 @@ await test('the account path gives a published token no session', async () => {
   });
   assert.equal(response.statusCode, 401);
   assert.equal(problemCodeOf(response.body), 'unauthenticated');
+});
+
+await test('the receipt path refuses a signature made from a published token', async () => {
+  const operation = operations.find((entry) => entry.id === receiptWrite);
+  assert.ok(operation !== undefined);
+  const attempt = readerAttempt(operation);
+  const response = await app.inject({
+    ...attempt,
+    headers: { ...attempt.headers, 'content-type': 'application/json' },
+    payload: {
+      receipt: `${randomUUID()}.${token.padEnd(43, 'A').slice(0, 43)}`,
+    },
+  });
+  assert.equal(response.statusCode, 400);
 });
 
 await test('the note and every list of the workspace are unchanged', async () => {

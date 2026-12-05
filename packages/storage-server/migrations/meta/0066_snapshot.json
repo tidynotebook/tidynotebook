@@ -1,5 +1,5 @@
 {
-  "id": "3f59d3a9-73a1-4820-8653-0cef495b86c3",
+  "id": "5f595eae-fa3e-4869-b394-ff99cc81c2a7",
   "prevId": "d29eb003-d202-4376-bb9f-cb25a11fc24d",
   "version": "7",
   "dialect": "postgresql",
@@ -2054,13 +2054,6 @@
           "notNull": true,
           "default": true
         },
-        "hosted_plan_writer_epoch": {
-          "name": "hosted_plan_writer_epoch",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
         "mail_host": {
           "name": "mail_host",
           "type": "text",
@@ -2165,10 +2158,6 @@
         "installation_settings_one_row": {
           "name": "installation_settings_one_row",
           "value": "\"installation_settings\".\"id\""
-        },
-        "installation_hosted_plan_writer_epoch": {
-          "name": "installation_hosted_plan_writer_epoch",
-          "value": "\"installation_settings\".\"hosted_plan_writer_epoch\" between 0 and 9007199254740991"
         },
         "installation_settings_mail_check": {
           "name": "installation_settings_mail_check",
@@ -2963,6 +2952,19 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "failure_kind": {
+          "name": "failure_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "receipt_retry": {
+          "name": "receipt_retry",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
@@ -3099,6 +3101,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "receipt_revision": {
+          "name": "receipt_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -3194,6 +3202,62 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "outcome_reason": {
+          "name": "outcome_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "receipt_id": {
+          "name": "receipt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "receipt_monitored": {
+          "name": "receipt_monitored",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "provider_accepted_at": {
+          "name": "provider_accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "receipt_retry_at": {
+          "name": "receipt_retry_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "receipt_retried_at": {
+          "name": "receipt_retried_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "legacy_web_push_tag": {
+          "name": "legacy_web_push_tag",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
@@ -3248,6 +3312,54 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "deliveries_receipt_idx": {
+          "name": "deliveries_receipt_idx",
+          "columns": [
+            {
+              "expression": "receipt_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"notification_deliveries\".\"receipt_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "deliveries_finished_idx": {
+          "name": "deliveries_finished_idx",
+          "columns": [
+            {
+              "expression": "finished_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"notification_deliveries\".\"finished_at\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "deliveries_receipt_retry_idx": {
+          "name": "deliveries_receipt_retry_idx",
+          "columns": [
+            {
+              "expression": "receipt_retry_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"notification_deliveries\".\"receipt_retry_at\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -3281,7 +3393,7 @@
       "checkConstraints": {
         "notification_deliveries_state_check": {
           "name": "notification_deliveries_state_check",
-          "value": "\"notification_deliveries\".\"state\" in ('pending','claimed','dispatching','retry','cancelled','stale','accepted','gone','refused')"
+          "value": "\"notification_deliveries\".\"state\" in ('pending','claimed','dispatching','retry','cancelled','stale','accepted','gone','refused','dead_letter')"
         }
       },
       "isRLSEnabled": false
@@ -4968,6 +5080,18 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "outcome_reason": {
+          "name": "outcome_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -5452,6 +5576,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "requested_at": {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         },
         "after_workspace": {
           "name": "after_workspace",

@@ -22,6 +22,7 @@ import {
   getSyncProtocol,
   openSyncNotices,
   readSyncNoticesMessage,
+  recordNotificationReceipt,
   syncNoticesAddress,
   syncNoticesPath,
   syncNoticesProtocol,
@@ -514,6 +515,8 @@ const openOperations = [
   // The served sync protocol versions are a fact of the build and hold no
   // account data. A client reads them before it knows its session (0086).
   'getSyncProtocol',
+  // The signed receipt authorizes the service worker call without a session.
+  'recordNotificationReceipt',
 ];
 
 await test('every reader operation declares an empty security requirement', () => {
@@ -544,6 +547,33 @@ await test('every operation outside the open list names a security scheme', () =
     .filter((operation) => operation.path.startsWith(readerPrefix))
     .map((operation) => operation.id);
   assert.deepEqual(open, [...openOperations, ...readers].sort());
+});
+
+await test('the receipt operation rejects a forged signature without a session', async () => {
+  const result = await recordNotificationReceipt({
+    body: { receipt: '67bdf601-59f8-46ea-baaf-4aba4c9298aa.' + 'A'.repeat(43) },
+    credentials: 'omit',
+  });
+  assert.equal(responseOf(result.response).status, 400);
+});
+
+await test('the receipt operation limits repeated requests from the same address', async (t) => {
+  const limited = await startTestServer({
+    environment: { NOTESAPP_RATE_LIMIT_MAX: '1' },
+  });
+  t.after(() => limited.close());
+  const post = () =>
+    recordNotificationReceipt({
+      baseUrl: limited.baseUrl,
+      body: {
+        receipt: '67bdf601-59f8-46ea-baaf-4aba4c9298aa.' + 'A'.repeat(43),
+      },
+      credentials: 'omit',
+    });
+  assert.equal(responseOf((await post()).response).status, 400);
+  const throttled = responseOf((await post()).response);
+  assert.equal(throttled.status, 429);
+  assert.match(throttled.headers.get('retry-after') ?? '', /^\d+$/);
 });
 
 await test('the owner operations of a published link accept the shared account credentials', () => {

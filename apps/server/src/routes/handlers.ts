@@ -44,6 +44,10 @@ import {
   createNotificationChannelHandlers,
   type ChannelProviders,
 } from './notification-channels.ts';
+import {
+  createNotificationReceiptHandler,
+  createNotificationReceipts,
+} from '../notifications/receipts.ts';
 import { createTaskHandlers } from './tasks.ts';
 import { createChangeSummaryHandlers } from './change-summaries.ts';
 import { createSyncHandlers } from './sync.ts';
@@ -241,6 +245,7 @@ export type HandlerDependencies = {
    */
   readonly usage?: UsageMeter;
   readonly channelProviders?: ChannelProviders;
+  readonly recordNotificationReceipt?: (id: string) => Promise<void>;
 };
 
 /**
@@ -298,6 +303,16 @@ export function createHandlers(
         pushKey: null,
         test: () => Promise.resolve('unavailable'),
       },
+    ),
+    recordNotificationReceipt: createNotificationReceiptHandler(
+      createNotificationReceipts(config.authSecret),
+      dependencies.recordNotificationReceipt ??
+        (() =>
+          Promise.reject(
+            new Error(
+              'Tidy Notebook: the server was built without a notification receipt store.',
+            ),
+          )),
     ),
     ...createTaskHandlers(dependencies.content ?? missingWorkspaceStore()),
     ...createChangeSummaryHandlers(

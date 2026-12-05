@@ -365,14 +365,17 @@ await test('webhook addresses are credentials and vendor fields accept only thei
   }
 });
 
-await test('an unsigned webhook sends JSON without signing headers', async (t) => {
+await test('an unsigned webhook sends the stable ID without a signature', async (t) => {
   const local = await receiver(t);
   const provider = local.service('webhook', { webhookUrl });
   assert.deepEqual(await provider.send([204, ''], 'fixture_delivery'), {
     kind: 'accepted',
   });
   const { outbound, body } = local.last();
-  assert.deepEqual(outbound.headers, { 'Content-Type': 'application/json' });
+  assert.deepEqual(outbound.headers, {
+    'Content-Type': 'application/json',
+    'webhook-id': 'fixture_delivery',
+  });
   assert.deepEqual(body, {
     type: 'task.reminder',
     timestamp: new Date(message.timestamp ?? 0).toISOString(),
