@@ -1,5 +1,5 @@
 {
-  "id": "d7af043d-51fd-4627-bbe2-18f74573dde5",
+  "id": "945479f4-b0f2-4a2d-b877-d1ff4cf54721",
   "prevId": "5f595eae-fa3e-4869-b394-ff99cc81c2a7",
   "version": "7",
   "dialect": "postgresql",
@@ -2026,6 +2026,53 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.hosted_plan_writer_releases": {
+      "name": "hosted_plan_writer_releases",
+      "schema": "",
+      "columns": {
+        "writer_epoch": {
+          "name": "writer_epoch",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "released_at": {
+          "name": "released_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "actor": {
+          "name": "actor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "hosted_plan_writer_release_actor": {
+          "name": "hosted_plan_writer_release_actor",
+          "value": "\"hosted_plan_writer_releases\".\"actor\" = 'operator'"
+        },
+        "hosted_plan_writer_release_reason": {
+          "name": "hosted_plan_writer_release_reason",
+          "value": "char_length(\"hosted_plan_writer_releases\".\"reason\") between 1 and 500 and \"hosted_plan_writer_releases\".\"reason\" ~ '[^[:space:]]'"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.installation_settings": {

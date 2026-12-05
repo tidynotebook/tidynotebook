@@ -179,17 +179,29 @@ following API calls.
    `GET /api/operator/accounts/{accountId}` to settle writes whose response was
    lost. A receipt that matches a write's source revision proves that the
    write applied the current controls.
-3. Call `DELETE /api/operator/hosted-plan-writer?writerEpoch={writerEpoch}`
-   with that value. Wait for HTTP 204 before you release the lock and start
-   the older writer. On HTTP 409, keep the writers stopped and check which
-   service claimed a new epoch.
+3. Call `POST /api/operator/hosted-plan-writer/release` with a JSON body
+   containing the current `writerEpoch` and a `reason` for the rollback.
+   Core records the time, epoch, reason, and shared operator principal.
+   Wait for HTTP 204 before you release the lock and start the older writer.
+   On HTTP 409, keep the writers stopped and check which service claimed a
+   new epoch.
 4. When you return to a writer that sends epochs, stop the older writer.
    The next claim under the delivery lock activates the fence with a higher
    epoch.
 
-If Core has already changed to an image without this API, keep delivery
-stopped until Core can serve both calls again, or restore Core and the database
-together by following [Going back](#going-back).
+If you also roll back Core to v0.35.4 or earlier, use this order:
+
+1. Stop and drain hosted plan delivery. While it stays stopped, select a
+   Billing release that works with the older Core and sends writes without
+   an epoch.
+2. If the current Core still serves the writer API, claim and release the
+   fence as in steps 2 and 3 above. Keep delivery stopped.
+3. Restore the matching old Core and database by following
+   [Going back](#going-back). Check Core readiness, then release the delivery
+   lock and start the compatible Billing writer.
+
+If Core has already rolled back, keep delivery stopped until the matching
+Core and database are ready and the compatible Billing writer is selected.
 
 ## Contributor source builds
 

@@ -174,9 +174,20 @@ export async function runMigrations(run: MigrationRun): Promise<void> {
       migrationLockKey,
     ]);
     try {
-      await migrate(drizzle(client), {
-        migrationsFolder: run.migrationsFolder ?? migrationsFolder(),
-      });
+      // Match notesapp_lock_installation before Drizzle locks any tables.
+      // An account removal reads settings before it updates reminders.
+      await client.query(
+        "select pg_advisory_lock(hashtext('notesapp:installation')::bigint)",
+      );
+      try {
+        await migrate(drizzle(client), {
+          migrationsFolder: run.migrationsFolder ?? migrationsFolder(),
+        });
+      } finally {
+        await client.query(
+          "select pg_advisory_unlock(hashtext('notesapp:installation')::bigint)",
+        );
+      }
       for (const [role, password] of [
         [runtimeRole, run.runtimePassword],
         [authRole, run.authPassword],

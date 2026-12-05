@@ -1130,21 +1130,6 @@ export const redeemAccountHandoff = <ThrowOnError extends boolean = false>(optio
 });
 
 /**
- * Disable the hosted plan writer fence for rollback.
- *
- * Disable the fence for the named current epoch. Older clients can send writes without an epoch after this operation. A later claim issues a higher epoch and activates the fence again.
- */
-export const releaseOperatorHostedPlanWriter = <ThrowOnError extends boolean = false>(options: Options<ReleaseOperatorHostedPlanWriterData, ThrowOnError>): RequestResult<ReleaseOperatorHostedPlanWriterResponses, ReleaseOperatorHostedPlanWriterErrors, ThrowOnError> => (options.client ?? client).delete<ReleaseOperatorHostedPlanWriterResponses, ReleaseOperatorHostedPlanWriterErrors, ThrowOnError>({
-    security: [{
-            key: 'operatorToken',
-            scheme: 'bearer',
-            type: 'http'
-        }],
-    url: '/api/operator/hosted-plan-writer',
-    ...options
-});
-
-/**
  * Issue the next hosted plan writer epoch.
  *
  * Enables the writer fence and issues an epoch for the installation. A worker calls this after it takes its delivery lock and sends the returned epoch with each hosted plan write. Each claim replaces the previous epoch. While the fence is active, writes without the current epoch return hosted_plan_writer_fenced. Upgrading the schema alone keeps existing clients working.
@@ -1157,6 +1142,25 @@ export const claimOperatorHostedPlanWriter = <ThrowOnError extends boolean = fal
         }],
     url: '/api/operator/hosted-plan-writer',
     ...options
+});
+
+/**
+ * Disable the hosted plan writer fence for rollback.
+ *
+ * Disables the fence for the named current epoch and records the time, epoch, reason, and authenticated operator principal. Repeating a release for the same inactive epoch preserves the original record. A later claim issues a higher epoch and activates the fence again.
+ */
+export const releaseOperatorHostedPlanWriter = <ThrowOnError extends boolean = false>(options: Options<ReleaseOperatorHostedPlanWriterData, ThrowOnError>): RequestResult<ReleaseOperatorHostedPlanWriterResponses, ReleaseOperatorHostedPlanWriterErrors, ThrowOnError> => (options.client ?? client).post<ReleaseOperatorHostedPlanWriterResponses, ReleaseOperatorHostedPlanWriterErrors, ThrowOnError>({
+    security: [{
+            key: 'operatorToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/api/operator/hosted-plan-writer/release',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**

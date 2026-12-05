@@ -149,12 +149,15 @@ export function createOperatorHandlers(
     releaseOperatorHostedPlanWriter: async (
       request,
     ): Promise<HandlerResult> => {
-      const writerEpoch = queryValue(request, 'writerEpoch');
+      const writerEpoch = readProperty(request.body, 'writerEpoch');
       if (typeof writerEpoch !== 'number')
-        throw new RequestContractError('query', [
+        throw new RequestContractError('body', [
           { path: '/writerEpoch', message: 'name the current writer epoch' },
         ]);
-      unwrapDomain(await releaseOperatorHostedPlanWriter(store, writerEpoch));
+      const reason = readString(request.body, 'reason');
+      unwrapDomain(
+        await releaseOperatorHostedPlanWriter(store, writerEpoch, reason),
+      );
       return noContent(204);
     },
 

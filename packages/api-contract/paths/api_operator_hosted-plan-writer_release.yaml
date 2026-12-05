@@ -1,0 +1,56 @@
+post:
+  operationId: releaseOperatorHostedPlanWriter
+  summary: Disable the hosted plan writer fence for rollback.
+  description: >-
+    Disables the fence for the named current epoch and records the time,
+    epoch, reason, and authenticated operator principal. Repeating a
+    release for the same inactive epoch preserves the original record.
+    A later claim issues a higher epoch and activates the fence again.
+  tags:
+    - operator
+  security:
+    - operatorToken: []
+  parameters:
+    - $ref: '../components/parameters/RequestId.yaml'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required: [writerEpoch, reason]
+          properties:
+            writerEpoch:
+              allOf:
+                - $ref: '../components/schemas/ControlRevision.yaml'
+              description: The current epoch returned by the claim.
+            reason:
+              type: string
+              minLength: 1
+              maxLength: 500
+              pattern: '\S'
+              description: Why the operator disables the fence. The audit record stores this text.
+  responses:
+    '204':
+      description: The fence is disabled for the named epoch.
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '404':
+      $ref: '../components/responses/OperatorNotFound.yaml'
+    '409':
+      description: The writer epoch changed. Stop and check the current rollout.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/schemas/ProblemDetails.yaml'
+    '413':
+      $ref: '../components/responses/PayloadTooLarge.yaml'
+    '415':
+      $ref: '../components/responses/UnsupportedMediaType.yaml'
+    '429':
+      $ref: '../components/responses/RateLimited.yaml'
+    '500':
+      $ref: '../components/responses/ServerError.yaml'

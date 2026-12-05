@@ -1442,23 +1442,100 @@ await test('the hosted plan writer epoch fences former workers and legacy writes
   }
   const after = await readOperatorAccount({ headers: operator, path });
   assert.deepEqual(after.data?.controls, written.data?.controls);
+  const reason = 'Restore the previous billing worker';
   const releaseWithoutToken = await releaseOperatorHostedPlanWriter({
     headers: admin,
-    query: { writerEpoch: currentEpoch },
+    body: { writerEpoch: currentEpoch, reason },
   });
   assert.equal(releaseWithoutToken.response?.status, 401);
   const staleRelease = await releaseOperatorHostedPlanWriter({
     headers: operator,
-    query: { writerEpoch: firstEpoch },
+    body: { writerEpoch: firstEpoch, reason },
   });
   assert.equal(staleRelease.response?.status, 409);
   assert.equal(codeOf(staleRelease.error), 'hosted_plan_writer_fenced');
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    const released = await releaseOperatorHostedPlanWriter({
+  const missingReason = await app.inject({
+    method: 'POST',
+    url: '/api/operator/hosted-plan-writer/release',
+    headers: operator,
+    payload: { writerEpoch: currentEpoch },
+  });
+  assert.equal(missingReason.statusCode, 400);
+  for (const invalidReason of [' \t', 'x'.repeat(501)]) {
+    const invalidRelease = await releaseOperatorHostedPlanWriter({
       headers: operator,
-      query: { writerEpoch: currentEpoch },
+      body: { writerEpoch: currentEpoch, reason: invalidReason },
     });
-    assert.equal(released.response?.status, 204);
+    assert.equal(invalidRelease.response?.status, 400);
+  }
+
+  const audit = await openSession(database.migrationUrl);
+  try {
+    await audit.query('begin');
+    await audit.query("select set_config('notesapp.operator', 'on', true)");
+    assert.equal(
+      (
+        await audit.failure(
+          'select notesapp_release_hosted_plan_writer($1, $2)',
+          [currentEpoch, ' '],
+        )
+      ).code,
+      '22023',
+    );
+    await audit.query('rollback');
+
+    await audit.query('begin');
+    await audit.query("select set_config('notesapp.operator', 'on', true)");
+    assert.deepEqual(
+      await audit.query(
+        'select notesapp_release_hosted_plan_writer($1, $2) as released',
+        [currentEpoch, 'Release in a transaction that rolls back'],
+      ),
+      [{ released: true }],
+    );
+    await audit.query('rollback');
+    const stillFenced = await setOperatorHostedPlan({
+      headers: operator,
+      path,
+      body: {
+        sourceRevision: 5,
+        plan,
+        controls: { revision: written.data.controls.revision },
+      },
+    });
+    assert.equal(codeOf(stillFenced.error), 'hosted_plan_writer_fenced');
+    assert.deepEqual(
+      await audit.query('select * from hosted_plan_writer_releases'),
+      [],
+    );
+
+    const beforeRelease = Date.now();
+    for (const retryReason of [reason, 'Repeat after losing the response']) {
+      const released = await releaseOperatorHostedPlanWriter({
+        headers: operator,
+        body: { writerEpoch: currentEpoch, reason: retryReason },
+      });
+      assert.equal(released.response?.status, 204);
+    }
+    const records = await audit.query<{
+      epoch: number;
+      actor: string;
+      reason: string;
+      at: Date;
+    }>(
+      'select writer_epoch::int as epoch, actor, reason, released_at as at from hosted_plan_writer_releases',
+    );
+    assert.equal(records.length, 1);
+    const [record] = records;
+    assert.ok(record);
+    assert.equal(record.epoch, currentEpoch);
+    assert.equal(record.actor, 'operator');
+    assert.equal(record.reason, reason);
+    assert.ok(
+      record.at.getTime() >= beforeRelease && record.at.getTime() <= Date.now(),
+    );
+  } finally {
+    await audit.close();
   }
   const olderWorker = await setOperatorHostedPlan({
     headers: operator,
@@ -1481,7 +1558,7 @@ await test('the hosted plan writer epoch fences former workers and legacy writes
   assert.equal(reactivated.data?.writerEpoch, currentEpoch + 1);
   const lateRelease = await releaseOperatorHostedPlanWriter({
     headers: operator,
-    query: { writerEpoch: currentEpoch },
+    body: { writerEpoch: currentEpoch, reason },
   });
   assert.equal(lateRelease.response?.status, 409);
   const formerWriter = await setOperatorHostedPlan({
@@ -1508,13 +1585,17 @@ await test('hosted plan writer functions deny a session with no operator setting
     );
     for (const operation of [
       'notesapp_claim_hosted_plan_writer()',
-      'notesapp_release_hosted_plan_writer(1)',
+      "notesapp_release_hosted_plan_writer(1, 'Test release')",
       'notesapp_accepts_hosted_plan_writer(1)',
     ]) {
       const failure = await session.failure(`select public.${operation}`);
       assert.equal(failure.code, '42501');
       assert.match(failure.message, /only the operator can/);
     }
+    assert.equal(
+      (await session.failure('delete from hosted_plan_writer_releases')).code,
+      '42501',
+    );
   } finally {
     await session.close();
   }

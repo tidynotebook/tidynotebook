@@ -433,6 +433,25 @@ export const installationSettings = pgTable(
   ],
 );
 
+export const hostedPlanWriterReleases = pgTable(
+  'hosted_plan_writer_releases',
+  {
+    writerEpoch: bigint('writer_epoch', { mode: 'number' }).primaryKey(),
+    releasedAt: timestamp('released_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    actor: text('actor').notNull(),
+    reason: text('reason').notNull(),
+  },
+  (table) => [
+    check('hosted_plan_writer_release_actor', sql`${table.actor} = 'operator'`),
+    check(
+      'hosted_plan_writer_release_reason',
+      sql`char_length(${table.reason}) between 1 and 500 and ${table.reason} ~ '[^[:space:]]'`,
+    ),
+  ],
+);
+
 /**
  * One invitation to make an account (record 0108).
  *

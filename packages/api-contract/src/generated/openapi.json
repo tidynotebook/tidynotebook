@@ -4153,11 +4153,13 @@
             "$ref": "#/components/responses/StorageUnavailable"
           }
         }
-      },
-      "delete": {
+      }
+    },
+    "/api/operator/hosted-plan-writer/release": {
+      "post": {
         "operationId": "releaseOperatorHostedPlanWriter",
         "summary": "Disable the hosted plan writer fence for rollback.",
-        "description": "Disable the fence for the named current epoch. Older clients can send writes without an epoch after this operation. A later claim issues a higher epoch and activates the fence again.",
+        "description": "Disables the fence for the named current epoch and records the time, epoch, reason, and authenticated operator principal. Repeating a release for the same inactive epoch preserves the original record. A later claim issues a higher epoch and activates the fence again.",
         "tags": [
           "operator"
         ],
@@ -4169,19 +4171,40 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
-          },
-          {
-            "name": "writerEpoch",
-            "in": "query",
-            "description": "The current epoch returned by the claim.",
-            "required": true,
-            "style": "form",
-            "explode": true,
-            "schema": {
-              "$ref": "#/components/schemas/ControlRevision"
-            }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "writerEpoch",
+                  "reason"
+                ],
+                "properties": {
+                  "writerEpoch": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/ControlRevision"
+                      }
+                    ],
+                    "description": "The current epoch returned by the claim."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "pattern": "\\S",
+                    "description": "Why the operator disables the fence. The audit record stores this text."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": "The fence is disabled for the named epoch."
@@ -4204,6 +4227,12 @@
                 }
               }
             }
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"

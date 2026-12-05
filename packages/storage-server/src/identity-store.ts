@@ -1225,10 +1225,10 @@ export function openIdentityStore(
         return epoch;
       },
 
-      async releaseHostedPlanWriter(writerEpoch) {
+      async releaseHostedPlanWriter(writerEpoch, reason) {
         const { rows } = await client.query<{ released: boolean }>(
-          'select public.notesapp_release_hosted_plan_writer($1) as released',
-          [writerEpoch],
+          'select public.notesapp_release_hosted_plan_writer($1, $2) as released',
+          [writerEpoch, reason],
         );
         return rows[0]?.released === true;
       },

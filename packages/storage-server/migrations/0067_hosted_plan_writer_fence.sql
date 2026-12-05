@@ -1,6 +1,17 @@
+CREATE TABLE "hosted_plan_writer_releases" (
+	"writer_epoch" bigint PRIMARY KEY NOT NULL,
+	"released_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"actor" text NOT NULL,
+	"reason" text NOT NULL,
+	CONSTRAINT "hosted_plan_writer_release_actor" CHECK ("hosted_plan_writer_releases"."actor" = 'operator'),
+	CONSTRAINT "hosted_plan_writer_release_reason" CHECK (char_length("hosted_plan_writer_releases"."reason") between 1 and 500 and "hosted_plan_writer_releases"."reason" ~ '[^[:space:]]')
+);
+--> statement-breakpoint
 ALTER TABLE "installation_settings" ADD COLUMN "hosted_plan_writer_epoch" bigint DEFAULT 0 NOT NULL;--> statement-breakpoint
 ALTER TABLE "installation_settings" ADD COLUMN "hosted_plan_writer_active" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "installation_settings" ADD CONSTRAINT "installation_hosted_plan_writer_epoch" CHECK ("installation_settings"."hosted_plan_writer_epoch" between 0 and 9007199254740991 and (not "installation_settings"."hosted_plan_writer_active" or "installation_settings"."hosted_plan_writer_epoch" > 0));
+--> statement-breakpoint
+REVOKE ALL ON public.hosted_plan_writer_releases FROM PUBLIC, notesapp_app;
 --> statement-breakpoint
 CREATE FUNCTION public.notesapp_claim_hosted_plan_writer()
 RETURNS bigint
@@ -22,7 +33,7 @@ END $$;
 REVOKE ALL ON FUNCTION public.notesapp_claim_hosted_plan_writer() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.notesapp_claim_hosted_plan_writer() TO notesapp_app;
 --> statement-breakpoint
-CREATE FUNCTION public.notesapp_release_hosted_plan_writer(p_writer_epoch bigint)
+CREATE FUNCTION public.notesapp_release_hosted_plan_writer(p_writer_epoch bigint, p_reason text)
 RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -31,16 +42,23 @@ BEGIN
   IF public.notesapp_is_operator() IS DISTINCT FROM TRUE THEN
     RAISE EXCEPTION 'notesapp: only the operator can release the hosted plan writer' USING ERRCODE = '42501';
   END IF;
+  IF p_reason IS NULL OR char_length(p_reason) > 500 OR p_reason !~ '[^[:space:]]' THEN
+    RAISE EXCEPTION 'notesapp: a release reason must contain 1 to 500 characters' USING ERRCODE = '22023';
+  END IF;
   PERFORM public.notesapp_lock_installation();
   SELECT hosted_plan_writer_epoch INTO STRICT current_epoch
     FROM public.installation_settings WHERE id FOR UPDATE;
   IF p_writer_epoch IS DISTINCT FROM current_epoch OR current_epoch = 0 THEN RETURN false; END IF;
   UPDATE public.installation_settings SET hosted_plan_writer_active = false
     WHERE id AND hosted_plan_writer_active;
+  IF FOUND THEN
+    INSERT INTO public.hosted_plan_writer_releases (writer_epoch, released_at, actor, reason)
+      VALUES (current_epoch, clock_timestamp(), 'operator', p_reason);
+  END IF;
   RETURN true;
 END $$;
-REVOKE ALL ON FUNCTION public.notesapp_release_hosted_plan_writer(bigint) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.notesapp_release_hosted_plan_writer(bigint) TO notesapp_app;
+REVOKE ALL ON FUNCTION public.notesapp_release_hosted_plan_writer(bigint, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.notesapp_release_hosted_plan_writer(bigint, text) TO notesapp_app;
 --> statement-breakpoint
 CREATE FUNCTION public.notesapp_accepts_hosted_plan_writer(p_writer_epoch bigint)
 RETURNS boolean

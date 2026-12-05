@@ -120,7 +120,10 @@ export type OperatorTransaction = {
     controls: AccountControls,
   ): Promise<ControlsWrite>;
   claimHostedPlanWriter?(): Promise<number>;
-  releaseHostedPlanWriter?(writerEpoch: number): Promise<boolean>;
+  releaseHostedPlanWriter?(
+    writerEpoch: number,
+    reason: string,
+  ): Promise<boolean>;
   acceptsHostedPlanWriter?(writerEpoch: number | undefined): Promise<boolean>;
   setHostedPlan?(
     accountId: string,
@@ -251,10 +254,11 @@ export function claimOperatorHostedPlanWriter(
 export function releaseOperatorHostedPlanWriter(
   store: OperatorStore,
   writerEpoch: number,
+  reason: string,
 ): Promise<Result<void>> {
   return store.operator(async (tx) => {
     if (tx.releaseHostedPlanWriter === undefined) return fail('not_found');
-    return (await tx.releaseHostedPlanWriter(writerEpoch))
+    return (await tx.releaseHostedPlanWriter(writerEpoch, reason))
       ? ok(undefined)
       : fail('hosted_plan_writer_fenced');
   });

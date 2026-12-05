@@ -22494,8 +22494,8 @@ export const operations: readonly OperationEntry[] = [
   },
   {
     "id": "releaseOperatorHostedPlanWriter",
-    "method": "delete",
-    "path": "/api/operator/hosted-plan-writer",
+    "method": "post",
+    "path": "/api/operator/hosted-plan-writer/release",
     "protocol": null,
     "security": [
       {
@@ -22509,13 +22509,6 @@ export const operations: readonly OperationEntry[] = [
         "required": false,
         "style": "simple",
         "explode": false
-      },
-      {
-        "name": "writerEpoch",
-        "location": "query",
-        "required": true,
-        "style": "form",
-        "explode": true
       }
     ],
     "request": {
@@ -22528,22 +22521,40 @@ export const operations: readonly OperationEntry[] = [
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "properties": {
-          "writerEpoch": {
-            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ControlRevision"
-          }
-        },
-        "required": [
-          "writerEpoch"
-        ],
+        "properties": {},
         "additionalProperties": false
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
       },
-      "body": null,
-      "bodyMediaType": null
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "writerEpoch",
+          "reason"
+        ],
+        "properties": {
+          "writerEpoch": {
+            "allOf": [
+              {
+                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ControlRevision"
+              }
+            ],
+            "description": "The current epoch returned by the claim."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "pattern": "\\S",
+            "description": "Why the operator disables the fence. The audit record stores this text."
+          }
+        }
+      },
+      "bodyMediaType": "application/json"
     },
     "responses": [
       {
@@ -22572,6 +22583,22 @@ export const operations: readonly OperationEntry[] = [
       },
       {
         "status": 409,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 413,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 415,
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
