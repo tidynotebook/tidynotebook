@@ -7,6 +7,16 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.35.4 - 2026-12-06
+
+### Fixed
+
+- Reject hosted plan writes from a former billing worker after its successor claims the current writer epoch.
+
+### Operator changes
+
+- Run database migration `0066` before switching traffic. Existing hosted plan writers can keep writing until an operator claims the first epoch. After that, each hosted plan write must name the current epoch.
+
 ## 0.35.3 - 2026-12-06
 
 ### Changed

@@ -8,6 +8,7 @@
  */
 import type { FastifyRequest } from 'fastify';
 import {
+  claimOperatorHostedPlanWriter,
   findOperatorAccount,
   listAccountEvents,
   readOperatorAccount,
@@ -134,8 +135,15 @@ export function createOperatorHandlers(
         ),
       ),
 
+    claimOperatorHostedPlanWriter: async (): Promise<HandlerResult> => ({
+      status: 200,
+      mediaType: jsonMediaType,
+      body: unwrapDomain(await claimOperatorHostedPlanWriter(store)),
+    }),
+
     setOperatorHostedPlan: async (request): Promise<HandlerResult> => {
       const sourceRevision = readProperty(request.body, 'sourceRevision');
+      const writerEpoch = readProperty(request.body, 'writerEpoch');
       const controls = readProperty(request.body, 'controls');
       if (
         typeof sourceRevision !== 'number' ||
@@ -151,7 +159,11 @@ export function createOperatorHandlers(
             store,
             readParameter(request, 'accountId'),
             controlsChangeOf(controls),
-            { sourceRevision, plan: readProperty(request.body, 'plan') },
+            {
+              sourceRevision,
+              plan: readProperty(request.body, 'plan'),
+              ...(typeof writerEpoch === 'number' ? { writerEpoch } : {}),
+            },
             Object.keys(controls).length > 1,
             clock(),
           ),

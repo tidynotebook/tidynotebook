@@ -5,6 +5,10 @@ required: [sourceRevision, plan, controls]
 properties:
   sourceRevision:
     $ref: './ControlRevision.yaml'
+  writerEpoch:
+    allOf:
+      - $ref: './ControlRevision.yaml'
+    description: The current operator writer epoch. Omit only before the first epoch claim.
   plan:
     $ref: './HostedPlan.yaml'
   controls:

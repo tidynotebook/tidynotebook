@@ -17,6 +17,7 @@ import test from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import {
   acceptWorkspaceInvite,
+  claimOperatorHostedPlanWriter,
   configureClient,
   createInvitation,
   createOwner,
@@ -1277,6 +1278,116 @@ await test('the hosted plan is private, revision-bound, and independent of its d
   } finally {
     await hosted.close();
   }
+});
+
+await test('the hosted plan writer epoch fences former workers and legacy writes', async () => {
+  const someone = await member();
+  const path = { accountId: someone.accountId };
+  const before = await readOperatorAccount({ headers: operator, path });
+  assert.ok(before.data);
+  const revision = before.data.controls.revision;
+  const plan = {
+    id: 'manual',
+    state: 'active',
+    actions: [],
+  } satisfies import('@notesapp/api-client').HostedPlan;
+  const legacy = await setOperatorHostedPlan({
+    headers: operator,
+    path,
+    body: { sourceRevision: 1, plan, controls: { revision } },
+  });
+  assert.equal(legacy.response?.status, 200);
+
+  const unauthorized = await claimOperatorHostedPlanWriter({ headers: admin });
+  assert.equal(unauthorized.response?.status, 401);
+  const first = await claimOperatorHostedPlanWriter({ headers: operator });
+  assert.equal(first.response?.status, 200);
+  assert.equal(first.data?.writerEpoch, 1);
+  const firstEpoch = first.data.writerEpoch;
+  const receipt = await setOperatorHostedPlan({
+    headers: operator,
+    path,
+    body: {
+      writerEpoch: firstEpoch,
+      sourceRevision: 2,
+      plan,
+      controls: { revision, limitBytes: 400_000_000 },
+    },
+  });
+  assert.equal(receipt.response?.status, 200);
+  assert.ok(receipt.data);
+  const held = receipt.data.controls;
+
+  const second = await claimOperatorHostedPlanWriter({ headers: operator });
+  assert.equal(second.response?.status, 200);
+  assert.equal(second.data?.writerEpoch, firstEpoch + 1);
+  const currentEpoch = second.data.writerEpoch;
+  for (const writerEpoch of [undefined, firstEpoch, currentEpoch + 1]) {
+    const refused = await setOperatorHostedPlan({
+      headers: operator,
+      path,
+      body: {
+        ...(writerEpoch === undefined ? {} : { writerEpoch }),
+        sourceRevision: 100,
+        plan,
+        controls: { revision: held.revision, limitBytes: 900_000_000 },
+      },
+    });
+    assert.equal(refused.response?.status, 409);
+    assert.equal(codeOf(refused.error), 'controls_changed');
+  }
+  const current = await readOperatorAccount({ headers: operator, path });
+  assert.deepEqual(current.data?.controls, held);
+  const written = await setOperatorHostedPlan({
+    headers: operator,
+    path,
+    body: {
+      writerEpoch: currentEpoch,
+      sourceRevision: 3,
+      plan,
+      controls: { revision: held.revision, standing: 'locked' },
+    },
+  });
+  assert.equal(written.response?.status, 200);
+  assert.ok(written.data);
+  assert.equal(written.data.controls.standing, 'locked');
+
+  const former = await openSession(database.migrationUrl);
+  try {
+    await former.query('begin');
+    await former.query("select set_config('notesapp.operator', 'on', true)");
+    const legacyWrite = await former.query<{ outcome: string }>(
+      `select public.notesapp_set_hosted_plan(
+         $1::uuid, $2::bigint, null::public.account_standing, null::timestamptz,
+         null::bigint, null::bigint, null::bigint, null::bigint, null::boolean,
+         null::boolean, null::integer, null::jsonb, $3::bigint, $4::jsonb
+       ) as outcome`,
+      [
+        someone.accountId,
+        written.data.controls.revision,
+        101,
+        JSON.stringify(plan),
+      ],
+    );
+    assert.deepEqual(legacyWrite, [{ outcome: 'changed' }]);
+    // Model a former function that reached its plan update after the controls write.
+    await former.query(
+      'update accounts set limit_bytes = limit_bytes + 1 where id = $1',
+      [someone.accountId],
+    );
+    await assert.rejects(
+      former.query(
+        "update accounts set hosted_plan = hosted_plan - 'writerEpoch' where id = $1",
+        [someone.accountId],
+      ),
+      { code: '40001' },
+    );
+    await former.query('rollback');
+  } finally {
+    await former.close();
+  }
+  const after = await readOperatorAccount({ headers: operator, path });
+  assert.deepEqual(after.data?.controls, written.data?.controls);
 });
 
 await app.close();

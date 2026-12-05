@@ -1212,6 +1212,19 @@ export function openIdentityStore(
         return writeControls(client, accountId, revision, controls);
       },
 
+      async claimHostedPlanWriter() {
+        const { rows } = await client.query<{ epoch: string }>(
+          'select public.notesapp_claim_hosted_plan_writer()::text as epoch',
+        );
+        const epoch = Number(rows[0]?.epoch);
+        if (!Number.isSafeInteger(epoch) || epoch < 1)
+          throw new OperationalError(
+            'unexpected',
+            'Tidy Notebook: the hosted plan writer returned an invalid epoch.',
+          );
+        return epoch;
+      },
+
       async setHostedPlan(accountId, revision, display, controls) {
         assertUuid(accountId, 'the account');
         const parameters =
@@ -1221,12 +1234,13 @@ export function openIdentityStore(
         const { rows } = await client.query<{ outcome: string }>(
           `select notesapp_set_hosted_plan($1, $2::bigint, $3::account_standing,
             $4::timestamptz, $5::bigint, $6::bigint, $7::bigint, $8::bigint,
-            $9, $10, $11::integer, $12::jsonb, $13::bigint, $14::jsonb) as outcome`,
+            $9, $10, $11::integer, $12::jsonb, $13::bigint, $14::jsonb, $15::bigint) as outcome`,
           [
             accountId,
             ...parameters,
             display.sourceRevision,
             JSON.stringify(display.plan),
+            display.writerEpoch ?? null,
           ],
         );
         const outcome = rows[0]?.outcome;

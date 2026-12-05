@@ -119,6 +119,7 @@ export type OperatorTransaction = {
     revision: number,
     controls: AccountControls,
   ): Promise<ControlsWrite>;
+  claimHostedPlanWriter?(): Promise<number>;
   setHostedPlan?(
     accountId: string,
     revision: number,
@@ -233,6 +234,16 @@ export function setOperatorControls(
       ? fail<OperatorAccountRecord>('not_found')
       : ok(after);
   });
+}
+
+export function claimOperatorHostedPlanWriter(
+  store: OperatorStore,
+): Promise<Result<{ writerEpoch: number }>> {
+  return store.operator(async (tx) =>
+    tx.claimHostedPlanWriter === undefined
+      ? fail('not_found')
+      : ok({ writerEpoch: await tx.claimHostedPlanWriter() }),
+  );
 }
 
 export function setOperatorHostedPlan(

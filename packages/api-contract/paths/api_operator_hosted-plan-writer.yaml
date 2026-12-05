@@ -1,0 +1,36 @@
+post:
+  operationId: claimOperatorHostedPlanWriter
+  summary: Issue the next hosted plan writer epoch.
+  description: >-
+    Enables the writer fence and issues an epoch for the installation.
+    A worker calls this after it takes its delivery lock and sends the
+    returned epoch with each hosted plan write. Each claim replaces the
+    previous epoch. After the first claim, writes without the current
+    epoch return controls_changed. Upgrading the schema alone keeps
+    existing clients working.
+  tags:
+    - operator
+  security:
+    - operatorToken: []
+  parameters:
+    - $ref: '../components/parameters/RequestId.yaml'
+  responses:
+    '200':
+      description: Current epoch for hosted plan writes.
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [writerEpoch]
+            properties:
+              writerEpoch:
+                $ref: '../components/schemas/ControlRevision.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '404':
+      $ref: '../components/responses/OperatorNotFound.yaml'
+    '429':
+      $ref: '../components/responses/RateLimited.yaml'
+    '500':
+      $ref: '../components/responses/ServerError.yaml'

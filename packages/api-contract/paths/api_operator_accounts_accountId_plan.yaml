@@ -3,8 +3,9 @@ put:
   summary: Apply the hosted plan display of one account.
   description: >-
     Stores the display with the controls revision it applies to. A stale
-    source or controls revision refuses the write. Controls in the same
-    request apply atomically with the display.
+    source revision, controls revision, or writer epoch refuses the write.
+    After the first writer epoch claim, every write needs the current epoch.
+    Controls in the same request apply atomically with the display.
   tags:
     - operator
   security:

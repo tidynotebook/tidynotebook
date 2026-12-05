@@ -386,6 +386,11 @@ export const installationSettings = pgTable(
     scheduledAccountRemoval: boolean('scheduled_account_removal')
       .notNull()
       .default(true),
+    hostedPlanWriterEpoch: bigint('hosted_plan_writer_epoch', {
+      mode: 'number',
+    })
+      .notNull()
+      .default(0),
     mailHost: text('mail_host'),
     mailPort: integer('mail_port'),
     mailSecurity: mailSecurity('mail_security'),
@@ -406,6 +411,10 @@ export const installationSettings = pgTable(
   },
   (table) => [
     check('installation_settings_one_row', sql`${table.id}`),
+    check(
+      'installation_hosted_plan_writer_epoch',
+      sql`${table.hostedPlanWriterEpoch} between 0 and 9007199254740991`,
+    ),
     check(
       'installation_settings_mail_check',
       sql`(${table.mailHost} is null and ${table.mailPort} is null and ${table.mailSecurity} is null and ${table.mailUsername} is null and ${table.mailPasswordSealed} is null and ${table.mailSender} is null) or coalesce((char_length(${table.mailHost}) between 1 and 253 and ${table.mailPort} between 1 and 65535 and ${table.mailSecurity} is not null and char_length(${table.mailSender}) between 3 and 320 and (${table.mailUsername} is null or char_length(${table.mailUsername}) between 1 and 320) and (${table.mailPasswordSealed} is null or ${table.mailUsername} is not null)), false)`,
