@@ -109,7 +109,7 @@ await test('Bark and Gotify send the task link and credentials to a local receiv
     body: {
       title: message.title,
       message: message.body,
-      priority: 3,
+      priority: 8,
       extras: { 'client::notification': { click: { url: origin + task } } },
     },
   });

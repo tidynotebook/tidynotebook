@@ -1365,7 +1365,6 @@ async function composeApp(
       notificationWork,
       notifications.adapters,
       createNotificationChannelSeal(config.authSecret),
-      logger,
     ),
     (job) => logger.emit('maintenance.failed', { job }),
   );

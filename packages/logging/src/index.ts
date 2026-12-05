@@ -25,13 +25,6 @@ export type LogEventFields = {
     readonly mediaType: string;
     readonly reason: string;
   };
-  readonly 'notification.webpush_attempted': {
-    readonly deliveryId: string;
-    readonly scheduledAtMs: number | null;
-    readonly startedAtMs: number;
-    readonly statusCode: number | null;
-    readonly outcome: 'accepted' | 'retry' | 'gone' | 'refused';
-  };
   readonly 'maintenance.failed': {
     readonly job:
       | 'sync'
@@ -113,16 +106,6 @@ export const logEventCatalog = {
   'http.response.rejected': {
     level: 'error',
     fields: ['operationId', 'statusCode', 'mediaType', 'reason'],
-  },
-  'notification.webpush_attempted': {
-    level: 'info',
-    fields: [
-      'deliveryId',
-      'scheduledAtMs',
-      'startedAtMs',
-      'statusCode',
-      'outcome',
-    ],
   },
   'maintenance.failed': { level: 'error', fields: ['job'] },
   'notices.opened': { level: 'debug', fields: [] },

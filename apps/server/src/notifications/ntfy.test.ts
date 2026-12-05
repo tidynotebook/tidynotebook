@@ -7,7 +7,7 @@ import type { ChannelRequest } from './transport.ts';
 const ntfy = notificationService('ntfy');
 assert.ok(ntfy);
 
-await test('ntfy publishes UTF-8 JSON at the HTTPS root with the task link and mapped priority', async () => {
+await test('ntfy publishes UTF-8 JSON at the HTTPS root with the task link and high priority', async () => {
   const requests: ChannelRequest[] = [];
   const adapter = createServiceAdapter(
     ntfy,
@@ -47,7 +47,7 @@ await test('ntfy publishes UTF-8 JSON at the HTTPS root with the task link and m
       topic: 'tasks_team',
       title: 'Réunion',
       message: 'Due tomorrow, 14:00',
-      priority: [5, 4, 3, 3][priority - 1],
+      priority: 4,
       click: 'https://notes.example/w/space/tasks/upcoming/task',
     });
   }

@@ -554,3 +554,15 @@ one file and the number of files that are kept.
 
 This release serves no metrics route. Watch the readiness result, the
 container log, and the age of the newest backup archive.
+
+### Reminder delivery diagnostics
+
+Use a read-only database connection with operator access to inspect the
+`notification_attempts` table. A row contains the delivery identifiers, attempt
+number, scheduled time, dispatch start and finish times, outcome, and HTTP
+status when the service returned one. Task text, subscription addresses, and
+credentials are absent. A provider acceptance confirms the server handoff.
+The phone's display time comes from the device.
+
+The reminder planner removes attempt rows after seven days. Deleting a
+delivery also removes its attempt rows.

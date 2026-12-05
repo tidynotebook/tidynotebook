@@ -3,14 +3,12 @@ import type {
   NotificationWork,
   SendResult,
 } from '@notesapp/core';
-import type { Logger } from '@notesapp/logging';
 import type { Seal } from '../auth/seal.ts';
 
 export function createNotificationJobs(
   store: NotificationWork,
   adapters: readonly ChannelAdapter<AbortSignal>[],
   seal: Seal,
-  logger: Logger,
 ) {
   const registry = new Map(adapters.map((adapter) => [adapter.kind, adapter]));
 
@@ -27,27 +25,16 @@ export function createNotificationJobs(
     } catch {
       return { kind: 'gone', reason: 'Enter the channel settings again.' };
     }
-    const startedAtMs = Date.now();
-    let result: SendResult;
     try {
-      result = await adapter.send(
+      return await adapter.send(
         dispatch.message,
         { public: dispatch.publicConfig, secret },
         AbortSignal.timeout(20_000),
         dispatch.deliveryId,
       );
     } catch {
-      result = { kind: 'retry' };
+      return { kind: 'retry' };
     }
-    if (dispatch.kind === 'webpush' && dispatch.deliveryId !== undefined)
-      logger.emit('notification.webpush_attempted', {
-        deliveryId: dispatch.deliveryId,
-        scheduledAtMs: dispatch.message.timestamp ?? null,
-        startedAtMs,
-        statusCode: result.statusCode ?? null,
-        outcome: result.kind,
-      });
-    return result;
   }
 
   return {

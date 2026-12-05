@@ -60,7 +60,11 @@ async function receiver(t: TestContext) {
   const address = server.address();
   assert.ok(address && typeof address !== 'string');
   const port = address.port;
-  function service(kind: string, input: Record<string, string>) {
+  function service(
+    kind: string,
+    input: Record<string, string>,
+    notification = message,
+  ) {
     const entry = notificationService(kind);
     assert.ok(entry);
     const adapter = createServiceAdapter(entry, origin, (outgoing, signal) => {
@@ -90,7 +94,7 @@ async function receiver(t: TestContext) {
       send(answer: Reply, deliveryId?: string) {
         reply = answer;
         return adapter.send(
-          message,
+          notification,
           config,
           AbortSignal.timeout(3_000),
           deliveryId,
@@ -125,7 +129,11 @@ await test('Pushover, Telegram, Discord, Slack and Teams send literal text and c
   await t.test('Pushover', async () => {
     const userKey = 'u'.repeat(30);
     const applicationToken = 't'.repeat(30);
-    const provider = local.service('pushover', { userKey, applicationToken });
+    const provider = local.service(
+      'pushover',
+      { userKey, applicationToken },
+      { ...message, priority: 4 },
+    );
     await replies(provider, [
       [[400, '{"status":0,"token":"fictional-wrong-token"}'], 'refused'],
       [[429, '{"status":0}', { 'Retry-After': '40' }], 'retry', 40],

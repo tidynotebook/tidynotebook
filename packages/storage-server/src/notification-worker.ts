@@ -38,12 +38,16 @@ export function openNotificationWork(
       return answer.rows[0]?.dispatch ?? null;
     },
     async recordDeliveryResult(token, result) {
-      await pool.query('select public.record_delivery_result($1, $2, $3, $4)', [
-        token,
-        result.kind,
-        result.kind === 'retry' ? (result.afterSeconds ?? null) : null,
-        'reason' in result ? result.reason : null,
-      ]);
+      await pool.query(
+        'select public.record_delivery_result($1, $2, $3, $4, $5)',
+        [
+          token,
+          result.kind,
+          result.kind === 'retry' ? (result.afterSeconds ?? null) : null,
+          'reason' in result ? result.reason : null,
+          result.statusCode ?? null,
+        ],
+      );
     },
     close: () => pool.end(),
   };

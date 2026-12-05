@@ -48,6 +48,7 @@ await test('the notification worker can only use the five job operations', async
       'compute_schedules',
       'plan_due_schedules',
       'record_delivery_result',
+      'record_delivery_result',
     ],
   );
   assert.deepEqual(
@@ -119,6 +120,10 @@ await test('the notification worker can only use the five job operations', async
   assert.equal((await worker.failure('set role notesapp_app')).code, '42501');
   assert.equal(
     (await app.failure('select public.compute_schedules()')).code,
+    '42501',
+  );
+  assert.equal(
+    (await app.failure('select * from notification_attempts')).code,
     '42501',
   );
 });
@@ -587,7 +592,25 @@ await test('new and changed instants have five minutes of grace, and a pending s
     [ids.get(-1)],
   );
   assert.equal(dispatch?.message.timestamp, scheduled[0]?.instant.getTime());
-  await work.recordDeliveryResult(token, { kind: 'retry', afterSeconds: 1 });
+  assert.deepEqual(
+    await sql.query(`select attempt, scheduled_at, started_at is not null as started, finished_at, status_code, outcome
+      from notification_attempts`),
+    [
+      {
+        attempt: 1,
+        scheduled_at: scheduled[0]?.instant,
+        started: true,
+        finished_at: null,
+        status_code: null,
+        outcome: null,
+      },
+    ],
+  );
+  await work.recordDeliveryResult(token, {
+    kind: 'retry',
+    afterSeconds: 1,
+    statusCode: 429,
+  });
   const identity = openIdentityStore(db.runtimeUrl);
   try {
     await identity.account(memberActor(owner, workspace), async (tx) => {
@@ -607,10 +630,27 @@ await test('new and changed instants have five minutes of grace, and a pending s
     const retry = await work.claimDelivery();
     assert.ok(retry);
     assert.equal((await work.beginDispatch(retry))?.message.title, 'Reminder');
-    await work.recordDeliveryResult(retry, { kind: 'accepted' });
+    await work.recordDeliveryResult(retry, {
+      kind: 'accepted',
+      statusCode: 201,
+    });
   } finally {
     await identity.close();
   }
+  const attempts = () =>
+    sql.query(`select attempt, status_code, outcome, finished_at >= started_at as finished
+      from notification_attempts order by attempt`);
+  assert.deepEqual(await attempts(), [
+    { attempt: 1, status_code: 429, outcome: 'retry', finished: true },
+    { attempt: 2, status_code: 201, outcome: 'accepted', finished: true },
+  ]);
+  await sql.query(
+    `update notification_attempts set started_at=now()-interval '169 hours' where attempt=1`,
+  );
+  await work.planDueSchedules();
+  assert.deepEqual(await attempts(), [
+    { attempt: 2, status_code: 201, outcome: 'accepted', finished: true },
+  ]);
   await sql.query(
     'update account_preferences set automatic_reminder_minutes=60 where account_id=$1',
     [owner],
@@ -887,7 +927,18 @@ await test('service channels stay saved across rollback and only workers with th
     (await current.beginDispatch(oldToken))?.sealedConfig,
     'old-sealed',
   );
-  await current.recordDeliveryResult(oldToken, { kind: 'accepted' });
+  await oldWorker.query('select public.record_delivery_result($1,$2,$3,$4)', [
+    oldToken,
+    'accepted',
+    null,
+    null,
+  ]);
+  assert.deepEqual(
+    await sql.query(
+      'select attempt,outcome,status_code from notification_attempts',
+    ),
+    [{ attempt: 1, outcome: 'accepted', status_code: null }],
+  );
   assert.equal(await oldClaim(), null);
 
   const newToken = await current.claimDelivery();
