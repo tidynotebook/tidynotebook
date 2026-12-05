@@ -1366,10 +1366,12 @@ async function composeApp(
   );
   opened.push(() => notificationWork.close());
   const receipts = createNotificationReceipts(config.authSecret);
-  mountNotificationReceipt(app, receipts, notificationWork.recordReceipt);
+  mountNotificationReceipt(app, receipts, (id) =>
+    notificationWork.recordReceipt(id),
+  );
   const stopNotificationHealth = startNotificationHealth(
     app,
-    notificationWork.health,
+    () => notificationWork.health(),
     (health) => logger.emit('notifications.health', health),
   );
   opened.push(stopNotificationHealth);

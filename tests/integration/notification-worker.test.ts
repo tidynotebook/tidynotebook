@@ -658,12 +658,12 @@ await test('an upgrade preserves an in-flight claim and a queued delivery', asyn
   await work.recordReceipt(dispatch.receiptId);
   await work.recordDeliveryResult(token, { kind: 'accepted', statusCode: 201 });
   const receipts = () =>
-    sql.query(
+    sql.query<{ received_at: Date | null }>(
       `select received_at from notification_deliveries where receipt_id=$1`,
       [dispatch.receiptId],
     );
   const [receipt] = await receipts();
-  assert.ok(receipt?.['received_at'] instanceof Date);
+  assert.ok(receipt?.received_at instanceof Date);
   await work.recordReceipt(dispatch.receiptId);
   assert.deepEqual(await receipts(), [receipt]);
   assert.deepEqual(
