@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "tidy-notebook": {
+      "type": "http",
+      "url": "https://mcp.tidynotebook.com/mcp"
+    }
+  }
+}
