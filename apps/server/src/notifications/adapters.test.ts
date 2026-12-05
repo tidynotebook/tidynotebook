@@ -128,6 +128,7 @@ await test('Web Push encrypts the payload and signs the request before it reache
     assert.equal(req.headers['Content-Encoding'], 'aes128gcm');
     assert.match(String(req.headers['Authorization']), /^vapid /);
     assert.equal(req.headers['TTL'], 43_200);
+    assert.equal(req.headers['Urgency'], 'high');
     assert.ok(!req.body.includes(message.title));
     return { kind: 'accepted' };
   });
@@ -156,12 +157,14 @@ await test('Web Push encrypts the payload and signs the request before it reache
   assert.equal(calls, 1);
 });
 
-await test('Web Push uses the remaining time from the scheduled reminder', async (t) => {
+await test('Web Push requests immediate delivery at every task priority and keeps the reminder expiry', async (t) => {
   const now = Date.parse('2026-12-02T09:00:00Z');
   t.mock.timers.enable({ apis: ['Date'], now });
   const vapid = { ...pair(), subject: 'mailto:admin@example.com' };
   const ttls: unknown[] = [];
   const adapter = createWebPushAdapter(vapid, async ({ headers }) => {
+    assert.equal(headers['Urgency'], 'high');
+    assert.equal(headers['Topic'], undefined);
     ttls.push(headers['TTL']);
     return { kind: 'accepted' };
   });
@@ -182,10 +185,14 @@ await test('Web Push uses the remaining time from the scheduled reminder', async
     priority: 4,
   } as const;
   const hour = 60 * 60_000;
-  assert.equal(
-    (await adapter.send({ ...message, timestamp: now }, config, signal)).kind,
-    'accepted',
-  );
+  for (const priority of [1, 2, 3, 4] as const) {
+    const result = await adapter.send(
+      { ...message, priority, timestamp: now },
+      config,
+      signal,
+    );
+    assert.equal(result.kind, 'accepted');
+  }
   assert.equal(
     (
       await adapter.send(
@@ -196,7 +203,7 @@ await test('Web Push uses the remaining time from the scheduled reminder', async
     ).kind,
     'accepted',
   );
-  assert.deepEqual(ttls, [43_200, 14_400]);
+  assert.deepEqual(ttls, [43_200, 43_200, 43_200, 43_200, 14_400]);
   assert.equal(
     (
       await adapter.send(
@@ -207,5 +214,5 @@ await test('Web Push uses the remaining time from the scheduled reminder', async
     ).kind,
     'retry',
   );
-  assert.equal(ttls.length, 2);
+  assert.equal(ttls.length, 5);
 });

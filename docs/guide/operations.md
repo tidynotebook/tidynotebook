@@ -554,3 +554,24 @@ one file and the number of files that are kept.
 
 This release serves no metrics route. Watch the readiness result, the
 container log, and the age of the newest backup archive.
+
+### Reminder delivery diagnostics
+
+Use a read-only database connection with operator access to inspect the
+`notification_attempts` table. A row contains the delivery identifiers, attempt
+number, scheduled time, dispatch start and finish times, outcome, and HTTP
+status when the service returned one. Task text, subscription addresses, and
+credentials are absent. A provider acceptance confirms the server handoff.
+The phone's display time comes from the device.
+
+The reminder planner removes attempt rows after seven days. Deleting a
+delivery also removes its attempt rows. If a diagnostics write fails, the
+reminder can still complete and its attempt record can be incomplete or absent.
+
+The operator can read the total number of diagnostics write failures with
+this query. The count can miss failures when its database write also fails.
+
+```sql
+SELECT CASE WHEN is_called THEN last_value ELSE 0 END AS failures
+FROM notification_diagnostics_failures;
+```

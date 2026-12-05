@@ -242,7 +242,7 @@ export const notificationServices: readonly NotificationService[] = [
         {
           title: message.title,
           message: message.body,
-          priority: { 1: 8, 2: 5, 3: 3, 4: 3 }[message.priority],
+          priority: 8,
           extras: { 'client::notification': { click: { url: click } } },
         },
         { 'X-Gotify-Key': field('applicationToken') },
@@ -287,7 +287,7 @@ export const notificationServices: readonly NotificationService[] = [
           topic: field('topic'),
           title: message.title,
           message: message.body,
-          priority: { 1: 5, 2: 4, 3: 3, 4: 3 }[message.priority],
+          priority: 4,
           click,
         },
         token ? { Authorization: 'Bearer ' + token } : undefined,
@@ -320,7 +320,7 @@ export const notificationServices: readonly NotificationService[] = [
         token: field('applicationToken'),
         title: shortText(message.title, 250),
         message: message.body,
-        priority: message.priority === 1 ? 1 : 0,
+        priority: 0,
         url: click,
         url_title: 'Open task',
       });

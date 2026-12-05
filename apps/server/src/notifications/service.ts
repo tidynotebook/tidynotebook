@@ -74,7 +74,7 @@ export function createServiceAdapter(
 ): ChannelAdapter<AbortSignal> {
   return {
     kind: service.kind,
-    capabilities: { badge: false, replaceByTag: false, priority: true },
+    capabilities: { badge: false, replaceByTag: false, priority: false },
     validate: (input) => serviceSettings(service, input),
     async send(message, input, signal, deliveryId) {
       const click = URL.parse(message.url, origin);

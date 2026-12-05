@@ -23,6 +23,7 @@ import {
   integer,
   jsonb,
   pgEnum,
+  pgSequence,
   pgTable,
   primaryKey,
   text,
@@ -2382,4 +2383,47 @@ export const notificationDeliveries = pgTable(
       .on(t.claimToken)
       .where(sql`${t.claimToken} is not null`),
   ],
+);
+
+export const notificationAttempts = pgTable(
+  'notification_attempts',
+  {
+    workspaceId: uuid('workspace_id').notNull(),
+    scheduleId: uuid('schedule_id').notNull(),
+    generation: integer('generation').notNull(),
+    channelId: uuid('channel_id').notNull(),
+    attempt: integer('attempt').notNull(),
+    scheduledAt: timestamp('scheduled_at', { withTimezone: true }).notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    statusCode: integer('status_code'),
+    outcome: text('outcome'),
+  },
+  (t) => [
+    primaryKey({
+      name: 'notification_attempts_pkey',
+      columns: [
+        t.workspaceId,
+        t.scheduleId,
+        t.generation,
+        t.channelId,
+        t.attempt,
+      ],
+    }),
+    foreignKey({
+      name: 'notification_attempts_delivery_fkey',
+      columns: [t.workspaceId, t.scheduleId, t.generation, t.channelId],
+      foreignColumns: [
+        notificationDeliveries.workspaceId,
+        notificationDeliveries.scheduleId,
+        notificationDeliveries.generation,
+        notificationDeliveries.channelId,
+      ],
+    }).onDelete('cascade'),
+    index('notification_attempts_started_idx').on(t.startedAt),
+  ],
+);
+
+export const notificationDiagnosticsFailures = pgSequence(
+  'notification_diagnostics_failures',
 );
