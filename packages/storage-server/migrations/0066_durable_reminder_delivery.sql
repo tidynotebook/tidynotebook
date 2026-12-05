@@ -10,6 +10,11 @@ ALTER TABLE "notification_deliveries" ADD COLUMN "receipt_monitored" boolean DEF
 ALTER TABLE "notification_deliveries" ADD COLUMN "provider_accepted_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "notification_deliveries" ADD COLUMN "receipt_retry_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "notification_deliveries" ADD COLUMN "receipt_retried_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "notification_deliveries" ADD COLUMN "legacy_web_push_tag" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+-- A worker can already have a payload with the old tag when the migration runs.
+UPDATE public.notification_deliveries d SET legacy_web_push_tag=true
+  FROM public.notification_channels c WHERE (c.account_id,c.id)=(d.recipient_id,d.channel_id)
+  AND c.kind='webpush' AND d.attempt>0 AND d.state IN ('pending','claimed','dispatching','retry');--> statement-breakpoint
 ALTER TABLE "reminder_schedule" ADD COLUMN "outcome_reason" text;--> statement-breakpoint
 ALTER TABLE "reminder_schedule" ADD COLUMN "finished_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "schedule_requests" ADD COLUMN "requested_at" timestamp with time zone DEFAULT now() NOT NULL;--> statement-breakpoint
@@ -234,7 +239,12 @@ BEGIN
       'body',public.notesapp_deadline_label(item.due_date,item.due_time,pref.time_zone,schedule.instant),
       'url','/w/' || item.workspace_id || '/tasks/' ||
         CASE WHEN item.due_date IS NULL THEN 'inbox' WHEN item.due_date<=local_today THEN 'today' ELSE 'upcoming' END || '/' || item.id,
-      'timestamp',floor(extract(epoch from schedule.instant)*1000)::bigint,'tag',item.id::text || ':' || item.occurrence_id::text,'priority',item.priority,'badge',badge));
+      'timestamp',floor(extract(epoch from schedule.instant)*1000)::bigint,'tag',
+      CASE WHEN channel.kind='webpush' AND NOT delivery.legacy_web_push_tag THEN
+        left(translate(encode(sha256(convert_to(delivery.schedule_id::text || '_' ||
+          delivery.generation::text || '_' || delivery.channel_id::text,'UTF8')),'base64'),'+/','-_'),32)
+      ELSE item.id::text || ':' || item.occurrence_id::text END,
+      'priority',item.priority,'badge',badge));
 END $$;
 --> statement-breakpoint
 CREATE FUNCTION public.notesapp_start_notification_attempt(delivery public.notification_deliveries)
@@ -293,6 +303,29 @@ $$;
 REVOKE ALL ON FUNCTION public.start_receipt_resend(uuid) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.start_receipt_resend(uuid) TO notesapp_worker;
+--> statement-breakpoint
+CREATE FUNCTION public.cancel_receipt_resend(token uuid) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  WITH cancelled AS (
+    UPDATE public.notification_deliveries
+    SET state='accepted',attempt=attempt-1,
+      outcome_reason=CASE WHEN received_at IS NULL THEN 'receipt_resend_not_sent' ELSE 'receipt_confirmed' END,
+      receipt_retry_at=CASE WHEN received_at IS NULL THEN clock_timestamp()+interval '30 seconds' END,
+      receipt_retried_at=NULL,claim_token=NULL,claim_expiry=NULL
+    WHERE claim_token=token AND state='dispatching' AND receipt_retried_at IS NOT NULL
+    RETURNING workspace_id,schedule_id,generation,channel_id,attempt+1 AS cancelled_attempt
+  )
+  DELETE FROM public.notification_attempts a USING cancelled d
+    WHERE (a.workspace_id,a.schedule_id,a.generation,a.channel_id,a.attempt)=
+      (d.workspace_id,d.schedule_id,d.generation,d.channel_id,d.cancelled_attempt)
+      AND a.receipt_retry AND a.finished_at IS NULL;
+END;
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.cancel_receipt_resend(uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.cancel_receipt_resend(uuid) TO notesapp_worker;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_cancel_channel_deliveries() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
@@ -478,8 +511,10 @@ BEGIN
       OR (d.state='claimed' AND d.provider_accepted_at IS NOT NULL)) FOR UPDATE;
   IF NOT FOUND THEN RETURN; END IF;
   IF delivery.state='claimed' THEN
-    UPDATE public.notification_deliveries SET state='accepted',outcome_reason='receipt_resend_not_sent',
-      receipt_retry_at=NULL,claim_token=NULL,claim_expiry=NULL WHERE claim_token=token;
+    UPDATE public.notification_deliveries SET state='accepted',
+      outcome_reason=CASE WHEN received_at IS NULL THEN 'receipt_resend_not_sent' ELSE 'receipt_confirmed' END,
+      receipt_retry_at=CASE WHEN result='retry' AND received_at IS NULL THEN clock_timestamp()+interval '30 seconds' END,
+      claim_token=NULL,claim_expiry=NULL WHERE claim_token=token;
     RETURN;
   END IF;
 

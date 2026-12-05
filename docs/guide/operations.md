@@ -589,11 +589,13 @@ provider acceptance only.
 After a subscription returns a receipt, the server can resend a later alert
 once if Web Push accepts it and no receipt arrives within two minutes. The
 resend must start within the 12-hour window. The service worker stores the
-occurrence key in IndexedDB before requesting display. A repeated push uses the
+occurrence key in IndexedDB after the display request succeeds. A repeated push uses the
 same tag and asks the browser to replace the alert without sound or vibration.
 It returns the receipt again. The service worker keeps keys for 24 hours and
 removes expired keys when it records a key. The attempt log and the health
-event count the resend when the worker starts the provider request. A valid
+event count the resend when the worker starts the provider request. If the HTTPS
+connection closes before the request is sent, the worker can claim the resend
+again. A valid
 late receipt confirms delivery even after the delivery reached the dead letter
 state. The receipt route limits requests per address and reuses recent receipt
 results.

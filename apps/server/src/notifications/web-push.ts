@@ -72,7 +72,7 @@ export function createWebPushAdapter(
           : undefined;
         details = generateRequestDetails(
           subscription(config.secret),
-          JSON.stringify(topic ? { ...message, tag: topic } : message),
+          JSON.stringify(message),
           {
             TTL: ttl,
             urgency: 'high',

@@ -34,17 +34,22 @@ export function createNotificationReceiptHandler(
   const completed = new Map<string, number>();
   const pending = new Map<string, Promise<void>>();
 
-  return async (request) => {
+  return async (request, _reply, checkRateLimit) => {
     const id = receipts.verify(readProperty(request.body, 'receipt'));
-    if (!id)
+    if (!id) {
+      await checkRateLimit?.();
       throw new RequestContractError('body', [
         { path: '/receipt', message: 'The notification receipt is invalid.' },
       ]);
+    }
     if ((completed.get(id) ?? 0) > Date.now()) return noContent(204);
 
     let recording = pending.get(id);
     if (!recording) {
-      recording = record(id)
+      recording = (async () => {
+        await checkRateLimit?.();
+        await record(id);
+      })()
         .then(() => {
           const now = Date.now();
           completed.delete(id);

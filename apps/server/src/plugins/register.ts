@@ -169,6 +169,7 @@ export function noContent(status: number): HandlerResult {
 export type OperationHandler = (
   request: FastifyRequest,
   reply: FastifyReply,
+  checkRateLimit?: () => Promise<void>,
 ) => Promise<HandlerResult>;
 
 /**
@@ -549,7 +550,6 @@ function throttleGroup(id: OperationId): string | null {
     return 'archive';
   // A report counts per client address and per /64 prefix (record 0119).
   if (id === 'reportPublishedLink') return 'report';
-  if (id === 'recordNotificationReceipt') return 'notification-receipt';
   // A sign-up and its verification count the same way (record 0115).
   if (
     id === 'signUpAccount' ||
@@ -564,11 +564,7 @@ function throttleGroup(id: OperationId): string | null {
  * The groups that count an IPv6 caller by its /64 prefix, because one host
  * of IPv6 can draw a new address for each attempt (records 0115 and 0119).
  */
-const prefixGroups: ReadonlySet<string> = new Set([
-  'report',
-  'signup',
-  'notification-receipt',
-]);
+const prefixGroups: ReadonlySet<string> = new Set(['report', 'signup']);
 
 /**
  * The `onSend` hook that runs last on every contract route, after the
@@ -798,6 +794,12 @@ export function registerOperations(
       .filter((operation) => operation.method === 'head')
       .map((operation) => toRoutePath(operation.path)),
   );
+  const limitReceipt = app.rateLimit({
+    max: rateLimit.max,
+    timeWindow: rateLimit.windowSeconds * 1000,
+    keyGenerator: (request) =>
+      `${attemptAddress(request.ip)}notification-receipt`,
+  });
   for (const operation of served) {
     const schema: FastifySchema = {
       params: operation.request.params,
@@ -864,7 +866,15 @@ export function registerOperations(
       ],
       schema,
       handler: async (request, reply) => {
-        const result = await handler(request, reply);
+        const result = await handler(
+          request,
+          reply,
+          operation.id === 'recordNotificationReceipt'
+            ? async () => {
+                await limitReceipt.call(app, request, reply);
+              }
+            : undefined,
+        );
         checkHandlerResult(request, operation.id, result);
         reply.status(result.status);
         for (const [name, value] of result.headers ?? [])

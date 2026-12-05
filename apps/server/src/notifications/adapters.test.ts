@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createECDH, randomBytes } from 'node:crypto';
+import { createServer, request as httpRequest } from 'node:http';
+import { once } from 'node:events';
 import {
   channelAddressAllowed,
   channelLookup,
@@ -106,6 +108,69 @@ await test('an expired request records a timeout without a provider response', a
     ),
     { kind: 'retry', failure: 'timeout' },
   );
+});
+
+await test('an abort after the TLS gate returns the resend before the request sends', async (t) => {
+  let requests = 0;
+  const server = createServer((_request, reply) => {
+    requests++;
+    reply.writeHead(201).end();
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const send = createChannelTransport([], (_url, options, respond) => {
+    const outgoing = httpRequest(
+      {
+        host: '127.0.0.1',
+        port: address.port,
+        agent: false,
+        method: options.method,
+        signal: options.signal,
+      },
+      respond,
+    );
+    outgoing.on('socket', (socket) => {
+      socket.on('connect', () => socket.emit('secureConnect'));
+    });
+    return outgoing;
+  });
+  const input = {
+    kind: 'webpush',
+    url: 'https://push.example.com/test',
+    body: Buffer.from('message'),
+    headers: {},
+  };
+  const abort = new AbortController();
+  let cancelled = 0;
+  assert.deepEqual(
+    await send(input, abort.signal, async () => {
+      assert.equal(requests, 0);
+      abort.abort();
+      return async () => {
+        cancelled++;
+      };
+    }),
+    { kind: 'retry', failure: 'timeout' },
+  );
+  assert.equal(cancelled, 1);
+  assert.equal(requests, 0);
+
+  assert.equal(
+    (
+      await send(input, AbortSignal.timeout(1000), async () => {
+        assert.equal(requests, 0);
+        return async () => {
+          cancelled++;
+        };
+      })
+    ).kind,
+    'accepted',
+  );
+  assert.equal(requests, 1);
+  assert.equal(cancelled, 1);
 });
 await test('the socket receives a single checked DNS answer and rejects mixed public and private answers', async () => {
   let lookups = 0;

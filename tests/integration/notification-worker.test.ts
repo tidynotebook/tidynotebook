@@ -47,6 +47,7 @@ await test('the notification worker can only use the job, receipt and health ope
     grants.map((g) => g.name),
     [
       'begin_dispatch',
+      'cancel_receipt_resend',
       'claim_deliveries',
       'claim_deliveries',
       'claim_deliveries',
@@ -642,6 +643,14 @@ await test('an upgrade preserves an in-flight claim and a queued delivery', asyn
   );
   assert.ok(first?.token);
   await legacy.query('select public.begin_dispatch($1)', [first.token]);
+  const [oldBrowser] = await legacy.query<{ token: string }>(
+    "select public.claim_deliveries(array['webpush']) as token",
+  );
+  assert.ok(oldBrowser?.token);
+  const [oldDispatch] = await legacy.query<{
+    dispatch: { message: { tag: string } };
+  }>('select public.begin_dispatch($1) as dispatch', [oldBrowser.token]);
+  assert.ok(oldDispatch?.dispatch);
 
   await runMigrations({
     databaseUrl: db.migrationUrl,
@@ -653,11 +662,16 @@ await test('an upgrade preserves an in-flight claim and a queued delivery', asyn
     "select public.record_delivery_result($1,'accepted',null,null,200)",
     [first.token],
   );
+  await sql.query(
+    "update notification_deliveries set claim_expiry=now()-interval '1 second' where claim_token=$1",
+    [oldBrowser.token],
+  );
 
   const token = await work.claimDelivery();
   assert.ok(token);
   const dispatch = await work.beginDispatch(token);
   assert.ok(dispatch?.receiptId);
+  assert.equal(dispatch.message.tag, oldDispatch.dispatch.message.tag);
   await work.recordReceipt(dispatch.receiptId);
   await work.recordDeliveryResult(token, { kind: 'accepted', statusCode: 201 });
   const receipts = () =>
@@ -671,7 +685,7 @@ await test('an upgrade preserves an in-flight claim and a queued delivery', asyn
   assert.deepEqual(await receipts(), [receipt]);
   assert.deepEqual(
     await sql.query(
-      'select outcome,status_code from notification_attempts order by status_code',
+      'select outcome,status_code from notification_attempts where status_code is not null order by status_code',
     ),
     [
       { outcome: 'accepted', status_code: 200 },

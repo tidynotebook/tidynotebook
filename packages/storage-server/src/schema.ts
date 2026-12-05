@@ -2376,6 +2376,7 @@ export const notificationDeliveries = pgTable(
     }),
     receiptRetryAt: timestamp('receipt_retry_at', { withTimezone: true }),
     receiptRetriedAt: timestamp('receipt_retried_at', { withTimezone: true }),
+    legacyWebPushTag: boolean('legacy_web_push_tag').notNull().default(false),
   },
   (t) => [
     primaryKey({

@@ -2,7 +2,10 @@ const storeName = 'displays';
 const expiryIndex = 'expiresAt';
 const retentionMs = 24 * 60 * 60_000;
 
-export type RememberReminderDisplay = (key: string) => Promise<boolean>;
+export type DisplayReminder = (
+  key: string,
+  show: (repeated: boolean) => Promise<void>,
+) => Promise<void>;
 
 function openDisplays(indexedDB: IDBFactory): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -17,47 +20,69 @@ function openDisplays(indexedDB: IDBFactory): Promise<IDBDatabase> {
   });
 }
 
-function rememberDisplay(db: IDBDatabase, key: string): Promise<boolean> {
+function wasDisplayed(db: IDBDatabase, key: string): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    const request = db.transaction(storeName).objectStore(storeName).get(key);
+    request.onsuccess = () => {
+      const row: unknown = request.result;
+      resolve(
+        !!row &&
+          typeof row === 'object' &&
+          'expiresAt' in row &&
+          typeof row.expiresAt === 'number' &&
+          row.expiresAt > Date.now(),
+      );
+    };
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function rememberDisplay(db: IDBDatabase, key: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const now = Date.now();
     const transaction = db.transaction(storeName, 'readwrite');
-    let repeated = false;
-    transaction.oncomplete = () => resolve(repeated);
+    transaction.oncomplete = () => resolve();
     transaction.onabort = () => reject(transaction.error);
     const store = transaction.objectStore(storeName);
-    const existing = store.get(key);
-    existing.onsuccess = () => {
-      const row: unknown = existing.result;
-      repeated =
-        !!row &&
-        typeof row === 'object' &&
-        'expiresAt' in row &&
-        typeof row.expiresAt === 'number' &&
-        row.expiresAt > now;
-      if (!repeated) store.put({ expiresAt: now + retentionMs }, key);
-      const expired = store
-        .index(expiryIndex)
-        .openCursor(IDBKeyRange.upperBound(now));
-      expired.onsuccess = () => {
-        const cursor = expired.result;
-        if (!cursor) return;
-        cursor.delete();
-        cursor.continue();
-      };
+    store.put({ expiresAt: now + retentionMs }, key);
+    const expired = store
+      .index(expiryIndex)
+      .openCursor(IDBKeyRange.upperBound(now));
+    expired.onsuccess = () => {
+      const cursor = expired.result;
+      if (!cursor) return;
+      cursor.delete();
+      cursor.continue();
     };
   });
 }
 
-export function createReminderDisplays(
-  indexedDB: IDBFactory,
-): RememberReminderDisplay {
-  return async (key) => {
-    const db = await openDisplays(indexedDB);
+export function createReminderDisplays(indexedDB: IDBFactory): DisplayReminder {
+  const pending = new Map<string, Promise<void>>();
+
+  async function display(key: string, show: Parameters<DisplayReminder>[1]) {
+    const db = await openDisplays(indexedDB).catch(() => undefined);
     try {
-      // Commit the key before display so a stopped worker cannot lose it after the alert.
-      return await rememberDisplay(db, key);
+      const repeated = db
+        ? await wasDisplayed(db, key).catch(() => false)
+        : false;
+      await show(repeated);
+      if (db && !repeated)
+        await rememberDisplay(db, key).catch(() => undefined);
     } finally {
-      db.close();
+      db?.close();
+    }
+  }
+
+  return async (key, show) => {
+    const current = Promise.resolve(pending.get(key))
+      .catch(() => undefined)
+      .then(() => display(key, show));
+    pending.set(key, current);
+    try {
+      await current;
+    } finally {
+      if (pending.get(key) === current) pending.delete(key);
     }
   };
 }

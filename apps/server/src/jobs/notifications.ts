@@ -48,17 +48,12 @@ export function createNotificationJobs(
             throw new ReceiptResendStartError(false, error);
           }
           if (!started) throw new ReceiptResendStartError(true);
+          return () => store.cancelReceiptResend(token);
         }
       : undefined;
     try {
       const result = await adapter.send(
-        receipt
-          ? {
-              ...dispatch.message,
-              receipt,
-              ...(dispatch.receiptResend ? { receiptResend: true } : {}),
-            }
-          : dispatch.message,
+        receipt ? { ...dispatch.message, receipt } : dispatch.message,
         { public: dispatch.publicConfig, secret },
         signal,
         dispatch.deliveryId,
@@ -98,31 +93,32 @@ export function startNotificationJobs(
 ) {
   let stopping = false;
   let planning: Promise<void> | undefined;
-  let sending: Promise<void> | undefined;
-  let sendRequested = false;
+  const slots = Array.from(
+    { length: senders },
+    (): {
+      running?: Promise<void>;
+      requested: boolean;
+    } => ({ requested: false }),
+  );
 
-  async function drain() {
+  async function drain(slot: (typeof slots)[number]) {
     do {
-      sendRequested = false;
-      await Promise.all(
-        Array.from({ length: senders }, async () => {
-          try {
-            while (!stopping && (await jobs.send())) {
-              // Each sender releases its claim before it takes another.
-            }
-          } catch {
-            failed('sender');
-          }
-        }),
-      );
-    } while (sendRequested && !stopping);
+      slot.requested = false;
+      try {
+        while (!stopping && (await jobs.send())) {
+          // Each sender releases its claim before it takes another.
+        }
+      } catch {
+        failed('sender');
+      }
+    } while (slot.requested && !stopping);
   }
 
-  function wakeSender() {
-    sendRequested = true;
-    sending ??= drain().finally(() => {
-      sending = undefined;
-      if (sendRequested && !stopping) wakeSender();
+  function wakeSender(slot: (typeof slots)[number]) {
+    slot.requested = true;
+    slot.running ??= drain(slot).finally(() => {
+      delete slot.running;
+      if (slot.requested && !stopping) wakeSender(slot);
     });
   }
 
@@ -137,7 +133,7 @@ export function startNotificationJobs(
         failed('planner');
         return 0;
       });
-      if (!stopping) wakeSender();
+      if (!stopping) slots.forEach(wakeSender);
       if (!computed && !planned) return;
     }
   }
@@ -154,6 +150,10 @@ export function startNotificationJobs(
     stopping = true;
     clearInterval(timer);
     await planning;
-    await sending;
+    await Promise.all(
+      slots
+        .map((slot) => slot.running)
+        .filter((running) => running !== undefined),
+    );
   };
 }

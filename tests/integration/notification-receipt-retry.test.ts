@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import type { Dispatch } from '@notesapp/core';
 import test, { type TestContext } from 'node:test';
 import {
   notificationWorkerUrl,
@@ -70,6 +71,7 @@ async function receiptFixture(t: TestContext) {
       token,
       receipt: dispatch.receiptId,
       delivery: dispatch.deliveryId,
+      tag: dispatch.message.tag,
       receiptResend: dispatch.receiptResend,
     };
   }
@@ -162,6 +164,61 @@ await test('a resend recovers a dropped push on a subscription with an earlier r
   );
   await advanceResend();
   assert.equal(await work.claimDelivery(), null);
+});
+
+await test('an aborted pre-send returns the resend without counting an attempt', async (t) => {
+  const { sql, work, queue, claim, accept, advanceResend, learnReceipts } =
+    await receiptFixture(t);
+  await learnReceipts();
+  await queue();
+  const first = await claim();
+  await accept(first.token);
+  await advanceResend();
+
+  const interrupted = await claim();
+  assert.equal(await work.startReceiptResend(interrupted.token), true);
+  await work.cancelReceiptResend(interrupted.token);
+  assert.equal((await work.health())?.receiptResends, 0);
+  assert.deepEqual(
+    await sql.query(
+      'select count(*)::integer as count from notification_attempts where receipt_retry',
+    ),
+    [{ count: 0 }],
+  );
+
+  await advanceResend();
+  const resend = await claim();
+  await work.cancelReceiptResend(interrupted.token);
+  assert.equal(await work.startReceiptResend(resend.token), true);
+  await accept(resend.token);
+  assert.equal((await work.health())?.receiptResends, 1);
+});
+
+await test('old and new workers keep the same browser tag when a lease expires', async (t) => {
+  const { sql, legacy, queue, claim } = await receiptFixture(t);
+  await queue();
+  const [first] = await legacy.query<{ token: string }>(
+    "select public.claim_deliveries(array['webpush']) as token",
+  );
+  assert.ok(first?.token);
+  const [before] = await legacy.query<{ dispatch: Dispatch }>(
+    'select public.begin_dispatch($1) as dispatch',
+    [first.token],
+  );
+  assert.ok(before?.dispatch);
+  await sql.query(
+    "update notification_deliveries set claim_expiry=now()-interval '1 second' where claim_token=$1",
+    [first.token],
+  );
+  const retry = await claim();
+  assert.equal(retry.tag, before.dispatch.message.tag);
+  assert.equal(
+    retry.tag,
+    createHash('sha256')
+      .update(retry.delivery)
+      .digest('base64url')
+      .slice(0, 32),
+  );
 });
 
 await test('a temporarily refused resend preserves the first handoff without scheduling a third send', async (t) => {

@@ -184,7 +184,7 @@ await test('a resend after a worker restart repeats the lost receipt and display
   await showPushMessage(message, scope, images, createReminderDisplays(db));
   assert.equal(displays.length, 1);
   assert.equal(displays[0]?.silent, undefined);
-  assert.equal(receiptAttempts, 2);
+  assert.equal(receiptAttempts, 3);
 
   offline = false;
   const restarted = createReminderDisplays(db);
@@ -195,7 +195,7 @@ await test('a resend after a worker restart repeats the lost receipt and display
   assert.ok(repeated && 'renotify' in repeated);
   assert.equal(repeated.renotify, false);
   assert.equal(displays[1]?.silent, true);
-  assert.equal(receiptAttempts, 3);
+  assert.equal(receiptAttempts, 4);
   await showPushMessage(
     { ...message, tag: 'B'.repeat(32) },
     scope,
@@ -204,19 +204,9 @@ await test('a resend after a worker restart repeats the lost receipt and display
   );
   assert.equal(displays.length, 3);
   assert.equal(displays[2]?.silent, undefined);
-  await showPushMessage(
-    { ...message, receiptResend: true },
-    scope,
-    images,
-    async () => {
-      throw new Error('IndexedDB is unavailable.');
-    },
-  );
-  assert.equal(displays[3]?.tag, message.tag);
-  assert.equal(displays[3]?.silent, true);
 });
 
-await test('a new worker sees the occurrence key before the first display finishes', async () => {
+await test('a failed display leaves the next worker free to alert', async () => {
   const id = '67bdf601-59f8-46ea-baaf-4aba4c9298aa';
   const payload = {
     title: 'Reminder',
@@ -227,8 +217,6 @@ await test('a new worker sees the occurrence key before the first display finish
   };
   const images = { icon: '/icon.png', badge: '/badge.png' };
   const db = new IDBFactory();
-  const started = Promise.withResolvers<void>();
-  const finish = Promise.withResolvers<void>();
   const displays: NotificationOptions[] = [];
   const scope: PushScope = {
     location: { origin: 'https://notes.example' },
@@ -237,26 +225,56 @@ await test('a new worker sees the occurrence key before the first display finish
     registration: {
       async showNotification(_title, options) {
         displays.push(options);
-        if (displays.length === 1) {
-          started.resolve();
-          await finish.promise;
-        }
+        if (displays.length === 1) throw new Error('The first worker stopped.');
       },
     },
   };
-  const first = showPushMessage(
-    payload,
-    scope,
-    images,
-    createReminderDisplays(db),
+  await assert.rejects(
+    showPushMessage(payload, scope, images, createReminderDisplays(db)),
   );
-  await started.promise;
-  try {
-    await showPushMessage(payload, scope, images, createReminderDisplays(db));
-    assert.equal(displays[1]?.tag, payload.tag);
-    assert.equal(displays[1]?.silent, true);
-  } finally {
-    finish.resolve();
-    await first;
-  }
+  await showPushMessage(payload, scope, images, createReminderDisplays(db));
+  assert.equal(displays[1]?.tag, payload.tag);
+  assert.equal(displays[1]?.silent, undefined);
+
+  await showPushMessage(
+    payload,
+    {
+      ...scope,
+      registration: {
+        ...scope.registration,
+        getNotifications: async () => [{}],
+      },
+    },
+    images,
+    createReminderDisplays(new IDBFactory()),
+  );
+  assert.equal(displays[2]?.tag, payload.tag);
+  assert.equal(displays[2]?.silent, true);
+});
+
+await test('a throttled receipt honors Retry-After and stays within the push budget', async () => {
+  const id = '67bdf601-59f8-46ea-baaf-4aba4c9298aa';
+  const payload = {
+    title: 'Reminder',
+    body: 'Due today',
+    tag: 'A'.repeat(32),
+    url: '/w/' + id + '/tasks/today/' + id,
+    receipt: id + '.' + 'A'.repeat(43),
+  };
+  const images = { icon: '/icon.png', badge: '/badge.png' };
+  const sent: number[] = [];
+  const scope: PushScope = {
+    location: { origin: 'https://notes.example' },
+    navigator: {},
+    registration: { showNotification: async () => undefined },
+    receiptTransport: async () => {
+      sent.push(Date.now());
+      return sent.length === 1
+        ? new Response(null, { status: 429, headers: { 'retry-after': '1' } })
+        : new Response(null, { status: 429, headers: { 'retry-after': '60' } });
+    },
+  };
+  await showPushMessage(payload, scope, images);
+  assert.equal(sent.length, 2);
+  assert.ok((sent[1] ?? 0) - (sent[0] ?? 0) >= 1000);
 });

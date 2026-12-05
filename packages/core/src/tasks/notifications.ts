@@ -9,7 +9,6 @@ export interface NotificationMessage {
   readonly timestamp?: number;
   readonly badge?: number;
   readonly receipt?: string;
-  readonly receiptResend?: boolean;
 }
 
 export type SendResult = (
@@ -40,7 +39,7 @@ export interface ChannelAdapter<Signal> {
     config: NotificationConfig,
     signal: Signal,
     deliveryId?: string,
-    beforeRequest?: () => Promise<void>,
+    beforeRequest?: () => Promise<void | (() => Promise<void>)>,
   ): Promise<SendResult>;
 }
 
@@ -74,5 +73,6 @@ export interface NotificationWork {
   claimDelivery(allowReceiptResends?: boolean): Promise<string | null>;
   beginDispatch(token: string): Promise<Dispatch | null>;
   startReceiptResend(token: string): Promise<boolean>;
+  cancelReceiptResend(token: string): Promise<void>;
   recordDeliveryResult(token: string, result: SendResult): Promise<void>;
 }

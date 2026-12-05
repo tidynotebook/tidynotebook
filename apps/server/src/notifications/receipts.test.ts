@@ -12,6 +12,7 @@ await test('only a receipt signed for this installation reaches the store', asyn
   const app = fastify();
   t.after(() => app.close());
   const ids: string[] = [];
+  let rateChecks = 0;
   const receipts = createNotificationReceipts('unit test secret');
   const record = createNotificationReceiptHandler(receipts, async (id) => {
     ids.push(id);
@@ -21,7 +22,9 @@ await test('only a receipt signed for this installation reaches the store', asyn
   );
   const url = '/api/notification-receipt';
   app.post(url, async (request, reply) => {
-    const result = await record(request, reply);
+    const result = await record(request, reply, async () => {
+      rateChecks++;
+    });
     return reply.status(result.status).send(result.body);
   });
   const id = randomUUID();
@@ -42,4 +45,5 @@ await test('only a receipt signed for this installation reaches the store', asyn
   );
   assert.equal((await post(receipt)).statusCode, 204);
   assert.deepEqual(ids, [id]);
+  assert.equal(rateChecks, 3);
 });

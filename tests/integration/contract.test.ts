@@ -571,7 +571,9 @@ await test('the receipt operation limits repeated requests from the same address
       credentials: 'omit',
     });
   assert.equal(responseOf((await post()).response).status, 400);
-  assert.equal(responseOf((await post()).response).status, 429);
+  const throttled = responseOf((await post()).response);
+  assert.equal(throttled.status, 429);
+  assert.match(throttled.headers.get('retry-after') ?? '', /^\d+$/);
 });
 
 await test('the owner operations of a published link accept the shared account credentials', () => {

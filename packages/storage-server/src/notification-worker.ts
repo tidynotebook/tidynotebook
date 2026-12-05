@@ -51,6 +51,9 @@ export function openNotificationWork(
       );
       return answer.rows[0]?.started === true;
     },
+    async cancelReceiptResend(token) {
+      await pool.query('select public.cancel_receipt_resend($1)', [token]);
+    },
     async recordDeliveryResult(token, result) {
       await pool.query(
         'select public.record_delivery_result($1, $2, $3, $4, $5, $6, $7)',
