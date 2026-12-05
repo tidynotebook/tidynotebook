@@ -40,6 +40,10 @@ import {
 import { SettingsDialog } from './settings-dialog.tsx';
 import { SettingMessage, SettingsSection } from './settings-section.tsx';
 
+const serviceChoices = notificationServices.toSorted((left, right) =>
+  left.name.localeCompare(right.name),
+);
+
 export function NotificationSettings() {
   const account = useSession().account;
   const accountId = account?.accountId;
@@ -115,7 +119,7 @@ export function NotificationSettings() {
           (c.lastSuccess
             ? ' Last reminder ' + relativeTime(c.lastSuccess, Date.now()) + '.'
             : '')
-        : (provider?.summary(c.publicConfig) ?? c.name);
+        : provider?.summary?.(c.publicConfig);
     const channelHelp = c.disabledReason
       ? c.disabledReason +
         (c.kind === 'webpush'
@@ -261,7 +265,7 @@ export function NotificationSettings() {
           onClose={() => setAdding(false)}
         >
           <DialogBody>
-            <Stack gap={2}>
+            <Stack gap={0}>
               <ListRow
                 leading={<BellIcon />}
                 label="This browser"
@@ -289,25 +293,19 @@ export function NotificationSettings() {
                   </Button>
                 }
               />
-              {notificationServices
+              {serviceChoices
                 .filter((choice) => !legacy || choice.kind === 'ntfy')
                 .map((choice) => (
                   <ListRow
                     key={choice.kind}
                     leading={<BellIcon />}
                     label={choice.name}
-                    help={choice.description}
-                    control={
-                      <Button
-                        variant="secondary"
-                        onClick={() => {
-                          setAdding(false);
-                          setServiceForm({ kind: choice.kind });
-                        }}
-                      >
-                        Add {choice.name}
-                      </Button>
-                    }
+                    aria-label={'Add ' + choice.name}
+                    trailing={{ kind: 'chevron' }}
+                    onClick={() => {
+                      setAdding(false);
+                      setServiceForm({ kind: choice.kind });
+                    }}
                   />
                 ))}
               {problem && <Notice tone="problem" message={problem} />}

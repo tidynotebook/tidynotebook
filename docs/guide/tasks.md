@@ -68,9 +68,28 @@ service and enter a name for the channel.
 - **ntfy**. The form suggests a random topic and uses `https://ntfy.sh`.
   Subscribe to the same topic in ntfy. For a protected topic, enter its
   access token.
+- **Pushover**. Enter your user key and the API token for a Pushover
+  application. Open the notice and select **Open task**.
+  [Pushover Message API](https://pushover.net/api)
+- **Telegram**. Create a bot with BotFather and copy its token. Start a chat
+  with the bot or add it to a group. Enter the numeric chat ID. For a public
+  channel, give the bot permission to post and enter the channel
+  `@username`. [Telegram bot tutorial](https://core.telegram.org/bots/tutorial)
+- **Discord**. Create an incoming webhook in the Discord channel settings.
+  Copy its address. [Discord webhooks](https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks)
+- **Slack**. Enable incoming webhooks in a Slack app. Add a webhook for your
+  channel and copy its address.
+  [Slack incoming webhooks](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/)
+- **Microsoft Teams**. Create a Teams workflow that sends webhook alerts to
+  a chat or channel. Select a trigger that allows anyone to call it, then
+  copy the workflow's webhook address.
+  [Teams Workflows](https://support.microsoft.com/en-gb/workflows/send-messages-in-teams-using-incoming-webhooks)
+- **Webhook**. Enter the HTTPS address of your receiver. Add a signing
+  secret if the receiver verifies Standard Webhooks signatures.
+  See [Receive a webhook](#receive-a-webhook).
 
-Bark, Gotify, and ntfy use public addresses by default. For a private
-server, ask the operator to allow its host name. See
+Bark, Gotify, ntfy, and Webhook use public addresses by default. For a
+private server, ask the operator to allow its host name. See
 [Reminder services](configuration.md#reminder-services).
 
 The service can read the notification. Turn off **Show the task name** to
@@ -79,3 +98,17 @@ check the notification app. Select **Add channel** to save the channel.
 
 Use the channel menu to edit or remove it. If you change servers, enter
 credentials for the new server.
+
+### Receive a webhook
+
+Tidy Notebook sends a JSON POST with a `task.reminder` event. The
+`timestamp` is the scheduled time. The `data` object contains `title`,
+`body`, `url`, and `priority`. Keep the webhook address private.
+
+Leave the signing secret empty if your receiver accepts unsigned requests.
+If your receiver verifies Standard Webhooks signatures, set the same secret
+in Tidy Notebook and in your receiver. Use `whsec_` followed by 24 to 64
+random bytes in base64. Signed requests include `webhook-id`,
+`webhook-timestamp`, and `webhook-signature`. Verify these headers against
+the raw request body. Use `webhook-id` to identify repeat attempts.
+[Standard Webhooks specification](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md)
