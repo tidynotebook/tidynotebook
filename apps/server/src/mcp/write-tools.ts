@@ -170,12 +170,14 @@ export function writeTool(
     ...schema,
     ...($schema === undefined ? {} : { $schema }),
   });
+  const title = definition.title ?? toolTitle(definition.name);
   return {
     definition: {
       ...definition,
-      title: definition.title ?? toolTitle(definition.name),
+      title,
       outputSchema,
       annotations: {
+        title,
         readOnlyHint: false,
         destructiveHint: definition.annotations?.destructiveHint ?? false,
         idempotentHint: definition.annotations?.idempotentHint ?? true,
@@ -286,7 +288,7 @@ const createNote = writeTool(
   {
     name: 'create_note',
     description:
-      'Create a note at a free path. Give text, templateFileId to fill a named template, or copyFromFileId to copy saved text and links. Pass daily instead of path to open or create a daily note. An empty daily object uses today. A published folder link can expose the new note.',
+      'Create a note in workspaceId at a free path. Give text, templateFileId to fill a named template, or copyFromFileId to copy saved text and links. Pass daily instead of path to open or create a daily note. An empty daily object uses today. A published folder link can expose the new note. Reports a path conflict without replacing an existing note.',
     inputSchema: {
       type: 'object',
       oneOf: [
@@ -447,7 +449,7 @@ const editNote = writeTool(
   {
     name: 'edit_note',
     description:
-      'Edit the version of a note that you read. Supply text for a whole replacement, or oldText and newText for one exact match. Use restoreVersion to restore earlier text at the current path. To restore from Trash, set restoreFromTrash to true and supply the deleted version of the note. Published links can expose the changed or restored text.',
+      'Edit a note by workspaceId, fileId and version. Supply text for a whole replacement, or oldText and newText for one exact match. Use restoreVersion to restore earlier text at the current path. To restore from Trash, set restoreFromTrash to true and supply the deleted version. Published links can expose changed or restored text. Reports a stale version or a failed text match.',
     inputSchema: {
       type: 'object',
       oneOf: [
@@ -531,7 +533,7 @@ const moveNote = writeTool(
   {
     name: 'move_note',
     description:
-      'Move or rename the version of a note that you read. Moving a note can add it to or remove it from an existing published folder link.',
+      'Move or rename a note by workspaceId, fileId and current version. Give the destination path. This can add the note to or remove it from a published folder link. Reports an occupied path without overwriting a note.',
     inputSchema: objectSchema({ ...noteInput, path: pathSchema }, [
       ...noteKeys,
       'path',
@@ -580,7 +582,7 @@ const trashNote = writeTool(
   {
     name: 'move_note_to_trash',
     description:
-      'Move the version of a note that you read to recoverable Trash. The note becomes unavailable through existing published links while it is in Trash.',
+      'Move a note to recoverable Trash by workspaceId, fileId and current version. Existing published links cannot open the note while it is in Trash. Reports a stale version without moving the note.',
     inputSchema: objectSchema(noteInput, noteKeys),
     annotations: { destructiveHint: true, openWorldHint: true },
   },
@@ -592,7 +594,7 @@ const deleteNote = writeTool(
     name: 'delete_note',
     title: 'Move a note to or from Trash',
     description:
-      'Move a note version to Trash. Set action to restore and supply the deleted version of the note to bring it back. Published links can expose the restored note. Repeat the same input to retry a lost response.',
+      'Move a note to Trash by workspaceId, fileId and version. Set action to restore and supply the deleted version to bring it back. Published links can expose the restored note. Repeat the same input to retry a lost response. Reports a stale version without making the change.',
     inputSchema: objectSchema(
       { ...noteInput, action: { enum: ['trash', 'restore'] } },
       noteKeys,

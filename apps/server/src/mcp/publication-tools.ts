@@ -1,4 +1,3 @@
-import { passwordBounds } from '@notesapp/core';
 import type { ContractAnswer } from './registry.ts';
 import {
   arraySchema,
@@ -74,7 +73,7 @@ const listPublishedLinks = readTool(
   {
     name: 'list_published_links',
     description:
-      'List published link records in a workspace where you are an owner or admin. The records omit share URLs. Pass nextOffset as offset for the next page.',
+      'List published link records for workspaceId. The records omit share URLs. Pass nextOffset as offset for the next page. Refuses access if you are not a workspace owner or admin.',
     inputSchema: objectSchema(
       { workspaceId: idSchema, limit: limitSchema, offset: offsetSchema },
       ['workspaceId'],
@@ -102,7 +101,7 @@ const revokePublishedLink = writeTool(
   {
     name: 'revoke_published_link',
     description:
-      'Stop reader access through one published link. Give the workspaceId and the ID of the published link as publicationId. Requires an owner or admin.',
+      'Stop reader access through one published link. Give workspaceId and publicationId. Requires a workspace owner or admin. Reports an unavailable link or insufficient access.',
     inputSchema: objectSchema(
       { workspaceId: idSchema, publicationId: idSchema },
       ['workspaceId', 'publicationId'],
@@ -128,13 +127,12 @@ export function publicationTools(readerOrigin: string) {
     {
       name: 'publish_note',
       description:
-        'Publish one note and return its share URL once. Anyone with the link can read the note unless a password is set. A reader can keep a copy. Requires an owner or admin and publishing access. On Tidy Notebook cloud, publishing requires Standard or Pro.',
+        'Publish one note by workspaceId and fileId. Give expiresAt as an optional date and time with a time zone. Returns a share URL once. Anyone with the link can read the note and keep a copy. Create password-protected links in the Tidy Notebook app. Refuses accounts without publishing access or a workspace owner or admin role. On Tidy Notebook cloud, publishing requires Standard or Pro.',
       inputSchema: objectSchema(
         {
           workspaceId: idSchema,
           fileId: idSchema,
           expiresAt: dateTime,
-          password: { type: 'string', ...passwordBounds },
         },
         ['workspaceId', 'fileId'],
       ),
@@ -150,14 +148,13 @@ export function publicationTools(readerOrigin: string) {
     },
     ['createPublishedLink'],
     async (input, call) => {
-      const { expiresAt, password } = input;
+      const { expiresAt } = input;
       const answer = publicationWrite(
         await call('createPublishedLink', {
           params: { workspaceId: text(input, 'workspaceId') },
           body: {
             scope: { kind: 'note', fileId: text(input, 'fileId') },
             ...(expiresAt === undefined ? {} : { expiresAt }),
-            ...(password === undefined ? {} : { password }),
           },
         }),
         201,
@@ -168,6 +165,8 @@ export function publicationTools(readerOrigin: string) {
         url: new URL(`/published/${token}`, readerOrigin).href,
       };
     },
+    'notes:write',
+    'Give workspaceId and fileId and, if needed, expiresAt. Create password-protected links in the Tidy Notebook app.',
   );
   return [publishNote, listPublishedLinks, revokePublishedLink];
 }

@@ -191,6 +191,7 @@ await test('the production registry pins the scopes and operations of every note
     assert.equal(tool.definition.inputSchema.type, 'object');
     assert.equal(tool.definition.outputSchema?.type, 'object');
     assert.deepEqual(tool.definition.annotations, {
+      title: tool.definition.title,
       readOnlyHint: tool.scope.endsWith(':read'),
       destructiveHint: tool.scope.endsWith(':write'),
       idempotentHint: ![
@@ -205,15 +206,57 @@ await test('the production registry pins the scopes and operations of every note
   checkToolRegistry(mcpTools);
 });
 
-await test('tool descriptions do not name other tools', () => {
+function requiredFields(schema: unknown): string[] {
+  if (schema === null || typeof schema !== 'object') return [];
+  const { required, anyOf, oneOf, allOf } = Object.fromEntries(
+    Object.entries(schema),
+  );
+  return [
+    ...(Array.isArray(required)
+      ? required.filter((field): field is string => typeof field === 'string')
+      : []),
+    ...[anyOf, oneOf, allOf].flatMap((variants) =>
+      Array.isArray(variants) ? variants.flatMap(requiredFields) : [],
+    ),
+  ];
+}
+
+await test('tool descriptions name their required inputs and cover an error without naming other tools', () => {
   const names = new Set(mcpTools.map(({ definition }) => definition.name));
   for (const { definition } of mcpTools) {
-    const identifiers = definition.description?.match(/\b[a-z_]+\b/g) ?? [];
+    assert.ok(definition.description, definition.name);
+    const identifiers = definition.description.match(/\b[A-Za-z_]+\b/g) ?? [];
     const otherTools = identifiers.filter(
       (name) => name !== definition.name && names.has(name),
     );
     assert.deepEqual(otherTools, [], definition.name);
+    for (const field of new Set(requiredFields(definition.inputSchema)))
+      assert.ok(identifiers.includes(field), `${definition.name}: ${field}`);
+    assert.match(
+      definition.description,
+      /\b(?:Refuses|Reports)\b/,
+      definition.name,
+    );
   }
+});
+
+await test('publishing refuses a link password before making an API call', async () => {
+  const publish = mcpTools.find(
+    ({ definition }) => definition.name === 'publish_note',
+  );
+  assert.ok(publish);
+  const answer = await runTool(
+    publish,
+    {
+      workspaceId: 'd9428888-122b-11e1-b85c-61cd3cbb3210',
+      fileId: 'd9428889-122b-11e1-b85c-61cd3cbb3210',
+      password: 'synthetic example',
+    },
+    async () => assert.fail('A link must not be created from this request.'),
+  );
+  assert.equal(answer.isError, true);
+  assert.match(JSON.stringify(answer.content), /Tidy Notebook app/);
+  assert.doesNotMatch(JSON.stringify(answer), /synthetic example/);
 });
 
 await test('publishing explains the cloud plan restriction without changing access', async () => {
