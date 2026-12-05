@@ -34,8 +34,8 @@ import type { PublicFooterOptions } from '@notesapp/ui/public-footer';
  * shows each picture as its words and a picture answers the refusal (record
  * 0193). Each answer names the owner whose bytes it sends.
  *
- * **One file is the one script.** A note that holds a diagram or a code
- * block names the script of a published page, and its content policy names
+ * **One file is the one script.** A note that holds a diagram, a code block,
+ * or inline math names the script of a published page. Its content policy names
  * that file, and for a diagram the frame document, by their exact address on
  * the host of the request (records 0158 and 0174). Every other page keeps the
  * policy that refuses every script.
@@ -122,7 +122,7 @@ export type PublishedDependencies = {
   /**
    * The script of a published page and the diagram frame document of the
    * build, or `null` when the build holds none (records 0158 and 0174). It is
-   * read only for a note that holds a diagram or a code block.
+   * read only for a note that holds a diagram, a code block, or inline math.
    */
   readonly pageScript: () => PublishedPageAssets | null;
   /**
@@ -156,6 +156,7 @@ const diagramPlaceholder = /<pre data-diagram="mermaid"[\s>]/;
 
 /** The figure of a code block, as `renderMarkdown` writes it (record 0174). */
 const codeBlockFigure = `<figure class="${codeBlockClass}">`;
+const inlineMathSpan = '<span class="notes-math notes-math-inline"';
 
 /** The script of one page, with its policy. */
 type ScriptPage = { readonly script: string; readonly policy: string };
@@ -163,8 +164,8 @@ type ScriptPage = { readonly script: string; readonly policy: string };
 /**
  * The script of one page and its content policy, or `null`.
  *
- * Only a note whose sanitized body holds a diagram placeholder or a code
- * block gets one, and only a diagram brings the frame into the policy. The
+ * A note gets the script if its sanitized body holds a diagram placeholder,
+ * a code block, or inline math. Only a diagram brings the frame into the policy. The
  * renderer is the one producer of both, because an author writes no class
  * and no data attribute, so the text of an author cannot ask for the script.
  * A build with no script, and a host that a policy cannot name, answer
@@ -178,7 +179,12 @@ function pageScriptOf(
 ): ScriptPage | null {
   if (view.kind !== 'note') return null;
   const frames = diagramPlaceholder.test(view.body);
-  if (!frames && !view.body.includes(codeBlockFigure)) return null;
+  if (
+    !frames &&
+    !view.body.includes(codeBlockFigure) &&
+    !view.body.includes(inlineMathSpan)
+  )
+    return null;
   // The files of the build are read only for a note that needs the script.
   const assets = pageScript();
   if (assets === null) return null;

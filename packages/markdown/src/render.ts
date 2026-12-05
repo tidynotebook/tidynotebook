@@ -812,8 +812,10 @@ function renderMathPlaceholders(html: string): string {
         return full;
       }
       const variant = display ? 'display' : 'inline';
-      const label = display ? 'Display math' : 'Inline math';
-      return `<span class="notes-math notes-math-${variant}" data-math="${variant}" tabindex="0" role="region" aria-label="${label}">${rendered}</span>`;
+      const scrollRegion = display
+        ? ' tabindex="0" role="region" aria-label="Display math"'
+        : '';
+      return `<span class="notes-math notes-math-${variant}" data-math="${variant}"${scrollRegion}>${rendered}</span>`;
     },
   );
 }

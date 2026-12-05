@@ -15,6 +15,13 @@ import {
 import sharp from 'sharp';
 import { firstSave } from '../integration/support/documents.ts';
 import { data, signIn } from './account-fixture.ts';
+import {
+  linkedFormulaLine,
+  linkedMathPath,
+  nextLinkPath,
+  shortFormulaLine,
+  shortMathStaysOnOneLine,
+} from './inline-math-cases.ts';
 
 const origin = process.env.BROWSER_TEST_ORIGIN ?? 'http://localhost:3000';
 const output = process.env.PUBLISHED_OVERFLOW_OUTPUT;
@@ -26,7 +33,7 @@ const row = (cells: string[]) => `| ${cells.join(' | ')} |`;
 const quoteDepth = 24;
 const scrollRegions = [
   'pre[data-frontmatter]',
-  '.notes-math-inline',
+  'p > strong + .notes-math-inline',
   '.notes-math-display',
   'figure.notes-code > pre',
   '.notes-table-scroll',
@@ -37,7 +44,10 @@ const text = [
   '# Published note layout',
   token,
   `<${url}>`,
-  String.raw`Inline formula $\text{${token}}$ in a sentence.`,
+  shortFormulaLine,
+  linkedFormulaLine,
+  `[Next link](${nextLinkPath})`,
+  String.raw`**Inline formula** $\text{${token}}$ in a sentence.`,
   '`' + token + '`',
   `## ${token}`,
   `- ${token}`,
@@ -171,11 +181,27 @@ function layoutProblems(
 
 function keyboardProblems(): string[] {
   const problems: string[] = [];
-  for (const selector of scrollRegions) {
+  for (const [index, selector] of scrollRegions.entries()) {
+    if (index === 1) {
+      for (const href of [url, linkedMathPath, nextLinkPath]) {
+        browser('press', 'Tab');
+        if (
+          browser(
+            'eval',
+            `document.activeElement.getAttribute('href') === ${JSON.stringify(href)}`,
+          ) !== 'true'
+        )
+          problems.push(`Tab did not reach the link to ${href}.`);
+      }
+    }
     const focused = `document.activeElement.matches(${JSON.stringify(selector)})`;
     browser('press', 'Tab');
     // A link or a control can stand between two scroll areas.
-    for (let step = 0; step < 3 && browser('eval', focused) !== 'true'; step++)
+    for (
+      let step = 0;
+      index > 1 && step < 3 && browser('eval', focused) !== 'true';
+      step++
+    )
       browser('press', 'Tab');
     const namedRegion =
       `${focused} && document.activeElement.getAttribute('role') === 'region' && ` +
@@ -290,6 +316,27 @@ try {
         problems.every((problem: unknown) => typeof problem === 'string'),
       'The browser did not return layout problems as strings.',
     );
+    if (
+      browser(
+        'eval',
+        `(${shortMathStaysOnOneLine.toString()})(document.querySelector('main article p > .notes-math-inline'))`,
+      ) !== 'true'
+    )
+      problems.push(
+        'Short inline math did not stay on one line outside the tab order.',
+      );
+    if (
+      browser(
+        'eval',
+        `(() => {
+      const link = document.querySelector(${JSON.stringify(`a[href="${linkedMathPath}"]`)});
+      const formula = link?.querySelector('.notes-math-inline');
+      return formula !== null && formula !== undefined && !formula.hasAttribute('tabindex') &&
+        getComputedStyle(formula).overflowX === 'visible' && link.scrollWidth > link.clientWidth;
+    })()`,
+      ) !== 'true'
+    )
+      problems.push('The link did not own the scroll area of its formula.');
     problems.push(...keyboardProblems());
     if (problems.length === 0) process.stdout.write(`PASS ${width} px\n`);
     failures.push(...problems.map((problem) => `${width} px: ${problem}`));

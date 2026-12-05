@@ -1253,6 +1253,5 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       paddingBlock: 'var(--spacing-note-block)',
       borderRadius: 'var(--radius-lg)',
     },
-    '.cm-np-math-inline': { display: 'inline' },
   };
 }

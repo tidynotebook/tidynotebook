@@ -287,11 +287,11 @@ await test('the published page draws what the live preview draws', async () => {
   assert.match(css, /\.notes-table-scroll \{\s*width: fit-content;/);
   assert.match(
     css,
-    /:where\(pre, \.notes-table-scroll, \.notes-math\) \{\s*max-width: 100%;/,
+    /:where\(pre, \.notes-table-scroll, \.notes-math, [^\n]+\) \{\s*max-width: 100%;/,
   );
   assert.match(
     css,
-    /:where\(pre, \.notes-table-scroll, \.notes-math\) \{\s*overflow-x: auto;/,
+    /:where\(pre, \.notes-table-scroll, \.notes-math, [^\n]+\) \{\s*overflow-x: auto;/,
   );
   // A header cell no longer forces the left edge over its alignment.
   assert.ok(!css.includes('th {\n    text-align: left;'));

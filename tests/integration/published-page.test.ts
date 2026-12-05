@@ -348,6 +348,10 @@ const formulasText = [
   '',
 ].join('\n');
 const formulasId = await writeNote('notes/trip/formulas.md', formulasText);
+const inlineFormulaId = await writeNote(
+  'notes/trip/inline-formula.md',
+  'Before $x$ after. [Linked $y$](https://example.com).',
+);
 const allowedLinkAddresses = [
   'mailto:a@example.com',
   'tel:+123456789',
@@ -572,6 +576,28 @@ await test('a formula keeps the styles that place it, and an author style does n
   assert.ok(!page.html.includes('<style'));
   // The words of the dropped element stay.
   assert.ok(page.html.includes('Over the page'));
+});
+
+await test('inline math loads its scroll controls with no frame permission', async () => {
+  const page = await readPage(folder.token, { note: inlineFormulaId });
+  assert.ok(
+    page.html.includes(`<script src="${diagramAssets.script}" defer></script>`),
+  );
+  const inlineMath = page.html.match(
+    /<span class="notes-math notes-math-inline"[^>]*>/g,
+  );
+  assert.deepEqual(inlineMath, [
+    '<span class="notes-math notes-math-inline" data-math="inline">',
+    '<span class="notes-math notes-math-inline" data-math="inline">',
+  ]);
+  assert.equal(
+    page.response.headers.get('content-security-policy'),
+    publishedScriptContentPolicy(
+      new URL(server.baseUrl).host,
+      diagramAssets,
+      false,
+    ),
+  );
 });
 
 await test('a mermaid fence names the diagram script and keeps its source', async () => {

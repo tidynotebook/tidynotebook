@@ -129,8 +129,7 @@ export type PublishedDocumentInput = {
   /**
    * The address of the script of a published page, or `null`.
    *
-   * Only a note that holds a diagram or a code block carries it (records
-   * 0158 and 0174), and the
+   * A note with a diagram, a code block, or inline math carries it. The
    * content policy of the page names the same address.
    */
   readonly pageScript?: string | null;

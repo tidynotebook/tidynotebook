@@ -91,6 +91,15 @@ node tests/browser/published-overflow.ts
 
 `PUBLISHED_OVERFLOW_OUTPUT` is optional.
 
+`inline-math.ts` uses the browser Vite configuration shown below. It checks
+that inline math in the editor and template preview stays on the same line
+when it fits, gains a tab stop when it overflows, and updates when the
+viewport changes. It also checks the tab order around a linked formula.
+
+```sh
+BROWSER_TEST_ORIGIN=http://127.0.0.1:3019 node tests/browser/inline-math.ts
+```
+
 `tablet-layout.ts` checks the toolbar and sidebar at 768, 820, 1024, and
 1180 px in portrait and landscape. It checks keyboard focus across a resize,
 the phone drawer, both desktop panels, dark mode, and Chrome at 200% page zoom.

@@ -564,8 +564,10 @@
 @custom-variant content-img (& img);
 @custom-variant content-note-indent (& :where(ol, ul, blockquote));
 @custom-variant content-note-quote (& blockquote);
-@custom-variant content-note-scroll (& :where(pre, .notes-table-scroll, .notes-math));
-@custom-variant content-math-inline (& .notes-math-inline);
+/* Extreme KaTeX overhang can clip inside its scroll area while the page keeps its width. */
+@custom-variant content-note-scroll (& :where(pre, .notes-table-scroll, .notes-math, :is(a[href], button, label, select, summary, textarea, [role=link], [role=button]):has(.notes-math-inline)));
+@custom-variant content-math-inline (& .notes-math-inline, & :is(a[href], [role=link]):has(.notes-math-inline));
+@custom-variant content-interactive-math (& :is(a[href], button, label, select, summary, textarea, [role=link], [role=button]) .notes-math-inline);
 @custom-variant content-math-display (& .notes-math-display);
 @custom-variant content-math-display-body (& .notes-math-display .katex-display);
 @custom-variant content-math-overhang (& .notes-math-overhang);
