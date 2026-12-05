@@ -52,6 +52,10 @@ const publication = objectSchema(
 
 function publicationWrite(answer: ContractAnswer, status: 200 | 201) {
   if (answer.status === status) return record(answer.body);
+  if (answer.status === 403 && record(answer.body).code === 'publishing_off')
+    throw new ToolFailure(
+      'Your plan does not include publishing. On Tidy Notebook cloud, publishing requires Standard or Pro.',
+    );
   const messages: Record<number, string> = {
     400: 'The request is not valid. Check the input and try again.',
     401: 'This account cannot manage published links in this workspace.',
@@ -98,13 +102,13 @@ const revokePublishedLink = writeTool(
   {
     name: 'revoke_published_link',
     description:
-      'Stop access through one published link. Give its workspaceId and publicationId from list_published_links. Requires an owner or admin.',
+      'Stop reader access through one published link. Give the workspaceId and the ID of the published link as publicationId. Requires an owner or admin.',
     inputSchema: objectSchema(
       { workspaceId: idSchema, publicationId: idSchema },
       ['workspaceId', 'publicationId'],
     ),
     outputSchema: objectSchema({ removed: { const: true } }, ['removed']),
-    annotations: { destructiveHint: true },
+    annotations: { destructiveHint: true, openWorldHint: true },
   },
   ['revokePublishedLink'],
   async (input, call) =>
@@ -124,7 +128,7 @@ export function publicationTools(readerOrigin: string) {
     {
       name: 'publish_note',
       description:
-        'Publish one note and return its share URL once. Anyone with the link can read the note unless a password is set. Use it when the user asks to publish or share. Requires an owner or admin.',
+        'Publish one note and return its share URL once. Anyone with the link can read the note unless a password is set. A reader can keep a copy. Requires an owner or admin and publishing access. On Tidy Notebook cloud, publishing requires Standard or Pro.',
       inputSchema: objectSchema(
         {
           workspaceId: idSchema,

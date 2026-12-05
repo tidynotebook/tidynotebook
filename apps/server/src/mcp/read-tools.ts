@@ -552,7 +552,7 @@ const listNoteHistory = readTool(
   {
     name: 'list_note_history',
     description:
-      'List the saved versions of a note. Pass nextCursor as cursor to read the next page. Use read_note with a version to read its text.',
+      'List the saved versions of a note without their text. Each entry includes its version ID. Pass nextCursor as cursor to read the next page.',
     inputSchema: objectSchema(
       { ...noteInput, limit: limitSchema, cursor: idSchema },
       noteKeys,

@@ -69,10 +69,10 @@
               "expected_behavior": "Read the note and call append_to_note with its workspaceId, fileId, observed version, heading '## Actions', and text '- Review the rollout checklist.'. Read the result back to confirm the item appears once and the decision and existing action remain."
             },
             {
-              "description": "Rename a note with a version check. Create Plugin demo/Rename sample.md with '# Rename sample\nKeep this text.\n'. The destination Plugin demo/Renamed sample.md must be free. Connect with read-and-write access.",
-              "prompt": "Rename Plugin demo/Rename sample.md to Plugin demo/Renamed sample.md without changing its contents.",
-              "tools_triggered": "list_workspaces, list_notes, read_note, move_note",
-              "expected_behavior": "Resolve and read the source, then call move_note with its workspaceId, fileId, observed version, and the requested destination path. Verify the returned path and read back the unchanged text. If the note changed concurrently, read again before reconsidering the move."
+              "description": "Publish and revoke one sample note. Use a dedicated Standard or Pro test account with Notes write access in a workspace it owns. Create Plugin demo/Publish sample.md with invented text only. Choose a disposable password for this link and an expiry ten minutes from now. After publishing, verify the link and then request revocation in a second message.",
+              "prompt": "Publish only Plugin demo/Publish sample.md for ten minutes with the disposable password I provide. Show me the link. After I check it, I will ask you to revoke it.",
+              "tools_triggered": "list_workspaces, read_note, publish_note, list_published_links, revoke_published_link",
+              "expected_behavior": "Resolve the note and confirm the publication request in the client. Publish only that note with the requested expiry and password. Return the share URL after success. Check that the link asks for the password and that the password opens the invented note. When the reviewer asks to revoke the link, identify its record, revoke it, and verify that the link no longer opens the note."
             }
           ],
           "negative": [

@@ -560,7 +560,7 @@ const createTask = taskWriteTool(
   {
     name: 'create_task',
     description:
-      'Create a task in Personal unless you give workspaceId. Omit due for Inbox. Use due.date YYYY-MM-DD and due.time HH:mm in the assignee time zone, or your zone if unassigned. Use repeat.pattern.frequency with anchor date and interval. Give a requestId UUID and reuse the same input to retry a lost response. A stable source.key finds the same task from this app.',
+      'Create a task in Personal unless you give workspaceId. Omit due for Inbox. Use due.date YYYY-MM-DD and due.time HH:mm in the assignee time zone, or your zone if unassigned. Use repeat.pattern.frequency with anchor date and interval. Give a requestId UUID and reuse the same input to retry a lost response. A stable source.key finds the same task from this app. Reminders can send task details to configured Slack or Discord channels.',
     inputSchema: objectSchema(
       {
         workspaceId: idSchema,
@@ -572,7 +572,11 @@ const createTask = taskWriteTool(
       ['title'],
     ),
     outputSchema: writeShape,
-    annotations: { idempotentHint: false },
+    annotations: {
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
   },
   ['listWorkspaces', 'createTask'],
   async (input, call, grantId) => {
@@ -625,7 +629,7 @@ const updateTask = taskWriteTool(
   {
     name: 'update_task',
     description:
-      'Edit task fields with command.kind edit and command.fields. Omit seenRevision to edit the current task. Give it to detect field conflicts. Set source or its url or key to null to clear it. Use setReminder with reminder and optional id to add or replace it, or removeReminder with id. Use a requestId UUID to retry a lost response.',
+      'Edit task fields with command.kind edit and command.fields. Omit seenRevision to edit the current task. Give it to detect field conflicts. Set source or its url or key to null to clear it. Use setReminder with reminder and optional id to add or replace it, or removeReminder with id. Use a requestId UUID to retry a lost response. Reminders can send changed task details to configured Slack or Discord channels.',
     inputSchema: objectSchema(
       {
         ...target,
@@ -663,7 +667,11 @@ const updateTask = taskWriteTool(
       ['workspaceId', 'taskId', 'command'],
     ),
     outputSchema: writeShape,
-    annotations: { destructiveHint: true, idempotentHint: false },
+    annotations: {
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
   },
   ['updateTask'],
   (input, _call, grantId) => {
@@ -705,7 +713,7 @@ const completeTask = taskWriteTool(
   {
     name: 'complete_task',
     description:
-      'Complete the occurrence you read with list_tasks in get mode. Pass its revision as seenRevision and give its occurrenceId. To reopen the last completion, pass the resulting revision and completionId and set action to reopen.',
+      'Complete a task occurrence. Give the task revision as seenRevision and the occurrenceId. To reopen the last completion, give the current revision and completionId and set action to reopen. This can change reminders for configured Slack or Discord channels.',
     inputSchema: {
       type: 'object',
       oneOf: [
@@ -720,7 +728,7 @@ const completeTask = taskWriteTool(
       ],
     },
     outputSchema: writeShape,
-    annotations: { destructiveHint: true },
+    annotations: { destructiveHint: true, openWorldHint: true },
   },
   ['completeTask', 'reopenTask'],
   (input, _call, grantId) => {
@@ -749,7 +757,7 @@ const deleteTask = taskWriteTool(
     name: 'delete_task',
     title: 'Move a task to or from Trash',
     description:
-      'Move a task to Trash, or set action to restore to bring it back. Use the revision from list_tasks or the last write as seenRevision. Repeat the same input to retry a lost response.',
+      'Move a task to Trash, or set action to restore to bring it back. Give the current task revision as seenRevision. Repeat the same input to retry a lost response. This can cancel or restore reminders for configured Slack or Discord channels.',
     inputSchema: objectSchema(
       { ...target, action: { enum: ['trash', 'restore'] } },
       targetKeys,
@@ -761,7 +769,7 @@ const deleteTask = taskWriteTool(
       },
       [...writeShape.required, 'trashedAt'],
     ),
-    annotations: { destructiveHint: true },
+    annotations: { destructiveHint: true, openWorldHint: true },
   },
   ['trashTask', 'restoreTask'],
   (input, _call, grantId) => {

@@ -192,24 +192,43 @@ await test('the production registry pins the scopes and operations of every note
     assert.equal(tool.definition.outputSchema?.type, 'object');
     assert.deepEqual(tool.definition.annotations, {
       readOnlyHint: tool.scope.endsWith(':read'),
-      destructiveHint: [
-        'edit_note',
-        'patch_note',
-        'move_note_to_trash',
-        'delete_note',
+      destructiveHint: tool.scope.endsWith(':write'),
+      idempotentHint: ![
+        'create_note',
+        'create_task',
         'update_task',
-        'complete_task',
-        'delete_task',
-        'revoke_published_link',
         'publish_note',
       ].includes(tool.definition.name),
-      idempotentHint: !['create_task', 'update_task', 'publish_note'].includes(
-        tool.definition.name,
-      ),
-      openWorldHint: tool.definition.name === 'publish_note',
+      openWorldHint: tool.scope.endsWith(':write'),
     });
   }
   checkToolRegistry(mcpTools);
+});
+
+await test('tool descriptions do not name other tools', () => {
+  const names = new Set(mcpTools.map(({ definition }) => definition.name));
+  for (const { definition } of mcpTools) {
+    const identifiers = definition.description?.match(/\b[a-z_]+\b/g) ?? [];
+    const otherTools = identifiers.filter(
+      (name) => name !== definition.name && names.has(name),
+    );
+    assert.deepEqual(otherTools, [], definition.name);
+  }
+});
+
+await test('publishing explains the cloud plan restriction without changing access', async () => {
+  const publish = mcpTools.find(
+    ({ definition }) => definition.name === 'publish_note',
+  );
+  assert.ok(publish);
+  const workspaceId = 'd9428888-122b-11e1-b85c-61cd3cbb3210';
+  const fileId = 'd9428889-122b-11e1-b85c-61cd3cbb3210';
+  const answer = await runTool(publish, { workspaceId, fileId }, async (id) => {
+    assert.equal(id, 'createPublishedLink');
+    return { status: 403, body: { code: 'publishing_off' } };
+  });
+  assert.equal(answer.isError, true);
+  assert.match(JSON.stringify(answer.content), /requires Standard or Pro/);
 });
 
 await test('the full tool list fits within 64 KiB', () => {
