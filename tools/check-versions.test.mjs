@@ -432,18 +432,25 @@ await test('a type-checked file that imports outside the build context is refuse
       "const later = await import('../tests/fixture.mjs');",
     ].join('\n'),
   };
-  assert.deepEqual(contextImportFailures('apps/docs\ntests', [file]), [
+  const context = 'COPY . ./\nRUN pnpm build';
+  assert.deepEqual(contextImportFailures(context, 'apps/docs\ntests', [file]), [
     'tools/product-name.test.mjs imports apps/docs/src/site.ts, which .dockerignore keeps out of the image build.',
     'tools/product-name.test.mjs imports tests/fixture.mjs, which .dockerignore keeps out of the image build.',
   ]);
   assert.deepEqual(
-    contextImportFailures('apps/docs\ntests\ntools/*.test.mjs', [file]),
+    contextImportFailures(context, 'apps/docs\ntests\ntools/*.test.mjs', [
+      file,
+    ]),
     [],
   );
 });
 
 await test('the checker refuses a tree whose image build cannot read an import', () => {
   const result = check({
+    Dockerfile: dockerfile(image).replace(
+      'RUN pnpm build',
+      'COPY tools ./tools\nRUN pnpm build',
+    ),
     '.dockerignore': '**/node_modules\napps/docs\n',
     'tsconfig.json': JSON.stringify({ include: ['tools/*.mjs'] }),
     'tools/a.mjs': "import { name } from '../apps/docs/src/site.ts';\n",
@@ -453,6 +460,55 @@ await test('the checker refuses a tree whose image build cannot read an import',
     result.output,
     /tools\/a\.mjs imports apps\/docs\/src\/site\.ts/,
   );
+});
+
+await test('the checker finds an import of a connector manifest that exists but is missing from the builder', () => {
+  const builder = dockerfile(image).replace(
+    'RUN pnpm build',
+    'COPY tools ./tools\nRUN pnpm build',
+  );
+  const fixture = {
+    Dockerfile: builder,
+    'tsconfig.json': JSON.stringify({ include: ['tools/*.mjs'] }),
+    'tools/connector-package.mjs':
+      "import data from '../integrations/tidy-notebook/mcp.json' with { type: 'json' };",
+    'integrations/tidy-notebook/mcp.json': '{}',
+  };
+  const result = check(fixture);
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /Dockerfile does not copy before pnpm build/);
+  const ignored = check({
+    ...fixture,
+    '.dockerignore':
+      '**/node_modules\nintegrations\ntools/connector-package.mjs\n',
+  });
+  assert.equal(ignored.status, 0, ignored.output);
+});
+
+await test('the checker inspects imports in a workspace build', () => {
+  const result = check({
+    Dockerfile: dockerfile(image).replace(
+      'RUN pnpm build',
+      'COPY packages ./packages\nRUN pnpm build',
+    ),
+    'packages/core/package.json': JSON.stringify({
+      ...JSON.parse(baseline['packages/core/package.json']),
+      scripts: { build: 'tsc -b tsconfig.build.json' },
+    }),
+    'packages/core/tsconfig.build.json': JSON.stringify({
+      include: ['src/**/*.ts'],
+      exclude: ['src/**/*.test.ts'],
+    }),
+    'packages/core/src/source.ts': "import '../../../tests/build-fixture.ts';",
+    'packages/core/src/source.test.ts':
+      "import '../../../tests/test-fixture.ts';",
+  });
+  assert.equal(result.status, 1, result.output);
+  assert.match(
+    result.output,
+    /packages\/core\/src\/source\.ts imports tests\/build-fixture\.ts/,
+  );
+  assert.doesNotMatch(result.output, /test-fixture/);
 });
 
 // Regression: the Dockerfile did not copy the manifests of packages/logging

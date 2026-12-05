@@ -220,26 +220,44 @@ export function installCopyFailures(dockerfile, files) {
   const install = lines.findIndex((line) =>
     /^\s*RUN\s+(?:--\S+\s+)*pnpm\s+install\b/i.test(line),
   );
-  /** @type {string[]} */
-  const sources = [];
-  for (const line of install === -1 ? [] : lines.slice(0, install)) {
-    const copy = /^\s*COPY\s+(?:--\S+\s+)*(.+)$/i.exec(line);
-    if (!copy) continue;
-    const words = (copy[1] ?? '').trim().split(/\s+/);
-    for (const word of words.slice(0, -1))
-      sources.push(word.replace(/^\.\//, '').replace(/\/$/, ''));
-  }
+  const sources = copySources(install === -1 ? [] : lines.slice(0, install));
   return files
-    .filter(
-      (file) =>
-        !sources.some(
-          (source) => file === source || file.startsWith(`${source}/`),
-        ),
-    )
+    .filter((file) => !copiesFile(sources, file))
     .map(
       (file) =>
         `Dockerfile installs before it copies ${file}; copy it before pnpm install.`,
     );
+}
+
+/** @param {string[]} lines */
+function copySources(lines) {
+  /** @type {string[]} */
+  const sources = [];
+  for (const line of lines) {
+    const copy = /^\s*COPY\s+((?:--\S+\s+)*)(.+)$/i.exec(line);
+    if (!copy || copy[1]?.includes('--from=')) continue;
+    const words = (copy[2] ?? '').trim().split(/\s+/);
+    for (const word of words.slice(0, -1))
+      sources.push(word.replace(/^\.\//, '').replace(/\/$/, ''));
+  }
+  return sources;
+}
+
+/** @param {string[]} sources @param {string} file */
+function copiesFile(sources, file) {
+  return sources.some(
+    (source) =>
+      source === '.' || file === source || file.startsWith(`${source}/`),
+  );
+}
+
+/** @param {string} dockerfile */
+function buildCopySources(dockerfile) {
+  const lines = dockerfile.split('\n');
+  const build = lines.findIndex((line) =>
+    /^\s*RUN\s+(?:--\S+\s+)*pnpm\s+build\b/i.test(line),
+  );
+  return copySources(build === -1 ? [] : lines.slice(0, build));
 }
 
 /**
@@ -297,19 +315,21 @@ export function dependencyFolderFailures(ignore, members) {
  * build context.
  *
  * `pnpm build` runs the root `tsc` inside the image, so each file that the
- * root `tsconfig.json` includes and the context keeps must import only files
- * that the context keeps. Without it the image build fails only after a tag
- * is pushed.
+ * root and workspace build configs include must import files that Docker
+ * copies into the builder before compilation.
  *
+ * @param {string} dockerfile
  * @param {string} ignore
  * @param {{ path: string; text: string }[]} files
  * @returns {string[]}
  */
-export function contextImportFailures(ignore, files) {
+export function contextImportFailures(dockerfile, ignore, files) {
+  const sources = buildCopySources(dockerfile);
   /** @type {string[]} */
   const failures = [];
   for (const file of files) {
-    if (outsideContext(ignore, file.path)) continue;
+    if (outsideContext(ignore, file.path) || !copiesFile(sources, file.path))
+      continue;
     const imports = file.text.matchAll(
       /\b(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g,
     );
@@ -319,30 +339,57 @@ export function contextImportFailures(ignore, files) {
         failures.push(
           `${file.path} imports ${target}, which .dockerignore keeps out of the image build.`,
         );
+      else if (!copiesFile(sources, target))
+        failures.push(
+          `${file.path} imports ${target}, which Dockerfile does not copy before pnpm build.`,
+        );
     }
   }
   return failures;
 }
 
 /**
- * The files that the root `tsconfig.json` includes, with their text.
+ * The source files of the root and the build of each workspace.
  *
  * @param {string} directory
+ * @param {readonly { path: string; manifest: Record<string, unknown> }[]} members
+ * @param {string} ignore
+ * @param {string} dockerfile
  * @returns {Promise<{ path: string; text: string }[]>}
  */
-async function typeCheckedFiles(directory) {
-  const config = await readJson(join(directory, 'tsconfig.json')).catch(
-    () => ({}),
-  );
-  const include = record(config).include;
-  const patterns = Array.isArray(include) ? include.map(String) : [];
+async function typeCheckedFiles(directory, members, ignore, dockerfile) {
+  const sources = buildCopySources(dockerfile);
+  const projects = [
+    directory,
+    ...members
+      .filter((item) => typeof record(item.manifest.scripts).build === 'string')
+      .map((item) => item.path),
+  ];
   /** @type {{ path: string; text: string }[]} */
   const files = [];
-  for await (const path of glob(patterns, { cwd: directory }))
-    files.push({
-      path: path.split(sep).join('/'),
-      text: await readFile(join(directory, path), 'utf8'),
-    });
+  for (const project of projects) {
+    const folder = relative(directory, project).split(sep).join('/');
+    if (folder && outsideContext(ignore, folder)) continue;
+    const config = record(
+      (await readJson(join(project, 'tsconfig.build.json')).catch(
+        () => null,
+      )) ?? (await readJson(join(project, 'tsconfig.json')).catch(() => null)),
+    );
+    const { include, exclude } = config;
+    const patterns = Array.isArray(include) ? include.map(String) : [];
+    const excluded = Array.isArray(exclude) ? exclude.map(String) : [];
+    for await (const name of glob(patterns, {
+      cwd: project,
+      exclude: excluded,
+    })) {
+      const path = posix.join(folder, name.split(sep).join('/'));
+      if (!outsideContext(ignore, path) && copiesFile(sources, path))
+        files.push({
+          path,
+          text: await readFile(join(directory, path), 'utf8'),
+        });
+    }
+  }
   return files;
 }
 
@@ -404,7 +451,11 @@ export async function versionPolicy(directory = root) {
     ),
   );
   failures.push(
-    ...contextImportFailures(ignore, await typeCheckedFiles(directory)),
+    ...contextImportFailures(
+      dockerfile,
+      ignore,
+      await typeCheckedFiles(directory, members, ignore, dockerfile),
+    ),
   );
   const pinnedManager = String(manifest.packageManager).split('+')[0] ?? '';
   const expectedManager = pinnedManager.replace(/^pnpm@/, '');
