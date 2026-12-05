@@ -11900,6 +11900,14 @@
       },
       "OperatorAccount": {
         "description": "One account as a service of the operator reads it.",
+        "headers": {
+          "Tidy-Notebook-Hosted-Plan-Controls-Source-Revision": {
+            "description": "Source revision of the hosted plan write that applied the current account controls. A display-only write leaves this receipt unchanged. The server sends the header only when a hosted plan write after migration 0065 applied the current controls. Locks that predate the migration have no receipt.",
+            "schema": {
+              "$ref": "#/components/schemas/ControlRevision"
+            }
+          }
+        },
         "content": {
           "application/json": {
             "schema": {

@@ -592,7 +592,7 @@ await test('provider timeout and 5xx retry with jitter, while a permanent 4xx st
 });
 
 await test('an upgrade preserves an in-flight claim and a queued delivery', async (t) => {
-  const earlier = await migrationsBefore('0065_durable_reminder_delivery');
+  const earlier = await migrationsBefore('0066_durable_reminder_delivery');
   t.after(() => earlier.remove());
   const db = await createDisposableDatabase({
     migrationsFolder: earlier.folder,
