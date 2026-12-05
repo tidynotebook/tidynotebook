@@ -1005,6 +1005,11 @@ export type CreateFileInput = {
 };
 
 export type CreateNotificationChannelInput = {
+    kind: string;
+    name: string;
+    fields: NotificationServiceFields;
+    showTaskName?: boolean;
+} | {
     kind: 'ntfy';
     name: string;
     publicConfig: NtfyChannelConfig;
@@ -2026,7 +2031,9 @@ export type NotificationChannel = {
     enabled: boolean;
     showTaskName: boolean;
     revision: number;
-    publicConfig: NtfyChannelConfig | PushChannelConfig;
+    publicConfig: {
+        [key: string]: string;
+    };
     lastSuccess: string | null;
     failureCount: number;
     disabledReason: string | null;
@@ -2034,6 +2041,11 @@ export type NotificationChannel = {
 
 export type NotificationChannelList = {
     channels: Array<NotificationChannel>;
+    serviceChannels?: true;
+};
+
+export type NotificationServiceFields = {
+    [key: string]: string | null;
 };
 
 export type NotificationTestResult = {
@@ -2785,10 +2797,6 @@ export type PurgedFiles = {
     purgedFileIds: Array<Uuid>;
     purgedRevisionIds: Array<Uuid>;
     reclaimedBytes: number;
-};
-
-export type PushChannelConfig = {
-    browser: string;
 };
 
 export type PushKey = {
@@ -3862,6 +3870,7 @@ export type TemplateSettingsInput = {
 
 export type TestNotificationChannelInput = {
     channelId: Uuid;
+    fields?: NotificationServiceFields;
 } | CreateNotificationChannelInput;
 
 /**
@@ -3994,6 +4003,10 @@ export type UpdateNotificationChannelInput = {
     name?: string;
     enabled?: boolean;
     showTaskName?: boolean;
+    fields?: NotificationServiceFields;
+    /**
+     * @deprecated
+     */
     publicConfig?: NtfyChannelConfig;
 };
 
@@ -4530,6 +4543,11 @@ export type AuthSignOutWritable = {
 };
 
 export type CreateNotificationChannelInputWritable = {
+    kind: string;
+    name: string;
+    fields: NotificationServiceFields;
+    showTaskName?: boolean;
+} | {
     kind: 'ntfy';
     name: string;
     publicConfig: NtfyChannelConfig;
@@ -4957,13 +4975,21 @@ export type TaskViewWritable = {
 
 export type TestNotificationChannelInputWritable = {
     channelId: Uuid;
+    fields?: NotificationServiceFields;
 } | CreateNotificationChannelInputWritable;
 
 export type UpdateNotificationChannelInputWritable = {
     name?: string;
     enabled?: boolean;
     showTaskName?: boolean;
+    fields?: NotificationServiceFields;
+    /**
+     * @deprecated
+     */
     publicConfig?: NtfyChannelConfig;
+    /**
+     * @deprecated
+     */
     accessToken?: string | null;
 };
 
@@ -6048,6 +6074,10 @@ export type ListNotificationChannelsData = {
          * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
          */
         'x-request-id'?: string;
+        /**
+         * Set to 1 to include all service channels.
+         */
+        'x-notesapp-notification-services'?: '1';
     };
     path?: never;
     query?: never;
@@ -6094,7 +6124,7 @@ export type ListNotificationChannelsResponse = ListNotificationChannelsResponses
 
 export type CreateNotificationChannelData = {
     /**
-     * Add an ntfy channel.
+     * Add a notification channel.
      */
     body: CreateNotificationChannelInputWritable;
     headers?: {
@@ -6147,7 +6177,7 @@ export type CreateNotificationChannelError = CreateNotificationChannelErrors[key
 
 export type CreateNotificationChannelResponses = {
     /**
-     * Add an ntfy channel.
+     * Add a notification channel.
      */
     201: NotificationChannel;
 };

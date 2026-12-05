@@ -9,9 +9,13 @@ properties:
     type: boolean
   showTaskName:
     type: boolean
+  fields:
+    $ref: ./NotificationServiceFields.yaml
   publicConfig:
     $ref: ./NtfyChannelConfig.yaml
+    deprecated: true
   accessToken:
+    deprecated: true
     type:
       - string
       - 'null'

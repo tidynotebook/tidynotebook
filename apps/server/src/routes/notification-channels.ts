@@ -1,17 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
-import type {
-  AccountTransaction,
-  ChannelConfig,
-  NotificationChannel,
-  SavedChannel,
-  WorkspaceAdminStore,
+import {
+  notificationService,
+  type AccountTransaction,
+  type ChannelConfig,
+  type NotificationChannel,
+  type SavedChannel,
+  type WorkspaceAdminStore,
 } from '@notesapp/core';
 import { requireSessionActor } from '../auth/actor.ts';
 import type { Seal } from '../auth/seal.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import { ForbiddenError, NotFoundError } from '../plugins/problem.ts';
-import { ntfyDestination, ntfyToken } from '../notifications/ntfy.ts';
+import { serviceSettings } from '../notifications/service.ts';
 import { readProperty } from '../values.ts';
 import { readText } from './files.ts';
 
@@ -49,25 +50,52 @@ function httpsUrl(text: string): URL {
     );
   return url;
 }
-function ntfyConfig(body: unknown) {
+function inputFields(body: unknown, kind: string): unknown {
+  const fields = readProperty(body, 'fields');
+  const legacyConfig = readProperty(body, 'publicConfig');
+  const legacyToken = readProperty(body, 'accessToken');
+  if (legacyConfig === undefined && legacyToken === undefined) return fields;
+  if (kind !== 'ntfy' || fields !== undefined)
+    throw new ForbiddenError('Use the fields for this service.');
+  return {
+    ...(legacyConfig && typeof legacyConfig === 'object' ? legacyConfig : {}),
+    ...(legacyToken === undefined ? {} : { accessToken: legacyToken }),
+  };
+}
+
+function configuredService(
+  kind: string,
+  fields: unknown,
+  previous?: { public: unknown; secret: unknown },
+) {
+  const service = notificationService(kind);
+  if (!service) throw new ForbiddenError('This channel type is unavailable.');
   try {
-    return ntfyDestination(readProperty(body, 'publicConfig'));
+    const settings = serviceSettings(service, fields, previous);
+    return {
+      publicConfig: settings.public,
+      secret: JSON.stringify(settings.secret),
+    };
   } catch (error) {
     throw new ForbiddenError(
-      error instanceof Error
-        ? error.message
-        : 'Check the ntfy channel settings.',
+      error instanceof Error ? error.message : 'Check the channel settings.',
     );
   }
 }
-function accessToken(body: unknown) {
-  const value = readProperty(body, 'accessToken');
-  if (value === undefined) return undefined;
+
+function readSecret(value: string | null): unknown {
   try {
-    return ntfyToken(value);
+    return value === null ? null : JSON.parse(value);
   } catch {
-    throw new ForbiddenError('Enter a valid access token.');
+    return null;
   }
+}
+
+function sameFields(left: ChannelConfig, right: ChannelConfig): boolean {
+  return (
+    Object.keys(left).length === Object.keys(right).length &&
+    Object.entries(left).every(([key, value]) => right[key] === value)
+  );
 }
 
 function newChannel(
@@ -91,21 +119,19 @@ function newChannel(
   };
 }
 
-function ntfyInput(body: unknown, defaultShowName = true) {
-  const token = accessToken(body);
+function channelInput(body: unknown, defaultShowName = true) {
+  const kind = readText(body, 'kind');
+  const settings = configuredService(kind, inputFields(body, kind));
+  const showTaskName = readProperty(body, 'showTaskName');
   return {
     channel: newChannel(
       randomUUID(),
-      'ntfy',
+      kind,
       cleanName(body),
-      ntfyConfig(body),
-      typeof readProperty(body, 'showTaskName') === 'boolean'
-        ? readProperty(body, 'showTaskName') === true
-        : defaultShowName,
+      settings.publicConfig,
+      typeof showTaskName === 'boolean' ? showTaskName : defaultShowName,
     ),
-    secret: JSON.stringify({
-      accessToken: typeof token === 'string' ? token : null,
-    }),
+    secret: settings.secret,
   };
 }
 
@@ -130,8 +156,16 @@ export function createNotificationChannelHandlers(
     return store.account(requireSessionActor(request).actor, run);
   }
   return {
-    listNotificationChannels: async (request) =>
-      json({ channels: await account(request, (tx) => tx.channels().list()) }),
+    listNotificationChannels: async (request) => {
+      const channels = await account(request, (tx) => tx.channels().list());
+      return request.headers['x-notesapp-notification-services'] === '1'
+        ? json({ channels, serviceChannels: true })
+        : json({
+            channels: channels.filter(
+              ({ kind }) => kind === 'ntfy' || kind === 'webpush',
+            ),
+          });
+    },
     getPushKey: async (request) => {
       requireSessionActor(request);
       return json({ publicKey: providers.pushKey });
@@ -139,11 +173,11 @@ export function createNotificationChannelHandlers(
     createNotificationChannel: async (request) =>
       account(request, async (tx) => {
         await tx.lockSettings();
-        const value = ntfyInput(
+        const value = channelInput(
           request.body,
           (await tx.preferences()).tasks.showTaskName,
         );
-        const channel = providers.supports('ntfy')
+        const channel = providers.supports(value.channel.kind)
           ? value.channel
           : {
               ...value.channel,
@@ -176,29 +210,26 @@ export function createNotificationChannelHandlers(
           readProperty(body, 'name') === undefined
             ? channel.name
             : cleanName(body);
-        const newConfig = readProperty(body, 'publicConfig');
-        const token = accessToken(body);
-        if (
-          channel.kind !== 'ntfy' &&
-          (newConfig !== undefined || token !== undefined)
-        )
+        const fields = inputFields(body, channel.kind);
+        if (channel.kind === 'webpush' && fields !== undefined)
           throw new ForbiddenError(
             'Renew the push subscription on its browser.',
           );
-        const publicConfig =
-          newConfig === undefined ? channel.publicConfig : ntfyConfig(body);
-        const changedHost =
-          'server' in publicConfig &&
-          'server' in channel.publicConfig &&
-          publicConfig.server !== channel.publicConfig.server;
-        const nextSeal =
-          typeof token === 'string' || token === null || changedHost
-            ? seal.seal(
-                JSON.stringify({
-                  accessToken: typeof token === 'string' ? token : null,
-                }),
-              )
-            : sealedConfig;
+        const previousSecret =
+          fields === undefined ? null : seal.open(sealedConfig);
+        const settings =
+          fields === undefined
+            ? undefined
+            : configuredService(channel.kind, fields, {
+                public: channel.publicConfig,
+                secret: readSecret(previousSecret),
+              });
+        const publicConfig = settings?.publicConfig ?? channel.publicConfig;
+        const changedSecret =
+          settings !== undefined && settings.secret !== previousSecret;
+        const nextSeal = changedSecret
+          ? seal.seal(settings.secret)
+          : sealedConfig;
         const enabled = readProperty(body, 'enabled'),
           showTaskName = readProperty(body, 'showTaskName');
         if (enabled === true && !providers.supports(channel.kind))
@@ -207,12 +238,8 @@ export function createNotificationChannelHandlers(
           typeof enabled === 'boolean' ? enabled : channel.enabled;
         const deliveryChanged =
           channel.enabled !== channelEnabled ||
-          ('topic' in publicConfig &&
-            'topic' in channel.publicConfig &&
-            (changedHost ||
-              publicConfig.topic !== channel.publicConfig.topic)) ||
-          (nextSeal !== sealedConfig &&
-            seal.open(nextSeal) !== seal.open(sealedConfig));
+          !sameFields(publicConfig, channel.publicConfig) ||
+          changedSecret;
         const next = {
           ...channel,
           name,
@@ -301,9 +328,20 @@ export function createNotificationChannelHandlers(
     testNotificationChannel: async (request) => {
       const candidate = await account(request, async (tx) => {
         const id = readProperty(request.body, 'channelId');
-        if (typeof id !== 'string') return ntfyInput(request.body);
+        if (typeof id !== 'string') return channelInput(request.body);
         const { channel, sealedConfig } = await readChannel(tx, id);
         const secret = seal.open(sealedConfig);
+        const fields = readProperty(request.body, 'fields');
+        if (fields !== undefined) {
+          const settings = configuredService(channel.kind, fields, {
+            public: channel.publicConfig,
+            secret: readSecret(secret),
+          });
+          return {
+            channel: { ...channel, publicConfig: settings.publicConfig },
+            secret: settings.secret,
+          };
+        }
         if (secret !== null) return { channel, secret };
         if (channel.enabled)
           await tx.channels().replace({

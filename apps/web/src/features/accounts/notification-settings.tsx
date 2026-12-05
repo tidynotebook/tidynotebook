@@ -33,7 +33,11 @@ import {
   syncPushChannel,
 } from '../../pwa/push.ts';
 import { setChannelAttention } from '../../pwa/channel-attention.ts';
-import { NtfySettings, ntfyTestSent } from './ntfy-settings.tsx';
+import { notificationService, notificationServices } from '@notesapp/core';
+import {
+  ServiceChannelSettings,
+  serviceTestSent,
+} from './service-channel-settings.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { SettingMessage, SettingsSection } from './settings-section.tsx';
 
@@ -47,19 +51,27 @@ export function NotificationSettings() {
     [problem, setProblem] = useState('');
   const [edit, setEdit] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const [ntfy, setNtfy] = useState<NotificationChannel | 'new' | null>(null);
+  const [serviceForm, setServiceForm] = useState<{
+    kind: string;
+    channel?: NotificationChannel;
+  } | null>(null);
+  const [legacy, setLegacy] = useState(true);
+  const service = serviceForm && notificationService(serviceForm.kind);
   const addButton = useRef<HTMLButtonElement>(null);
   const currentId = account && deviceChannelId(account.accountId);
   const showName = account?.preferences.tasks?.showTaskName;
   const load = useCallback(async () => {
     const [list, push] = await Promise.all([
-      listNotificationChannels(),
+      listNotificationChannels({
+        headers: { 'x-notesapp-notification-services': '1' },
+      }),
       getPushKey(),
     ]);
     if (!list.data || !push.data)
       throw new Error('The notification channels did not load.');
     if (accountId) setChannelAttention(accountId, list.data.channels);
     setChannels(list.data.channels);
+    setLegacy(list.data.serviceChannels !== true);
     setKey(push.data.publicKey);
   }, [accountId]);
   useEffect(() => {
@@ -90,24 +102,21 @@ export function NotificationSettings() {
     setMessage('Notifications are on for this browser.');
   }
   function row(c: NotificationChannel) {
+    const provider = notificationService(c.kind);
     const name =
       c.id === currentId
         ? 'This browser'
-        : c.kind === 'ntfy'
-          ? 'ntfy: ' + c.name
+        : provider
+          ? provider.name + ': ' + c.name
           : c.name;
     const help =
       c.kind === 'webpush' && 'browser' in c.publicConfig
-        ? c.publicConfig.browser +
+        ? c.publicConfig['browser'] +
           '. Web Push.' +
           (c.lastSuccess
             ? ' Last reminder ' + relativeTime(c.lastSuccess, Date.now()) + '.'
             : '')
-        : 'server' in c.publicConfig
-          ? c.publicConfig.server.replace(/^https:\/\//, '') +
-            ', topic ' +
-            c.publicConfig.topic
-          : c.name;
+        : (provider?.summary(c.publicConfig) ?? c.name);
     const channelHelp = c.disabledReason
       ? c.disabledReason +
         (c.kind === 'webpush'
@@ -124,7 +133,7 @@ export function NotificationSettings() {
     return (
       <Stack key={c.id} gap={2}>
         <ListRow
-          leading={c.kind === 'ntfy' ? <MailIcon /> : <BellIcon />}
+          leading={c.kind === 'webpush' ? <BellIcon /> : <MailIcon />}
           label={name}
           help={channelHelp}
           stackControlOnPhone
@@ -144,9 +153,9 @@ export function NotificationSettings() {
                         'The test notification did not reach the service.',
                       );
                     setMessage(
-                      c.kind === 'ntfy'
-                        ? ntfyTestSent
-                        : 'Test notification sent. If you do not see it, check notification settings in the browser and operating system on that device.',
+                      c.kind === 'webpush'
+                        ? 'Test notification sent. If you do not see it, check notification settings in the browser and operating system on that device.'
+                        : serviceTestSent,
                     );
                   });
                 }}
@@ -183,15 +192,15 @@ export function NotificationSettings() {
             onClose={() => setEdit(null)}
           >
             <DialogBody>
-              {c.kind === 'ntfy' && (
+              {provider && (
                 <Button
                   variant="secondary"
                   onClick={() => {
                     setEdit(null);
-                    setNtfy(c);
+                    setServiceForm({ kind: provider.kind, channel: c });
                   }}
                 >
-                  Edit ntfy channel
+                  Edit {provider.name} channel
                 </Button>
               )}
               {problem && <Notice tone="problem" message={problem} />}
@@ -281,33 +290,40 @@ export function NotificationSettings() {
                   </Button>
                 }
               />
-              <ListRow
-                leading={<MailIcon />}
-                label="ntfy"
-                help="Get task reminders through ntfy."
-                control={
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      setAdding(false);
-                      setNtfy('new');
-                    }}
-                  >
-                    Add ntfy
-                  </Button>
-                }
-              />
+              {notificationServices
+                .filter((choice) => !legacy || choice.kind === 'ntfy')
+                .map((choice) => (
+                  <ListRow
+                    key={choice.kind}
+                    leading={<MailIcon />}
+                    label={choice.name}
+                    help={choice.description}
+                    control={
+                      <Button
+                        variant="secondary"
+                        onClick={() => {
+                          setAdding(false);
+                          setServiceForm({ kind: choice.kind });
+                        }}
+                      >
+                        Add {choice.name}
+                      </Button>
+                    }
+                  />
+                ))}
               {problem && <Notice tone="problem" message={problem} />}
             </Stack>
           </DialogBody>
         </SettingsDialog>
       )}
-      {ntfy && (
-        <NtfySettings
-          {...(ntfy === 'new' ? {} : { channel: ntfy })}
+      {serviceForm && service && (
+        <ServiceChannelSettings
+          service={service}
+          legacy={legacy && service.kind === 'ntfy'}
+          {...(serviceForm.channel ? { channel: serviceForm.channel } : {})}
           defaultShowName={showName ?? true}
           returnFocus={() => addButton.current?.focus()}
-          onClose={() => setNtfy(null)}
+          onClose={() => setServiceForm(null)}
           onSave={(saved) => {
             setChannels((previous) => {
               const current = previous ?? [];

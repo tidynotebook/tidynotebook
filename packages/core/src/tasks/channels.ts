@@ -1,10 +1,8 @@
-export type ChannelConfig =
-  | { readonly server: string; readonly topic: string }
-  | { readonly browser: string };
+export type ChannelConfig = Readonly<Record<string, string>>;
 
 export interface NotificationChannel {
   readonly id: string;
-  readonly kind: 'webpush' | 'ntfy';
+  readonly kind: string;
   readonly name: string;
   readonly enabled: boolean;
   readonly showTaskName: boolean;

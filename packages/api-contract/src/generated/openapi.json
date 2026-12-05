@@ -639,7 +639,7 @@
       "get": {
         "operationId": "listNotificationChannels",
         "summary": "List notification channels.",
-        "description": "Lists the public settings and delivery status of channels that belong to this account.",
+        "description": "Lists the public settings and delivery status of channels that belong to this account. Send the service channels header to include all services.",
         "tags": [
           "accounts"
         ],
@@ -651,6 +651,18 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "x-notesapp-notification-services",
+            "in": "header",
+            "required": false,
+            "style": "simple",
+            "explode": false,
+            "description": "Set to 1 to include all service channels.",
+            "schema": {
+              "type": "string",
+              "const": "1"
+            }
           }
         ],
         "responses": {
@@ -686,8 +698,8 @@
       },
       "post": {
         "operationId": "createNotificationChannel",
-        "summary": "Add an ntfy channel.",
-        "description": "Stores the server, topic and optional access token for this account.",
+        "summary": "Add a notification channel.",
+        "description": "Stores the settings for a notification service. Credentials are write-only.",
         "tags": [
           "accounts"
         ],
@@ -703,7 +715,7 @@
         ],
         "requestBody": {
           "required": true,
-          "description": "Add an ntfy channel.",
+          "description": "Add a notification channel.",
           "content": {
             "application/json": {
               "schema": {
@@ -714,7 +726,7 @@
         },
         "responses": {
           "201": {
-            "description": "Add an ntfy channel.",
+            "description": "Add a notification channel.",
             "content": {
               "application/json": {
                 "schema": {
@@ -874,7 +886,7 @@
       "post": {
         "operationId": "testNotificationChannel",
         "summary": "Send a test notification.",
-        "description": "Tests a saved channel or the ntfy settings in the form. The response gives the result without provider details.",
+        "description": "Tests a saved channel or the service settings in the form. The response gives the result without provider details.",
         "tags": [
           "accounts"
         ],
@@ -944,7 +956,7 @@
       "patch": {
         "operationId": "updateNotificationChannel",
         "summary": "Change a notification channel.",
-        "description": "Keeps settings that the request omits. An explicit null clears an ntfy access token.",
+        "description": "Keeps omitted fields. An explicit null clears an optional credential. A different server needs new credentials.",
         "tags": [
           "accounts"
         ],
@@ -13854,35 +13866,67 @@
         }
       },
       "CreateNotificationChannelInput": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "kind": {
-            "type": "string",
-            "const": "ntfy"
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "fields": {
+                "$ref": "#/components/schemas/NotificationServiceFields"
+              },
+              "showTaskName": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "name",
+              "fields"
+            ]
           },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 120
-          },
-          "publicConfig": {
-            "$ref": "#/components/schemas/NtfyChannelConfig"
-          },
-          "accessToken": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 2048,
-            "writeOnly": true
-          },
-          "showTaskName": {
-            "type": "boolean"
+          {
+            "type": "object",
+            "deprecated": true,
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "ntfy"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "publicConfig": {
+                "$ref": "#/components/schemas/NtfyChannelConfig"
+              },
+              "accessToken": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048,
+                "writeOnly": true
+              },
+              "showTaskName": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "name",
+              "publicConfig"
+            ]
           }
-        },
-        "required": [
-          "name",
-          "kind",
-          "publicConfig"
         ]
       },
       "CreatePublishedLinkInput": {
@@ -16281,14 +16325,11 @@
             "maximum": 2147483647
           },
           "publicConfig": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/NtfyChannelConfig"
-              },
-              {
-                "$ref": "#/components/schemas/PushChannelConfig"
-              }
-            ]
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 2048
+            }
           },
           "lastSuccess": {
             "type": [
@@ -16332,11 +16373,26 @@
             "items": {
               "$ref": "#/components/schemas/NotificationChannel"
             }
+          },
+          "serviceChannels": {
+            "type": "boolean",
+            "const": true
           }
         },
         "required": [
           "channels"
         ]
+      },
+      "NotificationServiceFields": {
+        "type": "object",
+        "maxProperties": 24,
+        "additionalProperties": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 2048
+        }
       },
       "NotificationTestResult": {
         "type": "object",
@@ -17961,20 +18017,6 @@
             "type": "integer"
           }
         }
-      },
-      "PushChannelConfig": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "browser": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 120
-          }
-        },
-        "required": [
-          "browser"
-        ]
       },
       "PushKey": {
         "type": "object",
@@ -20780,6 +20822,9 @@
             "properties": {
               "channelId": {
                 "$ref": "#/components/schemas/Uuid"
+              },
+              "fields": {
+                "$ref": "#/components/schemas/NotificationServiceFields"
               }
             },
             "required": [
@@ -21101,10 +21146,15 @@
           "showTaskName": {
             "type": "boolean"
           },
+          "fields": {
+            "$ref": "#/components/schemas/NotificationServiceFields"
+          },
           "publicConfig": {
-            "$ref": "#/components/schemas/NtfyChannelConfig"
+            "$ref": "#/components/schemas/NtfyChannelConfig",
+            "deprecated": true
           },
           "accessToken": {
+            "deprecated": true,
             "type": [
               "string",
               "null"

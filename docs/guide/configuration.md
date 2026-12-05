@@ -112,9 +112,21 @@ contact address and the key pair at startup.
 | `NOTESAPP_PUSH_VAPID_PRIVATE_KEY_FILE` | The path to `push_vapid_private_key` in the container. The Compose file sets it. The image also accepts the private key through `NOTESAPP_PUSH_VAPID_PRIVATE_KEY`. |
 | `NOTESAPP_PUSH_SUBJECT`                | A contact address for the operator, such as `mailto:admin@example.org` or an HTTPS contact page.                                                                   |
 
+## Reminder services
+
+Bark, Gotify, and ntfy use HTTPS. The installation must trust the server's
+TLS certificate. Bark and Gotify addresses must resolve to public IP
+addresses. Web Push also needs public addresses. Tidy Notebook does not
+follow redirects from notification services.
+
 For a private ntfy server, set `NOTESAPP_NOTIFY_PRIVATE_HOSTS` to its exact
 host name. Separate multiple names with commas. The default is empty.
-Web Push services must use public addresses.
+
+When updating a rolling installation, run the migration before you switch
+traffic. Older versions can still read and send browser and ntfy channels.
+After a rollback, Bark and Gotify settings stay saved. They become
+available again when the installation returns to a version that supports
+them.
 
 ## Object storage
 

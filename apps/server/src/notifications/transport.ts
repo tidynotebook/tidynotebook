@@ -5,8 +5,6 @@ import { isIP, type LookupFunction } from 'node:net';
 import ipaddr from 'ipaddr.js';
 import type { SendResult } from '@notesapp/core';
 
-export type ChannelKind = 'webpush' | 'ntfy';
-
 function hostnameOf(url: URL): string {
   return url.hostname
     .replace(/^\[|\]$/g, '')
@@ -56,7 +54,8 @@ export function channelResponse(
 }
 
 export interface ChannelRequest {
-  readonly kind: ChannelKind;
+  readonly kind: string;
+  readonly allowPrivateHost?: boolean;
   readonly url: string;
   readonly body: Buffer;
   readonly headers: Readonly<Record<string, string | number>>;
@@ -111,7 +110,7 @@ export function createChannelTransport(
       };
     const hostname = hostnameOf(url);
     const allowPrivate =
-      input.kind === 'ntfy' && privateHosts.includes(hostname);
+      input.allowPrivateHost === true && privateHosts.includes(hostname);
     const refused = {
       kind: 'refused',
       reason: 'The channel address is unavailable.',

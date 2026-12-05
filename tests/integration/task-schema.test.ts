@@ -185,7 +185,7 @@ await test('task rows follow workspace roles through Trash and purge', async (t)
   );
   const channelId = randomUUID();
   const channel = `insert into notification_channels(account_id,id,kind,name,public_config,sealed_config)
-    values ($1,$2,'webPush','Browser','{}','sealed')`;
+    values ($1,$2,'webpush','Browser','{}','sealed')`;
   assert.equal(
     (await reader.failure(channel, [owner, channelId])).code,
     '42501',
@@ -373,7 +373,7 @@ await test('task assignment and reminder delivery follow workspace membership in
   );
   await migration.query(
     `insert into notification_channels(account_id,id,kind,name,public_config,sealed_config)
-    values($1,$2,'webPush','Browser','{}','sealed')`,
+    values($1,$2,'webpush','Browser','{}','sealed')`,
     [member, channel],
   );
   await migration.query(

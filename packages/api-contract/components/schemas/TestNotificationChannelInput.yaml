@@ -4,6 +4,8 @@ oneOf:
     properties:
       channelId:
         $ref: ./Uuid.yaml
+      fields:
+        $ref: ./NotificationServiceFields.yaml
     required:
       - channelId
   - $ref: ./CreateNotificationChannelInput.yaml

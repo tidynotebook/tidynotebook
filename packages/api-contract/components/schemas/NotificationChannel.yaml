@@ -18,9 +18,10 @@ properties:
     minimum: 1
     maximum: 2147483647
   publicConfig:
-    oneOf:
-      - $ref: ./NtfyChannelConfig.yaml
-      - $ref: ./PushChannelConfig.yaml
+    type: object
+    additionalProperties:
+      type: string
+      maxLength: 2048
   lastSuccess:
     type:
       - string

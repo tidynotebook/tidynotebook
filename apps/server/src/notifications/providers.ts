@@ -1,8 +1,8 @@
-import type { ChannelAdapter } from '@notesapp/core';
+import { notificationServices, type ChannelAdapter } from '@notesapp/core';
 import type { ChannelProviders } from '../routes/notification-channels.ts';
 import type { NotificationSettings } from './settings.ts';
 import { createChannelTransport } from './transport.ts';
-import { createNtfyAdapter } from './ntfy.ts';
+import { createServiceAdapter } from './service.ts';
 import { createWebPushAdapter } from './web-push.ts';
 
 export function notificationProviders(
@@ -12,9 +12,9 @@ export function notificationProviders(
   const transport = createChannelTransport(settings.privateHosts);
   const push =
     settings.vapid && createWebPushAdapter(settings.vapid, transport);
-  const adapters: ChannelAdapter<AbortSignal>[] = [
-    createNtfyAdapter(origin, transport),
-  ];
+  const adapters: ChannelAdapter<AbortSignal>[] = notificationServices.map(
+    (service) => createServiceAdapter(service, origin, transport),
+  );
   if (push) adapters.push(push);
   const providers: ChannelProviders = {
     supports: (kind) => adapters.some((adapter) => adapter.kind === kind),
