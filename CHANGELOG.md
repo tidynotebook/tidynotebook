@@ -17,6 +17,18 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - Run migration `0067` before switching traffic. Existing hosted plan writers can keep writing until an operator claims the first epoch. While the fence is active, each hosted plan write must name the current epoch. Before you start an older writer, use the [writer rollback procedure](https://github.com/tidynotebook/tidynotebook/blob/main/docs/guide/upgrade.md#roll-back-a-hosted-plan-writer). ([PR 826](https://github.com/tidynotebook/tidynotebook/pull/826))
 
+## 0.35.4 - 2026-12-06
+
+### Fixed
+
+- Keep scheduled reminders in the database. After a worker stops, another worker can send reminders that came due within the last 12 hours. A temporary provider error delays the next attempt. ([PR 821](https://github.com/tidynotebook/tidynotebook/pull/821))
+- Track browser display receipts separately from Web Push acceptance. If a browser that previously sent a receipt misses one, the server can resend once. The browser replaces a duplicate alert quietly and sends the receipt again. ([PR 821](https://github.com/tidynotebook/tidynotebook/pull/821))
+
+### Operator changes
+
+- Apply database migration `0066` before switching traffic to v0.35.4. The migration keeps the older worker entry points available during the rollout. ([PR 821](https://github.com/tidynotebook/tidynotebook/pull/821))
+- Deploy to staging first. Check `/health/reminders`, a browser receipt, and a resend before deploying to production. Keep the reminder monitor paused until v0.35.4 is live and the production probe passes. ([PR 821](https://github.com/tidynotebook/tidynotebook/pull/821))
+
 ## 0.35.3 - 2026-12-06
 
 ### Changed
