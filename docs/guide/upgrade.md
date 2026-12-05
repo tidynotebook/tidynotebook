@@ -34,6 +34,13 @@ For example, this tags `notesapp:latest` as `notesapp-source:v0.18.1` when the
 current checkout is `v0.18.1`. Stop if this command fails. Keep the tagged image
 on the Docker host until the upgrade and backup checks are complete.
 
+For v0.35.4, keep the reminder monitor paused during the upgrade. Use the steps
+below on staging first. Check that `/health/reminders` returns HTTP 200. Confirm
+a browser receipt, then check that the server resends a later reminder when
+the receipt from that browser is missing. Complete these checks before
+upgrading production. Resume the monitor only after v0.35.4 is live in
+production and the production `/health/reminders` probe returns HTTP 200.
+
 1. Fetch the new tag and check it out:
 
    ```bash
