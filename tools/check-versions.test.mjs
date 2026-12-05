@@ -82,6 +82,7 @@ function dockerfile(build, run = build) {
     'FROM base AS builder',
     ...manifestCopies,
     'RUN pnpm install --frozen-lockfile',
+    'COPY tsconfig.json tsconfig.base.json ./',
     'RUN pnpm build',
     `FROM ${run} AS runner`,
     'COPY --from=builder /app /app',
@@ -436,12 +437,15 @@ await test('a type-checked file that imports outside the build context is refuse
   };
   const dockerfile = 'COPY . ./\nRUN pnpm build';
   const context = new Set([file.path, 'packages/core/src/product.ts']);
+  const readSource = async (/** @type {string} */ path) =>
+    path === file.path ? file.text : '';
   assert.deepEqual(
     await contextImportFailures(
       dockerfile,
       'apps/docs\ntests',
-      [file],
+      [file.path],
       context,
+      readSource,
     ),
     [
       'tools/product-name.test.mjs imports apps/docs/src/site.ts, which .dockerignore keeps out of the image build.',
@@ -452,8 +456,9 @@ await test('a type-checked file that imports outside the build context is refuse
     await contextImportFailures(
       dockerfile,
       'apps/docs\ntests\ntools/*.test.mjs',
-      [file],
-      context,
+      [file.path],
+      new Set(['packages/core/src/product.ts']),
+      readSource,
     ),
     [],
   );
@@ -466,7 +471,10 @@ await test('the checker refuses a tree whose image build cannot read an import',
       'COPY tools ./tools\nRUN pnpm build',
     ),
     '.dockerignore': '**/node_modules\napps/docs\n',
-    'tsconfig.json': JSON.stringify({ include: ['tools/*.mjs'] }),
+    'tsconfig.json': JSON.stringify({
+      compilerOptions: { allowJs: true },
+      include: ['tools/*.mjs'],
+    }),
     'tools/a.mjs': "import { name } from '../apps/docs/src/site.ts';\n",
   });
   assert.equal(result.status, 1, result.output);
@@ -483,7 +491,10 @@ await test('the checker finds an import of a connector manifest that exists but 
   );
   const fixture = {
     Dockerfile: builder,
-    'tsconfig.json': JSON.stringify({ include: ['tools/*.mjs'] }),
+    'tsconfig.json': JSON.stringify({
+      compilerOptions: { allowJs: true },
+      include: ['tools/*.mjs'],
+    }),
     'tools/connector-package.mjs':
       "import data from '../integrations/tidy-notebook/mcp.json' with { type: 'json' };",
     'integrations/tidy-notebook/mcp.json': '{}',
@@ -500,20 +511,24 @@ await test('the checker finds an import of a connector manifest that exists but 
 });
 
 await test('the image context resolves TypeScript and Vite worker imports to their source files', async () => {
+  const files = new Map([
+    [
+      'packages/core/src/index.ts',
+      [
+        "import './module.js'; import './worker.ts?worker';",
+        "const generated = `import { client } from './generated.js'`;",
+      ].join('\n'),
+    ],
+    ['packages/core/src/module.ts', ''],
+    ['packages/core/src/worker.ts', ''],
+  ]);
   assert.deepEqual(
     await contextImportFailures(
       'COPY packages ./packages\nRUN pnpm build',
       '',
-      [
-        {
-          path: 'packages/core/src/index.ts',
-          text: [
-            "import './module.js'; import './worker.ts?worker';",
-            "const generated = `import { client } from './generated.js'`;",
-          ].join('\n'),
-        },
-      ],
-      new Set(['packages/core/src/module.ts', 'packages/core/src/worker.ts']),
+      ['packages/core/src/index.ts'],
+      new Set(files.keys()),
+      async (path) => files.get(path) ?? '',
     ),
     [],
   );
@@ -526,7 +541,10 @@ await test('a checkout-only file cannot satisfy an import in the Docker build', 
       'COPY tools ./tools\nRUN pnpm build',
     ),
     '.gitignore': 'tools/local-config.json\n',
-    'tsconfig.json': JSON.stringify({ include: ['tools/*.mjs'] }),
+    'tsconfig.json': JSON.stringify({
+      compilerOptions: { allowJs: true },
+      include: ['tools/*.mjs'],
+    }),
     'tools/build-tool.mjs':
       "import config from './local-config.json' with { type: 'json' };",
     'tools/local-config.json': '{}',
@@ -562,6 +580,74 @@ await test('the checker inspects imports in a workspace build', () => {
     /packages\/core\/src\/source\.ts imports tests\/build-fixture\.ts/,
   );
   assert.doesNotMatch(result.output, /test-fixture/);
+});
+
+await test('the checker uses default, inherited and explicit TypeScript file selection', () => {
+  const fixture = {
+    Dockerfile: dockerfile(image).replace(
+      'RUN pnpm build',
+      'COPY packages ./packages\nRUN pnpm build',
+    ),
+    'packages/core/package.json': JSON.stringify({
+      ...JSON.parse(baseline['packages/core/package.json']),
+      scripts: { build: 'tsc -b tsconfig.build.json' },
+    }),
+    'packages/core/src/entry.ts': "import '../../../tests/missing.ts';",
+  };
+  for (const config of [
+    {},
+    { extends: './tsconfig.shared.json' },
+    { files: ['src/entry.ts'], exclude: ['src'] },
+  ]) {
+    const result = check({
+      ...fixture,
+      'packages/core/tsconfig.build.json': JSON.stringify(config),
+      'packages/core/tsconfig.shared.json': JSON.stringify({
+        include: ['src/entry.ts'],
+      }),
+    });
+    assert.equal(result.status, 1, result.output);
+    assert.match(
+      result.output,
+      /packages\/core\/src\/entry\.ts imports tests\/missing\.ts/,
+    );
+  }
+  const skipped = check({
+    ...fixture,
+    'packages/core/tsconfig.build.json': JSON.stringify({
+      files: ['src/allowed.ts'],
+    }),
+    'packages/core/src/allowed.ts': 'export const allowed = true;',
+  });
+  assert.equal(skipped.status, 0, skipped.output);
+});
+
+await test('the checker follows imports into excluded files once and skips unused excluded files', () => {
+  const result = check({
+    Dockerfile: dockerfile(image).replace(
+      'RUN pnpm build',
+      'COPY packages ./packages\nRUN pnpm build',
+    ),
+    'packages/core/package.json': JSON.stringify({
+      ...JSON.parse(baseline['packages/core/package.json']),
+      scripts: { build: 'tsc -b tsconfig.build.json' },
+    }),
+    'packages/core/tsconfig.build.json': JSON.stringify({
+      include: ['src/**/*.ts'],
+      exclude: ['src/bridge.ts', 'src/unused.ts'],
+    }),
+    'packages/core/src/index.ts': "import './bridge.js';",
+    'packages/core/src/bridge.ts':
+      "import './index.js'; import '../../../tests/missing.ts';",
+    'packages/core/src/unused.ts': "import '../../../tests/unused.ts';",
+  });
+  assert.equal(result.status, 1, result.output);
+  assert.equal(
+    (result.output.match(/bridge\.ts imports tests\/missing\.ts/g) ?? [])
+      .length,
+    1,
+  );
+  assert.doesNotMatch(result.output, /tests\/unused/);
 });
 
 // Regression: the Dockerfile did not copy the manifests of packages/logging
