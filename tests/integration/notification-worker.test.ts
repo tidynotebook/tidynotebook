@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { resolveTaskTime } from '@notesapp/core';
 import {
+  floatingTimeAt,
+  resolveTaskTime,
+  type TaskWrite,
+} from '@notesapp/core';
+import {
+  createDocumentService,
   notificationWorkerUrl,
   openIdentityStore,
   openNotificationWork,
+  openWorkspaceStore,
   withCredentials,
 } from '@notesapp/storage-server';
 import {
@@ -572,7 +578,10 @@ await test('new and changed instants have five minutes of grace, and a pending s
     dispatch?.message.url,
     '/w/' + workspace + '/tasks/today/' + ids.get(-1),
   );
-  assert.match(dispatch?.message.body ?? '', /^Due today, /);
+  assert.match(
+    dispatch?.message.body ?? '',
+    /^Due \w{3} \d{1,2} \w{3} \d{4}, /,
+  );
   const scheduled = await sql.query<{ instant: Date }>(
     'select instant from reminder_schedule where task_id=$1',
     [ids.get(-1)],
@@ -650,7 +659,105 @@ await test('new and changed instants have five minutes of grace, and a pending s
   );
 });
 
-await test('notification bodies use the local deadline day and time', async (t) => {
+await test('a queued push names the deadline date of the occurrence it was sent for', async (t) => {
+  const db = await createDisposableDatabase();
+  const sql = await openSession(db.migrationUrl);
+  const store = openWorkspaceStore(db.runtimeUrl, createDocumentService());
+  const work = openNotificationWork(db.runtimeUrl, ['webpush']);
+  t.after(async () => {
+    try {
+      await Promise.all([sql.close(), store.close(), work.close()]);
+    } finally {
+      await db.destroy();
+    }
+  });
+  const workspace = randomUUID(),
+    owner = randomUUID(),
+    editor = randomUUID(),
+    task = randomUUID(),
+    occurrenceId = randomUUID();
+  const zone = 'Asia/Kolkata';
+  await seedWorkspace(db, workspace, [
+    { accountId: owner, role: 'owner' },
+    { accountId: editor, role: 'editor' },
+  ]);
+  await sql.query(
+    `insert into account_preferences(account_id,time_zone,automatic_reminder_minutes)
+     values($1,$3,null),($2,'UTC',null) on conflict(account_id) do update
+     set time_zone=excluded.time_zone,automatic_reminder_minutes=null`,
+    [owner, editor, zone],
+  );
+  await sql.query(
+    `insert into notification_channels(account_id,id,kind,name,public_config,sealed_config)
+     values($1,gen_random_uuid(),'webpush','Phone','{}','sealed')`,
+    [owner],
+  );
+  const dueInstant = Date.now() - 60_000;
+  const due = floatingTimeAt(dueInstant, zone);
+  function write(account: string, command: TaskWrite) {
+    return store.transact(memberActor(account, workspace), workspace, (tx) =>
+      tx.tasks().write({
+        taskId: task,
+        command,
+        mutationId: randomUUID(),
+        deviceId: 'test',
+        grantId: null,
+        digest: 'a'.repeat(64),
+      }),
+    );
+  }
+  const created = await write(owner, {
+    kind: 'create',
+    task: {
+      id: task,
+      occurrenceId,
+      title: 'Daily task',
+      position: 'a',
+      due,
+      repeat: {
+        anchor: due.date,
+        interval: 1,
+        pattern: { frequency: 'daily' },
+      },
+      reminders: [{ id: randomUUID(), kind: 'relative', minutes: 0 }],
+    },
+  });
+  assert.equal(created.ok && created.value.kind, 'applied');
+  assert.equal(await work.planDueSchedules(), 1);
+  const token = await work.claimDelivery();
+  assert.ok(token);
+  const queued = await work.beginDispatch(token);
+  assert.ok(queued);
+  await work.recordDeliveryResult(token, { kind: 'accepted' });
+
+  const completed = await write(editor, {
+    kind: 'complete',
+    occurrenceId,
+    completionId: randomUUID(),
+  });
+  assert.ok(completed.ok && completed.value.kind === 'completed');
+  const nextDay = floatingTimeAt(dueInstant + 24 * 60 * 60_000, zone).date;
+  assert.deepEqual(completed.value.task.due, { ...due, date: nextDay });
+  assert.equal(await work.planDueSchedules(), 0);
+  assert.equal(await work.claimDelivery(), null);
+  const [next] = await sql.query<{ instant: Date; state: string }>(
+    'select instant,state from reminder_schedule where task_id=$1 and occurrence_id=$2',
+    [task, completed.value.task.occurrenceId],
+  );
+  assert.equal(next?.state, 'pending');
+  assert.equal(
+    next?.instant.getTime(),
+    resolveTaskTime(nextDay, due.time, zone),
+  );
+
+  const [date] = await sql.query<{ label: string }>(
+    "select to_char($1::date,'Dy FMDD Mon YYYY') as label",
+    [due.date],
+  );
+  assert.equal(queued.message.body, `Due ${date?.label}, ${due.time}`);
+});
+
+await test('notification bodies use the local deadline date and time', async (t) => {
   const db = await createDisposableDatabase(),
     sql = await openSession(db.migrationUrl);
   t.after(async () => {
@@ -664,15 +771,15 @@ await test('notification bodies use the local deadline day and time', async (t) 
     await sql.query(
       "select notesapp_deadline_label(date '2026-12-01','04:15','UTC',timestamptz '2026-12-01 04:15:00Z') as label",
     ),
-    [{ label: 'Due today, 04:15' }],
+    [{ label: 'Due Tue 1 Dec 2026, 04:15' }],
   );
   for (const [date, time, label] of [
-    ['2026-12-01', '10:30', 'Due today, 10:30'],
-    ['2026-12-01', '14:30', 'Due today, 14:30'],
-    ['2026-12-02', '10:00', 'Due tomorrow, 10:00'],
-    ['2026-12-04', '10:00', 'Due Fri 4 Dec, 10:00'],
-    ['2026-12-01', '09:00', 'Overdue since today, 09:00'],
-    ['2026-11-30', null, 'Overdue since Mon 30 Nov'],
+    ['2026-12-01', '10:30', 'Due Tue 1 Dec 2026, 10:30'],
+    ['2026-12-01', '14:30', 'Due Tue 1 Dec 2026, 14:30'],
+    ['2026-12-02', '10:00', 'Due Wed 2 Dec 2026, 10:00'],
+    ['2026-12-04', '10:00', 'Due Fri 4 Dec 2026, 10:00'],
+    ['2026-12-01', '09:00', 'Overdue since Tue 1 Dec 2026, 09:00'],
+    ['2026-11-30', null, 'Overdue since Mon 30 Nov 2026'],
     [null, null, 'Task reminder'],
   ]) {
     assert.deepEqual(

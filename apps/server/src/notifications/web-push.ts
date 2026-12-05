@@ -5,6 +5,8 @@ import { readProperty } from '../values.ts';
 import type { VapidSettings } from './settings.ts';
 import type { ChannelTransport } from './transport.ts';
 
+const reminderLifetimeSeconds = 12 * 60 * 60;
+
 function subscription(input: unknown) {
   const endpoint = readProperty(input, 'endpoint'),
     keys = readProperty(input, 'keys');
@@ -54,13 +56,19 @@ export function createWebPushAdapter(
           kind: 'gone',
           reason: 'Subscribe to notifications again on this browser.',
         };
+      const elapsed =
+        message.timestamp === undefined
+          ? 0
+          : Math.max(0, Date.now() - message.timestamp);
+      const ttl = reminderLifetimeSeconds - Math.ceil(elapsed / 1000);
+      if (ttl <= 0) return { kind: 'retry' };
       let details;
       try {
         details = generateRequestDetails(
           subscription(config.secret),
           JSON.stringify(message),
           {
-            TTL: 43200,
+            TTL: ttl,
             urgency: message.priority === 1 ? 'high' : 'normal',
             vapidDetails: vapid,
           },

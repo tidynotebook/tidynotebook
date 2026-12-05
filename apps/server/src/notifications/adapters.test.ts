@@ -127,6 +127,7 @@ await test('Web Push encrypts the payload and signs the request before it reache
     assert.equal(req.kind, 'webpush');
     assert.equal(req.headers['Content-Encoding'], 'aes128gcm');
     assert.match(String(req.headers['Authorization']), /^vapid /);
+    assert.equal(req.headers['TTL'], 43_200);
     assert.ok(!req.body.includes(message.title));
     return { kind: 'accepted' };
   });
@@ -153,4 +154,58 @@ await test('Web Push encrypts the payload and signs the request before it reache
     'gone',
   );
   assert.equal(calls, 1);
+});
+
+await test('Web Push uses the remaining time from the scheduled reminder', async (t) => {
+  const now = Date.parse('2026-12-02T09:00:00Z');
+  t.mock.timers.enable({ apis: ['Date'], now });
+  const vapid = { ...pair(), subject: 'mailto:admin@example.com' };
+  const ttls: unknown[] = [];
+  const adapter = createWebPushAdapter(vapid, async ({ headers }) => {
+    ttls.push(headers['TTL']);
+    return { kind: 'accepted' };
+  });
+  const config = adapter.validate({
+    browser: 'Browser',
+    endpoint: 'https://push.example.com/test',
+    keys: {
+      auth: randomBytes(16).toString('base64url'),
+      p256dh: pair().publicKey,
+    },
+  });
+  const signal = new AbortController().signal;
+  const message = {
+    title: 'Review the agenda',
+    body: 'Due Wed 2 Dec 2026, 09:00',
+    url: '/',
+    tag: 'test',
+    priority: 4,
+  } as const;
+  const hour = 60 * 60_000;
+  assert.equal(
+    (await adapter.send({ ...message, timestamp: now }, config, signal)).kind,
+    'accepted',
+  );
+  assert.equal(
+    (
+      await adapter.send(
+        { ...message, timestamp: now - 8 * hour },
+        config,
+        signal,
+      )
+    ).kind,
+    'accepted',
+  );
+  assert.deepEqual(ttls, [43_200, 14_400]);
+  assert.equal(
+    (
+      await adapter.send(
+        { ...message, timestamp: now - 12 * hour },
+        config,
+        signal,
+      )
+    ).kind,
+    'retry',
+  );
+  assert.equal(ttls.length, 2);
 });
