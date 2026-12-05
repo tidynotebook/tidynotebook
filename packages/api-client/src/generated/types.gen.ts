@@ -5323,7 +5323,7 @@ export type FolderFilter = string;
 export type FileKindFilter = 'note' | 'attachment';
 
 /**
- * Start with start. For later parts, use the cursor in notesapp-next-export-part.
+ * Start with start. For later parts, use the cursor in notesapp-next-export-part. After a HEAD check, use notesapp-export-part to download the checked part.
  */
 export type ExportPart = string;
 
@@ -10826,7 +10826,7 @@ export type ExportWorkspaceData = {
     };
     query?: {
         /**
-         * Start with start. For later parts, use the cursor in notesapp-next-export-part.
+         * Start with start. For later parts, use the cursor in notesapp-next-export-part. After a HEAD check, use notesapp-export-part to download the checked part.
          */
         part?: string;
     };
@@ -10850,6 +10850,10 @@ export type ExportWorkspaceErrors = {
      * The requested resource does not exist.
      */
     404: ProblemDetails;
+    /**
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     */
+    409: ProblemDetails;
     /**
      * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. Each of them leaves the accepted state exactly as it was.
      */
@@ -10895,7 +10899,7 @@ export type InspectWorkspaceExportData = {
     };
     query?: {
         /**
-         * Start with start. For later parts, use the cursor in notesapp-next-export-part.
+         * Start with start. For later parts, use the cursor in notesapp-next-export-part. After a HEAD check, use notesapp-export-part to download the checked part.
          */
         part?: string;
     };
@@ -10919,6 +10923,10 @@ export type InspectWorkspaceExportErrors = {
      * The requested resource does not exist.
      */
     404: ProblemDetails;
+    /**
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     */
+    409: ProblemDetails;
     /**
      * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. Each of them leaves the accepted state exactly as it was.
      */

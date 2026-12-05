@@ -19,6 +19,7 @@
  * itself (record 0178).
  */
 import { Buffer } from 'node:buffer';
+import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { crc32 } from 'node:zlib';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -41,6 +42,7 @@ import { readableAreas, requireActor } from '../auth/actor.ts';
 import { readOptionalText, readText } from './files.ts';
 import {
   DomainProblemError,
+  ExportPartChangedError,
   ExportTooLargeError,
   ForbiddenError,
   NotFoundError,
@@ -72,24 +74,39 @@ const archiveName = 'notes.zip';
 /** How many files one page of the export plan reads. */
 const planPageSize = 1000;
 const maxExportPartBytes = 256 * 1024 * 1024;
-const exportPartHeader = 'notesapp-next-export-part';
+const exportPartHeader = 'notesapp-export-part';
+const nextExportPartHeader = 'notesapp-next-export-part';
 
-function readPart(
-  part: string | null,
-): { after: string | null; number: number } | null {
+function readPart(part: string | null): {
+  after: string | null;
+  number: number;
+  cursor: string;
+  digest: string | undefined;
+} | null {
   if (part === null) return null;
-  if (part === 'start') return { after: null, number: 1 };
-  const [numberText, after, extra] = part.split('_');
+  const [cursor, digest, extra] = part.split('.');
+  if (
+    cursor === undefined ||
+    extra !== undefined ||
+    (digest !== undefined && !/^[0-9a-f]{64}$/.test(digest))
+  )
+    throw invalidPart();
+  if (cursor === 'start') return { after: null, number: 1, cursor, digest };
+  const [numberText, after, trailing] = cursor.split('_');
   const number = Number(numberText);
   if (
     Number.isSafeInteger(number) &&
     number > 1 &&
-    extra === undefined &&
+    trailing === undefined &&
     after !== undefined &&
     /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(after)
   )
-    return { after, number };
-  throw new RequestContractError('query', [
+    return { after, number, cursor, digest };
+  throw invalidPart();
+}
+
+function invalidPart(): RequestContractError {
+  return new RequestContractError('query', [
     { path: '/part', message: 'Use the cursor from the previous export part.' },
   ]);
 }
@@ -168,6 +185,7 @@ function archiveHeaders(
   length: number,
   part: number | null,
   next: string | null,
+  checkedPart: string | null = null,
 ): [string, string][] {
   const name = part === null ? archiveName : `notes-part-${part}.zip`;
   return [
@@ -181,9 +199,12 @@ function archiveHeaders(
     ],
     ['content-length', String(length)],
     ['cache-control', 'no-store'],
+    ...(checkedPart === null
+      ? []
+      : [[exportPartHeader, checkedPart] satisfies [string, string]]),
     ...(next === null
       ? []
-      : [[exportPartHeader, next] satisfies [string, string]]),
+      : [[nextExportPartHeader, next] satisfies [string, string]]),
   ];
 }
 
@@ -330,6 +351,33 @@ export function createExportHandlers(
             files: areas.notes ? await planArchive(actor, workspaceId) : [],
             next: null,
           };
+    // HEAD and the native download are separate requests. The checked cursor
+    // binds the download to the boundary that HEAD offered for the next part.
+    let checkedPart = null;
+    if (
+      part !== null &&
+      (request.method === 'HEAD' || part.digest !== undefined)
+    ) {
+      const digest = createHash('sha256')
+        .update(
+          JSON.stringify([
+            workspaceId,
+            part.cursor,
+            includeTasks,
+            files.map(({ fileId, headRevisionId, path, size }) => [
+              fileId,
+              headRevisionId,
+              path,
+              size,
+            ]),
+            next,
+          ]),
+        )
+        .digest('hex');
+      if (part.digest !== undefined && part.digest !== digest)
+        throw new ExportPartChangedError();
+      checkedPart = `${part.cursor}.${digest}`;
+    }
     const conflicts = files.filter(
       (row) =>
         row.path === manifestPath || (includeTasks && row.path === tasksPath),
@@ -382,6 +430,7 @@ export function createExportHandlers(
       return {
         length: archiveLength(entries) + size,
         part: part?.number ?? null,
+        checkedPart,
         next,
         content,
         close: () => taskArchive?.close(),
@@ -426,7 +475,12 @@ export function createExportHandlers(
       await plan.close();
       return {
         ...noContent(200),
-        headers: archiveHeaders(plan.length, plan.part, plan.next),
+        headers: archiveHeaders(
+          plan.length,
+          plan.part,
+          plan.next,
+          plan.checkedPart,
+        ),
       };
     },
 

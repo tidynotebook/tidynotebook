@@ -272,10 +272,12 @@ export async function downloadAll(
       throw new Error(downloadRefusalMessage({ code: 'download_limit' }));
     throw new Error(exportCheckMessage(status));
   }
+  const checkedPart =
+    checked.response?.headers.get('notesapp-export-part') ?? part;
   const anchor = document.createElement('a');
   anchor.href = exportWorkspaceAddress(
     { workspaceId },
-    part === undefined ? undefined : { part },
+    checkedPart === undefined ? undefined : { part: checkedPart },
   );
   // An empty name keeps the name that the answer states.
   anchor.download = '';

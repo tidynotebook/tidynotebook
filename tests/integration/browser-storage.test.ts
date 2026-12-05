@@ -1378,6 +1378,43 @@ await test('one account cannot see the records of another', async () => {
   await store.close();
 });
 
+await test('parking a refused save commits its recovery copies together', async () => {
+  const backend = createBackend('atomic-recovery');
+  const store = await openLocalStore(origin, backend.options());
+  const account = randomUUID();
+  const workspace = randomUUID();
+  const file = randomUUID();
+  const draft = draftOf(account, workspace, file, 'copy-a', 'kept work\n');
+  await store.saveDraft(draft);
+  const entry = await store.checkpoint(draft, null, 'text');
+  assert.ok(entry);
+  const mutationId = entry.input.mutationId;
+  const recovery = {
+    fileId: file,
+    path: draft.path,
+    text: draft.text,
+    reason: 'save_refused' as const,
+    code: 'managed_quota_exceeded',
+    mutationId,
+  };
+  await assert.rejects(
+    store.markConflict(account, mutationId, {
+      recovery: [recovery, { ...recovery, path: '' }],
+    }),
+  );
+  assert.equal((await store.pending(account, workspace))[0]?.state, 'pending');
+  assert.deepEqual(await store.recover(account, workspace), []);
+
+  await store.markConflict(account, mutationId, { recovery: [recovery] });
+  await store.markConflict(account, mutationId, { recovery: [recovery] });
+  assert.equal((await store.pending(account, workspace))[0]?.state, 'conflict');
+  assert.deepEqual(
+    (await store.recover(account, workspace)).map((copy) => copy.text),
+    [draft.text],
+  );
+  await store.close();
+});
+
 await test('the queued workspaces of an account name only the ones with work', async () => {
   // Record 0050. The application runs a sync engine for the open workspace and
   // for every workspace this call names, so a save that a person leaves behind

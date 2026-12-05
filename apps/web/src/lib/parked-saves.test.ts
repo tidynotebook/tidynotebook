@@ -47,6 +47,12 @@ await test('a known refusal code reads as one sentence', () => {
     parkedSaveReason('save_refused', 'quota_exceeded'),
     'Your account is out of storage. Free space or change plans, then retry.',
   );
+  const [managed] = parkedSaves([recordOf({ code: 'managed_quota_exceeded' })]);
+  assert.equal(managed?.managedQuota, true);
+  assert.equal(
+    managed.reason,
+    'This workspace is out of storage. Free space or ask the owner to change plans, then retry.',
+  );
   // Work of release 0.4 that the upgrade could not place (record 0088).
   assert.equal(
     parkedSaveReason('save_refused', 'unplaced_work'),

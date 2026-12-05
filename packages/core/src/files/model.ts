@@ -336,6 +336,7 @@ export type DomainErrorCode =
   | 'invalid_content'
   | 'too_many_files'
   | 'quota'
+  | 'managed_quota'
   | 'purged'
   | 'mutation_reused'
   | 'snapshot_required'

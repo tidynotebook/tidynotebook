@@ -42,6 +42,7 @@ import { recordMergeReview } from './reviews.ts';
 import {
   draftsOfFile,
   forgetMutationWork,
+  writeRecovery,
   type LocalStoreContext,
 } from './shared.ts';
 
@@ -201,13 +202,22 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
           ],
           async () => {
             const entry = await queueEntryOf(accountId, mutationId);
-            if (entry === null) return;
+            if (entry === null || entry.state === 'conflict') return;
             const parked: QueueRow = {
               ...entry,
               state: 'conflict',
               errorCode: details?.errorCode ?? entry.errorCode,
             };
             await tables.queue.put(parked);
+            for (const copy of details?.recovery ?? []) {
+              await writeRecovery(ctx, accountId, entry.workspaceId, copy);
+              changes.push({
+                accountId,
+                workspaceId: entry.workspaceId,
+                fileId: copy.fileId,
+                kind: 'conflict',
+              });
+            }
             changes.push({
               accountId,
               workspaceId: entry.workspaceId,

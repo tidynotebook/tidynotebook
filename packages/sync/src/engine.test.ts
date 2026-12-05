@@ -311,19 +311,20 @@ class FakeStore implements LocalStore {
     return Promise.resolve();
   }
 
-  markConflict(
-    _account: string,
+  async markConflict(
+    account: string,
     mutationId: string,
     details?: Parameters<LocalStore['markConflict']>[2],
   ): Promise<void> {
     const entry = this.entries.get(mutationId);
-    if (entry !== undefined)
-      this.entries.set(mutationId, {
-        ...entry,
-        state: 'conflict',
-        errorCode: details?.errorCode ?? entry.errorCode,
-      });
-    return Promise.resolve();
+    if (entry === undefined) return;
+    for (const copy of details?.recovery ?? [])
+      await this.addRecovery(account, entry.input.workspaceId, copy);
+    this.entries.set(mutationId, {
+      ...entry,
+      state: 'conflict',
+      errorCode: details?.errorCode ?? entry.errorCode,
+    });
   }
 
   discardQueueEntry(_account: string, mutationId: string): Promise<void> {
@@ -1192,14 +1193,14 @@ await test('permanent file failures are preserved', async () => {
 });
 
 await test('a managed quota refusal keeps the text for recovery', async () => {
-  for (const preserveQuotaRefusals of [false, true]) {
+  for (const managed of [false, true]) {
     const store = new FakeStore();
     store.enqueue(
       queuedEntry('file-a', 'rev-b', '# Text to keep\n', 'rev-a', 'mutation-2'),
     );
     const problem = {
       status: 413,
-      code: 'quota_exceeded',
+      code: managed ? 'managed_quota_exceeded' : 'quota_exceeded',
       fileIds: ['file-a'],
     };
     const notices: SyncNotice[] = [];
@@ -1210,17 +1211,14 @@ await test('a managed quota refusal keeps the text for recovery', async () => {
       stubOperations({
         commit: () => Promise.resolve({ ok: false as const, problem }),
       }),
-      { ...testContext(notices, []), preserveQuotaRefusals },
+      testContext(notices, []),
       noPull,
     );
     assert.equal(outcome, 'done');
-    assert.equal(
-      store.queued()?.state,
-      preserveQuotaRefusals ? 'conflict' : 'sending',
-    );
+    assert.equal(store.queued()?.state, managed ? 'conflict' : 'sending');
     assert.equal(
       store.recovery[0]?.text,
-      preserveQuotaRefusals ? '# Text to keep\n' : undefined,
+      managed ? '# Text to keep\n' : undefined,
     );
   }
 });

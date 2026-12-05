@@ -7,7 +7,13 @@
  * invalidation `publish`. The helpers here read or shape rows that more than
  * one area needs, so no area repeats a partition query or a row mapping.
  */
-import type { Draft, LocalChange } from '@notesapp/sync';
+import {
+  LocalStorageError,
+  type Draft,
+  type LocalChange,
+  type RecoveryInput,
+  type RecoveryRecord,
+} from '@notesapp/sync';
 import {
   partitionRange,
   type DraftRow,
@@ -44,6 +50,33 @@ export type LocalStoreContext = {
   readonly nowIso: () => string;
   readonly publish: (change: LocalChange) => void;
 };
+
+/** Writes one kept copy in the caller's recovery transaction. */
+export async function writeRecovery(
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  entry: RecoveryInput,
+): Promise<RecoveryRecord> {
+  if (entry.fileId === '' || entry.path === '')
+    throw new LocalStorageError('corrupt', 'the recovery copy names no file');
+  const record: RecoveryRecord = {
+    serverOrigin: ctx.serverOrigin,
+    accountId,
+    workspaceId,
+    recoveryId: entry.recoveryId ?? ctx.newId(),
+    fileId: entry.fileId,
+    path: entry.path,
+    text: entry.text,
+    reason: entry.reason,
+    code: entry.code ?? null,
+    noteRefusal: entry.noteRefusal ?? null,
+    mutationId: entry.mutationId ?? null,
+    createdAt: entry.createdAt ?? ctx.nowIso(),
+  };
+  await ctx.tables.recovery.put(validateRecovery(record));
+  return record;
+}
 
 /** The account-wide preference that records an offline sign-out. */
 export const signOutMarkerName = 'signout-marker';

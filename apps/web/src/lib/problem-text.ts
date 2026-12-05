@@ -71,6 +71,8 @@ const sentences: Readonly<Record<string, string>> = {
   payload_too_large: 'That file is too large to upload.',
   precondition_required: 'This note changed. Reload the note and try again.',
   purged: 'This note was deleted permanently and cannot be opened.',
+  managed_quota_exceeded:
+    'This workspace is out of storage. Free space or ask the owner to change plans, then retry.',
   quota_exceeded:
     'Your account is full. Permanently delete items from Trash to free space.',
   route_not_found: 'That address does not exist on the server.',

@@ -358,9 +358,15 @@ await test('the database refuses text past the text limit and an image past the 
   if (!refused.ok) assert.equal(refused.error.code, 'quota');
 });
 
-await test('an account above a managed quota can move a live note to Trash', async () => {
-  const made = await owner();
+await test('a managed quota refuses an editor save and permits moving a note to Trash', async () => {
+  const made = { accountId: randomUUID(), workspaceId: randomUUID() };
+  const editorId = randomUUID();
+  await seedWorkspace(database, made.workspaceId, [
+    { accountId: made.accountId, role: 'owner' },
+    { accountId: editorId, role: 'editor' },
+  ]);
   const actor = memberActor(made.accountId, made.workspaceId);
+  const editor = memberActor(editorId, made.workspaceId);
   const note = revision({
     fileId: randomUUID(),
     path: 'Operations/Shift handover.md',
@@ -386,6 +392,19 @@ await test('an account above a managed quota can move a live note to Trash', asy
     ),
     'written',
   );
+
+  const edit = revision({
+    fileId: note.fileId,
+    path: note.path,
+    parents: [note.id],
+    text: '# New handover details',
+  });
+  const update = changeset(made.workspaceId, [edit], {
+    expectedHeads: { [note.fileId]: note.id },
+  });
+  const refused = await commitChangeset(content, editor, update, 'editor-save');
+  assert.equal(refused.ok, false);
+  if (!refused.ok) assert.equal(refused.error.code, 'managed_quota');
 
   const tombstone = revision({
     fileId: note.fileId,

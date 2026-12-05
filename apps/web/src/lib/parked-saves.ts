@@ -35,6 +35,8 @@ const codeSentences: Readonly<Record<string, string>> = {
     'The account is full. Permanently delete items from Trash, then retry.',
   quota_exceeded:
     'Your account is out of storage. Free space or change plans, then retry.',
+  managed_quota_exceeded:
+    'This workspace is out of storage. Free space or ask the owner to change plans, then retry.',
   snapshot_required: 'This device must download the workspace again first.',
   unsupported_version: 'This device is too old for the server.',
   not_found: 'The server has no note to save this text into.',
@@ -111,6 +113,7 @@ export type ParkedSave = {
   /** The stored note path, used when the text becomes a new note. */
   readonly path: string;
   readonly reason: string;
+  readonly managedQuota: boolean;
   readonly text: string;
   readonly createdAt: string;
 };
@@ -127,6 +130,7 @@ export function parkedSaves(
       name: displayNoteName(record.path),
       path: record.path,
       reason: parkedSaveReason(record.reason, record.code, record.noteRefusal),
+      managedQuota: record.code === 'managed_quota_exceeded',
       text: record.text,
       createdAt: record.createdAt,
     }))

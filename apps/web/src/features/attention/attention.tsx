@@ -315,6 +315,7 @@ export function AttentionRoute(): ReactNode {
                   onSaveAsNew={onSaveAsNew}
                   onDiscard={onDiscard}
                   localDownload={
+                    save.managedQuota ||
                     session.account?.controls.planLimits !== undefined
                   }
                 />
