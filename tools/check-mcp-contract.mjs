@@ -49,12 +49,20 @@ function releasedContract(tag) {
   return { ...baseline, ...changes };
 }
 
-async function currentContract() {
-  const path = new URL('../apps/server/dist/mcp/registry.js', import.meta.url);
-  const registry = record(await import(path.href));
-  assert.ok(typeof registry.createMcpTools === 'function');
+function currentContract() {
+  // The root type check runs before the server package is built.
+  const output = execFileSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '--eval',
+      `import { createMcpTools } from '@notesapp/server';
+    process.stdout.write(JSON.stringify(createMcpTools('https://notes.invalid')));`,
+    ],
+    { cwd: root, encoding: 'utf8', timeout: 25_000 },
+  );
   /** @type {unknown} */
-  const tools = registry.createMcpTools('https://notes.invalid');
+  const tools = JSON.parse(output);
   assert.ok(Array.isArray(tools) && tools.length > 0);
   return Object.fromEntries(
     tools.map((tool) => {
@@ -165,7 +173,7 @@ export function checkToolContract(released, current) {
 }
 
 if (import.meta.main) {
-  const contract = await currentContract();
+  const contract = currentContract();
   const baseline = await readJson(join(root, firstSnapshot));
   if (process.argv[2] === 'snapshot') {
     const changes = Object.fromEntries(
