@@ -403,6 +403,7 @@ export type IdentityStoreHandle = CollaborationStore &
       resource: string,
     ): Promise<OAuthTokenIdentity | null>;
     /** Persist expired trials without a session. Repeated runs change nothing. */
+    disableScheduledAccountRemoval(): Promise<void>;
     expireTrials(): Promise<number>;
     /**
      * The workspaces that one notice stream may still hear about, or `null`
@@ -1617,6 +1618,12 @@ export function openIdentityStore(
               standing: storedStanding(row.standing),
             };
       });
+    },
+
+    async disableScheduledAccountRemoval(): Promise<void> {
+      await asOperator((client) =>
+        client.query('select notesapp_disable_scheduled_account_removal()'),
+      );
     },
 
     async expireTrials(): Promise<number> {

@@ -253,6 +253,7 @@ export type ServerConfig = {
    * `NOTESAPP_BREACH_CHECK` to `off`.
    */
   readonly breachCheck: boolean;
+  readonly disableScheduledAccountRemoval: boolean;
   /**
    * The terms and the privacy notice of the installation, or `null` for
    * none (record 0120). The operator names both, or neither. A document
@@ -439,6 +440,7 @@ export const optionalVariables = [
   'NOTESAPP_NEW_ACCOUNT_TRIAL_SECONDS',
   'NOTESAPP_NEW_ACCOUNT_STANDING',
   'NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER',
+  'NOTESAPP_DISABLE_SCHEDULED_ACCOUNT_REMOVAL',
   'NOTESAPP_OPERATOR_TOKEN',
   'NOTESAPP_PUSH_VAPID_PUBLIC_KEY',
   'NOTESAPP_PUSH_VAPID_PRIVATE_KEY',
@@ -765,6 +767,10 @@ const configSchema: SchemaObject = {
       type: 'string',
       pattern: '^[1-9][0-9]{0,3}d$',
     },
+    NOTESAPP_DISABLE_SCHEDULED_ACCOUNT_REMOVAL: {
+      type: 'string',
+      enum: ['true', 'false'],
+    },
     NOTESAPP_OPERATOR_TOKEN: { type: 'string' },
     NOTESAPP_PUSH_VAPID_PUBLIC_KEY: { type: 'string', maxLength: 128 },
     NOTESAPP_PUSH_VAPID_PRIVATE_KEY: { type: 'string', maxLength: 128 },
@@ -961,6 +967,8 @@ export function loadServerConfig(
         : Number(raw.NOTESAPP_SESSION_MAX_AGE_S),
     shutdown,
     accounts: readAccounts(raw),
+    disableScheduledAccountRemoval:
+      raw.NOTESAPP_DISABLE_SCHEDULED_ACCOUNT_REMOVAL === 'true',
     breachCheck: raw.NOTESAPP_BREACH_CHECK !== 'off',
     operatorToken,
     accountPortal,
