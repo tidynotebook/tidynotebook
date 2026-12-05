@@ -79,6 +79,7 @@ export {
   storageProbe,
   withDeadline,
 } from './routes/health.ts';
+export { startNotificationHealth } from './notifications/health.ts';
 export { attachRequestLogging, redactUrl } from './request-log.ts';
 export type {
   HandlerMap,

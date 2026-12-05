@@ -21,9 +21,9 @@ import {
 import {
   createHandlers,
   linkPreviewBlock,
+  startNotificationHealth,
   type HandlerMap,
 } from '@notesapp/server';
-import { startNotificationHealth } from '../../apps/server/src/notifications/health.ts';
 import { portalAddress, portalRoute } from '../../apps/web/src/lib/portal.ts';
 import {
   returnAddress,
