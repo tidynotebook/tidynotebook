@@ -61,6 +61,7 @@ export type AttachmentStore = {
     workspaceId: string,
     after: string | null,
     limit: number,
+    order?: 'path' | 'id',
   ): Promise<readonly ArchivePlanRow[]>;
 
   /** Reads the Markdown of a batch of immutable revisions from an export plan. */
@@ -532,7 +533,7 @@ export function openAttachmentStore(
     taskArchive: (actor, workspaceId) =>
       openTaskArchive(pool, actor, workspaceId),
 
-    async archivePlan(actor, workspaceId, after, limit) {
+    async archivePlan(actor, workspaceId, after, limit, order = 'path') {
       return withClient(actor, workspaceId, async (client) => {
         const rows = await client.query<{
           id: string;
@@ -549,10 +550,10 @@ export function openAttachmentStore(
            JOIN contents c
              ON c.workspace_id = r.workspace_id AND c.digest = r.content_digest
            WHERE f.workspace_id = $1 AND NOT f.deleted AND NOT r.deleted
-             AND ($2::text IS NULL OR f.path > $2::text)
-           ORDER BY f.path
+             AND ($2::text IS NULL OR (CASE WHEN $4::boolean THEN f.id::text ELSE f.path END) > $2::text)
+           ORDER BY CASE WHEN $4::boolean THEN f.id::text ELSE f.path END
            LIMIT $3`,
-          [workspaceId, after, Math.max(1, Math.trunc(limit))],
+          [workspaceId, after, Math.max(1, Math.trunc(limit)), order === 'id'],
         );
         return rows.rows.map((row) => ({
           fileId: row.id,

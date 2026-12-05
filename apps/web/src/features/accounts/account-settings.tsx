@@ -737,6 +737,12 @@ export function SettingsModal({
   const store = useLocalStore();
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
+  const [exportPart, setExportPart] = useState<{
+    workspaceId: string;
+    cursor: string;
+  } | null>(null);
+  const nextExportPart =
+    exportPart?.workspaceId === workspaceId ? exportPart.cursor : null;
   const [importing, setImporting] = useState(false);
   const [importNotice, setImportNotice] = useState('');
   // A refused import is a problem, not news, so it has its own notice.
@@ -956,13 +962,26 @@ export function SettingsModal({
       >
         <SettingActionRow
           label="Export this workspace"
-          actionLabel="Export"
-          help="Includes your notes, images, tasks, reminders and completion history."
+          actionLabel={
+            nextExportPart === null ? 'Export' : 'Download next part'
+          }
+          help={
+            nextExportPart === null
+              ? 'Includes your notes, images, tasks, reminders and completion history.'
+              : 'The export has more files. Wait for the current download, then download the next part.'
+          }
           disabled={exporting}
           onClick={() => {
             setExportError('');
             setExporting(true);
-            void downloadAll(workspaceId)
+            const useParts = session.account?.controls.planLimits !== undefined;
+            void downloadAll(
+              workspaceId,
+              useParts ? (nextExportPart ?? 'start') : undefined,
+            )
+              .then((cursor) =>
+                setExportPart(cursor === null ? null : { workspaceId, cursor }),
+              )
               .catch((failure: unknown) => {
                 setExportError(transferFailureMessage(failure));
               })

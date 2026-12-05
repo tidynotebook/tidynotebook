@@ -733,6 +733,43 @@ await test('an export of more than 1000 notes imports back whole', async () => {
   const entries = readArchive(archive);
   assert.equal(entries.size, count + metadataPaths.length);
 
+  const partEntries = new Map<string, Buffer>();
+  let part: string | null = 'start';
+  for (let index = 0; index < 2; index += 1) {
+    assert.ok(part);
+    const query = { part };
+    const checked = await inspectWorkspaceExport({
+      headers: browser(cookie),
+      path: { workspaceId: sourceId },
+      query,
+    });
+    const downloaded = await exportWorkspace({
+      headers: browser(cookie),
+      path: { workspaceId: sourceId },
+      query,
+    });
+    assert.equal(downloaded.error, undefined);
+    part = responseOf(checked.response).headers.get(
+      'notesapp-next-export-part',
+    );
+    assert.equal(
+      responseOf(downloaded.response).headers.get('notesapp-next-export-part'),
+      part,
+    );
+    for (const [path, bytes] of readArchive(
+      await archiveBytes(downloaded.data),
+    )) {
+      if (metadataPaths.includes(path)) continue;
+      assert.equal(partEntries.has(path), false);
+      partEntries.set(path, bytes);
+    }
+  }
+  assert.equal(part, null);
+  assert.deepEqual(
+    [...partEntries.keys()].sort(),
+    [...entries.keys()].filter((path) => !metadataPaths.includes(path)).sort(),
+  );
+
   const target = await createWorkspace({
     headers: browser(cookie),
     body: { name: 'Large target' },

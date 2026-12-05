@@ -45,6 +45,7 @@ import { deleteGlyph } from '../../lib/delete-label.ts';
 import { attentionTitle, useParkedSaves } from './attention-link.tsx';
 import { useLocalStore, useSession } from '../../app.tsx';
 import { copyText } from '../../platform.ts';
+import { save as saveDownload } from '../export/export.ts';
 import { parkedSaveLines, type ParkedSave } from '../../lib/parked-saves.ts';
 import {
   discardParked,
@@ -61,12 +62,14 @@ function ParkedSaveRow({
   onRetry,
   onSaveAsNew,
   onDiscard,
+  localDownload,
 }: {
   readonly save: ParkedSave;
   readonly now: Date;
   readonly onRetry: (save: ParkedSave) => void;
   readonly onSaveAsNew: (save: ParkedSave) => void;
   readonly onDiscard: (save: ParkedSave) => void;
+  readonly localDownload: boolean;
 }): ReactNode {
   const [copied, setCopied] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -128,6 +131,21 @@ function ParkedSaveRow({
         >
           {copied ? 'Copied' : 'Copy text'}
         </Button>
+        {localDownload ? (
+          <Button
+            variant="secondary"
+            size="compact"
+            label={`Download kept text of ${save.name}`}
+            onClick={() =>
+              saveDownload(
+                new Blob([save.text], { type: 'text/markdown' }),
+                `${save.name}.md`,
+              )
+            }
+          >
+            Download text
+          </Button>
+        ) : null}
         {confirming ? (
           <>
             <Button
@@ -296,6 +314,9 @@ export function AttentionRoute(): ReactNode {
                   onRetry={onRetry}
                   onSaveAsNew={onSaveAsNew}
                   onDiscard={onDiscard}
+                  localDownload={
+                    session.account?.controls.planLimits !== undefined
+                  }
                 />
               ))}
             </ul>

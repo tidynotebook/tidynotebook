@@ -12,3 +12,8 @@ headers:
     schema:
       type: string
       maxLength: 1024
+  notesapp-next-export-part:
+    description: Cursor for the next part. Absent when this is the last part.
+    schema:
+      type: string
+      maxLength: 8192

@@ -459,7 +459,7 @@ async function writeChangeset(
   // Lock every affected file in identifier order, so two changesets that share
   // files cannot deadlock.
   const locked = await db
-    .select({ id: files.id })
+    .select({ id: files.id, deleted: files.deleted })
     .from(files)
     .where(
       and(eq(files.workspaceId, workspaceId), inArray(files.id, [...fileIds])),
@@ -647,26 +647,34 @@ async function writeChangeset(
     contentBytes === 0n &&
     input.revisions.every((revision) => revision.deleted);
   const reserve = control ? 0n : controlReserveBytes;
-  if (usage.bytesUsed + addedBytes > usage.limitBytes - reserve) {
-    return fail('quota', fileIds);
-  }
-  // The text limit sits inside the storage limit and keeps the same reserve,
-  // so a deletion still works on an account whose text is full.
+  const aboveQuota =
+    usage.bytesUsed + addedBytes > usage.limitBytes - reserve ||
+    (usage.textLimitBytes !== null &&
+      usage.textBytes + textBytes > usage.textLimitBytes - reserve);
+  let reclaiming = false;
   if (
-    usage.textLimitBytes !== null &&
-    usage.textBytes + textBytes > usage.textLimitBytes - reserve
+    aboveQuota &&
+    control &&
+    textBytes <= controlReserveBytes &&
+    locked.every((row) => !row.deleted) &&
+    locked.length === fileIds.length &&
+    input.revisions.length === fileIds.length
   ) {
-    return fail('quota', fileIds);
+    const check = await client.query<{ enabled: boolean }>(
+      'select notesapp_allows_quota_cleanup($1) as enabled',
+      [workspaceId],
+    );
+    reclaiming = check.rows[0]?.enabled === true;
   }
+  if (aboveQuota && !reclaiming) return fail('quota', fileIds);
   // The runtime role holds no UPDATE right on the usage or the cursor record,
   // so both changes go through a membership checked function of the schema
   // owner. A member can therefore not raise its own quota or reset the commit
   // order.
-  await client.query('select notesapp_add_usage($1, $2::bigint, $3::bigint)', [
-    workspaceId,
-    textBytes.toString(),
-    attachmentBytes.toString(),
-  ]);
+  await client.query(
+    'select notesapp_add_usage($1, $2::bigint, $3::bigint, $4)',
+    [workspaceId, textBytes.toString(), attachmentBytes.toString(), reclaiming],
+  );
   const allocated = await client.query<{ cursor: string }>(
     'select notesapp_next_cursor($1) as cursor',
     [workspaceId],

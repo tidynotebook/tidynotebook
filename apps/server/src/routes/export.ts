@@ -38,12 +38,13 @@ import {
   workspaceManifest,
 } from './archive-manifest.ts';
 import { readableAreas, requireActor } from '../auth/actor.ts';
-import { readText } from './files.ts';
+import { readOptionalText, readText } from './files.ts';
 import {
   DomainProblemError,
   ExportTooLargeError,
   ForbiddenError,
   NotFoundError,
+  RequestContractError,
   unwrapDomain,
 } from '../plugins/problem.ts';
 import {
@@ -70,6 +71,28 @@ const archiveName = 'notes.zip';
 
 /** How many files one page of the export plan reads. */
 const planPageSize = 1000;
+const maxExportPartBytes = 256 * 1024 * 1024;
+const exportPartHeader = 'notesapp-next-export-part';
+
+function readPart(
+  part: string | null,
+): { after: string | null; number: number } | null {
+  if (part === null) return null;
+  if (part === 'start') return { after: null, number: 1 };
+  const [numberText, after, extra] = part.split('_');
+  const number = Number(numberText);
+  if (
+    Number.isSafeInteger(number) &&
+    number > 1 &&
+    extra === undefined &&
+    after !== undefined &&
+    /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(after)
+  )
+    return { after, number };
+  throw new RequestContractError('query', [
+    { path: '/part', message: 'Use the cursor from the previous export part.' },
+  ]);
+}
 
 /** How many planned entries can supply Markdown in one database read. */
 const exportReadBatchSize = 16;
@@ -141,18 +164,26 @@ function refuseCrossSite(request: FastifyRequest): void {
 }
 
 /** The headers of an archive answer and of its check. */
-function archiveHeaders(length: number): [string, string][] {
+function archiveHeaders(
+  length: number,
+  part: number | null,
+  next: string | null,
+): [string, string][] {
+  const name = part === null ? archiveName : `notes-part-${part}.zip`;
   return [
     [
       'content-disposition',
       exportDisposition({
-        path: archiveName,
+        path: name,
         mediaType: archiveMediaType,
         fallback: archiveName,
       }),
     ],
     ['content-length', String(length)],
     ['cache-control', 'no-store'],
+    ...(next === null
+      ? []
+      : [[exportPartHeader, next] satisfies [string, string]]),
   ];
 }
 
@@ -197,6 +228,37 @@ export function createExportHandlers(
         return rows;
       after = page.at(-1)?.path ?? null;
     }
+  }
+
+  async function planPart(
+    actor: Actor,
+    workspaceId: string,
+    part: NonNullable<ReturnType<typeof readPart>>,
+  ) {
+    const page = await attachments.archivePlan(
+      actor,
+      workspaceId,
+      part.after,
+      planPageSize + 1,
+      'id',
+    );
+    let bytes = 0;
+    const files: ArchivePlanRow[] = [];
+    for (const row of page) {
+      if (
+        files.length === planPageSize ||
+        (files.length > 0 && bytes + row.size > maxExportPartBytes)
+      )
+        break;
+      bytes += row.size;
+      files.push(row);
+    }
+    const last = files.at(-1);
+    const next =
+      last === undefined || files.length === page.length
+        ? null
+        : `${part.number + 1}_${last.fileId}`;
+    return { files, next };
   }
 
   /**
@@ -259,25 +321,33 @@ export function createExportHandlers(
       ),
     );
     const areas = readableAreas(request);
-    const files = areas.notes ? await planArchive(actor, workspaceId) : [];
+    const part = readPart(readOptionalText(request.query, 'part'));
+    const includeTasks = areas.tasks && (part === null || part.after === null);
+    const { files, next } =
+      areas.notes && part !== null
+        ? await planPart(actor, workspaceId, part)
+        : {
+            files: areas.notes ? await planArchive(actor, workspaceId) : [],
+            next: null,
+          };
     const conflicts = files.filter(
       (row) =>
-        row.path === manifestPath || (areas.tasks && row.path === tasksPath),
+        row.path === manifestPath || (includeTasks && row.path === tasksPath),
     );
     if (conflicts.length)
       throw new DomainProblemError({
         code: 'path_conflict',
         fileIds: conflicts.map((row) => row.fileId),
       });
-    const manifest = workspaceManifest(areas.tasks);
+    const manifest = workspaceManifest(includeTasks);
     const entries = [
       ...files.map(({ path, size }) => ({ path, size })),
       { path: manifestPath, size: manifest.length },
     ];
-    if (areas.tasks) entries.push({ path: tasksPath, size: 0 });
+    if (includeTasks) entries.push({ path: tasksPath, size: 0 });
     const refusal = exportRefusal(entries);
     if (refusal) throw refusal;
-    const taskArchive = areas.tasks
+    const taskArchive = includeTasks
       ? await attachments.taskArchive(actor, workspaceId)
       : null;
     try {
@@ -311,6 +381,8 @@ export function createExportHandlers(
       }
       return {
         length: archiveLength(entries) + size,
+        part: part?.number ?? null,
+        next,
         content,
         close: () => taskArchive?.close(),
       };
@@ -354,7 +426,7 @@ export function createExportHandlers(
       await plan.close();
       return {
         ...noContent(200),
-        headers: archiveHeaders(plan.length),
+        headers: archiveHeaders(plan.length, plan.part, plan.next),
       };
     },
 
@@ -374,7 +446,7 @@ export function createExportHandlers(
           status: 200,
           mediaType: archiveMediaType,
           body,
-          headers: archiveHeaders(plan.length),
+          headers: archiveHeaders(plan.length, plan.part, plan.next),
         };
       } catch (error) {
         await plan.close();

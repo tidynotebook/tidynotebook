@@ -739,9 +739,16 @@ export async function createAppWithHandlers(
   // and the last hook of each route counts the bytes that leave (record
   // 0193).
   const usage = options.usage;
+  const separateExports = config.accounts.planLimits != null;
   if (usage !== undefined)
     app.addHook('preHandler', async (request, reply) => {
-      await checkUsageGate(usage, () => new Date(), request, reply);
+      await checkUsageGate(
+        usage,
+        () => new Date(),
+        request,
+        reply,
+        separateExports,
+      );
     });
   registerOperations(
     app,
@@ -750,7 +757,7 @@ export async function createAppWithHandlers(
     protocols,
     config.rateLimit,
     config.limits,
-    usage === undefined ? undefined : countAnswer(usage),
+    usage === undefined ? undefined : countAnswer(usage, separateExports),
     config.mcpOrigin !== null,
   );
   return app;

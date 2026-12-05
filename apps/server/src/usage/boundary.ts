@@ -20,6 +20,7 @@
  */
 import { Buffer } from 'node:buffer';
 import { pipeline, Transform, type Readable } from 'node:stream';
+import type { OperationId } from '@notesapp/api-contract';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
   gateRefusal,
@@ -109,14 +110,27 @@ export function countedStream(
   return counted;
 }
 
+function exportOperation(id: OperationId | undefined): boolean {
+  return (
+    id === 'inspectWorkspaceExport' ||
+    id === 'exportWorkspace' ||
+    id === 'exportNote'
+  );
+}
+
 /** Builds the last `onSend` hook of each contract route. */
-export function countAnswer(meter: UsageMeter) {
+export function countAnswer(meter: UsageMeter, separateExports = false) {
   return (
     request: FastifyRequest,
     _reply: FastifyReply,
     payload: unknown,
   ): Promise<unknown> => {
-    if (request.method === 'HEAD') return Promise.resolve(payload);
+    if (
+      request.method === 'HEAD' ||
+      (separateExports &&
+        exportOperation(request.routeOptions.config.operationId))
+    )
+      return Promise.resolve(payload);
     const subject = answerSubject(request);
     if (subject === null) return Promise.resolve(payload);
     const count =
@@ -144,8 +158,10 @@ export async function checkUsageGate(
   clock: () => Date,
   request: FastifyRequest,
   reply: FastifyReply,
+  separateExports = false,
 ): Promise<void> {
   const id = request.routeOptions.config.operationId;
+  if (separateExports && exportOperation(id)) return;
   const gate = id === undefined ? null : usageGateOf(id);
   if (gate === null) return;
   // An upload meets the caps of the installation only. Every other gate

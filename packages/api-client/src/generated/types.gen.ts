@@ -5323,6 +5323,11 @@ export type FolderFilter = string;
 export type FileKindFilter = 'note' | 'attachment';
 
 /**
+ * Start with start. For later parts, use the cursor in notesapp-next-export-part.
+ */
+export type ExportPart = string;
+
+/**
  * The note of a folder link that the page shows. Leave it out to read the list of every note that the link opens. A link over one note opens that note, so it needs no value here.
  */
 export type PublishedNote = PublishedNoteReference;
@@ -10815,7 +10820,12 @@ export type ExportWorkspaceData = {
          */
         workspaceId: Uuid;
     };
-    query?: never;
+    query?: {
+        /**
+         * Start with start. For later parts, use the cursor in notesapp-next-export-part.
+         */
+        part?: string;
+    };
     url: '/api/workspaces/{workspaceId}/export';
 };
 
@@ -10879,7 +10889,12 @@ export type InspectWorkspaceExportData = {
          */
         workspaceId: Uuid;
     };
-    query?: never;
+    query?: {
+        /**
+         * Start with start. For later parts, use the cursor in notesapp-next-export-part.
+         */
+        part?: string;
+    };
     url: '/api/workspaces/{workspaceId}/export';
 };
 

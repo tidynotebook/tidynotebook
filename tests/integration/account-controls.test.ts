@@ -14,6 +14,7 @@ import { Readable } from 'node:stream';
 import test from 'node:test';
 import {
   acceptWithDocuments,
+  commitChangeset,
   defaultAccountLimitBytes,
   registerAccount,
 } from '@notesapp/core';
@@ -355,6 +356,58 @@ await test('the database refuses text past the text limit and an image past the 
   );
   assert.equal(refused.ok, false);
   if (!refused.ok) assert.equal(refused.error.code, 'quota');
+});
+
+await test('an account above a managed quota can move a live note to Trash', async () => {
+  const made = await owner();
+  const actor = memberActor(made.accountId, made.workspaceId);
+  const note = revision({
+    fileId: randomUUID(),
+    path: 'Operations/Shift handover.md',
+    text: '# Shift handover',
+  });
+  const original = changeset(made.workspaceId, [note]);
+  assert.equal(
+    (await commitChangeset(content, actor, original, 'before-downgrade')).ok,
+    true,
+  );
+  const record = await identity.operator((tx) =>
+    tx.account(made.accountId, '2026-12'),
+  );
+  assert.ok(record);
+  assert.equal(
+    await identity.operator((tx) =>
+      tx.setControls(made.accountId, record.controls.revision, {
+        ...record.controls,
+        limitBytes: 1n,
+        textLimitBytes: 1n,
+        planLimits: { ownedWorkspaces: 1 },
+      }),
+    ),
+    'written',
+  );
+
+  const tombstone = revision({
+    fileId: note.fileId,
+    path: note.path,
+    parents: [note.id],
+    content: note.content,
+    deleted: true,
+  });
+  const removal = changeset(made.workspaceId, [tombstone], {
+    expectedHeads: { [note.fileId]: note.id },
+  });
+  const moved = await commitChangeset(
+    content,
+    actor,
+    removal,
+    'after-downgrade',
+  );
+  assert.equal(moved.ok, true, JSON.stringify(moved));
+  const history = await content.transact(actor, made.workspaceId, (tx) =>
+    tx.revision(note.id),
+  );
+  assert.equal(history?.text, '# Shift handover');
 });
 
 await test('a commit counts its Markdown and its history as text', async () => {

@@ -31,7 +31,8 @@ const codeSentences: Readonly<Record<string, string>> = {
   mutation_reused:
     'The server already answered a different save under this identity.',
   purged: 'The note was permanently deleted.',
-  quota: 'The workspace has no space left.',
+  quota:
+    'The account is full. Permanently delete items from Trash, then retry.',
   snapshot_required: 'This device must download the workspace again first.',
   unsupported_version: 'This device is too old for the server.',
   not_found: 'The server has no note to save this text into.',

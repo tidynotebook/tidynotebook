@@ -19,13 +19,16 @@ get:
     start an export of the account. A browser reads this address itself to
     save a large archive to its disk, so it holds no required query or
     header parameter (record 0178). Every archive that this operation
-    answers is an archive that importWorkspace takes.
+    answers is an archive that importWorkspace takes. Set part to start for
+    a bounded archive. The notesapp-next-export-part header names the next
+    part when there are more files.
   x-notesapp-browser-address: true
   tags:
     - files
   parameters:
     - $ref: '../components/parameters/RequestId.yaml'
     - $ref: '../components/parameters/WorkspaceId.yaml'
+    - $ref: '../components/parameters/ExportPart.yaml'
   responses:
     '200':
       $ref: '../components/responses/WorkspaceArchive.yaml'
@@ -61,6 +64,7 @@ head:
   parameters:
     - $ref: '../components/parameters/RequestId.yaml'
     - $ref: '../components/parameters/WorkspaceId.yaml'
+    - $ref: '../components/parameters/ExportPart.yaml'
   responses:
     '200':
       $ref: '../components/responses/WorkspaceArchivePlanned.yaml'
