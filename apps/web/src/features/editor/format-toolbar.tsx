@@ -1,6 +1,7 @@
 import {
   IconButton,
   HistoryButton,
+  formatToolbarInsetClassName,
   observeHorizontalScrollEdges,
 } from '@notesapp/ui';
 /**
@@ -16,8 +17,8 @@ import {
  * The row is one `toolbar` with one tab stop. The arrow keys, Home and End
  * move inside it, and the tab stop follows the focus, so Tab and Shift and
  * Tab leave the row from the tool a person is on. When the focus leaves, the
- * stop goes back to the first tool that applies. On narrow screens the row
- * scrolls sideways. On wider screens the groups wrap when they need room.
+ * stop goes back to the first tool that applies. The row scrolls sideways
+ * when the tools exceed the available width.
  *
  * Where the caret stands decides which tools apply. In a table a block tool
  * is disabled, because a table line is a row. A table carries its own
@@ -94,7 +95,19 @@ export function FormatToolbar({
   readonly onFormat: (id: FormatActionId) => void;
 }): ReactNode {
   const rowRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => observeHorizontalScrollEdges(rowRef.current), []);
+  useEffect(() => {
+    const row = rowRef.current;
+    if (row === null) return;
+    return observeHorizontalScrollEdges(row, () => {
+      const focused = row.ownerDocument.activeElement;
+      if (!(focused instanceof HTMLButtonElement) || !row.contains(focused))
+        return;
+      const toolbar = row.getBoundingClientRect();
+      const button = focused.getBoundingClientRect();
+      if (button.left < toolbar.left || button.right > toolbar.right)
+        focused.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
+  }, []);
   const groups = formatToolbar;
   const enabled = [
     true,
@@ -149,6 +162,7 @@ export function FormatToolbar({
   let place = 2;
   return (
     <div data-scroll-edge="above" className={formatToolbarFrameClassName()}>
+      <div aria-hidden="true" className={formatToolbarInsetClassName} />
       <div
         data-note-toolbar-column=""
         className={formatToolbarColumnClassName()}

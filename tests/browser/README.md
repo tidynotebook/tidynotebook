@@ -74,6 +74,22 @@ node tests/browser/ntfy-settings.ts
 
 ## Notes, tables and Find
 
+`tablet-layout.ts` checks the toolbar and sidebar at 768, 820, 1024, and
+1180 px in portrait and landscape. It checks keyboard focus across a resize,
+the phone drawer, both desktop panels, dark mode, and Chrome at 200% page zoom.
+Use a plain-text note and signed-in browser state from a disposable account
+with default panel widths, the sidebar expanded, and the theme set to System.
+The test opens and closes its own Chrome sessions.
+
+```sh
+BROWSER_TEST_ORIGIN=http://localhost:3000 \
+BROWSER_TEST_STATE=.local-app/review-session.json \
+TABLET_NOTE_PATH='/w/<workspace>/notes/<note>' \
+node tests/browser/tablet-layout.ts
+```
+
+Set `TABLET_LAYOUT_OUTPUT` to save screenshots.
+
 `note-scroll.ts` checks a long note with real touch and mouse input at 320,
 390 and 1440 px in light and dark mode. Phone checks include a reduced height
 for the keyboard. The editor must stay on screen, scroll after input, and

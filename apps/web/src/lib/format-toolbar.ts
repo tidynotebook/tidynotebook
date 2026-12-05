@@ -277,13 +277,13 @@ export function pressKeepsTextFocus(press: ToolbarPress): boolean {
  */
 export { formatToolbarFrameClassName } from '@notesapp/ui';
 
-/** The classes of the column that holds the row, on the note measure (0055). */
+/** The classes of the column that holds the row and its scroll cues. */
 export { formatToolbarColumnClassName } from '@notesapp/ui';
 
 /**
  * The classes of the row itself.
  *
- * On narrow screens the row scrolls sideways so every tool stays reachable.
+ * The row scrolls sideways when its tools use all the available width.
  * The gap between tools is the same within and between groups at every width.
  */
 export { formatToolbarClassName } from '@notesapp/ui';

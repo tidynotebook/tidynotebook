@@ -161,6 +161,7 @@
 
   --spacing: 0.25rem;
   --spacing-header: 2.75rem;
+  --spacing-frame-header: var(--spacing-header);
   --spacing-touch-target: 2.75rem;
   --spacing-note-list-marker: calc(4 * var(--spacing));
   --spacing-note-list-gap: calc(1.5 * var(--spacing));
@@ -501,6 +502,7 @@
     0px,
     calc(var(--spacing-note-text-edge) - 2 * var(--spacing))
   );
+  --spacing-note-toolbar-width: calc(100% - 2 * var(--spacing));
   --spacing-note-text-grip-edge: max(
     calc(var(--spacing) * 5),
     calc((100% - var(--container-note)) / 2)
@@ -643,6 +645,13 @@
     var(--frame-side-width);
   --grid-template-columns-frame-sidebar: var(--frame-sidebar-width)
     minmax(0, 1fr);
+}
+@layer theme {
+  :root {
+    @variant coarse {
+      --spacing-frame-header: var(--spacing-touch-header);
+    }
+  }
 }
 @custom-variant frame-drawer ([data-frame-drawer] &);
 
