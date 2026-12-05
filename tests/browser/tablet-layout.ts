@@ -18,6 +18,7 @@ function browser(session: string, ...args: string[]): string {
 
 const toolbar = '[role="toolbar"][aria-label="Formatting"]';
 const row = `document.querySelector('${toolbar}')`;
+const tableButton = 'button[aria-label="Table"]';
 const sidebar = '#notes-sidebar';
 const sidebarOpen = `document.querySelector('${sidebar}').getBoundingClientRect().left === 0`;
 const sideRegion = '#frame-side';
@@ -144,12 +145,11 @@ try {
   }
 
   run('set', 'viewport', '1180', '820');
-  run('focus', `${toolbar} button[tabindex="0"]`);
-  run('press', 'End');
+  run('focus', `${toolbar} ${tableButton}`);
   assert.equal(
     run('eval', currentToolVisible),
     'true',
-    'End reveals the last enabled tool',
+    'Table is fully visible before resize',
   );
   assert.equal(Number(run('eval', `${row}.scrollLeft`)), 0);
   run('set', 'viewport', '390', '844');
@@ -157,6 +157,28 @@ try {
   assert.ok(
     Number(run('eval', `${row}.scrollLeft`)) > 0,
     'Resize reveals the same focused tool',
+  );
+  process.stdout.write('PASS focus stays visible after resize\n');
+
+  run('press', 'Home');
+  run('wait', '--fn', `${row}.scrollLeft === 0`, '--timeout', '10000');
+  assert.equal(
+    run(
+      'eval',
+      `(() => {
+      const row = ${row};
+      const table = row.querySelector('${tableButton}').getBoundingClientRect();
+      return row.scrollWidth > row.clientWidth && table.left >= row.getBoundingClientRect().right;
+    })()`,
+    ),
+    'true',
+    'Table starts outside the visible toolbar',
+  );
+  run('press', 'End');
+  assert.equal(
+    run('eval', currentToolVisible),
+    'true',
+    'End focuses Table and brings it fully into view',
   );
   run('eval', `void (${row}.scrollLeft = ${row}.scrollWidth)`);
   run(
@@ -168,7 +190,7 @@ try {
   );
   run('press', 'Home');
   run('wait', '--fn', `${row}.scrollLeft === 0`, '--timeout', '10000');
-  process.stdout.write('PASS focus stays visible after resize\n');
+  process.stdout.write('PASS End reveals the hidden Table button\n');
   testLayout(run, '390x844-phone', 390, 844, 'phone', true);
 
   run('set', 'media', 'dark', 'reduced-motion');
