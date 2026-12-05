@@ -201,7 +201,7 @@ const listHeading = 'Notes';
 const listLinkWords = 'All notes';
 
 /** The layout of the one column of a page that shows content. */
-export const pageClasses = `${publicLayout.reading} py-8`;
+export const pageClasses = `${publicLayout.reading} py-8 wrap-anywhere`;
 
 /**
  * The layout of a page that shows no content: a link that opens nothing and

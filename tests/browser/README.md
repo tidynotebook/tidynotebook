@@ -74,6 +74,21 @@ node tests/browser/ntfy-settings.ts
 
 ## Notes, tables and Find
 
+`published-overflow.ts` publishes a synthetic note in a disposable workspace.
+It checks that long words, URLs and inline code wrap at 360, 390, 768 and
+1440 px. It also checks that a wide image and diagram fit the note, and that
+the reader can scroll a long code block and wide table inside their own areas.
+Bootstrap `owner@example.com` as for the account tests. The script uses
+agent-browser and removes the workspace when it finishes.
+
+```sh
+BROWSER_TEST_ORIGIN=http://localhost:3000 \
+PUBLISHED_OVERFLOW_OUTPUT=.local-app/screenshots/published-overflow \
+node tests/browser/published-overflow.ts
+```
+
+`PUBLISHED_OVERFLOW_OUTPUT` is optional.
+
 `tablet-layout.ts` checks the toolbar and sidebar at 768, 820, 1024, and
 1180 px in portrait and landscape. It checks keyboard focus across a resize,
 the phone drawer, both desktop panels, dark mode, and Chrome at 200% page zoom.
