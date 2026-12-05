@@ -332,6 +332,33 @@ await test('the database stops legacy scheduled removal and still lets a person 
   );
   assert.equal(await identity.removeDueAccount(due.accountId), false);
   assert.equal(await removed(due.accountId), false);
+  const late = await account();
+  const after = await identity.operator(async (tx) => {
+    const found = await tx.account(late.accountId, '2026-12');
+    assert.ok(found);
+    return tx.setControls(late.accountId, found.controls.revision, {
+      ...found.controls,
+      standing: 'locked',
+      removalAt: past.toISOString(),
+    });
+  });
+  assert.equal(after, 'scheduled_removal_disabled');
+  const setup = await openSession(database.migrationUrl);
+  try {
+    await setup.query(
+      "update accounts set trial_ends_at = now() - interval '1 day' where id = $1",
+      [late.accountId],
+    );
+    assert.equal(await identity.expireTrials(), 0);
+    const [active] = await setup.query<{ standing: string }>(
+      'select notesapp_effective_standing(a)::text as standing from accounts a where id = $1',
+      [late.accountId],
+    );
+    assert.equal(active?.standing, 'active');
+  } finally {
+    await setup.close();
+  }
+
   assert.deepEqual(
     await removeOwnAccount(identity, testActor(due.accountId, [])),
     {

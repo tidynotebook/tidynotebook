@@ -100,6 +100,7 @@ export type ProblemCode =
   | 'mail_failed'
   | 'account_locked'
   | 'controls_changed'
+  | 'scheduled_removal_disabled'
   | 'operator_off'
   | 'download_limit'
   | 'storage_busy'
@@ -213,6 +214,8 @@ const titles: Readonly<Record<ProblemCode, string>> = {
   rate_limited: 'Too many attempts were made in a short time.',
   account_locked: 'The account is locked.',
   controls_changed: 'The controls of the account changed.',
+  scheduled_removal_disabled:
+    'This installation has stopped scheduled account removal.',
   operator_off: 'This installation serves no operator API.',
   download_limit: 'A limit of this month stops this download.',
   storage_busy: 'The object store takes no more writes this month.',
@@ -612,6 +615,10 @@ const domainStatus: Readonly<
   account_locked: { status: 423, code: 'account_locked' },
   // A write of the controls named an old revision (record 0189).
   controls_changed: { status: 409, code: 'controls_changed' },
+  scheduled_removal_disabled: {
+    status: 403,
+    code: 'scheduled_removal_disabled',
+  },
 };
 
 /** The explanation of one domain failure. It names no path and no content. */
@@ -695,6 +702,7 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
     'A user name of the mail server needs its password. Enter the password, or leave the user name empty.',
   account_locked:
     'The account is locked. It keeps only the operations that unlock it, export its notes or remove it.',
+  scheduled_removal_disabled: titles.scheduled_removal_disabled,
   controls_changed:
     'The controls of the account changed after they were read. Read them again, then write the change.',
 };

@@ -1109,7 +1109,12 @@ export function openIdentityStore(
       [accountId, ...controlsParameters(revision, controls)],
     );
     const outcome = rows.rows[0]?.outcome;
-    if (outcome === 'written' || outcome === 'changed' || outcome === 'missing')
+    if (
+      outcome === 'written' ||
+      outcome === 'changed' ||
+      outcome === 'missing' ||
+      outcome === 'scheduled_removal_disabled'
+    )
       return outcome;
     throw new OperationalError(
       'unexpected',

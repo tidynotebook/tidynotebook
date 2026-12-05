@@ -367,7 +367,8 @@ export type DomainErrorCode =
   | 'legal_document_unfinished'
   | 'mail_password_required'
   | 'account_locked'
-  | 'controls_changed';
+  | 'controls_changed'
+  | 'scheduled_removal_disabled';
 
 /**
  * A domain failure and the files it refers to.

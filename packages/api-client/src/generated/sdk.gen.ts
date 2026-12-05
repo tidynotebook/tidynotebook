@@ -1016,7 +1016,7 @@ export const readOperatorAccount = <ThrowOnError extends boolean = false>(option
 /**
  * Change the controls of one account.
  *
- * A service of the operator changes the controls of one account with the revision that it read (record 0189). A write that names an old revision answers 409 with the code controls_changed and changes nothing, so a write that was made from an old state cannot replace a newer one.
+ * A service of the operator changes the controls of one account with the revision that it read (record 0189). A write that names an old revision answers 409 with the code controls_changed and changes nothing, so a write that was made from an old state cannot replace a newer one. If the installation has stopped scheduled account removal, a request to set a lock with a removal date answers 403 with the code scheduled_removal_disabled.
  */
 export const setOperatorAccountControls = <ThrowOnError extends boolean = false>(options: Options<SetOperatorAccountControlsData, ThrowOnError>): RequestResult<SetOperatorAccountControlsResponses, SetOperatorAccountControlsErrors, ThrowOnError> => (options.client ?? client).patch<SetOperatorAccountControlsResponses, SetOperatorAccountControlsErrors, ThrowOnError>({
     security: [{

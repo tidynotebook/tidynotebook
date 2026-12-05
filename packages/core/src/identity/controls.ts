@@ -121,7 +121,8 @@ export type ControlsChange = {
 };
 
 /** What a store answers to a write of the controls. */
-export type ControlsWrite = 'written' | 'changed' | 'missing';
+export type ControlsWrite =
+  'written' | 'changed' | 'missing' | 'scheduled_removal_disabled';
 
 /** Whether a limit is one that the controls can hold. */
 function holdsLimit(value: bigint | null): boolean {
