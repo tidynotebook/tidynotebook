@@ -7,16 +7,15 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
-## 0.35.4 - 2026-12-06
+## 0.35.5 - 2026-12-06
 
 ### Fixed
 
-- Reject hosted plan writes from a former billing worker after its successor claims the current writer epoch.
-- Retry temporary reminder delivery failures. A browser with a prior receipt can get one resend when a Web Push receipt is missing. ([PR 821](https://github.com/tidynotebook/tidynotebook/pull/821))
+- Reject hosted plan writes from a former billing worker after its successor claims the current writer epoch. ([PR 826](https://github.com/tidynotebook/tidynotebook/pull/826))
 
 ### Operator changes
 
-- Run database migrations `0066` and `0067` before switching traffic. Existing hosted plan writers can keep writing until an operator claims the first epoch. After that, each hosted plan write must name the current epoch.
+- Run migration `0067` before switching traffic. Existing hosted plan writers can keep writing until an operator claims the first epoch. After that, each hosted plan write must name the current epoch. ([PR 826](https://github.com/tidynotebook/tidynotebook/pull/826))
 
 ## 0.35.3 - 2026-12-06
 
