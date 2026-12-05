@@ -13,7 +13,11 @@ import {
   type Mailer,
   type MailMessage,
 } from '@notesapp/server';
-import { defaultAccountLimitBytes, registerAccount } from '@notesapp/core';
+import {
+  defaultAccountLimitBytes,
+  registerAccount,
+  removeOwnAccount,
+} from '@notesapp/core';
 import {
   openCoordination,
   openIdentityStore,
@@ -22,6 +26,7 @@ import {
 import {
   createDisposableDatabase,
   openSession,
+  testActor,
   seedWorkspace,
   type TestDatabase,
 } from './support/database.ts';
@@ -305,6 +310,36 @@ await test('a removal time that the database gave sends each mail once', async (
   assert.equal(written, 'written');
   await run();
   assert.equal(mailer.sent.filter((message) => message.to === email).length, 1);
+});
+
+await test('the database stops legacy scheduled removal and still lets a person delete their account', async () => {
+  const person = await account();
+  const past = new Date(Date.now() - day);
+  await control(person.accountId, 'locked', past);
+  const candidates = await identity.removalCandidates(new Date());
+  const due = candidates.find(
+    ({ accountId }) => accountId === person.accountId,
+  );
+  assert.ok(due);
+
+  await identity.disableScheduledAccountRemoval();
+  await identity.disableScheduledAccountRemoval();
+
+  assert.deepEqual(await identity.removalCandidates(new Date()), []);
+  assert.equal(
+    await identity.claimRemovalNotice(due.accountId, 2, due.removalAt),
+    false,
+  );
+  assert.equal(await identity.removeDueAccount(due.accountId), false);
+  assert.equal(await removed(due.accountId), false);
+  assert.deepEqual(
+    await removeOwnAccount(identity, testActor(due.accountId, [])),
+    {
+      ok: true,
+      value: undefined,
+    },
+  );
+  assert.equal(await removed(due.accountId), true);
 });
 
 await identity.close();

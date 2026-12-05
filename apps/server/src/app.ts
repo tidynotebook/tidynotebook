@@ -820,6 +820,8 @@ async function composeApp(
     config.origin,
   );
   opened.push(() => identity.close());
+  if (config.disableScheduledAccountRemoval)
+    await identity.disableScheduledAccountRemoval();
   // The attempt counters and the job locks that every process shares.
   const coordination = openCoordination(config.databaseUrl);
   opened.push(() => coordination.close());

@@ -380,6 +380,9 @@ export const installationSettings = pgTable(
     registrationPolicy: registrationPolicy('registration_policy')
       .notNull()
       .default('invitation'),
+    scheduledAccountRemoval: boolean('scheduled_account_removal')
+      .notNull()
+      .default(true),
     mailHost: text('mail_host'),
     mailPort: integer('mail_port'),
     mailSecurity: mailSecurity('mail_security'),
