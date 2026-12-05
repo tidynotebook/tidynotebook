@@ -402,8 +402,8 @@ export type IdentityStoreHandle = CollaborationStore &
       digest: string,
       resource: string,
     ): Promise<OAuthTokenIdentity | null>;
-    /** Persist expired trials without a session. Repeated runs change nothing. */
     disableScheduledAccountRemoval(): Promise<void>;
+    /** Persist expired trials without a session. Repeated runs change nothing. */
     expireTrials(): Promise<number>;
     /**
      * The workspaces that one notice stream may still hear about, or `null`
