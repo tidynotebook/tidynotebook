@@ -594,6 +594,7 @@ export function routeBodyLimit(
 ): number | null {
   if (id === 'uploadAttachment') return limits.uploadBodyBytes;
   if (id === 'sendWorkspaceImportPart') return limits.importPartBytes;
+  if (id === 'recordNotificationReceipt') return 256;
   return null;
 }
 

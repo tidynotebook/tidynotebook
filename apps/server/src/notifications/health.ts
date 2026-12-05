@@ -2,13 +2,17 @@ import type { NotificationHealth } from '@notesapp/core';
 import type { FastifyInstance } from 'fastify';
 
 export function reminderDeliveryHealthy(health: NotificationHealth): boolean {
+  const highReceiptGapRate =
+    health.monitoredReceiptGaps >= 3 &&
+    health.monitoredReceiptGaps * 2 >= health.monitoredReceipts;
   return (
     health.overdueSchedules === 0 &&
     health.overdueDeliveries === 0 &&
     health.missedSchedules === 0 &&
     health.deadLetters === 0 &&
     health.failedAttempts < 3 &&
-    health.maxDispatchLagSeconds <= 120
+    health.maxDispatchLagSeconds <= 120 &&
+    !highReceiptGapRate
   );
 }
 

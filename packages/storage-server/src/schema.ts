@@ -2277,6 +2277,7 @@ export const notificationChannels = pgTable(
     lastSuccess: timestamp('last_success', { withTimezone: true }),
     failureCount: integer('failure_count').notNull().default(0),
     disabledReason: text('disabled_reason'),
+    receiptRevision: integer('receipt_revision'),
   },
   (t) => [primaryKey({ columns: [t.accountId, t.id] })],
 );
@@ -2369,6 +2370,7 @@ export const notificationDeliveries = pgTable(
     finishedAt: timestamp('finished_at', { withTimezone: true }),
     receiptId: uuid('receipt_id'),
     receivedAt: timestamp('received_at', { withTimezone: true }),
+    receiptMonitored: boolean('receipt_monitored').notNull().default(false),
     providerAcceptedAt: timestamp('provider_accepted_at', {
       withTimezone: true,
     }),
@@ -2402,9 +2404,6 @@ export const notificationDeliveries = pgTable(
     index('deliveries_finished_idx')
       .on(t.finishedAt)
       .where(sql`${t.finishedAt} is not null`),
-    index('deliveries_received_idx')
-      .on(t.recipientId, t.channelId, t.channelRevision)
-      .where(sql`${t.receivedAt} is not null`),
     index('deliveries_receipt_retry_idx')
       .on(t.receiptRetryAt)
       .where(sql`${t.receiptRetryAt} is not null`),

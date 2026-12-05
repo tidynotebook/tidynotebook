@@ -63,7 +63,6 @@ type WorkerScope = {
   readonly caches: CacheStorage;
   readonly clients: NotificationClients;
   readonly navigator: PushScope['navigator'];
-  fetch(input: string, init: RequestInit): Promise<Response>;
   addEventListener(
     type: 'push',
     listener: (event: ExtendableEvent & { data?: { json(): unknown } }) => void,

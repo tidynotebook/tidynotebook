@@ -1,9 +1,10 @@
+import { recordNotificationReceipt } from '@notesapp/api-client';
 import { notificationAddress } from './routing.ts';
 import type { ShowReminderOnce } from './reminder-displays.ts';
 
 export interface PushScope {
   readonly location: { readonly origin: string };
-  fetch?(input: string, init: RequestInit): Promise<Response>;
+  readonly receiptTransport?: typeof fetch;
   readonly registration: {
     showNotification(
       title: string,
@@ -17,18 +18,15 @@ export interface PushScope {
 }
 
 async function acknowledge(scope: PushScope, receipt: string): Promise<void> {
-  if (!scope.fetch) return;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const response = await scope
-      .fetch('/api/notification-receipt', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ receipt }),
-        credentials: 'omit',
-        signal: AbortSignal.timeout(4_000),
-      })
-      .catch(() => undefined);
-    if (response && response.status < 500) return;
+    const result = await recordNotificationReceipt({
+      baseUrl: scope.location.origin,
+      body: { receipt },
+      credentials: 'omit',
+      signal: AbortSignal.timeout(4_000),
+      ...(scope.receiptTransport ? { fetch: scope.receiptTransport } : {}),
+    }).catch(() => undefined);
+    if (result?.response && result.response.status < 500) return;
   }
 }
 export async function showPushMessage(

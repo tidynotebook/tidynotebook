@@ -591,7 +591,9 @@ once if Web Push accepts it and no receipt arrives within two minutes. The
 resend must start within the 12-hour window. The service worker stores the
 occurrence key in IndexedDB after requesting display. If a copy arrives, it
 sends the receipt again without requesting display again. The record stores no
-message text. The attempt log marks the resend and the health event counts it.
+message text. The service worker keeps keys for 24 hours and removes expired
+keys when it records a display. The attempt log marks the resend and the
+health event counts it.
 
 The `notifications.health` log event gives counts for late, failed and dead
 letter deliveries, and accepted Web Push deliveries without a receipt. The
@@ -600,6 +602,12 @@ for a reminder more than two minutes late, a missed schedule or dead letter in
 the last hour, or at least three failed or uncertain attempts in 15 minutes.
 The route also returns 503 if its most recent sample is more than 90 seconds
 old. The response has no notification or account data.
+
+The health event counts all Web Push handoffs without a receipt. The alarm
+uses handoffs from subscriptions that previously returned a receipt. It
+returns 503 when at least three receipts are missing and at least half of
+those handoffs have no receipt. It checks handoffs from five minutes to one
+hour ago so a resend has time to finish.
 
 The reminder planner removes attempt rows after seven days. Deleting a
 delivery also removes its attempt rows. If a diagnostics write fails, the

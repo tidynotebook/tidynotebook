@@ -73,10 +73,7 @@ import {
 } from './jobs/notifications.ts';
 import { notificationProviders } from './notifications/providers.ts';
 import { startNotificationHealth } from './notifications/health.ts';
-import {
-  createNotificationReceipts,
-  mountNotificationReceipt,
-} from './notifications/receipts.ts';
+import { createNotificationReceipts } from './notifications/receipts.ts';
 import { seedWelcomeNote } from './auth/welcome-note.ts';
 import { readProperty } from './values.ts';
 import { createMcpProtocol } from './mcp/protocol.ts';
@@ -855,6 +852,12 @@ async function composeApp(
     config.notifications,
     config.origin,
   );
+  const notificationWork = openNotificationWork(
+    config.databaseUrl,
+    notifications.adapters.map((adapter) => adapter.kind),
+  );
+  opened.push(() => notificationWork.close());
+  const receipts = createNotificationReceipts(config.authSecret);
   opened.push(() => identity.close());
   if (config.disableScheduledAccountRemoval)
     await identity.disableScheduledAccountRemoval();
@@ -1086,6 +1089,7 @@ async function composeApp(
     handlers: {
       ...createHandlers(config, probes, {
         channelProviders: notifications.providers,
+        recordNotificationReceipt: (id) => notificationWork.recordReceipt(id),
         store: identity,
         settings,
         verifyPassword: (authUserId, password) =>
@@ -1360,15 +1364,6 @@ async function composeApp(
   // it listens, so no stream can miss a commit that follows its admission.
   liveCluster.start();
   gateway.start();
-  const notificationWork = openNotificationWork(
-    config.databaseUrl,
-    notifications.adapters.map((adapter) => adapter.kind),
-  );
-  opened.push(() => notificationWork.close());
-  const receipts = createNotificationReceipts(config.authSecret);
-  mountNotificationReceipt(app, receipts, (id) =>
-    notificationWork.recordReceipt(id),
-  );
   const stopNotificationHealth = startNotificationHealth(
     app,
     () => notificationWork.health(),

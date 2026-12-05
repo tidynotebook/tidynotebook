@@ -130,10 +130,14 @@ await test('the worker reports a receipt after display and retries a temporary r
       },
     },
     navigator: {},
-    async fetch(input, init) {
-      assert.equal(input, '/api/notification-receipt');
-      assert.equal(init.credentials, 'omit');
-      assert.equal(init.body, JSON.stringify({ receipt }));
+    async receiptTransport(request) {
+      assert.ok(request instanceof Request);
+      assert.equal(
+        request.url,
+        'https://notes.example/api/notification-receipt',
+      );
+      assert.equal(request.credentials, 'omit');
+      assert.deepEqual(await request.json(), { receipt });
       calls.push('receipt');
       const response = new Response(null, { status });
       status = 204;
@@ -170,8 +174,9 @@ await test('a resend after a worker restart repeats the lost receipt without dis
         displays += 1;
       },
     },
-    async fetch(_input, init) {
-      assert.equal(init.body, JSON.stringify({ receipt }));
+    async receiptTransport(request) {
+      assert.ok(request instanceof Request);
+      assert.deepEqual(await request.json(), { receipt });
       receiptAttempts += 1;
       return new Response(null, { status: offline ? 503 : 204 });
     },

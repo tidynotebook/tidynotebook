@@ -1,5 +1,5 @@
 {
-  "id": "7a617a62-db42-4c1f-9ada-7543979f9266",
+  "id": "2d281c36-1672-49e0-b724-a448afaab918",
   "prevId": "98430761-a084-4889-a24b-000b3469dc31",
   "version": "7",
   "dialect": "postgresql",
@@ -3101,6 +3101,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "receipt_revision": {
+          "name": "receipt_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -3221,6 +3227,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "receipt_monitored": {
+          "name": "receipt_monitored",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "provider_accepted_at": {
           "name": "provider_accepted_at",
           "type": "timestamp with time zone",
@@ -3321,34 +3334,6 @@
           ],
           "isUnique": false,
           "where": "\"notification_deliveries\".\"finished_at\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "deliveries_received_idx": {
-          "name": "deliveries_received_idx",
-          "columns": [
-            {
-              "expression": "recipient_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "channel_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "channel_revision",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"notification_deliveries\".\"received_at\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}

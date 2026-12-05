@@ -75,16 +75,70 @@ async function receiptFixture(t: TestContext) {
     sql.query(
       'update notification_deliveries set receipt_retry_at=now() where receipt_retry_at is not null',
     );
+  const ageAcceptance = (receipt: string) =>
+    sql.query(
+      `update notification_deliveries set provider_accepted_at=now()-interval '6 minutes',
+      finished_at=now()-interval '6 minutes' where receipt_id=$1`,
+      [receipt],
+    );
   async function learnReceipts() {
     await queue();
     const first = await claim();
     await accept(first.token);
     await work.recordReceipt(first.receipt);
   }
-  return { sql, work, queue, claim, accept, advanceResend, learnReceipts };
+  return {
+    sql,
+    work,
+    queue,
+    claim,
+    accept,
+    advanceResend,
+    ageAcceptance,
+    learnReceipts,
+  };
 }
 
-await test('a known subscription gets one resend if the display receipt is missing', async (t) => {
+await test('a resend recovers a dropped push on a subscription with an earlier receipt', async (t) => {
+  const {
+    sql,
+    work,
+    queue,
+    claim,
+    accept,
+    advanceResend,
+    ageAcceptance,
+    learnReceipts,
+  } = await receiptFixture(t);
+  await learnReceipts();
+  await queue();
+  const first = await claim();
+  await accept(first.token);
+  await ageAcceptance(first.receipt);
+  assert.equal((await work.health())?.monitoredReceiptGaps, 1);
+
+  await advanceResend();
+  const resend = await claim();
+  assert.equal(resend.delivery, first.delivery);
+  assert.equal(resend.receipt, first.receipt);
+  await accept(resend.token);
+  await work.recordReceipt(resend.receipt);
+  const health = await work.health();
+  assert.equal(health?.acceptedWithoutReceipt, 0);
+  assert.equal(health?.monitoredReceipts, 1);
+  assert.equal(health?.monitoredReceiptGaps, 0);
+  assert.equal(health?.receiptResends, 1);
+  assert.deepEqual(
+    await sql.query(
+      'select receipt_retry,outcome,status_code from notification_attempts where receipt_retry',
+    ),
+    [{ receipt_retry: true, outcome: 'accepted', status_code: 201 }],
+  );
+  await advanceResend();
+  assert.equal(await work.claimDelivery(), null);
+});
+
+await test('a temporarily refused resend preserves the first handoff without scheduling a third send', async (t) => {
   const { sql, work, queue, claim, accept, advanceResend, learnReceipts } =
     await receiptFixture(t);
   await learnReceipts();
@@ -134,13 +188,26 @@ await test('a known subscription gets one resend if the display receipt is missi
 });
 
 await test('legacy handoffs, a receipt before resend, and the catch-up limit prevent another send', async (t) => {
-  const { sql, work, queue, claim, accept, advanceResend, learnReceipts } =
-    await receiptFixture(t);
+  const {
+    sql,
+    work,
+    queue,
+    claim,
+    accept,
+    advanceResend,
+    ageAcceptance,
+    learnReceipts,
+  } = await receiptFixture(t);
   await queue();
   const unknown = await claim();
   await accept(unknown.token);
+  await ageAcceptance(unknown.receipt);
   await advanceResend();
   assert.equal(await work.claimDelivery(), null);
+  const health = await work.health();
+  assert.equal(health?.acceptedWithoutReceipt, 1);
+  assert.equal(health?.monitoredReceipts, 0);
+  assert.equal(health?.monitoredReceiptGaps, 0);
 
   await learnReceipts();
   await queue();

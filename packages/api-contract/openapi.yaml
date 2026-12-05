@@ -193,6 +193,8 @@ paths:
     $ref: './paths/api_account_notification-channels_push-key.yaml'
   /api/account/notification-channels/push:
     $ref: './paths/api_account_notification-channels_push.yaml'
+  /api/notification-receipt:
+    $ref: './paths/api_notification-receipt.yaml'
   /api/account/preferences:
     $ref: './paths/api_account_preferences.yaml'
   /api/account/themes:

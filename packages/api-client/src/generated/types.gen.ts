@@ -8924,6 +8924,52 @@ export type RevokeInvitationResponses = {
 
 export type RevokeInvitationResponse = RevokeInvitationResponses[keyof RevokeInvitationResponses];
 
+export type RecordNotificationReceiptData = {
+    /**
+     * The signed receipt from the Web Push message.
+     */
+    body: {
+        receipt: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/notification-receipt';
+};
+
+export type RecordNotificationReceiptErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type RecordNotificationReceiptError = RecordNotificationReceiptErrors[keyof RecordNotificationReceiptErrors];
+
+export type RecordNotificationReceiptResponses = {
+    /**
+     * The receipt request is complete.
+     */
+    204: void;
+};
+
+export type RecordNotificationReceiptResponse = RecordNotificationReceiptResponses[keyof RecordNotificationReceiptResponses];
+
 export type FindOperatorAccountData = {
     body?: never;
     headers?: {

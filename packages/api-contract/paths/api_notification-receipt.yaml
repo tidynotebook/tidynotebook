@@ -1,0 +1,37 @@
+post:
+  operationId: recordNotificationReceipt
+  summary: Confirm a Web Push display request.
+  description: >-
+    The service worker returns the signed receipt supplied in a Web Push
+    message. The signature authorizes this receipt without an account session.
+    Repeating the receipt has the same effect as sending it once.
+  tags:
+    - accounts
+  security: []
+  requestBody:
+    required: true
+    description: The signed receipt from the Web Push message.
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - receipt
+          properties:
+            receipt:
+              type: string
+              minLength: 80
+              maxLength: 80
+              pattern: '^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.[A-Za-z0-9_-]{43}$'
+  responses:
+    '204':
+      description: The receipt request is complete.
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '413':
+      $ref: ../components/responses/PayloadTooLarge.yaml
+    '415':
+      $ref: ../components/responses/UnsupportedMediaType.yaml
+    '500':
+      $ref: ../components/responses/ServerError.yaml

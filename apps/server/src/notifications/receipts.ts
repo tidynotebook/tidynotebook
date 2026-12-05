@@ -1,5 +1,6 @@
 import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
-import type { FastifyInstance } from 'fastify';
+import { RequestContractError } from '../plugins/problem.ts';
+import { noContent, type OperationHandler } from '../plugins/register.ts';
 import { readProperty } from '../values.ts';
 
 const receiptPattern =
@@ -24,19 +25,17 @@ export function createNotificationReceipts(secret: string) {
   };
 }
 
-export function mountNotificationReceipt(
-  app: FastifyInstance,
+export function createNotificationReceiptHandler(
   receipts: ReturnType<typeof createNotificationReceipts>,
   record: (id: string) => Promise<void>,
-) {
-  app.post(
-    '/api/notification-receipt',
-    { bodyLimit: 256 },
-    async (request, reply) => {
-      const id = receipts.verify(readProperty(request.body, 'receipt'));
-      if (!id) return reply.status(400).send();
-      await record(id);
-      return reply.status(204).send();
-    },
-  );
+): OperationHandler {
+  return async (request) => {
+    const id = receipts.verify(readProperty(request.body, 'receipt'));
+    if (!id)
+      throw new RequestContractError('body', [
+        { path: '/receipt', message: 'The notification receipt is invalid.' },
+      ]);
+    await record(id);
+    return noContent(204);
+  };
 }
