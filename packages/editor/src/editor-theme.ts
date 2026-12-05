@@ -1071,13 +1071,9 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     '.cm-np-table-controls-shown .cm-np-table-drop.cm-np-table-control-off, .cm-np-table-controls-shown .cm-np-table-marked.cm-np-table-control-off':
       { visibility: 'hidden' },
     '@media (pointer: coarse)': {
-      '.cm-np-list-lead:has(.cm-np-task-box)': {
-        position: 'relative',
-      },
-      '.cm-np-task-box': { position: 'static' },
       '.cm-np-task-hit': {
-        insetBlock: 'calc((1lh - var(--spacing-touch-target)) / 2) auto',
-        insetInline: 'auto 0',
+        insetBlock: 'calc((100% - var(--spacing-touch-target)) / 2) auto',
+        insetInline: 'auto calc(-1 * var(--spacing-note-list-gap))',
         width: 'var(--spacing-touch-target)',
         height: 'var(--spacing-touch-target)',
         pointerEvents: 'none',

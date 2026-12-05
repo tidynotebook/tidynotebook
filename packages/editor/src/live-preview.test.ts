@@ -524,6 +524,12 @@ await test('loose tasks use the regular gap within the same list', () => {
   assert.deepEqual(separators({ from: between, to: between }), []);
 });
 
+await test('sibling nested task lists keep their separator', () => {
+  const doc = '- Parent\n  - [x] Done\n\n  * [ ] New\n';
+  const found = describe(doc);
+  assert.ok(!has(found, 'line', 'cm-np-task-separator'));
+});
+
 await test('an item with no text grows no body', () => {
   // A mark decoration may not be empty, so an item that holds only its marker
   // gets the lead alone.

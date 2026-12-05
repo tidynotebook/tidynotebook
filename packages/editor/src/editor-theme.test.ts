@@ -253,6 +253,19 @@ await test('the task box centres on the capital band of its line', () => {
   assert.equal(shell.verticalAlign, 'var(--alignment-note-task)');
 });
 
+await test('an empty task anchors its touch target to the checkbox', () => {
+  const coarse = rule('@media (pointer: coarse)');
+  assert.equal(rule('.cm-np-task-box').position, 'relative');
+  assert.equal(coarse['.cm-np-task-box'], undefined);
+  assert.deepEqual(coarse['.cm-np-task-hit'], {
+    insetBlock: 'calc((100% - var(--spacing-touch-target)) / 2) auto',
+    insetInline: 'auto calc(-1 * var(--spacing-note-list-gap))',
+    width: 'var(--spacing-touch-target)',
+    height: 'var(--spacing-touch-target)',
+    pointerEvents: 'none',
+  });
+});
+
 await test('a footnote label is raised and quiet, and a definition reads as a footnote', () => {
   // Record 0156. A label in the editor opens nothing, so it never takes the
   // accent of a link (record 0062).

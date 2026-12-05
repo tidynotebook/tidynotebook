@@ -262,7 +262,7 @@ export const noteBodyClasses = [
   '[&_h4]:mt-6 [&_h4]:mb-2 [&_h4]:text-note-h4 [&_h4]:font-note-heading [&_h4]:text-strong',
   '[&_h5]:mt-4 [&_h5]:mb-2 [&_h5]:text-note-h5 [&_h5]:font-note-heading [&_h5]:text-strong',
   '[&_h6]:mt-4 [&_h6]:mb-2 [&_h6]:text-note-h6 [&_h6]:font-note-heading [&_h6]:text-strong',
-  '[&_p]:my-4 [&_li>p:first-child]:mt-0 [&_li>p:last-child]:mb-0 [&_li>p:has(+:is(ul,ol))]:mb-0',
+  '[&_p]:my-4',
   '[&_:is(ul,ol)]:my-4 [&_:is(ul,ol)]:ps-note-list-indent [&_:is(ul,ol)]:leading-note-list',
   '[&_li]:my-note-list-item [&_li>:is(ul,ol)]:mt-note-list-item [&_li>:is(ul,ol)]:mb-0',
   '[&_ul]:list-disc',
@@ -278,7 +278,8 @@ export const noteBodyClasses = [
   // appearance removed: the component edge and the page fill at rest, the ink
   // fill when the task is done. The check mark is the element after the box,
   // and it lies over the box while the box is checked.
-  '[&_li.task-list-item]:list-none [&_li.task-list-item]:relative',
+  '[&_li.task-list-item]:list-none [&_li.task-list-item]:relative [&_li.task-list-item]:min-h-lh',
+  '[&_li.task-list-item>p:first-child]:mt-0 [&_li.task-list-item>p:last-child]:mb-0 [&_li.task-list-item>p:has(+:is(ul,ol))]:mb-0',
   'content-published-task-marker:absolute content-published-task-marker:-start-note-list-indent content-published-task-marker:top-note-list-marker-offset',
   publishedTaskBoxClasses,
   '[&_.task-list-item_input:checked]:border-accent-fill [&_.task-list-item_input:checked]:bg-accent-fill',

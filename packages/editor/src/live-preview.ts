@@ -908,15 +908,13 @@ export function buildPreview(
       previousItem = previousItem.parent;
     if (previousItem === null || !listMarkerOf(state, previousItem)?.task)
       return;
-    for (let list = item.parent; list !== null; list = list.parent) {
-      if (
-        list.from <= previousItem.from &&
-        (list.name === 'BulletList' || list.name === 'OrderedList')
-      ) {
-        lineClass(firstBlank, lastBlank, 'cm-np-task-separator');
-        return;
-      }
-    }
+    const list = item.parent;
+    if (
+      list !== null &&
+      list.from <= previousItem.from &&
+      previousItem.to <= list.to
+    )
+      lineClass(firstBlank, lastBlank, 'cm-np-task-separator');
   };
 
   /**
