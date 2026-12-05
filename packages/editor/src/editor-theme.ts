@@ -51,6 +51,11 @@ export const editorThemeVariables: readonly string[] = [
   '--text-secondary--font-weight',
   '--spacing-compact-control',
   '--spacing-touch-target',
+  '--spacing-note-list-marker',
+  '--spacing-note-list-gap',
+  '--spacing-note-list-indent',
+  '--spacing-note-list-item',
+  '--leading-note-list',
   '--alignment-note-task',
   '--text-note-reference',
   '--text-note-definition',
@@ -669,7 +674,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // states (record 0062).
     '.cm-np-bullet': {
       display: 'inline-block',
-      width: 'calc(var(--spacing) * 6.5)',
+      minWidth: 'var(--spacing-note-list-marker)',
       textAlign: 'end',
       color: 'var(--notes-text-muted)',
     },
@@ -678,6 +683,9 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // and the Markdown grammar marks a list number with that same tag, so the
     // number of every ordered item leaned until this rule set it back.
     '.cm-np-list-number': {
+      display: 'inline-block',
+      minWidth: 'var(--spacing-note-list-marker)',
+      textAlign: 'end',
       color: 'var(--notes-text-muted)',
       fontStyle: 'normal',
     },
@@ -687,25 +695,27 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // item started again at the left edge, under the box or the bullet, and
     // the item read as two items.
     //
-    // The line that carries the marker is one row of two cells. The lead cell
-    // takes the width of what it holds, which is the indentation of the item,
-    // the marker, and the space after it, and the body cell takes the rest of
-    // the measure. A cell wraps inside its own box, so every wrapped line of
-    // the item starts on the first letter of its text.
-    //
-    // The alignment therefore follows the real marker and no rule states a
-    // distance: the source spaces of a nested item, the drawn bullet, the
-    // number of an ordered item at any width, and the task box with the gap
-    // it carries all size the lead cell themselves. This is the same
-    // mechanism that `.cm-np-table-lead` uses, and `live-preview.ts` marks
-    // both ranges.
-    '.cm-np-list-line': { display: 'table', width: '100%' },
-    // The lead holds the source spaces of a nested item, so it keeps them at
-    // their own width and never wraps between the indentation and the marker.
-    '.cm-np-list-lead': { display: 'table-cell', whiteSpace: 'pre' },
+    '.cm-np-list-line': {
+      display: 'table',
+      width: '100%',
+      lineHeight: 'var(--leading-note-list)',
+      paddingBlockEnd: 'var(--spacing-note-list-item)',
+    },
+    '.cm-np-list-lead': {
+      display: 'table-cell',
+      verticalAlign: 'top',
+      whiteSpace: 'pre',
+      paddingInlineStart:
+        'calc(var(--spacing-note-list-indent) * var(--cm-np-list-depth, 0))',
+      paddingInlineEnd: 'var(--spacing-note-list-gap)',
+    },
     // The body takes every remaining pixel of the measure, which is what
     // makes the lead shrink to its own content.
-    '.cm-np-list-body': { display: 'table-cell', width: '100%' },
+    '.cm-np-list-body': {
+      display: 'table-cell',
+      verticalAlign: 'top',
+      width: '100%',
+    },
 
     // The task box is a drawn control (record 0033). The native box paints
     // the accent of the operating system and nothing in the palette reaches
@@ -723,13 +733,8 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     '.cm-np-task-box': {
       position: 'relative',
       display: 'inline-grid',
-      '--cm-np-task-size': 'calc(var(--spacing) * 4)',
-      gridTemplateColumns: 'var(--cm-np-task-size)',
-      gridTemplateRows: 'var(--cm-np-task-size)',
-      justifyContent: 'center',
-      width: 'var(--cm-np-task-size)',
-      height: 'var(--cm-np-task-size)',
-      marginInlineEnd: 'calc(var(--spacing) * 1.5)',
+      width: 'var(--spacing-note-list-marker)',
+      height: 'var(--spacing-note-list-marker)',
       verticalAlign: 'var(--alignment-note-task)',
       cursor: 'pointer',
     },
@@ -741,23 +746,10 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       position: 'absolute',
       inset: 'calc(var(--spacing) * -1)',
     },
-    '@media (pointer: coarse) and (width < 48rem)': {
-      '.cm-np-list-lead:has(.cm-np-task-box)': { position: 'relative' },
-      '.cm-np-task-box': {
-        position: 'static',
-        width: 'var(--spacing-touch-target)',
-      },
-      // The lead cell bounds the target so it cannot cover the next row or
-      // take taps away from the item text.
-      '.cm-np-task-box::after': {
-        insetBlock: '0',
-        insetInline: 'auto 0',
-        width: 'var(--spacing-touch-target)',
-      },
-    },
     '.cm-np-task': {
       appearance: 'none',
       gridArea: '1 / 1',
+      zIndex: '1',
       width: '100%',
       height: '100%',
       margin: '0',
@@ -773,6 +765,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     '.cm-np-task:disabled': { cursor: 'default' },
     '.cm-np-task-mark': {
       gridArea: '1 / 1',
+      zIndex: '1',
       width: '100%',
       height: '100%',
       display: 'none',
@@ -1077,10 +1070,23 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       { visibility: 'visible' },
     '.cm-np-table-controls-shown .cm-np-table-drop.cm-np-table-control-off, .cm-np-table-controls-shown .cm-np-table-marked.cm-np-table-control-off':
       { visibility: 'hidden' },
-    // A finger gets a larger hit area around the same grip. It reaches a
-    // little way into the cell, so a tap on the text of a short header cell
-    // still reaches the text.
     '@media (pointer: coarse)': {
+      // Give the target room in the leading gutter so the text remains editable.
+      '.cm-content': {
+        paddingInlineStart:
+          'max(var(--spacing-note-text-edge), calc(var(--spacing-touch-target) - var(--spacing-note-list-indent)))',
+      },
+      '.cm-np-list-lead:has(.cm-np-task-box)': {
+        position: 'relative',
+        height: 'var(--spacing-touch-target)',
+      },
+      '.cm-np-task-box': { position: 'static' },
+      '.cm-np-task-box::after': {
+        insetBlock: '0 auto',
+        insetInline: 'auto 0',
+        width: 'var(--spacing-touch-target)',
+        height: 'var(--spacing-touch-target)',
+      },
       '.cm-tooltip.cm-tooltip-autocomplete > ul > li': {
         minHeight: 'var(--spacing-touch-target)',
       },
@@ -1090,6 +1096,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       '.cm-np-code-block-bar': {
         paddingBlockStart: 'calc(var(--spacing) * 12)',
       },
+      // The larger table grips leave the text of short header cells editable.
       '.cm-np-table-handle-row': {
         width: 'calc(var(--spacing) * 6)',
         height: 'calc(var(--spacing) * 10)',

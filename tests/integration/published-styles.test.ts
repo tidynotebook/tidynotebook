@@ -223,6 +223,9 @@ await test('every class of the published document reaches the stylesheet', async
     'h1 {\n    font-size: var(--text-note-h1);',
     'code {\n    font-size: var(--text-note-mono);',
     'ul {\n    list-style-type: disc;',
+    ':is(ul, ol) {\n    padding-inline-start: var(--spacing-note-list-indent);',
+    ':is(ul, ol) {\n    --tw-leading: var(--leading-note-list);\n    line-height: var(--leading-note-list);',
+    'li {\n    margin-block: var(--spacing-note-list-item);',
     'table {\n    border-collapse: collapse;',
   ])
     assert.ok(css.includes(rule), rule);

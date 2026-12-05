@@ -262,26 +262,27 @@ export const noteBodyClasses = [
   '[&_h4]:mt-6 [&_h4]:mb-2 [&_h4]:text-note-h4 [&_h4]:font-note-heading [&_h4]:text-strong',
   '[&_h5]:mt-4 [&_h5]:mb-2 [&_h5]:text-note-h5 [&_h5]:font-note-heading [&_h5]:text-strong',
   '[&_h6]:mt-4 [&_h6]:mb-2 [&_h6]:text-note-h6 [&_h6]:font-note-heading [&_h6]:text-strong',
-  '[&_p]:my-4',
-  '[&_ul]:my-4 [&_ul]:list-disc [&_ul]:pl-6',
-  '[&_ol]:my-4 [&_ol]:list-decimal [&_ol]:pl-6',
+  '[&_p]:my-4 [&_li>p:first-child]:mt-0 [&_li>p:last-child]:mb-0 [&_li>p:has(+:is(ul,ol))]:mb-0',
+  '[&_:is(ul,ol)]:my-4 [&_:is(ul,ol)]:ps-note-list-indent [&_:is(ul,ol)]:leading-note-list',
+  '[&_li]:my-note-list-item [&_li>:is(ul,ol)]:mt-note-list-item [&_li>:is(ul,ol)]:mb-0',
+  '[&_ul]:list-disc',
+  '[&_ol]:list-decimal',
   // A nested ordered list takes the next style of the one cycle of
   // `packages/markdown/src/ordered-markers.ts`, as the live preview draws it
   // (record 0089). A deeper selector wins, so each level states its own style,
   // through two turns of the cycle. `published-styles.test.ts` holds the copy.
   '[&_ol_ol]:list-lower-alpha [&_ol_ol_ol]:list-lower-roman',
   '[&_ol_ol_ol_ol]:list-decimal [&_ol_ol_ol_ol_ol]:list-lower-alpha [&_ol_ol_ol_ol_ol_ol]:list-lower-roman',
-  '[&_li]:my-1',
   // A task item draws the task box of record 0033 where the bullet of an item
   // stands, and no bullet. The box is the native disabled checkbox with its
   // appearance removed: the component edge and the page fill at rest, the ink
   // fill when the task is done. The check mark is the element after the box,
   // and it lies over the box while the box is checked.
-  '[&_li.task-list-item]:list-none',
-  '[&_.task-list-item_input]:-ml-6 [&_.task-list-item_input]:mr-1.5',
+  '[&_li.task-list-item]:list-none [&_li.task-list-item]:relative',
+  'content-published-task-marker:absolute content-published-task-marker:-start-note-list-indent content-published-task-marker:top-note-list-marker-offset',
   publishedTaskBoxClasses,
   '[&_.task-list-item_input:checked]:border-accent-fill [&_.task-list-item_input:checked]:bg-accent-fill',
-  '[&_.notes-task-mark]:-ml-5.5 [&_.notes-task-mark]:mr-1.5 [&_.notes-task-mark]:hidden [&_.notes-task-mark]:size-4 [&_.notes-task-mark]:align-(--alignment-note-task) [&_.notes-task-mark]:text-on-accent',
+  '[&_.notes-task-mark]:hidden [&_.notes-task-mark]:size-4 [&_.notes-task-mark]:text-on-accent',
   '[&_input:checked+.notes-task-mark]:inline-block',
   '[&_a]:text-accent [&_a]:underline',
   '[&_strong]:font-semibold [&_b]:font-semibold',

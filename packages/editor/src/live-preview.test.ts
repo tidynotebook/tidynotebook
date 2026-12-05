@@ -413,7 +413,7 @@ await test('an ordered marker shows its source while the selection touches it', 
   const found = describe(doc, selection);
   assert.ok(has(found, 'mark', 'cm-np-list-number', marker, marker + 2));
   assert.deepEqual(orderedLabels(doc, selection), ['1.', '2.']);
-  assert.equal(visibleText(doc, selection), ' one\n   1. inner\n two\n');
+  assert.equal(visibleText(doc, selection), 'one\n   1. inner\ntwo\n');
 });
 
 await test('the count of a long list starts at its first item inside the viewport', () => {
@@ -491,14 +491,14 @@ await test('a drawn marker at the start of a line sits inside the lead', () => {
   }
 });
 
-await test('a nested item takes its own source indentation into the lead', () => {
-  // The lead takes the width of what it holds, so the indentation of a nested
-  // item belongs inside it. This is what keeps the alignment right at every
-  // depth without a rule that states a distance.
-  const found = describe('- one\n  - [ ] two\n');
+await test('a nested item uses the list indent while its marker is drawn', () => {
+  const doc = '- one\n  - [ ] two\n';
+  const found = describe(doc);
   assert.ok(has(found, 'line', 'cm-np-list-line', 6, 6));
   assert.ok(has(found, 'mark', 'cm-np-list-lead', 6, 14));
   assert.ok(has(found, 'mark', 'cm-np-list-body', 14, 17));
+  assert.equal(visibleText(doc), 'one\ntwo\n');
+  assert.equal(visibleText(doc, { from: 6, to: 14 }), 'one\n  - [ ] two\n');
 });
 
 await test('only the marker line of an item is a row', () => {
@@ -596,6 +596,14 @@ await test('a task box stays a box while its own line is edited', () => {
     // stray marker next to the box.
     assert.ok(has(found, 'hide', '', 0, 1));
   }
+});
+
+await test('an ordered task shows one marker and keeps the following count', () => {
+  const doc = '9. [ ] one\n1. two\n';
+  const found = describe(doc);
+  assert.ok(has(found, 'hide', '', 0, 2));
+  assert.ok(has(found, 'widget', 'TaskCheckboxWidget', 3, 6));
+  assert.deepEqual(orderedLabels(doc), ['10.']);
 });
 
 await test('a bullet is drawn at every caret on its line', () => {

@@ -247,8 +247,7 @@ await test('the task box centres on the capital band of its line', () => {
   // meets the centre of the capital band. No number of Geist appears here:
   // the browser reads the metric of whatever face the line renders in.
   const shell = rule('.cm-np-task-box');
-  const size = 'var(--cm-np-task-size)';
-  assert.equal(shell['--cm-np-task-size'], 'calc(var(--spacing) * 4)');
+  const size = 'var(--spacing-note-list-marker)';
   assert.equal(shell.width, size, 'the box reads one name for its edge');
   assert.equal(shell.height, size, 'the box reads one name for its edge');
   assert.equal(shell.verticalAlign, 'var(--alignment-note-task)');
@@ -283,19 +282,19 @@ await test('a wrapped item starts on the first letter of its own text', () => {
   // of a long item started again at the left edge, under the box or the
   // bullet, and one item read as two.
   //
-  // The lead states no width, so it takes the width of the indentation, the
-  // marker and the space it holds. The body claims the whole measure, which
-  // is what makes the lead shrink to its own content. No rule here states a
-  // distance, so the alignment follows the real marker at every depth.
+  // The lead can widen for an ordered label that exceeds the marker width.
   const line = rule('.cm-np-list-line');
   const lead = rule('.cm-np-list-lead');
   const body = rule('.cm-np-list-body');
   assert.equal(line.display, 'table');
   assert.equal(line.width, '100%');
+  assert.equal(line.lineHeight, 'var(--leading-note-list)');
+  assert.equal(line.paddingBlockEnd, 'var(--spacing-note-list-item)');
   assert.equal(lead.display, 'table-cell');
   assert.equal(lead.width, undefined);
   // The source spaces of a nested item keep their own width in the lead.
   assert.equal(lead.whiteSpace, 'pre');
+  assert.equal(lead.paddingInlineEnd, 'var(--spacing-note-list-gap)');
   assert.equal(body.display, 'table-cell');
   assert.equal(body.width, '100%');
 });
