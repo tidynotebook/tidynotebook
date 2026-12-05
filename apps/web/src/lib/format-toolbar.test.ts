@@ -117,8 +117,8 @@ await test('the row stands on the measure of the note, above a divider', () => {
   assert.ok(frame.includes('data-scroll-overflow:before:opacity-100'));
   assert.ok(!frame.includes('border-b'));
   const column = formatToolbarColumnClassName().split(' ');
-  assert.ok(column.includes('ms-note-toolbar-edge'));
-  assert.ok(column.includes('coarse:ms-note-toolbar-touch-edge'));
+  assert.ok(column.includes('w-max'));
+  assert.ok(column.includes('max-w-note-toolbar-width'));
 });
 
 await test('the row stays above the text on a phone', () => {
@@ -133,15 +133,12 @@ await test('the row stays above the text on a phone', () => {
   }
 });
 
-await test('the toolbar scrolls on narrow screens and wraps on wide screens', () => {
+await test('the toolbar scrolls without wrapping when its tools exceed its width', () => {
   const row = formatToolbarClassName().split(' ');
-  assert.ok(row.includes('max-md:overflow-x-auto'));
+  assert.ok(row.includes('overflow-x-auto'));
   assert.ok(row.includes('max-md:not-coarse:px-1'));
   assert.ok(row.includes('max-md:not-coarse:scroll-px-1'));
-  assert.deepEqual(
-    row.filter((rule) => rule.endsWith('flex-wrap')),
-    ['md:flex-wrap'],
-  );
+  assert.ok(!row.some((rule) => rule.endsWith('flex-wrap')));
   const group = formatToolGroupClassName().split(' ');
   assert.ok(group.includes('shrink-0'));
   assert.ok(

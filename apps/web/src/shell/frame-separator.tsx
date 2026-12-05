@@ -75,7 +75,7 @@ export function FrameSeparator({
       aria-valuetext={size.collapsed ? 'Hidden' : undefined}
       data-frame-edge={edge}
       data-drag={hint}
-      className={`fixed top-header bottom-0 z-50 w-2 touch-none select-none cursor-col-resize after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 ${focusOutlineInset} ${hint === 'hide' ? 'after:bg-danger' : hint ? 'after:bg-focus' : frameEdgeHover} ${edge === 'left' ? (size.collapsed ? 'left-0' : 'left-frame-sidebar -translate-x-1/2') : size.collapsed ? 'right-0' : 'right-frame-side translate-x-1/2'}`}
+      className={`fixed top-frame-header bottom-0 z-50 w-2 touch-none select-none cursor-col-resize after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 ${focusOutlineInset} ${hint === 'hide' ? 'after:bg-danger' : hint ? 'after:bg-focus' : frameEdgeHover} ${edge === 'left' ? (size.collapsed ? 'left-0' : 'left-frame-sidebar -translate-x-1/2') : size.collapsed ? 'right-0' : 'right-frame-side translate-x-1/2'}`}
       onPointerDown={(event) => {
         if (event.button !== 0 || drag.current) return;
         event.preventDefault();

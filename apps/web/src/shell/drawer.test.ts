@@ -38,7 +38,7 @@ await test('the phone drawer covers the header and the md drawer does not', () =
   assert.ok(open.includes('top-0'));
   assert.ok(open.includes('z-50'));
   // From the medium width up it is a part of the frame below the header.
-  assert.ok(open.includes('md:top-header'));
+  assert.ok(open.includes('md:top-frame-header'));
   assert.ok(open.includes('md:z-40'));
 });
 
@@ -65,7 +65,9 @@ await test('a narrow frame uses the drawer above the phone breakpoint', () => {
   assert.ok(
     drawerClassName(false, size, true).split(' ').includes('invisible'),
   );
-  assert.ok(!drawerClassName(true, size, true).includes('md:top-header'));
+  const open = drawerClassName(true, size, true).split(' ');
+  assert.ok(open.includes('md:top-frame-header'));
+  assert.ok(!open.includes('md:z-40'));
 });
 
 await test('only the tree region scrolls between the fixed top and footer', () => {
