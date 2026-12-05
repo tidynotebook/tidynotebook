@@ -1245,6 +1245,35 @@ await test('the hosted plan is private, revision-bound, and independent of its d
       responseOf(afterRefresh.response).headers.get(receiptHeader),
       '12',
     );
+
+    const seed = await openSession(database.migrationUrl);
+    try {
+      // This is the shape of the stored plan before migration 0065.
+      const rows = await seed.query(
+        `update accounts set hosted_plan = hosted_plan - 'controlsSourceRevision'
+         where id = $1 returning id`,
+        [someone.accountId],
+      );
+      assert.equal(rows.length, 1);
+    } finally {
+      await seed.close();
+    }
+    const legacyRefresh = await setOperatorHostedPlan({
+      headers: operator,
+      path,
+      body: {
+        sourceRevision: 14,
+        plan: { ...free, state: 'ended' },
+        controls: { revision: revision + 3 },
+      },
+    });
+    assert.equal(legacyRefresh.response?.status, 200);
+    const legacyLock = await readOperatorAccount({ headers: operator, path });
+    assert.deepEqual(legacyLock.data?.controls, locked.data?.controls);
+    assert.equal(
+      responseOf(legacyLock.response).headers.get(receiptHeader),
+      null,
+    );
   } finally {
     await hosted.close();
   }
