@@ -1054,12 +1054,14 @@ try {
         headers: { authorization: `Bearer ${write}` },
       });
       assert.equal(direct.statusCode, 401, direct.body);
-      const delegated = await withToolDelegation(
+      await withToolDelegation(
         grant,
         ['createInvitation', 'createWorkspaceInvites'],
-        () => app.inject(request),
+        async (): Promise<void> => {
+          const response = await app.inject(request);
+          assert.equal(response.statusCode, 401, response.body);
+        },
       );
-      assert.equal(delegated.statusCode, 401, delegated.body);
     }
   });
 
