@@ -23,6 +23,7 @@ import {
   linkPreviewBlock,
   type HandlerMap,
 } from '@notesapp/server';
+import { startNotificationHealth } from '../../apps/server/src/notifications/health.ts';
 import { portalAddress, portalRoute } from '../../apps/web/src/lib/portal.ts';
 import {
   returnAddress,
@@ -568,6 +569,71 @@ await test('a missing asset is 404 and never the application shell', async () =>
     await server.close();
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+await test('health paths are reserved for server probes', async (t) => {
+  const directory = await writeBuild();
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const server = await startTestServer({
+    webDist: directory,
+    onApp: (app) => {
+      const stop = startNotificationHealth(
+        app,
+        () =>
+          Promise.resolve({
+            overdueSchedules: 0,
+            overdueDeliveries: 0,
+            missedSchedules: 0,
+            failedAttempts: 0,
+            deadLetters: 0,
+            acceptedWithoutReceipt: 0,
+            monitoredReceipts: 0,
+            monitoredReceiptGaps: 0,
+            receiptResends: 0,
+            maxDispatchLagSeconds: 0,
+          }),
+        () => {},
+      );
+      app.addHook('onClose', stop);
+    },
+  });
+  t.after(() => server.close());
+
+  for (const url of ['/health', '/api/health', '/ready', '/api/ready']) {
+    const response = await server.app.inject({ method: 'GET', url });
+    assert.equal(response.statusCode, 200, url);
+    assert.match(
+      String(response.headers['content-type']),
+      /^application\/json/,
+    );
+    assert.equal(response.json().status, 'ok', url);
+  }
+
+  const reminders = await server.app.inject({
+    method: 'GET',
+    url: '/health/reminders',
+  });
+  assert.equal(reminders.statusCode, 200);
+  assert.equal(reminders.body, 'ok');
+  assert.equal(reminders.headers['cache-control'], 'no-store');
+
+  for (const url of [
+    '/health/nope',
+    '/health/',
+    '/%68ealth/nope',
+    '/api/nope',
+  ]) {
+    const response = await server.app.inject({ method: 'GET', url });
+    assert.equal(response.statusCode, 404, url);
+    assert.match(
+      String(response.headers['content-type']),
+      /^application\/problem\+json/,
+    );
+    assert.equal(response.json().code, 'route_not_found', url);
+  }
+
+  const head = await server.app.inject({ method: 'HEAD', url: '/health/nope' });
+  assert.equal(head.statusCode, 404);
 });
 
 await test('the address that an account portal links opens the application shell', async () => {
