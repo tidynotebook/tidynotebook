@@ -116,6 +116,7 @@ services:
       NOTESAPP_NEW_ACCOUNT_TRIAL_SECONDS: ${NOTESAPP_NEW_ACCOUNT_TRIAL_SECONDS:-}
       NOTESAPP_NEW_ACCOUNT_STANDING: ${NOTESAPP_NEW_ACCOUNT_STANDING:-}
       NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER: ${NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER:-}
+      NOTESAPP_DISABLE_SCHEDULED_ACCOUNT_REMOVAL: ${NOTESAPP_DISABLE_SCHEDULED_ACCOUNT_REMOVAL:-}
       # Who can make an account, invitation or open (record 0206). A value here
       # wins over the accounts page and locks it there. Open needs the mail
       # server and both legal documents in the environment too. An empty value
