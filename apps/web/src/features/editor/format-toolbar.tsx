@@ -95,7 +95,19 @@ export function FormatToolbar({
   readonly onFormat: (id: FormatActionId) => void;
 }): ReactNode {
   const rowRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => observeHorizontalScrollEdges(rowRef.current), []);
+  useEffect(() => {
+    const row = rowRef.current;
+    if (row === null) return;
+    return observeHorizontalScrollEdges(row, () => {
+      const focused = row.ownerDocument.activeElement;
+      if (!(focused instanceof HTMLButtonElement) || !row.contains(focused))
+        return;
+      const toolbar = row.getBoundingClientRect();
+      const button = focused.getBoundingClientRect();
+      if (button.left < toolbar.left || button.right > toolbar.right)
+        focused.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
+  }, []);
   const groups = formatToolbar;
   const enabled = [
     true,

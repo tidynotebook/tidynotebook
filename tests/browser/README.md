@@ -74,25 +74,21 @@ node tests/browser/ntfy-settings.ts
 
 ## Notes, tables and Find
 
-`tablet-layout.ts` checks that the note toolbar fills the available width,
-scrolls when needed and keeps its tools reachable by keyboard. It checks that
-the sidebar and its resize handle start below the header, with a docked sidebar
-in landscape and an open drawer in portrait. Use a plain-text note with the
-default sidebar width, the sidebar open in landscape, and the side region
-closed. Start a new Chrome session with coarse-pointer media settings, then
-sign in to the disposable test app in that session.
+`tablet-layout.ts` checks the toolbar and sidebar at 768, 820, 1024, and
+1180 px in portrait and landscape. It checks keyboard focus across a resize,
+the phone drawer, both desktop panels, dark mode, and Chrome at 200% page zoom.
+Use a plain-text note and signed-in browser state from a disposable account
+with default panel widths, the sidebar expanded, and the theme set to System.
+The test opens and closes its own Chrome sessions.
 
 ```sh
-export BROWSER_TEST_SESSION=tablet-layout
-export BROWSER_TEST_ORIGIN=http://localhost:3000
-agent-browser --session "$BROWSER_TEST_SESSION" \
-  --args '--blink-settings=primaryPointerType=2,availablePointerTypes=2,primaryHoverType=1,availableHoverTypes=1' \
-  open "$BROWSER_TEST_ORIGIN"
-# Sign in, then run the check with the path to a test note.
-TABLET_NOTE_PATH='/w/<workspace>/notes/<note>' node tests/browser/tablet-layout.ts
+BROWSER_TEST_ORIGIN=http://localhost:3000 \
+BROWSER_TEST_STATE=.local-app/review-session.json \
+TABLET_NOTE_PATH='/w/<workspace>/notes/<note>' \
+node tests/browser/tablet-layout.ts
 ```
 
-Set `TABLET_LAYOUT_OUTPUT` to save screenshots at the four test sizes.
+Set `TABLET_LAYOUT_OUTPUT` to save screenshots.
 
 `note-scroll.ts` checks a long note with real touch and mouse input at 320,
 390 and 1440 px in light and dark mode. Phone checks include a reduced height

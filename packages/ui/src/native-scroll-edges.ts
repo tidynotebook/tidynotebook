@@ -1,7 +1,10 @@
 import { horizontalScrollEdges } from './scroll-edges.ts';
 import { ownScrollEdge } from './scroll-region.tsx';
 
-export function observeHorizontalScrollEdges(row: HTMLElement | null) {
+export function observeHorizontalScrollEdges(
+  row: HTMLElement | null,
+  onResize?: () => void,
+) {
   const column = row?.parentElement;
   if (!row || !column) return;
   const update = () => {
@@ -12,7 +15,10 @@ export function observeHorizontalScrollEdges(row: HTMLElement | null) {
     column.toggleAttribute('data-scroll-start', edges.start);
     column.toggleAttribute('data-scroll-end', edges.end);
   };
-  const sizes = new ResizeObserver(update);
+  const sizes = new ResizeObserver(() => {
+    onResize?.();
+    update();
+  });
   const observeSizes = () => {
     sizes.disconnect();
     sizes.observe(row);
