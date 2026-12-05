@@ -22,7 +22,7 @@
  *   a digest of any kind.
  */
 import { randomUUID } from 'node:crypto';
-import { and, count, desc, eq, isNotNull, isNull, or } from 'drizzle-orm';
+import { and, count, desc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
 import {
@@ -35,6 +35,7 @@ import {
   type PublicationScope,
   type PublishedLink,
   type Result,
+  type Role,
 } from '@notesapp/core';
 import { files, memberships, publications } from '../schema.ts';
 import { isUuid } from './errors.ts';
@@ -145,7 +146,9 @@ export function publicationsOwnerRepository(
 ): PublicationOwner {
   async function mayPublish(): Promise<boolean> {
     const found = await db
-      .select({ role: memberships.role })
+      .select({
+        role: sql<Role>`notesapp_member_role(${memberships.workspaceId})`,
+      })
       .from(memberships)
       .where(
         and(

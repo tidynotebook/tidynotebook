@@ -78,6 +78,7 @@ export {
 export type {
   AccountControls,
   AccountFeatures,
+  AccountPlanLimits,
   ControlStanding,
   ControlsChange,
   ControlsWrite,
@@ -103,7 +104,9 @@ export {
 export {
   applyControlsChange,
   controlsFitRole,
+  accountPlanMessages,
   controlStandings,
+  isAccountPlanLimits,
   maxRemoveAfterDays,
   newAccountSettingsHold,
 } from './identity/controls.ts';

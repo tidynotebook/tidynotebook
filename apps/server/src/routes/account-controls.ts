@@ -6,10 +6,11 @@
  * the operator write them in one shape. This module turns the one into the
  * other, so the three operations cannot drift apart.
  */
-import type {
-  AccountControls,
-  AccountMonthView,
-  ControlsChange,
+import {
+  isAccountPlanLimits,
+  type AccountControls,
+  type AccountMonthView,
+  type ControlsChange,
 } from '@notesapp/core';
 import { readProperty } from '../values.ts';
 import { RequestContractError } from '../plugins/problem.ts';
@@ -41,6 +42,7 @@ export function controlsBody(
     ),
     downloadLimitBytes: limitNumber(controls.downloadLimitBytes),
     memberLimit: controls.memberLimit,
+    ...(controls.planLimits == null ? {} : { planLimits: controls.planLimits }),
     features: {
       teams: controls.features.teams,
       collaboration: controls.features.collaboration,
@@ -99,8 +101,14 @@ export function controlsChangeOf(body: unknown): ControlsChange {
   const limit = limitMember(body, 'limitBytes');
   const features = readProperty(body, 'features');
   const memberLimit = readProperty(body, 'memberLimit');
+  const planLimits = readProperty(body, 'planLimits');
+  if (planLimits != null && !isAccountPlanLimits(planLimits))
+    throw new RequestContractError('body', [
+      { path: '/planLimits', message: 'name valid plan limits or null' },
+    ]);
   return {
     revision,
+    ...(planLimits === undefined ? {} : { planLimits }),
     ...(typeof standing === 'string' ? { standing } : {}),
     ...(removalAt === null || typeof removalAt === 'string'
       ? { removalAt }

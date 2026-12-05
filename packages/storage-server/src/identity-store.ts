@@ -682,7 +682,7 @@ export function openIdentityStore(
           `select page.*,
             (select count(*)::int from memberships tally where tally.workspace_id = page.id) as member_count
            from (
-             select w.id, w.name, w.personal, m.role::text as role
+             select w.id, w.name, w.personal, notesapp_member_role(w.id) as role
                from memberships m
                join workspaces w on w.id = m.workspace_id
               where m.account_id = $1
@@ -711,7 +711,7 @@ export function openIdentityStore(
 
       async memberships() {
         const rows = await client.query<{ workspace_id: string; role: string }>(
-          `select workspace_id, role::text as role
+          `select workspace_id, notesapp_member_role(workspace_id) as role
              from memberships where account_id = $1 order by workspace_id`,
           [accountId],
         );
@@ -986,7 +986,7 @@ export function openIdentityStore(
       async role(account: string): Promise<Role | null> {
         assertUuid(account, 'the account');
         const rows = await client.query<{ role: string }>(
-          `select role::text as role from memberships
+          `select notesapp_member_role(workspace_id) as role from memberships
             where workspace_id = $1 and account_id = $2`,
           [workspaceId, account],
         );
@@ -1063,6 +1063,7 @@ export function openIdentityStore(
                 as published_transfer_limit_bytes,
               c.download_limit_bytes::text as download_limit_bytes,
               c.teams, c.collaboration, notesapp_account_member_limit(c.account_id) as member_limit,
+              notesapp_account_plan_limits(c.account_id) as plan_limits,
               c.controls_revision::text as controls_revision,
               c.used_bytes::text as used_bytes,
               c.text_bytes::text as text_bytes,
@@ -1104,7 +1105,7 @@ export function openIdentityStore(
     const rows = await client.query<{ outcome: string }>(
       `select notesapp_set_account_controls($1, $2::bigint,
          $3::account_standing, $4::timestamptz, $5::bigint, $6::bigint,
-         $7::bigint, $8::bigint, $9, $10, $11::integer) as outcome`,
+         $7::bigint, $8::bigint, $9, $10, $11::integer, $12::jsonb) as outcome`,
       [accountId, ...controlsParameters(revision, controls)],
     );
     const outcome = rows.rows[0]?.outcome;
@@ -1287,6 +1288,7 @@ export function openIdentityStore(
                     as published_transfer_limit_bytes,
                   download_limit_bytes::text as download_limit_bytes,
                   teams, collaboration, notesapp_account_member_limit(account_id) as member_limit,
+                  notesapp_account_plan_limits(account_id) as plan_limits,
                   controls_revision::text as controls_revision
              from notesapp_list_accounts()`,
         );
@@ -1532,7 +1534,7 @@ export function openIdentityStore(
       return inTransaction(null, null, async (client) => {
         const rows = await client.query<{ account: string | null }>(
           `select notesapp_register_account($1, $2, $3, $4, $5, $6, $7::bigint,
-             $8::account_standing, $9::bigint, $10::bigint, $11::bigint, $12::bigint, $13::bigint, $14, $15) as account`,
+             $8::account_standing, $9::bigint, $10::bigint, $11::bigint, $12::bigint, $13::bigint, $14, $15, $16::jsonb) as account`,
           [
             request.authUserId,
             request.ground.kind,
@@ -1553,6 +1555,9 @@ export function openIdentityStore(
             request.newAccount.downloadLimitBytes?.toString() ?? null,
             request.newAccount.features?.teams ?? true,
             request.newAccount.features?.collaboration ?? true,
+            request.newAccount.planLimits == null
+              ? null
+              : JSON.stringify(request.newAccount.planLimits),
           ],
         );
         return rows.rows[0]?.account ?? null;
@@ -1790,7 +1795,7 @@ export function openIdentityStore(
           personal: boolean;
           welcome_pending: boolean;
         }>(
-          `select m.workspace_id, m.role::text as role, w.personal,
+          `select m.workspace_id, notesapp_member_role(m.workspace_id) as role, w.personal,
              (n.workspace_id is not null and n.completed_at is null
                and (n.attempted_at is null or n.attempted_at <= now() - interval '5 minutes')) as welcome_pending
              from memberships m join workspaces w on w.id = m.workspace_id

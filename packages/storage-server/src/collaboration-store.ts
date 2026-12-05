@@ -89,6 +89,13 @@ export function collaborationTransaction(
       );
       return rows[0]?.enabled === true;
     },
+    async liveEnabled() {
+      const { rows } = await client.query<{ enabled: boolean }>(
+        'select notesapp_workspace_live_collaboration($1) as enabled',
+        [workspaceId],
+      );
+      return rows[0]?.enabled === true;
+    },
     async seatPreview(emails, lock) {
       const { rows } = await client.query<{
         member_limit: number | null;

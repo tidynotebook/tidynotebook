@@ -1,3 +1,4 @@
+import { accountPlanMessages } from '@notesapp/core';
 /**
  * Plain sentences for the problem codes of the service.
  *
@@ -9,6 +10,7 @@
 
 /** A sentence for one known problem code. */
 const sentences: Readonly<Record<string, string>> = {
+  ...accountPlanMessages,
   api_key_limit:
     'Your account has 25 API keys. Revoke a key before you create another.',
   account_exists: 'An account already uses this address.',

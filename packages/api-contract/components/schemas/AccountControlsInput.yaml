@@ -56,6 +56,11 @@ properties:
     allOf:
       - $ref: './MemberLimit.yaml'
     writeOnly: true
+  planLimits:
+    oneOf:
+      - $ref: './AccountPlanLimits.yaml'
+      - type: 'null'
+    writeOnly: true
   features:
     allOf:
       - $ref: './AccountFeaturesInput.yaml'

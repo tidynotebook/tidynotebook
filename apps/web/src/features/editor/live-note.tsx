@@ -240,6 +240,11 @@ export function useLiveNote(input: {
         note.setLiveUser(account.name ?? 'Member', 'var(--color-accent)');
       } else if (message.kind === 'noteStopped') {
         reset();
+        if (message.reason === 'collaboration_off') {
+          join.retire();
+          setState(noLiveState);
+          reload();
+        }
         if (message.reason === 'forbidden') {
           join.retire();
           reload();

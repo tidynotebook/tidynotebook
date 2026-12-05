@@ -19,7 +19,10 @@ import {
   testServerUrl,
   type TestSession,
 } from './support/database.ts';
-import { migrationsBefore } from './support/earlier-schema.ts';
+import {
+  migrationsBefore,
+  seedEarlierWorkspace,
+} from './support/earlier-schema.ts';
 
 await test('the task sort upgrade syncs existing creation dates in bounded pages', async (t) => {
   const earlier = await migrationsBefore('0055_task_list_sorts');
@@ -44,7 +47,7 @@ await test('the task sort upgrade syncs existing creation dates in bounded pages
   await runMigrations({ ...options, migrationsFolder: earlier.folder });
   const owner = randomUUID(),
     workspace = randomUUID();
-  await seedWorkspace(database, workspace, [
+  await seedEarlierWorkspace(database, workspace, [
     { accountId: owner, role: 'owner' },
   ]);
   const session = await openSession(database.migrationUrl);

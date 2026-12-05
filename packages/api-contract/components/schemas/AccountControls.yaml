@@ -69,6 +69,10 @@ properties:
     allOf:
       - $ref: './MemberLimit.yaml'
     readOnly: true
+  planLimits:
+    allOf:
+      - $ref: './AccountPlanLimits.yaml'
+    readOnly: true
   features:
     allOf:
       - $ref: './AccountFeatures.yaml'

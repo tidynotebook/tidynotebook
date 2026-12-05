@@ -3,7 +3,7 @@
  *
  * It reads the membership row inside the workspace transaction.
  */
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Role, WorkspaceTransaction } from '@notesapp/core';
 import { memberships } from '../schema.ts';
 import { assertUuid } from './errors.ts';
@@ -18,7 +18,9 @@ export function membershipRepository(
     async role(accountId: string): Promise<Role | null> {
       assertUuid(accountId, 'the account');
       const rows = await db
-        .select({ role: memberships.role })
+        .select({
+          role: sql<Role>`notesapp_member_role(${memberships.workspaceId})`,
+        })
         .from(memberships)
         .where(
           and(

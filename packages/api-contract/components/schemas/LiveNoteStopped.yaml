@@ -20,3 +20,4 @@ properties:
       - invalid_update
       - capacity
       - forbidden
+      - collaboration_off

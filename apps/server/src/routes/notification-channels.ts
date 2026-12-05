@@ -11,7 +11,11 @@ import {
 import { requireSessionActor } from '../auth/actor.ts';
 import type { Seal } from '../auth/seal.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
-import { ForbiddenError, NotFoundError } from '../plugins/problem.ts';
+import {
+  AccountPlanError,
+  ForbiddenError,
+  NotFoundError,
+} from '../plugins/problem.ts';
 import { serviceSettings } from '../notifications/service.ts';
 import { readProperty } from '../values.ts';
 import { readText } from './files.ts';
@@ -328,8 +332,18 @@ export function createNotificationChannelHandlers(
     testNotificationChannel: async (request) => {
       const candidate = await account(request, async (tx) => {
         const id = readProperty(request.body, 'channelId');
-        if (typeof id !== 'string') return channelInput(request.body);
+        const external =
+          (await tx.standing()).controls.planLimits?.externalReminders !==
+          false;
+        if (typeof id !== 'string') {
+          const value = channelInput(request.body);
+          if (!external && value.channel.kind !== 'webpush')
+            throw new AccountPlanError('reminder_service_off');
+          return value;
+        }
         const { channel, sealedConfig } = await readChannel(tx, id);
+        if (!external && channel.kind !== 'webpush')
+          throw new AccountPlanError('reminder_service_off');
         const secret = seal.open(sealedConfig);
         const fields = readProperty(request.body, 'fields');
         if (fields !== undefined) {

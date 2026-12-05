@@ -7,6 +7,7 @@
  */
 import type { ValidationIssue } from '@notesapp/api-contract';
 import {
+  accountPlanMessages,
   isNoteRefusal,
   isOperationalError,
   type DomainError,
@@ -17,7 +18,7 @@ import {
   type UsageRefusal,
 } from '@notesapp/core';
 import {
-  isLockedRefusal,
+  writeRefusalCode,
   markdownLimitCode,
   WorkspaceUnavailableError,
 } from '@notesapp/storage-server';
@@ -28,6 +29,7 @@ export const problemMediaType = 'application/problem+json';
 
 /** Stable application error codes. Add a code, never reuse one. */
 export type ProblemCode =
+  | keyof typeof accountPlanMessages
   | 'last_workspace'
   | 'api_key_limit'
   | 'invalid_request'
@@ -130,6 +132,7 @@ export const workspaceInvitationsOffTitle =
   'The owner of this workspace cannot add members now.';
 
 const titles: Readonly<Record<ProblemCode, string>> = {
+  ...accountPlanMessages,
   api_key_limit: 'The account keeps as many API keys as it may.',
   invalid_request: 'The request did not match the contract.',
   oauth_request_invalid:
@@ -259,6 +262,33 @@ export class UnauthenticatedError extends Error {
  * A denied role and a denied rule such as the removal of the last owner both
  * use this failure, so an answer never discloses which of the two applied.
  */
+export function accountPlanRefusal(
+  sqlState: string | null,
+): keyof typeof accountPlanMessages | null {
+  switch (sqlState) {
+    case 'NA007':
+      return 'workspace_limit';
+    case 'NA008':
+      return 'publishing_off';
+    case 'NA009':
+      return 'reminder_service_off';
+    case 'NA010':
+      return 'workspace_collaboration_off';
+    default:
+      return null;
+  }
+}
+
+export class AccountPlanError extends Error {
+  readonly planCode: keyof typeof accountPlanMessages;
+
+  constructor(planCode: keyof typeof accountPlanMessages) {
+    super(accountPlanMessages[planCode]);
+    this.planCode = planCode;
+    this.name = 'AccountPlanError';
+  }
+}
+
 export class ForbiddenError extends Error {
   constructor(detail = 'The actor may not perform this operation.') {
     super(detail);
@@ -958,7 +988,19 @@ export function classifyError(error: unknown): {
     };
   // The database refused a write to a workspace whose owner is locked, for
   // example the write of a member (records 0189 and 0201).
-  if (isLockedRefusal(error))
+  const refusal = writeRefusalCode(error);
+  const planRefusal =
+    error instanceof AccountPlanError
+      ? error.planCode
+      : accountPlanRefusal(refusal);
+  if (planRefusal !== null)
+    return {
+      status: 403,
+      code: planRefusal,
+      detail: accountPlanMessages[planRefusal],
+      issues: [],
+    };
+  if (refusal === 'NA004')
     return {
       status: 423,
       code: 'account_locked',

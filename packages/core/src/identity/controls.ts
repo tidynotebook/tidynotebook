@@ -40,6 +40,44 @@ export type AccountFeatures = {
   readonly collaboration: boolean;
 };
 
+/** Limits supplied by an operator. A null value uses installation defaults. */
+export type AccountPlanLimits = {
+  readonly ownedWorkspaces?: number;
+  readonly publishing?: boolean;
+  readonly externalReminders?: boolean;
+};
+
+export function isAccountPlanLimits(
+  value: unknown,
+): value is AccountPlanLimits {
+  if (value === null || typeof value !== 'object' || Array.isArray(value))
+    return false;
+  return Object.entries(value).every(([key, entry]) => {
+    if (key === 'ownedWorkspaces')
+      return (
+        typeof entry === 'number' &&
+        Number.isInteger(entry) &&
+        entry >= 1 &&
+        entry <= 10000
+      );
+    return (
+      (key === 'publishing' || key === 'externalReminders') &&
+      typeof entry === 'boolean'
+    );
+  });
+}
+
+export const accountPlanMessages = {
+  workspace_collaboration_off:
+    'This workspace is read-only for members. The owner can restore editing with a plan that includes collaboration.',
+  workspace_limit:
+    'Your plan has no room for another workspace. Use an existing workspace or change plans.',
+  publishing_off:
+    'Your plan does not include publishing. Change plans to publish notes.',
+  reminder_service_off:
+    'Your plan supports browser notifications. Change plans to use other reminder services.',
+};
+
 /** The controls of one account and their revision. */
 export type AccountControls = {
   readonly revision: number;
@@ -54,6 +92,7 @@ export type AccountControls = {
   readonly downloadLimitBytes: bigint | null;
   readonly memberLimit: number | null;
   readonly features: AccountFeatures;
+  readonly planLimits?: AccountPlanLimits | null;
 };
 
 /**
@@ -72,6 +111,7 @@ export type ControlsChange = {
   readonly publishedTransferLimitBytes?: bigint | null | undefined;
   readonly downloadLimitBytes?: bigint | null | undefined;
   readonly memberLimit?: number | null | undefined;
+  readonly planLimits?: AccountPlanLimits | null | undefined;
   readonly features?:
     | {
         readonly teams?: boolean | undefined;
@@ -150,6 +190,11 @@ export function applyControlsChange(
       change.memberLimit === undefined
         ? current.memberLimit
         : change.memberLimit,
+    ...(change.planLimits !== undefined
+      ? { planLimits: change.planLimits }
+      : current.planLimits !== undefined
+        ? { planLimits: current.planLimits }
+        : {}),
     features: {
       teams: change.features?.teams ?? current.features.teams,
       collaboration:
@@ -161,6 +206,7 @@ export function applyControlsChange(
       (!Number.isInteger(next.memberLimit) ||
         next.memberLimit < 0 ||
         next.memberLimit > 10000)) ||
+    (next.planLimits != null && !isAccountPlanLimits(next.planLimits)) ||
     !holdsLimit(next.limitBytes) ||
     !holdsLimit(next.textLimitBytes) ||
     !holdsLimit(next.publishedTransferLimitBytes) ||
@@ -200,6 +246,7 @@ export type NewAccountSettings = {
   readonly publishedTransferLimitBytes?: bigint | null;
   readonly downloadLimitBytes?: bigint | null;
   readonly features?: AccountFeatures;
+  readonly planLimits?: AccountPlanLimits | null;
 };
 
 /** The longest life of a new locked account that the configuration takes. */
@@ -210,6 +257,8 @@ export function newAccountSettingsHold(settings: NewAccountSettings): boolean {
   if (settings.limitBytes < 1n || settings.limitBytes > maxAccountLimitBytes)
     return false;
   if (
+    (settings.planLimits != null &&
+      !isAccountPlanLimits(settings.planLimits)) ||
     !holdsLimit(settings.textLimitBytes ?? null) ||
     !holdsLimit(settings.publishedTransferLimitBytes ?? null) ||
     !holdsLimit(settings.downloadLimitBytes ?? null)
