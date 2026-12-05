@@ -22530,12 +22530,7 @@ export const operations: readonly OperationEntry[] = [
         "type": "object",
         "properties": {
           "writerEpoch": {
-            "allOf": [
-              {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ControlRevision"
-              }
-            ],
-            "description": "The current epoch returned by the claim."
+            "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ControlRevision"
           }
         },
         "required": [

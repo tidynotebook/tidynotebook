@@ -1501,7 +1501,9 @@ await test('hosted plan writer functions deny a session with no operator setting
   const session = await openSession(database.runtimeUrl);
   try {
     assert.deepEqual(
-      await session.query('select public.notesapp_is_operator() as operator'),
+      await session.query(
+        "select current_setting('notesapp.operator', true) as operator",
+      ),
       [{ operator: null }],
     );
     for (const operation of [
@@ -1509,10 +1511,9 @@ await test('hosted plan writer functions deny a session with no operator setting
       'notesapp_release_hosted_plan_writer(1)',
       'notesapp_accepts_hosted_plan_writer(1)',
     ]) {
-      assert.equal(
-        (await session.failure(`select public.${operation}`)).code,
-        '42501',
-      );
+      const failure = await session.failure(`select public.${operation}`);
+      assert.equal(failure.code, '42501');
+      assert.match(failure.message, /only the operator can/);
     }
   } finally {
     await session.close();

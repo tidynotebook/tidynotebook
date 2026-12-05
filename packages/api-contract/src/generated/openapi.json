@@ -4173,16 +4173,12 @@
           {
             "name": "writerEpoch",
             "in": "query",
+            "description": "The current epoch returned by the claim.",
             "required": true,
             "style": "form",
             "explode": true,
             "schema": {
-              "allOf": [
-                {
-                  "$ref": "#/components/schemas/ControlRevision"
-                }
-              ],
-              "description": "The current epoch returned by the claim."
+              "$ref": "#/components/schemas/ControlRevision"
             }
           }
         ],

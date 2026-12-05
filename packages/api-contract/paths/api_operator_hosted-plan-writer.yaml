@@ -49,13 +49,12 @@ delete:
     - $ref: '../components/parameters/RequestId.yaml'
     - name: writerEpoch
       in: query
+      description: The current epoch returned by the claim.
       required: true
       style: form
       explode: true
       schema:
-        allOf:
-          - $ref: '../components/schemas/ControlRevision.yaml'
-        description: The current epoch returned by the claim.
+        $ref: '../components/schemas/ControlRevision.yaml'
   responses:
     '204':
       description: The fence is disabled for the named epoch.
