@@ -21,11 +21,24 @@ EXECUTE FUNCTION public.notesapp_update_channel_privacy();
 --> statement-breakpoint
 CREATE FUNCTION public.claim_deliveries(kinds text[]) RETURNS uuid
 LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-  WITH candidate AS (
+  WITH expired AS (
     SELECT d.workspace_id,d.schedule_id,d.generation,d.channel_id
     FROM public.notification_deliveries d
+    JOIN public.reminder_schedule s ON (s.workspace_id,s.id)=(d.workspace_id,d.schedule_id)
+    WHERE (s.instant < now()-interval '12 hours' OR s.generation<>d.generation) AND (
+      d.state IN ('pending','retry') OR
+      (d.state IN ('claimed','dispatching') AND d.claim_expiry<=now()))
+    ORDER BY d.next_attempt,d.workspace_id,d.schedule_id,d.generation,d.channel_id
+    LIMIT 64 FOR UPDATE OF d SKIP LOCKED
+  ), removed AS (
+    DELETE FROM public.notification_deliveries d USING expired e
+    WHERE (d.workspace_id,d.schedule_id,d.generation,d.channel_id)=(e.workspace_id,e.schedule_id,e.generation,e.channel_id)
+  ), candidate AS (
+    SELECT d.workspace_id,d.schedule_id,d.generation,d.channel_id
+    FROM public.notification_deliveries d
+    JOIN public.reminder_schedule s ON (s.workspace_id,s.id,s.generation)=(d.workspace_id,d.schedule_id,d.generation)
     JOIN public.notification_channels c ON (c.account_id,c.id)=(d.recipient_id,d.channel_id)
-    WHERE c.kind=ANY(kinds) AND (
+    WHERE c.kind=ANY(kinds) AND s.instant >= now()-interval '12 hours' AND (
       (d.state IN ('pending','retry') AND d.next_attempt<=now()) OR
       (d.state IN ('claimed','dispatching') AND d.claim_expiry<=now()))
     ORDER BY d.next_attempt,d.workspace_id,d.schedule_id,d.generation,d.channel_id

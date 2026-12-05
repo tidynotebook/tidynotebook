@@ -17,7 +17,6 @@ export interface NotificationService {
   readonly name: string;
   readonly description: string;
   readonly notice?: string;
-  readonly allowPrivateHost?: boolean;
   readonly fields: readonly NotificationServiceField[];
   summary(fields: Readonly<Record<string, string>>): string;
   build(
@@ -160,7 +159,6 @@ export const notificationServices: readonly NotificationService[] = [
     kind: 'ntfy',
     name: 'ntfy',
     description: 'Get task reminders through ntfy.',
-    allowPrivateHost: true,
     fields: [
       serverField(
         'For a private server, ask the operator to allow its host.',

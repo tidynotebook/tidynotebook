@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
+import { createServer, request as localRequest } from 'node:http';
 import { json } from 'node:stream/consumers';
 import test from 'node:test';
 import { notificationService, type NotificationMessage } from '@notesapp/core';
@@ -38,19 +38,24 @@ await test('Bark and Gotify send the task link and credentials to a local receiv
   const destinations: string[] = [];
   const transport: ChannelTransport = async (request, signal) => {
     destinations.push(request.url);
-    assert.equal(request.allowPrivateHost, false);
-    const response = await fetch('http://127.0.0.1:' + address.port, {
-      method: 'POST',
-      headers: Object.fromEntries(
-        Object.entries(request.headers).map(([name, value]) => [
-          name,
-          String(value),
-        ]),
-      ),
-      body: new Uint8Array(request.body),
-      signal,
+    assert.equal(request.allowPrivateHost, true);
+    return new Promise((resolve, reject) => {
+      const outgoing = localRequest(
+        {
+          host: '127.0.0.1',
+          port: address.port,
+          method: 'POST',
+          headers: request.headers,
+          signal,
+        },
+        (response) => {
+          response.resume();
+          resolve(channelResponse(response.statusCode ?? 500, undefined));
+        },
+      );
+      outgoing.on('error', reject);
+      outgoing.end(request.body);
     });
-    return channelResponse(response.status, undefined);
   };
   const bark = notificationService('bark');
   const gotify = notificationService('gotify');
@@ -80,6 +85,15 @@ await test('Bark and Gotify send the task link and credentials to a local receiv
     destinations,
     Array.from({ length: 4 }, () => 'https://api.day.app/push'),
   );
+  const customBark = barkAdapter.validate({
+    server: 'https://bark.example/garden',
+    deviceKey: 'example-bark-device-key',
+  });
+  assert.equal(
+    (await barkAdapter.send(message, customBark, signal)).kind,
+    'accepted',
+  );
+  assert.equal(destinations.at(-1), 'https://bark.example/garden/push');
   const gotifyAdapter = createServiceAdapter(gotify, origin, transport);
   const config = gotifyAdapter.validate({
     server: 'https://push.example/volunteers/',

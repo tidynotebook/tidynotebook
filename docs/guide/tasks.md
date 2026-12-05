@@ -67,7 +67,10 @@ service and enter a name for the channel.
   Android notification tray to open the task.
 - **ntfy**. The form suggests a random topic and uses `https://ntfy.sh`.
   Subscribe to the same topic in ntfy. For a protected topic, enter its
-  access token. For a private server, ask the operator to allow the host.
+  access token.
+
+For a private Bark, Gotify, or ntfy server, ask the operator to allow its
+host name.
 
 The service can read the notification. Turn off **Show the task name** to
 send the deadline with the title **Reminder**. Select **Send a test** and

@@ -110,7 +110,9 @@ export function createChannelTransport(
       };
     const hostname = hostnameOf(url);
     const allowPrivate =
-      input.allowPrivateHost === true && privateHosts.includes(hostname);
+      input.kind !== 'webpush' &&
+      input.allowPrivateHost === true &&
+      privateHosts.includes(hostname);
     const refused = {
       kind: 'refused',
       reason: 'The channel address is unavailable.',

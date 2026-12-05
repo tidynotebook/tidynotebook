@@ -16,7 +16,6 @@ import {
   DialogBody,
   LoadingState,
   MoreIcon,
-  MailIcon,
   ListRow,
   Notice,
   Stack,
@@ -133,7 +132,7 @@ export function NotificationSettings() {
     return (
       <Stack key={c.id} gap={2}>
         <ListRow
-          leading={c.kind === 'webpush' ? <BellIcon /> : <MailIcon />}
+          leading={<BellIcon />}
           label={name}
           help={channelHelp}
           stackControlOnPhone
@@ -295,7 +294,7 @@ export function NotificationSettings() {
                 .map((choice) => (
                   <ListRow
                     key={choice.kind}
-                    leading={<MailIcon />}
+                    leading={<BellIcon />}
                     label={choice.name}
                     help={choice.description}
                     control={

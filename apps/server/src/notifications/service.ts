@@ -76,6 +76,7 @@ export function createServiceAdapter(
       if (!click || click.origin !== origin || click.username || click.password)
         return { kind: 'refused', reason: 'The task address is invalid.' };
       let request;
+      let allowPrivateHost;
       try {
         const config = serviceSettings(service, {}, input);
         request = service.build(
@@ -83,6 +84,15 @@ export function createServiceAdapter(
           message,
           click.href,
         );
+        const destination = new URL(request.url).origin;
+        allowPrivateHost = service.fields.some((field) => {
+          const server = config.public[field.key];
+          return (
+            field.destination &&
+            server !== undefined &&
+            destination === URL.parse(server)?.origin
+          );
+        });
       } catch {
         return { kind: 'refused', reason: 'Check the channel settings.' };
       }
@@ -90,7 +100,7 @@ export function createServiceAdapter(
         {
           ...request,
           kind: service.kind,
-          allowPrivateHost: service.allowPrivateHost === true,
+          allowPrivateHost,
           body: Buffer.from(request.body),
         },
         signal,

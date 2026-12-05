@@ -15,12 +15,14 @@ import {
   DialogBody,
   DialogFooter,
   Form,
+  Stack,
   Switch,
   TextField,
   Notice,
   useValidationFocus,
 } from '@notesapp/ui';
 import { SettingsDialog } from './settings-dialog.tsx';
+import { usePhoneSettings } from './settings-section.tsx';
 
 export const serviceTestSent =
   'Test notification sent. If you do not see it, check the app and device notification settings.';
@@ -42,6 +44,7 @@ export function ServiceChannelSettings({
   readonly onClose: () => void;
   readonly onSave: (channel: NotificationChannel) => void;
 }) {
+  const phone = usePhoneSettings();
   const [name, setName] = useState(channel?.name ?? '');
   const [fields, setFields] = useState<NotificationServiceFields>(() =>
     Object.fromEntries(
@@ -174,6 +177,21 @@ export function ServiceChannelSettings({
     }
   }
 
+  const testButton = (
+    <Button
+      variant="secondary"
+      type="button"
+      full={phone}
+      disabled={busy}
+      onClick={(event) => {
+        void submit(true);
+        if (event.currentTarget.form) focusInvalid(event.currentTarget.form);
+      }}
+    >
+      Send a test
+    </Button>
+  );
+
   return (
     <SettingsDialog
       open
@@ -215,7 +233,7 @@ export function ServiceChannelSettings({
             const value = fields[field.key];
             const keepSecret = field.secret && channel && !destinationChanged;
             return (
-              <div className="grid gap-2" key={field.key}>
+              <Stack gap={2} key={field.key}>
                 <TextField
                   id={service.kind + '-' + field.key}
                   label={field.label}
@@ -236,6 +254,7 @@ export function ServiceChannelSettings({
                 />
                 {keepSecret && field.optional && !value && (
                   <Switch
+                    contentEdge
                     label={'Remove the saved ' + field.label.toLowerCase()}
                     checked={value === null}
                     onChange={(checked) =>
@@ -243,10 +262,11 @@ export function ServiceChannelSettings({
                     }
                   />
                 )}
-              </div>
+              </Stack>
             );
           })}
           <Switch
+            contentEdge
             label="Show the task name"
             checked={showTaskName}
             onChange={setShowTaskName}
@@ -259,6 +279,7 @@ export function ServiceChannelSettings({
           {service.notice && (
             <p className="text-secondary text-muted">{service.notice}</p>
           )}
+          {phone && testButton}
           {problem && <Notice tone="problem" message={problem} />}
           {result && <p role="status">{result}</p>}
         </DialogBody>
@@ -266,18 +287,7 @@ export function ServiceChannelSettings({
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button
-            variant="secondary"
-            type="button"
-            disabled={busy}
-            onClick={(event) => {
-              void submit(true);
-              if (event.currentTarget.form)
-                focusInvalid(event.currentTarget.form);
-            }}
-          >
-            Send a test
-          </Button>
+          {!phone && testButton}
           <Button type="submit" disabled={busy}>
             {channel ? 'Save changes' : 'Add channel'}
           </Button>

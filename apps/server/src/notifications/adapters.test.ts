@@ -62,11 +62,16 @@ await test('the channel transport separates public addresses from approved priva
   assert.equal(channelAddressAllowed('1.1.1.1', false), true);
   assert.equal(channelAddressAllowed('2606:4700:4700::1111', false), true);
   const send = createChannelTransport(['192.168.0.1']);
-  for (const kind of ['webpush', 'bark', 'gotify']) {
+  for (const [kind, url, allowPrivateHost] of [
+    ['webpush', 'https://192.168.0.1', true],
+    ['bark', 'https://192.168.0.2', true],
+    ['gotify', 'https://192.168.0.2', true],
+  ] as const) {
     const result = await send(
       {
         kind,
-        url: 'https://192.168.0.1',
+        url,
+        allowPrivateHost,
         body: Buffer.alloc(0),
         headers: {},
       },

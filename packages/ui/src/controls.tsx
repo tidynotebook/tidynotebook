@@ -819,6 +819,7 @@ export function StatusRegion({
 /** A full row switch states its value and any unavailable reason. */
 export function Switch({
   hideLabel = false,
+  contentEdge = false,
   label,
   hint,
   checked,
@@ -826,6 +827,7 @@ export function Switch({
   onChange,
 }: {
   readonly hideLabel?: boolean;
+  readonly contentEdge?: boolean;
   readonly label: string;
   readonly hint?: string;
   readonly checked: boolean;
@@ -857,6 +859,7 @@ export function Switch({
     <ListRow
       as="button"
       density="setting"
+      contentEdge={contentEdge}
       label={label}
       help={hint ? <WrapText>{hint}</WrapText> : undefined}
       helpId={hintId}

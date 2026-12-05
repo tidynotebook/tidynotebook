@@ -115,18 +115,17 @@ contact address and the key pair at startup.
 ## Reminder services
 
 Bark, Gotify, and ntfy use HTTPS. The installation must trust the server's
-TLS certificate. Bark and Gotify addresses must resolve to public IP
-addresses. Web Push also needs public addresses. Tidy Notebook does not
-follow redirects from notification services.
-
-For a private ntfy server, set `NOTESAPP_NOTIFY_PRIVATE_HOSTS` to its exact
-host name. Separate multiple names with commas. The default is empty.
+TLS certificate. These services require public IP addresses by default.
+For a private server, set `NOTESAPP_NOTIFY_PRIVATE_HOSTS` to its exact host
+name. Separate multiple names with commas. The default is empty. Web Push
+always requires a public address. Tidy Notebook does not follow redirects.
 
 When updating a rolling installation, run the migration before you switch
 traffic. Older versions can still read and send browser and ntfy channels.
 After a rollback, Bark and Gotify settings stay saved. They become
 available again when the installation returns to a version that supports
-them.
+them. If a sender is unavailable, its reminders expire 12 hours after
+their scheduled time.
 
 ## Object storage
 
