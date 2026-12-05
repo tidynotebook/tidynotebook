@@ -29,7 +29,7 @@ import {
   workspacePrefix,
   type ObjectStore,
 } from './object-store/index.ts';
-import { contentWriteReserveBytes } from './workspace-store/sync-repository.ts';
+import { contentWriteReserveBytes } from './workspace-store/sync-quota.ts';
 import {
   defaultConnectionTimeoutMs,
   WorkspaceUnavailableError,

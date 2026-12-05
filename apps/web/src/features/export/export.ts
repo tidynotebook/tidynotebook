@@ -273,12 +273,10 @@ export async function downloadAll(
     throw new Error(exportCheckMessage(status));
   }
   const anchor = document.createElement('a');
-  const address = new URL(
-    exportWorkspaceAddress({ workspaceId }),
-    document.baseURI,
+  anchor.href = exportWorkspaceAddress(
+    { workspaceId },
+    part === undefined ? undefined : { part },
   );
-  if (part !== undefined) address.searchParams.set('part', part);
-  anchor.href = address.href;
   // An empty name keeps the name that the answer states.
   anchor.download = '';
   anchor.rel = 'noopener';

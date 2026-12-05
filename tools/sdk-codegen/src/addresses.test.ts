@@ -47,6 +47,7 @@ await test('a marked GET gets a typed builder of its address', () => {
       id: 'exportWorkspace',
       path: '/api/workspaces/{workspaceId}/export',
       pathParameters: ['workspaceId'],
+      queryParameters: [],
     },
   ]);
   const module = emitAddressModule(addresses);
@@ -60,6 +61,22 @@ await test('a marked GET gets a typed builder of its address', () => {
       "`${client.getConfig().baseUrl ?? ''}/api/workspaces/${segment(path.workspaceId)}/export`",
     ),
   );
+});
+
+await test('the browser address can take an optional query parameter', () => {
+  const addresses = readBrowserAddresses(
+    documentOf('get', {
+      [browserAddressExtension]: true,
+      parameters: [
+        workspaceParameter,
+        { name: 'part', in: 'query', schema: { type: 'string' } },
+      ],
+    }),
+  );
+  const module = emitAddressModule(addresses);
+  assert.match(module, /query\?: \{ readonly "part"\?: string/);
+  assert.match(module, /params\.set\("part", query\["part"\]\)/);
+  assert.ok(module.includes('/export${search}`'));
 });
 
 await test('an operation without the mark gets no builder', () => {

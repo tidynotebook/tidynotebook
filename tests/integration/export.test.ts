@@ -737,7 +737,7 @@ await test('an export of more than 1000 notes imports back whole', async () => {
   let part: string | null = 'start';
   for (let index = 0; index < 2; index += 1) {
     assert.ok(part);
-    const query = { part };
+    const query: { part: string } = { part };
     const checked = await inspectWorkspaceExport({
       headers: browser(cookie),
       path: { workspaceId: sourceId },
