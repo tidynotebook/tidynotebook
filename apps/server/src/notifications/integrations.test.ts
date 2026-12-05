@@ -7,13 +7,13 @@ import {
   type NotificationMessage,
   type SendResult,
 } from '@notesapp/core';
-import { createServiceAdapter } from './service.ts';
+import { createServiceAdapter, serviceSettings } from './service.ts';
 import { channelReply, type ChannelRequest } from './transport.ts';
 
 const origin = 'https://notes.example';
 const message: NotificationMessage = {
   title:
-    '🌱 @everyone <!here> <@123> _review_ **notes** `code` [text](https://example.test) & café',
+    '/start@garden_bot 🌱 @everyone <!here> <@123> _review_ **notes** `code` [text](https://example.test/supplies) & café (/help) gardener@example.test',
   body: 'Due tomorrow',
   url: '/w/garden/tasks/upcoming/check-seeds',
   tag: 'task-occurrence',
@@ -21,7 +21,6 @@ const message: NotificationMessage = {
   timestamp: Date.UTC(2026, 11, 6, 9),
 };
 const link = origin + message.url;
-const fullText = message.title + '\n' + message.body;
 const discordUrl =
   'https://discord.com/api/webhooks/123456789/fictional-discord-token';
 const slackUrl =
@@ -180,8 +179,8 @@ await test('Pushover, Telegram, Discord, Slack and Teams send literal text and c
     );
     assert.deepEqual(local.last().body, {
       chat_id: -1001234567890,
-      text: fullText,
-      entities: [{ type: 'pre', offset: 0, length: fullText.length }],
+      text: '/\u200bstart@garden_bot 🌱 @\u200beveryone <!here> <@\u200b123> _review_ **notes** `code` [text](https://example.test/supplies) & café (/\u200bhelp) gardener@example.test\nDue tomorrow',
+      link_preview_options: { is_disabled: true },
       reply_markup: { inline_keyboard: [[{ text: 'Open task', url: link }]] },
     });
   });
@@ -221,7 +220,7 @@ await test('Pushover, Telegram, Discord, Slack and Teams send literal text and c
     ]);
     assert.equal(local.last().outbound.url, slackUrl);
     const escaped =
-      '🌱 @everyone &lt;!here&gt; &lt;@123&gt; _review_ **notes** `code` [text](https://example.test) &amp; café\nDue tomorrow';
+      '/start@garden_bot 🌱 @everyone &lt;!here&gt; &lt;@123&gt; _review_ **notes** `code` [text](https://example.test/supplies) &amp; café (/help) gardener@example.test\nDue tomorrow';
     assert.deepEqual(local.last().body, {
       text: escaped,
       parse: 'none',
@@ -356,4 +355,27 @@ await test('webhook addresses are credentials and vendor fields accept only thei
         /HTTPS/,
       );
   }
+});
+
+await test('an unsigned webhook sends JSON without signing headers', async (t) => {
+  const local = await receiver(t);
+  const provider = local.service('webhook', { webhookUrl });
+  assert.deepEqual(await provider.send([204, ''], 'fixture_delivery'), {
+    kind: 'accepted',
+  });
+  const { outbound, body } = local.last();
+  assert.deepEqual(outbound.headers, { 'Content-Type': 'application/json' });
+  assert.deepEqual(body, {
+    type: 'task.reminder',
+    timestamp: new Date(message.timestamp ?? 0).toISOString(),
+    data: { title: message.title, body: message.body, url: link, priority: 1 },
+  });
+  const service = notificationService('webhook');
+  assert.ok(service);
+  const saved = serviceSettings(service, { webhookUrl, signingSecret });
+  assert.deepEqual(serviceSettings(service, {}, saved), saved);
+  assert.deepEqual(
+    serviceSettings(service, { signingSecret: null }, saved),
+    provider.config,
+  );
 });

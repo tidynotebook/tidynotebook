@@ -3,7 +3,7 @@ import type { NotificationMessage, SendResult } from './notifications.ts';
 export interface NotificationServiceResponse {
   readonly status: number;
   readonly body: string;
-  header(name: string): string | undefined;
+  readonly header: (name: string) => string | undefined;
 }
 
 export interface NotificationServiceField {
@@ -25,7 +25,9 @@ export interface NotificationService {
   readonly notice?: string;
   readonly fields: readonly NotificationServiceField[];
   summary?(fields: Readonly<Record<string, string>>): string;
-  response?(reply: NotificationServiceResponse): SendResult | undefined;
+  readonly response?: (
+    reply: NotificationServiceResponse,
+  ) => SendResult | undefined;
   build(
     field: (key: string) => string,
     message: NotificationMessage,
@@ -360,13 +362,16 @@ export const notificationServices: readonly NotificationService[] = [
     ],
     build(field, message, click) {
       const chat = field('chatId');
-      const text = message.title + '\n' + message.body;
+      // Telegram detects mentions and commands even without a parse mode.
+      const text = (message.title + '\n' + message.body)
+        .replace(/(?<![\p{L}\p{N}_])@(?=[A-Za-z0-9_])/gu, '@\u200b')
+        .replace(/(?<![\p{L}\p{N}_/<>])\/(?=[A-Za-z0-9_])/gu, '/\u200b');
       return jsonRequest(
         'https://api.telegram.org/bot' + field('botToken') + '/sendMessage',
         {
           chat_id: chat.startsWith('@') ? chat : Number(chat),
           text,
-          entities: [{ type: 'pre', offset: 0, length: text.length }],
+          link_preview_options: { is_disabled: true },
           reply_markup: {
             inline_keyboard: [[{ text: 'Open task', url: click }]],
           },
@@ -544,20 +549,21 @@ export const notificationServices: readonly NotificationService[] = [
   {
     kind: 'webhook',
     name: 'Webhook',
-    description:
-      'Send task reminders to an HTTPS address with a webhook signature.',
+    description: 'Send task reminders to an HTTPS address.',
     fields: [
       webhookField('Enter the HTTPS address that receives your webhook.'),
       {
         key: 'signingSecret',
         label: 'Signing secret',
-        help: 'Enter a Standard Webhooks secret that starts with whsec_.',
+        help: 'Leave this empty unless your receiver verifies Standard Webhooks signatures. For signed requests, enter a secret that starts with whsec_.',
         invalid: 'Enter whsec_ followed by 24 to 64 random bytes in base64.',
         secret: true,
+        optional: true,
         normalize: signingSecret,
       },
     ],
     build(field, message, click) {
+      const secret = field('signingSecret');
       return {
         ...jsonRequest(field('webhookUrl'), {
           type: 'task.reminder',
@@ -569,7 +575,7 @@ export const notificationServices: readonly NotificationService[] = [
             priority: message.priority,
           },
         }),
-        signingSecret: field('signingSecret'),
+        ...(secret ? { signingSecret: secret } : {}),
       };
     },
   },

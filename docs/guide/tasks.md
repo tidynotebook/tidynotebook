@@ -84,8 +84,9 @@ service and enter a name for the channel.
   a chat or channel. Select a trigger that allows anyone to call it, then
   copy the workflow's webhook address.
   [Teams Workflows](https://support.microsoft.com/en-gb/workflows/send-messages-in-teams-using-incoming-webhooks)
-- **Webhook**. Enter the HTTPS address of your receiver and a
-  Standard Webhooks signing secret. See [Receive a signed webhook](#receive-a-signed-webhook).
+- **Webhook**. Enter the HTTPS address of your receiver. Add a signing
+  secret if the receiver verifies Standard Webhooks signatures.
+  See [Receive a webhook](#receive-a-webhook).
 
 Bark, Gotify, ntfy, and Webhook use public addresses by default. For a
 private server, ask the operator to allow its host name. See
@@ -98,15 +99,16 @@ check the notification app. Select **Add channel** to save the channel.
 Use the channel menu to edit or remove it. If you change servers, enter
 credentials for the new server.
 
-### Receive a signed webhook
-
-Use a signing secret that starts with `whsec_`, followed by 24 to 64 random
-bytes in base64. Set the same secret in Tidy Notebook and in your receiver.
-Keep the webhook address and the signing secret private.
+### Receive a webhook
 
 Tidy Notebook sends a JSON POST with a `task.reminder` event. The
 `timestamp` is the scheduled time. The `data` object contains `title`,
-`body`, `url`, and `priority`. The request includes `webhook-id`,
+`body`, `url`, and `priority`. Keep the webhook address private.
+
+Leave the signing secret empty if your receiver accepts unsigned requests.
+If your receiver verifies Standard Webhooks signatures, set the same secret
+in Tidy Notebook and in your receiver. Use `whsec_` followed by 24 to 64
+random bytes in base64. Signed requests include `webhook-id`,
 `webhook-timestamp`, and `webhook-signature`. Verify these headers against
 the raw request body. Use `webhook-id` to identify repeat attempts.
 [Standard Webhooks specification](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md)
