@@ -184,12 +184,13 @@ Before the first claim in a rolling upgrade, use the hosting platform's
 deployment inventory to identify the replicas and images that can serve
 Billing. With the operator token, call
 `GET /api/operator/hosted-plan-writer` at the Core application origin or the
-configured private operator address. Compare each response's build and
-replica with the serving inventory. Repeated answers from one replica count
-once. Wait for the expected capability from every serving replica before
-you enable the fence. Keep delivery on the legacy path if a replica is
-missing, a request fails, or a response has no valid capability. An older
-Core can respond with HTTP 404 or HTTP 400 on the private address.
+configured private operator address. Each response must include
+`replicaId`, `deploymentId`, and `buildCommit`, and all three must match the
+serving inventory. Repeated answers from one replica count once. Wait for
+the expected capability from every serving replica before you enable the
+fence. Keep delivery on the legacy path if a replica is missing, a request
+fails, or a response has a missing identifier or invalid capability. An
+older Core can respond with HTTP 404 or HTTP 400 on the private address.
 
 ## Roll back a hosted plan writer
 
