@@ -18,6 +18,10 @@ export const searchWorkspaceLimit = 10;
 // Leave room for the complete-result fields of the modern SDK.
 const resultMetadataBytes = 256;
 export const idSchema = { type: 'string', format: 'uuid' } as const;
+
+export function toolTitle(name: string): string {
+  return name.charAt(0).toUpperCase() + name.slice(1).replaceAll('_', ' ');
+}
 export const offsetSchema = {
   type: 'integer',
   minimum: 0,
@@ -206,6 +210,7 @@ export function readTool(
   return {
     definition: {
       ...definition,
+      title: definition.title ?? toolTitle(definition.name),
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,

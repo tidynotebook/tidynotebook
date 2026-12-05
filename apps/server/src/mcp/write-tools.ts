@@ -37,6 +37,7 @@ import {
   result,
   text,
   ToolFailure,
+  toolTitle,
 } from './read-support.ts';
 
 const documents = createDocumentService();
@@ -172,6 +173,7 @@ export function writeTool(
   return {
     definition: {
       ...definition,
+      title: definition.title ?? toolTitle(definition.name),
       outputSchema,
       annotations: {
         readOnlyHint: false,
@@ -584,6 +586,7 @@ const trashNote = writeTool(
 const deleteNote = writeTool(
   {
     name: 'delete_note',
+    title: 'Move a note to or from Trash',
     description:
       'Move a note version to Trash. Set action to restore and use the deleted version from list_notes with trash set to true to bring it back. Repeat the same input to retry a lost response.',
     inputSchema: objectSchema(

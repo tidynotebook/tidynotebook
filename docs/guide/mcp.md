@@ -132,6 +132,25 @@ The older `offset` mode reads the first 100 backlinks.
 Keep passwords, tokens and sign-in callback URLs out of notes and issue
 reports. Report the client version and the failed step instead.
 
+## Refresh the tool list after a server update
+
+An open session can keep an earlier tool list. For example, an earlier
+workspace list can send `offset` when the server expects `cursor`.
+
+- In Claude Code, reconnect the server from `/mcp` and start the request again.
+- In Codex CLI, start a new session and check the tools in `/mcp`.
+- For a custom connection in ChatGPT, open the connection in Plugins, select
+  **Refresh**, and then start a new chat.
+
+For a published ChatGPT or Codex plugin, OpenAI keeps the published definition
+of a changed tool until its checks pass. The publisher can check the live
+definition in the submission portal.
+
+When you maintain an MCP server, keep the previous tool inputs and results
+compatible during the update. If the change needs an incompatible schema,
+give it a new tool name. Keep the earlier tool available while clients move
+to the new one.
+
 ## Choose the access
 
 For Notes, **Read** lets the assistant list your workspaces and notes, read notes

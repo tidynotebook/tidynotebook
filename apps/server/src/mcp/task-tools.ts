@@ -747,6 +747,7 @@ const completeTask = taskWriteTool(
 const deleteTask = taskWriteTool(
   {
     name: 'delete_task',
+    title: 'Move a task to or from Trash',
     description:
       'Move a task to Trash, or set action to restore to bring it back. Use the revision from list_tasks or the last write as seenRevision. Repeat the same input to retry a lost response.',
     inputSchema: objectSchema(

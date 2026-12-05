@@ -122,6 +122,8 @@ await test('the production registry pins the scopes and operations of every note
     ],
   );
   for (const tool of mcpTools) {
+    assert.match(tool.definition.title ?? '', /^[A-Z][^_]+$/);
+    assert.ok(tool.definition.name.length <= 64);
     assert.equal(tool.definition.inputSchema.type, 'object');
     assert.equal(tool.definition.outputSchema?.type, 'object');
     assert.deepEqual(tool.definition.annotations, {
