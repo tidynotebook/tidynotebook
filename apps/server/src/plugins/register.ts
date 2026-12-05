@@ -169,6 +169,7 @@ export function noContent(status: number): HandlerResult {
 export type OperationHandler = (
   request: FastifyRequest,
   reply: FastifyReply,
+  checkRateLimit?: () => Promise<void>,
 ) => Promise<HandlerResult>;
 
 /**
@@ -585,8 +586,7 @@ export type RouteBodyLimits = {
 /**
  * The body bound of one operation, or `null` for the bound of the instance.
  *
- * `config.limits` names every value. The instance bound of `app.ts` covers
- * every route that this function does not name.
+ * The instance applies its default body limit to routes without a specific bound.
  */
 export function routeBodyLimit(
   id: string,
@@ -594,6 +594,7 @@ export function routeBodyLimit(
 ): number | null {
   if (id === 'uploadAttachment') return limits.uploadBodyBytes;
   if (id === 'sendWorkspaceImportPart') return limits.importPartBytes;
+  if (id === 'recordNotificationReceipt') return 256;
   return null;
 }
 
@@ -793,6 +794,12 @@ export function registerOperations(
       .filter((operation) => operation.method === 'head')
       .map((operation) => toRoutePath(operation.path)),
   );
+  const limitReceipt = app.rateLimit({
+    max: rateLimit.max,
+    timeWindow: rateLimit.windowSeconds * 1000,
+    keyGenerator: (request) =>
+      `${attemptAddress(request.ip)}notification-receipt`,
+  });
   for (const operation of served) {
     const schema: FastifySchema = {
       params: operation.request.params,
@@ -859,7 +866,15 @@ export function registerOperations(
       ],
       schema,
       handler: async (request, reply) => {
-        const result = await handler(request, reply);
+        const result = await handler(
+          request,
+          reply,
+          operation.id === 'recordNotificationReceipt'
+            ? async () => {
+                await limitReceipt.call(app, request, reply);
+              }
+            : undefined,
+        );
         checkHandlerResult(request, operation.id, result);
         reply.status(result.status);
         for (const [name, value] of result.headers ?? [])

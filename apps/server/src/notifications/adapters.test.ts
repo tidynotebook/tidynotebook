@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createECDH, randomBytes } from 'node:crypto';
+import { createServer, request as httpRequest } from 'node:http';
+import { once } from 'node:events';
 import {
   channelAddressAllowed,
   channelLookup,
@@ -81,10 +83,94 @@ await test('the channel transport separates public addresses from approved priva
   }
   assert.equal(channelResponse(302, undefined).kind, 'refused');
   assert.equal(channelResponse(410, undefined).kind, 'gone');
+  assert.equal(channelResponse(400, undefined).kind, 'refused');
+  assert.deepEqual(channelResponse(503, undefined), { kind: 'retry' });
   assert.deepEqual(channelResponse(429, '120'), {
     kind: 'retry',
     afterSeconds: 120,
   });
+});
+
+await test('an expired request records a timeout without a provider response', async () => {
+  const send = createChannelTransport([]);
+  const signal = AbortSignal.abort(
+    new DOMException('Test timeout', 'TimeoutError'),
+  );
+  assert.deepEqual(
+    await send(
+      {
+        kind: 'webpush',
+        url: 'https://push.example.com/test',
+        body: Buffer.alloc(0),
+        headers: {},
+      },
+      signal,
+    ),
+    { kind: 'retry', failure: 'timeout' },
+  );
+});
+
+await test('an abort after the TLS gate returns the resend before the request sends', async (t) => {
+  let requests = 0;
+  const server = createServer((_request, reply) => {
+    requests++;
+    reply.writeHead(201).end();
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const send = createChannelTransport([], (_url, options, respond) => {
+    const outgoing = httpRequest(
+      {
+        host: '127.0.0.1',
+        port: address.port,
+        agent: false,
+        method: options.method,
+        signal: options.signal,
+      },
+      respond,
+    );
+    outgoing.on('socket', (socket) => {
+      socket.on('connect', () => socket.emit('secureConnect'));
+    });
+    return outgoing;
+  });
+  const input = {
+    kind: 'webpush',
+    url: 'https://push.example.com/test',
+    body: Buffer.from('message'),
+    headers: {},
+  };
+  const abort = new AbortController();
+  let cancelled = 0;
+  assert.deepEqual(
+    await send(input, abort.signal, async () => {
+      assert.equal(requests, 0);
+      abort.abort();
+      return async () => {
+        cancelled++;
+      };
+    }),
+    { kind: 'retry', failure: 'timeout' },
+  );
+  assert.equal(cancelled, 1);
+  assert.equal(requests, 0);
+
+  assert.equal(
+    (
+      await send(input, AbortSignal.timeout(1000), async () => {
+        assert.equal(requests, 0);
+        return async () => {
+          cancelled++;
+        };
+      })
+    ).kind,
+    'accepted',
+  );
+  assert.equal(requests, 1);
+  assert.equal(cancelled, 1);
 });
 await test('the socket receives a single checked DNS answer and rejects mixed public and private answers', async () => {
   let lookups = 0;
@@ -155,6 +241,45 @@ await test('Web Push encrypts the payload and signs the request before it reache
     'gone',
   );
   assert.equal(calls, 1);
+});
+
+await test('Web Push groups retries for one delivery without grouping separate reminders', async () => {
+  const vapid = { ...pair(), subject: 'mailto:admin@example.com' };
+  const topics: unknown[] = [];
+  let started = 0;
+  const adapter = createWebPushAdapter(
+    vapid,
+    async ({ headers }, _signal, beforeRequest) => {
+      await beforeRequest?.();
+      topics.push(headers['Topic']);
+      return { kind: 'accepted' };
+    },
+  );
+  const config = adapter.validate({
+    browser: 'Browser',
+    endpoint: 'https://push.example.com/test',
+    keys: {
+      auth: randomBytes(16).toString('base64url'),
+      p256dh: pair().publicKey,
+    },
+  });
+  const message = {
+    title: 'Reminder',
+    body: 'Due 09:00',
+    url: '/',
+    tag: 'task',
+    priority: 4,
+  } as const;
+  const signal = new AbortController().signal;
+  for (const delivery of ['first', 'first', 'second']) {
+    await adapter.send(message, config, signal, delivery, async () => {
+      started += 1;
+    });
+  }
+  assert.equal(started, 3);
+  assert.match(String(topics[0]), /^[A-Za-z0-9_-]{32}$/);
+  assert.equal(topics[0], topics[1]);
+  assert.notEqual(topics[0], topics[2]);
 });
 
 await test('Web Push requests immediate delivery at every task priority and keeps the reminder expiry', async (t) => {

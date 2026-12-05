@@ -1,4 +1,4 @@
-import { ECDH } from 'node:crypto';
+import { createHash, ECDH } from 'node:crypto';
 import { generateRequestDetails } from 'web-push';
 import type { ChannelAdapter } from '@notesapp/core';
 import { readProperty } from '../values.ts';
@@ -48,7 +48,7 @@ export function createWebPushAdapter(
         },
       };
     },
-    async send(message, config, signal) {
+    async send(message, config, signal, deliveryId, beforeRequest) {
       if (
         readProperty(config.secret, 'applicationServerKey') !== vapid.publicKey
       )
@@ -64,6 +64,12 @@ export function createWebPushAdapter(
       if (ttl <= 0) return { kind: 'retry' };
       let details;
       try {
+        const topic = deliveryId
+          ? createHash('sha256')
+              .update(deliveryId)
+              .digest('base64url')
+              .slice(0, 32)
+          : undefined;
         details = generateRequestDetails(
           subscription(config.secret),
           JSON.stringify(message),
@@ -71,6 +77,7 @@ export function createWebPushAdapter(
             TTL: ttl,
             urgency: 'high',
             vapidDetails: vapid,
+            ...(topic ? { topic } : {}),
           },
         );
       } catch {
@@ -87,6 +94,7 @@ export function createWebPushAdapter(
           body: details.body,
         },
         signal,
+        beforeRequest,
       );
     },
   };

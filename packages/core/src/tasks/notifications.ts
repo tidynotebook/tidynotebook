@@ -8,11 +8,16 @@ export interface NotificationMessage {
   readonly priority: Priority;
   readonly timestamp?: number;
   readonly badge?: number;
+  readonly receipt?: string;
 }
 
 export type SendResult = (
-  | { readonly kind: 'accepted' }
-  | { readonly kind: 'retry'; readonly afterSeconds?: number }
+  | { readonly kind: 'accepted'; readonly receiptExpected?: boolean }
+  | {
+      readonly kind: 'retry';
+      readonly afterSeconds?: number;
+      readonly failure?: 'timeout' | 'network';
+    }
   | { readonly kind: 'gone' | 'refused'; readonly reason: string }
 ) & { readonly statusCode?: number | undefined };
 
@@ -34,21 +39,40 @@ export interface ChannelAdapter<Signal> {
     config: NotificationConfig,
     signal: Signal,
     deliveryId?: string,
+    beforeRequest?: () => Promise<void | (() => Promise<void>)>,
   ): Promise<SendResult>;
 }
 
 export interface Dispatch {
   readonly kind: string;
   readonly deliveryId?: string;
+  readonly receiptId?: string | null;
+  readonly received?: boolean;
+  readonly receiptResend?: boolean;
   readonly message: NotificationMessage;
   readonly publicConfig: unknown;
   readonly sealedConfig: string;
 }
 
+export interface NotificationHealth {
+  readonly overdueSchedules: number;
+  readonly overdueDeliveries: number;
+  readonly missedSchedules: number;
+  readonly failedAttempts: number;
+  readonly deadLetters: number;
+  readonly acceptedWithoutReceipt: number;
+  readonly monitoredReceipts: number;
+  readonly monitoredReceiptGaps: number;
+  readonly receiptResends: number;
+  readonly maxDispatchLagSeconds: number;
+}
+
 export interface NotificationWork {
   computeSchedules(): Promise<number>;
   planDueSchedules(): Promise<number>;
-  claimDelivery(): Promise<string | null>;
+  claimDelivery(allowReceiptResends?: boolean): Promise<string | null>;
   beginDispatch(token: string): Promise<Dispatch | null>;
+  startReceiptResend(token: string): Promise<boolean>;
+  cancelReceiptResend(token: string): Promise<void>;
   recordDeliveryResult(token: string, result: SendResult): Promise<void>;
 }

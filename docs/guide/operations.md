@@ -557,12 +557,62 @@ container log, and the age of the newest backup archive.
 
 ### Reminder delivery diagnostics
 
+The server commits the reminder schedule with the task write. Workers claim
+due deliveries with a 60-second lease. Each send has a 20-second timeout. A
+worker can take over after a lease expires. The attempt log marks an unfinished
+send as uncertain, because the provider might have received it.
+
+A committed reminder can catch up for 12 hours after its due time. A newly set
+reminder can be up to five minutes in the past. A temporary delivery failure
+uses an increasing retry delay with random variation and honors a provider's
+minimum delay. Provider retries stop after 12 attempts or when the next attempt
+would fall outside the 12-hour window. Permanent delivery failures stop at
+once. The delivery keeps its final state and reason for diagnosis.
+
+Retries use the same delivery key. A Web Push service can replace a queued
+copy with the same key. The browser uses the key to replace a matching alert
+that is visible. A webhook receiver can use the `webhook-id` header to detect
+retries. A provider that cannot detect duplicates can deliver twice after an
+uncertain send.
+
 Use a read-only database connection with operator access to inspect the
 `notification_attempts` table. A row contains the delivery identifiers, attempt
 number, scheduled time, dispatch start and finish times, outcome, and HTTP
 status when the service returned one. Task text, subscription addresses, and
 credentials are absent. A provider acceptance confirms the server handoff.
-The phone's display time comes from the device.
+For Web Push, `notification_deliveries.received_at` records the receipt from
+the browser after its service worker completes the display request. This
+confirms the request to the device, which controls how and when it alerts the
+person. Legacy service workers and other notification services can report
+provider acceptance only.
+
+After a subscription returns a receipt, the server can resend a later alert
+once if Web Push accepts it and no receipt arrives within two minutes. The
+resend must start within the 12-hour window. The service worker stores the
+occurrence key in IndexedDB after the display request succeeds. A repeated push uses the
+same tag and asks the browser to replace the alert without sound or vibration.
+It returns the receipt again. The service worker keeps keys for 24 hours and
+removes expired keys when it records a key. The attempt log and the health
+event count the resend when the worker starts the provider request. If the HTTPS
+connection closes before the request is sent, the worker can claim the resend
+again. A valid
+late receipt confirms delivery even after the delivery reached the dead letter
+state. The receipt route limits requests per address and reuses recent receipt
+results.
+
+The `notifications.health` log event gives counts for late, failed and dead
+letter deliveries, and accepted Web Push deliveries without a receipt. The
+`/health/reminders` route gives an HTTP status for a monitor. It returns 503
+for a reminder more than two minutes late, a missed schedule or dead letter in
+the last hour, or at least three failed or uncertain attempts in 15 minutes.
+The route also returns 503 if its most recent sample is more than 90 seconds
+old. The response has no notification or account data.
+
+The health event counts all Web Push handoffs without a receipt. The alarm
+uses handoffs from subscriptions that previously returned a receipt. It
+returns 503 when at least three receipts are missing and at least half of
+those handoffs have no receipt. It checks handoffs from five minutes to one
+hour ago so a resend has time to finish.
 
 The reminder planner removes attempt rows after seven days. Deleting a
 delivery also removes its attempt rows. If a diagnostics write fails, the

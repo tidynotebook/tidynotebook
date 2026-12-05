@@ -72,6 +72,8 @@ import {
   startNotificationJobs,
 } from './jobs/notifications.ts';
 import { notificationProviders } from './notifications/providers.ts';
+import { startNotificationHealth } from './notifications/health.ts';
+import { createNotificationReceipts } from './notifications/receipts.ts';
 import { seedWelcomeNote } from './auth/welcome-note.ts';
 import { readProperty } from './values.ts';
 import { createMcpProtocol } from './mcp/protocol.ts';
@@ -850,6 +852,12 @@ async function composeApp(
     config.notifications,
     config.origin,
   );
+  const notificationWork = openNotificationWork(
+    config.databaseUrl,
+    notifications.adapters.map((adapter) => adapter.kind),
+  );
+  opened.push(() => notificationWork.close());
+  const receipts = createNotificationReceipts(config.authSecret);
   opened.push(() => identity.close());
   if (config.disableScheduledAccountRemoval)
     await identity.disableScheduledAccountRemoval();
@@ -1081,6 +1089,7 @@ async function composeApp(
     handlers: {
       ...createHandlers(config, probes, {
         channelProviders: notifications.providers,
+        recordNotificationReceipt: (id) => notificationWork.recordReceipt(id),
         store: identity,
         settings,
         verifyPassword: (authUserId, password) =>
@@ -1355,16 +1364,18 @@ async function composeApp(
   // it listens, so no stream can miss a commit that follows its admission.
   liveCluster.start();
   gateway.start();
-  const notificationWork = openNotificationWork(
-    config.databaseUrl,
-    notifications.adapters.map((adapter) => adapter.kind),
+  const stopNotificationHealth = startNotificationHealth(
+    app,
+    () => notificationWork.health(),
+    (health) => logger.emit('notifications.health', health),
   );
-  opened.push(() => notificationWork.close());
+  opened.push(stopNotificationHealth);
   const stopNotifications = startNotificationJobs(
     createNotificationJobs(
       notificationWork,
       notifications.adapters,
       createNotificationChannelSeal(config.authSecret),
+      receipts.issue,
     ),
     (job) => logger.emit('maintenance.failed', { job }),
   );
@@ -1381,6 +1392,7 @@ async function composeApp(
         await liveCluster.close();
         clearInterval(cleanupTimer);
         await stopNotifications();
+        await stopNotificationHealth();
         await notificationWork.close();
         await auth.close();
         await authPool.end();

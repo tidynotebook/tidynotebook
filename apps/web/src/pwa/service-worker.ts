@@ -36,6 +36,7 @@ import {
   type NotificationClients,
   type PushScope,
 } from './push-message.ts';
+import { createReminderDisplays } from './reminder-displays.ts';
 import {
   forEachBounded,
   isCacheableAsset,
@@ -58,6 +59,7 @@ type WorkerRegistration = PushScope['registration'] & {
 
 type WorkerScope = {
   readonly location: { readonly origin: string };
+  readonly indexedDB: IDBFactory;
   readonly caches: CacheStorage;
   readonly clients: NotificationClients;
   readonly navigator: PushScope['navigator'];
@@ -107,6 +109,7 @@ type ExtendableMessageEvent = ExtendableEvent & {
 };
 
 declare const self: WorkerScope;
+const displayReminder = createReminderDisplays(self.indexedDB);
 
 /**
  * The addresses of this build, written by the build step.
@@ -385,14 +388,19 @@ self.addEventListener('push', (event) => {
     payload = null;
   }
   event.waitUntil(
-    showPushMessage(payload, self, {
-      icon:
-        precacheUrls.find((path) => /\/icon-192[-.]/.test(path)) ??
-        '/icon-192.png',
-      badge:
-        precacheUrls.find((path) => /\/badge-96[-.]/.test(path)) ??
-        '/badge-96.png',
-    }),
+    showPushMessage(
+      payload,
+      self,
+      {
+        icon:
+          precacheUrls.find((path) => /\/icon-192[-.]/.test(path)) ??
+          '/icon-192.png',
+        badge:
+          precacheUrls.find((path) => /\/badge-96[-.]/.test(path)) ??
+          '/badge-96.png',
+      },
+      displayReminder,
+    ),
   );
 });
 

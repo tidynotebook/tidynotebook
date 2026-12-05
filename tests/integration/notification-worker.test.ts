@@ -12,6 +12,7 @@ import {
   openIdentityStore,
   openNotificationWork,
   openWorkspaceStore,
+  runMigrations,
   withCredentials,
 } from '@notesapp/storage-server';
 import {
@@ -19,9 +20,12 @@ import {
   openSession,
   seedWorkspace,
   memberActor,
+  testIdentityPassword,
+  testPassword,
 } from './support/database.ts';
+import { migrationsBefore } from './support/earlier-schema.ts';
 
-await test('the notification worker can only use the five job operations', async (t) => {
+await test('the notification worker can only use the job, receipt and health operations', async (t) => {
   const database = await createDisposableDatabase();
   const worker = await openSession(notificationWorkerUrl(database.runtimeUrl));
   const app = await openSession(database.runtimeUrl);
@@ -43,12 +47,18 @@ await test('the notification worker can only use the five job operations', async
     grants.map((g) => g.name),
     [
       'begin_dispatch',
+      'cancel_receipt_resend',
+      'claim_deliveries',
       'claim_deliveries',
       'claim_deliveries',
       'compute_schedules',
+      'notification_delivery_health',
       'plan_due_schedules',
       'record_delivery_result',
       'record_delivery_result',
+      'record_delivery_result',
+      'record_notification_receipt',
+      'start_receipt_resend',
     ],
   );
   assert.deepEqual(
@@ -135,9 +145,10 @@ await test('a reminder keeps its generation and its deliveries across device zon
     task = randomUUID();
   const sql = await openSession(database.migrationUrl);
   const jobs = openNotificationWork(database.runtimeUrl, ['test']);
+  const secondWorker = openNotificationWork(database.runtimeUrl, ['test']);
   t.after(async () => {
     try {
-      await Promise.all([sql.close(), jobs.close()]);
+      await Promise.all([sql.close(), jobs.close(), secondWorker.close()]);
     } finally {
       await database.destroy();
     }
@@ -191,7 +202,7 @@ await test('a reminder keeps its generation and its deliveries across device zon
   assert.equal(planned[0]?.generation, 1);
   const claims = await Promise.all([
     jobs.claimDelivery(),
-    jobs.claimDelivery(),
+    secondWorker.claimDelivery(),
   ]);
   assert.equal(claims.filter(Boolean).length, 1);
   const first = claims.find((token) => token !== null);
@@ -375,6 +386,10 @@ await test('dispatch checks task and channel changes, expires claims, retries an
     "update notification_deliveries set claim_expiry=now()-interval '1 second'",
   );
   const replacement = await claim();
+  assert.deepEqual(
+    await sql.query('select outcome,failure_kind from notification_attempts'),
+    [{ outcome: 'uncertain', failure_kind: 'lease_expired' }],
+  );
   await jobs.recordDeliveryResult(original, {
     kind: 'gone',
     reason: 'Expired',
@@ -417,10 +432,11 @@ await test('dispatch checks task and channel changes, expires claims, retries an
     await sql.query('select enabled from notification_channels'),
     [{ enabled: true }],
   );
-  await sql.query(
-    "update notification_deliveries set claim_expiry=now()-interval '1 second'",
+  assert.equal(await jobs.claimDelivery(), null);
+  assert.deepEqual(
+    await sql.query('select state,outcome_reason from notification_deliveries'),
+    [{ state: 'cancelled', outcome_reason: 'channel_changed' }],
   );
-  assert.equal(await jobs.beginDispatch(await claim()), null);
 
   const second = randomUUID();
   await sql.query(
@@ -483,6 +499,200 @@ await test('the schedule resolves local clock gaps and folds at the same minute 
     );
     assert.equal(rows[0]?.instant.getTime(), resolveTaskTime(date, time, zone));
   }
+});
+
+await test('provider timeout and 5xx retry with jitter, while a permanent 4xx stays in the dead letter state', async (t) => {
+  const db = await createDisposableDatabase();
+  const sql = await openSession(db.migrationUrl);
+  const work = openNotificationWork(db.runtimeUrl, ['webpush']);
+  t.after(async () => {
+    try {
+      await Promise.all([work.close(), sql.close()]);
+    } finally {
+      await db.destroy();
+    }
+  });
+  const space = randomUUID(),
+    owner = randomUUID(),
+    task = randomUUID();
+  await seedWorkspace(db, space, [{ accountId: owner, role: 'owner' }]);
+  await sql.query(
+    `insert into account_preferences(account_id,time_zone)
+    values($1,'UTC') on conflict(account_id) do update set time_zone='UTC'`,
+    [owner],
+  );
+  await sql.query(
+    `insert into tasks(workspace_id,id,title,occurrence_id,position,assignee_id,created_by,revision,field_revisions,due_date,due_time)
+    values($1,$2,'Review',gen_random_uuid(),'a',$3,$3,1,'{}',(now() at time zone 'UTC')::date,
+      to_char(now() at time zone 'UTC','HH24:MI'))`,
+    [space, task, owner],
+  );
+  await sql.query(
+    `insert into task_reminders(workspace_id,task_id,id,kind) values($1,$2,gen_random_uuid(),'automatic')`,
+    [space, task],
+  );
+  await sql.query(
+    `insert into notification_channels(account_id,id,kind,name,public_config,sealed_config)
+    values($1,gen_random_uuid(),'webpush','Device','{}','sealed')`,
+    [owner],
+  );
+  await work.computeSchedules();
+  assert.equal(await work.planDueSchedules(), 1);
+
+  async function nextDelivery() {
+    const token = await work.claimDelivery();
+    assert.ok(token);
+    const dispatch = await work.beginDispatch(token);
+    assert.ok(dispatch?.receiptId);
+    return { token, id: dispatch.deliveryId, receipt: dispatch.receiptId };
+  }
+  function range(min: number, max: number) {
+    return sql.query(
+      `select state,next_attempt between now()+make_interval(secs=>$1)
+      and now()+make_interval(secs=>$2) as waits from notification_deliveries`,
+      [min, max],
+    );
+  }
+  const first = await nextDelivery();
+  await work.recordDeliveryResult(first.token, {
+    kind: 'retry',
+    failure: 'timeout',
+  });
+  assert.deepEqual(await range(14, 31), [{ state: 'retry', waits: true }]);
+  assert.equal(await work.claimDelivery(), null);
+  await sql.query('update notification_deliveries set next_attempt=now()');
+  const second = await nextDelivery();
+  assert.equal(second.id, first.id);
+  assert.equal(second.receipt, first.receipt);
+  await work.recordDeliveryResult(second.token, {
+    kind: 'retry',
+    statusCode: 503,
+  });
+  assert.deepEqual(await range(29, 61), [{ state: 'retry', waits: true }]);
+  await sql.query('update notification_deliveries set next_attempt=now()');
+  const third = await nextDelivery();
+  await work.recordDeliveryResult(third.token, {
+    kind: 'refused',
+    statusCode: 400,
+    reason: 'Refused.',
+  });
+  assert.deepEqual(
+    await sql.query('select state,outcome_reason from notification_deliveries'),
+    [{ state: 'dead_letter', outcome_reason: 'provider_refused' }],
+  );
+  await work.planDueSchedules();
+  assert.equal(await work.claimDelivery(), null);
+  assert.equal((await work.health())?.deadLetters, 1);
+  assert.deepEqual(
+    await sql.query(
+      'select outcome,status_code,failure_kind from notification_attempts order by attempt',
+    ),
+    [
+      { outcome: 'retry', status_code: null, failure_kind: 'timeout' },
+      { outcome: 'retry', status_code: 503, failure_kind: null },
+      { outcome: 'refused', status_code: 400, failure_kind: null },
+    ],
+  );
+});
+
+await test('an upgrade preserves an in-flight claim and a queued delivery', async (t) => {
+  const earlier = await migrationsBefore('0066_durable_reminder_delivery');
+  t.after(() => earlier.remove());
+  const db = await createDisposableDatabase({
+    migrationsFolder: earlier.folder,
+  });
+  const sql = await openSession(db.migrationUrl);
+  const legacy = await openSession(notificationWorkerUrl(db.runtimeUrl));
+  const work = openNotificationWork(db.runtimeUrl, ['webpush']);
+  t.after(async () => {
+    try {
+      await Promise.all([work.close(), legacy.close(), sql.close()]);
+    } finally {
+      await db.destroy();
+    }
+  });
+  const owner = randomUUID(),
+    space = randomUUID(),
+    task = randomUUID();
+  await seedWorkspace(db, space, [{ accountId: owner, role: 'owner' }]);
+  await sql.query(
+    `insert into account_preferences(account_id,time_zone) values($1,'UTC')
+    on conflict(account_id) do update set time_zone='UTC'`,
+    [owner],
+  );
+  await sql.query(
+    `insert into tasks(workspace_id,id,title,occurrence_id,position,assignee_id,created_by,
+    revision,field_revisions,due_date,due_time)
+    values($1,$2,'Review',gen_random_uuid(),'a',$3,$3,1,'{}',(now() at time zone 'UTC')::date,
+      to_char(now() at time zone 'UTC','HH24:MI'))`,
+    [space, task, owner],
+  );
+  await sql.query(
+    `insert into task_reminders(workspace_id,task_id,id,kind) values($1,$2,gen_random_uuid(),'automatic')`,
+    [space, task],
+  );
+  await sql.query(
+    `insert into notification_channels(account_id,id,kind,name,public_config,sealed_config)
+    values($1,gen_random_uuid(),'webpush','Browser','{}','sealed'),($1,gen_random_uuid(),'ntfy','Phone','{}','sealed')`,
+    [owner],
+  );
+  await legacy.query('select public.compute_schedules()');
+  await legacy.query('select public.plan_due_schedules()');
+  const [first] = await legacy.query<{ token: string }>(
+    "select public.claim_deliveries(array['ntfy']) as token",
+  );
+  assert.ok(first?.token);
+  await legacy.query('select public.begin_dispatch($1)', [first.token]);
+  const [oldBrowser] = await legacy.query<{ token: string }>(
+    "select public.claim_deliveries(array['webpush']) as token",
+  );
+  assert.ok(oldBrowser?.token);
+  const [oldDispatch] = await legacy.query<{
+    dispatch: { message: { tag: string } };
+  }>('select public.begin_dispatch($1) as dispatch', [oldBrowser.token]);
+  assert.ok(oldDispatch?.dispatch);
+
+  await runMigrations({
+    databaseUrl: db.migrationUrl,
+    documents: createDocumentService(),
+    runtimePassword: testPassword(),
+    authPassword: testIdentityPassword(),
+  });
+  await legacy.query(
+    "select public.record_delivery_result($1,'accepted',null,null,200)",
+    [first.token],
+  );
+  await sql.query(
+    "update notification_deliveries set claim_expiry=now()-interval '1 second' where claim_token=$1",
+    [oldBrowser.token],
+  );
+
+  const token = await work.claimDelivery();
+  assert.ok(token);
+  const dispatch = await work.beginDispatch(token);
+  assert.ok(dispatch?.receiptId);
+  assert.equal(dispatch.message.tag, oldDispatch.dispatch.message.tag);
+  await work.recordReceipt(dispatch.receiptId);
+  await work.recordDeliveryResult(token, { kind: 'accepted', statusCode: 201 });
+  const receipts = () =>
+    sql.query<{ received_at: Date | null }>(
+      `select received_at from notification_deliveries where receipt_id=$1`,
+      [dispatch.receiptId],
+    );
+  const [receipt] = await receipts();
+  assert.ok(receipt?.received_at instanceof Date);
+  await work.recordReceipt(dispatch.receiptId);
+  assert.deepEqual(await receipts(), [receipt]);
+  assert.deepEqual(
+    await sql.query(
+      'select outcome,status_code from notification_attempts where status_code is not null order by status_code',
+    ),
+    [
+      { outcome: 'accepted', status_code: 200 },
+      { outcome: 'accepted', status_code: 201 },
+    ],
+  );
+  assert.equal(await work.claimDelivery(), null);
 });
 
 await test('each worker takes one account request and a bounded batch from one workspace', async (t) => {
@@ -610,10 +820,10 @@ await test('a task change that commits before dispatch cancels the claim', async
   }
 });
 
-await test('new and changed instants have five minutes of grace, and a pending schedule survives a short outage', async (t) => {
+await test('a restarted worker catches up on committed reminders within twelve hours of their due time', async (t) => {
   const db = await createDisposableDatabase(),
     sql = await openSession(db.migrationUrl);
-  const work = openNotificationWork(db.runtimeUrl, ['test']);
+  let work = openNotificationWork(db.runtimeUrl, ['test']);
   t.after(async () => {
     try {
       await Promise.all([work.close(), sql.close()]);
@@ -772,17 +982,34 @@ await test('new and changed instants have five minutes of grace, and a pending s
     ]),
     [{ state: 'stale' }],
   );
-  // Advance the stored pending instant to reproduce the time the planner missed during an outage.
+  await work.close();
   await sql.query(
-    "update reminder_schedule set state='pending',instant=now()-interval '2 hours' where task_id=$1",
-    [ids.get(2)],
+    `update reminder_schedule set state='pending', instant=now() -
+      case when task_id=$1 then interval '2 hours' else interval '13 hours' end
+      where task_id in ($1,$2)`,
+    [ids.get(2), ids.get(-60)],
   );
-  assert.equal(await work.planDueSchedules(), 1);
+  work = openNotificationWork(db.runtimeUrl, ['test']);
+  assert.equal(await work.planDueSchedules(), 2);
   assert.deepEqual(
     await sql.query('select state from reminder_schedule where task_id=$1', [
       ids.get(2),
     ]),
     [{ state: 'planned' }],
+  );
+  assert.deepEqual(
+    await sql.query(
+      'select state,outcome_reason from reminder_schedule where task_id=$1',
+      [ids.get(-60)],
+    ),
+    [{ state: 'stale', outcome_reason: 'missed_window' }],
+  );
+  assert.equal((await work.health())?.missedSchedules, 1);
+  const catchUpToken = await work.claimDelivery();
+  assert.ok(catchUpToken);
+  assert.match(
+    (await work.beginDispatch(catchUpToken))?.message.url ?? '',
+    new RegExp(ids.get(2) + '$'),
   );
 });
 
@@ -1084,6 +1311,7 @@ await test('a reminder expires while its browser push sender is unavailable', as
     "update reminder_schedule set instant=now()-interval '12 hours 1 minute'",
   );
   assert.equal(await withoutPush.claimDelivery(), null);
-  assert.deepEqual(await deliveries(), []);
+  await withoutPush.planDueSchedules();
+  assert.deepEqual(await deliveries(), [{ state: 'dead_letter' }]);
   assert.equal(await withPush.claimDelivery(), null);
 });
