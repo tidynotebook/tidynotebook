@@ -2034,7 +2034,7 @@ export const sharedDefinitions: JsonSchema = {
           "type": "string",
           "minLength": 1,
           "maxLength": 8192,
-          "pattern": "^[A-Za-z0-9_-]+$"
+          "pattern": "^[A-Za-z0-9_-]+(\\.[a-f0-9]{64})?$"
         }
       },
       "additionalProperties": false
@@ -9574,6 +9574,14 @@ export const operations: readonly OperationEntry[] = [
         }
       },
       {
+        "status": 409,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
         "status": 422,
         "mediaType": "application/problem+json",
         "schema": {
@@ -14899,6 +14907,14 @@ export const operations: readonly OperationEntry[] = [
       },
       {
         "status": 404,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 409,
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",

@@ -922,7 +922,8 @@ export type LocalStore = {
    * `errorCode` is optional, so a caller that does not know why the server
    * refused the mutation keeps the stored reason.
    *
-   * In the same transaction, each unsent save that names a revision of the
+   * The parked state and its recovery copies are written in one transaction.
+   * In that transaction, each unsent save that names a revision of the
    * parked mutation as its parent takes the parent of that revision, so no
    * later save builds on a revision that the server does not hold, and each
    * earlier parked mutation that this one supersedes leaves with its
@@ -931,7 +932,10 @@ export type LocalStore = {
   markConflict(
     accountId: string,
     mutationId: string,
-    details?: { readonly errorCode?: string | null },
+    details?: {
+      readonly errorCode?: string | null;
+      readonly recovery?: readonly RecoveryInput[];
+    },
   ): Promise<void>;
 
   /**

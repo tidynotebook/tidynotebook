@@ -725,13 +725,54 @@ await test('an export of more than 1000 notes imports back whole', async () => {
     );
     assert.equal(accepted.ok, true, JSON.stringify(accepted));
   }
-  const exported = await exportWorkspace({
+  const header = 'notesapp-export-part';
+  const exportRequest = {
     headers: browser(cookie),
     path: { workspaceId: sourceId },
+  };
+  const checked = await inspectWorkspaceExport({
+    ...exportRequest,
+    query: { part: 'start' },
   });
+  const stalePart = responseOf(checked.response).headers.get(header);
+  assert.ok(stalePart);
+  const firstId = '00000000-0000-4000-8000-000000000001';
+  const inserted = await commitChangeset(
+    content,
+    owner,
+    {
+      workspaceId: sourceId,
+      mutationId: randomUUID(),
+      deviceId: 'integration-seed',
+      expectedHeads: { [firstId]: null },
+      revisions: [
+        {
+          id: randomUUID(),
+          fileId: firstId,
+          parents: [],
+          path: 'added-after-check.md',
+          deleted: false,
+          content: workspaceText('# Added after check\n', 1),
+          clientTime: '2026-10-02T00:00:00.000Z',
+          message: null,
+          restoredFrom: null,
+        },
+      ],
+    },
+    'export-insert-after-check',
+  );
+  assert.equal(inserted.ok, true, JSON.stringify(inserted));
+  const refused = await exportWorkspace({
+    ...exportRequest,
+    query: { part: stalePart },
+  });
+  assert.equal(responseOf(refused.response).status, 409);
+  assert.equal(readProperty(refused.error, 'code'), 'export_part_changed');
+
+  const exported = await exportWorkspace(exportRequest);
   const archive = await archiveBytes(exported.data);
   const entries = readArchive(archive);
-  assert.equal(entries.size, count + metadataPaths.length);
+  assert.equal(entries.size, count + 1 + metadataPaths.length);
 
   const partEntries = new Map<string, Buffer>();
   let part: string | null = 'start';
@@ -743,10 +784,11 @@ await test('an export of more than 1000 notes imports back whole', async () => {
       path: { workspaceId: sourceId },
       query,
     });
+    const checkedPart = responseOf(checked.response).headers.get(header);
+    assert.ok(checkedPart);
     const downloaded = await exportWorkspace({
-      headers: browser(cookie),
-      path: { workspaceId: sourceId },
-      query,
+      ...exportRequest,
+      query: { part: checkedPart },
     });
     assert.equal(downloaded.error, undefined);
     part = responseOf(checked.response).headers.get(
@@ -784,7 +826,7 @@ await test('an export of more than 1000 notes imports back whole', async () => {
   });
   assert.equal(imported.error, undefined, JSON.stringify(imported.error));
   assert.deepEqual(imported.data, {
-    notes: count,
+    notes: count + 1,
     attachments: 0,
     skipped: { files: 0, kinds: [] },
   });

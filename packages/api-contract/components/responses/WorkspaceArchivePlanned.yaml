@@ -12,6 +12,11 @@ headers:
     schema:
       type: string
       maxLength: 1024
+  notesapp-export-part:
+    description: Cursor to download the same part that this request checked.
+    schema:
+      type: string
+      maxLength: 8192
   notesapp-next-export-part:
     description: Cursor for the next part. Absent when this is the last part.
     schema:

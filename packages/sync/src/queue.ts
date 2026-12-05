@@ -28,7 +28,13 @@ import type {
   NoteRefusal,
 } from '@notesapp/core';
 import { generateUUID } from '@notesapp/core';
-import type { Draft, LocalStore, QueueEntry } from './local-port.ts';
+import {
+  LocalStorageError,
+  type Draft,
+  type LocalStore,
+  type QueueEntry,
+  type RecoveryInput,
+} from './local-port.ts';
 import { createNote } from './create-note.ts';
 import type { ProtocolFit } from './protocol.ts';
 
@@ -139,7 +145,6 @@ export type SyncNotice =
 /** What submission and download need from their environment. */
 export type SyncContext = {
   readonly syncVersion?: number;
-  readonly preserveQuotaRefusals?: boolean;
   /**
    * The engine that runs this pass, which owns the snapshot it stages, so a
    * staging never removes a plan of another engine (record 0176).
@@ -369,16 +374,11 @@ type SubmissionAction = 'preserve' | 'leave' | 'paused' | 'access-lost';
  * `preserve` as well, and `submitSingle` recovers it before it parks the
  * entry.
  */
-function submissionAction(
-  problem: Problem,
-  preserveQuotaRefusals: boolean,
-): SubmissionAction {
+function submissionAction(problem: Problem): SubmissionAction {
   if (problem.status === 401) return 'paused';
   if (problem.status === 403 || problem.status === 404) return 'access-lost';
   if (problem.status === 413)
-    return preserveQuotaRefusals && problem.code === 'quota_exceeded'
-      ? 'preserve'
-      : 'leave';
+    return problem.code === 'managed_quota_exceeded' ? 'preserve' : 'leave';
   if (isLockedRefusal(problem)) return 'leave';
   return 'preserve';
 }
@@ -409,21 +409,20 @@ export async function parkRefusedSave(
   noteRefusal: NoteRefusal | null = null,
 ): Promise<void> {
   const workspaceId = entry.input.workspaceId;
-  await local.markConflict(accountId, entry.input.mutationId, {
-    errorCode: code,
-  });
+  const recovery: RecoveryInput[] = [];
   for (const revision of entry.input.revisions) {
     if (revision.content.kind !== 'markdown') continue;
-    // The save carries work, so its text comes from the checkpoint that
-    // froze it. A checkpoint that this device no longer holds keeps nothing
-    // to show, and the entry stays parked with its reason.
     const text = await local.readRevisionText(
       accountId,
       workspaceId,
       revision.id,
     );
-    if (text === null) continue;
-    await local.addRecovery(accountId, workspaceId, {
+    if (text === null)
+      throw new LocalStorageError(
+        'corrupt',
+        'a refused save has no checkpoint text',
+      );
+    recovery.push({
       fileId: revision.fileId,
       path: revision.path,
       text,
@@ -433,6 +432,10 @@ export async function parkRefusedSave(
       mutationId: entry.input.mutationId,
     });
   }
+  await local.markConflict(accountId, entry.input.mutationId, {
+    errorCode: code,
+    recovery,
+  });
 }
 
 /**
@@ -851,10 +854,7 @@ async function submitBatch(
     });
     return 'done';
   }
-  const action = submissionAction(
-    outcome.problem,
-    ctx.preserveQuotaRefusals === true,
-  );
+  const action = submissionAction(outcome.problem);
   if (action === 'paused') return 'paused';
   if (action === 'access-lost') return 'access-lost';
   if (isLockedRefusal(outcome.problem))
@@ -923,10 +923,7 @@ async function submitSingle(
     });
     return 'done';
   }
-  const action = submissionAction(
-    outcome.problem,
-    ctx.preserveQuotaRefusals === true,
-  );
+  const action = submissionAction(outcome.problem);
   if (action === 'paused') return 'paused';
   if (action === 'access-lost') return 'access-lost';
   if (isLockedRefusal(outcome.problem))

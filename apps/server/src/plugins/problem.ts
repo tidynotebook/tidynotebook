@@ -56,6 +56,7 @@ export type ProblemCode =
   | 'archive_too_many_files'
   | 'archive_too_large'
   | 'export_too_large'
+  | 'export_part_changed'
   | 'archive_job_running'
   | 'archive_jobs_busy'
   | 'storage_full'
@@ -71,6 +72,7 @@ export type ProblemCode =
   | 'sync_protocol_unsupported'
   | 'notices_unavailable'
   | 'quota_exceeded'
+  | 'managed_quota_exceeded'
   | 'rate_limited'
   | 'route_not_found'
   | 'not_ready'
@@ -175,6 +177,7 @@ const titles: Readonly<Record<ProblemCode, string>> = {
     'The archive holds more files than one import can take.',
   archive_too_large:
     'The files of the archive are larger than one import can take.',
+  export_part_changed: 'The export part changed. Download this part again.',
   export_too_large: 'The workspace holds more than one zip archive can take.',
   archive_job_running: 'An import or an export of this account runs now.',
   archive_jobs_busy:
@@ -184,6 +187,8 @@ const titles: Readonly<Record<ProblemCode, string>> = {
   too_many_files: 'The change rewrites more files than one request may hold.',
   unrenderable_note: 'The note cannot be read as Markdown.',
   quota_exceeded: 'The account has no room left for new content.',
+  managed_quota_exceeded:
+    'The workspace is out of storage. Ask the owner to free space or change plans, then retry.',
   last_administrator:
     'The installation keeps at least one enabled administrator.',
   member_limit: 'The workspace member limit would be exceeded.',
@@ -489,6 +494,13 @@ export class ExportTooLargeError extends Error {
   }
 }
 
+export class ExportPartChangedError extends Error {
+  constructor() {
+    super(titles.export_part_changed);
+    this.name = 'ExportPartChangedError';
+  }
+}
+
 /**
  * An expected outcome of a content operation, on its way out of the boundary.
  *
@@ -562,6 +574,7 @@ const domainStatus: Readonly<
     code: 'published_link_unavailable',
   },
   quota: { status: 413, code: 'quota_exceeded' },
+  managed_quota: { status: 413, code: 'managed_quota_exceeded' },
   last_administrator: { status: 409, code: 'last_administrator' },
   member_limit: { status: 403, code: 'member_limit' },
   collaboration_off: { status: 403, code: 'collaboration_off' },
@@ -652,6 +665,7 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
   // arrives as `PublishedLinkUnavailableError` read the same.
   published_link_unavailable: 'This link is not available.',
   quota: 'The account has no room left for new content.',
+  managed_quota: titles.managed_quota_exceeded,
   last_administrator:
     'The change would leave the installation with no enabled administrator.',
   member_limit: 'The workspace member limit would be exceeded.',
@@ -1120,6 +1134,13 @@ export function classifyError(error: unknown): {
       detail: error.message,
       issues: [],
       noteRefusal: error.refusal,
+    };
+  if (error instanceof ExportPartChangedError)
+    return {
+      status: 409,
+      code: 'export_part_changed',
+      detail: error.message,
+      issues: [],
     };
   if (error instanceof ExportTooLargeError)
     return {

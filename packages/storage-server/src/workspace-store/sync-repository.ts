@@ -606,21 +606,21 @@ async function writeChangeset(
     (usage.textLimitBytes !== null &&
       usage.textBytes + textBytes > usage.textLimitBytes - reserve);
   let reclaiming = false;
-  if (
-    aboveQuota &&
-    control &&
-    textBytes <= contentWriteReserveBytes &&
-    locked.every((row) => !row.deleted) &&
-    locked.length === fileIds.length &&
-    input.revisions.length === fileIds.length
-  ) {
+  if (aboveQuota) {
     const check = await client.query<{ enabled: boolean }>(
       'select notesapp_allows_quota_cleanup($1) as enabled',
       [workspaceId],
     );
-    reclaiming = check.rows[0]?.enabled === true;
+    const managed = check.rows[0]?.enabled === true;
+    reclaiming =
+      managed &&
+      control &&
+      textBytes <= contentWriteReserveBytes &&
+      locked.every((row) => !row.deleted) &&
+      locked.length === fileIds.length &&
+      input.revisions.length === fileIds.length;
+    if (!reclaiming) return fail(managed ? 'managed_quota' : 'quota', fileIds);
   }
-  if (aboveQuota && !reclaiming) return fail('quota', fileIds);
   // The runtime role holds no UPDATE right on the usage or the cursor record,
   // so both changes go through a membership checked function of the schema
   // owner. A member can therefore not raise its own quota or reset the commit
