@@ -4100,6 +4100,61 @@
       }
     },
     "/api/operator/hosted-plan-writer": {
+      "get": {
+        "operationId": "readOperatorHostedPlanWriterCapability",
+        "summary": "Read the hosted plan writer fence capability.",
+        "description": "Reports the protocol that this Core process serves. Reading it does not claim an epoch.",
+        "tags": [
+          "operator"
+        ],
+        "security": [
+          {
+            "operatorToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The writer fence protocol of this Core process.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "writerFence"
+                  ],
+                  "properties": {
+                    "writerFence": {
+                      "type": "integer",
+                      "const": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/OperatorNotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      },
       "post": {
         "operationId": "claimOperatorHostedPlanWriter",
         "summary": "Issue the next hosted plan writer epoch.",

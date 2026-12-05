@@ -140,6 +140,13 @@ export function createOperatorHandlers(
         ),
       ),
 
+    readOperatorHostedPlanWriterCapability:
+      async (): Promise<HandlerResult> => ({
+        status: 200,
+        mediaType: jsonMediaType,
+        body: { writerFence: 1 },
+      }),
+
     claimOperatorHostedPlanWriter: async (): Promise<HandlerResult> => ({
       status: 200,
       mediaType: jsonMediaType,

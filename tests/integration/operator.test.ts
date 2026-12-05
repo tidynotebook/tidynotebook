@@ -32,6 +32,7 @@ import {
   openAccountPortal,
   readOperatorAccount,
   readOperatorAccountSeats,
+  readOperatorHostedPlanWriterCapability,
   readOperatorTotals,
   redeemAccountHandoff,
   registerAccount,
@@ -1286,6 +1287,16 @@ await test('the hosted plan is private, revision-bound, and independent of its d
 });
 
 await test('the hosted plan writer epoch fences former workers and legacy writes', async () => {
+  const unauthenticatedCapability =
+    await readOperatorHostedPlanWriterCapability({
+      headers: admin,
+    });
+  assert.equal(unauthenticatedCapability.response?.status, 401);
+  const capability = await readOperatorHostedPlanWriterCapability({
+    headers: operator,
+  });
+  assert.equal(capability.response?.status, 200);
+  assert.deepEqual(capability.data, { writerFence: 1 });
   const someone = await member();
   const path = { accountId: someone.accountId };
   const before = await readOperatorAccount({ headers: operator, path });
