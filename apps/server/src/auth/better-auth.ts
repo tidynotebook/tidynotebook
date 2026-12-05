@@ -1597,7 +1597,7 @@ function oauthRequestRefusal(
       !/^[A-Za-z0-9_-]{43}$/.test(fields.get('code_challenge') ?? '')
     )
       return oauthFailure('invalid_request');
-    if (!oauthScopeAllowed(fields.get('scope') ?? ''))
+    if (fields.has('scope') && !oauthScopeAllowed(fields.get('scope') ?? ''))
       return oauthFailure('invalid_scope');
   }
   if (path.endsWith('/consent') || path.endsWith('/continue')) {

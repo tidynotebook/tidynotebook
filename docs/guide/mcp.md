@@ -70,6 +70,8 @@ on 25 October 2026.
    its identity. **Not verified** means the client registers itself. The page
    also warns when your answer goes to an app on this computer.
 3. Choose **No access**, **Read** or **Read and write** for Notes and Tasks.
+   New apps, including apps marked **Not verified**, start with **Read and
+   write** where the app requests it or uses the server default.
    **Read only** gives read access to each requested area. **Everything
    asked** selects the full request. Give access to at least one area to continue.
 4. Select **Allow** to give access. Select **Cancel** if you do not want to give
@@ -83,9 +85,7 @@ locked.
 
 ## Check the connection
 
-If the consent page offers an access choice, choose **Read only** for the first
-check. Ask the assistant: "Use Tidy Notebook to list my workspaces. Do not
-create or change any notes." The assistant uses
+Ask the assistant to list your Tidy Notebook workspaces. The assistant uses
 `list_workspaces`. Check that the names match your account.
 
 To give an app more access later, start a new authorization request from
