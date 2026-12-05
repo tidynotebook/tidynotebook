@@ -92,11 +92,13 @@ jobs:
           pnpm contract:lint
           pnpm generated:check
           pnpm typecheck
-          node tools/check-mcp-contract.mjs --fetch-release
           pnpm lint
           pnpm perf:bundle
           wait "$format_pid"
           trap - EXIT
+      - name: Check MCP tool compatibility
+        if: needs.scope.outputs.source == 'true'
+        run: node tools/check-mcp-contract.mjs --fetch-release
 
   unit:
     name: Unit ${{ matrix.shard }}/3
