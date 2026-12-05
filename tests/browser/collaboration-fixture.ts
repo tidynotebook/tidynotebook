@@ -10,7 +10,7 @@ import {
   deleteWorkspace,
   getAccount,
   getFile,
-  type AccountControlsInput,
+  type AccountControlsUpdate,
   listAccounts,
   listFiles,
   listHistory,
@@ -220,7 +220,7 @@ export async function collaborationFixture(
   assert.ok(ownerAccount.data, JSON.stringify(ownerAccount.error));
 
   async function setOwnerControls(
-    change: Omit<AccountControlsInput, 'revision'>,
+    change: Omit<AccountControlsUpdate, 'revision'>,
   ) {
     const accounts = await listAccounts({ headers: admin });
     const account = accounts.data?.accounts.find(
