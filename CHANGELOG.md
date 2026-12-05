@@ -7,6 +7,20 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.34.0 - 2026-12-05
+
+### Added
+
+- Hosted accounts can view their plan, billing status, and usage in **Settings > Plan and billing** when the operator enables the display. The account menu shows the current plan, and upgrade actions appear where the plan limits a feature. ([PR 804](https://github.com/tidynotebook/tidynotebook/pull/804))
+
+### Fixed
+
+- Show the task deadline date in reminder messages for tasks with a deadline. ([PR 803](https://github.com/tidynotebook/tidynotebook/pull/803))
+
+### Operator changes
+
+- Run database migrations `0062` and `0063` before switching traffic. The hosted plan display defaults to off. ([PR 803](https://github.com/tidynotebook/tidynotebook/pull/803), [PR 804](https://github.com/tidynotebook/tidynotebook/pull/804))
+
 ## 0.33.1 - 2026-12-05
 
 ### Added
