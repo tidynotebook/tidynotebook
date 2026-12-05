@@ -162,6 +162,16 @@
   --spacing: 0.25rem;
   --spacing-header: 2.75rem;
   --spacing-touch-target: 2.75rem;
+  --spacing-note-list-marker: calc(4 * var(--spacing));
+  --spacing-note-list-gap: calc(1.5 * var(--spacing));
+  --spacing-note-list-indent: calc(
+    var(--spacing-note-list-marker) + var(--spacing-note-list-gap)
+  );
+  --spacing-note-list-item: calc(0.5 * var(--spacing));
+  --spacing-note-list-marker-offset: calc(
+    (1lh - var(--spacing-note-list-marker)) / 2
+  );
+  --leading-note-list: 1.4;
   /* Center the 16 px checklist mark on the letters beside it. */
   --alignment-note-task: calc(0.5cap - 2 * var(--spacing));
   --spacing-touch-header: calc(
@@ -533,6 +543,7 @@
 @custom-variant content-th (& th);
 @custom-variant content-ul (& ul);
 @custom-variant content-task-list-item (& .task-list-item);
+@custom-variant content-published-task-marker (& li.task-list-item > :is(input, .notes-task-mark), & li.task-list-item > p:first-child > :is(input, .notes-task-mark));
 @custom-variant content-notes-task-mark (& .notes-task-mark);
 @custom-variant content-ol (& ol);
 @custom-variant content-pre (& pre);

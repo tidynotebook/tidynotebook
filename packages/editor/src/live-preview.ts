@@ -75,6 +75,7 @@ import {
   listMarkerOf,
   selectionShowsMarker,
   taskBoxClassName,
+  taskHitClassName,
   type ListMarker,
 } from './list-marker.ts';
 import { noteMarkdown, parsedWhole } from './language.ts';
@@ -459,7 +460,10 @@ class TaskCheckboxWidget extends WidgetType {
     this.updateInput(box);
     const shell = document.createElement('span');
     shell.className = taskBoxClassName;
-    shell.append(box, taskCheckMark());
+    const hit = document.createElement('span');
+    hit.className = taskHitClassName;
+    hit.setAttribute('aria-hidden', 'true');
+    shell.append(hit, box, taskCheckMark());
     const toggle = (): void => {
       if (view.state.readOnly) return;
       const spec = taskToggleAt(view.state, view.posAtDOM(shell));
@@ -886,6 +890,33 @@ export function buildPreview(
       );
   };
 
+  // Blank source lines separate loose Markdown items. Keep them editable
+  // while the selection is there and use the regular task gap in the preview.
+  const compactTaskSeparator = (item: SyntaxNode, lineNumber: number): void => {
+    let before = lineNumber - 1;
+    while (before > 0 && /^[ \t]*$/.test(doc.line(before).text)) before -= 1;
+    if (before === 0 || before === lineNumber - 1) return;
+    const firstBlank = doc.line(before + 1).from;
+    const lastBlank = doc.line(lineNumber - 1).to;
+    if (touches(firstBlank, lastBlank)) return;
+    const previous = doc.line(before);
+    let previousItem: SyntaxNode | null = syntaxTree(state).resolveInner(
+      previous.from + previous.text.trimEnd().length,
+      -1,
+    );
+    while (previousItem !== null && previousItem.name !== 'ListItem')
+      previousItem = previousItem.parent;
+    if (previousItem === null || !listMarkerOf(state, previousItem)?.task)
+      return;
+    const list = item.parent;
+    if (
+      list !== null &&
+      list.from <= previousItem.from &&
+      previousItem.to <= list.to
+    )
+      lineClass(firstBlank, lastBlank, 'cm-np-task-separator');
+  };
+
   /**
    * Puts the marker of one list item beside its text instead of above it.
    *
@@ -896,26 +927,43 @@ export function buildPreview(
    * holds the text. The body is a cell of its own, so every wrapped line
    * starts on the first letter of the item.
    *
-   * The lead takes the width of what is in it, so the alignment follows the
-   * real marker at any depth: the source spaces of a nested item, the drawn
-   * bullet, the number of an ordered item, and the task box with the gap it
-   * carries. No rule states a distance, and nothing here measures the text.
-   *
    * Only the line that carries the marker is a row. A later line of the same
    * item already holds its own indentation in the source, and a table row
    * inside an item keeps the leading cell that `tableLeadMark` gives it.
    */
-  const hangingIndent = (item: SyntaxNode): void => {
+  const hangingIndent = (item: SyntaxNode, depth: number): void => {
     const marker = listMarkerOf(state, item);
     if (marker === null) return;
     const line = doc.lineAt(marker.lineFrom);
     const content = marker.contentFrom;
     lineClass(line.from, line.from, 'cm-np-list-line');
+    if (marker.task !== null) compactTaskSeparator(item, line.number);
+    const showsSource =
+      selectionShowsMarker(marker, selection) ||
+      (marker.task === null &&
+        marker.ordered &&
+        touches(marker.markFrom, marker.markTo));
+    const useListIndent =
+      !showsSource &&
+      !(selection.from < marker.markFrom && selection.to > line.from) &&
+      /^[ \t]*$/.test(doc.sliceString(line.from, marker.markFrom));
+    if (useListIndent) hide(line.from, marker.markFrom);
+    if (!showsSource) {
+      if (marker.task !== null) hide(marker.markTo, marker.task.from);
+      hide(marker.task?.to ?? marker.markTo, content);
+    }
     // Both cells are inclusive (`cellMark`): the drawn marker at the start
     // of the line stays in the lead, and a formula that opens the text or
     // the hidden marks of a bold word that ends it stay in the body.
     if (content > line.from)
-      cells.push(cellMark(['cm-np-list-lead']).range(line.from, content));
+      cells.push(
+        cellMark(
+          ['cm-np-list-lead'],
+          useListIndent && depth > 1
+            ? { style: `--cm-np-list-depth: ${String(depth - 1)}` }
+            : undefined,
+        ).range(line.from, content),
+      );
     if (line.to > content)
       cells.push(cellMark(['cm-np-list-body']).range(content, line.to));
   };
@@ -1168,19 +1216,26 @@ export function buildPreview(
 
     if (name === 'ListItem') {
       const ordered = parent === 'OrderedList';
+      const depth = depthOf('BulletList', 'OrderedList');
       report({
         kind: 'list-item',
-        depth: depthOf('BulletList', 'OrderedList'),
+        depth,
         ordered,
         value: ordered ? orderedValue(node.node) : null,
       });
-      hangingIndent(node.node);
+      hangingIndent(node.node, depth);
       return true;
     }
 
     if (name === 'ListMark') {
       const text = doc.sliceString(node.from, node.to);
       const item = node.node.parent;
+      const marker = item === null ? null : listMarkerOf(state, item);
+      if (marker !== null && marker.task !== null) {
+        if (selectionShowsMarker(marker, selection)) dim(node.from, node.to);
+        else hide(node.from, node.to);
+        return false;
+      }
       if (/^\d+[.)]$/.test(text)) {
         // The item keeps the final label while its text is edited. The numeric
         // source returns only when the selection touches the marker itself,
@@ -1206,16 +1261,9 @@ export function buildPreview(
       // A bullet is drawn at every caret once a space follows it, and its
       // source comes back only while a range covers the marker (record
       // 0132). Until the space arrives it is the `-` the person typed.
-      const marker = item === null ? null : listMarkerOf(state, item);
       if (marker === null || !drawnAtEveryCaret(marker)) return false;
       if (selectionShowsMarker(marker, selection)) {
         dim(node.from, node.to);
-        return false;
-      }
-      // The bullet of a task item is the stem of its box, so it hides with
-      // the box and the item never grows a second marker.
-      if (marker.task !== null) {
-        hide(node.from, node.to);
         return false;
       }
       items.push(

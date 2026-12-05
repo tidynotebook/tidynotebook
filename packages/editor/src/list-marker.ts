@@ -29,6 +29,7 @@ import type { SyntaxNode } from '@lezer/common';
 
 /** The class of the shell of a task box, which owns its own events. */
 export const taskBoxClassName = 'cm-np-task-box';
+export const taskHitClassName = 'cm-np-task-hit';
 
 /** Where the marker of one list item stands on its first line. */
 export type ListMarker = {
@@ -186,8 +187,8 @@ export function drawnPrefixAt(
  * the touch becomes a scroll or a long press of its own, so no distance or
  * time is guessed here.
  *
- * `place` names the document position of one tap on `element`, or null for a
- * tap this listener leaves to the browser. The returned function stops it.
+ * `place` gives a document position when the tap should move the caret.
+ * The returned function removes the listeners.
  */
 function followTaps(
   view: EditorView,
@@ -237,6 +238,37 @@ function followTaps(
   };
 }
 
+/** Split any overlap midway between the centers of the two task targets. */
+function tapTaskTarget(
+  view: EditorView,
+  event: TouchEvent,
+  { clientX, clientY }: Touch,
+): boolean {
+  if (view.state.readOnly) return false;
+  let closest: HTMLElement | null = null;
+  let distance = Infinity;
+  for (const hit of view.contentDOM.querySelectorAll<HTMLElement>(
+    `.${taskHitClassName}`,
+  )) {
+    const { left, top, right, bottom } = hit.getBoundingClientRect();
+    if (
+      clientX < left ||
+      clientX >= right ||
+      clientY < top ||
+      clientY >= bottom
+    )
+      continue;
+    const offset = Math.abs(clientY - (top + bottom) / 2);
+    if (offset >= distance) continue;
+    closest = hit;
+    distance = offset;
+  }
+  if (closest === null) return false;
+  event.preventDefault();
+  closest.click();
+  return true;
+}
+
 /**
  * The taps on the editor itself.
  *
@@ -253,6 +285,14 @@ const markerTap = ViewPlugin.define((view) => ({
     if (!view.contentDOM.contains(target) && target !== view.scrollDOM)
       return null;
     if (target.closest(`.${taskBoxClassName}`) !== null) return null;
+    // A nested task target can extend over the text of the item above it.
+    const line = target.closest('.cm-line');
+    const overText =
+      target.closest('.cm-np-list-body') !== null ||
+      (line !== null &&
+        !line.classList.contains('cm-np-list-line') &&
+        line.textContent !== '');
+    if (!overText && tapTaskTarget(view, event, touch)) return null;
     return view.posAtCoords({ x: touch.clientX, y: touch.clientY });
   }),
 }));
@@ -277,6 +317,7 @@ export function takeMarginTaps(
     const box = view.scrollDOM.getBoundingClientRect();
     if (touch.clientX >= box.left) return null;
     if (touch.clientY < box.top || touch.clientY > box.bottom) return null;
+    if (tapTaskTarget(view, event, touch)) return null;
     return view.posAtCoords({ x: box.left, y: touch.clientY }, false);
   });
 }

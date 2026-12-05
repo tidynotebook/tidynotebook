@@ -54,6 +54,7 @@ import {
   codeTokenClasses,
   orderedMarkerStyle,
   orderedMarkerStyles,
+  renderMarkdown,
 } from '@notesapp/markdown';
 import { devicePaletteRoot } from '../../apps/web/src/lib/first-paint.ts';
 import { loadCompiler, webRequire } from './support/tailwind.ts';
@@ -223,6 +224,9 @@ await test('every class of the published document reaches the stylesheet', async
     'h1 {\n    font-size: var(--text-note-h1);',
     'code {\n    font-size: var(--text-note-mono);',
     'ul {\n    list-style-type: disc;',
+    ':is(ul, ol) {\n    padding-inline-start: var(--spacing-note-list-indent);',
+    ':is(ul, ol) {\n    --tw-leading: var(--leading-note-list);\n    line-height: var(--leading-note-list);',
+    'li {\n    margin-block: var(--spacing-note-list-item);',
     'table {\n    border-collapse: collapse;',
   ])
     assert.ok(css.includes(rule), rule);
@@ -283,6 +287,31 @@ await test('the published page draws what the live preview draws', async () => {
   assert.ok(!css.includes('th {\n    text-align: left;'));
   // A table no longer fills the column.
   assert.ok(!css.includes('table {\n    width: 100%;'));
+});
+
+await test('only task items compact the paragraphs of a loose list', async () => {
+  const css = await buildCss(publishedDocumentClasses);
+  assert.match(css, / p \{\s*margin-block: calc\(var\(--spacing\) \* 4\);/);
+  for (const paragraph of ['first-child', 'last-child', 'has']) {
+    assert.match(css, new RegExp(`li\\.task-list-item\\s*>\\s*p:${paragraph}`));
+    assert.doesNotMatch(css, new RegExp(`li\\s*>\\s*p:${paragraph}`));
+  }
+});
+
+await test('empty published task items reserve one line for each checkbox', async () => {
+  const body = await renderMarkdown(
+    '- [ ] <!-- empty -->\n- [x] <!-- empty -->',
+  );
+  assert.equal(
+    [
+      ...body.matchAll(
+        /<li class="task-list-item"><input\b[^>]*>.*?<\/svg>\s*<\/li>/g,
+      ),
+    ].length,
+    2,
+  );
+  const css = await buildCss(publishedDocumentClasses);
+  assert.match(css, /li\.task-list-item \{\s*min-height: 1lh;/);
 });
 
 await test('every code token of the renderer has a colour on the page', () => {
