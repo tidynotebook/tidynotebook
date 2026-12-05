@@ -391,6 +391,9 @@ export const installationSettings = pgTable(
     })
       .notNull()
       .default(0),
+    hostedPlanWriterActive: boolean('hosted_plan_writer_active')
+      .notNull()
+      .default(false),
     mailHost: text('mail_host'),
     mailPort: integer('mail_port'),
     mailSecurity: mailSecurity('mail_security'),
@@ -413,7 +416,7 @@ export const installationSettings = pgTable(
     check('installation_settings_one_row', sql`${table.id}`),
     check(
       'installation_hosted_plan_writer_epoch',
-      sql`${table.hostedPlanWriterEpoch} between 0 and 9007199254740991`,
+      sql`${table.hostedPlanWriterEpoch} between 0 and 9007199254740991 and (not ${table.hostedPlanWriterActive} or ${table.hostedPlanWriterEpoch} > 0)`,
     ),
     check(
       'installation_settings_mail_check',

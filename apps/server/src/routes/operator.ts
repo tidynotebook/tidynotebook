@@ -9,6 +9,7 @@
 import type { FastifyRequest } from 'fastify';
 import {
   claimOperatorHostedPlanWriter,
+  releaseOperatorHostedPlanWriter,
   findOperatorAccount,
   listAccountEvents,
   readOperatorAccount,
@@ -22,7 +23,11 @@ import {
   type OperatorStore,
 } from '@notesapp/core';
 import { secretDigest } from '../auth/publication-secrets.ts';
-import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
+import {
+  noContent,
+  type HandlerMap,
+  type HandlerResult,
+} from '../plugins/register.ts';
 import { RequestContractError, unwrapDomain } from '../plugins/problem.ts';
 import { readProperty } from '../values.ts';
 import { controlsBody, controlsChangeOf } from './account-controls.ts';
@@ -140,6 +145,18 @@ export function createOperatorHandlers(
       mediaType: jsonMediaType,
       body: unwrapDomain(await claimOperatorHostedPlanWriter(store)),
     }),
+
+    releaseOperatorHostedPlanWriter: async (
+      request,
+    ): Promise<HandlerResult> => {
+      const writerEpoch = queryValue(request, 'writerEpoch');
+      if (typeof writerEpoch !== 'number')
+        throw new RequestContractError('query', [
+          { path: '/writerEpoch', message: 'name the current writer epoch' },
+        ]);
+      unwrapDomain(await releaseOperatorHostedPlanWriter(store, writerEpoch));
+      return noContent(204);
+    },
 
     setOperatorHostedPlan: async (request): Promise<HandlerResult> => {
       const sourceRevision = readProperty(request.body, 'sourceRevision');

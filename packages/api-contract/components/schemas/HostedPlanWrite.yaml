@@ -8,7 +8,7 @@ properties:
   writerEpoch:
     allOf:
       - $ref: './ControlRevision.yaml'
-    description: The current operator writer epoch. Omit only before the first epoch claim.
+    description: The current operator writer epoch. Omit only while the fence is inactive.
   plan:
     $ref: './HostedPlan.yaml'
   controls:

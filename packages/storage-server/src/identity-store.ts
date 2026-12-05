@@ -1225,6 +1225,22 @@ export function openIdentityStore(
         return epoch;
       },
 
+      async releaseHostedPlanWriter(writerEpoch) {
+        const { rows } = await client.query<{ released: boolean }>(
+          'select public.notesapp_release_hosted_plan_writer($1) as released',
+          [writerEpoch],
+        );
+        return rows[0]?.released === true;
+      },
+
+      async acceptsHostedPlanWriter(writerEpoch) {
+        const { rows } = await client.query<{ accepted: boolean }>(
+          'select public.notesapp_accepts_hosted_plan_writer($1) as accepted',
+          [writerEpoch ?? null],
+        );
+        return rows[0]?.accepted === true;
+      },
+
       async setHostedPlan(accountId, revision, display, controls) {
         assertUuid(accountId, 'the account');
         const parameters =
@@ -1247,6 +1263,7 @@ export function openIdentityStore(
         if (
           outcome === 'written' ||
           outcome === 'changed' ||
+          outcome === 'writer_fenced' ||
           outcome === 'missing' ||
           outcome === 'scheduled_removal_disabled'
         )

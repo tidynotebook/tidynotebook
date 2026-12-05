@@ -5,9 +5,9 @@ post:
     Enables the writer fence and issues an epoch for the installation.
     A worker calls this after it takes its delivery lock and sends the
     returned epoch with each hosted plan write. Each claim replaces the
-    previous epoch. After the first claim, writes without the current
-    epoch return controls_changed. Upgrading the schema alone keeps
-    existing clients working.
+    previous epoch. While the fence is active, writes without the current
+    epoch return hosted_plan_writer_fenced. Upgrading the schema alone
+    keeps existing clients working.
   tags:
     - operator
   security:
@@ -30,6 +30,47 @@ post:
       $ref: '../components/responses/Unauthorized.yaml'
     '404':
       $ref: '../components/responses/OperatorNotFound.yaml'
+    '429':
+      $ref: '../components/responses/RateLimited.yaml'
+    '500':
+      $ref: '../components/responses/ServerError.yaml'
+delete:
+  operationId: releaseOperatorHostedPlanWriter
+  summary: Disable the hosted plan writer fence for rollback.
+  description: >-
+    Disable the fence for the named current epoch. Older clients can send
+    writes without an epoch after this operation. A later claim issues a
+    higher epoch and activates the fence again.
+  tags:
+    - operator
+  security:
+    - operatorToken: []
+  parameters:
+    - $ref: '../components/parameters/RequestId.yaml'
+    - name: writerEpoch
+      in: query
+      required: true
+      style: form
+      explode: true
+      schema:
+        allOf:
+          - $ref: '../components/schemas/ControlRevision.yaml'
+        description: The current epoch returned by the claim.
+  responses:
+    '204':
+      description: The fence is disabled for the named epoch.
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '404':
+      $ref: '../components/responses/OperatorNotFound.yaml'
+    '409':
+      description: The writer epoch changed. Stop and check the current rollout.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '../components/schemas/ProblemDetails.yaml'
     '429':
       $ref: '../components/responses/RateLimited.yaml'
     '500':

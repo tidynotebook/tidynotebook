@@ -113,6 +113,7 @@ export type OperationId =
   | 'registerAccount'
   | 'registerOAuthClient'
   | 'registerPushChannel'
+  | 'releaseOperatorHostedPlanWriter'
   | 'removeAccount'
   | 'removeLegalDocument'
   | 'removeMailSettings'
@@ -22492,6 +22493,126 @@ export const operations: readonly OperationEntry[] = [
     "noContent": []
   },
   {
+    "id": "releaseOperatorHostedPlanWriter",
+    "method": "delete",
+    "path": "/api/operator/hosted-plan-writer",
+    "protocol": null,
+    "security": [
+      {
+        "operatorToken": []
+      }
+    ],
+    "parameters": [
+      {
+        "name": "x-request-id",
+        "location": "header",
+        "required": false,
+        "style": "simple",
+        "explode": false
+      },
+      {
+        "name": "writerEpoch",
+        "location": "query",
+        "required": true,
+        "style": "form",
+        "explode": true
+      }
+    ],
+    "request": {
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "writerEpoch": {
+            "allOf": [
+              {
+                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ControlRevision"
+              }
+            ],
+            "description": "The current epoch returned by the claim."
+          }
+        },
+        "required": [
+          "writerEpoch"
+        ],
+        "additionalProperties": false
+      },
+      "headers": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Shared2"
+      },
+      "body": null,
+      "bodyMediaType": null
+    },
+    "responses": [
+      {
+        "status": 400,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 401,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 404,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 409,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 429,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 500,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 503,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      }
+    ],
+    "noContent": [
+      204
+    ]
+  },
+  {
     "id": "removeAccount",
     "method": "delete",
     "path": "/api/accounts/{accountId}",
@@ -26217,7 +26338,7 @@ export const operations: readonly OperationEntry[] = [
                 "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ControlRevision"
               }
             ],
-            "description": "The current operator writer epoch. Omit only before the first epoch claim."
+            "description": "The current operator writer epoch. Omit only while the fence is inactive."
           },
           "plan": {
             "$ref": "https://notesapp.invalid/contract-definitions#/$defs/HostedPlan"

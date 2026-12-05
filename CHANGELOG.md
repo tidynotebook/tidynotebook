@@ -15,7 +15,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Operator changes
 
-- Run migration `0067` before switching traffic. Existing hosted plan writers can keep writing until an operator claims the first epoch. After that, each hosted plan write must name the current epoch. ([PR 826](https://github.com/tidynotebook/tidynotebook/pull/826))
+- Run migration `0067` before switching traffic. Existing hosted plan writers can keep writing until an operator claims the first epoch. While the fence is active, each hosted plan write must name the current epoch. Before you start an older writer, use the [writer rollback procedure](https://github.com/tidynotebook/tidynotebook/blob/main/docs/guide/upgrade.md#roll-back-a-hosted-plan-writer). ([PR 826](https://github.com/tidynotebook/tidynotebook/pull/826))
 
 ## 0.35.3 - 2026-12-06
 

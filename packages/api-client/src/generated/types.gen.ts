@@ -1475,7 +1475,7 @@ export type HostedPlanView = {
 export type HostedPlanWrite = {
     sourceRevision: ControlRevision;
     /**
-     * The current operator writer epoch. Omit only before the first epoch claim.
+     * The current operator writer epoch. Omit only while the fence is inactive.
      */
     writerEpoch?: ControlRevision;
     plan: HostedPlan;
@@ -4706,7 +4706,7 @@ export type HostedPlanViewWritable = {
 export type HostedPlanWriteWritable = {
     sourceRevision: ControlRevision;
     /**
-     * The current operator writer epoch. Omit only before the first epoch claim.
+     * The current operator writer epoch. Omit only while the fence is inactive.
      */
     writerEpoch?: ControlRevision;
     plan: HostedPlan;
@@ -9268,7 +9268,7 @@ export type SetOperatorHostedPlanErrors = {
      */
     404: ProblemDetails;
     /**
-     * The controls changed after the revision that the write names. The code is controls_changed. Nothing changed, and the writer reads the controls again.
+     * The code controls_changed directs the writer to reread controls. The code hosted_plan_writer_fenced directs it to stop or claim a new epoch under the delivery lock.
      */
     409: ProblemDetails;
     /**
@@ -9481,6 +9481,66 @@ export type RedeemAccountHandoffResponses = {
 };
 
 export type RedeemAccountHandoffResponse = RedeemAccountHandoffResponses[keyof RedeemAccountHandoffResponses];
+
+export type ReleaseOperatorHostedPlanWriterData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path?: never;
+    query: {
+        /**
+         * The current epoch returned by the claim.
+         */
+        writerEpoch: ControlRevision;
+    };
+    url: '/api/operator/hosted-plan-writer';
+};
+
+export type ReleaseOperatorHostedPlanWriterErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The operator API is off, with the code operator_off, or the request names no account or no valid handoff, with the code not_found.
+     */
+    404: ProblemDetails;
+    /**
+     * The writer epoch changed. Stop and check the current rollout.
+     */
+    409: ProblemDetails;
+    /**
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193). The code names the cause: rate_limited, archive_job_running or download_limit. Nothing changed.
+     */
+    429: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type ReleaseOperatorHostedPlanWriterError = ReleaseOperatorHostedPlanWriterErrors[keyof ReleaseOperatorHostedPlanWriterErrors];
+
+export type ReleaseOperatorHostedPlanWriterResponses = {
+    /**
+     * The fence is disabled for the named epoch.
+     */
+    204: void;
+};
+
+export type ReleaseOperatorHostedPlanWriterResponse = ReleaseOperatorHostedPlanWriterResponses[keyof ReleaseOperatorHostedPlanWriterResponses];
 
 export type ClaimOperatorHostedPlanWriterData = {
     body?: never;

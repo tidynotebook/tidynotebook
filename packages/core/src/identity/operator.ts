@@ -120,12 +120,14 @@ export type OperatorTransaction = {
     controls: AccountControls,
   ): Promise<ControlsWrite>;
   claimHostedPlanWriter?(): Promise<number>;
+  releaseHostedPlanWriter?(writerEpoch: number): Promise<boolean>;
+  acceptsHostedPlanWriter?(writerEpoch: number | undefined): Promise<boolean>;
   setHostedPlan?(
     accountId: string,
     revision: number,
     display: HostedPlanWrite,
     controls: AccountControls | null,
-  ): Promise<ControlsWrite>;
+  ): Promise<ControlsWrite | 'writer_fenced'>;
   /** Removes one account through the removal of record 0111. */
   remove(accountId: string): Promise<OperatorRemoval>;
   /** The totals of the installation for one month. */
@@ -246,6 +248,18 @@ export function claimOperatorHostedPlanWriter(
   );
 }
 
+export function releaseOperatorHostedPlanWriter(
+  store: OperatorStore,
+  writerEpoch: number,
+): Promise<Result<void>> {
+  return store.operator(async (tx) => {
+    if (tx.releaseHostedPlanWriter === undefined) return fail('not_found');
+    return (await tx.releaseHostedPlanWriter(writerEpoch))
+      ? ok(undefined)
+      : fail('hosted_plan_writer_fenced');
+  });
+}
+
 export function setOperatorHostedPlan(
   store: OperatorStore,
   accountId: string,
@@ -255,6 +269,8 @@ export function setOperatorHostedPlan(
   now: Date,
 ): Promise<Result<OperatorAccountRecord>> {
   return store.operator(async (tx) => {
+    if ((await tx.acceptsHostedPlanWriter?.(display.writerEpoch)) === false)
+      return fail('hosted_plan_writer_fenced');
     const month = usageMonth(now);
     const found = await tx.account(accountId, month);
     if (found === null || tx.setHostedPlan === undefined)
@@ -274,6 +290,7 @@ export function setOperatorHostedPlan(
       next.value,
     );
     if (written === 'missing') return fail('not_found');
+    if (written === 'writer_fenced') return fail('hosted_plan_writer_fenced');
     if (written === 'changed') return fail('controls_changed');
     if (written === 'scheduled_removal_disabled') return fail(written);
     const after = await tx.account(accountId, month);

@@ -164,6 +164,33 @@ can add.
 Do not copy a database without its attachments. Do not copy attachments
 without the database from the same moment. The two parts are one backup.
 
+## Roll back a hosted plan writer
+
+If you use an external service that writes hosted plans, keep Core on v0.35.5
+or later while you roll that service back. Use the operator token for the
+following API calls.
+
+1. Stop all hosted plan writers, let their requests drain, and hold their
+   shared delivery lock.
+2. Call `POST /api/operator/hosted-plan-writer` while you hold the delivery
+   lock. This fences former writers and gives you the current `writerEpoch`.
+   Check the current controls and the
+   `Tidy-Notebook-Hosted-Plan-Controls-Source-Revision` header on
+   `GET /api/operator/accounts/{accountId}` to settle writes whose response was
+   lost. A receipt that matches a write's source revision proves that the
+   write applied the current controls.
+3. Call `DELETE /api/operator/hosted-plan-writer?writerEpoch={writerEpoch}`
+   with that value. Wait for HTTP 204 before you release the lock and start
+   the older writer. On HTTP 409, keep the writers stopped and check which
+   service claimed a new epoch.
+4. When you return to a writer that sends epochs, stop the older writer.
+   The next claim under the delivery lock activates the fence with a higher
+   epoch.
+
+If Core has already changed to an image without this API, keep delivery
+stopped until Core can serve both calls again, or restore Core and the database
+together by following [Going back](#going-back).
+
 ## Contributor source builds
 
 Use a tagged checkout. For rollback, check out the old release tag first.

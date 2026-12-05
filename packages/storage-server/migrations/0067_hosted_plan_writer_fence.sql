@@ -1,5 +1,6 @@
 ALTER TABLE "installation_settings" ADD COLUMN "hosted_plan_writer_epoch" bigint DEFAULT 0 NOT NULL;--> statement-breakpoint
-ALTER TABLE "installation_settings" ADD CONSTRAINT "installation_hosted_plan_writer_epoch" CHECK ("installation_settings"."hosted_plan_writer_epoch" between 0 and 9007199254740991);
+ALTER TABLE "installation_settings" ADD COLUMN "hosted_plan_writer_active" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "installation_settings" ADD CONSTRAINT "installation_hosted_plan_writer_epoch" CHECK ("installation_settings"."hosted_plan_writer_epoch" between 0 and 9007199254740991 and (not "installation_settings"."hosted_plan_writer_active" or "installation_settings"."hosted_plan_writer_epoch" > 0));
 --> statement-breakpoint
 CREATE FUNCTION public.notesapp_claim_hosted_plan_writer()
 RETURNS bigint
@@ -7,17 +8,56 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
   writer_epoch bigint;
 BEGIN
-  IF NOT public.notesapp_is_operator() THEN
+  IF public.notesapp_is_operator() IS DISTINCT FROM TRUE THEN
     RAISE EXCEPTION 'notesapp: only the operator can claim the hosted plan writer' USING ERRCODE = '42501';
   END IF;
   PERFORM public.notesapp_lock_installation();
+  SELECT hosted_plan_writer_epoch + 1 INTO STRICT writer_epoch
+    FROM public.installation_settings WHERE id FOR UPDATE;
   UPDATE public.installation_settings
-    SET hosted_plan_writer_epoch = hosted_plan_writer_epoch + 1
-    WHERE id RETURNING hosted_plan_writer_epoch INTO STRICT writer_epoch;
+    SET hosted_plan_writer_epoch = writer_epoch, hosted_plan_writer_active = true
+    WHERE id;
   RETURN writer_epoch;
 END $$;
 REVOKE ALL ON FUNCTION public.notesapp_claim_hosted_plan_writer() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.notesapp_claim_hosted_plan_writer() TO notesapp_app;
+--> statement-breakpoint
+CREATE FUNCTION public.notesapp_release_hosted_plan_writer(p_writer_epoch bigint)
+RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+  current_epoch bigint;
+BEGIN
+  IF public.notesapp_is_operator() IS DISTINCT FROM TRUE THEN
+    RAISE EXCEPTION 'notesapp: only the operator can release the hosted plan writer' USING ERRCODE = '42501';
+  END IF;
+  PERFORM public.notesapp_lock_installation();
+  SELECT hosted_plan_writer_epoch INTO STRICT current_epoch
+    FROM public.installation_settings WHERE id FOR UPDATE;
+  IF p_writer_epoch IS DISTINCT FROM current_epoch OR current_epoch = 0 THEN RETURN false; END IF;
+  UPDATE public.installation_settings SET hosted_plan_writer_active = false
+    WHERE id AND hosted_plan_writer_active;
+  RETURN true;
+END $$;
+REVOKE ALL ON FUNCTION public.notesapp_release_hosted_plan_writer(bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.notesapp_release_hosted_plan_writer(bigint) TO notesapp_app;
+--> statement-breakpoint
+CREATE FUNCTION public.notesapp_accepts_hosted_plan_writer(p_writer_epoch bigint)
+RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+  current_epoch bigint;
+BEGIN
+  IF public.notesapp_is_operator() IS DISTINCT FROM TRUE THEN
+    RAISE EXCEPTION 'notesapp: only the operator can check the hosted plan writer' USING ERRCODE = '42501';
+  END IF;
+  PERFORM public.notesapp_lock_installation();
+  SELECT CASE WHEN hosted_plan_writer_active THEN hosted_plan_writer_epoch END INTO STRICT current_epoch
+    FROM public.installation_settings WHERE id FOR SHARE;
+  RETURN p_writer_epoch IS NOT DISTINCT FROM current_epoch;
+END $$;
+REVOKE ALL ON FUNCTION public.notesapp_accepts_hosted_plan_writer(bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.notesapp_accepts_hosted_plan_writer(bigint) TO notesapp_app;
 --> statement-breakpoint
 -- A request already inside the former function can reach this trigger after
 -- the migration replaces that function. Refuse its update in the same transaction.
@@ -27,8 +67,8 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
   current_epoch bigint;
 BEGIN
-  SELECT nullif(hosted_plan_writer_epoch, 0) INTO STRICT current_epoch
-    FROM public.installation_settings WHERE id;
+  SELECT CASE WHEN hosted_plan_writer_active THEN hosted_plan_writer_epoch END INTO STRICT current_epoch
+    FROM public.installation_settings WHERE id FOR SHARE;
   IF (NEW.hosted_plan->>'writerEpoch')::bigint IS DISTINCT FROM current_epoch THEN
     RAISE EXCEPTION 'notesapp: the hosted plan writer epoch changed' USING ERRCODE = '40001';
   END IF;
@@ -50,20 +90,18 @@ CREATE FUNCTION public.notesapp_set_hosted_plan(
 RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
-  current_epoch bigint;
   stored_revision bigint;
   stored_source bigint;
   stored_display jsonb;
   controls_source bigint;
   outcome text;
 BEGIN
-  IF NOT public.notesapp_is_operator() THEN
+  IF public.notesapp_is_operator() IS DISTINCT FROM TRUE THEN
     RAISE EXCEPTION 'notesapp: only the operator can set the hosted plan' USING ERRCODE = '42501';
   END IF;
-  PERFORM public.notesapp_lock_installation();
-  SELECT nullif(hosted_plan_writer_epoch, 0) INTO STRICT current_epoch
-    FROM public.installation_settings WHERE id;
-  IF p_writer_epoch IS DISTINCT FROM current_epoch THEN RETURN 'changed'; END IF;
+  IF NOT public.notesapp_accepts_hosted_plan_writer(p_writer_epoch) THEN
+    RETURN 'writer_fenced';
+  END IF;
   PERFORM public.notesapp_lock_account(p_account);
   SELECT a.controls_revision, (a.hosted_plan->>'sourceRevision')::bigint, a.hosted_plan
     INTO stored_revision, stored_source, stored_display
@@ -104,10 +142,12 @@ CREATE OR REPLACE FUNCTION public.notesapp_set_hosted_plan(
 )
 RETURNS text
 LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-  SELECT public.notesapp_set_hosted_plan(
-    p_account, p_revision, p_standing, p_removal_at, p_limit, p_text, p_transfer,
-    p_download, p_teams, p_collaboration, p_member_limit, p_plan_limits, p_source,
-    p_plan, NULL::bigint);
+  SELECT CASE outcome WHEN 'writer_fenced' THEN 'changed' ELSE outcome END
+    FROM public.notesapp_set_hosted_plan(
+      p_account, p_revision, p_standing, p_removal_at, p_limit, p_text, p_transfer,
+      p_download, p_teams, p_collaboration, p_member_limit, p_plan_limits, p_source,
+      p_plan, NULL::bigint
+    ) AS write(outcome);
 $$;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_schema_version() RETURNS integer

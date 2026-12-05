@@ -139,6 +139,7 @@ export {
   removeOperatorAccount,
   setOperatorControls,
   claimOperatorHostedPlanWriter,
+  releaseOperatorHostedPlanWriter,
   setOperatorHostedPlan,
   usageMonth,
 } from './identity/operator.ts';

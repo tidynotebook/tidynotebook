@@ -1,5 +1,5 @@
 {
-  "id": "f054b3ce-d5ac-4c7f-a31a-c191b630036f",
+  "id": "d7af043d-51fd-4627-bbe2-18f74573dde5",
   "prevId": "5f595eae-fa3e-4869-b394-ff99cc81c2a7",
   "version": "7",
   "dialect": "postgresql",
@@ -2061,6 +2061,13 @@
           "notNull": true,
           "default": 0
         },
+        "hosted_plan_writer_active": {
+          "name": "hosted_plan_writer_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "mail_host": {
           "name": "mail_host",
           "type": "text",
@@ -2168,7 +2175,7 @@
         },
         "installation_hosted_plan_writer_epoch": {
           "name": "installation_hosted_plan_writer_epoch",
-          "value": "\"installation_settings\".\"hosted_plan_writer_epoch\" between 0 and 9007199254740991"
+          "value": "\"installation_settings\".\"hosted_plan_writer_epoch\" between 0 and 9007199254740991 and (not \"installation_settings\".\"hosted_plan_writer_active\" or \"installation_settings\".\"hosted_plan_writer_epoch\" > 0)"
         },
         "installation_settings_mail_check": {
           "name": "installation_settings_mail_check",
