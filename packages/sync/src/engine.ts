@@ -155,10 +155,13 @@ function toContentBody(content: ContentRef):
  * The session check runs before every cycle. A failed write followed by a
  * working read means a viewer downgrade; a failed read means lost access.
  */
+type VerifiedSession = {
+  readonly accountId: string;
+  readonly preserveQuotaRefusals?: boolean;
+};
+
 export type SessionNetwork = {
-  verifySession(
-    signal: AbortSignal,
-  ): Promise<ServiceOutcome<{ readonly accountId: string }>>;
+  verifySession(signal: AbortSignal): Promise<ServiceOutcome<VerifiedSession>>;
 };
 
 /**
@@ -303,6 +306,7 @@ export function createSyncEngine(
   let wakeRequested = false;
   let wake: (() => void) | null = null;
   let connectionPending = true;
+  let preserveQuotaRefusals = false;
   const report = (notice: SyncNotice): void => {
     if (notice.kind === 'retry') connectionPending = true;
     announce(notice);
@@ -317,7 +321,7 @@ export function createSyncEngine(
    * stays where it is and nothing goes to recovery (record 0113).
    */
   async function verifyOnce(signal: AbortSignal): Promise<SessionCheck> {
-    let outcome: ServiceOutcome<{ readonly accountId: string }> | null;
+    let outcome: ServiceOutcome<VerifiedSession> | null;
     try {
       outcome = await sendWithRetry(
         {
@@ -335,8 +339,11 @@ export function createSyncEngine(
       return 'deferred';
     }
     if (outcome === null) return 'deferred';
-    if (outcome.ok)
-      return outcome.value.accountId === accountId ? 'ok' : 'other-account';
+    if (outcome.ok) {
+      if (outcome.value.accountId !== accountId) return 'other-account';
+      preserveQuotaRefusals = outcome.value.preserveQuotaRefusals === true;
+      return 'ok';
+    }
     if (outcome.problem.status === 401) return 'paused';
     if (
       outcome.problem.status === 408 ||
@@ -602,7 +609,7 @@ export function createSyncEngine(
             accountId,
             workspaceId,
             operations,
-            ctx,
+            { ...ctx, preserveQuotaRefusals },
             pull,
           );
           const pushed =
@@ -960,7 +967,13 @@ function createOperations(
           ok: false as const,
           problem: toProblem(sent.error, sent.response),
         };
-      return { ok: true as const, value: { accountId: sent.data.accountId } };
+      return {
+        ok: true as const,
+        value: {
+          accountId: sent.data.accountId,
+          preserveQuotaRefusals: sent.data.controls.planLimits !== undefined,
+        },
+      };
     },
   };
 }

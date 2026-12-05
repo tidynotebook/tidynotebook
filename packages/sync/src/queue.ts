@@ -139,6 +139,7 @@ export type SyncNotice =
 /** What submission and download need from their environment. */
 export type SyncContext = {
   readonly syncVersion?: number;
+  readonly preserveQuotaRefusals?: boolean;
   /**
    * The engine that runs this pass, which owns the snapshot it stages, so a
    * staging never removes a plan of another engine (record 0176).
@@ -361,17 +362,23 @@ type SubmissionAction = 'preserve' | 'leave' | 'paused' | 'access-lost';
 /**
  * Classifies one failed submission.
  *
- * A quota failure stays queued for a later cycle because space may appear,
- * and so does the refusal of a locked account, because the account may
- * become active again (record 0201). Anything else the server can never accept is preserved as a conflict so it
- * is neither dropped nor retried forever. A refused precondition reaches
+ * A managed account can keep a refused edit as a recovery copy and export
+ * it while it is over quota. Other size refusals stay queued. A locked
+ * account may become active again, so its edits also stay queued (record
+ * 0201). A refused precondition reaches
  * `preserve` as well, and `submitSingle` recovers it before it parks the
  * entry.
  */
-function submissionAction(problem: Problem): SubmissionAction {
+function submissionAction(
+  problem: Problem,
+  preserveQuotaRefusals: boolean,
+): SubmissionAction {
   if (problem.status === 401) return 'paused';
   if (problem.status === 403 || problem.status === 404) return 'access-lost';
-  if (problem.status === 413) return 'leave';
+  if (problem.status === 413)
+    return preserveQuotaRefusals && problem.code === 'quota_exceeded'
+      ? 'preserve'
+      : 'leave';
   if (isLockedRefusal(problem)) return 'leave';
   return 'preserve';
 }
@@ -844,7 +851,10 @@ async function submitBatch(
     });
     return 'done';
   }
-  const action = submissionAction(outcome.problem);
+  const action = submissionAction(
+    outcome.problem,
+    ctx.preserveQuotaRefusals === true,
+  );
   if (action === 'paused') return 'paused';
   if (action === 'access-lost') return 'access-lost';
   if (isLockedRefusal(outcome.problem))
@@ -913,7 +923,10 @@ async function submitSingle(
     });
     return 'done';
   }
-  const action = submissionAction(outcome.problem);
+  const action = submissionAction(
+    outcome.problem,
+    ctx.preserveQuotaRefusals === true,
+  );
   if (action === 'paused') return 'paused';
   if (action === 'access-lost') return 'access-lost';
   if (isLockedRefusal(outcome.problem))
