@@ -1,0 +1,54 @@
+# Tidy Notebook plugins
+
+Both clients use the same package folder, `tidy-notebook/`. It holds one skill
+and one pair of logo files.
+
+- Claude Code reads `.claude-plugin/plugin.json` and `.mcp.json`.
+- ChatGPT and Codex read the portable `plugin.json` and `mcp.json`.
+
+Edit the portable files, then run `node tools/connector-package.mjs --write`
+from the repository root. The unit check compares Claude's files with the
+shared metadata. The hosted OpenAI package requests its existing note access
+and refresh scope. It prefers OAuth client metadata documents. The consent
+screen lets the user choose which access to grant.
+
+## Test a self-hosted installation
+
+Use the full MCP URL from the server operator. From the repository root, run:
+
+```sh
+node tools/connector-package.mjs --local /tmp/tidy-notebook https://notes.example.com/mcp
+claude --plugin-dir /tmp/tidy-notebook
+```
+
+For Codex, place the generated folder at `tidy-notebook/` in your
+[local marketplace](https://developers.openai.com/plugins/build/plugins#build-your-own-curated-plugin-list).
+Add a plugin entry named `tidy-notebook` with source type `local` and path
+`./tidy-notebook`. Run `codex plugin marketplace add <marketplace-folder>`,
+then `codex plugin add tidy-notebook@<marketplace-name>`. Keep each
+self-hosted copy in a separate marketplace from the hosted plugin.
+Start OAuth from the client and check the access choices on the consent page.
+The [MCP guide](https://docs.tidynotebook.com/mcp/) also shows how to connect
+the server directly from each CLI.
+
+The local copy uses the portable connection fields supported by Codex CLI.
+The hosted package also includes the OpenAI review portal's OAuth settings.
+
+## Prepare the hosted packages
+
+For Claude, use `integrations/tidy-notebook` as the plugin path in the
+[Claude developer portal](https://claude.ai/directory/manage). Submit the
+hosted MCP connector separately and pair it with the plugin.
+
+For OpenAI, package the portable files and their assets from the shared folder:
+
+```sh
+cd integrations/tidy-notebook
+zip -r /tmp/tidy-notebook-openai.zip plugin.json mcp.json assets skills
+```
+
+The [OpenAI submission guide](https://developers.openai.com/plugins/deploy/submission)
+covers identity verification, domain verification, scans and review. Enter
+reviewer credentials in the portal. The source package includes five positive
+and three negative cases. Run them with an account that holds sample data
+and supply an accessible recording of the actual review cases.

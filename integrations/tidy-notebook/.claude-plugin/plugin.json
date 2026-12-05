@@ -1,0 +1,19 @@
+{
+  "name": "tidy-notebook",
+  "displayName": "Tidy Notebook",
+  "version": "0.2.0",
+  "description": "Find, read, and update your Tidy Notebook notes through a connected account.",
+  "author": {
+    "name": "Tidy Notebook",
+    "url": "https://tidynotebook.com"
+  },
+  "homepage": "https://tidynotebook.com",
+  "repository": "https://github.com/tidynotebook/tidynotebook",
+  "license": "AGPL-3.0-only",
+  "keywords": ["notes", "markdown", "search", "tidy-notebook"],
+  "icon": "./assets/notebook-light.png",
+  "documentationUrl": "https://docs.tidynotebook.com/mcp/",
+  "supportUrl": "https://tidynotebook.com",
+  "privacyPolicyUrl": "https://tidynotebook.com/privacy",
+  "termsOfServiceUrl": "https://tidynotebook.com/terms"
+}
