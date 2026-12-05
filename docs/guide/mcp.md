@@ -146,10 +146,12 @@ For a published ChatGPT or Codex plugin, OpenAI keeps the published definition
 of a changed tool until its checks pass. The publisher can check the live
 definition in the submission portal.
 
-When you maintain an MCP server, keep the previous tool inputs, results and
-pagination tokens compatible during the update. Add optional fields only
-where the released schema accepts them. Give an incompatible change a new
-tool name and keep the earlier tool available while clients move to it.
+Keep tool inputs, results and pagination tokens compatible during an update.
+Input schemas reject unknown fields. Tool output schemas allow extra fields.
+Clients can still cache a released output schema that rejects extra fields.
+When that schema is in use, keep returning the fields it accepts. Give an
+incompatible change a new tool name and keep the earlier tool available
+while clients move to it.
 
 ## Choose the access
 

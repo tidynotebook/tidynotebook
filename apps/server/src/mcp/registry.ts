@@ -11,6 +11,7 @@ import { listChanges } from './change-tools.ts';
 import { withNoteBatch } from './note-batches.ts';
 import { publicationTools } from './publication-tools.ts';
 import { readTools } from './read-tools.ts';
+import { record } from './read-support.ts';
 import { incrementalTools } from './incremental-tools.ts';
 import { writeTools } from './write-tools.ts';
 
@@ -47,6 +48,31 @@ export type McpTool = {
 
 const noteWrites = writeTools.map(withNoteBatch);
 
+function extensibleOutput(value: unknown): unknown {
+  if (value === null || typeof value !== 'object' || Array.isArray(value))
+    return value;
+  const schema = record(value);
+  if (schema.additionalProperties === false) delete schema.additionalProperties;
+  if (schema.properties !== undefined)
+    schema.properties = Object.fromEntries(
+      Object.entries(record(schema.properties)).map(([key, child]) => [
+        key,
+        extensibleOutput(child),
+      ]),
+    );
+  if (schema.items !== undefined) schema.items = extensibleOutput(schema.items);
+  // Extra fields can make more than one result variant match.
+  if (Array.isArray(schema.oneOf) && schema.anyOf === undefined) {
+    schema.anyOf = schema.oneOf;
+    delete schema.oneOf;
+  }
+  for (const keyword of ['anyOf', 'oneOf', 'allOf']) {
+    const members = schema[keyword];
+    if (Array.isArray(members)) schema[keyword] = members.map(extensibleOutput);
+  }
+  return schema;
+}
+
 export function createMcpTools(readerOrigin: string): readonly McpTool[] {
   return [
     ...readTools,
@@ -55,7 +81,17 @@ export function createMcpTools(readerOrigin: string): readonly McpTool[] {
     ...taskTools,
     listChanges,
     ...publicationTools(readerOrigin),
-  ];
+  ].map((tool) => {
+    const { definition } = tool;
+    if (definition.outputSchema === undefined) return tool;
+    // Keep the writer's current result validation while clients with older
+    // schemas are still connected. Newly discovered schemas accept additions.
+    const outputSchema = {
+      ...record(extensibleOutput(definition.outputSchema)),
+      type: 'object' as const,
+    };
+    return { ...tool, definition: { ...definition, outputSchema } };
+  });
 }
 
 export function checkToolRegistry(tools: readonly McpTool[]): void {
