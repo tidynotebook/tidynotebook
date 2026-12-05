@@ -10,26 +10,29 @@ const script = fileURLToPath(
   new URL('./connector-package.mjs', import.meta.url),
 );
 
-test('the committed Claude package uses the shared connector metadata', () => {
+await test('the committed Claude package uses the shared connector metadata', () => {
   execFileSync(process.execPath, [script, '--check']);
 });
 
-test('both local clients use the requested address and the same skill and icons', async () => {
+await test('both local clients use the requested address and the same skill and icons', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'notesapp-plugin-'));
   const output = join(directory, 'tidy-notebook');
   const url = 'http://127.0.0.1:40321/mcp';
   try {
     execFileSync(process.execPath, [script, '--local', output, url]);
-    /** @param {string} path */
-    const readMcp = async (path) =>
-      JSON.parse(await readFile(join(output, path), 'utf8')).mcpServers[
-        'tidy-notebook'
-      ];
-    assert.deepEqual(await readMcp('.mcp.json'), { type: 'http', url });
-    assert.deepEqual(await readMcp('mcp.json'), {
-      type: 'streamable-http',
-      url,
-    });
+    assert.deepEqual(
+      JSON.parse(await readFile(join(output, '.mcp.json'), 'utf8')),
+      {
+        mcpServers: { 'tidy-notebook': { type: 'http', url } },
+      },
+    );
+    assert.deepEqual(
+      JSON.parse(await readFile(join(output, 'mcp.json'), 'utf8')),
+      {
+        $schema: 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json',
+        mcpServers: { 'tidy-notebook': { type: 'streamable-http', url } },
+      },
+    );
     for (const file of [
       'assets/notebook-light.png',
       'assets/notebook-dark.png',

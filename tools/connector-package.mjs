@@ -2,19 +2,21 @@ import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { format } from 'prettier';
+import mcp from '../integrations/tidy-notebook/mcp.json' with { type: 'json' };
+import plugin from '../integrations/tidy-notebook/plugin.json' with { type: 'json' };
 
 const source = fileURLToPath(
   new URL('../integrations/tidy-notebook/', import.meta.url),
 );
 /** @param {unknown} value */
 const jsonText = (value) => JSON.stringify(value, null, 2) + '\n';
-/** @param {string} path */
-const readJson = async (path) =>
-  JSON.parse(await readFile(join(source, path), 'utf8'));
-const plugin = await readJson('plugin.json');
-const mcp = await readJson('mcp.json');
 const listing = plugin.extensions['com.openai'].interface;
-const server = mcp.mcpServers[plugin.name];
+const server = Object.entries(mcp.mcpServers).find(
+  ([name]) => name === plugin.name,
+)?.[1];
+if (server === undefined) {
+  throw new Error('The MCP server name must match the plugin name.');
+}
 const documentationUrl = 'https://docs.tidynotebook.com/mcp/';
 
 const claude = {
