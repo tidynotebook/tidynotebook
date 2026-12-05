@@ -1088,6 +1088,7 @@ async function composeApp(
         content,
         attachments,
         operator: identity,
+        hostedPlans: identity,
         usage,
         archiveJobs: coordinatedArchiveJobs(coordination),
         publications: {

@@ -113,6 +113,15 @@ await test('each closure has one notice with its cause and the date it ends', ()
   );
 });
 
+await test('download notices omit exports when their access is unknown', () => {
+  assert.deepEqual(
+    monthNotices({ ...october, downloadsPaused: true }, 'en-GB', 'unknown'),
+    [
+      'Downloads and full sync resume on 1 November 2026. You can still write and save notes.',
+    ],
+  );
+});
+
 await test('the end of a month is a plain date in UTC', () => {
   assert.equal(
     monthEndText('2027-01-01T00:00:00.000Z', 'en-GB'),

@@ -136,6 +136,7 @@ export type Account = {
      * Whether the installation names an account portal, which openAccountPortal opens (record 0190).
      */
     readonly accountPortal: boolean;
+    hostedPlan?: HostedPlanLabel;
 };
 
 /**
@@ -1412,6 +1413,71 @@ export type HistoryRevisionItem = {
      * The contributors to this revision, resolved against current membership.
      */
     contributors?: Array<RevisionContributor>;
+};
+
+/**
+ * Display facts for the currently applied hosted plan. The controls still decide access.
+ */
+export type HostedPlan = {
+    id: HostedPlanId;
+    state: 'active' | 'payment_due' | 'cancelling' | 'ended' | 'pending';
+    actions: Array<HostedPlanAction>;
+    /**
+     * The subscription this account pays for, when it has one.
+     */
+    payment?: {
+        plan: 'standard' | 'pro';
+        /**
+         * Total in US cents per payment interval, before tax.
+         */
+        amountCents: number;
+        interval: 'month' | 'year';
+        seats: number;
+    };
+    /**
+     * The monthly Pro catalog price per seat, before tax, when offered.
+     */
+    proMonthlyPriceCents?: number;
+    renewsAt?: string;
+    endsAt?: string;
+    nextPlan?: HostedPlanId;
+    previousPlan?: 'standard' | 'pro';
+};
+
+export type HostedPlanAction = 'upgrade' | 'choose_pro' | 'change_to_pro' | 'billing' | 'payment' | 'coverage' | 'seats';
+
+export type HostedPlanId = 'free' | 'standard' | 'pro' | 'pro_seat' | 'manual' | 'trial';
+
+/**
+ * The hosted plan menu entry. The account omits this object when the display is off.
+ */
+export type HostedPlanLabel = {
+    id: HostedPlanId | 'unavailable';
+    canUpgrade: boolean;
+};
+
+/**
+ * Display and usage for the signed-in hosted account.
+ */
+export type HostedPlanView = {
+    plan: HostedPlan | null;
+    storage: AccountStorage;
+    textBytes: ByteCount;
+    ownedWorkspaces: number;
+    controls: AccountControls;
+    month: AccountMonth;
+    seats: WorkspaceSeats | null;
+};
+
+/**
+ * Update the hosted plan display and optionally apply the controls in the same transaction.
+ */
+export type HostedPlanWrite = {
+    sourceRevision: ControlRevision;
+    plan: HostedPlan;
+    controls: AccountControlsInput | {
+        revision: ControlRevision;
+    };
 };
 
 /**
@@ -4411,7 +4477,7 @@ export type WorkspaceTask = {
  * The signed in account and its settings.
  */
 export type AccountWritable = {
-    [key: string]: never;
+    hostedPlan?: HostedPlanLabel;
 };
 
 /**
@@ -4617,6 +4683,28 @@ export type CreatePublishedLinkInputWritable = {
  */
 export type ExpectedHeadsWritable = {
     [key: string]: Uuid | null;
+};
+
+/**
+ * Display and usage for the signed-in hosted account.
+ */
+export type HostedPlanViewWritable = {
+    plan: HostedPlan | null;
+    textBytes: ByteCount;
+    ownedWorkspaces: number;
+    controls: AccountControlsWritable;
+    seats: WorkspaceSeats | null;
+};
+
+/**
+ * Update the hosted plan display and optionally apply the controls in the same transaction.
+ */
+export type HostedPlanWriteWritable = {
+    sourceRevision: ControlRevision;
+    plan: HostedPlan;
+    controls: AccountControlsInputWritable | {
+        revision: ControlRevision;
+    };
 };
 
 /**
@@ -5551,6 +5639,11 @@ export type AddressVerification = AddressVerificationInput;
  * The versions of the legal documents that the person accepts.
  */
 export type Consent = ConsentInput;
+
+/**
+ * One revision-bound hosted plan update.
+ */
+export type HostedPlanWrite2 = HostedPlanWriteWritable;
 
 /**
  * The password of the published link, as its page form sends it.
@@ -6548,6 +6641,61 @@ export type UpdateNotificationChannelResponses = {
 };
 
 export type UpdateNotificationChannelResponse = UpdateNotificationChannelResponses[keyof UpdateNotificationChannelResponses];
+
+export type GetHostedPlanData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/account/plan';
+};
+
+export type GetHostedPlanErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The operator API is off, with the code operator_off, or the request names no account or no valid handoff, with the code not_found.
+     */
+    404: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type GetHostedPlanError = GetHostedPlanErrors[keyof GetHostedPlanErrors];
+
+export type GetHostedPlanResponses = {
+    /**
+     * The hosted plan details and current usage.
+     */
+    200: HostedPlanView;
+};
+
+export type GetHostedPlanResponse = GetHostedPlanResponses[keyof GetHostedPlanResponses];
 
 export type OpenAccountPortalData = {
     /**
@@ -9022,6 +9170,81 @@ export type SetOperatorAccountControlsResponses = {
 };
 
 export type SetOperatorAccountControlsResponse = SetOperatorAccountControlsResponses[keyof SetOperatorAccountControlsResponses];
+
+export type SetOperatorHostedPlanData = {
+    /**
+     * One revision-bound hosted plan update.
+     */
+    body: HostedPlanWrite2;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the account that the operation acts on.
+         */
+        accountId: Uuid;
+    };
+    query?: never;
+    url: '/api/operator/accounts/{accountId}/plan';
+};
+
+export type SetOperatorHostedPlanErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The operator API is off, with the code operator_off, or the request names no account or no valid handoff, with the code not_found.
+     */
+    404: ProblemDetails;
+    /**
+     * The controls changed after the revision that the write names. The code is controls_changed. Nothing changed, and the writer reads the controls again.
+     */
+    409: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193). The code names the cause: rate_limited, archive_job_running or download_limit. Nothing changed.
+     */
+    429: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type SetOperatorHostedPlanError = SetOperatorHostedPlanErrors[keyof SetOperatorHostedPlanErrors];
+
+export type SetOperatorHostedPlanResponses = {
+    /**
+     * One account as a service of the operator reads it.
+     */
+    200: OperatorAccount;
+};
+
+export type SetOperatorHostedPlanResponse = SetOperatorHostedPlanResponses[keyof SetOperatorHostedPlanResponses];
 
 export type ReadOperatorAccountSeatsData = {
     body?: never;

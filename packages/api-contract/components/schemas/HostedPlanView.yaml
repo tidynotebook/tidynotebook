@@ -1,0 +1,25 @@
+type: object
+description: Display and usage for the signed-in hosted account.
+additionalProperties: false
+required: [plan, storage, textBytes, ownedWorkspaces, controls, month, seats]
+properties:
+  plan:
+    oneOf:
+      - $ref: './HostedPlan.yaml'
+      - type: 'null'
+  storage:
+    $ref: './AccountStorage.yaml'
+  textBytes:
+    $ref: './ByteCount.yaml'
+  ownedWorkspaces:
+    type: integer
+    minimum: 0
+    maximum: 9007199254740991
+  controls:
+    $ref: './AccountControls.yaml'
+  month:
+    $ref: './AccountMonth.yaml'
+  seats:
+    oneOf:
+      - $ref: './WorkspaceSeats.yaml'
+      - type: 'null'

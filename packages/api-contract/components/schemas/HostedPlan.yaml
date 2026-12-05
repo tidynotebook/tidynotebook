@@ -1,0 +1,55 @@
+type: object
+description: Display facts for the currently applied hosted plan. The controls still decide access.
+additionalProperties: false
+required: [id, state, actions]
+properties:
+  id:
+    $ref: './HostedPlanId.yaml'
+  state:
+    type: string
+    enum: [active, payment_due, cancelling, ended, pending]
+  actions:
+    type: array
+    maxItems: 7
+    uniqueItems: true
+    items:
+      $ref: './HostedPlanAction.yaml'
+  payment:
+    type: object
+    description: The subscription this account pays for, when it has one.
+    additionalProperties: false
+    required: [plan, amountCents, interval, seats]
+    properties:
+      plan:
+        type: string
+        enum: [standard, pro]
+      amountCents:
+        type: integer
+        minimum: 0
+        maximum: 100000000
+        description: Total in US cents per payment interval, before tax.
+      interval:
+        type: string
+        enum: [month, year]
+      seats:
+        type: integer
+        minimum: 1
+        maximum: 100
+  proMonthlyPriceCents:
+    type: integer
+    minimum: 1
+    maximum: 100000000
+    description: The monthly Pro catalog price per seat, before tax, when offered.
+  renewsAt:
+    type: string
+    format: date-time
+    maxLength: 64
+  endsAt:
+    type: string
+    format: date-time
+    maxLength: 64
+  nextPlan:
+    $ref: './HostedPlanId.yaml'
+  previousPlan:
+    type: string
+    enum: [standard, pro]

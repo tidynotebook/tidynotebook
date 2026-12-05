@@ -213,6 +213,7 @@ and the installation sends nothing anywhere.
 | `NOTESAPP_OPERATOR_TOKEN`      | The one secret of the operator API. See the notes below this table.                                                      |
 | `NOTESAPP_OPERATOR_TOKEN_FILE` | The file that holds that secret. Use it with Compose.                                                                    |
 | `NOTESAPP_ACCOUNT_PORTAL_URL`  | The full address of the account portal, with no query, for example `https://billing.example.com`. Empty shows no portal. |
+| `NOTESAPP_HOSTED_PLAN_DISPLAY` | Optional. Shows the hosted plan display. Requires an account portal and defaults to off.                                 |
 
 About `NOTESAPP_OPERATOR_TOKEN`:
 

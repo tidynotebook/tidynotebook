@@ -1,0 +1,2 @@
+type: string
+enum: [free, standard, pro, pro_seat, manual, trial]

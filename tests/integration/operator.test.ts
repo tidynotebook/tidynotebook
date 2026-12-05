@@ -24,6 +24,7 @@ import {
   createWorkspaceInvites,
   findOperatorAccount,
   getAccount,
+  getHostedPlan,
   listOperatorAccountEvents,
   listWorkspaceMembers,
   listWorkspaces,
@@ -35,6 +36,7 @@ import {
   registerAccount,
   removeOperatorAccount,
   setOperatorAccountControls,
+  setOperatorHostedPlan,
 } from '@notesapp/api-client';
 import {
   createApp,
@@ -1023,6 +1025,152 @@ await test('a scheduled lock refused during cutover answers 403 and preserves th
     assert.deepEqual(after.data?.controls, before.data.controls);
   } finally {
     await identity.close();
+  }
+});
+
+await test('the hosted plan is private, revision-bound, and independent of its display flag', async () => {
+  const someone = await member();
+  const path = { accountId: someone.accountId };
+  const hosted = await createApp({
+    ...loadServerConfig({
+      ...baseEnvironment,
+      NOTESAPP_OPERATOR_TOKEN: operatorToken,
+      NOTESAPP_ACCOUNT_PORTAL_URL: portal,
+    }),
+    hostedPlanDisplay: true,
+  });
+  await hosted.listen({ host: '127.0.0.1', port: 0 });
+  const hostedUrl = baseOf(hosted);
+  try {
+    const initial = await getAccount({
+      baseUrl: hostedUrl,
+      headers: someone.headers,
+    });
+    assert.equal(initial.data?.hostedPlan?.id, 'unavailable');
+    assert.equal(
+      (await getAccount({ headers: someone.headers })).data?.hostedPlan,
+      undefined,
+    );
+    assert.equal(
+      (await getHostedPlan({ headers: someone.headers })).response?.status,
+      404,
+    );
+    assert.equal(
+      (await getHostedPlan({ baseUrl: hostedUrl })).response?.status,
+      401,
+    );
+    assert.equal(
+      (await getHostedPlan({ baseUrl: hostedUrl, headers: admin })).response
+        ?.status,
+      404,
+    );
+    assert.ok(initial.data);
+    await listWorkspaces({ headers: someone.headers });
+    const revision = initial.data.controls.revision;
+    const free = {
+      id: 'free',
+      state: 'active',
+      actions: ['upgrade', 'choose_pro'],
+      proMonthlyPriceCents: 1000,
+    } satisfies import('@notesapp/api-client').HostedPlan;
+
+    const applied = await setOperatorHostedPlan({
+      headers: operator,
+      path,
+      body: {
+        sourceRevision: 10,
+        plan: free,
+        controls: {
+          revision,
+          limitBytes: 250_000_000,
+          textLimitBytes: 25_000_000,
+          planLimits: {
+            ownedWorkspaces: 1,
+            publishing: false,
+            externalReminders: false,
+          },
+        },
+      },
+    });
+    assert.equal(applied.response?.status, 200);
+    assert.equal(applied.data?.controls.revision, revision + 1);
+    const details = await getHostedPlan({
+      baseUrl: hostedUrl,
+      headers: someone.headers,
+    });
+    assert.equal(details.response?.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(details.data?.plan, free);
+    assert.deepEqual(details.data?.storage, {
+      usedBytes: applied.data?.usage.usedBytes,
+      limitBytes: 250_000_000,
+    });
+    assert.equal(details.data?.textBytes, applied.data?.usage.textBytes);
+    assert.ok((details.data?.textBytes ?? 0) > 0);
+    assert.equal(details.data?.ownedWorkspaces, 1);
+    assert.deepEqual(
+      (await getAccount({ baseUrl: hostedUrl, headers: someone.headers })).data
+        ?.hostedPlan,
+      { id: 'free', canUpgrade: true },
+    );
+
+    const stale = await setOperatorHostedPlan({
+      headers: operator,
+      path,
+      body: {
+        sourceRevision: 9,
+        plan: free,
+        controls: { revision: revision + 1, limitBytes: 999_000_000 },
+      },
+    });
+    assert.equal(stale.response?.status, 409);
+    assert.equal(codeOf(stale.error), 'controls_changed');
+    const untouched = await readOperatorAccount({ headers: operator, path });
+    assert.equal(untouched.data?.controls.limitBytes, 250_000_000);
+    assert.equal(untouched.data?.controls.revision, revision + 1);
+
+    const legacy = await setOperatorAccountControls({
+      headers: operator,
+      path,
+      body: { revision: revision + 1, limitBytes: 300_000_000 },
+    });
+    assert.equal(legacy.response?.status, 200);
+    assert.equal(
+      (await getHostedPlan({ baseUrl: hostedUrl, headers: someone.headers }))
+        .data?.plan,
+      null,
+    );
+
+    const displayOnly = await setOperatorHostedPlan({
+      headers: operator,
+      path,
+      body: {
+        sourceRevision: 11,
+        plan: { ...free, state: 'pending' },
+        controls: { revision: revision + 2 },
+      },
+    });
+    assert.equal(displayOnly.response?.status, 200);
+    assert.equal(displayOnly.data?.controls.revision, revision + 2);
+    assert.equal(displayOnly.data?.controls.limitBytes, 300_000_000);
+    const repeated = await setOperatorHostedPlan({
+      headers: operator,
+      path,
+      body: {
+        sourceRevision: 11,
+        plan: { ...free, state: 'pending' },
+        controls: { revision: revision + 2 },
+      },
+    });
+    assert.equal(repeated.response?.status, 200);
+    assert.equal(repeated.data?.controls.revision, revision + 2);
+
+    assert.equal(
+      (await getHostedPlan({ baseUrl: hostedUrl, headers: someone.headers }))
+        .data?.plan?.state,
+      'pending',
+    );
+  } finally {
+    await hosted.close();
   }
 });
 

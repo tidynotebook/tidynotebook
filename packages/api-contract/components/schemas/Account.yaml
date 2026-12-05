@@ -75,3 +75,5 @@ properties:
     description: >-
       Whether the installation names an account portal, which
       openAccountPortal opens (record 0190).
+  hostedPlan:
+    $ref: './HostedPlanLabel.yaml'

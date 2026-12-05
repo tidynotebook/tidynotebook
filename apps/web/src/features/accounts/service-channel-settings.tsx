@@ -21,6 +21,8 @@ import {
   Notice,
   useValidationFocus,
 } from '@notesapp/ui';
+import { problemCode } from '../../lib/problem-text.ts';
+import { HostedPlanUpgrade } from './hosted-plan-action.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { usePhoneSettings } from './settings-section.tsx';
 
@@ -64,6 +66,7 @@ export function ServiceChannelSettings({
   );
   const [busy, setBusy] = useState(false);
   const focusInvalid = useValidationFocus();
+  const [planLimit, setPlanLimit] = useState(false);
   const [problem, setProblem] = useState(''),
     [result, setResult] = useState('');
   const [invalid, setInvalid] = useState<{
@@ -88,6 +91,7 @@ export function ServiceChannelSettings({
 
   async function submit(test: boolean) {
     setProblem('');
+    setPlanLimit(false);
     setResult('');
     setInvalid(null);
     const trimmed = name.trim();
@@ -163,6 +167,13 @@ export function ServiceChannelSettings({
           : await createNotificationChannel({
               body: legacy ? legacyInput : input,
             });
+        if (problemCode(reply.error) === 'reminder_service_off') {
+          setPlanLimit(true);
+          setProblem(
+            'Your plan includes browser reminders. Upgrade to use this reminder service.',
+          );
+          return;
+        }
         if (!reply.data)
           throw new Error(
             'The channel was not saved. Check the settings and try again.',
@@ -285,7 +296,11 @@ export function ServiceChannelSettings({
             <p className="text-secondary text-muted">{service.notice}</p>
           )}
           {phone && testButton}
-          {problem && <Notice tone="problem" message={problem} />}
+          {problem && (
+            <Notice tone="problem" message={problem}>
+              {planLimit ? <HostedPlanUpgrade /> : null}
+            </Notice>
+          )}
           {result && <p role="status">{result}</p>}
         </DialogBody>
         <DialogFooter>

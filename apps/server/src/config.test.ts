@@ -1463,3 +1463,15 @@ await test('new member controls are optional installation settings with bounded 
     ConfigError,
   );
 });
+
+await test('hosted plan display requires a portal and defaults to off', () => {
+  assert.equal(loadServerConfig(valid).hostedPlanDisplay, false);
+  assert.throws(
+    () =>
+      loadServerConfig({
+        ...valid,
+        NOTESAPP_HOSTED_PLAN_DISPLAY: 'true',
+      }),
+    /hosted plan display needs NOTESAPP_ACCOUNT_PORTAL_URL/,
+  );
+});

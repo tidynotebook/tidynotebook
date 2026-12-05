@@ -1079,6 +1079,52 @@
         }
       }
     },
+    "/api/account/plan": {
+      "get": {
+        "operationId": "getHostedPlan",
+        "summary": "Read the signed in account plan and usage.",
+        "description": "Reads the plan display only when the installation has it enabled. The display can be unavailable until the operator applies the current plan.",
+        "tags": [
+          "accounts"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/HostedPlanView"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/OperatorNotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
     "/api/account/portal": {
       "post": {
         "operationId": "openAccountPortal",
@@ -3736,6 +3782,67 @@
         ],
         "requestBody": {
           "$ref": "#/components/requestBodies/AccountControlsUpdate"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/OperatorAccount"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/OperatorNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ControlsChanged"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
+    "/api/operator/accounts/{accountId}/plan": {
+      "put": {
+        "operationId": "setOperatorHostedPlan",
+        "summary": "Apply the hosted plan display of one account.",
+        "description": "Stores the display with the controls revision it applies to. A stale source or controls revision refuses the write. Controls in the same request apply atomically with the display.",
+        "tags": [
+          "operator"
+        ],
+        "security": [
+          {
+            "operatorToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/AccountId"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/HostedPlanWrite"
         },
         "responses": {
           "200": {
@@ -10590,6 +10697,17 @@
           }
         }
       },
+      "HostedPlanWrite": {
+        "description": "One revision-bound hosted plan update.",
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/HostedPlanWrite"
+            }
+          }
+        }
+      },
       "PublishedPasswordForm": {
         "description": "The password of the published link, as its page form sends it.",
         "required": true,
@@ -11866,6 +11984,24 @@
           }
         }
       },
+      "HostedPlanView": {
+        "description": "The hosted plan details and current usage.",
+        "headers": {
+          "Cache-Control": {
+            "schema": {
+              "type": "string",
+              "const": "no-store"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/HostedPlanView"
+            }
+          }
+        }
+      },
       "WorkspaceInvitationForbidden": {
         "description": "The actor may not perform this operation, or the workspace owner's collaboration switch is off (collaboration_off), or the request would exceed the member limit (member_limit). The limit response includes freePlaces.",
         "content": {
@@ -12171,6 +12307,9 @@
             "type": "boolean",
             "readOnly": true,
             "description": "Whether the installation names an account portal, which openAccountPortal opens (record 0190)."
+          },
+          "hostedPlan": {
+            "$ref": "#/components/schemas/HostedPlanLabel"
           }
         }
       },
@@ -14992,6 +15131,241 @@
             "items": {
               "$ref": "#/components/schemas/RevisionContributor"
             }
+          }
+        }
+      },
+      "HostedPlan": {
+        "type": "object",
+        "description": "Display facts for the currently applied hosted plan. The controls still decide access.",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "state",
+          "actions"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/HostedPlanId"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "active",
+              "payment_due",
+              "cancelling",
+              "ended",
+              "pending"
+            ]
+          },
+          "actions": {
+            "type": "array",
+            "maxItems": 7,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/components/schemas/HostedPlanAction"
+            }
+          },
+          "payment": {
+            "type": "object",
+            "description": "The subscription this account pays for, when it has one.",
+            "additionalProperties": false,
+            "required": [
+              "plan",
+              "amountCents",
+              "interval",
+              "seats"
+            ],
+            "properties": {
+              "plan": {
+                "type": "string",
+                "enum": [
+                  "standard",
+                  "pro"
+                ]
+              },
+              "amountCents": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000000,
+                "description": "Total in US cents per payment interval, before tax."
+              },
+              "interval": {
+                "type": "string",
+                "enum": [
+                  "month",
+                  "year"
+                ]
+              },
+              "seats": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              }
+            }
+          },
+          "proMonthlyPriceCents": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000000,
+            "description": "The monthly Pro catalog price per seat, before tax, when offered."
+          },
+          "renewsAt": {
+            "type": "string",
+            "format": "date-time",
+            "maxLength": 64
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "maxLength": 64
+          },
+          "nextPlan": {
+            "$ref": "#/components/schemas/HostedPlanId"
+          },
+          "previousPlan": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "pro"
+            ]
+          }
+        }
+      },
+      "HostedPlanAction": {
+        "type": "string",
+        "enum": [
+          "upgrade",
+          "choose_pro",
+          "change_to_pro",
+          "billing",
+          "payment",
+          "coverage",
+          "seats"
+        ]
+      },
+      "HostedPlanId": {
+        "type": "string",
+        "enum": [
+          "free",
+          "standard",
+          "pro",
+          "pro_seat",
+          "manual",
+          "trial"
+        ]
+      },
+      "HostedPlanLabel": {
+        "type": "object",
+        "description": "The hosted plan menu entry. The account omits this object when the display is off.",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "canUpgrade"
+        ],
+        "properties": {
+          "id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HostedPlanId"
+              },
+              {
+                "const": "unavailable",
+                "type": "string"
+              }
+            ]
+          },
+          "canUpgrade": {
+            "type": "boolean"
+          }
+        }
+      },
+      "HostedPlanView": {
+        "type": "object",
+        "description": "Display and usage for the signed-in hosted account.",
+        "additionalProperties": false,
+        "required": [
+          "plan",
+          "storage",
+          "textBytes",
+          "ownedWorkspaces",
+          "controls",
+          "month",
+          "seats"
+        ],
+        "properties": {
+          "plan": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HostedPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "storage": {
+            "$ref": "#/components/schemas/AccountStorage"
+          },
+          "textBytes": {
+            "$ref": "#/components/schemas/ByteCount"
+          },
+          "ownedWorkspaces": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "controls": {
+            "$ref": "#/components/schemas/AccountControls"
+          },
+          "month": {
+            "$ref": "#/components/schemas/AccountMonth"
+          },
+          "seats": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceSeats"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "HostedPlanWrite": {
+        "type": "object",
+        "description": "Update the hosted plan display and optionally apply the controls in the same transaction.",
+        "additionalProperties": false,
+        "required": [
+          "sourceRevision",
+          "plan",
+          "controls"
+        ],
+        "properties": {
+          "sourceRevision": {
+            "$ref": "#/components/schemas/ControlRevision"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/HostedPlan"
+          },
+          "controls": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountControlsInput"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "revision"
+                ],
+                "properties": {
+                  "revision": {
+                    "$ref": "#/components/schemas/ControlRevision"
+                  }
+                }
+              }
+            ]
           }
         }
       },

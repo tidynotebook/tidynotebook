@@ -171,6 +171,8 @@ paths:
     $ref: './paths/api_sync_notices.yaml'
   /api/account:
     $ref: './paths/api_account.yaml'
+  /api/account/plan:
+    $ref: './paths/api_account_plan.yaml'
   /api/account/consent:
     $ref: './paths/api_account_consent.yaml'
   /api/account/sessions:
@@ -205,6 +207,8 @@ paths:
     $ref: './paths/api_operator_accounts_accountId.yaml'
   /api/operator/accounts/{accountId}/controls:
     $ref: './paths/api_operator_accounts_accountId_controls.yaml'
+  /api/operator/accounts/{accountId}/plan:
+    $ref: './paths/api_operator_accounts_accountId_plan.yaml'
   /api/operator/accounts/{accountId}/seats:
     $ref: './paths/api_operator_accounts_accountId_seats.yaml'
   /api/operator/totals:

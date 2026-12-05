@@ -283,6 +283,7 @@ export type ServerConfig = {
    * operator API, so startup stops when it has none.
    */
   readonly accountPortal: string | null;
+  readonly hostedPlanDisplay: boolean;
   /**
    * The registration policy that the environment names, or `null` for none
    * (record 0206). A named policy wins over the setting of the application
@@ -449,6 +450,7 @@ export const optionalVariables = [
   'NOTESAPP_PUSH_SUBJECT',
   'NOTESAPP_NOTIFY_PRIVATE_HOSTS',
   'NOTESAPP_ACCOUNT_PORTAL_URL',
+  'NOTESAPP_HOSTED_PLAN_DISPLAY',
   'NOTESAPP_REGISTRATION_POLICY',
   'NOTESAPP_PUBLISHED_TRANSFER_CAP_BYTES',
   'NOTESAPP_DOWNLOAD_CAP_BYTES',
@@ -780,6 +782,7 @@ const configSchema: SchemaObject = {
     NOTESAPP_PUSH_SUBJECT: { type: 'string', maxLength: 512 },
     NOTESAPP_NOTIFY_PRIVATE_HOSTS: { type: 'string', maxLength: 4096 },
     NOTESAPP_ACCOUNT_PORTAL_URL: { type: 'string', maxLength: 2048 },
+    NOTESAPP_HOSTED_PLAN_DISPLAY: { type: 'string', enum: ['true', 'false'] },
     NOTESAPP_REGISTRATION_POLICY: {
       type: 'string',
       enum: [...registrationPolicies],
@@ -921,6 +924,11 @@ export function loadServerConfig(
     throw new ConfigError([
       'NOTESAPP_ACCOUNT_PORTAL_URL: the portal needs the operator API to unlock an account. Set NOTESAPP_OPERATOR_TOKEN or NOTESAPP_OPERATOR_TOKEN_FILE too, or remove NOTESAPP_ACCOUNT_PORTAL_URL.',
     ]);
+  const hostedPlanDisplay = raw.NOTESAPP_HOSTED_PLAN_DISPLAY === 'true';
+  if (hostedPlanDisplay && accountPortal === null)
+    throw new ConfigError([
+      'NOTESAPP_HOSTED_PLAN_DISPLAY: the hosted plan display needs NOTESAPP_ACCOUNT_PORTAL_URL.',
+    ]);
   const legal = readLegalDocuments(raw, canonical);
   const registrationPolicy = readRegistrationPolicy(
     raw,
@@ -975,6 +983,7 @@ export function loadServerConfig(
     breachCheck: raw.NOTESAPP_BREACH_CHECK !== 'off',
     operatorToken,
     accountPortal,
+    hostedPlanDisplay,
     registrationPolicy,
     usageCaps: readUsageCaps(raw),
     ...legal,

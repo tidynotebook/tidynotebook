@@ -415,6 +415,13 @@ function useSessionLoader(
     }),
   );
 
+  const hosted = account?.hostedPlan !== undefined;
+  useEffect(() => {
+    if (!hosted) return;
+    window.addEventListener('focus', recheck);
+    return () => window.removeEventListener('focus', recheck);
+  }, [hosted, recheck]);
+
   const [trialRecheck] = useState(() => createTrialRecheck(recheck));
   useEffect(() => {
     if (

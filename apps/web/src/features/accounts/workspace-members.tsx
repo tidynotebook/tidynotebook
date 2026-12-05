@@ -61,6 +61,10 @@ import {
   splitInviteAddresses,
   type InviteSeatQuote,
 } from './invite-addresses.ts';
+import {
+  CollaborationPlanPrompt,
+  HostedPlanSeatAction,
+} from './hosted-plan-action.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { SettingRow, usePhoneSettings } from './settings-section.tsx';
 import {
@@ -113,6 +117,9 @@ export function WorkspaceMembers({
   const { account } = useSession();
   const ownId = account?.accountId;
   const hasPortal = account?.accountPortal === true;
+  const hosted = account?.hostedPlan;
+  const ownerCanSeePro =
+    role === 'owner' && (hosted?.id === 'free' || hosted?.id === 'standard');
   const workspace = useWorkspace();
   const [members, setMembers] = useState<WorkspaceMember[] | null>(null);
   const [invites, setInvites] = useState<PendingWorkspaceInvite[]>([]);
@@ -122,6 +129,8 @@ export function WorkspaceMembers({
   const [seats, setSeats] = useState<WorkspaceSeats | null>(null);
   const collaborationOff = collaborationEnabled === false;
   const inviteDisabled = collaborationEnabled !== true;
+  const hostedCollaborationGate =
+    manage && collaborationOff && hosted !== undefined;
   const [count, setCount] = useState<number>();
   const [after, setAfter] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
@@ -221,20 +230,33 @@ export function WorkspaceMembers({
           onDismiss={() => setPhoneCopies(0)}
         />
       ) : null}
-      {seats === null ? null : (
-        <WorkspaceSeatStatus seats={seats} hasPortal={hasPortal} />
+      {seats === null || hostedCollaborationGate ? null : (
+        <WorkspaceSeatStatus
+          seats={seats}
+          hasPortal={hasPortal && hosted === undefined}
+          hostedOwner={hosted !== undefined && role === 'owner'}
+          hostedMember={hosted !== undefined && role !== 'owner'}
+        />
       )}
       {manage && collaborationOff ? (
-        <SeatNotice
-          message={
-            hasPortal
-              ? 'Your plan does not include collaboration.'
-              : 'Collaboration is turned off for this account.'
-          }
-          portalLabel={hasPortal ? 'See plans' : null}
-        />
+        ownerCanSeePro ? (
+          <CollaborationPlanPrompt />
+        ) : (
+          <SeatNotice
+            message={
+              hosted === undefined
+                ? hasPortal
+                  ? 'Your plan does not include collaboration.'
+                  : 'Collaboration is turned off for this account.'
+                : role === 'owner'
+                  ? 'Collaboration is unavailable for this workspace.'
+                  : 'Ask the workspace owner to manage collaboration.'
+            }
+            portalLabel={hasPortal && hosted === undefined ? 'See plans' : null}
+          />
+        )
       ) : null}
-      {manage ? (
+      {manage && !hostedCollaborationGate ? (
         <Inline gap={3} justify="between" align="center">
           <p className="text-secondary text-muted">
             Owners and admins can invite people and change roles.
@@ -434,7 +456,7 @@ export function WorkspaceMembers({
           </SettingRow>
         )}
       </Stack>
-      {manage && phone && phoneFooter !== null
+      {manage && !hostedCollaborationGate && phone && phoneFooter !== null
         ? createPortal(
             <FixedDialogLayout phone>
               <DialogFooter column={false}>
@@ -595,19 +617,32 @@ function SeatNotice({
 function WorkspaceSeatStatus({
   seats,
   hasPortal,
+  hostedOwner,
+  hostedMember,
 }: {
   readonly seats: WorkspaceSeats;
   readonly hasPortal: boolean;
+  readonly hostedOwner: boolean;
+  readonly hostedMember: boolean;
 }): ReactNode {
   const total = seats.memberLimit + 1;
   const used = seats.membersUsed + seats.pendingInvites + 1;
-  const portal = hasPortal ? <SeatPortalLink label="Manage seats" /> : null;
+  const portal = hostedOwner ? (
+    <HostedPlanSeatAction />
+  ) : hasPortal ? (
+    <SeatPortalLink label="Manage seats" />
+  ) : null;
   if (seats.freePlaces === 0) {
     const inUse =
       total === 1 ? 'Your seat is in use.' : `All ${total} seats are in use.`;
+    if (hostedOwner) return <Notice message={inUse}>{portal}</Notice>;
     return (
       <SeatNotice
-        message={`${inUse} Add seats to invite more people.`}
+        message={
+          hostedMember
+            ? `${inUse} Ask the workspace owner to add seats.`
+            : `${inUse} Add seats to invite more people.`
+        }
         portalLabel={hasPortal ? 'Manage seats' : null}
       />
     );
@@ -615,7 +650,7 @@ function WorkspaceSeatStatus({
   const text = `${used} of ${total} seats used`;
   return (
     <Stack gap={2}>
-      <Inline gap={2} justify="between" align="center">
+      <Inline wrap gap={2} justify="between" align="center">
         <Inline wrap gapX={1}>
           <span className="text-body text-strong whitespace-nowrap">
             {text}

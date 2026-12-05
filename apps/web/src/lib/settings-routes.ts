@@ -15,6 +15,7 @@ import { settingsSections, type SettingsSectionKey } from './page-sections.ts';
 
 /** The groups of the modal sidebar, in order. */
 export const settingsPageGroups = [
+  'Account',
   'Security',
   'Preferences',
   'Workspace',
@@ -197,6 +198,7 @@ export function settingsPageForAnchor(hash: string): SettingsPagePath | null {
 /** Server capabilities control the same rows as before. */
 export function visibleSettingsPages(account: {
   readonly accountPortal: boolean;
+  readonly hostedPlan?: unknown;
   readonly mcpAuthorization?: boolean;
   readonly installationRole?: string;
 }) {
@@ -209,6 +211,10 @@ export function visibleSettingsPages(account: {
     )
     .map((page) => ({
       ...page,
+      group:
+        page.path === 'billing' && account.hostedPlan !== undefined
+          ? ('Account' as const)
+          : page.group,
       title:
         page.path === 'api-keys-apps' && account.mcpAuthorization !== true
           ? 'API keys'

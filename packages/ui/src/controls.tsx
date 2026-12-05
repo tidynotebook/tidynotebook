@@ -60,6 +60,7 @@ const fieldLabelClassName = 'block text-label text-strong';
 /** A named value against a maximum, with no state or callback. */
 export function Meter({
   kind = 'capacity',
+  id,
   label,
   value,
   max,
@@ -68,6 +69,7 @@ export function Meter({
 }: {
   readonly trackOnly?: boolean | undefined;
   readonly kind?: 'capacity' | 'progress' | undefined;
+  readonly id?: string | undefined;
   readonly label: string;
   readonly value: number;
   readonly max: number;
@@ -87,6 +89,7 @@ export function Meter({
   const track = (
     <div
       className={classes.track}
+      id={settings && !trackOnly ? undefined : id}
       role={kind === 'progress' ? 'progressbar' : 'meter'}
       aria-label={label}
       aria-valuemin={0}
@@ -110,6 +113,7 @@ export function Meter({
     return (
       <ListRow
         as="div"
+        id={id}
         label={label}
         value={<span className={classes.settingsValue}>{words}</span>}
         details={track}

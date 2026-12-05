@@ -155,7 +155,7 @@ export function verificationRecoveryOf(
  * Each unit is 1000 times the one before, as the plan limits define.
  * One decimal under ten of a unit and none above keeps the text short.
  */
-export function formatBytes(bytes: number): string {
+export function formatBytes(bytes: number, showFraction = false): string {
   if (!Number.isFinite(bytes) || bytes < 0) return '';
   let value = bytes;
   let unit = 0;
@@ -164,7 +164,9 @@ export function formatBytes(bytes: number): string {
     unit += 1;
   }
   const shown =
-    unit === 0 || value >= 10 ? Math.round(value) : Math.round(value * 10) / 10;
+    unit === 0 || (!showFraction && value >= 10)
+      ? Math.round(value)
+      : Math.round(value * 10) / 10;
   if (shown >= 1000 && unit < byteUnits.length - 1)
     return `1 ${byteUnits[unit + 1] ?? 'bytes'}`;
   if (unit === 0) return shown === 1 ? '1 byte' : `${String(shown)} bytes`;

@@ -1,0 +1,37 @@
+put:
+  operationId: setOperatorHostedPlan
+  summary: Apply the hosted plan display of one account.
+  description: >-
+    Stores the display with the controls revision it applies to. A stale
+    source or controls revision refuses the write. Controls in the same
+    request apply atomically with the display.
+  tags:
+    - operator
+  security:
+    - operatorToken: []
+  parameters:
+    - $ref: '../components/parameters/RequestId.yaml'
+    - $ref: '../components/parameters/AccountId.yaml'
+  requestBody:
+    $ref: '../components/requestBodies/HostedPlanWrite.yaml'
+  responses:
+    '200':
+      $ref: '../components/responses/OperatorAccount.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      $ref: '../components/responses/OperatorNotFound.yaml'
+    '409':
+      $ref: '../components/responses/ControlsChanged.yaml'
+    '413':
+      $ref: '../components/responses/PayloadTooLarge.yaml'
+    '415':
+      $ref: '../components/responses/UnsupportedMediaType.yaml'
+    '429':
+      $ref: '../components/responses/RateLimited.yaml'
+    '500':
+      $ref: '../components/responses/ServerError.yaml'

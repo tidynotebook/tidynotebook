@@ -1,4 +1,5 @@
 import { WorkspaceMembers } from './workspace-members.tsx';
+import { HostedPlanSettings } from './hosted-plan-settings.tsx';
 import {
   Form,
   SettingEditRow,
@@ -806,6 +807,7 @@ export function SettingsModal({
     [
       accountId,
       account?.accountPortal,
+      account?.hostedPlan !== undefined,
       account?.mcpAuthorization,
       account?.installationRole,
       workspaceId,
@@ -1072,28 +1074,30 @@ export function SettingsModal({
         )}
       </>
     ),
-    account: (
-      <SettingsSection
-        section={settingsSection('account')}
-        heading="Usage"
-        description="Your account owns every note in your workspaces. No other account can read them."
-      >
-        {monthNotices(account.month).map((notice) => (
-          <Notice key={notice} tone="info" message={notice} />
-        ))}
-        {storageLine(account.storage) === '' ? null : (
-          <Meter
-            label="Storage"
-            value={account.storage.usedBytes}
-            max={account.storage.limitBytes}
-            text={storageLine(account.storage)}
-          />
-        )}
-        {transferUsage(account.month, account.controls).map((usage) => (
-          <Meter key={usage.label} {...usage} />
-        ))}
-      </SettingsSection>
-    ),
+    account:
+      account.hostedPlan !== undefined &&
+      account.hostedPlan.id !== 'unavailable' ? null : (
+        <SettingsSection
+          section={settingsSection('account')}
+          heading="Usage"
+          description="Your account owns every note in your workspaces. No other account can read them."
+        >
+          {monthNotices(account.month).map((notice) => (
+            <Notice key={notice} tone="info" message={notice} />
+          ))}
+          {storageLine(account.storage) === '' ? null : (
+            <Meter
+              label="Storage"
+              value={account.storage.usedBytes}
+              max={account.storage.limitBytes}
+              text={storageLine(account.storage)}
+            />
+          )}
+          {transferUsage(account.month, account.controls).map((usage) => (
+            <Meter key={usage.label} {...usage} />
+          ))}
+        </SettingsSection>
+      ),
     'remove-account': (
       <SettingsSection
         section={settingsSection('remove-account')}
@@ -1111,30 +1115,33 @@ export function SettingsModal({
         />
       </SettingsSection>
     ),
-    billing: (
-      // The account portal of the operator, for any standing (records 0190
-      // and 0211). `visibleSettingsPages` shows the page only when the
-      // installation names a portal.
-      <SettingsSection
-        section={settingsSection('billing')}
-        description="See and change your plan, your payment method and your invoices."
-      >
-        <SettingActionRow
-          label="Open billing"
-          desktopLabel="Payment method, invoices, plan changes"
-          actionLabel="Open billing"
-          help="Opens the billing portal."
-          icon={<ExternalLinkIcon />}
-          disabled={portal.busy}
-          onClick={() => {
-            void portal.open(portalHome, true);
-          }}
-        />
-        {portal.error === '' ? null : (
-          <Notice tone="problem" message={portal.error} />
-        )}
-      </SettingsSection>
-    ),
+    billing:
+      account.hostedPlan !== undefined ? (
+        <HostedPlanSettings key={account.accountId} />
+      ) : (
+        // The account portal of the operator, for any standing (records 0190
+        // and 0211). `visibleSettingsPages` shows the page only when the
+        // installation names a portal.
+        <SettingsSection
+          section={settingsSection('billing')}
+          description="See and change your plan, your payment method and your invoices."
+        >
+          <SettingActionRow
+            label="Open billing"
+            desktopLabel="Payment method, invoices, plan changes"
+            actionLabel="Open billing"
+            help="Opens the billing portal."
+            icon={<ExternalLinkIcon />}
+            disabled={portal.busy}
+            onClick={() => {
+              void portal.open(portalHome, true);
+            }}
+          />
+          {portal.error === '' ? null : (
+            <Notice tone="problem" message={portal.error} />
+          )}
+        </SettingsSection>
+      ),
     'api-keys': <ApiKeySettings />,
     'connected-apps': <ConnectedAppSettings />,
     sessions: <SessionsSettings />,

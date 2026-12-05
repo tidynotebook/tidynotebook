@@ -361,21 +361,40 @@ function MenuList({
           data-menu-scroll=""
           className="overflow-x-hidden"
         >
-          {items.map((item, index) => (
-            <Fragment key={item.id}>
-              {startsGroup(items, index) ? (
-                <Inset padY={1}>
-                  <Divider />
-                </Inset>
-              ) : null}
+          {items.map((item, index) => {
+            if (
+              item.inlineAction &&
+              index > 0 &&
+              !items[index - 1]?.inlineAction
+            )
+              return null;
+            const next = items[index + 1];
+            const row = (
               <MenuRow
                 item={item}
                 leadingSlot={leadingSlot}
                 onRun={run}
                 showFocus={showFocus}
               />
-            </Fragment>
-          ))}
+            );
+            return (
+              <Fragment key={item.id}>
+                {startsGroup(items, index) ? (
+                  <Inset padY={1}>
+                    <Divider />
+                  </Inset>
+                ) : null}
+                {next?.inlineAction && !item.inlineAction ? (
+                  <div className="flex items-center" role="presentation">
+                    {row}
+                    <MenuRow item={next} onRun={run} showFocus={showFocus} />
+                  </div>
+                ) : (
+                  row
+                )}
+              </Fragment>
+            );
+          })}
         </Region>
         <div
           ref={bottomEdge}

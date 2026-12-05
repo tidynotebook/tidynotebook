@@ -16,6 +16,7 @@
  * `legacy-settings.tsx`, which opens the modal over the last page of the
  * workspace in this tab that this host records.
  */
+import { planStorageAnchor } from '../lib/hosted-plan.ts';
 import {
   lazy,
   Suspense,
@@ -145,12 +146,13 @@ function writeTab(key: string, value: string): void {
 export function useOpenSettings(): (
   page?: string,
   from?: HTMLElement | null,
+  anchor?: string,
 ) => void {
   const navigate = useNavigate();
   const location = useLocation();
   const state: unknown = location.state;
   return useCallback(
-    (page = '', from?: HTMLElement | null): void => {
+    (page = '', from?: HTMLElement | null, anchor?: string): void => {
       const active = document.activeElement;
       opener =
         from ??
@@ -162,7 +164,7 @@ export function useOpenSettings(): (
         {
           pathname: location.pathname,
           search: searchWithSettings(location.search, page),
-          hash: location.hash,
+          hash: anchor === undefined ? location.hash : `#${anchor}`,
         },
         {
           // A section change inside the open modal replaces its entry, so
@@ -219,7 +221,10 @@ export function SettingsModalHost({
         {
           pathname: location.pathname,
           search: searchWithSettings(location.search, page),
-          hash: location.hash,
+          hash:
+            page !== 'billing' && location.hash === `#${planStorageAnchor}`
+              ? ''
+              : location.hash,
         },
         { replace: true, state },
       );

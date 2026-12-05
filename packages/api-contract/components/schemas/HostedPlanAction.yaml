@@ -1,0 +1,2 @@
+type: string
+enum: [upgrade, choose_pro, change_to_pro, billing, payment, coverage, seats]

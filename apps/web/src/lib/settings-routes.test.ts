@@ -43,7 +43,22 @@ await test('billing and connected apps keep their server capability rules', () =
     accountPortal: true,
     mcpAuthorization: true,
   });
-  assert.ok(cloud.some((page) => page.path === 'billing'));
+  assert.equal(
+    cloud.find((page) => page.path === 'billing')?.group,
+    'Security',
+  );
+  const hosted = visibleSettingsPages({
+    accountPortal: true,
+    hostedPlan: { id: 'free', canUpgrade: true },
+  });
+  assert.equal(
+    hosted.find((page) => page.path === 'billing')?.group,
+    'Account',
+  );
+  assert.equal(
+    hosted.find((page) => page.path === 'devices')?.group,
+    'Security',
+  );
   assert.deepEqual(
     cloud.find((page) => page.path === 'api-keys-apps')?.sections,
     ['api-keys', 'connected-apps'],
@@ -52,6 +67,7 @@ await test('billing and connected apps keep their server capability rules', () =
 
 await test('the modal groups its sections as the wireframe does, with no Sign out', () => {
   assert.deepEqual(settingsPageGroups, [
+    'Account',
     'Security',
     'Preferences',
     'Workspace',

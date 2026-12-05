@@ -558,6 +558,7 @@ await test('every operator operation takes the operator token alone', () => {
     'redeemAccountHandoff',
     'removeOperatorAccount',
     'setOperatorAccountControls',
+    'setOperatorHostedPlan',
   ]);
   for (const operation of operator) {
     assert.deepEqual(operation.security, [{ operatorToken: [] }], operation.id);
