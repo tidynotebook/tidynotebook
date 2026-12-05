@@ -2,8 +2,6 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { record } from './workspace.mjs';
 
-// Build metadata, image tooling and notice inputs. Application source changes
-// still use source proof; these paths also need the Compose smoke test.
 const imageFiles = new Set([
   'Dockerfile',
   '.dockerignore',
@@ -16,18 +14,26 @@ const imageFiles = new Set([
   '.pnpmfile.cjs',
   'tsconfig.json',
   'tsconfig.base.json',
-  'tools/ci-image.mjs',
-  'tools/ci-cache.mjs',
   '.github/workflows/release.yml',
-  'tools/runtime-dependencies.mjs',
-  'tools/distribution-notices.mjs',
-  'tools/workspace.mjs',
-  'tools/image-sources.mjs',
-  'tools/sharp-binaries.json',
-  'tools/precompress-assets.mjs',
-  'apps/web/vite.config.ts',
-  'packages/ui/THIRD_PARTY_LICENSES.md',
 ]);
+
+/** An input of the Docker build or its image checks.
+ * @param {string} path */
+function isImageInput(path) {
+  if (path.startsWith('tools/'))
+    return !(
+      path === 'tools/connector-package.mjs' ||
+      path.startsWith('tools/performance/') ||
+      path.startsWith('tools/test-database/') ||
+      /^tools\/[^/]+\.test\.mjs$/.test(path)
+    );
+  return (
+    imageFiles.has(path) ||
+    /^(?:apps\/(?!docs\/)|packages\/|docker\/|tests\/image\/|\.github\/actions\/(?:image|build-core|cache-runtime)\/|patches\/|(?:docker-)?compose(?:[.-][^/]*)?\.ya?ml$)/.test(
+      path,
+    )
+  );
+}
 
 /** Select checks from the complete push diff. Unknown paths require source checks.
  * @param {string[]} paths */
@@ -38,13 +44,7 @@ export function classifyImpact(paths) {
       paths.every((path) =>
         /^docs\/(?:decisions|design|plans|audits)\/.*\.md$/.test(path),
       ),
-    image: paths.some(
-      (path) =>
-        imageFiles.has(path) ||
-        /^(?:docker\/|tests\/image\/|\.github\/actions\/(?:image|build-core|cache-runtime)\/|tools\/third-party\/|patches\/|(?:docker-)?compose(?:[.-][^/]*)?\.ya?ml$|(?:apps|packages)\/[^/]+\/(?:package\.json|tsconfig(?:\.[^/]+)?\.json)$|tools\/sdk-codegen\/(?:package|tsconfig)\.json$)/.test(
-          path,
-        ),
-    ),
+    image: paths.some(isImageInput),
     workflows: paths.some((path) => path.startsWith('.github/')),
   };
 }

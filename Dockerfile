@@ -36,7 +36,6 @@ COPY LICENSE ./
 COPY tsconfig.base.json tsconfig.json ./
 COPY packages ./packages
 COPY tools ./tools
-COPY integrations ./integrations
 COPY apps ./apps
 
 RUN --network=none pnpm build

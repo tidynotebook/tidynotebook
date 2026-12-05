@@ -40,7 +40,7 @@ await test('only named documents take the short path', () => {
   assert.equal(classifyImpact([]).documentsOnly, false);
 });
 
-await test('only image infrastructure selects image smoke', () => {
+await test('only image build and check inputs select image smoke', () => {
   for (const path of [
     'Dockerfile',
     'tools/image-sources.mjs',
@@ -48,6 +48,10 @@ await test('only image infrastructure selects image smoke', () => {
     'tools/third-party/fallbacks.json',
     'tools/workspace.mjs',
     'apps/server/package.json',
+    'apps/server/src/main.ts',
+    'apps/web/src/main.tsx',
+    'packages/core/src/product.ts',
+    'tools/sdk-codegen/src/generate.ts',
     'packages/core/package.json',
     'tools/sdk-codegen/package.json',
     'packages/ui/THIRD_PARTY_LICENSES.md',
@@ -79,8 +83,14 @@ await test('only image infrastructure selects image smoke', () => {
     assert.equal(classifyImpact([path]).image, true, path);
   for (const path of [
     'README.md',
-    'apps/server/src/main.ts',
-    'packages/core/src/product.ts',
+    'apps/docs/src/main.ts',
+    'integrations/tidy-notebook/mcp.json',
+    'integrations/tidy-notebook/plugin.json',
+    'tools/connector-package.mjs',
+    'tools/connector-package.test.mjs',
+    'tools/performance/bundle-budget.mjs',
+    'tools/test-database/init.sql',
+    'tests/integration/operator.test.ts',
     'docs/README.md',
     '.github/workflows/ci.yml',
   ])

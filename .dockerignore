@@ -23,5 +23,8 @@ tools/performance
 # The tests of the tools do not ship, and some read the docs site or tests.
 tools/*.test.mjs
 tools/test-database
+# Connector tooling runs only in the source checkout.
+integrations
+tools/connector-package.mjs
 
 .local-app
