@@ -75,8 +75,10 @@ export function ServiceChannelSettings({
     service.fields.some(
       (field) =>
         field.destination &&
-        normalizeNotificationField(field, fields[field.key]) !==
-          channel.publicConfig[field.key],
+        (field.secret
+          ? !!fields[field.key]
+          : normalizeNotificationField(field, fields[field.key]) !==
+            channel.publicConfig[field.key]),
     );
 
   function changeField(key: string, value: string | null) {
@@ -102,7 +104,7 @@ export function ServiceChannelSettings({
           if (input === null) values[field.key] = null;
           continue;
         }
-        if (channel && !destinationChanged) continue;
+        if (channel && (field.destination || !destinationChanged)) continue;
       }
       const value = normalizeNotificationField(field, input);
       if (value === null)
@@ -231,7 +233,10 @@ export function ServiceChannelSettings({
           />
           {service.fields.map((field) => {
             const value = fields[field.key];
-            const keepSecret = field.secret && channel && !destinationChanged;
+            const keepSecret =
+              field.secret &&
+              channel &&
+              (field.destination || !destinationChanged);
             return (
               <Stack gap={2} key={field.key}>
                 <TextField

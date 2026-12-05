@@ -176,7 +176,7 @@ to replace existing keys. Keep the same pair across restarts. New keys cause
 browsers to subscribe again. With all three VAPID settings empty, Web Push
 is off.
 
-To use a private Bark, Gotify, or ntfy server, add its exact host name to
+To use a private Bark, Gotify, ntfy, or general webhook server, add its host name to
 `NOTESAPP_NOTIFY_PRIVATE_HOSTS` in the Compose environment. Separate
 multiple names with commas. Use an HTTPS address and a certificate the
 installation trusts. Web Push always requires a public address. See

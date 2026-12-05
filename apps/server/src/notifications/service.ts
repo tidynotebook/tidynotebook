@@ -1,3 +1,4 @@
+import { createHmac, randomUUID } from 'node:crypto';
 import {
   normalizeNotificationField,
   type ChannelAdapter,
@@ -38,8 +39,11 @@ export function serviceSettings(
   const secret: Record<string, string | null> = {};
   let changedDestination = false;
   for (const field of service.fields) {
-    if (field.secret) continue;
-    const saved = readProperty(previous?.public, field.key);
+    if (field.secret && !field.destination) continue;
+    const saved = readProperty(
+      field.secret ? previous?.secret : previous?.public,
+      field.key,
+    );
     const supplied = readProperty(changes, field.key);
     const input =
       supplied === undefined
@@ -47,11 +51,12 @@ export function serviceSettings(
           (typeof field.initial === 'string' ? field.initial : undefined))
         : supplied;
     const value = validValue(field, input);
-    if (value !== null) publicConfig[field.key] = value;
+    if (field.secret) secret[field.key] = value;
+    else if (value !== null) publicConfig[field.key] = value;
     if (field.destination && value !== saved) changedDestination = true;
   }
   for (const field of service.fields) {
-    if (!field.secret) continue;
+    if (!field.secret || field.destination) continue;
     const supplied = readProperty(changes, field.key);
     const value =
       supplied === undefined && !changedDestination
@@ -71,7 +76,7 @@ export function createServiceAdapter(
     kind: service.kind,
     capabilities: { badge: false, replaceByTag: false, priority: true },
     validate: (input) => serviceSettings(service, input),
-    async send(message, input, signal) {
+    async send(message, input, signal, deliveryId) {
       const click = URL.parse(message.url, origin);
       if (!click || click.origin !== origin || click.username || click.password)
         return { kind: 'refused', reason: 'The task address is invalid.' };
@@ -86,22 +91,38 @@ export function createServiceAdapter(
         );
         const destination = new URL(request.url).origin;
         allowPrivateHost = service.fields.some((field) => {
-          const server = config.public[field.key];
+          const server = config.public[field.key] ?? config.secret[field.key];
           return (
             field.destination &&
-            server !== undefined &&
+            typeof server === 'string' &&
             destination === URL.parse(server)?.origin
           );
         });
       } catch {
         return { kind: 'refused', reason: 'Check the channel settings.' };
       }
+      const headers = { ...request.headers };
+      if (request.signingSecret) {
+        const id = deliveryId ?? randomUUID();
+        const timestamp = String(Math.floor(Date.now() / 1000));
+        const signature = createHmac(
+          'sha256',
+          Buffer.from(request.signingSecret.slice(6), 'base64'),
+        )
+          .update(id + '.' + timestamp + '.' + request.body)
+          .digest('base64');
+        headers['webhook-id'] = id;
+        headers['webhook-timestamp'] = timestamp;
+        headers['webhook-signature'] = 'v1,' + signature;
+      }
       return transport(
         {
-          ...request,
           kind: service.kind,
           allowPrivateHost,
+          url: request.url,
+          headers,
           body: Buffer.from(request.body),
+          response: service.response,
         },
         signal,
       );

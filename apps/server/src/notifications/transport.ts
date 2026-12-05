@@ -1,9 +1,10 @@
 import type { LookupAddress } from 'node:dns';
 import { lookup } from 'node:dns/promises';
+import type { IncomingMessage } from 'node:http';
 import { request } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import ipaddr from 'ipaddr.js';
-import type { SendResult } from '@notesapp/core';
+import type { NotificationService, SendResult } from '@notesapp/core';
 
 function hostnameOf(url: URL): string {
   return url.hostname
@@ -37,8 +38,8 @@ export function channelResponse(
     const seconds =
       retryAfter === undefined
         ? NaN
-        : /^\d+$/.test(retryAfter)
-          ? Number(retryAfter)
+        : /^\d+(?:\.\d+)?$/.test(retryAfter)
+          ? Math.ceil(Number(retryAfter))
           : Math.ceil((Date.parse(retryAfter) - now) / 1000);
     if (Number.isFinite(seconds))
       return {
@@ -59,6 +60,7 @@ export interface ChannelRequest {
   readonly url: string;
   readonly body: Buffer;
   readonly headers: Readonly<Record<string, string | number>>;
+  readonly response?: NotificationService['response'];
 }
 
 export type ChannelTransport = (
@@ -67,6 +69,52 @@ export type ChannelTransport = (
 ) => Promise<SendResult>;
 
 class RefusedAddress extends Error {}
+
+export async function channelReply(
+  response: IncomingMessage,
+  classify?: NotificationService['response'],
+): Promise<SendResult> {
+  const status = response.statusCode ?? 500;
+  const fallback = channelResponse(status, response.headers['retry-after']);
+  if (
+    !classify ||
+    status < 200 ||
+    (status >= 300 && status < 400) ||
+    status >= 500
+  ) {
+    response.destroy();
+    return fallback;
+  }
+  const chunks: Buffer[] = [];
+  let size = 0;
+  try {
+    for await (const chunk of response) {
+      if (!Buffer.isBuffer(chunk) || (size += chunk.length) > 16_384) {
+        response.destroy();
+        return fallback.kind === 'accepted'
+          ? {
+              kind: 'refused',
+              reason:
+                'The notification service returned a response that is too large.',
+            }
+          : fallback;
+      }
+      chunks.push(chunk);
+    }
+    return (
+      classify({
+        status,
+        body: Buffer.concat(chunks, size).toString('utf8'),
+        header(name) {
+          const value = response.headers[name.toLowerCase()];
+          return typeof value === 'string' ? value : undefined;
+        },
+      }) ?? fallback
+    );
+  } catch {
+    return fallback.kind === 'accepted' ? { kind: 'retry' } : fallback;
+  }
+}
 
 // Return one checked address to the socket. The URL still supplies the TLS name.
 export function channelLookup(
@@ -129,14 +177,7 @@ export function createChannelTransport(
           headers: input.headers,
           signal,
         },
-        (response) => {
-          const result = channelResponse(
-            response.statusCode ?? 500,
-            response.headers['retry-after'],
-          );
-          response.destroy();
-          resolve(result);
-        },
+        (response) => void channelReply(response, input.response).then(resolve),
       );
       outgoing.on('error', (error) =>
         resolve(error instanceof RefusedAddress ? refused : { kind: 'retry' }),

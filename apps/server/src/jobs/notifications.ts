@@ -30,6 +30,7 @@ export function createNotificationJobs(
         dispatch.message,
         { public: dispatch.publicConfig, secret },
         AbortSignal.timeout(20_000),
+        dispatch.deliveryId,
       );
     } catch {
       return { kind: 'retry' };

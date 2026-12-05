@@ -32,11 +32,13 @@ export interface ChannelAdapter<Signal> {
     message: NotificationMessage,
     config: NotificationConfig,
     signal: Signal,
+    deliveryId?: string,
   ): Promise<SendResult>;
 }
 
 export interface Dispatch {
   readonly kind: string;
+  readonly deliveryId?: string;
   readonly message: NotificationMessage;
   readonly publicConfig: unknown;
   readonly sealedConfig: string;

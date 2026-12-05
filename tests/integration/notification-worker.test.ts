@@ -270,6 +270,7 @@ await test('dispatch checks task and channel changes, expires claims, retries an
   }
   const original = await claim();
   const inbox = await jobs.beginDispatch(original);
+  assert.ok(inbox?.deliveryId);
   assert.equal(inbox?.message.title, 'Reminder');
   assert.equal(inbox?.message.url, '/w/' + workspace + '/tasks/inbox/' + task);
   await sql.query(
@@ -291,6 +292,7 @@ await test('dispatch checks task and channel changes, expires claims, retries an
     [task],
   );
   const afterDeadline = await jobs.beginDispatch(replacement);
+  assert.equal(afterDeadline?.deliveryId, inbox.deliveryId);
   assert.match(afterDeadline?.message.body ?? '', /^Overdue since /);
   await jobs.recordDeliveryResult(replacement, {
     kind: 'retry',
@@ -334,8 +336,11 @@ await test('dispatch checks task and channel changes, expires claims, retries an
     [task],
   );
   const current = await claim();
+  const nextDispatch = await jobs.beginDispatch(current);
+  assert.ok(nextDispatch?.deliveryId);
+  assert.notEqual(nextDispatch.deliveryId, inbox.deliveryId);
   assert.equal(
-    (await jobs.beginDispatch(current))?.message.url,
+    nextDispatch.message.url,
     '/w/' + workspace + '/tasks/upcoming/' + task,
   );
   await jobs.recordDeliveryResult(current, { kind: 'accepted' });
