@@ -78,3 +78,72 @@ await test('an optional output field is compatible only when the cached output a
     [],
   );
 });
+
+await test('output schemas can open before the server sends new fields', () => {
+  const { additionalProperties: _closed, ...open } = outputSchema;
+  const openTool = { ...tool, outputSchema: open };
+  assert.deepEqual(
+    checkToolContract(released, { list_workspaces: openTool }),
+    [],
+  );
+
+  const added = {
+    ...open,
+    properties: { ...open.properties, nextCursor: { type: 'string' } },
+  };
+  assert.deepEqual(
+    checkToolContract(released, {
+      list_workspaces: { ...tool, outputSchema: added },
+    }),
+    [
+      'list_workspaces.outputSchema.nextCursor is new and the released output rejects it.',
+    ],
+  );
+  assert.deepEqual(
+    checkToolContract({ list_workspaces: openTool }, { list_workspaces: tool }),
+    ['list_workspaces.outputSchema changed its schema rules.'],
+  );
+});
+
+await test('opening result variants preserves their fields and strict input rules', () => {
+  const variant = {
+    ...outputSchema,
+    properties: { end: { const: true } },
+    required: ['end'],
+  };
+  const closed = { type: 'object', oneOf: [outputSchema, variant] };
+  const open = {
+    type: 'object',
+    anyOf: [
+      { ...outputSchema, additionalProperties: true },
+      { ...variant, additionalProperties: true },
+    ],
+  };
+  const before = { list_workspaces: { ...tool, outputSchema: closed } };
+  const after = { ...tool, outputSchema: open };
+  assert.deepEqual(checkToolContract(before, { list_workspaces: after }), []);
+  assert.deepEqual(
+    checkToolContract(before, {
+      list_workspaces: {
+        ...after,
+        inputSchema: { ...inputSchema, additionalProperties: true },
+      },
+    }),
+    ['list_workspaces.inputSchema changed its schema rules.'],
+  );
+  assert.deepEqual(
+    checkToolContract(before, {
+      list_workspaces: {
+        ...after,
+        outputSchema: {
+          ...open,
+          anyOf: [
+            { ...outputSchema, additionalProperties: true },
+            { ...variant, properties: {} },
+          ],
+        },
+      },
+    }),
+    ['list_workspaces.outputSchema.anyOf[1].end was removed.'],
+  );
+});

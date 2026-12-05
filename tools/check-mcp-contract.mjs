@@ -90,8 +90,8 @@ function currentContract() {
 }
 
 /**
- * Compare object properties and array items. Keep other validation rules
- * stable, including the alternatives in anyOf and oneOf.
+ * Keep released fields and validation rules. Output schemas can allow extra
+ * properties and turn exclusive alternatives into inclusive alternatives.
  * @param {unknown} before
  * @param {unknown} after
  * @param {'inputSchema' | 'outputSchema'} direction
@@ -103,10 +103,47 @@ function checkSchema(before, after, direction, path, errors) {
   const {
     properties: oldProperties,
     items: oldItems,
+    additionalProperties: oldAdditional,
     ...oldRules
   } = record(before);
-  const { properties, items, ...rules } = record(after);
+  const { properties, items, additionalProperties, ...rules } = record(after);
+  const output = direction === 'outputSchema';
+  if (output) {
+    if (
+      oldRules.oneOf !== undefined &&
+      oldRules.anyOf === undefined &&
+      rules.oneOf === undefined
+    ) {
+      oldRules.anyOf = oldRules.oneOf;
+      delete oldRules.oneOf;
+    }
+    for (const keyword of ['anyOf', 'allOf']) {
+      const oldAlternatives = oldRules[keyword];
+      const alternatives = rules[keyword];
+      if (
+        !Array.isArray(oldAlternatives) ||
+        !Array.isArray(alternatives) ||
+        oldAlternatives.length !== alternatives.length
+      )
+        continue;
+      oldAlternatives.forEach((schema, index) => {
+        checkSchema(
+          schema,
+          alternatives[index],
+          direction,
+          `${path}.${keyword}[${index}]`,
+          errors,
+        );
+      });
+      delete oldRules[keyword];
+      delete rules[keyword];
+    }
+  }
+  const allowsExtras =
+    additionalProperties === undefined || additionalProperties === true;
   if (
+    (!isDeepStrictEqual(oldAdditional, additionalProperties) &&
+      !(output && allowsExtras)) ||
     !isDeepStrictEqual(oldRules, rules) ||
     (oldProperties === undefined) !== (properties === undefined) ||
     (oldItems === undefined) !== (items === undefined) ||
@@ -127,14 +164,9 @@ function checkSchema(before, after, direction, path, errors) {
   }
   for (const key of Object.keys(fields)) {
     if (Object.hasOwn(oldFields, key)) continue;
-    const additional = oldRules.additionalProperties;
-    if (
-      direction === 'outputSchema' &&
-      additional !== true &&
-      additional !== undefined
-    )
+    if (output && oldAdditional !== true && oldAdditional !== undefined)
       errors.push(`${path}.${key} is new and the released output rejects it.`);
-    if (direction === 'inputSchema' && additional !== false)
+    if (!output && oldAdditional !== false)
       errors.push(`${path}.${key} is new and may restrict released inputs.`);
   }
   if (oldItems !== undefined)

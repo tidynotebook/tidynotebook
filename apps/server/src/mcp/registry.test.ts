@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { compileSchema } from '@notesapp/api-contract';
 import {
   checkToolRegistry,
   createMcpTools,
@@ -8,6 +9,64 @@ import {
 } from './registry.ts';
 
 const mcpTools = createMcpTools('https://pages.notes.invalid');
+
+function compileOutput(tool: McpTool) {
+  const { outputSchema } = tool.definition;
+  assert.ok(outputSchema);
+  const { $schema, ...keywords } = outputSchema;
+  return compileSchema({
+    ...keywords,
+    ...($schema === undefined ? {} : { $schema }),
+  });
+}
+
+await test('the advertised schemas allow extra result fields and keep strict tool inputs', () => {
+  for (const { definition } of mcpTools) {
+    assert.ok(definition.outputSchema);
+    assert.doesNotMatch(
+      JSON.stringify(definition.outputSchema),
+      /"additionalProperties":false/,
+    );
+  }
+  const workspaceList = mcpTools.find(
+    ({ definition }) => definition.name === 'list_workspaces',
+  );
+  assert.ok(workspaceList);
+  const validateOutput = compileOutput(workspaceList);
+  assert.equal(
+    validateOutput({
+      workspaces: [
+        {
+          workspaceId: 'd9428888-122b-11e1-b85c-61cd3cbb3210',
+          name: 'Personal',
+          role: 'owner',
+          personal: true,
+          extra: 'workspace field',
+        },
+      ],
+      extra: 'result field',
+    }),
+    true,
+  );
+  assert.equal(validateOutput({ extra: true }), false);
+  const validateInput = compileSchema(workspaceList.definition.inputSchema);
+  assert.equal(validateInput({ extra: true }), false);
+
+  const create = mcpTools.find(
+    ({ definition }) => definition.name === 'create_note',
+  );
+  assert.ok(create);
+  const validateCreate = compileOutput(create);
+  assert.equal(
+    validateCreate({
+      results: [
+        { index: 0, error: 'A note already has that name.', extra: true },
+      ],
+      extra: true,
+    }),
+    true,
+  );
+});
 
 await test('the production registry pins the scopes and operations of every note and task tool', () => {
   assert.deepEqual(
