@@ -48,6 +48,7 @@ await test('key creation has a closed input and returns the secret once', () => 
 
 await test('the account contract names every browser session operation', () => {
   const cookieOnly = new Set([
+    'getHostedPlan',
     'openSyncNotices',
     'revokeOtherSessions',
     'listNotificationChannels',

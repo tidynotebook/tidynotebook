@@ -21,15 +21,9 @@ export function planMenuLabel(id: HostedPlanLabel['id']): string {
     : planNames[id];
 }
 
-export const planActionPaths: Readonly<Record<HostedPlanAction, string>> = {
-  upgrade: '/plans/month',
-  choose_pro: '/plans/pro',
-  change_to_pro: '/plan/change/start',
-  billing: '/',
-  payment: '/',
-  coverage: '/',
-  seats: '/plan/seats',
-};
+export function planActionPath(action: HostedPlanAction): string {
+  return `/app-plan/${action.replaceAll('_', '-')}`;
+}
 
 export function proPlanAction(plan: HostedPlan): HostedPlanAction | null {
   if (plan.actions.includes('choose_pro')) return 'choose_pro';

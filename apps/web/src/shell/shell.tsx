@@ -1,5 +1,5 @@
 import { useOpenPortal } from '../features/accounts/open-portal.ts';
-import { planActionPaths, planMenuLabel } from '../lib/hosted-plan.ts';
+import { planActionPath, planMenuLabel } from '../lib/hosted-plan.ts';
 import { WorkspaceToasts } from './workspace-toasts.tsx';
 import {
   Inline,
@@ -1480,7 +1480,7 @@ function ShellFrame({
             inlineAction: true,
             disabled: planPortal.busy,
             onSelect: () => {
-              void planPortal.open(planActionPaths.upgrade, true);
+              void planPortal.open(planActionPath('upgrade'), true);
             },
           },
         ]
@@ -2140,7 +2140,7 @@ function ShellFrame({
                     variant="secondary"
                     size="compact"
                     onClick={() => {
-                      void planPortal.open(planActionPaths.upgrade, true);
+                      void planPortal.open(planActionPath('upgrade'), true);
                     }}
                   >
                     Try again

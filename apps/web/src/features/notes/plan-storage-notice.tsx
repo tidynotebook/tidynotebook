@@ -72,7 +72,8 @@ export function PlanStorageNotice(): ReactNode {
   );
   return (
     <Notice
-      className="flex-nowrap! [&>span:first-child]:self-start [&>span:first-child]:pt-1"
+      className="flex-nowrap!"
+      alignMark="start"
       message={
         <>
           <span className="text-label narrow-coarse:block">
@@ -83,7 +84,7 @@ export function PlanStorageNotice(): ReactNode {
           </span>{' '}
           <a
             href={`${pathname}${searchWithSettings(search, 'billing')}#${planStorageAnchor}`}
-            className="inline-flex min-h-7 items-center whitespace-nowrap text-secondary text-accent no-underline hover:underline coarse:min-h-touch-target"
+            className="inline-flex h-compact-control items-center whitespace-nowrap text-secondary text-accent no-underline hover:underline coarse:h-touch-target"
             onClick={(event) => {
               if (
                 event.metaKey ||

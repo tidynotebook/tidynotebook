@@ -6673,6 +6673,10 @@ export type GetHostedPlanErrors = {
      */
     404: ProblemDetails;
     /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
      * The service failed to complete the request.
      */
     500: ProblemDetails;

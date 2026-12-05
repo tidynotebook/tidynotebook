@@ -46,6 +46,7 @@ export function Notice({
   children,
   className,
   onDismiss,
+  alignMark = 'center',
   compact = false,
 }: {
   readonly tone?: NoticeTone | undefined;
@@ -55,6 +56,7 @@ export function Notice({
   readonly className?: string | undefined;
   /** Removes the notice when the person selects Dismiss. */
   readonly onDismiss?: (() => void) | undefined;
+  readonly alignMark?: 'center' | 'start';
   readonly compact?: boolean;
 }): ReactNode {
   const chosen = tones[tone];
@@ -68,7 +70,10 @@ export function Notice({
       role={tone === 'problem' ? 'alert' : 'status'}
       aria-live={tone === 'problem' ? 'assertive' : 'polite'}
     >
-      <span className="inline-flex shrink-0 items-center" aria-hidden="true">
+      <span
+        className={`inline-flex shrink-0 items-center ${alignMark === 'start' ? 'self-start pt-1' : ''}`}
+        aria-hidden="true"
+      >
         {chosen.mark}
       </span>
       <span className="min-w-0 flex-1 text-strong">{message}</span>

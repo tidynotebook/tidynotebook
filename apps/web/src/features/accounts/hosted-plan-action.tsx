@@ -15,7 +15,7 @@ import {
 import { useEffect, useState, type ReactNode } from 'react';
 import { useSession } from '../../app.tsx';
 import {
-  planActionPaths,
+  planActionPath,
   priceUsd,
   proPlanAction,
 } from '../../lib/hosted-plan.ts';
@@ -75,7 +75,7 @@ export function HostedPlanActionButton({
         icon={<ExternalLinkIcon />}
         disabled={portal.busy}
         onClick={() => {
-          void portal.open(planActionPaths[action], true);
+          void portal.open(planActionPath(action), true);
         }}
       >
         {label}
