@@ -1,5 +1,9 @@
 /** The one tool registry and its contract-only execution port (0227). */
-import { findOperation, type OperationId } from '@notesapp/api-contract';
+import {
+  findOperation,
+  isInvitationOrMembershipPath,
+  type OperationId,
+} from '@notesapp/api-contract';
 import type { OAuthAreaScope } from '@notesapp/core';
 import type { CallToolResult, Tool } from '@modelcontextprotocol/server';
 import { taskTools } from './task-tools.ts';
@@ -72,6 +76,10 @@ export function checkToolRegistry(tools: readonly McpTool[]): void {
         )
       )
         throw new Error('A tool must name an account contract operation.');
+      if (isInvitationOrMembershipPath(operation.path))
+        throw new Error(
+          'A tool cannot name an invitation or membership operation.',
+        );
       if (
         !['get', 'head'].includes(operation.method) &&
         (!tool.scope.endsWith(':write') ||

@@ -1,6 +1,6 @@
 /** The six read mappings of plan 022. Only the contract port reaches data. */
 import { Buffer } from 'node:buffer';
-import { normalizePath, workspaceRoles } from '@notesapp/core';
+import { maxPageSize, normalizePath, workspaceRoles } from '@notesapp/core';
 import { classifyUrl } from '@notesapp/markdown';
 import {
   decodeWorkspaceCursor,
@@ -102,6 +102,31 @@ async function workspacePage(
     workspaces: rows(answer, 'workspaces'),
     nextCursor: nullableText(answer, 'nextCursor'),
   };
+}
+
+function workspaceBoundary(workspace: Record<string, unknown>) {
+  return {
+    workspaceId: text(workspace, 'workspaceId'),
+    name: text(workspace, 'name'),
+    personal: workspace.personal === true,
+  };
+}
+
+async function workspaceCursorAtOffset(call: ContractCall, offset: number) {
+  let cursor: string | null = null;
+  let remaining = offset;
+  while (remaining > 0) {
+    const limit = Math.min(remaining, maxPageSize);
+    const page = await workspacePage(call, limit, cursor);
+    const last = page.workspaces.at(-1);
+    if (last === undefined || page.workspaces.length < limit)
+      throw new ToolFailure(
+        'This search position is past the workspace list. Start the search again.',
+      );
+    remaining -= page.workspaces.length;
+    cursor = page.nextCursor ?? encodeWorkspaceCursor(workspaceBoundary(last));
+  }
+  return cursor;
 }
 
 const listWorkspaces = readTool(
@@ -575,10 +600,15 @@ type SearchPosition = {
   readonly activeWorkspace: string | null;
 };
 
-function searchPosition(
+type LegacySearchPosition = {
+  readonly workspace: number;
+  readonly offset: number;
+};
+
+function readSearchPosition(
   input: Record<string, unknown>,
   query: string,
-): SearchPosition {
+): SearchPosition | LegacySearchPosition {
   if (input.cursor === undefined)
     return { after: null, hitOffset: 0, activeWorkspace: null };
   try {
@@ -586,6 +616,19 @@ function searchPosition(
     const position = record(
       JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')),
     );
+    if (
+      Object.keys(position).sort().join(',') === 'offset,query,workspace' &&
+      position.query === query &&
+      typeof position.workspace === 'number' &&
+      Number.isSafeInteger(position.workspace) &&
+      position.workspace >= 0 &&
+      position.workspace <= 1000 &&
+      typeof position.offset === 'number' &&
+      Number.isSafeInteger(position.offset) &&
+      position.offset >= 0 &&
+      position.offset <= searchMatchLimit
+    )
+      return { workspace: position.workspace, offset: position.offset };
     if (
       Object.keys(position).sort().join(',') !==
         'activeWorkspace,after,hitOffset,query,version' ||
@@ -618,6 +661,26 @@ function searchPosition(
     );
   }
 }
+
+async function searchPosition(
+  input: Record<string, unknown>,
+  query: string,
+  call: ContractCall,
+): Promise<SearchPosition> {
+  const position = readSearchPosition(input, query);
+  if (!('workspace' in position)) return position;
+  const after = await workspaceCursorAtOffset(call, position.workspace);
+  const [workspace] = (await workspacePage(call, 1, after)).workspaces;
+  if (workspace === undefined)
+    return { after, hitOffset: 0, activeWorkspace: null };
+  const boundary = workspaceBoundary(workspace);
+  return {
+    after: encodeWorkspaceCursor(boundary),
+    activeWorkspace: boundary.workspaceId,
+    hitOffset: position.offset,
+  };
+}
+
 function searchCursor(
   query: string,
   after: string,
@@ -694,7 +757,7 @@ const searchNotes = readTool(
       throw new ToolFailure(
         'This search needs its cursor. Use the cursor from the last page.',
       );
-    const position = searchPosition(input, query);
+    const position = await searchPosition(input, query, call);
     const page = await workspacePage(
       call,
       searchWorkspaceLimit - (position.activeWorkspace === null ? 0 : 1),
@@ -702,13 +765,12 @@ const searchNotes = readTool(
     );
     const visits = page.workspaces
       .map((workspace) => {
-        const workspaceId = text(workspace, 'workspaceId');
-        const after = encodeWorkspaceCursor({
-          workspaceId,
-          name: text(workspace, 'name'),
-          personal: workspace.personal === true,
-        });
-        return { workspaceId, after, hitOffset: 0 };
+        const boundary = workspaceBoundary(workspace);
+        return {
+          workspaceId: boundary.workspaceId,
+          after: encodeWorkspaceCursor(boundary),
+          hitOffset: 0,
+        };
       })
       .filter(({ workspaceId }) => workspaceId !== position.activeWorkspace);
     if (position.activeWorkspace !== null && position.after !== null)

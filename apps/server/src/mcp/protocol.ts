@@ -1,7 +1,10 @@
 /** The maintained MCP transport, confined to this directory (0225, 0227). */
 import { Buffer } from 'node:buffer';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { findOperation } from '@notesapp/api-contract';
+import {
+  findOperation,
+  isInvitationOrMembershipPath,
+} from '@notesapp/api-contract';
 import {
   oauthAreaScopes,
   oauthScopeAllowed,
@@ -135,6 +138,8 @@ function contractCall(
     const operation = findOperation(id);
     if (operation === undefined)
       throw new Error('The contract operation is missing.');
+    if (isInvitationOrMembershipPath(operation.path))
+      return { status: 401, body: undefined };
     const method = methods[operation.method];
     if (method === undefined)
       throw new Error('The contract method is missing.');

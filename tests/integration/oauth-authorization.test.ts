@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import { inspect } from 'node:util';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { compileSchema } from '@notesapp/api-contract';
 import {
   configureClient,
   getOAuthMetadata,
@@ -318,6 +319,89 @@ const consoleMocks = (['error', 'warn', 'log', 'info', 'debug'] as const).map(
 );
 
 try {
+  await test('a cached MCP tool and existing OAuth grant work after a server restart', async (t) => {
+    const clientId = await register();
+    const granted = await tokens(clientId);
+    const released: unknown = JSON.parse(
+      await readFile(
+        new URL('../../tools/fixtures/mcp-v0.34.0.json', import.meta.url),
+        'utf8',
+      ),
+    );
+    const cached = body(body(released).list_workspaces);
+    const cachedInput = compileSchema(body(cached.inputSchema));
+    const cachedOutput = compileSchema(body(cached.outputSchema));
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/workspaces',
+      headers: { cookie, origin: config.origin },
+      payload: { name: 'Restart test workspace' },
+    });
+    assert.equal(created.statusCode, 201, created.body);
+    const workspace = body(created.json());
+    assert.ok(typeof workspace.workspaceId === 'string');
+    const workspaceId = workspace.workspaceId;
+    t.after(async () => {
+      const removed = await app.inject({
+        method: 'DELETE',
+        url: `/api/workspaces/${workspaceId}`,
+        headers: { cookie, origin: config.origin },
+      });
+      assert.equal(removed.statusCode, 200, removed.body);
+    });
+
+    const list = async (
+      target: typeof app,
+      credential: string,
+      args: Record<string, unknown>,
+    ) => {
+      assert.ok(cachedInput(args));
+      const response = await target.inject({
+        method: 'POST',
+        url: '/mcp',
+        headers: {
+          host: new URL(resource).host,
+          authorization: `Bearer ${credential}`,
+          accept: 'application/json, text/event-stream',
+        },
+        payload: {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name: 'list_workspaces', arguments: args },
+        },
+      });
+      assert.equal(response.statusCode, 200, response.body);
+      assert.equal(response.headers['mcp-session-id'], undefined);
+      const result = body(body(response.json()).result);
+      assert.equal(result.isError, undefined, response.body);
+      assert.ok(cachedOutput(result.structuredContent), response.body);
+      return body(result.structuredContent);
+    };
+
+    const before = await createApp(config);
+    let listed: Record<string, unknown>;
+    try {
+      listed = await list(before, granted.access, { limit: 1 });
+    } finally {
+      await before.close();
+    }
+    const cursor = listed.nextCursor;
+    assert.ok(typeof cursor === 'string');
+    const after = await createApp(config);
+    try {
+      assert.deepEqual(await list(after, granted.access, { limit: 1 }), listed);
+      const refreshed = await refresh(clientId, granted.refresh, after);
+      assert.equal(refreshed.statusCode, 200, refreshed.body);
+      const access = body(refreshed.json()).access_token;
+      assert.ok(typeof access === 'string');
+      const next = await list(after, access, { cursor });
+      assert.deepEqual(next.workspaces, [workspace]);
+    } finally {
+      await after.close();
+    }
+  });
+
   await test('token resolution writes the shared client at most once within a day', async () => {
     const cases = [];
     for (const [lastUse, writes] of [

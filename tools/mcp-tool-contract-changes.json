@@ -1,0 +1,192 @@
+{
+  "publish_note": {
+    "scope": "notes:write",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "fileId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        },
+        "password": {
+          "type": "string",
+          "minLength": 15,
+          "maxLength": 512
+        }
+      },
+      "required": ["workspaceId", "fileId"]
+    },
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "publicationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "required": ["publicationId", "url"]
+    }
+  },
+  "list_published_links": {
+    "scope": "notes:read",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 20
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["workspaceId"]
+    },
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "links": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "publicationId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "scope": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "note"
+                      },
+                      "fileId": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "required": ["kind", "fileId"]
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "const": "folder"
+                      },
+                      "path": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["kind", "path"]
+                  }
+                ]
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "maxLength": 64
+              },
+              "expiresAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "maxLength": 64
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "passwordProtected": {
+                "type": "boolean"
+              },
+              "takenDown": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "publicationId",
+              "scope",
+              "createdAt",
+              "expiresAt",
+              "passwordProtected",
+              "takenDown"
+            ]
+          }
+        },
+        "nextOffset": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": ["links", "nextOffset"]
+    }
+  },
+  "revoke_published_link": {
+    "scope": "notes:write",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "publicationId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": ["workspaceId", "publicationId"]
+    },
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "removed": {
+          "const": true
+        }
+      },
+      "required": ["removed"]
+    }
+  }
+}

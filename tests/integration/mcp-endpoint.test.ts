@@ -134,6 +134,8 @@ const tools: readonly McpTool[] = [
         },
       });
       assert.equal(refused.status, 401);
+      const invitation = await context.call('readInvitation');
+      assert.equal(invitation.status, 401);
       return { content: [{ type: 'text', text: 'The write is refused.' }] };
     },
   },
@@ -1034,21 +1036,22 @@ try {
     assert.doesNotMatch(closed.body, /needleword/);
   });
 
-  await test('an MCP grant cannot send account or workspace invitations', async () => {
+  await test('an MCP grant cannot send invitations or list workspace members', async () => {
     const grant = await identity.oauthTokenIdentity(
       createHash('sha256').update(write).digest('hex'),
       resource,
     );
     assert.ok(grant);
     const email = 'mcp-invite-refused@notes.invalid';
-    for (const options of [
-      { url: '/api/invitations', payload: { email } },
+    for (const request of [
+      { method: 'POST', url: '/api/invitations', payload: { email } },
       {
+        method: 'POST',
         url: `/api/workspaces/${workspaceId}/invitations`,
         payload: { emails: [email], role: 'editor' },
       },
-    ]) {
-      const request = { ...options, method: 'POST' as const };
+      { method: 'GET', url: `/api/workspaces/${workspaceId}/members` },
+    ] as const) {
       const direct = await app.inject({
         ...request,
         headers: { authorization: `Bearer ${write}` },
@@ -1056,7 +1059,7 @@ try {
       assert.equal(direct.statusCode, 401, direct.body);
       await withToolDelegation(
         grant,
-        ['createInvitation', 'createWorkspaceInvites'],
+        ['createInvitation', 'createWorkspaceInvites', 'listWorkspaceMembers'],
         async (): Promise<void> => {
           const response = await app.inject(request);
           assert.equal(response.statusCode, 401, response.body);

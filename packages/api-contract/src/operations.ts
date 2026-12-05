@@ -25,6 +25,12 @@ export function findOperation(id: string): OperationEntry | undefined {
   return byId.get(id);
 }
 
+export function isInvitationOrMembershipPath(path: string): boolean {
+  return /(?:^|[/-])(?:invites?|invitations?|members?|memberships?)(?:$|[/-])/.test(
+    path,
+  );
+}
+
 /** Validator for one request slot, or undefined when the slot carries no data. */
 export function requestValidator(
   id: OperationId,
