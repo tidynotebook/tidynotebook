@@ -83,13 +83,13 @@ let cookie = '';
 
 function authorization(
   clientId: string,
-  scope = 'notes:read notes:write offline_access',
+  scope: string | null = 'notes:read notes:write offline_access',
 ): string {
   return `/api/auth/oauth2/authorize?${new URLSearchParams({
     response_type: 'code',
     client_id: clientId,
     redirect_uri: callback,
-    scope,
+    ...(scope === null ? {} : { scope }),
     resource,
     state: 'one + two & three',
     code_challenge: challenge,
@@ -116,7 +116,7 @@ async function register(name = brand): Promise<string> {
   return result.data.client_id;
 }
 
-async function consentRequest(clientId: string, scope?: string) {
+async function consentRequest(clientId: string, scope?: string | null) {
   const result = await app.inject({
     url: authorization(clientId, scope),
     headers: { cookie },
@@ -184,7 +184,7 @@ function withoutFooterMark(html: string): string {
 try {
   await test('an absent session signs in with the signed request and reaches consent and the client', async () => {
     const id = await register();
-    const start = await app.inject({ url: authorization(id) });
+    const start = await app.inject({ url: authorization(id, null) });
     assert.equal(start.statusCode, 302, start.body);
     const signIn = new URL(String(start.headers.location), config.origin);
     assert.equal(signIn.pathname, oauthSignInRoute);
@@ -317,6 +317,42 @@ try {
     assert.equal(answer.searchParams.get('error'), 'access_denied');
     assert.equal(answer.searchParams.get('code'), null);
     assert.equal(answer.searchParams.get('state'), 'one + two & three');
+  });
+
+  await test('new unverified and verified clients get both write choices by default', async () => {
+    for (const id of [
+      await register('Cursor'),
+      'https://metadata.example/default-access.json',
+    ]) {
+      const request = await consentRequest(id, null);
+      assert.deepEqual(request.requested, { notes: 'write', tasks: 'write' });
+      const scope = oauthAcceptedScope(request, request.requested);
+      assert.equal(
+        scope,
+        'notes:read notes:write tasks:read tasks:write offline_access',
+      );
+      const answer = await giveOAuthConsent({
+        body: { accept: true, oauth_query: request.query, scope },
+        headers: { cookie, origin: config.origin },
+      });
+      assert.equal(answer.response?.status, 200, JSON.stringify(answer.error));
+      assert.ok(answer.data);
+      const code = new URL(answer.data.url).searchParams.get('code');
+      assert.ok(code);
+      const token = await exchangeOAuthToken({
+        body: {
+          grant_type: 'authorization_code',
+          client_id: id,
+          code,
+          code_verifier: verifier,
+          redirect_uri: callback,
+          resource,
+        },
+      });
+      assert.equal(token.response?.status, 200, JSON.stringify(token.error));
+      assert.equal(token.data?.scope, scope);
+      assert.ok(token.data?.refresh_token);
+    }
   });
 
   await test('read-only requests offer no write choice and explicit write consent keeps write', async () => {
