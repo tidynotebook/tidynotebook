@@ -14,6 +14,18 @@ CREATE TABLE "notification_attempts" (
 --> statement-breakpoint
 ALTER TABLE "notification_attempts" ADD CONSTRAINT "notification_attempts_delivery_fkey" FOREIGN KEY ("workspace_id","schedule_id","generation","channel_id") REFERENCES "public"."notification_deliveries"("workspace_id","schedule_id","generation","channel_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "notification_attempts_started_idx" ON "notification_attempts" USING btree ("started_at");--> statement-breakpoint
+CREATE SEQUENCE "public"."notification_diagnostics_failures" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1;--> statement-breakpoint
+CREATE FUNCTION public.notesapp_count_notification_diagnostics_failure() RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  PERFORM nextval('public.notification_diagnostics_failures');
+EXCEPTION WHEN query_canceled OR OTHERS THEN
+  NULL;
+END;
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_count_notification_diagnostics_failure() FROM PUBLIC;
+--> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.begin_dispatch(token uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE dispatch jsonb;
@@ -29,7 +41,7 @@ BEGIN
     SELECT delivery.workspace_id,delivery.schedule_id,delivery.generation,delivery.channel_id,delivery.attempt,s.instant,clock_timestamp()
       FROM public.reminder_schedule s WHERE (s.workspace_id,s.id)=(delivery.workspace_id,delivery.schedule_id);
   EXCEPTION WHEN query_canceled OR OTHERS THEN
-    NULL;
+    PERFORM public.notesapp_count_notification_diagnostics_failure();
   END;
   RETURN dispatch || jsonb_build_object('deliveryId',
     delivery.schedule_id::text || '_' || delivery.generation::text || '_' || delivery.channel_id::text);
@@ -54,7 +66,7 @@ BEGIN
         AND a.finished_at IS NULL;
   EXCEPTION WHEN query_canceled OR OTHERS THEN
     -- The outbox result must survive a failure to write diagnostics.
-    NULL;
+    PERFORM public.notesapp_count_notification_diagnostics_failure();
   END;
 END;
 $$;
@@ -90,7 +102,7 @@ BEGIN
     WHERE (a.workspace_id,a.schedule_id,a.generation,a.channel_id,a.attempt)=
       (e.workspace_id,e.schedule_id,e.generation,e.channel_id,e.attempt);
   EXCEPTION WHEN query_canceled OR OTHERS THEN
-    NULL;
+    PERFORM public.notesapp_count_notification_diagnostics_failure();
   END;
   RETURN public.notesapp_plan_due_schedules();
 END;

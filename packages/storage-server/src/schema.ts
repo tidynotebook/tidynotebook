@@ -23,6 +23,7 @@ import {
   integer,
   jsonb,
   pgEnum,
+  pgSequence,
   pgTable,
   primaryKey,
   text,
@@ -2421,4 +2422,8 @@ export const notificationAttempts = pgTable(
     }).onDelete('cascade'),
     index('notification_attempts_started_idx').on(t.startedAt),
   ],
+);
+
+export const notificationDiagnosticsFailures = pgSequence(
+  'notification_diagnostics_failures',
 );

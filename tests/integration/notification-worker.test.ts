@@ -235,7 +235,7 @@ await test('a reminder keeps its generation and its deliveries across device zon
   assert.equal((await schedule())[0]?.state, 'stale');
 });
 
-await test('a diagnostics write failure cannot roll back an accepted delivery', async (t) => {
+await test('diagnostics and counter write failures cannot roll back an accepted delivery', async (t) => {
   const db = await createDisposableDatabase();
   const owner = randomUUID();
   const workspace = randomUUID();
@@ -270,38 +270,54 @@ await test('a diagnostics write failure cannot roll back an accepted delivery', 
   );
   await sql.query(
     `insert into notification_channels(account_id,id,kind,name,public_config,sealed_config)
-    values($1,gen_random_uuid(),'webpush','Browser','{}','sealed')`,
+    select $1,gen_random_uuid(),'webpush','Browser','{}','sealed' from generate_series(1,2)`,
     [owner],
   );
   await jobs.computeSchedules();
   assert.equal(await jobs.planDueSchedules(), 1);
-  const token = await jobs.claimDelivery();
-  assert.ok(token);
-  assert.ok(await jobs.beginDispatch(token));
   await sql.query(`create function refuse_attempt_update() returns trigger
     language plpgsql as $$ begin raise exception 'Diagnostics storage is full' using errcode = '53100'; end $$`);
   await sql.query(`create trigger refuse_attempt_update before update on notification_attempts
     for each row execute function refuse_attempt_update()`);
-
-  await jobs.recordDeliveryResult(token, { kind: 'accepted', statusCode: 201 });
-
-  assert.deepEqual(
-    await sql.query(
-      'select state,attempt,claim_token from notification_deliveries',
-    ),
-    [{ state: 'accepted', attempt: 1, claim_token: null }],
+  await sql.query(
+    'alter sequence notification_diagnostics_failures minvalue 0 maxvalue 1',
   );
+  const failures = () =>
+    sql.query(
+      'select case when is_called then last_value else 0 end as failures from notification_diagnostics_failures',
+    );
+
+  assert.deepEqual(await failures(), [{ failures: '0' }]);
+  for (const accepted of [1, 2]) {
+    const token = await jobs.claimDelivery();
+    assert.ok(token);
+    assert.ok(await jobs.beginDispatch(token));
+    await jobs.recordDeliveryResult(token, {
+      kind: 'accepted',
+      statusCode: 201,
+    });
+    assert.deepEqual(await failures(), [{ failures: '1' }]);
+    assert.deepEqual(
+      await sql.query(`select count(*)::int as accepted from notification_deliveries
+        where state='accepted' and attempt=1 and claim_token is null`),
+      [{ accepted }],
+    );
+  }
+
   assert.deepEqual(
     await sql.query(
       'select last_success is not null as accepted from notification_channels',
     ),
-    [{ accepted: true }],
+    [{ accepted: true }, { accepted: true }],
   );
   assert.deepEqual(
     await sql.query(
       'select finished_at,status_code from notification_attempts',
     ),
-    [{ finished_at: null, status_code: null }],
+    [
+      { finished_at: null, status_code: null },
+      { finished_at: null, status_code: null },
+    ],
   );
   assert.equal(await jobs.claimDelivery(), null);
 });
