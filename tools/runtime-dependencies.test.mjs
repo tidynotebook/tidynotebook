@@ -100,6 +100,16 @@ await test('the runtime graph resolves dependencies, aliases and required peers 
   });
 });
 
+await test('a first-party runtime package cannot ship its source directory', async () => {
+  await fixture(async (directory) => {
+    await mkdir(join(directory, 'src'));
+    await assert.rejects(
+      checkRuntimeDependencies(directory),
+      /runtime package ships its source directory: @notesapp\/fixture/,
+    );
+  });
+});
+
 await test('a missing required dependency and a missing required peer stop the runtime graph', async () => {
   for (const group of ['dependencies', 'peerDependencies']) {
     await fixture(async (directory) => {

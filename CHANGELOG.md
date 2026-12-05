@@ -7,6 +7,22 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.33.1 - 2026-12-05
+
+### Added
+
+- Add the account controls that the hosted Free plan needs. Self-hosted installations keep their current limits. ([PR 794](https://github.com/tidynotebook/tidynotebook/pull/794), [PR 795](https://github.com/tidynotebook/tidynotebook/pull/795))
+- Keep exports available above hosted plan limits and let users download edits that a storage limit refused. ([PR 798](https://github.com/tidynotebook/tidynotebook/pull/798))
+- Ship the Claude and OpenAI connectors from one source package and give MCP tools clearer titles. ([PR 796](https://github.com/tidynotebook/tidynotebook/pull/796), [PR 797](https://github.com/tidynotebook/tidynotebook/pull/797))
+
+### Operator changes
+
+- Run migrations `0058` through `0061` before switching traffic. The hosted operator can disable trial expiry and scheduled account removal. ([PR 799](https://github.com/tidynotebook/tidynotebook/pull/799))
+
+## 0.33.0 - 2026-12-05
+
+The image build failed. This version was not published.
+
 ## 0.32.0 - 2026-12-05
 
 ### Added
