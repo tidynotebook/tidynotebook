@@ -35,6 +35,11 @@ await test('only a receipt signed for this installation reaches the store', asyn
     400,
   );
   assert.deepEqual(ids, []);
+  const replies = await Promise.all([post(receipt), post(receipt)]);
+  assert.deepEqual(
+    replies.map((reply) => reply.statusCode),
+    [204, 204],
+  );
   assert.equal((await post(receipt)).statusCode, 204);
   assert.deepEqual(ids, [id]);
 });

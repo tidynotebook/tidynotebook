@@ -35,6 +35,7 @@ await test('the sender opens the channel secret after dispatch and returns the a
     planDueSchedules: async () => 0,
     claimDelivery: async () => claimed,
     beginDispatch: async () => selected,
+    startReceiptResend: async () => assert.fail('Unexpected receipt resend.'),
     async recordDeliveryResult(token, result) {
       assert.equal(token, 'claim');
       results.push(result);

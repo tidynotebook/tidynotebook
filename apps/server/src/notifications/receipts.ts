@@ -5,6 +5,8 @@ import { readProperty } from '../values.ts';
 
 const receiptPattern =
   /^([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\.([A-Za-z0-9_-]{43})$/;
+const cachedReceipts = 4096;
+const receiptCacheMs = 10 * 60_000;
 
 export function createNotificationReceipts(secret: string) {
   const key = Buffer.from(
@@ -29,13 +31,33 @@ export function createNotificationReceiptHandler(
   receipts: ReturnType<typeof createNotificationReceipts>,
   record: (id: string) => Promise<void>,
 ): OperationHandler {
+  const completed = new Map<string, number>();
+  const pending = new Map<string, Promise<void>>();
+
   return async (request) => {
     const id = receipts.verify(readProperty(request.body, 'receipt'));
     if (!id)
       throw new RequestContractError('body', [
         { path: '/receipt', message: 'The notification receipt is invalid.' },
       ]);
-    await record(id);
+    if ((completed.get(id) ?? 0) > Date.now()) return noContent(204);
+
+    let recording = pending.get(id);
+    if (!recording) {
+      recording = record(id)
+        .then(() => {
+          const now = Date.now();
+          completed.delete(id);
+          for (const [previous, expiresAt] of completed) {
+            if (completed.size < cachedReceipts && expiresAt > now) break;
+            completed.delete(previous);
+          }
+          completed.set(id, now + receiptCacheMs);
+        })
+        .finally(() => pending.delete(id));
+      pending.set(id, recording);
+    }
+    await recording;
     return noContent(204);
   };
 }

@@ -549,6 +549,7 @@ function throttleGroup(id: OperationId): string | null {
     return 'archive';
   // A report counts per client address and per /64 prefix (record 0119).
   if (id === 'reportPublishedLink') return 'report';
+  if (id === 'recordNotificationReceipt') return 'notification-receipt';
   // A sign-up and its verification count the same way (record 0115).
   if (
     id === 'signUpAccount' ||
@@ -563,7 +564,11 @@ function throttleGroup(id: OperationId): string | null {
  * The groups that count an IPv6 caller by its /64 prefix, because one host
  * of IPv6 can draw a new address for each attempt (records 0115 and 0119).
  */
-const prefixGroups: ReadonlySet<string> = new Set(['report', 'signup']);
+const prefixGroups: ReadonlySet<string> = new Set([
+  'report',
+  'signup',
+  'notification-receipt',
+]);
 
 /**
  * The `onSend` hook that runs last on every contract route, after the
@@ -585,8 +590,7 @@ export type RouteBodyLimits = {
 /**
  * The body bound of one operation, or `null` for the bound of the instance.
  *
- * `config.limits` names every value. The instance bound of `app.ts` covers
- * every route that this function does not name.
+ * The instance applies its default body limit to routes without a specific bound.
  */
 export function routeBodyLimit(
   id: string,

@@ -1,11 +1,14 @@
 import { recordNotificationReceipt } from '@notesapp/api-client';
 import { notificationAddress } from './routing.ts';
-import type { ShowReminderOnce } from './reminder-displays.ts';
+import type { RememberReminderDisplay } from './reminder-displays.ts';
 
 export interface PushScope {
   readonly location: { readonly origin: string };
   readonly receiptTransport?: typeof fetch;
   readonly registration: {
+    getNotifications?(options: {
+      tag: string;
+    }): Promise<readonly Notification[]>;
     showNotification(
       title: string,
       options: NotificationOptions,
@@ -33,7 +36,7 @@ export async function showPushMessage(
   payload: unknown,
   scope: PushScope,
   images: { icon: string; badge: string },
-  showOnce?: ShowReminderOnce,
+  rememberDisplay?: RememberReminderDisplay,
 ): Promise<void> {
   if (
     !payload ||
@@ -82,11 +85,24 @@ export async function showPushMessage(
       ? payload.receipt
       : null;
   const { title, tag } = payload;
-  const show = () => scope.registration.showNotification(title, options);
-  const display =
-    receipt && showOnce && /^[A-Za-z0-9_-]{32}$/.test(tag)
-      ? showOnce(tag, show)
-      : show();
+  const resend = 'receiptResend' in payload && payload.receiptResend === true;
+  const repeated =
+    receipt && rememberDisplay && /^[A-Za-z0-9_-]{32}$/.test(tag)
+      ? await rememberDisplay(tag).catch(
+          async () =>
+            resend ||
+            ((
+              await scope.registration
+                .getNotifications?.({ tag })
+                .catch(() => undefined)
+            )?.length ?? 0) > 0,
+        )
+      : receipt !== null && resend;
+  // Browsers require a display request for each push, including a repeat.
+  const display = scope.registration.showNotification(
+    title,
+    repeated ? { ...options, silent: true } : options,
+  );
   await Promise.all([
     display.then(() => (receipt ? acknowledge(scope, receipt) : undefined)),
     (badge === null

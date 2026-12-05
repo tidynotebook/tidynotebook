@@ -9,6 +9,7 @@ export interface NotificationMessage {
   readonly timestamp?: number;
   readonly badge?: number;
   readonly receipt?: string;
+  readonly receiptResend?: boolean;
 }
 
 export type SendResult = (
@@ -39,6 +40,7 @@ export interface ChannelAdapter<Signal> {
     config: NotificationConfig,
     signal: Signal,
     deliveryId?: string,
+    beforeRequest?: () => Promise<void>,
   ): Promise<SendResult>;
 }
 
@@ -47,6 +49,7 @@ export interface Dispatch {
   readonly deliveryId?: string;
   readonly receiptId?: string | null;
   readonly received?: boolean;
+  readonly receiptResend?: boolean;
   readonly message: NotificationMessage;
   readonly publicConfig: unknown;
   readonly sealedConfig: string;
@@ -68,7 +71,8 @@ export interface NotificationHealth {
 export interface NotificationWork {
   computeSchedules(): Promise<number>;
   planDueSchedules(): Promise<number>;
-  claimDelivery(): Promise<string | null>;
+  claimDelivery(allowReceiptResends?: boolean): Promise<string | null>;
   beginDispatch(token: string): Promise<Dispatch | null>;
+  startReceiptResend(token: string): Promise<boolean>;
   recordDeliveryResult(token: string, result: SendResult): Promise<void>;
 }

@@ -30,10 +30,10 @@ export function openNotificationWork(
       );
       return answer.rows[0]?.count ?? 0;
     },
-    async claimDelivery() {
+    async claimDelivery(allowReceiptResends = true) {
       const answer = await pool.query<{ token: string | null }>(
-        'select public.claim_deliveries($1::text[]) as token',
-        [kinds],
+        'select public.claim_deliveries($1::text[],$2) as token',
+        [kinds, allowReceiptResends],
       );
       return answer.rows[0]?.token ?? null;
     },
@@ -43,6 +43,13 @@ export function openNotificationWork(
         [token],
       );
       return answer.rows[0]?.dispatch ?? null;
+    },
+    async startReceiptResend(token) {
+      const answer = await pool.query<{ started: boolean }>(
+        'select public.start_receipt_resend($1) as started',
+        [token],
+      );
+      return answer.rows[0]?.started === true;
     },
     async recordDeliveryResult(token, result) {
       await pool.query(

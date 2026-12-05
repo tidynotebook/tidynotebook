@@ -223,11 +223,12 @@ BEGIN
   SELECT count(*) INTO badge FROM public.tasks t
     JOIN public.memberships m ON (m.workspace_id,m.account_id)=(t.workspace_id,t.assignee_id)
     WHERE t.assignee_id=delivery.recipient_id AND t.state='open' AND t.trashed_at IS NULL AND t.due_date<=local_today;
-  UPDATE public.notification_deliveries SET state='dispatching',attempt=attempt+1,claim_expiry=clock_timestamp()+interval '60 seconds',
-    outcome_reason=NULL,receipt_id=CASE WHEN channel.kind='webpush' THEN coalesce(receipt_id,gen_random_uuid()) END,
-    receipt_retry_at=NULL,
-    receipt_retried_at=CASE WHEN provider_accepted_at IS NOT NULL THEN clock_timestamp() ELSE receipt_retried_at END
-  WHERE claim_token=token;
+  IF delivery.provider_accepted_at IS NULL THEN
+    UPDATE public.notification_deliveries SET state='dispatching',attempt=attempt+1,
+      claim_expiry=clock_timestamp()+interval '60 seconds',outcome_reason=NULL,
+      receipt_id=CASE WHEN channel.kind='webpush' THEN coalesce(receipt_id,gen_random_uuid()) END
+    WHERE claim_token=token;
+  END IF;
   RETURN jsonb_build_object('kind',channel.kind,'publicConfig',channel.public_config,'sealedConfig',channel.sealed_config,
     'message',jsonb_build_object('title',CASE WHEN channel.show_task_name THEN item.title ELSE 'Reminder' END,
       'body',public.notesapp_deadline_label(item.due_date,item.due_time,pref.time_zone,schedule.instant),
@@ -236,29 +237,62 @@ BEGIN
       'timestamp',floor(extract(epoch from schedule.instant)*1000)::bigint,'tag',item.id::text || ':' || item.occurrence_id::text,'priority',item.priority,'badge',badge));
 END $$;
 --> statement-breakpoint
+CREATE FUNCTION public.notesapp_start_notification_attempt(delivery public.notification_deliveries)
+RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  INSERT INTO public.notification_attempts
+    (workspace_id,schedule_id,generation,channel_id,attempt,scheduled_at,started_at,receipt_retry)
+  SELECT delivery.workspace_id,delivery.schedule_id,delivery.generation,delivery.channel_id,delivery.attempt,
+    s.instant,clock_timestamp(),delivery.receipt_retried_at IS NOT NULL
+    FROM public.reminder_schedule s WHERE (s.workspace_id,s.id,s.generation)=(delivery.workspace_id,delivery.schedule_id,delivery.generation);
+EXCEPTION WHEN query_canceled OR OTHERS THEN
+  PERFORM public.notesapp_count_notification_diagnostics_failure();
+END;
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_start_notification_attempt(public.notification_deliveries) FROM PUBLIC;
+--> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.begin_dispatch(token uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE dispatch jsonb;
-  delivery record;
+DECLARE dispatch jsonb; delivery public.notification_deliveries%ROWTYPE;
 BEGIN
   dispatch := public.notesapp_begin_dispatch(token);
   IF dispatch IS NULL THEN RETURN NULL; END IF;
-  SELECT d.workspace_id,d.schedule_id,d.generation,d.channel_id,d.attempt,d.receipt_id,d.received_at,d.receipt_retried_at INTO STRICT delivery
-    FROM public.notification_deliveries d WHERE d.claim_token=token;
-  BEGIN
-    INSERT INTO public.notification_attempts
-      (workspace_id,schedule_id,generation,channel_id,attempt,scheduled_at,started_at,receipt_retry)
-    SELECT delivery.workspace_id,delivery.schedule_id,delivery.generation,delivery.channel_id,delivery.attempt,
-      s.instant,clock_timestamp(),delivery.receipt_retried_at IS NOT NULL
-      FROM public.reminder_schedule s WHERE (s.workspace_id,s.id)=(delivery.workspace_id,delivery.schedule_id);
-  EXCEPTION WHEN query_canceled OR OTHERS THEN
-    PERFORM public.notesapp_count_notification_diagnostics_failure();
-  END;
+  SELECT d.* INTO STRICT delivery FROM public.notification_deliveries d WHERE d.claim_token=token;
+  IF delivery.state='dispatching' THEN
+    PERFORM public.notesapp_start_notification_attempt(delivery);
+  END IF;
   RETURN dispatch || jsonb_build_object('deliveryId',
     delivery.schedule_id::text || '_' || delivery.generation::text || '_' || delivery.channel_id::text,
-    'receiptId',delivery.receipt_id,'received',delivery.received_at IS NOT NULL);
+    'receiptId',delivery.receipt_id,'received',delivery.received_at IS NOT NULL,
+    'receiptResend',delivery.provider_accepted_at IS NOT NULL);
 END;
 $$;
+--> statement-breakpoint
+CREATE FUNCTION public.start_receipt_resend(token uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE delivery public.notification_deliveries%ROWTYPE;
+BEGIN
+  UPDATE public.notification_deliveries d
+  SET state='dispatching',attempt=attempt+1,claim_expiry=clock_timestamp()+interval '60 seconds',
+    outcome_reason=NULL,receipt_retry_at=NULL,receipt_retried_at=clock_timestamp()
+  FROM public.reminder_schedule s, public.notification_channels c
+  WHERE d.claim_token=token AND d.state='claimed' AND d.claim_expiry>clock_timestamp()
+    AND d.receipt_retry_at IS NOT NULL AND d.receipt_retried_at IS NULL AND d.received_at IS NULL
+    AND (s.workspace_id,s.id,s.generation)=(d.workspace_id,d.schedule_id,d.generation)
+    AND s.state='planned' AND s.instant>clock_timestamp()-interval '12 hours'
+    AND (c.account_id,c.id,c.revision)=(d.recipient_id,d.channel_id,d.channel_revision)
+    AND c.enabled AND c.kind='webpush'
+  RETURNING d.* INTO delivery;
+  IF NOT FOUND THEN RETURN false; END IF;
+  PERFORM public.notesapp_start_notification_attempt(delivery);
+  RETURN true;
+END;
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.start_receipt_resend(uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.start_receipt_resend(uuid) TO notesapp_worker;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_cancel_channel_deliveries() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
@@ -294,8 +328,8 @@ LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE candidate record; delivery public.notification_deliveries%ROWTYPE; disposition text;
 BEGIN
   FOR candidate IN
-    SELECT d AS delivery, CASE WHEN d.provider_accepted_at IS NOT NULL AND d.receipt_retried_at IS NOT NULL THEN 'receipt_resend_uncertain'
-      WHEN d.provider_accepted_at IS NOT NULL AND d.received_at IS NOT NULL THEN NULL
+    SELECT d AS delivery, CASE WHEN d.received_at IS NOT NULL THEN 'receipt_confirmed'
+      WHEN d.provider_accepted_at IS NOT NULL AND d.receipt_retried_at IS NOT NULL THEN 'receipt_resend_uncertain'
       WHEN s.generation<>d.generation OR s.state='cancelled' THEN 'occurrence_changed'
       WHEN s.instant <= now()-interval '12 hours' THEN 'missed_window' ELSE 'attempt_limit' END AS disposition
     FROM public.notification_deliveries d
@@ -312,7 +346,7 @@ BEGIN
     delivery := candidate.delivery;
     disposition := candidate.disposition;
     UPDATE public.notification_deliveries d
-    SET state=CASE WHEN provider_accepted_at IS NOT NULL THEN 'accepted'
+    SET state=CASE WHEN provider_accepted_at IS NOT NULL OR received_at IS NOT NULL THEN 'accepted'
       WHEN disposition='occurrence_changed' THEN 'cancelled' ELSE 'dead_letter' END,
       outcome_reason=disposition,finished_at=coalesce(finished_at,clock_timestamp()),
       claim_token=NULL,claim_expiry=NULL,receipt_retry_at=NULL
@@ -327,7 +361,7 @@ $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.notesapp_close_notification_deliveries() FROM PUBLIC;
 --> statement-breakpoint
-CREATE OR REPLACE FUNCTION public.claim_deliveries(kinds text[]) RETURNS uuid
+CREATE FUNCTION public.claim_deliveries(kinds text[], allow_receipt_resends boolean) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE delivery public.notification_deliveries%ROWTYPE; token uuid := gen_random_uuid();
 BEGIN
@@ -339,7 +373,7 @@ BEGIN
     AND ((d.provider_accepted_at IS NULL AND (d.attempt<12 OR d.received_at IS NOT NULL) AND (
       (d.state IN ('pending','retry') AND d.next_attempt<=now()) OR
       (d.state IN ('claimed','dispatching') AND d.claim_expiry<=now()))) OR
-      (d.receipt_retry_at<=now() AND d.received_at IS NULL AND d.receipt_retried_at IS NULL AND
+      (allow_receipt_resends AND d.receipt_retry_at<=now() AND d.received_at IS NULL AND d.receipt_retried_at IS NULL AND
         (d.state='accepted' OR (d.state='claimed' AND d.claim_expiry<=now()))))
   ORDER BY coalesce(d.receipt_retry_at,d.next_attempt),d.workspace_id,d.schedule_id,d.generation,d.channel_id
   LIMIT 1 FOR UPDATE OF d SKIP LOCKED;
@@ -354,6 +388,15 @@ BEGIN
     (delivery.workspace_id,delivery.schedule_id,delivery.generation,delivery.channel_id);
   RETURN token;
 END;
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.claim_deliveries(text[],boolean) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.claim_deliveries(text[],boolean) TO notesapp_worker;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.claim_deliveries(kinds text[]) RETURNS uuid
+LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  SELECT public.claim_deliveries(kinds,false);
 $$;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.plan_due_schedules() RETURNS integer
@@ -377,13 +420,37 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
+CREATE FUNCTION public.notesapp_spend_reminder(reminder public.task_reminders, delivery public.notification_deliveries)
+RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE item public.tasks%ROWTYPE; next_cursor bigint;
+BEGIN
+  UPDATE public.task_reminders r SET spent=true
+  WHERE (r.workspace_id,r.task_id,r.id)=(reminder.workspace_id,reminder.task_id,reminder.id)
+    AND NOT r.spent AND EXISTS (SELECT FROM public.reminder_schedule s
+      WHERE (s.workspace_id,s.id,s.generation)=(delivery.workspace_id,delivery.schedule_id,delivery.generation)
+        AND s.reminder_id=r.id AND s.state='planned');
+  IF NOT FOUND THEN RETURN; END IF;
+
+  UPDATE public.tasks SET revision=revision+1 WHERE (workspace_id,id)=(reminder.workspace_id,reminder.task_id)
+    RETURNING * INTO STRICT item;
+  INSERT INTO public.task_events (workspace_id,task_id,revision,account_id,command,changed_fields)
+    VALUES(item.workspace_id,item.id,item.revision,delivery.recipient_id,'spendReminder','["reminders"]');
+  UPDATE public.workspace_cursors SET last_cursor=last_cursor+1 WHERE workspace_id=item.workspace_id
+    RETURNING last_cursor INTO STRICT next_cursor;
+  INSERT INTO public.sync_changes(workspace_id,cursor,entity_kind,entity_id,visible_to_version_one,payload)
+    VALUES(item.workspace_id,next_cursor,'task',item.id,false,jsonb_build_object('kind','task','task',public.notesapp_task_value(item)));
+END;
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_spend_reminder(public.task_reminders,public.notification_deliveries) FROM PUBLIC;
+--> statement-breakpoint
 CREATE FUNCTION public.record_delivery_result(
   token uuid,result text,after_seconds integer,reason text,http_status integer,failure text,receipt_expected boolean
 ) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE channel public.notification_channels%ROWTYPE; delivery public.notification_deliveries%ROWTYPE;
   expires timestamptz; retry_at timestamptz; resend_at timestamptz; next_state text; disposition text; retry_ceiling integer;
   monitor_receipt boolean := false;
-  absolute_reminder public.task_reminders%ROWTYPE; item public.tasks%ROWTYPE; next_cursor bigint;
+  absolute_reminder public.task_reminders%ROWTYPE;
 BEGIN
   IF result NOT IN ('accepted','retry','gone','refused') OR result IS NULL THEN
     RAISE EXCEPTION 'Unknown notification result';
@@ -399,7 +466,7 @@ BEGIN
       WHERE d.claim_token=token AND r.kind='absolute' AND NOT r.spent;
     IF FOUND THEN
       PERFORM pg_advisory_xact_lock(hashtext(absolute_reminder.workspace_id::text)::bigint);
-      SELECT * INTO item FROM public.tasks t WHERE (t.workspace_id,t.id)=(absolute_reminder.workspace_id,absolute_reminder.task_id) FOR UPDATE;
+      PERFORM 1 FROM public.tasks t WHERE (t.workspace_id,t.id)=(absolute_reminder.workspace_id,absolute_reminder.task_id) FOR UPDATE;
     END IF;
   END IF;
   SELECT c.* INTO channel FROM public.notification_deliveries d
@@ -407,8 +474,14 @@ BEGIN
     WHERE d.claim_token=token FOR UPDATE OF c;
   IF NOT FOUND THEN RETURN; END IF;
   SELECT d.* INTO delivery FROM public.notification_deliveries d
-    WHERE d.claim_token=token AND d.state='dispatching' AND d.claim_expiry>clock_timestamp() FOR UPDATE;
+    WHERE d.claim_token=token AND d.claim_expiry>clock_timestamp() AND (d.state='dispatching'
+      OR (d.state='claimed' AND d.provider_accepted_at IS NOT NULL)) FOR UPDATE;
   IF NOT FOUND THEN RETURN; END IF;
+  IF delivery.state='claimed' THEN
+    UPDATE public.notification_deliveries SET state='accepted',outcome_reason='receipt_resend_not_sent',
+      receipt_retry_at=NULL,claim_token=NULL,claim_expiry=NULL WHERE claim_token=token;
+    RETURN;
+  END IF;
 
   next_state := result;
   disposition := failure;
@@ -416,6 +489,8 @@ BEGIN
     -- A resend cannot undo the first provider acceptance or schedule another resend.
     next_state := 'accepted';
     disposition := CASE WHEN result='accepted' THEN 'receipt_resend_completed' ELSE 'receipt_resend_failed' END;
+  ELSIF delivery.received_at IS NOT NULL AND result<>'accepted' THEN
+    next_state := 'accepted'; disposition := 'receipt_confirmed';
   ELSIF channel.revision<>delivery.channel_revision AND result<>'accepted' THEN
     next_state := 'cancelled'; disposition := 'channel_changed';
   ELSIF result='retry' THEN
@@ -466,17 +541,8 @@ BEGIN
     disabled_reason=CASE WHEN result='gone' THEN coalesce(nullif(left(reason,250),''),'This channel is unavailable.') ELSE disabled_reason END
     WHERE account_id=channel.account_id AND id=channel.id AND revision=delivery.channel_revision;
 
-  IF item.id IS NOT NULL THEN
-    UPDATE public.task_reminders r SET spent=true WHERE (r.workspace_id,r.task_id,r.id)=(item.workspace_id,item.id,absolute_reminder.id)
-      AND NOT r.spent AND EXISTS (SELECT FROM public.reminder_schedule s WHERE s.workspace_id=item.workspace_id AND s.id=delivery.schedule_id AND s.generation=delivery.generation);
-    IF FOUND THEN
-      UPDATE public.tasks SET revision=revision+1 WHERE workspace_id=item.workspace_id AND id=item.id RETURNING * INTO item;
-      INSERT INTO public.task_events (workspace_id,task_id,revision,account_id,command,changed_fields)
-        VALUES(item.workspace_id,item.id,item.revision,delivery.recipient_id,'spendReminder','["reminders"]');
-      UPDATE public.workspace_cursors SET last_cursor=last_cursor+1 WHERE workspace_id=item.workspace_id RETURNING last_cursor INTO STRICT next_cursor;
-      INSERT INTO public.sync_changes(workspace_id,cursor,entity_kind,entity_id,visible_to_version_one,payload)
-        VALUES(item.workspace_id,next_cursor,'task',item.id,false,jsonb_build_object('kind','task','task',public.notesapp_task_value(item)));
-    END IF;
+  IF absolute_reminder.id IS NOT NULL THEN
+    PERFORM public.notesapp_spend_reminder(absolute_reminder,delivery);
   END IF;
 END;
 $$;
@@ -492,23 +558,40 @@ $$;
 --> statement-breakpoint
 CREATE FUNCTION public.record_notification_receipt(receipt uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE recipient uuid; channel_key uuid; delivery_revision integer;
+DECLARE delivery public.notification_deliveries%ROWTYPE; absolute_reminder public.task_reminders%ROWTYPE;
 BEGIN
-  -- The receipt takes the same channel-before-delivery lock order as the sender.
+  -- Keep the sender's lock order: absolute reminder task, channel, then delivery.
+  SELECT r.* INTO absolute_reminder FROM public.notification_deliveries d
+  JOIN public.reminder_schedule s ON (s.workspace_id,s.id,s.generation)=(d.workspace_id,d.schedule_id,d.generation)
+  JOIN public.task_reminders r ON (r.workspace_id,r.task_id,r.id)=(s.workspace_id,s.task_id,s.reminder_id)
+  WHERE d.receipt_id=receipt AND d.received_at IS NULL AND s.state='planned'
+    AND s.instant>now()-interval '24 hours' AND r.kind='absolute' AND NOT r.spent;
+  IF FOUND THEN
+    PERFORM pg_advisory_xact_lock(hashtext(absolute_reminder.workspace_id::text)::bigint);
+    PERFORM 1 FROM public.tasks t WHERE (t.workspace_id,t.id)=(absolute_reminder.workspace_id,absolute_reminder.task_id) FOR UPDATE;
+  END IF;
+
   PERFORM 1 FROM public.notification_channels c
   JOIN public.notification_deliveries d ON (d.recipient_id,d.channel_id)=(c.account_id,c.id)
   WHERE d.receipt_id=receipt AND d.received_at IS NULL FOR UPDATE OF c;
   IF NOT FOUND THEN RETURN; END IF;
 
-  UPDATE public.notification_deliveries d SET received_at=clock_timestamp(),receipt_retry_at=NULL
+  UPDATE public.notification_deliveries d SET received_at=clock_timestamp(),receipt_retry_at=NULL,
+    state=CASE WHEN d.state IN ('dead_letter','retry','claimed') THEN 'accepted' ELSE d.state END,
+    outcome_reason=CASE WHEN d.state IN ('dead_letter','retry','claimed') THEN 'receipt_confirmed' ELSE d.outcome_reason END,
+    finished_at=CASE WHEN d.state IN ('dead_letter','retry','claimed') THEN clock_timestamp() ELSE d.finished_at END,
+    claim_token=CASE WHEN d.state='claimed' THEN NULL ELSE d.claim_token END,
+    claim_expiry=CASE WHEN d.state='claimed' THEN NULL ELSE d.claim_expiry END
   FROM public.reminder_schedule s
   WHERE (d.workspace_id,d.schedule_id,d.generation)=(s.workspace_id,s.id,s.generation)
     AND d.receipt_id=receipt AND d.received_at IS NULL AND s.instant>now()-interval '24 hours'
-  RETURNING d.recipient_id,d.channel_id,d.channel_revision INTO recipient,channel_key,delivery_revision;
-  IF FOUND THEN
-    UPDATE public.notification_channels c SET receipt_revision=delivery_revision
-    WHERE (c.account_id,c.id,c.revision)=(recipient,channel_key,delivery_revision) AND c.enabled
-      AND c.receipt_revision IS DISTINCT FROM delivery_revision;
+  RETURNING d.* INTO delivery;
+  IF NOT FOUND THEN RETURN; END IF;
+  UPDATE public.notification_channels c SET receipt_revision=delivery.channel_revision
+  WHERE (c.account_id,c.id,c.revision)=(delivery.recipient_id,delivery.channel_id,delivery.channel_revision) AND c.enabled
+    AND c.receipt_revision IS DISTINCT FROM delivery.channel_revision;
+  IF absolute_reminder.id IS NOT NULL THEN
+    PERFORM public.notesapp_spend_reminder(absolute_reminder,delivery);
   END IF;
 END;
 $$;

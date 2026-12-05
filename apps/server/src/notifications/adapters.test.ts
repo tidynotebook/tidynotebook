@@ -181,10 +181,15 @@ await test('Web Push encrypts the payload and signs the request before it reache
 await test('Web Push groups retries for one delivery without grouping separate reminders', async () => {
   const vapid = { ...pair(), subject: 'mailto:admin@example.com' };
   const topics: unknown[] = [];
-  const adapter = createWebPushAdapter(vapid, async ({ headers }) => {
-    topics.push(headers['Topic']);
-    return { kind: 'accepted' };
-  });
+  let started = 0;
+  const adapter = createWebPushAdapter(
+    vapid,
+    async ({ headers }, _signal, beforeRequest) => {
+      await beforeRequest?.();
+      topics.push(headers['Topic']);
+      return { kind: 'accepted' };
+    },
+  );
   const config = adapter.validate({
     browser: 'Browser',
     endpoint: 'https://push.example.com/test',
@@ -202,8 +207,11 @@ await test('Web Push groups retries for one delivery without grouping separate r
   } as const;
   const signal = new AbortController().signal;
   for (const delivery of ['first', 'first', 'second']) {
-    await adapter.send(message, config, signal, delivery);
+    await adapter.send(message, config, signal, delivery, async () => {
+      started += 1;
+    });
   }
+  assert.equal(started, 3);
   assert.match(String(topics[0]), /^[A-Za-z0-9_-]{32}$/);
   assert.equal(topics[0], topics[1]);
   assert.notEqual(topics[0], topics[2]);

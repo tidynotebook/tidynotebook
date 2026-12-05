@@ -33,5 +33,7 @@ post:
       $ref: ../components/responses/PayloadTooLarge.yaml
     '415':
       $ref: ../components/responses/UnsupportedMediaType.yaml
+    '429':
+      $ref: ../components/responses/RateLimited.yaml
     '500':
       $ref: ../components/responses/ServerError.yaml

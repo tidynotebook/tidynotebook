@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test, { type TestContext } from 'node:test';
-import { openNotificationWork } from '@notesapp/storage-server';
+import {
+  notificationWorkerUrl,
+  openNotificationWork,
+} from '@notesapp/storage-server';
 import {
   createDisposableDatabase,
   openSession,
@@ -12,9 +15,10 @@ async function receiptFixture(t: TestContext) {
   const database = await createDisposableDatabase();
   const sql = await openSession(database.migrationUrl);
   const work = openNotificationWork(database.runtimeUrl, ['webpush']);
+  const legacy = await openSession(notificationWorkerUrl(database.runtimeUrl));
   t.after(async () => {
     try {
-      await Promise.all([sql.close(), work.close()]);
+      await Promise.all([sql.close(), work.close(), legacy.close()]);
     } finally {
       await database.destroy();
     }
@@ -33,7 +37,7 @@ async function receiptFixture(t: TestContext) {
     [owner],
   );
 
-  async function queue() {
+  async function queue(kind: 'automatic' | 'absolute' = 'automatic') {
     const task = randomUUID();
     await sql.query(
       `insert into tasks(workspace_id,id,title,occurrence_id,position,assignee_id,created_by,
@@ -43,8 +47,11 @@ async function receiptFixture(t: TestContext) {
       [space, task, owner],
     );
     await sql.query(
-      "insert into task_reminders(workspace_id,task_id,id,kind) values($1,$2,gen_random_uuid(),'automatic')",
-      [space, task],
+      `insert into task_reminders(workspace_id,task_id,id,kind,local_date,local_time,occurrence_id)
+      select workspace_id,id,gen_random_uuid(),$3,case when $3='absolute' then due_date end,
+        case when $3='absolute' then due_time end,case when $3='absolute' then occurrence_id end
+      from tasks where workspace_id=$1 and id=$2`,
+      [space, task, kind],
     );
     await sql.query(
       `insert into task_events(workspace_id,task_id,revision,account_id,command,changed_fields)
@@ -63,6 +70,7 @@ async function receiptFixture(t: TestContext) {
       token,
       receipt: dispatch.receiptId,
       delivery: dispatch.deliveryId,
+      receiptResend: dispatch.receiptResend,
     };
   }
   const accept = (token: string) =>
@@ -90,6 +98,7 @@ async function receiptFixture(t: TestContext) {
   return {
     sql,
     work,
+    legacy,
     queue,
     claim,
     accept,
@@ -103,6 +112,7 @@ await test('a resend recovers a dropped push on a subscription with an earlier r
   const {
     sql,
     work,
+    legacy,
     queue,
     claim,
     accept,
@@ -118,9 +128,25 @@ await test('a resend recovers a dropped push on a subscription with an earlier r
   assert.equal((await work.health())?.monitoredReceiptGaps, 1);
 
   await advanceResend();
+  assert.deepEqual(
+    await legacy.query(`select public.claim_deliveries(array['webpush']) as typed,
+    public.claim_deliveries() as untyped`),
+    [{ typed: null, untyped: null }],
+  );
+  const interrupted = await claim();
+  assert.equal(interrupted.receiptResend, true);
+  assert.equal((await work.health())?.receiptResends, 0);
+  await sql.query(
+    "update notification_deliveries set claim_expiry=now()-interval '1 second' where receipt_id=$1",
+    [first.receipt],
+  );
+  await work.planDueSchedules();
+  assert.equal(await work.startReceiptResend(interrupted.token), false);
   const resend = await claim();
   assert.equal(resend.delivery, first.delivery);
   assert.equal(resend.receipt, first.receipt);
+  assert.equal(await work.startReceiptResend(resend.token), true);
+  assert.equal(await work.startReceiptResend(resend.token), false);
   await accept(resend.token);
   await work.recordReceipt(resend.receipt);
   const health = await work.health();
@@ -158,6 +184,7 @@ await test('a temporarily refused resend preserves the first handoff without sch
   const resend = await claim();
   assert.equal(resend.delivery, first.delivery);
   assert.equal(resend.receipt, first.receipt);
+  assert.equal(await work.startReceiptResend(resend.token), true);
   await work.recordDeliveryResult(resend.token, {
     kind: 'retry',
     statusCode: 503,
@@ -184,6 +211,49 @@ await test('a temporarily refused resend preserves the first handoff without sch
       'select receipt_retry,outcome,status_code from notification_attempts where receipt_retry',
     ),
     [{ receipt_retry: true, outcome: 'retry', status_code: 503 }],
+  );
+});
+
+await test('a late receipt clears the dead letter and spends the absolute reminder once', async (t) => {
+  const { sql, work, queue, claim } = await receiptFixture(t);
+  const task = await queue('absolute');
+  const { token, receipt } = await claim();
+  await work.recordDeliveryResult(token, {
+    kind: 'retry',
+    statusCode: 503,
+    afterSeconds: 43_200,
+  });
+  assert.equal((await work.health())?.deadLetters, 1);
+  await work.recordReceipt(receipt);
+  await work.recordReceipt(receipt);
+  assert.equal((await work.health())?.deadLetters, 0);
+  assert.deepEqual(
+    await sql.query(
+      `select state,outcome_reason,received_at is not null as confirmed
+    from notification_deliveries where receipt_id=$1`,
+      [receipt],
+    ),
+    [
+      {
+        state: 'accepted',
+        outcome_reason: 'receipt_confirmed',
+        confirmed: true,
+      },
+    ],
+  );
+  assert.deepEqual(
+    await sql.query('select spent from task_reminders where task_id=$1', [
+      task,
+    ]),
+    [{ spent: true }],
+  );
+  assert.deepEqual(
+    await sql.query(
+      `select count(*)::int as spent from task_events
+    where task_id=$1 and command='spendReminder'`,
+      [task],
+    ),
+    [{ spent: 1 }],
   );
 });
 

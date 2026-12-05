@@ -49,6 +49,7 @@ await test('the notification worker can only use the job, receipt and health ope
       'begin_dispatch',
       'claim_deliveries',
       'claim_deliveries',
+      'claim_deliveries',
       'compute_schedules',
       'notification_delivery_health',
       'plan_due_schedules',
@@ -56,6 +57,7 @@ await test('the notification worker can only use the job, receipt and health ope
       'record_delivery_result',
       'record_delivery_result',
       'record_notification_receipt',
+      'start_receipt_resend',
     ],
   );
   assert.deepEqual(
@@ -520,7 +522,8 @@ await test('provider timeout and 5xx retry with jitter, while a permanent 4xx st
   );
   await sql.query(
     `insert into tasks(workspace_id,id,title,occurrence_id,position,assignee_id,created_by,revision,field_revisions,due_date,due_time)
-    values($1,$2,'Review',gen_random_uuid(),'a',$3,$3,1,'{}',current_date,to_char(now() at time zone 'UTC','HH24:MI'))`,
+    values($1,$2,'Review',gen_random_uuid(),'a',$3,$3,1,'{}',(now() at time zone 'UTC')::date,
+      to_char(now() at time zone 'UTC','HH24:MI'))`,
     [space, task, owner],
   );
   await sql.query(

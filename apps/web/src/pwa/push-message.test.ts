@@ -151,7 +151,7 @@ await test('the worker reports a receipt after display and retries a temporary r
   assert.deepEqual(calls, ['display', 'display', 'receipt', 'receipt']);
 });
 
-await test('a resend after a worker restart repeats the lost receipt without displaying again', async () => {
+await test('a resend after a worker restart repeats the lost receipt and displays silently with the same tag', async () => {
   const id = '67bdf601-59f8-46ea-baaf-4aba4c9298aa';
   const receipt = id + '.' + 'A'.repeat(43);
   const images = { icon: '/icon.png', badge: '/badge.png' };
@@ -163,15 +163,15 @@ await test('a resend after a worker restart repeats the lost receipt without dis
     receipt,
   };
   const db = new IDBFactory();
-  let displays = 0;
+  const displays: NotificationOptions[] = [];
   let receiptAttempts = 0;
   let offline = true;
   const scope: PushScope = {
     location: { origin: 'https://notes.example' },
     navigator: {},
     registration: {
-      async showNotification() {
-        displays += 1;
+      async showNotification(_title, options) {
+        displays.push(options);
       },
     },
     async receiptTransport(request) {
@@ -182,13 +182,19 @@ await test('a resend after a worker restart repeats the lost receipt without dis
     },
   };
   await showPushMessage(message, scope, images, createReminderDisplays(db));
-  assert.equal(displays, 1);
+  assert.equal(displays.length, 1);
+  assert.equal(displays[0]?.silent, undefined);
   assert.equal(receiptAttempts, 2);
 
   offline = false;
   const restarted = createReminderDisplays(db);
   await showPushMessage(message, scope, images, restarted);
-  assert.equal(displays, 1);
+  assert.equal(displays.length, 2);
+  assert.equal(displays[1]?.tag, displays[0]?.tag);
+  const repeated = displays[1];
+  assert.ok(repeated && 'renotify' in repeated);
+  assert.equal(repeated.renotify, false);
+  assert.equal(displays[1]?.silent, true);
   assert.equal(receiptAttempts, 3);
   await showPushMessage(
     { ...message, tag: 'B'.repeat(32) },
@@ -196,5 +202,61 @@ await test('a resend after a worker restart repeats the lost receipt without dis
     images,
     restarted,
   );
-  assert.equal(displays, 2);
+  assert.equal(displays.length, 3);
+  assert.equal(displays[2]?.silent, undefined);
+  await showPushMessage(
+    { ...message, receiptResend: true },
+    scope,
+    images,
+    async () => {
+      throw new Error('IndexedDB is unavailable.');
+    },
+  );
+  assert.equal(displays[3]?.tag, message.tag);
+  assert.equal(displays[3]?.silent, true);
+});
+
+await test('a new worker sees the occurrence key before the first display finishes', async () => {
+  const id = '67bdf601-59f8-46ea-baaf-4aba4c9298aa';
+  const payload = {
+    title: 'Reminder',
+    body: 'Due today',
+    tag: 'A'.repeat(32),
+    url: '/w/' + id + '/tasks/today/' + id,
+    receipt: id + '.' + 'A'.repeat(43),
+  };
+  const images = { icon: '/icon.png', badge: '/badge.png' };
+  const db = new IDBFactory();
+  const started = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const displays: NotificationOptions[] = [];
+  const scope: PushScope = {
+    location: { origin: 'https://notes.example' },
+    navigator: {},
+    receiptTransport: async () => new Response(null, { status: 204 }),
+    registration: {
+      async showNotification(_title, options) {
+        displays.push(options);
+        if (displays.length === 1) {
+          started.resolve();
+          await finish.promise;
+        }
+      },
+    },
+  };
+  const first = showPushMessage(
+    payload,
+    scope,
+    images,
+    createReminderDisplays(db),
+  );
+  await started.promise;
+  try {
+    await showPushMessage(payload, scope, images, createReminderDisplays(db));
+    assert.equal(displays[1]?.tag, payload.tag);
+    assert.equal(displays[1]?.silent, true);
+  } finally {
+    finish.resolve();
+    await first;
+  }
 });

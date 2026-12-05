@@ -66,6 +66,7 @@ export interface ChannelRequest {
 export type ChannelTransport = (
   input: ChannelRequest,
   signal: AbortSignal,
+  beforeRequest?: () => Promise<void>,
 ) => Promise<SendResult>;
 
 class RefusedAddress extends Error {}
@@ -143,7 +144,7 @@ export function channelLookup(
 export function createChannelTransport(
   privateHosts: readonly string[],
 ): ChannelTransport {
-  return async (input, signal) => {
+  return async (input, signal, beforeRequest) => {
     const url = URL.parse(input.url);
     if (
       !url ||
@@ -167,6 +168,10 @@ export function createChannelTransport(
     } as const;
     if (isIP(hostname) && !channelAddressAllowed(hostname, allowPrivate))
       return refused;
+    if (beforeRequest) {
+      signal.throwIfAborted();
+      await beforeRequest();
+    }
     return new Promise<SendResult>((resolve) => {
       const outgoing = request(
         url,

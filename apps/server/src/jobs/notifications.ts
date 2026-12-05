@@ -5,6 +5,15 @@ import type {
 } from '@notesapp/core';
 import type { Seal } from '../auth/seal.ts';
 
+class ReceiptResendStartError extends Error {
+  readonly lostClaim: boolean;
+
+  constructor(lostClaim: boolean, cause?: unknown) {
+    super('The receipt resend could not start.', { cause });
+    this.lostClaim = lostClaim;
+  }
+}
+
 export function createNotificationJobs(
   store: NotificationWork,
   adapters: readonly ChannelAdapter<AbortSignal>[],
@@ -29,17 +38,40 @@ export function createNotificationJobs(
     }
     const signal = AbortSignal.timeout(20_000);
     const receipt = dispatch.receiptId && issueReceipt?.(dispatch.receiptId);
+    if (dispatch.receiptResend && !receipt) return null;
+    const beforeRequest = dispatch.receiptResend
+      ? async () => {
+          let started: boolean;
+          try {
+            started = await store.startReceiptResend(token);
+          } catch (error) {
+            throw new ReceiptResendStartError(false, error);
+          }
+          if (!started) throw new ReceiptResendStartError(true);
+        }
+      : undefined;
     try {
       const result = await adapter.send(
-        receipt ? { ...dispatch.message, receipt } : dispatch.message,
+        receipt
+          ? {
+              ...dispatch.message,
+              receipt,
+              ...(dispatch.receiptResend ? { receiptResend: true } : {}),
+            }
+          : dispatch.message,
         { public: dispatch.publicConfig, secret },
         signal,
         dispatch.deliveryId,
+        beforeRequest,
       );
       return result.kind === 'accepted' && receipt
         ? { ...result, receiptExpected: true }
         : result;
-    } catch {
+    } catch (error) {
+      if (error instanceof ReceiptResendStartError) {
+        if (error.lostClaim) return null;
+        throw error;
+      }
       return signal.aborted
         ? { kind: 'retry', failure: 'timeout' }
         : { kind: 'retry' };
@@ -50,7 +82,7 @@ export function createNotificationJobs(
     compute: () => store.computeSchedules(),
     plan: () => store.planDueSchedules(),
     async send() {
-      const token = await store.claimDelivery();
+      const token = await store.claimDelivery(issueReceipt !== undefined);
       if (!token) return false;
       const result = await deliver(token);
       if (result) await store.recordDeliveryResult(token, result);

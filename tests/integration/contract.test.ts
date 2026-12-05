@@ -557,6 +557,23 @@ await test('the receipt operation rejects a forged signature without a session',
   assert.equal(responseOf(result.response).status, 400);
 });
 
+await test('the receipt operation limits repeated requests from the same address', async (t) => {
+  const limited = await startTestServer({
+    environment: { NOTESAPP_RATE_LIMIT_MAX: '1' },
+  });
+  t.after(() => limited.close());
+  const post = () =>
+    recordNotificationReceipt({
+      baseUrl: limited.baseUrl,
+      body: {
+        receipt: '67bdf601-59f8-46ea-baaf-4aba4c9298aa.' + 'A'.repeat(43),
+      },
+      credentials: 'omit',
+    });
+  assert.equal(responseOf((await post()).response).status, 400);
+  assert.equal(responseOf((await post()).response).status, 429);
+});
+
 await test('the owner operations of a published link accept the shared account credentials', () => {
   for (const id of [
     'createPublishedLink',

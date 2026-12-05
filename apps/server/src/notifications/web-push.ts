@@ -48,7 +48,7 @@ export function createWebPushAdapter(
         },
       };
     },
-    async send(message, config, signal, deliveryId) {
+    async send(message, config, signal, deliveryId, beforeRequest) {
       if (
         readProperty(config.secret, 'applicationServerKey') !== vapid.publicKey
       )
@@ -94,6 +94,7 @@ export function createWebPushAdapter(
           body: details.body,
         },
         signal,
+        beforeRequest,
       );
     },
   };

@@ -109,7 +109,7 @@ type ExtendableMessageEvent = ExtendableEvent & {
 };
 
 declare const self: WorkerScope;
-const showReminderOnce = createReminderDisplays(self.indexedDB);
+const rememberReminderDisplay = createReminderDisplays(self.indexedDB);
 
 /**
  * The addresses of this build, written by the build step.
@@ -399,7 +399,7 @@ self.addEventListener('push', (event) => {
           precacheUrls.find((path) => /\/badge-96[-.]/.test(path)) ??
           '/badge-96.png',
       },
-      showReminderOnce,
+      rememberReminderDisplay,
     ),
   );
 });
