@@ -212,6 +212,7 @@ export const accounts = pgTable(
     collaboration: boolean('collaboration').notNull().default(true),
     memberLimit: integer('member_limit'),
     planLimits: jsonb('plan_limits'),
+    hostedPlan: jsonb('hosted_plan'),
     controlsRevision: bigint('controls_revision', { mode: 'bigint' })
       .notNull()
       .default(sql`1`),

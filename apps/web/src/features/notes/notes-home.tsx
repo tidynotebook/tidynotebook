@@ -1,3 +1,4 @@
+import { PlanStorageNotice } from './plan-storage-notice.tsx';
 import {
   Stack,
   Inline,
@@ -307,6 +308,7 @@ export function NotesHomeView(): ReactNode {
               : null
           }
         />
+        {online ? <PlanStorageNotice /> : null}
         {!online ? (
           <Notice tone="info" message={offlineMessage} />
         ) : unavailable ? (

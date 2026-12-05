@@ -16,6 +16,7 @@ import type {
   LegalDocuments,
   Result,
   UsageMeter,
+  HostedPlanStore,
   WorkspaceAdminStore,
 } from '@notesapp/core';
 import {
@@ -151,6 +152,7 @@ export function createAccountHandlers(
   /** The counts and the closures of the month (record 0193). */
   usage: Pick<UsageMeter, 'accountMonth'>,
   mcpAuthorization = false,
+  hostedPlans?: HostedPlanStore,
 ): HandlerMap {
   return {
     listConnectedApps: async (request): Promise<HandlerResult> => {
@@ -245,12 +247,52 @@ export function createAccountHandlers(
       return { status: 200, mediaType: jsonMediaType, body: { url } };
     },
 
+    getHostedPlan: async (request): Promise<HandlerResult> => {
+      const { actor } = requireSessionActor(request);
+      if (hostedPlans === undefined) throw new NotFoundError();
+      const details = await hostedPlans.hostedPlanUsage(actor);
+      if (details === null) throw new NotFoundError();
+      return {
+        status: 200,
+        mediaType: jsonMediaType,
+        headers: [['cache-control', 'no-store']],
+        body: {
+          plan: details.plan,
+          storage: {
+            usedBytes: Number(details.usedBytes),
+            limitBytes: Number(details.controls.limitBytes),
+          },
+          textBytes: Number(details.textBytes),
+          ownedWorkspaces: details.ownedWorkspaces,
+          controls: controlsBody(details.controls),
+          month: accountMonthBody(await usage.accountMonth(actor.accountId)),
+          seats: details.seats,
+        },
+      };
+    },
+
     getAccount: async (request): Promise<HandlerResult> => {
       const resolved = requireActor(request);
       const preferences = unwrap(await readPreferences(store, resolved.actor));
       const standing = unwrap(await readOwnStanding(store, resolved.actor));
       const consent = unwrap(await readConsent(store, resolved.actor));
       const month = await usage.accountMonth(resolved.actor.accountId);
+      const showPlan =
+        hostedPlans !== undefined &&
+        standing.role === 'member' &&
+        resolved.sessionId !== null;
+      const plan = showPlan
+        ? await hostedPlans.hostedPlan(
+            resolved.actor,
+            standing.controls.revision,
+          )
+        : null;
+      const planActions = readProperty(plan, 'actions');
+      const planLabel = {
+        id: readProperty(plan, 'id') ?? 'unavailable',
+        canUpgrade:
+          Array.isArray(planActions) && planActions.includes('upgrade'),
+      };
       return {
         status: 200,
         mediaType: jsonMediaType,
@@ -274,6 +316,7 @@ export function createAccountHandlers(
           // it until the next month (record 0193).
           month: accountMonthBody(month),
           accountPortal: accountPortal !== null,
+          ...(showPlan ? { hostedPlan: planLabel } : {}),
           mcpAuthorization,
         },
       };

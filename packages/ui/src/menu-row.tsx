@@ -30,6 +30,8 @@ export type MenuItem = {
    */
   readonly group?: string | undefined;
   readonly onSelect?: () => void;
+  /** Place this action beside the preceding item in a popover. */
+  readonly inlineAction?: boolean;
   readonly submenu?: readonly MenuItem[];
   /** Load an action when a pointer or keyboard shows intent. */
   readonly onIntent?: () => void;
@@ -66,7 +68,7 @@ export function MenuRow({
       className={rowClassName({
         danger: item.danger,
         density: 'menu',
-        className: `w-full text-left ${showFocus ? '' : 'focus-visible:outline-none'}`,
+        className: `${item.inlineAction ? 'shrink-0 text-accent!' : 'w-full text-left'} ${showFocus ? '' : 'focus-visible:outline-none'}`,
       })}
       disabled={item.disabled}
       onPointerEnter={item.onIntent}

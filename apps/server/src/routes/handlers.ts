@@ -8,6 +8,7 @@ import type { PublicFooterOptions } from '@notesapp/ui/public-footer';
  * lives in the file of its area, and this file only assembles the map.
  */
 import type {
+  HostedPlanStore,
   InstallationStore,
   OperatorStore,
   PasswordHasher,
@@ -232,6 +233,7 @@ export type HandlerDependencies = {
    * the token then answers a server error.
    */
   readonly operator?: OperatorStore;
+  readonly hostedPlans?: HostedPlanStore;
   /**
    * The meter of the limits of each month (record 0193). A test that checks
    * the service operations leaves it out, and every month then reads zero
@@ -280,6 +282,7 @@ export function createHandlers(
       config.accountPortal,
       usage,
       config.mcpOrigin !== null,
+      config.hostedPlanDisplay ? dependencies.hostedPlans : undefined,
     ),
     ...createOperatorHandlers({
       store: dependencies.operator ?? missingOperatorStore(),

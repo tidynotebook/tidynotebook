@@ -49,7 +49,7 @@ export function Notice({
   compact = false,
 }: {
   readonly tone?: NoticeTone | undefined;
-  readonly message: string;
+  readonly message: ReactNode;
   /** Actions of the notice, such as Undo or Reload. */
   readonly children?: ReactNode | undefined;
   readonly className?: string | undefined;

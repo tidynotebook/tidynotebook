@@ -16,12 +16,13 @@ import {
   redeemHandoff,
   removeOperatorAccount,
   setOperatorControls,
+  setOperatorHostedPlan,
   type OperatorAccountRecord,
   type OperatorStore,
 } from '@notesapp/core';
 import { secretDigest } from '../auth/publication-secrets.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
-import { unwrapDomain } from '../plugins/problem.ts';
+import { RequestContractError, unwrapDomain } from '../plugins/problem.ts';
 import { readProperty } from '../values.ts';
 import { controlsBody, controlsChangeOf } from './account-controls.ts';
 import { readParameter, readString } from './accounts.ts';
@@ -122,6 +123,31 @@ export function createOperatorHandlers(
           ),
         ),
       ),
+
+    setOperatorHostedPlan: async (request): Promise<HandlerResult> => {
+      const sourceRevision = readProperty(request.body, 'sourceRevision');
+      const controls = readProperty(request.body, 'controls');
+      if (
+        typeof sourceRevision !== 'number' ||
+        controls === null ||
+        typeof controls !== 'object'
+      )
+        throw new RequestContractError('body', [
+          { path: '/', message: 'name the source and controls revisions' },
+        ]);
+      return accountAnswer(
+        unwrapDomain(
+          await setOperatorHostedPlan(
+            store,
+            readParameter(request, 'accountId'),
+            controlsChangeOf(controls),
+            { sourceRevision, plan: readProperty(request.body, 'plan') },
+            Object.keys(controls).length > 1,
+            clock(),
+          ),
+        ),
+      );
+    },
 
     removeOperatorAccount: async (request): Promise<HandlerResult> => {
       unwrapDomain(

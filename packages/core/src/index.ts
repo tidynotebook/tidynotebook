@@ -138,6 +138,7 @@ export {
   redeemHandoff,
   removeOperatorAccount,
   setOperatorControls,
+  setOperatorHostedPlan,
   usageMonth,
 } from './identity/operator.ts';
 export type {
@@ -828,3 +829,9 @@ export {
   type ChangeSummaryPage,
   type ChangeSummaryQuery,
 } from './files/change-summary.ts';
+
+export type {
+  HostedPlanStore,
+  HostedPlanUsage,
+  HostedPlanWrite,
+} from './identity/hosted-plan.ts';

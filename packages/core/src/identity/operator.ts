@@ -21,6 +21,7 @@ import {
 } from './controls.ts';
 import type { AccountState, InstallationRole } from './installation.ts';
 import { normalizeEmail } from './registration.ts';
+import type { HostedPlanWrite } from './hosted-plan.ts';
 
 /** What an account used, with the transfer of one month in UTC. */
 export type AccountUsage = {
@@ -116,6 +117,12 @@ export type OperatorTransaction = {
     accountId: string,
     revision: number,
     controls: AccountControls,
+  ): Promise<ControlsWrite>;
+  setHostedPlan?(
+    accountId: string,
+    revision: number,
+    display: HostedPlanWrite,
+    controls: AccountControls | null,
   ): Promise<ControlsWrite>;
   /** Removes one account through the removal of record 0111. */
   remove(accountId: string): Promise<OperatorRemoval>;
@@ -224,6 +231,41 @@ export function setOperatorControls(
     return after === null
       ? fail<OperatorAccountRecord>('not_found')
       : ok(after);
+  });
+}
+
+export function setOperatorHostedPlan(
+  store: OperatorStore,
+  accountId: string,
+  change: ControlsChange,
+  display: HostedPlanWrite,
+  changesControls: boolean,
+  now: Date,
+): Promise<Result<OperatorAccountRecord>> {
+  return store.operator(async (tx) => {
+    const month = usageMonth(now);
+    const found = await tx.account(accountId, month);
+    if (found === null || tx.setHostedPlan === undefined)
+      return fail('not_found');
+    if (found.role !== 'member' || found.state !== 'enabled')
+      return fail('forbidden');
+    if (found.controls.revision !== change.revision)
+      return fail('controls_changed');
+    const next = changesControls
+      ? applyControlsChange(found.controls, change)
+      : ok(null);
+    if (!next.ok) return fail(next.error.code);
+    const written = await tx.setHostedPlan(
+      accountId,
+      change.revision,
+      display,
+      next.value,
+    );
+    if (written === 'missing') return fail('not_found');
+    if (written === 'changed') return fail('controls_changed');
+    if (written === 'scheduled_removal_disabled') return fail(written);
+    const after = await tx.account(accountId, month);
+    return after === null ? fail('not_found') : ok(after);
   });
 }
 

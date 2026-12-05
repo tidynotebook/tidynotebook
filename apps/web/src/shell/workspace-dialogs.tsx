@@ -18,6 +18,8 @@ import {
   type Workspace,
 } from '@notesapp/api-client';
 import { problemMessage } from '../app.tsx';
+import { HostedPlanUpgrade } from '../features/accounts/hosted-plan-action.tsx';
+import { problemCode } from '../lib/problem-text.ts';
 const nameLimit = 200;
 /** What a workspace name has to be before the dialog sends it. */
 function nameProblem(name: string, taken: readonly string[]): string | null {
@@ -49,6 +51,7 @@ export function NewWorkspaceDialog({
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [planLimit, setPlanLimit] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -73,6 +76,7 @@ export function NewWorkspaceDialog({
       const result = await createWorkspace({ body: { name: wanted } });
       setSaving(false);
       if (result.error !== undefined || result.data === undefined) {
+        setPlanLimit(problemCode(result.error) === 'workspace_limit');
         setError(problemMessage(result.error));
         return;
       }
@@ -109,6 +113,7 @@ export function NewWorkspaceDialog({
               setError(null);
             }}
           />
+          {planLimit && error !== null ? <HostedPlanUpgrade /> : null}
         </DialogBody>
         <DialogFooter>
           <Button variant="secondary" type="button" onClick={onClose}>

@@ -1,0 +1,18 @@
+type: object
+description: Update the hosted plan display and optionally apply the controls in the same transaction.
+additionalProperties: false
+required: [sourceRevision, plan, controls]
+properties:
+  sourceRevision:
+    $ref: './ControlRevision.yaml'
+  plan:
+    $ref: './HostedPlan.yaml'
+  controls:
+    anyOf:
+      - $ref: './AccountControlsInput.yaml'
+      - type: object
+        additionalProperties: false
+        required: [revision]
+        properties:
+          revision:
+            $ref: './ControlRevision.yaml'

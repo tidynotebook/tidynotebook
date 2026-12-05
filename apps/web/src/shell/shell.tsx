@@ -1,8 +1,11 @@
+import { useOpenPortal } from '../features/accounts/open-portal.ts';
+import { planActionPaths, planMenuLabel } from '../lib/hosted-plan.ts';
 import { WorkspaceToasts } from './workspace-toasts.tsx';
 import {
   Inline,
   ApplicationContent,
   transitionPanelScrim,
+  FileTextIcon,
   FrameNotices,
   Panel,
   PanelHeader,
@@ -1456,7 +1459,32 @@ function ShellFrame({
         : 'theme-dark';
 
   const phoneMenu = usePhonePicker();
+  const hostedPlan = session.account?.hostedPlan;
+  const planPortal = useOpenPortal();
   const accountItems: readonly MenuItem[] = [
+    ...(hostedPlan === undefined
+      ? []
+      : [
+          {
+            id: 'plan-and-billing',
+            label: planMenuLabel(hostedPlan.id),
+            icon: <FileTextIcon />,
+            onSelect: () => openSettings('billing'),
+          },
+        ]),
+    ...(hostedPlan?.canUpgrade && hostedPlan.id === 'free'
+      ? [
+          {
+            id: 'upgrade',
+            label: 'Upgrade',
+            inlineAction: true,
+            disabled: planPortal.busy,
+            onSelect: () => {
+              void planPortal.open(planActionPaths.upgrade, true);
+            },
+          },
+        ]
+      : []),
     {
       id: 'theme',
       label: 'Theme',
@@ -2105,6 +2133,19 @@ function ShellFrame({
                 <Suspense fallback={null}>
                   <TrialNotice />
                 </Suspense>
+              )}
+              {planPortal.error === '' ? null : (
+                <Notice tone="problem" message={planPortal.error}>
+                  <Button
+                    variant="secondary"
+                    size="compact"
+                    onClick={() => {
+                      void planPortal.open(planActionPaths.upgrade, true);
+                    }}
+                  >
+                    Try again
+                  </Button>
+                </Notice>
               )}
               {templateProblem !== null ? (
                 <Notice tone="problem" message={templateProblem} />

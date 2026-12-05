@@ -43,7 +43,8 @@ import { useParams } from 'react-router';
 import { actionIcon } from '../../shell/action-icons.tsx';
 import { deleteGlyph } from '../../lib/delete-label.ts';
 import { attentionTitle, useParkedSaves } from './attention-link.tsx';
-import { useLocalStore, useSession } from '../../app.tsx';
+import { useLocalStore, useSession, useWorkspaceRole } from '../../app.tsx';
+import { HostedPlanUpgrade } from '../accounts/hosted-plan-action.tsx';
 import { copyText } from '../../platform.ts';
 import { save as saveDownload } from '../export/export.ts';
 import { parkedSaveLines, type ParkedSave } from '../../lib/parked-saves.ts';
@@ -63,6 +64,7 @@ function ParkedSaveRow({
   onSaveAsNew,
   onDiscard,
   localDownload,
+  upgrade,
 }: {
   readonly save: ParkedSave;
   readonly now: Date;
@@ -70,6 +72,7 @@ function ParkedSaveRow({
   readonly onSaveAsNew: (save: ParkedSave) => void;
   readonly onDiscard: (save: ParkedSave) => void;
   readonly localDownload: boolean;
+  readonly upgrade: boolean;
 }): ReactNode {
   const [copied, setCopied] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -94,6 +97,7 @@ function ParkedSaveRow({
         </PreviewBlock>
       </Stack>
       <Inline gap={2} wrap align="center" as="div">
+        {upgrade ? <HostedPlanUpgrade /> : null}
         <Button
           variant="primary"
           size="compact"
@@ -196,6 +200,7 @@ export function AttentionRoute(): ReactNode {
   const workspaceId =
     typeof params.workspaceId === 'string' ? params.workspaceId : null;
   const session = useSession();
+  const role = useWorkspaceRole(workspaceId ?? '');
   const { store } = useLocalStore();
   const accountId = session.account?.accountId ?? null;
   const channels = useChannelAttention(accountId);
@@ -314,6 +319,11 @@ export function AttentionRoute(): ReactNode {
                   onRetry={onRetry}
                   onSaveAsNew={onSaveAsNew}
                   onDiscard={onDiscard}
+                  upgrade={
+                    save.managedQuota &&
+                    role === 'owner' &&
+                    session.account?.hostedPlan !== undefined
+                  }
                   localDownload={
                     save.managedQuota ||
                     session.account?.controls.planLimits !== undefined

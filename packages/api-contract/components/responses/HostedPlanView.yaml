@@ -1,0 +1,10 @@
+description: The hosted plan details and current usage.
+headers:
+  Cache-Control:
+    schema:
+      type: string
+      const: no-store
+content:
+  application/json:
+    schema:
+      $ref: '../schemas/HostedPlanView.yaml'

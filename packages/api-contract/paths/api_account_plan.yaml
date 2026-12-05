@@ -1,0 +1,25 @@
+get:
+  operationId: getHostedPlan
+  summary: Read the signed in account plan and usage.
+  description: >-
+    Reads the plan display only when the installation has it enabled. The
+    display can be unavailable until the operator applies the current plan.
+  tags:
+    - accounts
+  security:
+    - sessionCookie: []
+  parameters:
+    - $ref: '../components/parameters/RequestId.yaml'
+  responses:
+    '200':
+      $ref: '../components/responses/HostedPlanView.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      $ref: '../components/responses/OperatorNotFound.yaml'
+    '500':
+      $ref: '../components/responses/ServerError.yaml'

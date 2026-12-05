@@ -1,0 +1,12 @@
+type: object
+description: The hosted plan menu entry. The account omits this object when the display is off.
+additionalProperties: false
+required: [id, canUpgrade]
+properties:
+  id:
+    oneOf:
+      - $ref: './HostedPlanId.yaml'
+      - const: unavailable
+        type: string
+  canUpgrade:
+    type: boolean

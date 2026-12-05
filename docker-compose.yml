@@ -133,6 +133,7 @@ services:
       # The account portal that every account opens from Settings, and that a
       # locked account opens to unlock itself.
       NOTESAPP_ACCOUNT_PORTAL_URL: ${NOTESAPP_ACCOUNT_PORTAL_URL:-}
+      NOTESAPP_HOSTED_PLAN_DISPLAY: ${NOTESAPP_HOSTED_PLAN_DISPLAY:-}
       # The caps of the whole installation for one month (record 0193): the
       # bytes of the published pages, the bytes of the downloads, and the
       # write and read calls to an S3 store. An empty value sets no cap.

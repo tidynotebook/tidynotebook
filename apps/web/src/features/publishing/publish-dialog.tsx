@@ -1,3 +1,5 @@
+import { HostedPlanUpgrade } from '../accounts/hosted-plan-action.tsx';
+import { useSession, useWorkspaceRole } from '../../app.tsx';
 import {
   Stack,
   Inset,
@@ -91,6 +93,9 @@ export function PublishDialog({
   const [password, setPassword] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [failure, setFailure] = useState('');
+  const [planLimit, setPlanLimit] = useState(false);
+  const role = useWorkspaceRole(workspaceId);
+  const hosted = useSession().account?.hostedPlan !== undefined;
   const [busy, setBusy] = useState(false);
   const [address, setAddress] = useState('');
   const [copied, setCopied] = useState(false);
@@ -152,6 +157,12 @@ export function PublishDialog({
       });
       setBusy(false);
       if (result.error !== undefined || result.data === undefined) {
+        const blockedByPlan = problemCode(result.error) === 'publishing_off';
+        setPlanLimit(blockedByPlan);
+        if (blockedByPlan && hosted && role !== 'owner') {
+          setFailure('Ask the workspace owner to manage publishing.');
+          return;
+        }
         setFailure(
           publishFailureSentence(
             problemCode(result.error),
@@ -214,7 +225,9 @@ export function PublishDialog({
               />
             </Stack>
             {failure === '' ? null : (
-              <Notice tone="problem" message={failure} />
+              <Notice tone="problem" message={failure}>
+                {planLimit && role === 'owner' ? <HostedPlanUpgrade /> : null}
+              </Notice>
             )}
           </DialogBody>
           <DialogFooter>
