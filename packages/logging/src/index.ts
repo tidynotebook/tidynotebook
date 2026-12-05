@@ -39,6 +39,7 @@ export type LogEventFields = {
       | 'planner'
       | 'sender'
       | 'removals'
+      | 'oauth-clients'
       | 'usage';
   };
   /**

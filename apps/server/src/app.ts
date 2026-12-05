@@ -103,6 +103,7 @@ import {
   classifyError,
   createProblem,
   problemMediaType,
+  AttemptsExceededError,
 } from './plugins/problem.ts';
 import {
   baseSecurityHeaders,
@@ -750,6 +751,29 @@ export async function createAppWithHandlers(
         separateExports,
       );
     });
+  if (config.accounts.planLimits != null && options.attempts !== undefined) {
+    const attempts = options.attempts;
+    app.addHook('preHandler', async (request) => {
+      const operation = request.routeOptions.config.operationId;
+      if (
+        operation !== 'uploadAttachment' &&
+        operation !== 'startWorkspaceImport'
+      )
+        return;
+      const accountId = requestActor(request)?.actor.accountId;
+      if (accountId === undefined) return;
+      if (
+        (
+          await attempts.count(
+            `hosted-uploads:${accountId}`,
+            3_600_000,
+            Date.now(),
+          )
+        ).current > 120
+      )
+        throw new AttemptsExceededError();
+    });
+  }
   registerOperations(
     app,
     options.handlers,
@@ -970,6 +994,15 @@ async function composeApp(
         )
       ).current <= strangerMailsPerHour,
   );
+  const signUpMail =
+    config.accounts.planLimits == null
+      ? strangerMail
+      : budgetedTransport(
+          strangerMail,
+          async () =>
+            (await attempts.count('hosted-signup-mail', 86_400_000, Date.now()))
+              .current <= 60,
+        );
   const authPool = createAuthPool(config);
   opened.push(() => authPool.end());
   const authOptions: AuthOptions = {
@@ -1114,7 +1147,7 @@ async function composeApp(
         servedOrigins: config.servedOrigins,
         newAccount: config.accounts,
         open: {
-          mail: strangerMail,
+          mail: signUpMail,
           origin: config.origin,
           pendingHours: config.accounts.pendingHours,
           tokens: createVerificationTokens(config.authSecret),
@@ -1229,7 +1262,7 @@ async function composeApp(
   // Each job runs under a lock that one process takes, so two processes of
   // one installation never run one job at once (record 0121). A process that
   // finds a job running skips that run and tries again next hour.
-  const jobs: readonly {
+  const jobs: {
     readonly name:
       | 'sync'
       | 'attachments'
@@ -1239,7 +1272,8 @@ async function composeApp(
       | 'pending'
       | 'streams'
       | 'trials'
-      | 'removals';
+      | 'removals'
+      | 'oauth-clients';
     readonly run: () => Promise<unknown>;
   }[] = [
     { name: 'sync', run: () => cleanupSync() },
@@ -1268,15 +1302,18 @@ async function composeApp(
     // A process that stopped without its drain leaves reservations that
     // expired (record 0129).
     { name: 'streams', run: () => coordination.pruneStreams() },
-    { name: 'trials', run: createTrialExpiry(identity) },
-    {
-      name: 'removals',
-      run: async () => {
-        await removeAccounts();
-        if (config.mcpOrigin !== null) await expireOAuthClients(authPool);
-      },
-    },
   ];
+  if (!config.disableScheduledAccountRemoval) {
+    jobs.push(
+      { name: 'trials', run: createTrialExpiry(identity) },
+      { name: 'removals', run: removeAccounts },
+    );
+  }
+  if (config.mcpOrigin !== null)
+    jobs.push({
+      name: 'oauth-clients',
+      run: () => expireOAuthClients(authPool),
+    });
   const runCleanup = async (): Promise<void> => {
     if (cleanupRunning) return;
     cleanupRunning = true;
