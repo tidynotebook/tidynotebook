@@ -41,7 +41,7 @@ export type OperatorAccountRecord = {
   readonly state: AccountState;
   readonly createdAt: string;
   readonly controls: AccountControls;
-  readonly hostedPlanSourceRevision?: number;
+  readonly hostedPlanControlsSourceRevision?: number;
   readonly usage: AccountUsage;
 };
 

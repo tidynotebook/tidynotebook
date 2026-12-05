@@ -47,9 +47,6 @@ function operatorAccountBody(
     state: record.state,
     createdAt: record.createdAt,
     controls: controlsBody(record.controls),
-    ...(record.hostedPlanSourceRevision === undefined
-      ? {}
-      : { hostedPlanSourceRevision: record.hostedPlanSourceRevision }),
     usage: {
       usedBytes: Number(record.usage.usedBytes),
       textBytes: Number(record.usage.textBytes),
@@ -70,6 +67,16 @@ function accountAnswer(record: OperatorAccountRecord): HandlerResult {
   return {
     status: 200,
     mediaType: jsonMediaType,
+    ...(record.hostedPlanControlsSourceRevision === undefined
+      ? {}
+      : {
+          headers: [
+            [
+              'X-Notesapp-Hosted-Plan-Controls-Source-Revision',
+              String(record.hostedPlanControlsSourceRevision),
+            ],
+          ],
+        }),
     body: operatorAccountBody(record),
   };
 }

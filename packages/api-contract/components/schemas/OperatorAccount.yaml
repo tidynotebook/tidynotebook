@@ -45,11 +45,6 @@ properties:
       - $ref: './AccountControls.yaml'
     readOnly: true
     description: The controls of the account and their revision.
-  hostedPlanSourceRevision:
-    allOf:
-      - $ref: './ControlRevision.yaml'
-    readOnly: true
-    description: The source revision of the hosted plan that matches the current controls.
   usage:
     allOf:
       - $ref: './AccountUsage.yaml'

@@ -1102,8 +1102,9 @@ await test('the hosted plan is private, revision-bound, and independent of its d
     assert.ok(initial.data);
     await listWorkspaces({ headers: someone.headers });
     const revision = initial.data.controls.revision;
+    const receiptHeader = 'X-Notesapp-Hosted-Plan-Controls-Source-Revision';
     const before = await readOperatorAccount({ headers: operator, path });
-    assert.equal(before.data?.hostedPlanSourceRevision, undefined);
+    assert.equal(responseOf(before.response).headers.get(receiptHeader), null);
     const free = {
       id: 'free',
       state: 'active',
@@ -1131,7 +1132,7 @@ await test('the hosted plan is private, revision-bound, and independent of its d
     });
     assert.equal(applied.response?.status, 200);
     assert.equal(applied.data?.controls.revision, revision + 1);
-    assert.equal(applied.data?.hostedPlanSourceRevision, 10);
+    assert.equal(responseOf(applied.response).headers.get(receiptHeader), '10');
     const details = await getHostedPlan({
       baseUrl: hostedUrl,
       headers: someone.headers,
@@ -1165,7 +1166,10 @@ await test('the hosted plan is private, revision-bound, and independent of its d
     const untouched = await readOperatorAccount({ headers: operator, path });
     assert.equal(untouched.data?.controls.limitBytes, 250_000_000);
     assert.equal(untouched.data?.controls.revision, revision + 1);
-    assert.equal(untouched.data?.hostedPlanSourceRevision, 10);
+    assert.equal(
+      responseOf(untouched.response).headers.get(receiptHeader),
+      '10',
+    );
 
     const legacy = await setOperatorAccountControls({
       headers: operator,
@@ -1173,7 +1177,7 @@ await test('the hosted plan is private, revision-bound, and independent of its d
       body: { revision: revision + 1, limitBytes: 300_000_000 },
     });
     assert.equal(legacy.response?.status, 200);
-    assert.equal(legacy.data?.hostedPlanSourceRevision, undefined);
+    assert.equal(responseOf(legacy.response).headers.get(receiptHeader), null);
     assert.equal(
       (await getHostedPlan({ baseUrl: hostedUrl, headers: someone.headers }))
         .data?.plan,
@@ -1204,12 +1208,42 @@ await test('the hosted plan is private, revision-bound, and independent of its d
     assert.equal(repeated.response?.status, 200);
     assert.equal(repeated.data?.controls.revision, revision + 2);
     const read = await readOperatorAccount({ headers: operator, path });
-    assert.equal(read.data?.hostedPlanSourceRevision, 11);
+    assert.equal(responseOf(read.response).headers.get(receiptHeader), null);
 
     assert.equal(
       (await getHostedPlan({ baseUrl: hostedUrl, headers: someone.headers }))
         .data?.plan?.state,
       'pending',
+    );
+
+    const locked = await setOperatorHostedPlan({
+      headers: operator,
+      path,
+      body: {
+        sourceRevision: 12,
+        plan: { ...free, state: 'ended' },
+        controls: { revision: revision + 2, standing: 'locked' },
+      },
+    });
+    assert.equal(locked.response?.status, 200);
+    assert.equal(locked.data?.controls.revision, revision + 3);
+    assert.equal(responseOf(locked.response).headers.get(receiptHeader), '12');
+
+    const refresh = await setOperatorHostedPlan({
+      headers: operator,
+      path,
+      body: {
+        sourceRevision: 13,
+        plan: { ...free, state: 'pending' },
+        controls: { revision: revision + 3 },
+      },
+    });
+    assert.equal(refresh.response?.status, 200);
+    assert.deepEqual(refresh.data?.controls, locked.data?.controls);
+    const afterRefresh = await readOperatorAccount({ headers: operator, path });
+    assert.equal(
+      responseOf(afterRefresh.response).headers.get(receiptHeader),
+      '12',
     );
   } finally {
     await hosted.close();

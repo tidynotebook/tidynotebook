@@ -2397,10 +2397,6 @@ export type OperatorAccount = {
      */
     readonly controls: AccountControls;
     /**
-     * The source revision of the hosted plan that matches the current controls.
-     */
-    readonly hostedPlanSourceRevision?: ControlRevision;
-    /**
      * What the account uses.
      */
     readonly usage: AccountUsage;
