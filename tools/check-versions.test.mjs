@@ -158,6 +158,8 @@ function check(overrides) {
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, content);
     }
+    const initialized = spawnSync('git', ['init', '-q'], { cwd: directory });
+    assert.equal(initialized.status, 0, initialized.stderr.toString());
     const result = spawnSync(process.execPath, [checker, '--root', directory], {
       encoding: 'utf8',
     });
@@ -423,7 +425,7 @@ await test('the build context follows the rules of .dockerignore', () => {
 
 // Regression: the tag of 0.14.0 has no image. The root tsc of the image build
 // read a tool test that imports the docs site, which the context leaves out.
-await test('a type-checked file that imports outside the build context is refused', () => {
+await test('a type-checked file that imports outside the build context is refused', async () => {
   const file = {
     path: 'tools/product-name.test.mjs',
     text: [
@@ -432,15 +434,27 @@ await test('a type-checked file that imports outside the build context is refuse
       "const later = await import('../tests/fixture.mjs');",
     ].join('\n'),
   };
-  const context = 'COPY . ./\nRUN pnpm build';
-  assert.deepEqual(contextImportFailures(context, 'apps/docs\ntests', [file]), [
-    'tools/product-name.test.mjs imports apps/docs/src/site.ts, which .dockerignore keeps out of the image build.',
-    'tools/product-name.test.mjs imports tests/fixture.mjs, which .dockerignore keeps out of the image build.',
-  ]);
+  const dockerfile = 'COPY . ./\nRUN pnpm build';
+  const context = new Set([file.path, 'packages/core/src/product.ts']);
   assert.deepEqual(
-    contextImportFailures(context, 'apps/docs\ntests\ntools/*.test.mjs', [
-      file,
-    ]),
+    await contextImportFailures(
+      dockerfile,
+      'apps/docs\ntests',
+      [file],
+      context,
+    ),
+    [
+      'tools/product-name.test.mjs imports apps/docs/src/site.ts, which .dockerignore keeps out of the image build.',
+      'tools/product-name.test.mjs imports tests/fixture.mjs, which .dockerignore keeps out of the image build.',
+    ],
+  );
+  assert.deepEqual(
+    await contextImportFailures(
+      dockerfile,
+      'apps/docs\ntests\ntools/*.test.mjs',
+      [file],
+      context,
+    ),
     [],
   );
 });
@@ -483,6 +497,45 @@ await test('the checker finds an import of a connector manifest that exists but 
       '**/node_modules\nintegrations\ntools/connector-package.mjs\n',
   });
   assert.equal(ignored.status, 0, ignored.output);
+});
+
+await test('the image context resolves TypeScript and Vite worker imports to their source files', async () => {
+  assert.deepEqual(
+    await contextImportFailures(
+      'COPY packages ./packages\nRUN pnpm build',
+      '',
+      [
+        {
+          path: 'packages/core/src/index.ts',
+          text: [
+            "import './module.js'; import './worker.ts?worker';",
+            "const generated = `import { client } from './generated.js'`;",
+          ].join('\n'),
+        },
+      ],
+      new Set(['packages/core/src/module.ts', 'packages/core/src/worker.ts']),
+    ),
+    [],
+  );
+});
+
+await test('a checkout-only file cannot satisfy an import in the Docker build', () => {
+  const result = check({
+    Dockerfile: dockerfile(image).replace(
+      'RUN pnpm build',
+      'COPY tools ./tools\nRUN pnpm build',
+    ),
+    '.gitignore': 'tools/local-config.json\n',
+    'tsconfig.json': JSON.stringify({ include: ['tools/*.mjs'] }),
+    'tools/build-tool.mjs':
+      "import config from './local-config.json' with { type: 'json' };",
+    'tools/local-config.json': '{}',
+  });
+  assert.equal(result.status, 1, result.output);
+  assert.match(
+    result.output,
+    /tools\/build-tool\.mjs imports tools\/local-config\.json, which is missing from the Docker build context/,
+  );
 });
 
 await test('the checker inspects imports in a workspace build', () => {

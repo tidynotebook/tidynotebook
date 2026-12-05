@@ -6,9 +6,15 @@
  * reference and then applies the same exact version rule to the resolved
  * value, so a range fails wherever a person writes it.
  */
-import { glob, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join, matchesGlob, posix, relative, resolve, sep } from 'node:path';
-import { readJson, record, root, workspaces } from './workspace.mjs';
+import {
+  readJson,
+  record,
+  root,
+  trackedFiles,
+  workspaces,
+} from './workspace.mjs';
 
 /** A manifest states this, or the catalog states it for the manifest. */
 const exact = /^\d+\.\d+\.\d+$/;
@@ -310,6 +316,22 @@ export function dependencyFolderFailures(ignore, members) {
     );
 }
 
+const typescriptSources = new Map([
+  ['.js', ['.ts', '.tsx', '.d.ts']],
+  ['.mjs', ['.mts', '.d.mts']],
+  ['.cjs', ['.cts', '.d.cts']],
+]);
+
+/** @param {string} target */
+function importPaths(target) {
+  const extension = posix.extname(target);
+  const stem = target.slice(0, target.length - extension.length);
+  return [
+    target,
+    ...(typescriptSources.get(extension) ?? []).map((type) => stem + type),
+  ];
+}
+
 /**
  * The failures of the files that the image build type-checks against the
  * build context.
@@ -321,20 +343,48 @@ export function dependencyFolderFailures(ignore, members) {
  * @param {string} dockerfile
  * @param {string} ignore
  * @param {{ path: string; text: string }[]} files
- * @returns {string[]}
+ * @param {ReadonlySet<string>} context
+ * @returns {Promise<string[]>}
  */
-export function contextImportFailures(dockerfile, ignore, files) {
+export async function contextImportFailures(
+  dockerfile,
+  ignore,
+  files,
+  context,
+) {
+  const { parseSync } = await import('oxc-parser');
   const sources = buildCopySources(dockerfile);
   /** @type {string[]} */
   const failures = [];
   for (const file of files) {
     if (outsideContext(ignore, file.path) || !copiesFile(sources, file.path))
       continue;
-    const imports = file.text.matchAll(
-      /\b(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g,
-    );
-    for (const [, specifier = ''] of imports) {
-      const target = posix.join(posix.dirname(file.path), specifier);
+    const { module } = parseSync(file.path, file.text);
+    const imports = [
+      ...module.staticImports.map((entry) => entry.moduleRequest.value),
+      ...module.staticExports.flatMap(({ entries }) =>
+        entries.flatMap(({ moduleRequest }) => moduleRequest?.value ?? []),
+      ),
+      ...module.dynamicImports.flatMap(({ moduleRequest }) => {
+        const expression = file.text.slice(
+          moduleRequest.start,
+          moduleRequest.end,
+        );
+        return /^(['"])([^'"]+)\1$/.exec(expression)?.[2] ?? [];
+      }),
+    ];
+    for (const specifier of imports) {
+      if (!/^\.{1,2}\//.test(specifier)) continue;
+      const target = posix.join(
+        posix.dirname(file.path),
+        specifier.replace(/[?#].*$/, ''),
+      );
+      if (
+        importPaths(target).some(
+          (path) => context.has(path) && copiesFile(sources, path),
+        )
+      )
+        continue;
       if (outsideContext(ignore, target))
         failures.push(
           `${file.path} imports ${target}, which .dockerignore keeps out of the image build.`,
@@ -342,6 +392,10 @@ export function contextImportFailures(dockerfile, ignore, files) {
       else if (!copiesFile(sources, target))
         failures.push(
           `${file.path} imports ${target}, which Dockerfile does not copy before pnpm build.`,
+        );
+      else
+        failures.push(
+          `${file.path} imports ${target}, which is missing from the Docker build context.`,
         );
     }
   }
@@ -353,12 +407,13 @@ export function contextImportFailures(dockerfile, ignore, files) {
  *
  * @param {string} directory
  * @param {readonly { path: string; manifest: Record<string, unknown> }[]} members
- * @param {string} ignore
+ * @param {ReadonlySet<string>} context
  * @param {string} dockerfile
  * @returns {Promise<{ path: string; text: string }[]>}
  */
-async function typeCheckedFiles(directory, members, ignore, dockerfile) {
+async function typeCheckedFiles(directory, members, context, dockerfile) {
   const sources = buildCopySources(dockerfile);
+  const candidates = [...context].filter((path) => copiesFile(sources, path));
   const projects = [
     directory,
     ...members
@@ -369,7 +424,7 @@ async function typeCheckedFiles(directory, members, ignore, dockerfile) {
   const files = [];
   for (const project of projects) {
     const folder = relative(directory, project).split(sep).join('/');
-    if (folder && outsideContext(ignore, folder)) continue;
+    const prefix = folder === '' ? '' : `${folder}/`;
     const config = record(
       (await readJson(join(project, 'tsconfig.build.json')).catch(
         () => null,
@@ -378,12 +433,13 @@ async function typeCheckedFiles(directory, members, ignore, dockerfile) {
     const { include, exclude } = config;
     const patterns = Array.isArray(include) ? include.map(String) : [];
     const excluded = Array.isArray(exclude) ? exclude.map(String) : [];
-    for await (const name of glob(patterns, {
-      cwd: project,
-      exclude: excluded,
-    })) {
-      const path = posix.join(folder, name.split(sep).join('/'));
-      if (!outsideContext(ignore, path) && copiesFile(sources, path))
+    for (const path of candidates) {
+      if (!path.startsWith(prefix)) continue;
+      const name = path.slice(prefix.length);
+      if (
+        patterns.some((pattern) => matchesGlob(name, pattern)) &&
+        !excluded.some((pattern) => matchesGlob(name, pattern))
+      )
         files.push({
           path,
           text: await readFile(join(directory, path), 'utf8'),
@@ -450,12 +506,16 @@ export async function versionPolicy(directory = root) {
       ),
     ),
   );
+  const context = new Set(
+    trackedFiles(directory).filter((path) => !outsideContext(ignore, path)),
+  );
   failures.push(
-    ...contextImportFailures(
+    ...(await contextImportFailures(
       dockerfile,
       ignore,
-      await typeCheckedFiles(directory, members, ignore, dockerfile),
-    ),
+      await typeCheckedFiles(directory, members, context, dockerfile),
+      context,
+    )),
   );
   const pinnedManager = String(manifest.packageManager).split('+')[0] ?? '';
   const expectedManager = pinnedManager.replace(/^pnpm@/, '');
