@@ -7,6 +7,14 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.35.1 - 2026-12-05
+
+### Fixed
+
+- Show hosted administrators their managed access, limits and usage in **Settings > Plan and billing**. Billing actions remain available to eligible members. ([PR 815](https://github.com/tidynotebook/tidynotebook/pull/815))
+- Keep checklist spacing and alignment consistent when you edit notes and open published notes. ([PR 814](https://github.com/tidynotebook/tidynotebook/pull/814))
+- Let connected apps read tool results that include extra fields. ([PR 812](https://github.com/tidynotebook/tidynotebook/pull/812))
+
 ## 0.35.0 - 2026-12-05
 
 ### Added
