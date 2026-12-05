@@ -223,18 +223,48 @@ function requiredFields(schema: unknown): string[] {
 
 await test('tool descriptions name their required inputs and cover an error without naming other tools', () => {
   const names = new Set(mcpTools.map(({ definition }) => definition.name));
+  const expectedErrors = new Map([
+    ['list_workspaces', 'invalid cursor'],
+    ['list_notes', 'invalid cursor'],
+    ['read_note', 'missing note'],
+    ['search_notes', 'wrong search mode'],
+    ['list_backlinks', 'both cursor and offset'],
+    ['list_note_history', 'unavailable note'],
+    ['create_note', 'path conflict'],
+    ['edit_note', 'stale version'],
+    ['move_note', 'occupied path'],
+    ['move_note_to_trash', 'stale version'],
+    ['delete_note', 'stale version'],
+    ['append_to_note', 'ambiguous heading'],
+    ['patch_note', 'ambiguous anchors'],
+    ['list_tasks', 'unsupported list and filter combinations'],
+    ['create_task', 'invalid task fields'],
+    ['update_task', 'fields that changed since seenRevision'],
+    ['complete_task', 'stale revision'],
+    ['delete_task', 'stale revision'],
+    ['list_changes', 'expired history'],
+    ['publish_note', 'without publishing access'],
+    ['list_published_links', 'not a workspace owner or admin'],
+    ['revoke_published_link', 'unavailable link'],
+  ]);
   for (const { definition } of mcpTools) {
     assert.ok(definition.description, definition.name);
-    const identifiers = definition.description.match(/\b[A-Za-z_]+\b/g) ?? [];
-    const otherTools = identifiers.filter(
+    const identifiers = new Set(
+      definition.description.match(/\b[A-Za-z_]+\b/g),
+    );
+    const otherTools = [...identifiers].filter(
       (name) => name !== definition.name && names.has(name),
     );
     assert.deepEqual(otherTools, [], definition.name);
     for (const field of new Set(requiredFields(definition.inputSchema)))
-      assert.ok(identifiers.includes(field), `${definition.name}: ${field}`);
-    assert.match(
-      definition.description,
-      /\b(?:Refuses|Reports)\b/,
+      assert.ok(identifiers.has(field), `${definition.name}: ${field}`);
+    const expectedError = expectedErrors.get(definition.name);
+    assert.ok(expectedError, definition.name);
+    const errorSentences = definition.description.match(
+      /\b(?:Refuses|Reports) [^.]+\./g,
+    );
+    assert.ok(
+      errorSentences?.some((sentence) => sentence.includes(expectedError)),
       definition.name,
     );
   }
@@ -271,6 +301,7 @@ await test('publishing explains the cloud plan restriction without changing acce
     return { status: 403, body: { code: 'publishing_off' } };
   });
   assert.equal(answer.isError, true);
+  assert.match(JSON.stringify(answer.content), /workspace's plan/);
   assert.match(JSON.stringify(answer.content), /requires Standard or Pro/);
 });
 

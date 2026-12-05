@@ -53,7 +53,7 @@ function publicationWrite(answer: ContractAnswer, status: 200 | 201) {
   if (answer.status === status) return record(answer.body);
   if (answer.status === 403 && record(answer.body).code === 'publishing_off')
     throw new ToolFailure(
-      'Your plan does not include publishing. On Tidy Notebook cloud, publishing requires Standard or Pro.',
+      "This workspace's plan does not include publishing. On Tidy Notebook cloud, publishing requires Standard or Pro.",
     );
   const messages: Record<number, string> = {
     400: 'The request is not valid. Check the input and try again.',
