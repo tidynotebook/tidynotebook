@@ -20,6 +20,7 @@ export type { RequestSlot } from './validators.ts';
 export { validateLegacyTaskReorder } from './validators.ts';
 export {
   findOperation,
+  isInvitationOrMembershipPath,
   operations,
   requestValidator,
   responseMediaTypes,

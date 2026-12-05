@@ -18,12 +18,31 @@ import {
 import { compileCounts } from './validators.ts';
 import {
   describeIssues,
+  isInvitationOrMembershipPath,
   requestValidator,
   responseMediaTypes,
   responseValidator,
 } from './index.ts';
 
 type Json = Record<string, unknown>;
+
+await test('the contract classifies invitation and membership route families', () => {
+  for (const path of [
+    '/api/invitations/{invitationId}',
+    '/api/registrations/workspace-invitation',
+    '/api/account/workspace-invitations/{invitationId}/accept',
+    '/api/workspaces/{workspaceId}/membership',
+    '/api/workspaces/{workspaceId}/members/{accountId}',
+    '/api/workspaces/{workspaceId}/invitations/resend',
+  ])
+    assert.equal(isInvitationOrMembershipPath(path), true, path);
+  for (const path of [
+    '/api/workspaces',
+    '/api/workspaces/{workspaceId}/publications',
+    '/api/workspaces/{workspaceId}/files/{fileId}',
+  ])
+    assert.equal(isInvitationOrMembershipPath(path), false, path);
+});
 
 function isRecord(value: unknown): value is Json {
   return value !== null && typeof value === 'object' && !Array.isArray(value);

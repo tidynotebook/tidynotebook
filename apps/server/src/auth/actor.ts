@@ -11,7 +11,12 @@
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { findOperation, type OperationId } from '@notesapp/api-contract';
+import {
+  findOperation,
+  isInvitationOrMembershipPath,
+  type OperationEntry,
+  type OperationId,
+} from '@notesapp/api-contract';
 import type { FastifyRequest } from 'fastify';
 import type { Actor, ControlStanding } from '@notesapp/core';
 import { lockedAccountKeeps, sessionGrants, verifyActor } from '@notesapp/core';
@@ -87,7 +92,10 @@ function requireActiveDelegation(delegation: ToolDelegation): void {
     throw new UnauthenticatedError('This tool call has ended.');
 }
 
-function allowsDelegatedOperation(id: OperationId, scopes: readonly string[]) {
+function allowsDelegatedOperation(
+  operation: OperationEntry,
+  scopes: readonly string[],
+) {
   if (
     [
       'listWorkspaces',
@@ -98,11 +106,9 @@ function allowsDelegatedOperation(id: OperationId, scopes: readonly string[]) {
       'getSnapshotPage',
       'getChanges',
       'listWorkspaceChanges',
-    ].includes(id)
+    ].includes(operation.id)
   )
     return scopes.includes('notes:read') || scopes.includes('tasks:read');
-  const operation = findOperation(id);
-  if (!operation) return false;
   const area = operation.path.startsWith('/api/workspaces/{workspaceId}/tasks')
     ? 'tasks'
     : 'notes';
@@ -454,17 +460,17 @@ export function createIdentityAdapter(
     );
     const delegation = delegations.getStore();
     if (delegation !== undefined) {
+      const target = findOperation(operation.id);
       if (
         !delegation.active ||
         !delegation.operations.has(operation.id) ||
         !schemes.includes(apiKeyScheme) ||
         schemes.includes(operatorScheme) ||
-        operation.id === 'createInvitation' ||
-        operation.id === 'listInvitations' ||
-        operation.id === 'revokeInvitation'
+        target === undefined ||
+        isInvitationOrMembershipPath(target.path)
       )
         throw new UnauthenticatedError('This tool cannot call this operation.');
-      if (!allowsDelegatedOperation(operation.id, delegation.grant.scopes))
+      if (!allowsDelegatedOperation(target, delegation.grant.scopes))
         throw new ForbiddenError(
           'This grant needs more access for this operation.',
         );

@@ -178,6 +178,10 @@ await test('a tool names account operations and a scope that permits every write
     /account contract/,
   );
   assert.throws(
+    () => checkToolRegistry([{ ...tool, operations: ['listInvitations'] }]),
+    /invitation or membership operation/,
+  );
+  assert.throws(
     () => checkToolRegistry([{ ...tool, operations: [] }]),
     /no operation/,
   );
