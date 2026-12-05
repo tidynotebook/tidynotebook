@@ -5,5 +5,8 @@ properties:
     type: array
     items:
       $ref: ./NotificationChannel.yaml
+  serviceChannels:
+    type: boolean
+    const: true
 required:
   - channels

@@ -3,13 +3,22 @@ get:
   summary: List notification channels.
   description:
     Lists the public settings and delivery status of channels that belong
-    to this account.
+    to this account. Send the service channels header to include all services.
   tags:
     - accounts
   security:
     - sessionCookie: []
   parameters:
     - $ref: ../components/parameters/RequestId.yaml
+    - name: x-notesapp-notification-services
+      in: header
+      required: false
+      style: simple
+      explode: false
+      description: Set to 1 to include all service channels.
+      schema:
+        type: string
+        const: '1'
   responses:
     '200':
       description: List notification channels.
@@ -29,8 +38,8 @@ get:
       $ref: ../components/responses/ServerError.yaml
 post:
   operationId: createNotificationChannel
-  summary: Add an ntfy channel.
-  description: Stores the server, topic and optional access token for this account.
+  summary: Add a notification channel.
+  description: Stores the settings for a notification service. Credentials are write-only.
   tags:
     - accounts
   security:
@@ -39,14 +48,14 @@ post:
     - $ref: ../components/parameters/RequestId.yaml
   requestBody:
     required: true
-    description: Add an ntfy channel.
+    description: Add a notification channel.
     content:
       application/json:
         schema:
           $ref: ../components/schemas/CreateNotificationChannelInput.yaml
   responses:
     '201':
-      description: Add an ntfy channel.
+      description: Add a notification channel.
       content:
         application/json:
           schema:

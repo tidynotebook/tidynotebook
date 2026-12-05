@@ -812,6 +812,13 @@ export type {
   SendResult,
 } from './tasks/notifications.ts';
 export {
+  notificationService,
+  notificationServices,
+  normalizeNotificationField,
+  type NotificationService,
+  type NotificationServiceField,
+} from './tasks/notification-services.ts';
+export {
   listWorkspaceChanges,
   type ChangePosition,
   type ChangeSummary,

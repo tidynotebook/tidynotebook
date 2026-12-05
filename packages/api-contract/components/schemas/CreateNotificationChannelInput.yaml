@@ -1,23 +1,44 @@
-type: object
-additionalProperties: false
-properties:
-  kind:
-    type: string
-    const: ntfy
-  name:
-    type: string
-    minLength: 1
-    maxLength: 120
-  publicConfig:
-    $ref: ./NtfyChannelConfig.yaml
-  accessToken:
-    type: string
-    minLength: 1
-    maxLength: 2048
-    writeOnly: true
-  showTaskName:
-    type: boolean
-required:
-  - name
-  - kind
-  - publicConfig
+oneOf:
+  - type: object
+    additionalProperties: false
+    properties:
+      kind:
+        type: string
+        minLength: 1
+        maxLength: 40
+      name:
+        type: string
+        minLength: 1
+        maxLength: 120
+      fields:
+        $ref: ./NotificationServiceFields.yaml
+      showTaskName:
+        type: boolean
+    required:
+      - kind
+      - name
+      - fields
+  - type: object
+    deprecated: true
+    additionalProperties: false
+    properties:
+      kind:
+        type: string
+        const: ntfy
+      name:
+        type: string
+        minLength: 1
+        maxLength: 120
+      publicConfig:
+        $ref: ./NtfyChannelConfig.yaml
+      accessToken:
+        type: string
+        minLength: 1
+        maxLength: 2048
+        writeOnly: true
+      showTaskName:
+        type: boolean
+    required:
+      - kind
+      - name
+      - publicConfig

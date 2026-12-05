@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createNtfyAdapter } from './ntfy.ts';
+import { notificationService } from '@notesapp/core';
+import { createServiceAdapter } from './service.ts';
 import type { ChannelRequest } from './transport.ts';
+
+const ntfy = notificationService('ntfy');
+assert.ok(ntfy);
 
 await test('ntfy publishes UTF-8 JSON at the HTTPS root with the task link and mapped priority', async () => {
   const requests: ChannelRequest[] = [];
-  const adapter = createNtfyAdapter(
+  const adapter = createServiceAdapter(
+    ntfy,
     'https://notes.example',
     async (request) => {
       requests.push(request);
@@ -15,7 +20,7 @@ await test('ntfy publishes UTF-8 JSON at the HTTPS root with the task link and m
   const publicConfig = { server: 'https://ntfy.example', topic: 'tasks_team' };
   for (const priority of [1, 2, 3, 4] as const) {
     const token = priority === 1 ? 'example-token' : null;
-    const config = adapter.validate({ publicConfig, accessToken: token });
+    const config = adapter.validate({ ...publicConfig, accessToken: token });
     const result = await adapter.send(
       {
         title: 'Réunion',
@@ -32,6 +37,7 @@ await test('ntfy publishes UTF-8 JSON at the HTTPS root with the task link and m
     assert.ok(request);
     assert.equal(request.url, 'https://ntfy.example/');
     assert.equal(request.kind, 'ntfy');
+    assert.equal(request.allowPrivateHost, true);
     assert.equal(
       request.headers['Authorization'],
       token ? 'Bearer example-token' : undefined,
@@ -47,7 +53,7 @@ await test('ntfy publishes UTF-8 JSON at the HTTPS root with the task link and m
   }
 });
 await test('ntfy validates the saved destination and credentials before each send', async () => {
-  const adapter = createNtfyAdapter('https://notes.example', () => {
+  const adapter = createServiceAdapter(ntfy, 'https://notes.example', () => {
     throw new Error('An invalid message reached the transport.');
   });
   const valid = { server: 'https://ntfy.example', topic: 'reminders' };
@@ -59,7 +65,7 @@ await test('ntfy validates the saved destination and credentials before each sen
     tag: '1',
   } as const;
   assert.doesNotThrow(() =>
-    adapter.validate({ publicConfig: { ...valid, topic: 'a'.repeat(64) } }),
+    adapter.validate({ ...valid, topic: 'a'.repeat(64) }),
   );
   for (const publicConfig of [
     { ...valid, topic: 'a'.repeat(65) },
@@ -67,7 +73,7 @@ await test('ntfy validates the saved destination and credentials before each sen
     { ...valid, server: 'http://ntfy.example' },
     { ...valid, server: 'https://ntfy.example/path' },
   ]) {
-    assert.throws(() => adapter.validate({ publicConfig }));
+    assert.throws(() => adapter.validate(publicConfig));
     assert.equal(
       (
         await adapter.send(
@@ -79,10 +85,8 @@ await test('ntfy validates the saved destination and credentials before each sen
       'refused',
     );
   }
-  assert.throws(() =>
-    adapter.validate({ publicConfig: valid, accessToken: 'bad token' }),
-  );
-  const saved = adapter.validate({ publicConfig: valid });
+  assert.throws(() => adapter.validate({ ...valid, accessToken: 'bad token' }));
+  const saved = adapter.validate(valid);
   assert.equal(
     (
       await adapter.send(

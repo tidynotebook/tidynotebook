@@ -1,0 +1,7 @@
+type: object
+maxProperties: 24
+additionalProperties:
+  type:
+    - string
+    - 'null'
+  maxLength: 2048

@@ -183,7 +183,7 @@ export const revokeApiKey = <ThrowOnError extends boolean = false>(options: Opti
 /**
  * List notification channels.
  *
- * Lists the public settings and delivery status of channels that belong to this account.
+ * Lists the public settings and delivery status of channels that belong to this account. Send the service channels header to include all services.
  */
 export const listNotificationChannels = <ThrowOnError extends boolean = false>(options?: Options<ListNotificationChannelsData, ThrowOnError>): RequestResult<ListNotificationChannelsResponses, ListNotificationChannelsErrors, ThrowOnError> => (options?.client ?? client).get<ListNotificationChannelsResponses, ListNotificationChannelsErrors, ThrowOnError>({
     security: [{
@@ -196,9 +196,9 @@ export const listNotificationChannels = <ThrowOnError extends boolean = false>(o
 });
 
 /**
- * Add an ntfy channel.
+ * Add a notification channel.
  *
- * Stores the server, topic and optional access token for this account.
+ * Stores the settings for a notification service. Credentials are write-only.
  */
 export const createNotificationChannel = <ThrowOnError extends boolean = false>(options: Options<CreateNotificationChannelData, ThrowOnError>): RequestResult<CreateNotificationChannelResponses, CreateNotificationChannelErrors, ThrowOnError> => (options.client ?? client).post<CreateNotificationChannelResponses, CreateNotificationChannelErrors, ThrowOnError>({
     security: [{
@@ -251,7 +251,7 @@ export const getPushKey = <ThrowOnError extends boolean = false>(options?: Optio
 /**
  * Send a test notification.
  *
- * Tests a saved channel or the ntfy settings in the form. The response gives the result without provider details.
+ * Tests a saved channel or the service settings in the form. The response gives the result without provider details.
  */
 export const testNotificationChannel = <ThrowOnError extends boolean = false>(options: Options<TestNotificationChannelData, ThrowOnError>): RequestResult<TestNotificationChannelResponses, TestNotificationChannelErrors, ThrowOnError> => (options.client ?? client).post<TestNotificationChannelResponses, TestNotificationChannelErrors, ThrowOnError>({
     security: [{
@@ -285,7 +285,7 @@ export const deleteNotificationChannel = <ThrowOnError extends boolean = false>(
 /**
  * Change a notification channel.
  *
- * Keeps settings that the request omits. An explicit null clears an ntfy access token.
+ * Keeps omitted fields. An explicit null clears an optional credential. A different server needs new credentials.
  */
 export const updateNotificationChannel = <ThrowOnError extends boolean = false>(options: Options<UpdateNotificationChannelData, ThrowOnError>): RequestResult<UpdateNotificationChannelResponses, UpdateNotificationChannelErrors, ThrowOnError> => (options.client ?? client).patch<UpdateNotificationChannelResponses, UpdateNotificationChannelErrors, ThrowOnError>({
     security: [{

@@ -53,20 +53,29 @@ You can restore it from **Trash**. You can add, change, and complete tasks
 in a workspace already on your device while offline. The changes reach the
 server when you connect again.
 
-## Send reminders to ntfy
+## Send reminders to a notification service
 
-In **Settings**, open **Notifications**, select **Add channel**, then **Set up ntfy**.
-Enter a name. The form suggests a random topic and uses `https://ntfy.sh`
-as the default server. You can change either value. Subscribe to the same
-topic in your ntfy client. For a protected topic, enter its access token.
+In **Settings**, open **Notifications** and select **Add channel**. Choose a
+service and enter a name for the channel.
 
-For a server on a private network, ask the administrator to add its host name
-to `NOTESAPP_NOTIFY_PRIVATE_HOSTS`. The installation must trust the TLS
-certificate of the ntfy server.
+- **Bark**. Copy the device key from Bark on your iPhone. The default server is
+  `https://api.day.app`. Use another HTTPS address for your own Bark server.
+  Allow Time Sensitive Notifications for Bark in iOS Settings. Each task
+  reminder uses that level. Tap the notification to open the task.
+- **Gotify**. Add an application on your Gotify server. Enter the server's
+  HTTPS address and paste the application token. Tap a reminder in the
+  Android notification tray to open the task.
+- **ntfy**. The form suggests a random topic and uses `https://ntfy.sh`.
+  Subscribe to the same topic in ntfy. For a protected topic, enter its
+  access token.
 
-The ntfy server can read the notification. Turn off **Show the task name** to
+Bark, Gotify, and ntfy use public addresses by default. For a private
+server, ask the operator to allow its host name. See
+[Reminder services](configuration.md#reminder-services).
+
+The service can read the notification. Turn off **Show the task name** to
 send the deadline with the title **Reminder**. Select **Send a test** and
-check your ntfy client. Select **Add channel** to save the channel.
+check the notification app. Select **Add channel** to save the channel.
 
-Use the channel menu to edit or remove it. If you change servers, enter a
-token for the new server if it needs one.
+Use the channel menu to edit or remove it. If you change servers, enter
+credentials for the new server.

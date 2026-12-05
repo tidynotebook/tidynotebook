@@ -2,8 +2,8 @@ patch:
   operationId: updateNotificationChannel
   summary: Change a notification channel.
   description:
-    Keeps settings that the request omits. An explicit null clears an ntfy
-    access token.
+    Keeps omitted fields. An explicit null clears an optional credential.
+    A different server needs new credentials.
   tags:
     - accounts
   security:

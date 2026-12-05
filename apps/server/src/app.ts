@@ -1308,7 +1308,10 @@ async function composeApp(
   // it listens, so no stream can miss a commit that follows its admission.
   liveCluster.start();
   gateway.start();
-  const notificationWork = openNotificationWork(config.databaseUrl);
+  const notificationWork = openNotificationWork(
+    config.databaseUrl,
+    notifications.adapters.map((adapter) => adapter.kind),
+  );
   opened.push(() => notificationWork.close());
   const stopNotifications = startNotificationJobs(
     createNotificationJobs(

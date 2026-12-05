@@ -2,7 +2,7 @@ post:
   operationId: testNotificationChannel
   summary: Send a test notification.
   description:
-    Tests a saved channel or the ntfy settings in the form. The response
+    Tests a saved channel or the service settings in the form. The response
     gives the result without provider details.
   tags:
     - accounts

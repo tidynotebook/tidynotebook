@@ -528,7 +528,8 @@ export function openIdentityStore(
       try {
         if (accountId !== null) {
           await client.query(
-            "select set_config('notesapp.account_id', $1, true)",
+            `select set_config('notesapp.account_id', $1, true),
+                    set_config('notesapp.notification_services', 'on', true)`,
             [accountId],
           );
         }
@@ -920,12 +921,6 @@ export function openIdentityStore(
           zone = storedTaskZone(taskZones, zone);
           if (!zone) return false;
         }
-        await client.query(
-          `update notification_channels c set show_task_name=$2
-           where c.account_id=$1 and c.show_task_name<>$2 and exists
-           (select from account_preferences p where p.account_id=c.account_id and p.task_show_name<>$2)`,
-          [accountId, preferences.tasks.showTaskName],
-        );
         await client.query(
           `update account_preferences set theme=$2, theme_family=$3, spell_check=$4,
             time_zone=$5, time_zone_automatic=$6, automatic_reminder_minutes=$7,

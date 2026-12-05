@@ -66,7 +66,7 @@ checkFocus();
 
 const name = 'Topic check ' + randomUUID();
 newForm();
-browser('fill', '#ntfy-name', name);
+browser('fill', '#service-channel-name', name);
 browser('fill', '#ntfy-topic', 'saved-topic');
 browser('press', 'Enter');
 const settings = 'Settings for ntfy: ' + name;

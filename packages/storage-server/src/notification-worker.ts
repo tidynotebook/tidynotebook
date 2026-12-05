@@ -4,6 +4,7 @@ import { openPool, poolSizes } from './pool.ts';
 
 export function openNotificationWork(
   runtimeUrl: string,
+  kinds: readonly string[] = ['ntfy', 'webpush'],
 ): NotificationWork & { close(): Promise<void> } {
   const pool = openPool({
     connectionString: notificationWorkerUrl(runtimeUrl),
@@ -24,7 +25,8 @@ export function openNotificationWork(
     },
     async claimDelivery() {
       const answer = await pool.query<{ token: string | null }>(
-        'select public.claim_deliveries() as token',
+        'select public.claim_deliveries($1::text[]) as token',
+        [kinds],
       );
       return answer.rows[0]?.token ?? null;
     },

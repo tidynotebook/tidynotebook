@@ -835,8 +835,8 @@ components:
       $ref: './components/schemas/Role.yaml'
     NtfyChannelConfig:
       $ref: './components/schemas/NtfyChannelConfig.yaml'
-    PushChannelConfig:
-      $ref: './components/schemas/PushChannelConfig.yaml'
+    NotificationServiceFields:
+      $ref: './components/schemas/NotificationServiceFields.yaml'
     NotificationChannel:
       $ref: './components/schemas/NotificationChannel.yaml'
     NotificationChannelList:
