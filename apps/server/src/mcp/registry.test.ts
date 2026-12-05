@@ -201,11 +201,12 @@ await test('the production registry pins the scopes and operations of every note
         'complete_task',
         'delete_task',
         'revoke_published_link',
+        'publish_note',
       ].includes(tool.definition.name),
       idempotentHint: !['create_task', 'update_task', 'publish_note'].includes(
         tool.definition.name,
       ),
-      openWorldHint: false,
+      openWorldHint: tool.definition.name === 'publish_note',
     });
   }
   checkToolRegistry(mcpTools);

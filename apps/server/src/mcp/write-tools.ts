@@ -183,7 +183,7 @@ export function writeTool(
             definition.name,
           ),
         idempotentHint: definition.annotations?.idempotentHint ?? true,
-        openWorldHint: false,
+        openWorldHint: definition.annotations?.openWorldHint ?? false,
       },
     },
     scope,
