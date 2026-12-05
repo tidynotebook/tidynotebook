@@ -1,4 +1,3 @@
-import { passwordBounds } from '@notesapp/core';
 import type { ContractAnswer } from './registry.ts';
 import {
   arraySchema,
@@ -52,6 +51,10 @@ const publication = objectSchema(
 
 function publicationWrite(answer: ContractAnswer, status: 200 | 201) {
   if (answer.status === status) return record(answer.body);
+  if (answer.status === 403 && record(answer.body).code === 'publishing_off')
+    throw new ToolFailure(
+      "This workspace's plan does not include publishing. On Tidy Notebook cloud, publishing requires Standard or Pro.",
+    );
   const messages: Record<number, string> = {
     400: 'The request is not valid. Check the input and try again.',
     401: 'This account cannot manage published links in this workspace.',
@@ -70,7 +73,7 @@ const listPublishedLinks = readTool(
   {
     name: 'list_published_links',
     description:
-      'List published link records in a workspace where you are an owner or admin. The records omit share URLs. Pass nextOffset as offset for the next page.',
+      'List published link records for workspaceId. The records omit share URLs. Pass nextOffset as offset for the next page. Refuses access if you are not a workspace owner or admin.',
     inputSchema: objectSchema(
       { workspaceId: idSchema, limit: limitSchema, offset: offsetSchema },
       ['workspaceId'],
@@ -98,13 +101,13 @@ const revokePublishedLink = writeTool(
   {
     name: 'revoke_published_link',
     description:
-      'Stop access through one published link. Give its workspaceId and publicationId from list_published_links. Requires an owner or admin.',
+      'Stop reader access through one published link. Give workspaceId and publicationId. Requires a workspace owner or admin. Reports an unavailable link or insufficient access.',
     inputSchema: objectSchema(
       { workspaceId: idSchema, publicationId: idSchema },
       ['workspaceId', 'publicationId'],
     ),
     outputSchema: objectSchema({ removed: { const: true } }, ['removed']),
-    annotations: { destructiveHint: true },
+    annotations: { destructiveHint: true, openWorldHint: true },
   },
   ['revokePublishedLink'],
   async (input, call) =>
@@ -124,13 +127,12 @@ export function publicationTools(readerOrigin: string) {
     {
       name: 'publish_note',
       description:
-        'Publish one note and return its share URL once. Anyone with the link can read the note unless a password is set. Use it when the user asks to publish or share. Requires an owner or admin.',
+        'Publish one note by workspaceId and fileId. Give expiresAt as an optional date and time with a time zone. Returns a share URL once. Anyone with the link can read the note and keep a copy. Create password-protected links in the Tidy Notebook app. Refuses accounts without publishing access or a workspace owner or admin role. On Tidy Notebook cloud, publishing requires Standard or Pro.',
       inputSchema: objectSchema(
         {
           workspaceId: idSchema,
           fileId: idSchema,
           expiresAt: dateTime,
-          password: { type: 'string', ...passwordBounds },
         },
         ['workspaceId', 'fileId'],
       ),
@@ -138,18 +140,21 @@ export function publicationTools(readerOrigin: string) {
         { publicationId: idSchema, url: { type: 'string', format: 'uri' } },
         ['publicationId', 'url'],
       ),
-      annotations: { idempotentHint: false },
+      annotations: {
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
     },
     ['createPublishedLink'],
     async (input, call) => {
-      const { expiresAt, password } = input;
+      const { expiresAt } = input;
       const answer = publicationWrite(
         await call('createPublishedLink', {
           params: { workspaceId: text(input, 'workspaceId') },
           body: {
             scope: { kind: 'note', fileId: text(input, 'fileId') },
             ...(expiresAt === undefined ? {} : { expiresAt }),
-            ...(password === undefined ? {} : { password }),
           },
         }),
         201,
@@ -160,6 +165,8 @@ export function publicationTools(readerOrigin: string) {
         url: new URL(`/published/${token}`, readerOrigin).href,
       };
     },
+    'notes:write',
+    'Give workspaceId and fileId and, if needed, expiresAt. Create password-protected links in the Tidy Notebook app.',
   );
   return [publishNote, listPublishedLinks, revokePublishedLink];
 }

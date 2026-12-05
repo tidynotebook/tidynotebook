@@ -250,6 +250,7 @@ function incrementalTool(
           }
         : inputSchema,
       outputSchema,
+      annotations: { destructiveHint: true, openWorldHint: true },
     },
     [
       'getMutationReceipt',
@@ -428,7 +429,7 @@ function incrementalTool(
 }
 const append = incrementalTool(
   'append_to_note',
-  'Append whole lines to a note or section. Use headingOccurrence for a repeated heading, counting from 1. Pass daily instead of fileId to append to a daily note. Give a new requestId UUID or the last version and reuse it only for a retry. Use returnText: {} for the first saved page or give a heading for a saved section.',
+  'Append whole lines of text in workspaceId. For fileId, give either version or a new requestId UUID. For daily, give requestId and omit fileId and version. Reuse a requestId only for a retry of the same append. Use headingOccurrence for repeated headings, counting from 1. Use returnText: {} for the first saved page or give a heading for a saved section. Published links can expose the new text. Reports a missing or ambiguous heading when the target is unclear.',
   {
     text: textSchema,
     heading: anchorSchema,
@@ -439,7 +440,7 @@ const append = incrementalTool(
 );
 const patch = incrementalTool(
   'patch_note',
-  'Apply up to 100 separate changes in one History version. Put each operation in the changes array. Example: {"changes":[{"operation":"replace_table_row","firstCell":"T-54","text":"| T-54 | Done |"}]}. Match exact anchors and table cells. Use headingOccurrence for a repeated heading, counting from 1. Give the last version or a new requestId UUID and reuse it for a retry. Use returnText for saved text.',
+  'Apply up to 100 changes to a note in one History version. Give workspaceId, fileId and the changes array. Example: {"changes":[{"operation":"replace_table_row","firstCell":"T-54","text":"| T-54 | Done |"}]}. Match exact anchors and table cells. Use headingOccurrence for a repeated heading, counting from 1. Give the last version or a new requestId UUID and reuse it only for a retry. Use returnText for saved text. Published links can expose the changed text. Reports missing or ambiguous anchors without saving any changes.',
   {
     changes: {
       type: 'array',

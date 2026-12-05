@@ -66,7 +66,8 @@ the failure without claiming success.
 
 When the user asks to share a note by link, use `publish_note` with the
 workspace and note IDs. Give the returned URL to the user. Anyone with the
-URL can read the published note unless the link requires a password.
+URL can read the published note. Direct users who want password protection to
+the Tidy Notebook app.
 Use `list_published_links` for link IDs and `revoke_published_link` to stop
 sharing a link. Direct people who want to send invitations to the app.
 

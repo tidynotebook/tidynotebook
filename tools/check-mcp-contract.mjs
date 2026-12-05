@@ -159,8 +159,25 @@ function checkSchema(before, after, direction, path, errors) {
   const oldFields = record(oldProperties);
   const fields = record(properties);
   for (const [key, field] of Object.entries(oldFields)) {
-    if (!Object.hasOwn(fields, key)) errors.push(`${path}.${key} was removed.`);
-    else checkSchema(field, fields[key], direction, `${path}.${key}`, errors);
+    const fieldPath = `${path}.${key}`;
+    if (Object.hasOwn(fields, key)) {
+      checkSchema(field, fields[key], direction, fieldPath, errors);
+      continue;
+    }
+    // Directory rules prohibit handling passwords. The publish tool refuses
+    // this released optional input before creating a link.
+    if (
+      fieldPath === 'publish_note.inputSchema.password' &&
+      isDeepStrictEqual(field, {
+        type: 'string',
+        minLength: 15,
+        maxLength: 512,
+      }) &&
+      Array.isArray(oldRules.required) &&
+      !oldRules.required.includes(key)
+    )
+      continue;
+    errors.push(`${fieldPath} was removed.`);
   }
   for (const key of Object.keys(fields)) {
     if (Object.hasOwn(oldFields, key)) continue;

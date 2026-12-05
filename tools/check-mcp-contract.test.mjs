@@ -53,6 +53,37 @@ await test('published fields, tools, types, and scopes remain available', () => 
   ]);
 });
 
+await test('only the released optional publish password can be removed', () => {
+  const password = { type: 'string', minLength: 15, maxLength: 512 };
+  const withPassword = {
+    ...tool,
+    inputSchema: {
+      ...inputSchema,
+      properties: { ...inputSchema.properties, password },
+    },
+  };
+  assert.deepEqual(
+    checkToolContract({ publish_note: withPassword }, { publish_note: tool }),
+    [],
+  );
+  assert.deepEqual(
+    checkToolContract({ other_tool: withPassword }, { other_tool: tool }),
+    ['other_tool.inputSchema.password was removed.'],
+  );
+  assert.deepEqual(
+    checkToolContract(
+      { publish_note: withPassword },
+      {
+        publish_note: {
+          ...tool,
+          inputSchema: { ...inputSchema, properties: {} },
+        },
+      },
+    ),
+    ['publish_note.inputSchema.offset was removed.'],
+  );
+});
+
 await test('an optional output field is compatible only when the cached output allows it', () => {
   const added = { ...outputSchema.properties, nextCursor: { type: 'string' } };
   const closed = {

@@ -137,7 +137,7 @@ const listTasks = readTool(
   {
     name: 'list_tasks',
     description:
-      'Browse tasks. Without a list or filters, read Inbox. Filters search open tasks by default. Use overdue true for passed deadlines, or list upcoming for future dates. Use list completed for completion IDs, mode get for one task, mode count for the tasks due to you, or mode assignees for member IDs and time zones. Omit workspaceId for Personal. Use scope all to read open, assigned, Today or Upcoming tasks across workspaces. Pass nextCursor with the same options for the next page.',
+      'Browse tasks. Without a list or filters, read Inbox. Filters search open tasks by default. Use overdue true for passed deadlines, list upcoming for future dates, or list completed for completion IDs. Use mode get with taskId for one task, mode count for tasks due to you, or mode assignees for member IDs and time zones. Omit workspaceId for Personal. Use scope all for open, assigned, Today or Upcoming tasks across workspaces. Pass nextCursor with the same options. Refuses unsupported list and filter combinations.',
     inputSchema: {
       type: 'object',
       oneOf: [
@@ -560,7 +560,7 @@ const createTask = taskWriteTool(
   {
     name: 'create_task',
     description:
-      'Create a task in Personal unless you give workspaceId. Omit due for Inbox. Use due.date YYYY-MM-DD and due.time HH:mm in the assignee time zone, or your zone if unassigned. Use repeat.pattern.frequency with anchor date and interval. Give a requestId UUID and reuse the same input to retry a lost response. A stable source.key finds the same task from this app.',
+      'Create a task with a title in Personal unless you give workspaceId. Omit due for Inbox. Use due.date YYYY-MM-DD and due.time HH:mm in the assignee time zone, or your zone if unassigned. Use repeat.pattern.frequency with anchor date and interval. Give a requestId UUID and reuse the same input to retry a lost response. A stable source.key finds the same task from this app. Reminders can send task details to configured Slack or Discord channels. Reports invalid task fields or a workspace that you cannot change.',
     inputSchema: objectSchema(
       {
         workspaceId: idSchema,
@@ -572,7 +572,11 @@ const createTask = taskWriteTool(
       ['title'],
     ),
     outputSchema: writeShape,
-    annotations: { idempotentHint: false },
+    annotations: {
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
   },
   ['listWorkspaces', 'createTask'],
   async (input, call, grantId) => {
@@ -625,7 +629,7 @@ const updateTask = taskWriteTool(
   {
     name: 'update_task',
     description:
-      'Edit task fields with command.kind edit and command.fields. Omit seenRevision to edit the current task. Give it to detect field conflicts. Set source or its url or key to null to clear it. Use setReminder with reminder and optional id to add or replace it, or removeReminder with id. Use a requestId UUID to retry a lost response.',
+      'Edit a task in workspaceId with taskId and a command. Use command.kind edit and command.fields for field changes. Omit seenRevision to edit the current task, or give it to detect field conflicts. Set source or its url or key to null to clear it. Use setReminder with reminder and optional id to add or replace it, or removeReminder with id. Use a requestId UUID to retry a lost response. Reports fields that changed since seenRevision. Reminders can send changed task details to configured Slack or Discord channels.',
     inputSchema: objectSchema(
       {
         ...target,
@@ -663,7 +667,11 @@ const updateTask = taskWriteTool(
       ['workspaceId', 'taskId', 'command'],
     ),
     outputSchema: writeShape,
-    annotations: { destructiveHint: true, idempotentHint: false },
+    annotations: {
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
   },
   ['updateTask'],
   (input, _call, grantId) => {
@@ -705,7 +713,7 @@ const completeTask = taskWriteTool(
   {
     name: 'complete_task',
     description:
-      'Complete the occurrence you read with list_tasks in get mode. Pass its revision as seenRevision and give its occurrenceId. To reopen the last completion, pass the resulting revision and completionId and set action to reopen.',
+      'Complete a task occurrence. Give workspaceId, taskId, seenRevision and occurrenceId. To reopen the last completion, give the current seenRevision and completionId and set action to reopen. This can change reminders for configured Slack or Discord channels. Reports a stale revision or occurrence.',
     inputSchema: {
       type: 'object',
       oneOf: [
@@ -720,7 +728,7 @@ const completeTask = taskWriteTool(
       ],
     },
     outputSchema: writeShape,
-    annotations: { destructiveHint: true },
+    annotations: { destructiveHint: true, openWorldHint: true },
   },
   ['completeTask', 'reopenTask'],
   (input, _call, grantId) => {
@@ -749,7 +757,7 @@ const deleteTask = taskWriteTool(
     name: 'delete_task',
     title: 'Move a task to or from Trash',
     description:
-      'Move a task to Trash, or set action to restore to bring it back. Use the revision from list_tasks or the last write as seenRevision. Repeat the same input to retry a lost response.',
+      'Move a task to Trash, or set action to restore to bring it back. Give workspaceId, taskId and the current revision as seenRevision. Repeat the same input to retry a lost response. This can cancel or restore reminders for configured Slack or Discord channels. Reports a stale revision without changing the task.',
     inputSchema: objectSchema(
       { ...target, action: { enum: ['trash', 'restore'] } },
       targetKeys,
@@ -761,7 +769,7 @@ const deleteTask = taskWriteTool(
       },
       [...writeShape.required, 'trashedAt'],
     ),
-    annotations: { destructiveHint: true },
+    annotations: { destructiveHint: true, openWorldHint: true },
   },
   ['trashTask', 'restoreTask'],
   (input, _call, grantId) => {

@@ -133,7 +133,7 @@ const listWorkspaces = readTool(
   {
     name: 'list_workspaces',
     description:
-      'List one page of the workspaces in this account. Pass nextCursor as cursor to continue.',
+      'List one page of the workspaces in this account. Use limit for the page size and pass nextCursor as cursor to continue. Refuses an invalid cursor.',
     inputSchema: objectSchema({
       cursor: workspaceCursorSchema,
       limit: limitSchema,
@@ -272,7 +272,7 @@ const listNotes = readTool(
   {
     name: 'list_notes',
     description:
-      'List notes by path or latest change. Use mode templates for the template folder or mode attachments for private attachment metadata. Give folder to filter by path, or an empty string for root. Set trash to true for deleted files. Pass nextCursor with the same options to continue.',
+      'List notes in workspaceId by path or latest change. Use mode templates for the template folder or mode attachments for private attachment metadata. Give folder to filter by path, or an empty string for root. Set trash to true for deleted files. Pass nextCursor with the same options to continue. Refuses an invalid cursor or folder and Trash filters in template mode.',
     inputSchema: objectSchema(
       {
         workspaceId: idSchema,
@@ -451,7 +451,7 @@ const readNote = readTool(
   {
     name: 'read_note',
     description:
-      'Read a note by workspaceId and fileId, or by its stored path. To follow a relative Markdown link, give its destination as path and the source note path as fromPath. Give version for earlier text. Use an exact heading and headingOccurrence to read one repeated section. Pass nextCursor as cursor to continue.',
+      'Read a note in workspaceId by fileId or its stored path. To follow a relative Markdown link, give its destination as path and the source note path as fromPath. Give version for earlier text. Use an exact heading and headingOccurrence to read one repeated section. Pass nextCursor as cursor to continue. Reports a missing note, version or heading.',
     inputSchema: {
       type: 'object',
       oneOf: [
@@ -478,7 +478,7 @@ const listBacklinks = readTool(
   {
     name: 'list_backlinks',
     description:
-      'List notes that link to a note. Send cursor: null for the first cursor page, then pass nextCursor as cursor until it is null. An offset page sees up to 100 backlinks. Pass nextOffset as offset to continue an offset page.',
+      'List notes that link to the note named by workspaceId and fileId. Send cursor: null for the first cursor page, then pass nextCursor as cursor until it is null. An offset page sees up to 100 backlinks. Pass nextOffset as offset to continue an offset page. Refuses a request that gives both cursor and offset.',
     inputSchema: objectSchema(
       {
         ...noteInput,
@@ -552,7 +552,7 @@ const listNoteHistory = readTool(
   {
     name: 'list_note_history',
     description:
-      'List the saved versions of a note. Pass nextCursor as cursor to read the next page. Use read_note with a version to read its text.',
+      'List saved versions for workspaceId and fileId. Each entry includes its version ID without the note text. Pass nextCursor as cursor to continue. Reports an unavailable note or invalid cursor.',
     inputSchema: objectSchema(
       { ...noteInput, limit: limitSchema, cursor: idSchema },
       noteKeys,
@@ -715,7 +715,7 @@ async function searchHits(
 const searchNotes = readTool(
   {
     name: 'search_notes',
-    description: `Find notes by name or body text. Give workspaceId to search one workspace, or omit it to search the account. Each workspace returns at most ${searchMatchLimit} matches. Use a narrower query to find more. For one workspace pass nextOffset as offset. For the account pass nextCursor as cursor with the same query. An account page can be empty and still have a nextCursor.`,
+    description: `Find notes by name or body text for a query. Give workspaceId to search one workspace, or omit it to search the account. Each workspace returns at most ${searchMatchLimit} matches. Use a narrower query to find more. For one workspace pass nextOffset as offset. For the account pass nextCursor as cursor with the same query. An account page can be empty and still have a nextCursor. Refuses a continuation for the wrong search mode.`,
     inputSchema: objectSchema(
       {
         workspaceId: idSchema,
