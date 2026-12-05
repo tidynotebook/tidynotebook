@@ -17505,6 +17505,15 @@
             "readOnly": true,
             "description": "The controls of the account and their revision."
           },
+          "hostedPlanSourceRevision": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ControlRevision"
+              }
+            ],
+            "readOnly": true,
+            "description": "The source revision of the hosted plan that matches the current controls."
+          },
           "usage": {
             "allOf": [
               {

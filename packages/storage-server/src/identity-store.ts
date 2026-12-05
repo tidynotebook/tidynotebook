@@ -1052,6 +1052,7 @@ export function openIdentityStore(
         installation_role: string;
         state: string;
         created_at: Date;
+        hosted_plan_source_revision: string | null;
         used_bytes: string;
         text_bytes: string;
         published_transfer_bytes: string;
@@ -1059,6 +1060,8 @@ export function openIdentityStore(
       }
     >(
       `select c.account_id, c.email, c.installation_role, c.state,
+              public.notesapp_operator_hosted_plan_source_revision(c.account_id)::text
+                as hosted_plan_source_revision,
               c.created_at, c.standing, c.trial_ends_at, c.trial_ended_at, c.trial_state,
               c.removal_at, c.limit_bytes::text as limit_bytes,
               c.text_limit_bytes::text as text_limit_bytes,
@@ -1084,6 +1087,11 @@ export function openIdentityStore(
       state: asAccountState(row.state),
       createdAt: isoOf(row.created_at),
       controls: accountControlsOf(row),
+      ...(row.hosted_plan_source_revision === null
+        ? {}
+        : {
+            hostedPlanSourceRevision: Number(row.hosted_plan_source_revision),
+          }),
       usage: {
         usedBytes: BigInt(row.used_bytes),
         textBytes: BigInt(row.text_bytes),

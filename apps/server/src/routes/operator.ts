@@ -47,6 +47,9 @@ function operatorAccountBody(
     state: record.state,
     createdAt: record.createdAt,
     controls: controlsBody(record.controls),
+    ...(record.hostedPlanSourceRevision === undefined
+      ? {}
+      : { hostedPlanSourceRevision: record.hostedPlanSourceRevision }),
     usage: {
       usedBytes: Number(record.usage.usedBytes),
       textBytes: Number(record.usage.textBytes),
