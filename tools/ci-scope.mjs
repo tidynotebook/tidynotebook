@@ -1,6 +1,21 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
+import { outsideContext } from './check-versions.mjs';
 import { record } from './workspace.mjs';
+
+const imageIgnore = readFileSync(
+  new URL('../.dockerignore', import.meta.url),
+  'utf8',
+);
+
+/** Build tools that the root compiler or the generator build reads.
+ * @param {string} path */
+function imageBuildTool(path) {
+  return (
+    /^tools\/(?:[^/]+\.mjs$|sdk-codegen\/src\/)/.test(path) &&
+    !outsideContext(imageIgnore, path)
+  );
+}
 
 // Build metadata, image tooling and notice inputs. Application source changes
 // still use source proof; these paths also need the Compose smoke test.
@@ -41,7 +56,8 @@ export function classifyImpact(paths) {
     image: paths.some(
       (path) =>
         imageFiles.has(path) ||
-        /^(?:docker\/|tests\/image\/|\.github\/actions\/(?:image|build-core|cache-runtime)\/|tools\/third-party\/|patches\/|(?:docker-)?compose(?:[.-][^/]*)?\.ya?ml$|(?:apps|packages)\/[^/]+\/(?:package\.json|tsconfig(?:\.[^/]+)?\.json)$|tools\/sdk-codegen\/(?:package|tsconfig)\.json$)/.test(
+        imageBuildTool(path) ||
+        /^(?:docker\/|tests\/image\/|\.github\/actions\/(?:image|build-core|cache-runtime)\/|tools\/third-party\/|patches\/|(?:docker-)?compose(?:[.-][^/]*)?\.ya?ml$|(?:apps(?!\/docs\/)|packages)\/[^/]+\/(?:package\.json|tsconfig(?:\.[^/]+)?\.json)$|tools\/sdk-codegen\/(?:package|tsconfig)\.json$)/.test(
           path,
         ),
     ),
