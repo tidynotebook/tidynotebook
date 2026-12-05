@@ -12,7 +12,7 @@ import {
   SectionHeading,
   Stack,
 } from '@notesapp/ui';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useSession } from '../../app.tsx';
 import {
   planActionPath,
@@ -45,10 +45,8 @@ export function useHostedPlan(enabled = true) {
       .catch(() => receive(null));
     return () => request.abort();
   }, [key, generation, plan]);
-  return {
-    view: result?.key === key ? result.view : undefined,
-    retry: () => setGeneration((current) => current + 1),
-  };
+  const retry = useCallback(() => setGeneration((current) => current + 1), []);
+  return { view: result?.key === key ? result.view : undefined, retry };
 }
 
 export function HostedPlanActionButton({

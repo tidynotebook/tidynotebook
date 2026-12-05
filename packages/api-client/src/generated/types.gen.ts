@@ -1460,6 +1460,10 @@ export type HostedPlanLabel = {
  * Display and usage for the signed-in hosted account.
  */
 export type HostedPlanView = {
+    /**
+     * The account can use checkout in the app.
+     */
+    checkout?: boolean;
     plan: HostedPlan | null;
     storage: AccountStorage;
     textBytes: ByteCount;
@@ -4689,6 +4693,10 @@ export type ExpectedHeadsWritable = {
  * Display and usage for the signed-in hosted account.
  */
 export type HostedPlanViewWritable = {
+    /**
+     * The account can use checkout in the app.
+     */
+    checkout?: boolean;
     plan: HostedPlan | null;
     textBytes: ByteCount;
     ownedWorkspaces: number;
@@ -5872,6 +5880,86 @@ export type GetAccountResponses = {
 };
 
 export type GetAccountResponse = GetAccountResponses[keyof GetAccountResponses];
+
+export type OpenHostedCheckoutData = {
+    body: {
+        kind: 'options';
+    } | {
+        kind: 'purchase';
+        priceKey: string;
+        quantity: number;
+    } | {
+        kind: 'recover';
+        transactionId: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/account/checkout';
+};
+
+export type OpenHostedCheckoutErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type OpenHostedCheckoutError = OpenHostedCheckoutErrors[keyof OpenHostedCheckoutErrors];
+
+export type OpenHostedCheckoutResponses = {
+    /**
+     * The checkout choices, a verified transaction, or the current checkout state.
+     */
+    200: {
+        kind: 'options';
+        choices: Array<{
+            priceKey: string;
+            plan: 'standard' | 'pro';
+            interval: 'month' | 'year';
+            unitAmountCents: number;
+            currency: string;
+            minimumQuantity: number;
+            maximumQuantity: number;
+        }>;
+    } | {
+        kind: 'ready';
+        transactionId: string;
+        environment: 'sandbox' | 'production';
+        clientToken: string;
+    } | {
+        kind: 'blocked' | 'busy' | 'choice' | 'closed' | 'complete' | 'missing' | 'unavailable' | 'unsupported';
+    };
+};
+
+export type OpenHostedCheckoutResponse = OpenHostedCheckoutResponses[keyof OpenHostedCheckoutResponses];
 
 export type ListConnectedAppsData = {
     body?: never;

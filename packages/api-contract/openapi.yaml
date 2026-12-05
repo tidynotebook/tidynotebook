@@ -201,6 +201,8 @@ paths:
     $ref: './paths/api_account_themes_themeId.yaml'
   /api/account/portal:
     $ref: './paths/api_account_portal.yaml'
+  /api/account/checkout:
+    $ref: './paths/api_account_checkout.yaml'
   /api/operator/accounts:
     $ref: './paths/api_operator_accounts.yaml'
   /api/operator/accounts/{accountId}:

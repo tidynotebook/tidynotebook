@@ -3,6 +3,9 @@ description: Display and usage for the signed-in hosted account.
 additionalProperties: false
 required: [plan, storage, textBytes, ownedWorkspaces, controls, month, seats]
 properties:
+  checkout:
+    type: boolean
+    description: The account can use checkout in the app.
   plan:
     oneOf:
       - $ref: './HostedPlan.yaml'

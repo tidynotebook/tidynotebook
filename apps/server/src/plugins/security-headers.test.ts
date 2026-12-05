@@ -61,6 +61,22 @@ await test('the shell policy names the inline scripts and refuses the rest', () 
   assert.match(policy, /frame-ancestors 'none'/);
 });
 
+await test('only an enabled app shell allows Paddle checkout resources', () => {
+  assert.doesNotMatch(appShellContentPolicy([]), /paddle/);
+  assert.doesNotMatch(framedDocumentContentPolicy, /paddle/);
+  assert.doesNotMatch(publishedDocumentContentPolicy, /paddle/);
+  const policy = appShellContentPolicy([], true);
+  assert.match(
+    policy,
+    /script-src 'self' https:\/\/cdn\.paddle\.com\/paddle\/v2\/paddle\.js;/,
+  );
+  assert.match(
+    policy,
+    /frame-src 'self' https:\/\/buy\.paddle\.com https:\/\/sandbox-buy\.paddle\.com;/,
+  );
+  assert.doesNotMatch(policy, /\*\.paddle\.com/);
+});
+
 await test('the framed document policy allows its own inline script only', () => {
   assert.match(
     framedDocumentContentPolicy,

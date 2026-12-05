@@ -324,6 +324,248 @@
         }
       }
     },
+    "/api/account/checkout": {
+      "post": {
+        "operationId": "openHostedCheckout",
+        "summary": "Start or recover checkout for the signed-in hosted account.",
+        "description": "Uses a one-use account handoff to request checkout choices or an authorized transaction from the hosted billing service.",
+        "tags": [
+          "accounts"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "const": "options"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind",
+                      "priceKey",
+                      "quantity"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "const": "purchase"
+                      },
+                      "priceKey": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 40,
+                        "pattern": "^[a-z-]+$"
+                      },
+                      "quantity": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind",
+                      "transactionId"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "const": "recover"
+                      },
+                      "transactionId": {
+                        "type": "string",
+                        "pattern": "^txn_[a-z0-9]{26}$"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The checkout choices, a verified transaction, or the current checkout state.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "kind",
+                        "choices"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "const": "options"
+                        },
+                        "choices": {
+                          "type": "array",
+                          "maxItems": 10,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "priceKey",
+                              "plan",
+                              "interval",
+                              "unitAmountCents",
+                              "currency",
+                              "minimumQuantity",
+                              "maximumQuantity"
+                            ],
+                            "properties": {
+                              "priceKey": {
+                                "type": "string",
+                                "pattern": "^[a-z-]{1,40}$"
+                              },
+                              "plan": {
+                                "type": "string",
+                                "enum": [
+                                  "standard",
+                                  "pro"
+                                ]
+                              },
+                              "interval": {
+                                "type": "string",
+                                "enum": [
+                                  "month",
+                                  "year"
+                                ]
+                              },
+                              "unitAmountCents": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000000
+                              },
+                              "currency": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$"
+                              },
+                              "minimumQuantity": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 100
+                              },
+                              "maximumQuantity": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 100
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "kind",
+                        "transactionId",
+                        "environment",
+                        "clientToken"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "const": "ready"
+                        },
+                        "transactionId": {
+                          "type": "string",
+                          "pattern": "^txn_[a-z0-9]{26}$"
+                        },
+                        "environment": {
+                          "type": "string",
+                          "enum": [
+                            "sandbox",
+                            "production"
+                          ]
+                        },
+                        "clientToken": {
+                          "type": "string",
+                          "pattern": "^(test|live)_[A-Za-z0-9_-]+$",
+                          "maxLength": 256
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "kind"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "blocked",
+                            "busy",
+                            "choice",
+                            "closed",
+                            "complete",
+                            "missing",
+                            "unavailable",
+                            "unsupported"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
     "/api/account/connected-apps": {
       "get": {
         "operationId": "listConnectedApps",
@@ -15293,6 +15535,10 @@
           "seats"
         ],
         "properties": {
+          "checkout": {
+            "type": "boolean",
+            "description": "The account can use checkout in the app."
+          },
           "plan": {
             "oneOf": [
               {

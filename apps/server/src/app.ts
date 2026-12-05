@@ -285,7 +285,12 @@ function applicationShellOf(
     throw new ApplicationShellError(
       'names a link preview, but assets/ holds no single card. Build the web application again.',
     );
-  return prepareApplicationShell(html, linkPreviewPlaceholder, block);
+  return prepareApplicationShell(
+    html,
+    linkPreviewPlaceholder,
+    block,
+    config.hostedCheckout,
+  );
 }
 
 /** Everything that a deployment or a test supplies besides configuration. */

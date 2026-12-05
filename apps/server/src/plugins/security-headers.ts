@@ -48,19 +48,31 @@ export const iconContentPolicy = `${dataContentPolicy}; style-src 'unsafe-inline
  * loads a picture that a note names by address. The renderer emits no other
  * scheme on an image source, so the two lists state one rule.
  */
-export function appShellContentPolicy(scriptHashes: readonly string[]): string {
+export function appShellContentPolicy(
+  scriptHashes: readonly string[],
+  hostedCheckout = false,
+): string {
+  const paddle = hostedCheckout
+    ? {
+        scripts: ' https://cdn.paddle.com/paddle/v2/paddle.js',
+        styles: ' https://cdn.paddle.com https://sandbox-cdn.paddle.com',
+        frames: ' https://buy.paddle.com https://sandbox-buy.paddle.com',
+        connections:
+          ' https://api.paddle.com https://sandbox-api.paddle.com https://create-checkout.paddle.com https://sandbox-create-checkout.paddle.com',
+      }
+    : { scripts: '', styles: '', frames: '', connections: '' };
   return [
     "default-src 'self'",
-    `script-src 'self'${scriptHashes.map((hash) => ` '${hash}'`).join('')}`,
-    "style-src 'self' 'unsafe-inline'",
+    `script-src 'self'${scriptHashes.map((hash) => ` '${hash}'`).join('')}${paddle.scripts}`,
+    `style-src 'self' 'unsafe-inline'${paddle.styles}`,
     "img-src 'self' blob: data: https:",
     "font-src 'self'",
-    "connect-src 'self'",
+    `connect-src 'self'${paddle.connections}`,
     "media-src 'self' blob:",
     "worker-src 'self'",
     "manifest-src 'self'",
     // The diagram preview is a same-origin document in a sandboxed frame.
-    "frame-src 'self'",
+    `frame-src 'self'${paddle.frames}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

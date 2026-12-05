@@ -567,6 +567,7 @@ export function prepareApplicationShell(
   html: string,
   placeholder: string,
   block: string,
+  hostedCheckout = false,
 ): ApplicationShell {
   const parts = html.split(placeholder);
   if (parts.length !== 2)
@@ -588,7 +589,7 @@ export function prepareApplicationShell(
       ),
       gzip: shellRepresentation(gzipSync(identity, { level: 9 })),
     },
-    policy: appShellContentPolicy(inlineScriptHashes(filled)),
+    policy: appShellContentPolicy(inlineScriptHashes(filled), hostedCheckout),
   };
 }
 

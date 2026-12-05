@@ -19,7 +19,8 @@ import {
   SectionHeading,
   Stack,
 } from '@notesapp/ui';
-import { useLayoutEffect, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { HostedCheckout } from './hosted-checkout.tsx';
 import { useLocation } from 'react-router';
 import { useSession } from '../../app.tsx';
 import { formatBytes } from '../../lib/accounts.ts';
@@ -93,11 +94,16 @@ function mainAction(
 function CurrentPlan({
   plan,
   full,
+  openCheckout,
+  checkoutPending,
 }: {
   readonly plan: HostedPlan;
   readonly full: boolean;
+  readonly openCheckout?: (() => void) | undefined;
+  readonly checkoutPending: boolean;
 }): ReactNode {
-  const action = mainAction(plan);
+  const main = mainAction(plan);
+  const action = checkoutPending && main?.action === 'upgrade' ? null : main;
   const price = paymentLine(plan);
   const status = planStatus(plan);
   const pro =
@@ -144,7 +150,10 @@ function CurrentPlan({
           </Stack>
           {action === null && pro === null ? null : (
             <Inline wrap gap={2}>
-              {action === null ? null : (
+              {action === null ? null : action.action === 'upgrade' &&
+                openCheckout !== undefined ? (
+                <Button onClick={openCheckout}>{action.label}</Button>
+              ) : (
                 <HostedPlanActionButton
                   action={action.action}
                   label={action.label}
@@ -302,6 +311,22 @@ function Features({ view }: { readonly view: HostedPlanView }): ReactNode {
 export function HostedPlanSettings(): ReactNode {
   const canOpenBilling = useSession().account?.installationRole === 'member';
   const { view, retry } = useHostedPlan();
+  const [checkoutVisible, setCheckoutVisible] = useState(false);
+  const [paid, setPaid] = useState(false);
+  const pending =
+    paid && (view?.plan?.id === 'free' || view?.plan?.state === 'pending');
+  useEffect(() => {
+    if (!pending) return;
+    const refresh = window.setInterval(retry, 3000);
+    const stop = window.setTimeout(
+      () => window.clearInterval(refresh),
+      120_000,
+    );
+    return () => {
+      window.clearInterval(refresh);
+      window.clearTimeout(stop);
+    };
+  }, [pending, retry]);
   if (view === undefined)
     return <LoadingState label="Loading plan and billing" />;
   if (view?.plan == null) {
@@ -324,12 +349,35 @@ export function HostedPlanSettings(): ReactNode {
     <Stack gap={{ fine: 6, coarse: 4 }}>
       <CurrentPlan
         plan={view.plan}
+        openCheckout={
+          view.checkout === true ? () => setCheckoutVisible(true) : undefined
+        }
+        checkoutPending={pending}
         full={
           view.storage.usedBytes >= view.storage.limitBytes ||
           (view.controls.textLimitBytes !== null &&
             view.textBytes >= view.controls.textLimitBytes)
         }
       />
+      {checkoutVisible &&
+      view.checkout === true &&
+      view.plan.actions.includes('upgrade') ? (
+        <HostedCheckout
+          onClose={() => setCheckoutVisible(false)}
+          onPaid={() => {
+            setCheckoutVisible(false);
+            setPaid(true);
+            retry();
+          }}
+        />
+      ) : null}
+      {pending ? (
+        <Notice message="Your payment is being confirmed.">
+          <Button variant="secondary" onClick={retry}>
+            Check plan
+          </Button>
+        </Notice>
+      ) : null}
       <Usage view={view} />
       <Features view={view} />
     </Stack>

@@ -284,6 +284,7 @@ export type ServerConfig = {
    */
   readonly accountPortal: string | null;
   readonly hostedPlanDisplay: boolean;
+  readonly hostedCheckout: boolean;
   /**
    * The registration policy that the environment names, or `null` for none
    * (record 0206). A named policy wins over the setting of the application
@@ -451,6 +452,7 @@ export const optionalVariables = [
   'NOTESAPP_NOTIFY_PRIVATE_HOSTS',
   'NOTESAPP_ACCOUNT_PORTAL_URL',
   'NOTESAPP_HOSTED_PLAN_DISPLAY',
+  'NOTESAPP_HOSTED_CHECKOUT',
   'NOTESAPP_REGISTRATION_POLICY',
   'NOTESAPP_PUBLISHED_TRANSFER_CAP_BYTES',
   'NOTESAPP_DOWNLOAD_CAP_BYTES',
@@ -783,6 +785,7 @@ const configSchema: SchemaObject = {
     NOTESAPP_NOTIFY_PRIVATE_HOSTS: { type: 'string', maxLength: 4096 },
     NOTESAPP_ACCOUNT_PORTAL_URL: { type: 'string', maxLength: 2048 },
     NOTESAPP_HOSTED_PLAN_DISPLAY: { type: 'string', enum: ['true', 'false'] },
+    NOTESAPP_HOSTED_CHECKOUT: { type: 'string', enum: ['true', 'false'] },
     NOTESAPP_REGISTRATION_POLICY: {
       type: 'string',
       enum: [...registrationPolicies],
@@ -929,6 +932,11 @@ export function loadServerConfig(
     throw new ConfigError([
       'NOTESAPP_HOSTED_PLAN_DISPLAY: the hosted plan display needs NOTESAPP_ACCOUNT_PORTAL_URL.',
     ]);
+  const hostedCheckout = raw.NOTESAPP_HOSTED_CHECKOUT === 'true';
+  if (hostedCheckout && !hostedPlanDisplay)
+    throw new ConfigError([
+      'NOTESAPP_HOSTED_CHECKOUT: checkout in the app needs NOTESAPP_HOSTED_PLAN_DISPLAY.',
+    ]);
   const legal = readLegalDocuments(raw, canonical);
   const registrationPolicy = readRegistrationPolicy(
     raw,
@@ -984,6 +992,7 @@ export function loadServerConfig(
     operatorToken,
     accountPortal,
     hostedPlanDisplay,
+    hostedCheckout,
     registrationPolicy,
     usageCaps: readUsageCaps(raw),
     ...legal,

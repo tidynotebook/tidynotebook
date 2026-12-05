@@ -112,6 +112,10 @@ const ResetPasswordPage = lazy(async () => ({
   default: (await import('./features/accounts/password-reset.tsx'))
     .ResetPasswordPage,
 }));
+const CheckoutRecovery = lazy(async () => ({
+  default: (await import('./features/accounts/checkout-recovery.tsx'))
+    .CheckoutRecovery,
+}));
 const PortalPage = lazy(async () => ({
   default: (await import('./features/accounts/portal.tsx')).PortalPage,
 }));
@@ -191,6 +195,7 @@ const routes: RouteObject[] = [
       // which shows the locked screen, and it sends a person with no
       // session to sign-in itself.
       { path: portalRoute, element: deferred(<PortalPage />) },
+      { path: '/billing/checkout', element: deferred(<CheckoutRecovery />) },
       startsEarly(
         {
           path: '/w/:workspaceId',

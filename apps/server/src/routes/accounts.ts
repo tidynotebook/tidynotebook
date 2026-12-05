@@ -6,7 +6,7 @@
  * input to a use case and maps the domain result back to a declared response.
  * No handler repeats a contract shape and no handler reads the database.
  */
-import { requestValidator } from '@notesapp/api-contract';
+import { requestValidator, responseValidator } from '@notesapp/api-contract';
 import type { FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type {
@@ -159,6 +159,7 @@ export function createAccountHandlers(
   usage: Pick<UsageMeter, 'accountMonth'>,
   mcpAuthorization = false,
   hostedPlans?: HostedPlanStore,
+  hostedCheckout = false,
 ): HandlerMap {
   return {
     listConnectedApps: async (request): Promise<HandlerResult> => {
@@ -253,6 +254,51 @@ export function createAccountHandlers(
       return { status: 200, mediaType: jsonMediaType, body: { url } };
     },
 
+    openHostedCheckout: async (request): Promise<HandlerResult> => {
+      if (!hostedCheckout || hostedPlans === undefined)
+        throw new NotFoundError();
+      const { actor } = requireSessionActor(request);
+      const token = newPublishedSecret();
+      const url = new URL(
+        unwrap(
+          await openAccountPortal(store, actor, {
+            portal: accountPortal,
+            path: '/app-checkout',
+            token,
+            tokenDigest: secretDigest.digest(token),
+          }),
+        ),
+      );
+      url.search = '';
+      let body: unknown = { kind: 'unavailable' };
+      try {
+        const upstream = await fetch(url, {
+          method: 'POST',
+          headers: { 'content-type': jsonMediaType },
+          body: JSON.stringify({ token, operation: request.body }),
+          redirect: 'error',
+          signal: AbortSignal.timeout(15_000),
+        });
+        if (upstream.ok) {
+          const result: unknown = await upstream.json();
+          const accepts = responseValidator(
+            'openHostedCheckout',
+            200,
+            jsonMediaType,
+          );
+          if (accepts?.(result)) body = result;
+        }
+      } catch {
+        request.log.warn('Hosted checkout service unavailable');
+      }
+      return {
+        status: 200,
+        mediaType: jsonMediaType,
+        headers: [['cache-control', 'no-store']],
+        body,
+      };
+    },
+
     getHostedPlan: async (request): Promise<HandlerResult> => {
       const { actor } = requireSessionActor(request);
       if (hostedPlans === undefined) throw new NotFoundError();
@@ -265,6 +311,9 @@ export function createAccountHandlers(
         body: {
           plan:
             details.role === 'administrator' ? administratorPlan : details.plan,
+          ...(hostedCheckout && details.role !== 'administrator'
+            ? { checkout: true }
+            : {}),
           storage: {
             usedBytes: Number(details.usedBytes),
             limitBytes: Number(details.controls.limitBytes),

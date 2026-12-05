@@ -283,6 +283,7 @@ export function createHandlers(
       usage,
       config.mcpOrigin !== null,
       config.hostedPlanDisplay ? dependencies.hostedPlans : undefined,
+      config.hostedCheckout,
     ),
     ...createOperatorHandlers({
       store: dependencies.operator ?? missingOperatorStore(),
