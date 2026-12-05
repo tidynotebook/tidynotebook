@@ -275,6 +275,11 @@ export type ServerConfig = {
    * of `NOTESAPP_OPERATOR_TOKEN_FILE` (record 0207).
    */
   readonly operatorToken: string | null;
+  readonly hostedPlanWriterIdentity: {
+    readonly replicaId: string | null;
+    readonly deploymentId: string | null;
+    readonly buildCommit: string | null;
+  };
   /**
    * The account portal of the operator, as a full address with no query, or
    * `null` (record 0190). `openAccountPortal` answers a path of it with a
@@ -798,6 +803,12 @@ const configSchema: SchemaObject = {
 
 const validate = compileSchema<RawConfig>(configSchema);
 
+function hostedWriterIdentifier(value: string | undefined): string | null {
+  return value !== undefined && /^[A-Za-z0-9._:-]{1,128}$/.test(value)
+    ? value
+    : null;
+}
+
 /**
  * Reads and validates the configuration. The error names each rejected
  * variable and never repeats its value, so a log cannot leak a secret.
@@ -982,6 +993,17 @@ export function loadServerConfig(
       raw.NOTESAPP_DISABLE_SCHEDULED_ACCOUNT_REMOVAL === 'true',
     breachCheck: raw.NOTESAPP_BREACH_CHECK !== 'off',
     operatorToken,
+    hostedPlanWriterIdentity: {
+      replicaId: hostedWriterIdentifier(environment['RAILWAY_REPLICA_ID']),
+      deploymentId: hostedWriterIdentifier(
+        environment['RAILWAY_DEPLOYMENT_ID'],
+      ),
+      buildCommit: /^[a-f0-9]{40}$/.test(
+        environment['NOTESAPP_BUILD_COMMIT'] ?? '',
+      )
+        ? (environment['NOTESAPP_BUILD_COMMIT'] ?? null)
+        : null,
+    },
     accountPortal,
     hostedPlanDisplay,
     registrationPolicy,

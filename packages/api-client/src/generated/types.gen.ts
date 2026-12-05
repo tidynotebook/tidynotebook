@@ -9497,6 +9497,10 @@ export type ReadOperatorHostedPlanWriterCapabilityData = {
 
 export type ReadOperatorHostedPlanWriterCapabilityErrors = {
     /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
      * The request carries no usable session.
      */
     401: ProblemDetails;
@@ -9526,6 +9530,23 @@ export type ReadOperatorHostedPlanWriterCapabilityResponses = {
      */
     200: {
         writerFence: 1;
+        active: boolean;
+        /**
+         * The last issued epoch, or null before the first claim.
+         */
+        writerEpoch: ControlRevision | null;
+        /**
+         * The opaque identifier of this serving replica.
+         */
+        replicaId: string | null;
+        /**
+         * The deployment identifier assigned by the hosting platform.
+         */
+        deploymentId: string | null;
+        /**
+         * The source commit of the serving image.
+         */
+        buildCommit: string | null;
     };
 };
 

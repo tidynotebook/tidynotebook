@@ -4103,7 +4103,7 @@
       "get": {
         "operationId": "readOperatorHostedPlanWriterCapability",
         "summary": "Read the hosted plan writer fence capability.",
-        "description": "Reports the protocol that this Core process serves. Reading it does not claim an epoch.",
+        "description": "Returns the writer fence protocol, current state, and serving identity. A read leaves the epoch unchanged. An instance outside a hosted deployment can omit identity information by returning null.",
         "tags": [
           "operator"
         ],
@@ -4126,17 +4126,67 @@
                   "type": "object",
                   "additionalProperties": false,
                   "required": [
-                    "writerFence"
+                    "writerFence",
+                    "active",
+                    "writerEpoch",
+                    "replicaId",
+                    "deploymentId",
+                    "buildCommit"
                   ],
                   "properties": {
                     "writerFence": {
                       "type": "integer",
                       "const": 1
+                    },
+                    "active": {
+                      "type": "boolean"
+                    },
+                    "writerEpoch": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/ControlRevision"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The last issued epoch, or null before the first claim."
+                    },
+                    "replicaId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "pattern": "^[A-Za-z0-9._:-]+$",
+                      "description": "The opaque identifier of this serving replica."
+                    },
+                    "deploymentId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "pattern": "^[A-Za-z0-9._:-]+$",
+                      "description": "The deployment identifier assigned by the hosting platform."
+                    },
+                    "buildCommit": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^[a-f0-9]{40}$",
+                      "description": "The source commit of the serving image."
                     }
                   }
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"

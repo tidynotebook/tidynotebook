@@ -89,6 +89,9 @@ const baseEnvironment = {
   NOTESAPP_AUTH_SECRET: 'operator-test-secret-0123456789abcdef',
   NOTESAPP_ADDITIONAL_ORIGINS: 'http://localhost',
   NOTESAPP_LOG_LEVEL: 'silent',
+  RAILWAY_REPLICA_ID: 'operator-test-replica',
+  RAILWAY_DEPLOYMENT_ID: 'operator-test-deployment',
+  NOTESAPP_BUILD_COMMIT: 'a'.repeat(40),
   NOTESAPP_MAX_BODY_BYTES: '8388608',
   NOTESAPP_MAX_HEADER_BYTES: '16384',
   NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
@@ -1296,7 +1299,14 @@ await test('the hosted plan writer epoch fences former workers and legacy writes
     headers: operator,
   });
   assert.equal(capability.response?.status, 200);
-  assert.deepEqual(capability.data, { writerFence: 1 });
+  assert.deepEqual(capability.data, {
+    writerFence: 1,
+    active: false,
+    writerEpoch: null,
+    replicaId: 'operator-test-replica',
+    deploymentId: 'operator-test-deployment',
+    buildCommit: 'a'.repeat(40),
+  });
   const someone = await member();
   const path = { accountId: someone.accountId };
   const before = await readOperatorAccount({ headers: operator, path });
@@ -1320,6 +1330,14 @@ await test('the hosted plan writer epoch fences former workers and legacy writes
   assert.equal(first.response?.status, 200);
   assert.equal(first.data?.writerEpoch, 1);
   const firstEpoch = first.data.writerEpoch;
+  const claimedCapability = await readOperatorHostedPlanWriterCapability({
+    headers: operator,
+  });
+  assert.deepEqual(claimedCapability.data, {
+    ...capability.data,
+    active: true,
+    writerEpoch: firstEpoch,
+  });
   const receipt = await setOperatorHostedPlan({
     headers: operator,
     path,
@@ -1535,6 +1553,14 @@ await test('the hosted plan writer epoch fences former workers and legacy writes
       });
       assert.equal(released.response?.status, 204);
     }
+    const releasedCapability = await readOperatorHostedPlanWriterCapability({
+      headers: operator,
+    });
+    assert.deepEqual(releasedCapability.data, {
+      ...capability.data,
+      active: false,
+      writerEpoch: currentEpoch,
+    });
     const records = await audit.query<{
       epoch: number;
       actor: string;

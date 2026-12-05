@@ -84,6 +84,7 @@ COPY --chown=notesapp:notesapp docker/healthcheck.mjs /app/healthcheck.mjs
 USER notesapp:notesapp
 
 ENV NODE_ENV=production
+ENV NOTESAPP_BUILD_COMMIT=$SOURCE_COMMIT
 ENV NOTESAPP_HOST=0.0.0.0
 ENV NOTESAPP_PORT=3000
 ENV NOTESAPP_STORAGE_ROOT=/var/lib/notesapp

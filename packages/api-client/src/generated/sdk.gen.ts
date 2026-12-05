@@ -1132,7 +1132,7 @@ export const redeemAccountHandoff = <ThrowOnError extends boolean = false>(optio
 /**
  * Read the hosted plan writer fence capability.
  *
- * Reports the protocol that this Core process serves. Reading it does not claim an epoch.
+ * Returns the writer fence protocol, current state, and serving identity. A read leaves the epoch unchanged. An instance outside a hosted deployment can omit identity information by returning null.
  */
 export const readOperatorHostedPlanWriterCapability = <ThrowOnError extends boolean = false>(options?: Options<ReadOperatorHostedPlanWriterCapabilityData, ThrowOnError>): RequestResult<ReadOperatorHostedPlanWriterCapabilityResponses, ReadOperatorHostedPlanWriterCapabilityErrors, ThrowOnError> => (options?.client ?? client).get<ReadOperatorHostedPlanWriterCapabilityResponses, ReadOperatorHostedPlanWriterCapabilityErrors, ThrowOnError>({
     security: [{

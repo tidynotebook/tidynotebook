@@ -291,6 +291,7 @@ export function createHandlers(
     ),
     ...createOperatorHandlers({
       store: dependencies.operator ?? missingOperatorStore(),
+      identity: config.hostedPlanWriterIdentity,
       clock: () => new Date(),
     }),
     ...createFileHandlers(dependencies.content ?? missingWorkspaceStore()),

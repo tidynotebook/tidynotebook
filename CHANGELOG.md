@@ -7,6 +7,16 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.35.6 - 2026-12-06
+
+### Fixed
+
+- Keep the editor toolbar button in view when it receives keyboard focus on a phone or tablet. Align the tablet sidebar and fit the toolbar to the editor width. ([PR 830](https://github.com/tidynotebook/tidynotebook/pull/830))
+
+### Operator changes
+
+- The operator API reports the hosted writer fence protocol, state, and serving replica and build. Confirm each serving replica against the deployment inventory before enabling the writer fence. Run migration `0068` before switching traffic. ([PR 831](https://github.com/tidynotebook/tidynotebook/pull/831))
+
 ## 0.35.5 - 2026-12-06
 
 ### Fixed

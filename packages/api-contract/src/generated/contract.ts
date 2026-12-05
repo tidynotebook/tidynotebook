@@ -21327,14 +21327,69 @@ export const operations: readonly OperationEntry[] = [
           "type": "object",
           "additionalProperties": false,
           "required": [
-            "writerFence"
+            "writerFence",
+            "active",
+            "writerEpoch",
+            "replicaId",
+            "deploymentId",
+            "buildCommit"
           ],
           "properties": {
             "writerFence": {
               "type": "integer",
               "const": 1
+            },
+            "active": {
+              "type": "boolean"
+            },
+            "writerEpoch": {
+              "anyOf": [
+                {
+                  "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ControlRevision"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last issued epoch, or null before the first claim."
+            },
+            "replicaId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9._:-]+$",
+              "description": "The opaque identifier of this serving replica."
+            },
+            "deploymentId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9._:-]+$",
+              "description": "The deployment identifier assigned by the hosting platform."
+            },
+            "buildCommit": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[a-f0-9]{40}$",
+              "description": "The source commit of the serving image."
             }
           }
+        }
+      },
+      {
+        "status": 400,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://notesapp.invalid/contract-definitions#/$defs/ProblemDetails"
         }
       },
       {

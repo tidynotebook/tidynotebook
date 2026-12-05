@@ -13,6 +13,7 @@ import {
   findOperatorAccount,
   listAccountEvents,
   readOperatorAccount,
+  readOperatorHostedPlanWriter,
   readOperatorAccountSeats,
   readOperatorTotals,
   redeemHandoff,
@@ -23,6 +24,7 @@ import {
   type OperatorStore,
 } from '@notesapp/core';
 import { secretDigest } from '../auth/publication-secrets.ts';
+import type { ServerConfig } from '../config.ts';
 import {
   noContent,
   type HandlerMap,
@@ -39,6 +41,7 @@ const jsonMediaType = 'application/json';
 /** What the operator handlers need. */
 export type OperatorDependencies = {
   readonly store: OperatorStore;
+  readonly identity: ServerConfig['hostedPlanWriterIdentity'];
   readonly clock: () => Date;
 };
 
@@ -144,7 +147,12 @@ export function createOperatorHandlers(
       async (): Promise<HandlerResult> => ({
         status: 200,
         mediaType: jsonMediaType,
-        body: { writerFence: 1 },
+        headers: [['Cache-Control', 'no-store']],
+        body: {
+          writerFence: 1,
+          ...dependencies.identity,
+          ...unwrapDomain(await readOperatorHostedPlanWriter(store)),
+        },
       }),
 
     claimOperatorHostedPlanWriter: async (): Promise<HandlerResult> => ({
