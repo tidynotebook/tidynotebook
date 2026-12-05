@@ -1060,10 +1060,45 @@ await test('the hosted plan is private, revision-bound, and independent of its d
       401,
     );
     assert.equal(
-      (await getHostedPlan({ baseUrl: hostedUrl, headers: admin })).response
-        ?.status,
+      (await getHostedPlan({ headers: admin })).response?.status,
       404,
     );
+    await listWorkspaces({ headers: admin });
+    const owner = await getAccount({ headers: admin });
+    assert.ok(owner.data);
+    assert.equal(owner.data.hostedPlan, undefined);
+    const ownerPath = { accountId: owner.data.accountId };
+    const customLimit = 3_750_000_000;
+    const ownerControls = await setOperatorAccountControls({
+      headers: operator,
+      path: ownerPath,
+      body: { revision: owner.data.controls.revision, limitBytes: customLimit },
+    });
+    assert.ok(ownerControls.data);
+    const ownerAccount = await getAccount({
+      baseUrl: hostedUrl,
+      headers: admin,
+    });
+    assert.deepEqual(ownerAccount.data?.hostedPlan, {
+      id: 'manual',
+      canUpgrade: false,
+    });
+    const ownerPlan = await getHostedPlan({
+      baseUrl: hostedUrl,
+      headers: admin,
+    });
+    assert.deepEqual(ownerPlan.data?.plan, {
+      id: 'manual',
+      state: 'active',
+      actions: [],
+    });
+    assert.deepEqual(ownerPlan.data?.storage, {
+      usedBytes: ownerControls.data.usage.usedBytes,
+      limitBytes: customLimit,
+    });
+    assert.equal(ownerPlan.data?.textBytes, ownerControls.data.usage.textBytes);
+    assert.ok(ownerControls.data.usage.textBytes > 0);
+    assert.equal(ownerPlan.data?.ownedWorkspaces, 1);
     assert.ok(initial.data);
     await listWorkspaces({ headers: someone.headers });
     const revision = initial.data.controls.revision;

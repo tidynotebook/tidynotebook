@@ -209,20 +209,26 @@ export function visibleSettingsPages(account: {
         (page.group !== 'Administration' ||
           account.installationRole === 'administrator'),
     )
-    .map((page) => ({
-      ...page,
-      group:
-        page.path === 'billing' && account.hostedPlan !== undefined
-          ? ('Account' as const)
-          : page.group,
-      title:
-        page.path === 'api-keys-apps' && account.mcpAuthorization !== true
-          ? 'API keys'
-          : page.title,
-      sections: page.sections.filter(
-        (key) => key !== 'connected-apps' || account.mcpAuthorization === true,
-      ),
-    }));
+    .map((page) => {
+      const hostedBilling =
+        page.path === 'billing' && account.hostedPlan !== undefined;
+      return {
+        ...page,
+        group: hostedBilling ? ('Account' as const) : page.group,
+        scope:
+          hostedBilling && account.installationRole === 'administrator'
+            ? 'Your access and usage.'
+            : page.scope,
+        title:
+          page.path === 'api-keys-apps' && account.mcpAuthorization !== true
+            ? 'API keys'
+            : page.title,
+        sections: page.sections.filter(
+          (key) =>
+            key !== 'connected-apps' || account.mcpAuthorization === true,
+        ),
+      };
+    });
 }
 
 /**

@@ -1131,6 +1131,7 @@ export function openIdentityStore(
   ): Promise<HostedPlanUsage | null> {
     const { rows } = await client.query<
       AccountControlsRow & {
+        installation_role: string;
         plan: unknown;
         owned_workspaces: number;
         first_workspace: string | null;
@@ -1138,7 +1139,7 @@ export function openIdentityStore(
         text_bytes: string;
       }
     >(
-      `select ${accountControlsColumns},
+      `select ${accountControlsColumns}, a.installation_role,
               case when a.hosted_plan->>'controlsRevision' = a.controls_revision::text
                    then a.hosted_plan->'plan' end as plan,
               owned.count as owned_workspaces, owned.first_workspace,
@@ -1151,8 +1152,7 @@ export function openIdentityStore(
              from memberships m left join workspace_usage u using (workspace_id)
              where m.account_id = a.id and m.role = 'owner'
          ) owned
-         where a.id = $1 and a.removed_at is null and a.state = 'enabled'
-           and a.installation_role = 'member'`,
+         where a.id = $1 and a.removed_at is null and a.state = 'enabled'`,
       [accountId],
     );
     const row = rows[0];
@@ -1168,6 +1168,7 @@ export function openIdentityStore(
           ).seats
         : null;
     return {
+      role: asInstallationRole(row.installation_role),
       plan: row.plan,
       controls,
       usedBytes: BigInt(row.used_bytes),
