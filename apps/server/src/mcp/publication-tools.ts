@@ -138,7 +138,11 @@ export function publicationTools(readerOrigin: string) {
         { publicationId: idSchema, url: { type: 'string', format: 'uri' } },
         ['publicationId', 'url'],
       ),
-      annotations: { idempotentHint: false },
+      annotations: {
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
     },
     ['createPublishedLink'],
     async (input, call) => {
