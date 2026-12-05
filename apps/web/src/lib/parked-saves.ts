@@ -33,6 +33,8 @@ const codeSentences: Readonly<Record<string, string>> = {
   purged: 'The note was permanently deleted.',
   quota:
     'The account is full. Permanently delete items from Trash, then retry.',
+  quota_exceeded:
+    'Your account is out of storage. Free space or change plans, then retry.',
   snapshot_required: 'This device must download the workspace again first.',
   unsupported_version: 'This device is too old for the server.',
   not_found: 'The server has no note to save this text into.',
