@@ -1191,6 +1191,40 @@ await test('permanent file failures are preserved', async () => {
   }
 });
 
+await test('a managed quota refusal keeps the text for recovery', async () => {
+  for (const preserveQuotaRefusals of [false, true]) {
+    const store = new FakeStore();
+    store.enqueue(
+      queuedEntry('file-a', 'rev-b', '# Text to keep\n', 'rev-a', 'mutation-2'),
+    );
+    const problem = {
+      status: 413,
+      code: 'quota_exceeded',
+      fileIds: ['file-a'],
+    };
+    const notices: SyncNotice[] = [];
+    const outcome = await pushQueue(
+      store,
+      accountId,
+      workspaceId,
+      stubOperations({
+        commit: () => Promise.resolve({ ok: false as const, problem }),
+      }),
+      { ...testContext(notices, []), preserveQuotaRefusals },
+      noPull,
+    );
+    assert.equal(outcome, 'done');
+    assert.equal(
+      store.queued()?.state,
+      preserveQuotaRefusals ? 'conflict' : 'sending',
+    );
+    assert.equal(
+      store.recovery[0]?.text,
+      preserveQuotaRefusals ? '# Text to keep\n' : undefined,
+    );
+  }
+});
+
 await test('a purged file is forgotten, not preserved', async () => {
   // The file was permanently deleted, so its queued save can never apply.
   // Parking it, or keeping its text, would put a deleted note in front of the
