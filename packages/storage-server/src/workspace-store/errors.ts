@@ -116,15 +116,24 @@ export class DatabaseFailure extends Error {
  * that this package keeps of one, so both are read.
  */
 export function isLockedRefusal(value: unknown): boolean {
-  if (postgresFailure(value)?.code === 'NA004') return true;
+  return writeRefusalCode(value) === 'NA004';
+}
+
+export function writeRefusalCode(value: unknown): string | null {
+  const code = postgresFailure(value)?.code;
+  if (code !== undefined) return code;
   let current: unknown = value;
   for (let depth = 0; depth < 5; depth += 1) {
-    if (current instanceof DatabaseFailure) return current.sqlState === 'NA004';
-    if (typeof current !== 'object' || current === null) return false;
-    if (!('cause' in current)) return false;
+    if (current instanceof DatabaseFailure) return current.sqlState;
+    if (
+      typeof current !== 'object' ||
+      current === null ||
+      !('cause' in current)
+    )
+      return null;
     current = current.cause;
   }
-  return false;
+  return null;
 }
 
 /** The name of a thrown value, without any of its content. */

@@ -12219,6 +12219,14 @@
             ],
             "readOnly": true
           },
+          "planLimits": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AccountPlanLimits"
+              }
+            ],
+            "readOnly": true
+          },
           "features": {
             "allOf": [
               {
@@ -12334,6 +12342,17 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/MemberLimit"
+              }
+            ],
+            "writeOnly": true
+          },
+          "planLimits": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AccountPlanLimits"
+              },
+              {
+                "type": "null"
               }
             ],
             "writeOnly": true
@@ -12598,6 +12617,24 @@
             "type": "boolean",
             "readOnly": true,
             "description": "Whether an attachment answers download_limit and a published page shows no image, past the object read cap of the installation."
+          }
+        }
+      },
+      "AccountPlanLimits": {
+        "type": "object",
+        "description": "Optional limits supplied by the operator for accounts with a plan.",
+        "additionalProperties": false,
+        "properties": {
+          "ownedWorkspaces": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "publishing": {
+            "type": "boolean"
+          },
+          "externalReminders": {
+            "type": "boolean"
           }
         }
       },
@@ -15836,7 +15873,8 @@
               "client_id_conflict",
               "invalid_update",
               "capacity",
-              "forbidden"
+              "forbidden",
+              "collaboration_off"
             ]
           }
         }

@@ -68,7 +68,7 @@ import {
   takeDownReportedLink,
   updateAccount,
   updateInstallation,
-  type AccountControlsInput,
+  type AccountControlsUpdate,
   type AccountSummary,
   type Installation,
   type Invitation,
@@ -984,7 +984,7 @@ function ControlsDialog({
   readonly busy: boolean;
   readonly failure: string;
   readonly onClose: () => void;
-  readonly onSave: (controls: AccountControlsInput) => void;
+  readonly onSave: (controls: AccountControlsUpdate) => void;
 }): ReactNode {
   const [form, setForm] = useState<ControlsForm>(() =>
     controlsFormOf(account.controls, now),

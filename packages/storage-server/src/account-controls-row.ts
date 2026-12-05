@@ -9,6 +9,7 @@
  */
 import {
   controlStandings,
+  isAccountPlanLimits,
   OperationalError,
   type AccountControls,
   type ControlStanding,
@@ -28,6 +29,7 @@ export type AccountControlsRow = {
   readonly teams: boolean;
   readonly collaboration: boolean;
   readonly member_limit: number | null;
+  readonly plan_limits?: unknown;
   readonly controls_revision: string;
 };
 
@@ -38,7 +40,7 @@ export const accountControlsColumns = `public.notesapp_effective_standing(a)::te
   a.text_limit_bytes::text as text_limit_bytes,
   a.published_transfer_limit_bytes::text as published_transfer_limit_bytes,
   a.download_limit_bytes::text as download_limit_bytes,
-  a.teams, a.collaboration, a.member_limit, a.controls_revision::text as controls_revision`;
+  a.teams, a.collaboration, a.member_limit, a.plan_limits, a.controls_revision::text as controls_revision`;
 
 /** Narrows a stored standing. An unexpected value is a defect. */
 export function storedStanding(value: string): ControlStanding {
@@ -64,7 +66,14 @@ export function accountControlsOf(row: AccountControlsRow): AccountControls {
       'unexpected',
       'Tidy Notebook: an account row holds a revision that no answer can carry.',
     );
+  const limits = row.plan_limits;
+  if (limits != null && !isAccountPlanLimits(limits))
+    throw new OperationalError(
+      'unexpected',
+      'Tidy Notebook: invalid account plan limits.',
+    );
   return {
+    ...(limits == null ? {} : { planLimits: limits }),
     revision,
     trialEndsAt:
       row.trial_ends_at === null
@@ -106,6 +115,7 @@ export function controlsParameters(
     controls.features.teams,
     controls.features.collaboration,
     controls.memberLimit,
+    controls.planLimits == null ? null : JSON.stringify(controls.planLimits),
   ];
 }
 

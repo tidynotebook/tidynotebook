@@ -4,6 +4,7 @@ import test from 'node:test';
 import { setTimeout as pause } from 'node:timers/promises';
 import {
   checkWorkspaceSeatPreview,
+  createWorkspace,
   defaultAccountLimitBytes,
   ok,
   deleteWorkspace,
@@ -619,6 +620,74 @@ try {
     assert.deepEqual(await invite(admin, 'one-more@example.test'), {
       outcome: 'pending_limit',
     });
+  });
+
+  await test('a downgrade keeps members and their reads, and stops writes from existing grants', async () => {
+    const space = randomUUID();
+    const company = randomUUID();
+    const editor = randomUUID();
+    await seedWorkspace(db, space, [
+      { accountId: company, role: 'owner' },
+      { accountId: editor, role: 'editor' },
+    ]);
+    const superuser = await openSession(db.migrationUrl);
+    const member = await openSession(db.runtimeUrl, editor);
+    const staleGrant = memberActor(editor, space);
+    try {
+      await changeSwitch(superuser, company, false);
+      assert.equal((await identity.memberships(editor))[0]?.role, 'editor');
+      const read = await identity.operator((tx) =>
+        tx.account(company, '2026-12'),
+      );
+      assert.ok(read);
+      assert.equal(
+        await identity.operator((tx) =>
+          tx.setControls(company, read.controls.revision, {
+            ...read.controls,
+            planLimits: { ownedWorkspaces: 1 },
+          }),
+        ),
+        'written',
+      );
+      const effective = await identity.operator((tx) =>
+        tx.account(company, '2026-12'),
+      );
+      assert.deepEqual(effective?.controls.planLimits, { ownedWorkspaces: 1 });
+      assert.equal((await identity.memberships(editor))[0]?.role, 'viewer');
+      const listed = await listWorkspaces(identity, staleGrant, null, null);
+      assert.ok(listed.ok);
+      assert.equal(listed.value.workspaces[0]?.workspaceId, space);
+      assert.equal(listed.value.workspaces[0]?.role, 'viewer');
+      assert.equal(
+        await identity.collaboration(
+          staleGrant,
+          space,
+          (tx) => tx.liveEnabled?.() ?? Promise.resolve(true),
+        ),
+        false,
+      );
+      assert.equal(
+        (
+          await member.failure(
+            "insert into files(workspace_id, id, kind, path, deleted, head_revision_id) values ($1, $2, 'note', 'Unsent.md', false, null)",
+            [space, randomUUID()],
+          )
+        ).code,
+        '42501',
+      );
+      await assert.rejects(
+        createWorkspace(identity, memberActor(company, space), {
+          workspaceId: randomUUID(),
+          name: 'Extra',
+        }),
+        { code: 'NA007' },
+      );
+      await changeSwitch(superuser, company, true);
+      assert.equal((await identity.memberships(editor))[0]?.role, 'editor');
+    } finally {
+      await member.close();
+      await superuser.close();
+    }
   });
 
   await test('forced removal and deletion provision Personal for stranded members', async () => {

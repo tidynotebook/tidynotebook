@@ -1,0 +1,12 @@
+type: object
+description: Optional limits supplied by the operator for accounts with a plan.
+additionalProperties: false
+properties:
+  ownedWorkspaces:
+    type: integer
+    minimum: 1
+    maximum: 10000
+  publishing:
+    type: boolean
+  externalReminders:
+    type: boolean

@@ -40,6 +40,7 @@ import {
   registrationPolicies,
   productName,
   controlStandings,
+  isAccountPlanLimits,
   maxRemoveAfterDays,
   type NewAccountSettings,
   type UsageCaps,
@@ -436,6 +437,7 @@ export const optionalVariables = [
   'NOTESAPP_NEW_ACCOUNT_PUBLISHED_TRANSFER_LIMIT_BYTES',
   'NOTESAPP_NEW_ACCOUNT_DOWNLOAD_LIMIT_BYTES',
   'NOTESAPP_NEW_ACCOUNT_TEAMS',
+  'NOTESAPP_NEW_ACCOUNT_PLAN_LIMITS',
   'NOTESAPP_NEW_ACCOUNT_COLLABORATION',
   'NOTESAPP_NEW_ACCOUNT_TRIAL_SECONDS',
   'NOTESAPP_NEW_ACCOUNT_STANDING',
@@ -750,6 +752,7 @@ const configSchema: SchemaObject = {
       type: 'string',
       pattern: '^[1-9][0-9]{0,15}$',
     },
+    NOTESAPP_NEW_ACCOUNT_PLAN_LIMITS: { type: 'string', maxLength: 256 },
     NOTESAPP_NEW_ACCOUNT_TEAMS: { type: 'string', enum: ['true', 'false'] },
     NOTESAPP_NEW_ACCOUNT_COLLABORATION: {
       type: 'string',
@@ -1540,8 +1543,22 @@ function readAccounts(raw: RawConfig): ServerConfig['accounts'] {
     issues.push(
       `NOTESAPP_NEW_ACCOUNT_REMOVE_AFTER: name at most ${String(maxRemoveAfterDays)} days, for example 30d.`,
     );
+  let planLimits: unknown = null;
+  if (raw.NOTESAPP_NEW_ACCOUNT_PLAN_LIMITS !== undefined) {
+    try {
+      planLimits = JSON.parse(raw.NOTESAPP_NEW_ACCOUNT_PLAN_LIMITS);
+    } catch {
+      planLimits = undefined;
+    }
+  }
+  if (planLimits !== null && !isAccountPlanLimits(planLimits)) {
+    throw new ConfigError([
+      'NOTESAPP_NEW_ACCOUNT_PLAN_LIMITS: use a JSON object with valid plan limits.',
+    ]);
+  }
   if (issues.length > 0) throw new ConfigError(issues);
   return {
+    planLimits,
     limitBytes,
     standing,
     trialSeconds,

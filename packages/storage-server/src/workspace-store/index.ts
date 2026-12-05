@@ -77,6 +77,7 @@ import {
 export {
   DatabaseFailure,
   isLockedRefusal,
+  writeRefusalCode,
   WorkspaceUnavailableError,
 } from './errors.ts';
 export type {

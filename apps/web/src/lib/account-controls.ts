@@ -10,7 +10,7 @@
  */
 import type {
   AccountControls,
-  AccountControlsInput,
+  AccountControlsUpdate,
 } from '@notesapp/api-client';
 import { bytesOfGigabytes, gigabytesOf } from './accounts.ts';
 
@@ -89,7 +89,7 @@ export function controlsChangeOf(
   read: AccountControls,
   now: number,
 ):
-  | { readonly ok: true; readonly change: AccountControlsInput }
+  | { readonly ok: true; readonly change: AccountControlsUpdate }
   | { readonly ok: false; readonly problem: ControlsProblem } {
   const shown = controlsFormOf(read, now);
   const storage =

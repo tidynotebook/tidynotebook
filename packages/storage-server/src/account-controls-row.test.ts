@@ -49,6 +49,7 @@ await test('a row reads as the controls, with null as no limit', () => {
     false,
     true,
     null,
+    null,
   ]);
 });
 

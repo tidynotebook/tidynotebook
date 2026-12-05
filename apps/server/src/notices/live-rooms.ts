@@ -51,6 +51,7 @@ type Room = {
   work: Promise<void>;
 };
 const bindingConflict = Symbol('bindingConflict');
+const collaborationDisabled = Symbol('collaboration disabled');
 
 type Watch = { generation: number; workspaceIds: Set<string> };
 export type OpenNotePresence = {
@@ -188,6 +189,7 @@ export function createLiveRooms(input: {
       actor.value,
       note.workspaceId,
       async (tx) => {
+        if ((await tx.liveEnabled?.()) === false) return collaborationDisabled;
         const current = await tx.liveNoteAccess(note.fileId);
         if (current === null || current.epoch !== note.epoch) return null;
         if (
@@ -307,6 +309,11 @@ export function createLiveRooms(input: {
       bindIfWritable: peer.role === 'viewer',
     });
     if (!peer.room.members.has(peer)) return false;
+    if (current === collaborationDisabled) {
+      stop(peer.connection, peer.roomId, 'collaboration_off');
+      removePeer(peer);
+      return false;
+    }
     if (current === bindingConflict) {
       stop(peer.connection, peer.roomId, 'client_id_conflict');
       removePeer(peer);
@@ -429,6 +436,8 @@ export function createLiveRooms(input: {
       ...(knownHead === undefined ? {} : { knownHead }),
     });
     if (current === null) return stop(connection, note.roomId, 'forbidden');
+    if (current === collaborationDisabled)
+      return stop(connection, note.roomId, 'collaboration_off');
     if (current === bindingConflict)
       return stop(connection, note.roomId, 'client_id_conflict');
     room = rooms.get(roomKey(note));

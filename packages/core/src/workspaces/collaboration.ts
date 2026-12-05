@@ -112,6 +112,7 @@ export function checkWorkspaceSeatPreview(
 export type CollaborationTransaction = {
   role(): Promise<Role | null>;
   invitationEnabled(): Promise<boolean>;
+  liveEnabled?(): Promise<boolean>;
   seatPreview(
     emails: readonly string[],
     lock: boolean,

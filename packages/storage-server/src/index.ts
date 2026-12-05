@@ -24,6 +24,7 @@ export {
 export { deferHintsSetting, syncHintsSetting } from './sync-hints.ts';
 export {
   DatabaseFailure,
+  writeRefusalCode,
   defaultConnectionTimeoutMs,
   openWorkspaceStore,
   WorkspaceUnavailableError,

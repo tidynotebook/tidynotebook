@@ -171,6 +171,7 @@ export type AccountControls = {
      */
     readonly downloadLimitBytes: ByteLimit;
     readonly memberLimit: MemberLimit;
+    readonly planLimits?: AccountPlanLimits;
     /**
      * The switch of each switchable feature.
      */
@@ -189,39 +190,7 @@ export type AccountControls = {
  * A change of the controls of one account (record 0189). The write names the revision that it read, and the server refuses it with 409 and the code controls_changed when the stored revision differs, so nothing changes. A member that is absent keeps its stored value. Setting the standing to active clears the removal time, and only a locked account can have one.
  */
 export type AccountControlsInput = {
-    /**
-     * The revision of the controls that the writer read.
-     */
-    revision: ControlRevision;
-    /**
-     * The new standing.
-     */
-    standing?: AccountStanding;
-    /**
-     * The new removal time of a locked account, or null for none.
-     */
-    removalAt?: string | null;
-    /**
-     * The new storage limit, in bytes.
-     */
-    limitBytes?: number;
-    /**
-     * The new text limit, in bytes, or null for no limit.
-     */
-    textLimitBytes?: ByteLimit;
-    /**
-     * The new published transfer limit of one month, in bytes, or null for no limit.
-     */
-    publishedTransferLimitBytes?: ByteLimit;
-    /**
-     * The new download limit of one month, in bytes, or null for no limit.
-     */
-    downloadLimitBytes?: ByteLimit;
-    memberLimit?: MemberLimit;
-    /**
-     * The feature switches to change.
-     */
-    features?: AccountFeaturesInput;
+    [key: string]: never;
 };
 
 /**
@@ -351,6 +320,15 @@ export type AccountMonth = {
      * Whether an attachment answers download_limit and a published page shows no image, past the object read cap of the installation.
      */
     readonly imagesPaused: boolean;
+};
+
+/**
+ * Optional limits supplied by the operator for accounts with a plan.
+ */
+export type AccountPlanLimits = {
+    ownedWorkspaces?: number;
+    publishing?: boolean;
+    externalReminders?: boolean;
 };
 
 /**
@@ -492,7 +470,7 @@ export type AccountUpdateInput = {
     /**
      * A change of the controls, with the revision that the administrator read (record 0189). It cannot name a storage limit together with limitBytes.
      */
-    controls?: unknown;
+    controls?: AccountControlsInput;
 };
 
 /**
@@ -1822,7 +1800,7 @@ export type LiveNotePresenceCount = {
 export type LiveNoteStopped = {
     kind: 'noteStopped';
     roomId: Uuid;
-    reason: 'unavailable' | 'epoch_mismatch' | 'client_id_conflict' | 'invalid_update' | 'capacity' | 'forbidden';
+    reason: 'unavailable' | 'epoch_mismatch' | 'client_id_conflict' | 'invalid_update' | 'capacity' | 'forbidden' | 'collaboration_off';
 };
 
 /**
@@ -4437,6 +4415,67 @@ export type AccountWritable = {
 };
 
 /**
+ * The controls of one account and their revision (record 0189). With no setting of the operator, an account is active, has every feature, and has no text, transfer or download limit.
+ */
+export type AccountControlsWritable = {
+    [key: string]: never;
+};
+
+/**
+ * A change of the controls of one account (record 0189). The write names the revision that it read, and the server refuses it with 409 and the code controls_changed when the stored revision differs, so nothing changes. A member that is absent keeps its stored value. Setting the standing to active clears the removal time, and only a locked account can have one.
+ */
+export type AccountControlsInputWritable = {
+    /**
+     * The revision of the controls that the writer read.
+     */
+    revision: ControlRevision;
+    /**
+     * The new standing.
+     */
+    standing?: AccountStanding;
+    /**
+     * The new removal time of a locked account, or null for none.
+     */
+    removalAt?: string | null;
+    /**
+     * The new storage limit, in bytes.
+     */
+    limitBytes?: number;
+    /**
+     * The new text limit, in bytes, or null for no limit.
+     */
+    textLimitBytes?: ByteLimit;
+    /**
+     * The new published transfer limit of one month, in bytes, or null for no limit.
+     */
+    publishedTransferLimitBytes?: ByteLimit;
+    /**
+     * The new download limit of one month, in bytes, or null for no limit.
+     */
+    downloadLimitBytes?: ByteLimit;
+    memberLimit?: MemberLimit;
+    planLimits?: AccountPlanLimits | null;
+    /**
+     * The feature switches to change.
+     */
+    features?: AccountFeaturesInput;
+};
+
+/**
+ * Every account of the installation.
+ */
+export type AccountListWritable = {
+    [key: string]: never;
+};
+
+/**
+ * One account as an administrator sees it. It holds no note and no workspace of the account.
+ */
+export type AccountSummaryWritable = {
+    [key: string]: never;
+};
+
+/**
  * The facts of an account that an administrator changes. A member that is absent keeps its stored value.
  */
 export type AccountUpdateInputWritable = {
@@ -4455,7 +4494,7 @@ export type AccountUpdateInputWritable = {
     /**
      * A change of the controls, with the revision that the administrator read (record 0189). It cannot name a storage limit together with limitBytes.
      */
-    controls?: AccountControlsInput;
+    controls?: AccountControlsInputWritable;
 };
 
 /**
@@ -4693,6 +4732,13 @@ export type OAuthTokenRequestWritable = {
      * Client assertion authentication under RFC 7523.
      */
     client_assertion_type?: string;
+};
+
+/**
+ * One account as a service of the operator reads it (record 0190). It holds no note, no workspace and no published link.
+ */
+export type OperatorAccountWritable = {
+    [key: string]: never;
 };
 
 /**
@@ -5464,7 +5510,7 @@ export type AccountRemoval = AccountRemovalInput;
 /**
  * The change of the controls and the revision that it read.
  */
-export type AccountControlsUpdate = AccountControlsInput;
+export type AccountControlsUpdate = AccountControlsInputWritable;
 
 /**
  * The token of the handoff.
