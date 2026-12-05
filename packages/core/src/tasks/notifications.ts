@@ -12,7 +12,7 @@ export interface NotificationMessage {
 }
 
 export type SendResult = (
-  | { readonly kind: 'accepted' }
+  | { readonly kind: 'accepted'; readonly receiptExpected?: boolean }
   | {
       readonly kind: 'retry';
       readonly afterSeconds?: number;
@@ -59,6 +59,7 @@ export interface NotificationHealth {
   readonly failedAttempts: number;
   readonly deadLetters: number;
   readonly acceptedWithoutReceipt: number;
+  readonly receiptResends: number;
   readonly maxDispatchLagSeconds: number;
 }
 

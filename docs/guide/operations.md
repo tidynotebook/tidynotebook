@@ -565,9 +565,9 @@ send as uncertain, because the provider might have received it.
 A committed reminder can catch up for 12 hours after its due time. A newly set
 reminder can be up to five minutes in the past. A temporary delivery failure
 uses an increasing retry delay with random variation and honors a provider's
-minimum delay. A delivery stops after 12 attempts or when it cannot retry
-within the 12-hour window. Permanent delivery failures stop at once. The
-delivery keeps its final state and reason for diagnosis.
+minimum delay. Provider retries stop after 12 attempts or when the next attempt
+would fall outside the 12-hour window. Permanent delivery failures stop at
+once. The delivery keeps its final state and reason for diagnosis.
 
 Retries use the same delivery key. A Web Push service can replace a queued
 copy with the same key. The browser uses the key to replace a matching alert
@@ -585,6 +585,13 @@ the browser after its service worker completes the display request. This
 confirms the request to the device, which controls how and when it alerts the
 person. Legacy service workers and other notification services can report
 provider acceptance only.
+
+After a subscription returns a receipt, the server can resend a later alert
+once if Web Push accepts it and no receipt arrives within two minutes. The
+resend must start within the 12-hour window. The service worker stores the
+occurrence key in IndexedDB after requesting display. If a copy arrives, it
+sends the receipt again without requesting display again. The record stores no
+message text. The attempt log marks the resend and the health event counts it.
 
 The `notifications.health` log event gives counts for late, failed and dead
 letter deliveries, and accepted Web Push deliveries without a receipt. The

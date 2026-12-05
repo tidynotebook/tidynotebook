@@ -1,5 +1,5 @@
 {
-  "id": "6647b192-2640-46dd-8066-bb8a8676753e",
+  "id": "7a617a62-db42-4c1f-9ada-7543979f9266",
   "prevId": "98430761-a084-4889-a24b-000b3469dc31",
   "version": "7",
   "dialect": "postgresql",
@@ -2958,6 +2958,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "receipt_retry": {
+          "name": "receipt_retry",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
@@ -3213,6 +3220,24 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "provider_accepted_at": {
+          "name": "provider_accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "receipt_retry_at": {
+          "name": "receipt_retry_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "receipt_retried_at": {
+          "name": "receipt_retried_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -3296,6 +3321,50 @@
           ],
           "isUnique": false,
           "where": "\"notification_deliveries\".\"finished_at\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "deliveries_received_idx": {
+          "name": "deliveries_received_idx",
+          "columns": [
+            {
+              "expression": "recipient_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "channel_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "channel_revision",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"notification_deliveries\".\"received_at\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "deliveries_receipt_retry_idx": {
+          "name": "deliveries_receipt_retry_idx",
+          "columns": [
+            {
+              "expression": "receipt_retry_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"notification_deliveries\".\"receipt_retry_at\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}

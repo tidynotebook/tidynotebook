@@ -46,7 +46,7 @@ export function openNotificationWork(
     },
     async recordDeliveryResult(token, result) {
       await pool.query(
-        'select public.record_delivery_result($1, $2, $3, $4, $5, $6)',
+        'select public.record_delivery_result($1, $2, $3, $4, $5, $6, $7)',
         [
           token,
           result.kind,
@@ -54,6 +54,7 @@ export function openNotificationWork(
           'reason' in result ? result.reason : null,
           result.statusCode ?? null,
           result.kind === 'retry' ? (result.failure ?? null) : null,
+          result.kind === 'accepted' && result.receiptExpected === true,
         ],
       );
     },

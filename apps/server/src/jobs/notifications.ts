@@ -28,15 +28,17 @@ export function createNotificationJobs(
       return { kind: 'gone', reason: 'Enter the channel settings again.' };
     }
     const signal = AbortSignal.timeout(20_000);
+    const receipt = dispatch.receiptId && issueReceipt?.(dispatch.receiptId);
     try {
-      return await adapter.send(
-        dispatch.receiptId && issueReceipt
-          ? { ...dispatch.message, receipt: issueReceipt(dispatch.receiptId) }
-          : dispatch.message,
+      const result = await adapter.send(
+        receipt ? { ...dispatch.message, receipt } : dispatch.message,
         { public: dispatch.publicConfig, secret },
         signal,
         dispatch.deliveryId,
       );
+      return result.kind === 'accepted' && receipt
+        ? { ...result, receiptExpected: true }
+        : result;
     } catch {
       return signal.aborted
         ? { kind: 'retry', failure: 'timeout' }

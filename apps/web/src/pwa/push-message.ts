@@ -1,4 +1,5 @@
 import { notificationAddress } from './routing.ts';
+import type { ShowReminderOnce } from './reminder-displays.ts';
 
 export interface PushScope {
   readonly location: { readonly origin: string };
@@ -15,20 +16,14 @@ export interface PushScope {
   };
 }
 
-async function acknowledge(scope: PushScope, payload: object): Promise<void> {
-  if (
-    !scope.fetch ||
-    !('receipt' in payload) ||
-    typeof payload.receipt !== 'string' ||
-    !/^[a-f0-9-]{36}\.[A-Za-z0-9_-]{43}$/.test(payload.receipt)
-  )
-    return;
+async function acknowledge(scope: PushScope, receipt: string): Promise<void> {
+  if (!scope.fetch) return;
   for (let attempt = 0; attempt < 2; attempt++) {
     const response = await scope
       .fetch('/api/notification-receipt', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ receipt: payload.receipt }),
+        body: JSON.stringify({ receipt }),
         credentials: 'omit',
         signal: AbortSignal.timeout(4_000),
       })
@@ -40,6 +35,7 @@ export async function showPushMessage(
   payload: unknown,
   scope: PushScope,
   images: { icon: string; badge: string },
+  showOnce?: ShowReminderOnce,
 ): Promise<void> {
   if (
     !payload ||
@@ -81,10 +77,20 @@ export async function showPushMessage(
       ? { timestamp: payload.timestamp }
       : {}),
   };
+  const receipt =
+    'receipt' in payload &&
+    typeof payload.receipt === 'string' &&
+    /^[a-f0-9-]{36}\.[A-Za-z0-9_-]{43}$/.test(payload.receipt)
+      ? payload.receipt
+      : null;
+  const { title, tag } = payload;
+  const show = () => scope.registration.showNotification(title, options);
+  const display =
+    receipt && showOnce && /^[A-Za-z0-9_-]{32}$/.test(tag)
+      ? showOnce(tag, show)
+      : show();
   await Promise.all([
-    scope.registration
-      .showNotification(payload.title, options)
-      .then(() => acknowledge(scope, payload)),
+    display.then(() => (receipt ? acknowledge(scope, receipt) : undefined)),
     (badge === null
       ? undefined
       : badge === 0

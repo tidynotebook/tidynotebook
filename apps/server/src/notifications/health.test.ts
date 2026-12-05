@@ -11,6 +11,7 @@ const healthy = {
   failedAttempts: 0,
   deadLetters: 0,
   acceptedWithoutReceipt: 0,
+  receiptResends: 0,
   maxDispatchLagSeconds: 0,
 };
 

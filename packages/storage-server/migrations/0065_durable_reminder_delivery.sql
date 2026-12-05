@@ -1,14 +1,20 @@
 ALTER TABLE "notification_deliveries" DROP CONSTRAINT "notification_deliveries_state_check";--> statement-breakpoint
 ALTER TABLE "notification_attempts" ADD COLUMN "failure_kind" text;--> statement-breakpoint
+ALTER TABLE "notification_attempts" ADD COLUMN "receipt_retry" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "notification_deliveries" ADD COLUMN "outcome_reason" text;--> statement-breakpoint
 ALTER TABLE "notification_deliveries" ADD COLUMN "finished_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "notification_deliveries" ADD COLUMN "receipt_id" uuid;--> statement-breakpoint
 ALTER TABLE "notification_deliveries" ADD COLUMN "received_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "notification_deliveries" ADD COLUMN "provider_accepted_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "notification_deliveries" ADD COLUMN "receipt_retry_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "notification_deliveries" ADD COLUMN "receipt_retried_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "reminder_schedule" ADD COLUMN "outcome_reason" text;--> statement-breakpoint
 ALTER TABLE "reminder_schedule" ADD COLUMN "finished_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "schedule_requests" ADD COLUMN "requested_at" timestamp with time zone DEFAULT now() NOT NULL;--> statement-breakpoint
 CREATE UNIQUE INDEX "deliveries_receipt_idx" ON "notification_deliveries" USING btree ("receipt_id") WHERE "notification_deliveries"."receipt_id" is not null;--> statement-breakpoint
 CREATE INDEX "deliveries_finished_idx" ON "notification_deliveries" USING btree ("finished_at") WHERE "notification_deliveries"."finished_at" is not null;--> statement-breakpoint
+CREATE INDEX "deliveries_received_idx" ON "notification_deliveries" USING btree ("recipient_id","channel_id","channel_revision") WHERE "notification_deliveries"."received_at" is not null;--> statement-breakpoint
+CREATE INDEX "deliveries_receipt_retry_idx" ON "notification_deliveries" USING btree ("receipt_retry_at") WHERE "notification_deliveries"."receipt_retry_at" is not null;--> statement-breakpoint
 ALTER TABLE "notification_deliveries" ADD CONSTRAINT "notification_deliveries_state_check" CHECK ("notification_deliveries"."state" in ('pending','claimed','dispatching','retry','cancelled','stale','accepted','gone','refused','dead_letter'));
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_request_account_schedules() RETURNS trigger
@@ -69,10 +75,13 @@ BEGIN
       WHEN s.state='cancelled' AND excluded.state='stale' THEN 'stale'
       WHEN s.state='cancelled' AND excluded.instant <= now() THEN 'cancelled'
       WHEN s.state='cancelled' THEN 'pending' ELSE s.state END;
-  UPDATE public.notification_deliveries d SET state='cancelled', outcome_reason='occurrence_changed', finished_at=now(), claim_expiry=NULL, claim_token=NULL
+  UPDATE public.notification_deliveries d
+    SET state=CASE WHEN d.provider_accepted_at IS NULL THEN 'cancelled' ELSE 'accepted' END,
+      outcome_reason='occurrence_changed',finished_at=coalesce(d.finished_at,now()),
+      claim_expiry=NULL,claim_token=NULL,receipt_retry_at=NULL
     FROM public.reminder_schedule s WHERE s.workspace_id=space AND s.task_id=task_key AND
       d.workspace_id=space AND d.schedule_id=s.id AND (s.state='cancelled' OR d.generation<>s.generation)
-      AND d.state IN ('pending','claimed','retry');
+      AND (d.state IN ('pending','claimed','retry') OR (d.state='accepted' AND d.receipt_retry_at IS NOT NULL));
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.notesapp_compute_task_schedule(uuid,uuid,boolean,timestamptz) FROM PUBLIC;
@@ -170,6 +179,11 @@ BEGIN
   IF NOT FOUND THEN RETURN NULL; END IF;
   SELECT * INTO schedule FROM public.reminder_schedule s WHERE s.workspace_id=delivery.workspace_id AND s.id=delivery.schedule_id;
   SELECT * INTO pref FROM public.account_preferences p WHERE p.account_id=delivery.recipient_id FOR SHARE SKIP LOCKED;
+  IF delivery.provider_accepted_at IS NOT NULL AND delivery.received_at IS NOT NULL THEN
+    UPDATE public.notification_deliveries SET state='accepted',claim_token=NULL,claim_expiry=NULL,receipt_retry_at=NULL
+    WHERE claim_token=token;
+    RETURN NULL;
+  END IF;
   IF item.state <> 'open' OR item.trashed_at IS NOT NULL OR item.assignee_id IS DISTINCT FROM delivery.recipient_id
     OR item.occurrence_id IS DISTINCT FROM schedule.occurrence_id OR schedule.generation <> delivery.generation
     OR schedule.state <> 'planned' OR schedule.recipient_id <> delivery.recipient_id
@@ -180,17 +194,28 @@ BEGIN
         WHERE a.id = delivery.recipient_id) IS FALSE)
     OR NOT EXISTS (SELECT FROM public.memberships m WHERE m.workspace_id=item.workspace_id AND m.account_id=delivery.recipient_id)
   THEN
-    UPDATE public.notification_deliveries SET state='cancelled',outcome_reason='invalidated',finished_at=clock_timestamp(),claim_token=NULL,claim_expiry=NULL WHERE claim_token=token;
+    UPDATE public.notification_deliveries
+    SET state=CASE WHEN provider_accepted_at IS NULL THEN 'cancelled' ELSE 'accepted' END,
+      outcome_reason='invalidated',finished_at=coalesce(finished_at,clock_timestamp()),
+      claim_token=NULL,claim_expiry=NULL,receipt_retry_at=NULL
+    WHERE claim_token=token;
     RETURN NULL;
   END IF;
   IF schedule.instant < clock_timestamp()-interval '12 hours' THEN
     UPDATE public.notification_deliveries
-      SET state='dead_letter',outcome_reason='missed_window',finished_at=clock_timestamp(),claim_token=NULL,claim_expiry=NULL
+      SET state=CASE WHEN provider_accepted_at IS NULL THEN 'dead_letter' ELSE 'accepted' END,
+        outcome_reason='missed_window',finished_at=coalesce(finished_at,clock_timestamp()),
+        claim_token=NULL,claim_expiry=NULL,receipt_retry_at=NULL
       WHERE claim_token=token;
     RETURN NULL;
   END IF;
   IF schedule.preference_version IS DISTINCT FROM pref.task_preference_version THEN
-    UPDATE public.notification_deliveries SET state='retry',outcome_reason='preferences_pending',next_attempt=now()+interval '30 seconds',claim_token=NULL,claim_expiry=NULL WHERE claim_token=token;
+    UPDATE public.notification_deliveries
+    SET state=CASE WHEN provider_accepted_at IS NULL THEN 'retry' ELSE 'accepted' END,
+      outcome_reason='preferences_pending',next_attempt=now()+interval '30 seconds',
+      receipt_retry_at=CASE WHEN provider_accepted_at IS NOT NULL THEN now()+interval '30 seconds' END,
+      claim_token=NULL,claim_expiry=NULL
+    WHERE claim_token=token;
     RETURN NULL;
   END IF;
   local_today := (now() AT TIME ZONE pref.time_zone)::date;
@@ -198,7 +223,10 @@ BEGIN
     JOIN public.memberships m ON (m.workspace_id,m.account_id)=(t.workspace_id,t.assignee_id)
     WHERE t.assignee_id=delivery.recipient_id AND t.state='open' AND t.trashed_at IS NULL AND t.due_date<=local_today;
   UPDATE public.notification_deliveries SET state='dispatching',attempt=attempt+1,claim_expiry=clock_timestamp()+interval '60 seconds',
-    outcome_reason=NULL,receipt_id=CASE WHEN channel.kind='webpush' THEN coalesce(receipt_id,gen_random_uuid()) END WHERE claim_token=token;
+    outcome_reason=NULL,receipt_id=CASE WHEN channel.kind='webpush' THEN coalesce(receipt_id,gen_random_uuid()) END,
+    receipt_retry_at=NULL,
+    receipt_retried_at=CASE WHEN provider_accepted_at IS NOT NULL THEN clock_timestamp() ELSE receipt_retried_at END
+  WHERE claim_token=token;
   RETURN jsonb_build_object('kind',channel.kind,'publicConfig',channel.public_config,'sealedConfig',channel.sealed_config,
     'message',jsonb_build_object('title',CASE WHEN channel.show_task_name THEN item.title ELSE 'Reminder' END,
       'body',public.notesapp_deadline_label(item.due_date,item.due_time,pref.time_zone,schedule.instant),
@@ -214,12 +242,13 @@ DECLARE dispatch jsonb;
 BEGIN
   dispatch := public.notesapp_begin_dispatch(token);
   IF dispatch IS NULL THEN RETURN NULL; END IF;
-  SELECT d.workspace_id,d.schedule_id,d.generation,d.channel_id,d.attempt,d.receipt_id,d.received_at INTO STRICT delivery
+  SELECT d.workspace_id,d.schedule_id,d.generation,d.channel_id,d.attempt,d.receipt_id,d.received_at,d.receipt_retried_at INTO STRICT delivery
     FROM public.notification_deliveries d WHERE d.claim_token=token;
   BEGIN
     INSERT INTO public.notification_attempts
-      (workspace_id,schedule_id,generation,channel_id,attempt,scheduled_at,started_at)
-    SELECT delivery.workspace_id,delivery.schedule_id,delivery.generation,delivery.channel_id,delivery.attempt,s.instant,clock_timestamp()
+      (workspace_id,schedule_id,generation,channel_id,attempt,scheduled_at,started_at,receipt_retry)
+    SELECT delivery.workspace_id,delivery.schedule_id,delivery.generation,delivery.channel_id,delivery.attempt,
+      s.instant,clock_timestamp(),delivery.receipt_retried_at IS NOT NULL
       FROM public.reminder_schedule s WHERE (s.workspace_id,s.id)=(delivery.workspace_id,delivery.schedule_id);
   EXCEPTION WHEN query_canceled OR OTHERS THEN
     PERFORM public.notesapp_count_notification_diagnostics_failure();
@@ -233,8 +262,12 @@ $$;
 CREATE OR REPLACE FUNCTION public.notesapp_cancel_channel_deliveries() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
   IF TG_OP='DELETE' OR NEW.revision<>OLD.revision OR NOT NEW.enabled THEN
-    UPDATE public.notification_deliveries SET state='cancelled',outcome_reason='channel_changed',finished_at=now(),claim_token=NULL,claim_expiry=NULL
-      WHERE channel_id=OLD.id AND recipient_id=OLD.account_id AND state IN ('pending','claimed','retry');
+    UPDATE public.notification_deliveries
+    SET state=CASE WHEN provider_accepted_at IS NULL THEN 'cancelled' ELSE 'accepted' END,
+      outcome_reason='channel_changed',finished_at=coalesce(finished_at,now()),
+      claim_token=NULL,claim_expiry=NULL,receipt_retry_at=NULL
+    WHERE channel_id=OLD.id AND recipient_id=OLD.account_id
+      AND (state IN ('pending','claimed','retry') OR (state='accepted' AND receipt_retry_at IS NOT NULL));
   END IF;
   RETURN NULL;
 END $$;
@@ -260,22 +293,28 @@ LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE candidate record; delivery public.notification_deliveries%ROWTYPE; disposition text;
 BEGIN
   FOR candidate IN
-    SELECT d AS delivery, CASE WHEN s.generation<>d.generation OR s.state='cancelled' THEN 'occurrence_changed'
+    SELECT d AS delivery, CASE WHEN d.provider_accepted_at IS NOT NULL AND d.receipt_retried_at IS NOT NULL THEN 'receipt_resend_uncertain'
+      WHEN d.provider_accepted_at IS NOT NULL AND d.received_at IS NOT NULL THEN NULL
+      WHEN s.generation<>d.generation OR s.state='cancelled' THEN 'occurrence_changed'
       WHEN s.instant <= now()-interval '12 hours' THEN 'missed_window' ELSE 'attempt_limit' END AS disposition
     FROM public.notification_deliveries d
     JOIN public.reminder_schedule s ON (s.workspace_id,s.id)=(d.workspace_id,d.schedule_id)
-    WHERE (d.state IN ('pending','retry') OR
+    WHERE (d.state IN ('pending','retry') OR (d.state='accepted' AND d.receipt_retry_at IS NOT NULL) OR
       (d.state IN ('claimed','dispatching') AND d.claim_expiry<=now()))
       AND (s.generation<>d.generation OR s.state='cancelled' OR
-        s.instant<=now()-interval '12 hours' OR (d.attempt>=12 AND d.received_at IS NULL))
+        s.instant<=now()-interval '12 hours' OR
+        (d.provider_accepted_at IS NULL AND d.attempt>=12 AND d.received_at IS NULL) OR
+        (d.provider_accepted_at IS NOT NULL AND d.receipt_retry_at IS NULL))
     ORDER BY d.next_attempt,d.workspace_id,d.schedule_id,d.generation,d.channel_id
     LIMIT 64 FOR UPDATE OF d SKIP LOCKED
   LOOP
     delivery := candidate.delivery;
     disposition := candidate.disposition;
     UPDATE public.notification_deliveries d
-    SET state=CASE WHEN disposition='occurrence_changed' THEN 'cancelled' ELSE 'dead_letter' END,
-      outcome_reason=disposition,finished_at=clock_timestamp(),claim_token=NULL,claim_expiry=NULL
+    SET state=CASE WHEN provider_accepted_at IS NOT NULL THEN 'accepted'
+      WHEN disposition='occurrence_changed' THEN 'cancelled' ELSE 'dead_letter' END,
+      outcome_reason=disposition,finished_at=coalesce(finished_at,clock_timestamp()),
+      claim_token=NULL,claim_expiry=NULL,receipt_retry_at=NULL
     WHERE (d.workspace_id,d.schedule_id,d.generation,d.channel_id)=
       (delivery.workspace_id,delivery.schedule_id,delivery.generation,delivery.channel_id);
     IF delivery.state='dispatching' THEN
@@ -296,10 +335,12 @@ BEGIN
   JOIN public.reminder_schedule s ON (s.workspace_id,s.id,s.generation)=(d.workspace_id,d.schedule_id,d.generation)
   JOIN public.notification_channels c ON (c.account_id,c.id)=(d.recipient_id,d.channel_id)
   WHERE c.kind=ANY(kinds) AND s.state='planned' AND s.instant>now()-interval '12 hours'
-    AND (d.attempt<12 OR d.received_at IS NOT NULL) AND (
+    AND ((d.provider_accepted_at IS NULL AND (d.attempt<12 OR d.received_at IS NOT NULL) AND (
       (d.state IN ('pending','retry') AND d.next_attempt<=now()) OR
-      (d.state IN ('claimed','dispatching') AND d.claim_expiry<=now()))
-  ORDER BY d.next_attempt,d.workspace_id,d.schedule_id,d.generation,d.channel_id
+      (d.state IN ('claimed','dispatching') AND d.claim_expiry<=now()))) OR
+      (d.receipt_retry_at<=now() AND d.received_at IS NULL AND d.receipt_retried_at IS NULL AND
+        (d.state='accepted' OR (d.state='claimed' AND d.claim_expiry<=now()))))
+  ORDER BY coalesce(d.receipt_retry_at,d.next_attempt),d.workspace_id,d.schedule_id,d.generation,d.channel_id
   LIMIT 1 FOR UPDATE OF d SKIP LOCKED;
   IF NOT FOUND THEN RETURN NULL; END IF;
 
@@ -336,10 +377,10 @@ END;
 $$;
 --> statement-breakpoint
 CREATE FUNCTION public.record_delivery_result(
-  token uuid,result text,after_seconds integer,reason text,http_status integer,failure text
+  token uuid,result text,after_seconds integer,reason text,http_status integer,failure text,receipt_expected boolean
 ) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE channel public.notification_channels%ROWTYPE; delivery public.notification_deliveries%ROWTYPE;
-  expires timestamptz; retry_at timestamptz; next_state text; disposition text; retry_ceiling integer;
+  expires timestamptz; retry_at timestamptz; resend_at timestamptz; next_state text; disposition text; retry_ceiling integer;
   absolute_reminder public.task_reminders%ROWTYPE; item public.tasks%ROWTYPE; next_cursor bigint;
 BEGIN
   IF result NOT IN ('accepted','retry','gone','refused') OR result IS NULL THEN
@@ -369,7 +410,11 @@ BEGIN
 
   next_state := result;
   disposition := failure;
-  IF channel.revision<>delivery.channel_revision AND result<>'accepted' THEN
+  IF delivery.provider_accepted_at IS NOT NULL THEN
+    -- A resend cannot undo the first provider acceptance or schedule another resend.
+    next_state := 'accepted';
+    disposition := CASE WHEN result='accepted' THEN 'receipt_resend_completed' ELSE 'receipt_resend_failed' END;
+  ELSIF channel.revision<>delivery.channel_revision AND result<>'accepted' THEN
     next_state := 'cancelled'; disposition := 'channel_changed';
   ELSIF result='retry' THEN
     SELECT s.instant+interval '12 hours' INTO expires FROM public.reminder_schedule s
@@ -388,12 +433,24 @@ BEGIN
     next_state := 'dead_letter'; disposition := 'provider_refused';
   ELSIF result='gone' THEN
     next_state := 'dead_letter'; disposition := 'channel_gone';
+  ELSIF receipt_expected AND delivery.received_at IS NULL AND delivery.receipt_id IS NOT NULL
+    AND channel.revision=delivery.channel_revision AND channel.enabled
+    AND EXISTS (SELECT FROM public.notification_deliveries previous
+      WHERE (previous.recipient_id,previous.channel_id,previous.channel_revision)=
+        (delivery.recipient_id,delivery.channel_id,delivery.channel_revision) AND previous.received_at IS NOT NULL)
+  THEN
+    SELECT clock_timestamp()+interval '2 minutes' INTO resend_at FROM public.reminder_schedule s
+      WHERE (s.workspace_id,s.id,s.generation)=(delivery.workspace_id,delivery.schedule_id,delivery.generation)
+        AND s.state='planned' AND s.instant+interval '12 hours'>clock_timestamp()+interval '2 minutes';
   END IF;
 
   UPDATE public.notification_deliveries d
   SET state=next_state,next_attempt=coalesce(retry_at,next_attempt),
     outcome_reason=disposition,
-    finished_at=CASE WHEN next_state<>'retry' THEN clock_timestamp() END,claim_token=NULL,claim_expiry=NULL
+    finished_at=CASE WHEN next_state<>'retry' THEN coalesce(finished_at,clock_timestamp()) END,
+    provider_accepted_at=CASE WHEN result='accepted' AND (http_status IS NOT NULL OR d.received_at IS NULL)
+      THEN coalesce(provider_accepted_at,clock_timestamp()) ELSE provider_accepted_at END,
+    receipt_retry_at=resend_at,claim_token=NULL,claim_expiry=NULL
   WHERE d.claim_token=token;
   PERFORM public.notesapp_finish_notification_attempt(delivery,
     CASE WHEN result='accepted' AND http_status IS NULL AND delivery.received_at IS NOT NULL THEN 'receipt_confirmed' ELSE result END,
@@ -421,19 +478,19 @@ BEGIN
 END;
 $$;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION public.record_delivery_result(uuid,text,integer,text,integer,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.record_delivery_result(uuid,text,integer,text,integer,text,boolean) FROM PUBLIC;
 --> statement-breakpoint
-GRANT EXECUTE ON FUNCTION public.record_delivery_result(uuid,text,integer,text,integer,text) TO notesapp_worker;
+GRANT EXECUTE ON FUNCTION public.record_delivery_result(uuid,text,integer,text,integer,text,boolean) TO notesapp_worker;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.record_delivery_result(token uuid,result text,after_seconds integer,reason text,http_status integer)
 RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-  SELECT public.record_delivery_result(token,result,after_seconds,reason,http_status,NULL);
+  SELECT public.record_delivery_result(token,result,after_seconds,reason,http_status,NULL,false);
 $$;
 --> statement-breakpoint
 CREATE FUNCTION public.record_notification_receipt(receipt uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-  UPDATE public.notification_deliveries d SET received_at=clock_timestamp()
+  UPDATE public.notification_deliveries d SET received_at=clock_timestamp(),receipt_retry_at=NULL
   FROM public.reminder_schedule s
   WHERE (d.workspace_id,d.schedule_id,d.generation)=(s.workspace_id,s.id,s.generation)
     AND d.receipt_id=receipt AND d.received_at IS NULL AND s.instant>now()-interval '24 hours';
@@ -451,7 +508,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
       WHERE s.state='pending' AND s.instant<now()-interval '2 minutes'),
     'overdueDeliveries', (SELECT count(*) FROM public.notification_deliveries d
       JOIN public.reminder_schedule s ON (s.workspace_id,s.id,s.generation)=(d.workspace_id,d.schedule_id,d.generation)
-      WHERE d.state IN ('pending','claimed','dispatching','retry') AND s.instant<now()-interval '2 minutes'),
+      WHERE d.state IN ('pending','claimed','dispatching','retry') AND d.provider_accepted_at IS NULL
+        AND s.instant<now()-interval '2 minutes'),
     'missedSchedules', (SELECT count(*) FROM public.reminder_schedule s
       WHERE s.finished_at>=now()-interval '1 hour' AND s.outcome_reason='missed_window'),
     'failedAttempts', (SELECT count(*) FROM public.notification_attempts a
@@ -461,6 +519,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     'acceptedWithoutReceipt', (SELECT count(*) FROM public.notification_deliveries d
       WHERE d.finished_at>=now()-interval '1 hour' AND d.finished_at<now()-interval '2 minutes'
         AND d.state='accepted' AND d.receipt_id IS NOT NULL AND d.received_at IS NULL),
+    'receiptResends', (SELECT count(*) FROM public.notification_deliveries d
+      WHERE d.finished_at>=now()-interval '13 hours' AND d.receipt_retried_at>=now()-interval '1 hour'),
     'maxDispatchLagSeconds', (SELECT coalesce(ceil(max(extract(epoch FROM a.started_at-a.scheduled_at))),0)
       FROM public.notification_attempts a WHERE a.started_at>=now()-interval '15 minutes' AND a.attempt=1)
   );

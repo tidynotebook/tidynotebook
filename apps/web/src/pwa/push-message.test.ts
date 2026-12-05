@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { createReminderDisplays } from './reminder-displays.ts';
 import {
   openNotification,
   showPushMessage,
@@ -142,4 +145,51 @@ await test('the worker reports a receipt after display and retries a temporary r
   failDisplay = false;
   await showPushMessage(message, scope, images);
   assert.deepEqual(calls, ['display', 'display', 'receipt', 'receipt']);
+});
+
+await test('a resend after a worker restart repeats the lost receipt without displaying again', async () => {
+  const id = '67bdf601-59f8-46ea-baaf-4aba4c9298aa';
+  const receipt = id + '.' + 'A'.repeat(43);
+  const images = { icon: '/icon.png', badge: '/badge.png' };
+  const message = {
+    title: 'Reminder',
+    body: 'Due today',
+    tag: 'A'.repeat(32),
+    url: '/w/' + id + '/tasks/today/' + id,
+    receipt,
+  };
+  const db = new IDBFactory();
+  let displays = 0;
+  let receiptAttempts = 0;
+  let offline = true;
+  const scope: PushScope = {
+    location: { origin: 'https://notes.example' },
+    navigator: {},
+    registration: {
+      async showNotification() {
+        displays += 1;
+      },
+    },
+    async fetch(_input, init) {
+      assert.equal(init.body, JSON.stringify({ receipt }));
+      receiptAttempts += 1;
+      return new Response(null, { status: offline ? 503 : 204 });
+    },
+  };
+  await showPushMessage(message, scope, images, createReminderDisplays(db));
+  assert.equal(displays, 1);
+  assert.equal(receiptAttempts, 2);
+
+  offline = false;
+  const restarted = createReminderDisplays(db);
+  await showPushMessage(message, scope, images, restarted);
+  assert.equal(displays, 1);
+  assert.equal(receiptAttempts, 3);
+  await showPushMessage(
+    { ...message, tag: 'B'.repeat(32) },
+    scope,
+    images,
+    restarted,
+  );
+  assert.equal(displays, 2);
 });
