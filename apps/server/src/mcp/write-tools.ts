@@ -170,20 +170,18 @@ export function writeTool(
     ...schema,
     ...($schema === undefined ? {} : { $schema }),
   });
+  const title = definition.title ?? toolTitle(definition.name);
   return {
     definition: {
       ...definition,
-      title: definition.title ?? toolTitle(definition.name),
+      title,
       outputSchema,
       annotations: {
+        title,
         readOnlyHint: false,
-        destructiveHint:
-          definition.annotations?.destructiveHint ??
-          ['edit_note', 'patch_note', 'move_note_to_trash'].includes(
-            definition.name,
-          ),
+        destructiveHint: definition.annotations?.destructiveHint ?? false,
         idempotentHint: definition.annotations?.idempotentHint ?? true,
-        openWorldHint: false,
+        openWorldHint: definition.annotations?.openWorldHint ?? false,
       },
     },
     scope,
@@ -290,7 +288,7 @@ const createNote = writeTool(
   {
     name: 'create_note',
     description:
-      'Create a note at a free path. Give text, templateFileId to fill a named template, or copyFromFileId to copy saved text and links. Pass daily instead of path to open or create a daily note. An empty daily object opens today.',
+      'Create a note in workspaceId at a free path. Give text, templateFileId to fill a named template, or copyFromFileId to copy saved text and links. Pass daily instead of path to open or create a daily note. An empty daily object uses today. A published folder link can expose the new note. Reports a path conflict without replacing an existing note.',
     inputSchema: {
       type: 'object',
       oneOf: [
@@ -311,6 +309,11 @@ const createNote = writeTool(
           'daily',
         ]),
       ],
+    },
+    annotations: {
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: true,
     },
   },
   [...dailyNoteOperations, 'getTemplateSettings'],
@@ -446,7 +449,7 @@ const editNote = writeTool(
   {
     name: 'edit_note',
     description:
-      'Edit the version of a note that you read. Supply text for a whole replacement, or oldText and newText for one exact match. Use restoreVersion to restore earlier text while keeping the current path. To restore from Trash, set restoreFromTrash to true and pass the deleted version from list_notes with trash set to true.',
+      'Edit a note by workspaceId, fileId and version. Supply text for a whole replacement, or oldText and newText for one exact match. Use restoreVersion to restore earlier text at the current path. To restore from Trash, set restoreFromTrash to true and supply the deleted version. Published links can expose changed or restored text. Reports a stale version or a failed text match.',
     inputSchema: {
       type: 'object',
       oneOf: [
@@ -469,6 +472,7 @@ const editNote = writeTool(
         ),
       ],
     },
+    annotations: { destructiveHint: true, openWorldHint: true },
   },
   ['getFile', 'updateFile', 'getRevision', 'restoreFile', 'restoreRevision'],
   async (input, call) => {
@@ -529,11 +533,12 @@ const moveNote = writeTool(
   {
     name: 'move_note',
     description:
-      'Move or rename the version of a note that you read. Read the note again when its version changes.',
+      'Move or rename a note by workspaceId, fileId and current version. Give the destination path. This can add the note to or remove it from a published folder link. Reports an occupied path without overwriting a note.',
     inputSchema: objectSchema({ ...noteInput, path: pathSchema }, [
       ...noteKeys,
       'path',
     ]),
+    annotations: { destructiveHint: true, openWorldHint: true },
   },
   ['getFile', 'updateFile'],
   async (input, call) => {
@@ -577,8 +582,9 @@ const trashNote = writeTool(
   {
     name: 'move_note_to_trash',
     description:
-      'Move the version of a note that you read to Trash. Use edit_note with restoreFromTrash to undo this change. Read the note again when its version changes.',
+      'Move a note to recoverable Trash by workspaceId, fileId and current version. Existing published links cannot open the note while it is in Trash. Reports a stale version without moving the note.',
     inputSchema: objectSchema(noteInput, noteKeys),
+    annotations: { destructiveHint: true, openWorldHint: true },
   },
   ['getFile', 'deleteFile'],
   (input, call) => moveNoteToTrash(input, call),
@@ -588,12 +594,12 @@ const deleteNote = writeTool(
     name: 'delete_note',
     title: 'Move a note to or from Trash',
     description:
-      'Move a note version to Trash. Set action to restore and use the deleted version from list_notes with trash set to true to bring it back. Repeat the same input to retry a lost response.',
+      'Move a note to Trash by workspaceId, fileId and version. Set action to restore and supply the deleted version to bring it back. Published links can expose the restored note. Repeat the same input to retry a lost response. Reports a stale version without making the change.',
     inputSchema: objectSchema(
       { ...noteInput, action: { enum: ['trash', 'restore'] } },
       noteKeys,
     ),
-    annotations: { destructiveHint: true },
+    annotations: { destructiveHint: true, openWorldHint: true },
   },
   ['getFile', 'deleteFile', 'getMutationReceipt', 'getRevision', 'restoreFile'],
   async (input, call, grantId) => {

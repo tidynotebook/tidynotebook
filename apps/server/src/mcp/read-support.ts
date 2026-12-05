@@ -207,11 +207,13 @@ export function readTool(
     ...outputSchema,
     ...($schema === undefined ? {} : { $schema }),
   });
+  const title = definition.title ?? toolTitle(definition.name);
   return {
     definition: {
       ...definition,
-      title: definition.title ?? toolTitle(definition.name),
+      title,
       annotations: {
+        title,
         readOnlyHint: true,
         destructiveHint: false,
         idempotentHint: true,

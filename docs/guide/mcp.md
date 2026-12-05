@@ -171,8 +171,10 @@ or connected apps.
 
 Ask the assistant to publish a specific note. `publish_note` takes its
 `workspaceId` and `fileId` and returns a read-only share URL and a
-`publicationId`. Anyone with the URL can open the note unless you set a
-password. You can set an expiry time in `expiresAt`.
+`publicationId`. Anyone with that URL can open the note. Set an expiry time
+with `expiresAt`. Create password-protected links in the Tidy Notebook app.
+If a connected app sends the old `password` input, the call returns an error
+before it creates a link.
 
 `list_published_links` lists link records in a workspace you own or
 administer. It shows link IDs and settings. The share URL appears only when

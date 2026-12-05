@@ -74,11 +74,8 @@ await test('note writes declare their contract operations and annotations', () =
     assert.equal(entry.scope, 'notes:write');
     assert.deepEqual(entry.operations, operations);
     assert.equal(entry.definition.annotations?.readOnlyHint, false);
-    assert.equal(
-      entry.definition.annotations?.destructiveHint,
-      name === 'edit_note' || name === 'move_note_to_trash',
-    );
-    assert.equal(entry.definition.annotations?.openWorldHint, false);
+    assert.equal(entry.definition.annotations?.destructiveHint, true);
+    assert.equal(entry.definition.annotations?.openWorldHint, true);
     assert.equal(entry.definition.outputSchema?.type, 'object');
   }
 });

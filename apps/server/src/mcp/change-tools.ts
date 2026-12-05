@@ -20,7 +20,7 @@ export const listChanges = {
     {
       name: 'list_changes',
       description:
-        'Read ordered note and task changes in a workspace. Give since as an ISO date and time with a time zone to start from the past. Or pass a saved nextCursor to continue. With neither, save the returned cursor to poll for future changes. Use area notes or tasks to limit the result. Keep using the same area with the cursor.',
+        'Read ordered note and task changes in workspaceId. Give since as an ISO date and time with a time zone, or pass a saved nextCursor as cursor. With neither, the returned cursor starts at the current position. Use area notes or tasks to limit the result and keep the same area with the cursor. Reports expired history or an invalid cursor.',
       inputSchema: objectSchema(
         {
           workspaceId: idSchema,

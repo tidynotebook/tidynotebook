@@ -3552,11 +3552,6 @@
           "type": "string",
           "format": "date-time",
           "maxLength": 64
-        },
-        "password": {
-          "type": "string",
-          "minLength": 15,
-          "maxLength": 512
         }
       },
       "required": ["workspaceId", "fileId"]
