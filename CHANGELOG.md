@@ -7,6 +7,20 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.35.8 - 2026-12-06
+
+### Fixed
+
+- Resume sign-in, sync, and other database requests faster after a PostgreSQL restart. Return a retryable HTTP 503 response when a database outage prevents a request from finishing. ([PR 840](https://github.com/tidynotebook/tidynotebook/pull/840))
+- Keep a sent sign-up verification link valid if the browser cannot continue setup. If the account is verified but the browser cannot start a session, the user can sign in. ([PR 840](https://github.com/tidynotebook/tidynotebook/pull/840))
+- Stop a workspace ZIP download if the database connection drops during the download. Give a retry response if another export is preparing the task data for the same workspace. ([PR 840](https://github.com/tidynotebook/tidynotebook/pull/840))
+- Recheck access to a private attachment after its stream opens. Return HTTP 404 if the member lost access while the stream was opening. ([PR 840](https://github.com/tidynotebook/tidynotebook/pull/840))
+
+### Operator changes
+
+- Use a separate database connection for readiness. Core requires schema version 70 and may open up to 42 PostgreSQL connections per serving replica. ([PR 840](https://github.com/tidynotebook/tidynotebook/pull/840))
+- Use the migration lock connection for the whole migration. Read candidate notes in batches and release the workspace write lock after each note, so users can keep saving during a rolling upgrade. ([PR 840](https://github.com/tidynotebook/tidynotebook/pull/840))
+
 ## 0.35.7 - 2026-12-06
 
 ### Fixed
