@@ -1866,6 +1866,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
           }
         }
       }

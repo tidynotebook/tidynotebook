@@ -5,10 +5,12 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import pg from 'pg';
 import {
   configureClient,
   createOwner,
   getAccount,
+  getAuthSession,
   getSetupStatus,
   listFiles,
   listWorkspaces,
@@ -249,6 +251,35 @@ await test('no auth answer hands the session token to page script', async () => 
   assert.equal('token' in record, false);
   // The parts the client needs are still there.
   assert.ok('id' in held && typeof held.id === 'string');
+});
+
+await test('the public session lookup reports a connection failure after rate limiting', async (t) => {
+  const query: unknown = Reflect.get(pg.Pool.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  t.mock.method(
+    pg.Pool.prototype,
+    'query',
+    function (this: pg.Pool, ...args: unknown[]) {
+      const config = args[0];
+      if (
+        config !== null &&
+        typeof config === 'object' &&
+        'text' in config &&
+        typeof config.text === 'string' &&
+        config.text.includes('from "auth_session"')
+      ) {
+        throw Object.assign(new Error('Test connection stopped.'), {
+          code: '57P01',
+        });
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const result = await getAuthSession({
+    headers: { origin: 'http://127.0.0.1', cookie: ownerCookie },
+  });
+  assert.equal(responseOf(result.response).status, 503);
+  assert.equal(problemCode(result.error), 'storage_unavailable');
 });
 
 await test('the bootstrap command refuses to create a second account', async () => {

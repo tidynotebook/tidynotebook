@@ -285,7 +285,7 @@ export function trashRepository(
         if (failure?.code === '42501') {
           return fail('forbidden');
         }
-        throw operational(error);
+        throw operational(error, client);
       }
     },
   };

@@ -7569,6 +7569,10 @@ export type GetAuthSessionErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type GetAuthSessionError = GetAuthSessionErrors[keyof GetAuthSessionErrors];

@@ -53,6 +53,7 @@ import {
   oauthScopeAllowed,
   oauthConsentScopeAllowed,
   isOperationalError,
+  OperationalError,
   passwordBounds,
   productName,
 } from '@notesapp/core';
@@ -79,6 +80,7 @@ import {
   oauthConsentTransaction,
   oauthConsentClientExists,
   isOAuthGrantLimit,
+  isDatabaseUnavailable,
   seedOAuthResource,
   authAccount,
   authRateLimit,
@@ -263,6 +265,7 @@ const newPasswordPaths = new Set([
 
 /** The code of the refusal of a session for a disabled or removed account. */
 const accountUnavailableCode = 'ACCOUNT_UNAVAILABLE';
+const sessionStorageUnavailableCode = 'SESSION_STORAGE_UNAVAILABLE';
 
 /** How long the link of a password reset works, in hours (record 0141). */
 export const resetLifetimeHours = 1;
@@ -594,6 +597,20 @@ function buildAuth(
             code: breachedPasswordCode,
           });
       }),
+      // Better Auth serializes session lookup errors before the adapter sees them.
+      after: createAuthMiddleware(
+        async (ctx): Promise<Response | undefined> => {
+          if (
+            ctx.request &&
+            ctx.path === '/get-session' &&
+            isDatabaseUnavailable(ctx.context.returned)
+          )
+            return Response.json(
+              { code: sessionStorageUnavailableCode },
+              { status: 503 },
+            );
+        },
+      ),
     },
     databaseHooks: {
       session: {
@@ -860,6 +877,8 @@ export function authProblemCode(
   // person can do: open the link of the sign-up, or ask an administrator.
   if (libraryCode === 'EMAIL_NOT_VERIFIED') return 'address_unverified';
   if (libraryCode === accountUnavailableCode) return 'account_unavailable';
+  if (status === 503 && libraryCode === sessionStorageUnavailableCode)
+    return 'storage_unavailable';
   if (libraryCode === 'invalid_signature') return 'oauth_request_invalid';
   if (status === 401) return 'unauthenticated';
   if (status === 403) return 'forbidden';
@@ -1246,7 +1265,19 @@ export function createAuthProtocol(
             unavailable ? 503 : 500,
           );
         }
-      } else response = await auth.handler(webRequest);
+      } else
+        // The database-backed rate limiter can fail before the route runs.
+        response = await auth.handler(webRequest).catch((error: unknown) => {
+          if (
+            path === `${authBasePath}/get-session` &&
+            isDatabaseUnavailable(error)
+          )
+            throw new OperationalError(
+              'unavailable',
+              'The session store is temporarily unavailable.',
+            );
+          throw error;
+        });
       const headers: [string, string][] = [];
       for (const [name, value] of response.headers) {
         if (name.toLowerCase() === 'set-cookie') continue;
@@ -1369,9 +1400,11 @@ export function createAuthProtocol(
             code,
             status: response.status,
             detail:
-              code === 'oauth_request_invalid'
-                ? 'This access request is not valid. Go back to the client and connect again.'
-                : 'The authentication endpoint refused the request.',
+              code === 'storage_unavailable'
+                ? 'The session store is temporarily unavailable.'
+                : code === 'oauth_request_invalid'
+                  ? 'This access request is not valid. Go back to the client and connect again.'
+                  : 'The authentication endpoint refused the request.',
             instance: request.url.split('?')[0] ?? request.url,
             requestId: request.id,
           }),

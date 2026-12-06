@@ -13,6 +13,7 @@ import {
   configureClient,
   createApiKey,
   createOwner,
+  getAuthSession,
   getChanges,
   getReadiness,
   listWorkspaces,
@@ -134,16 +135,27 @@ async function databaseProxy(port: number) {
 
 type Sample = {
   readonly status: number;
+  readonly code: string | null;
   readonly start: number;
   readonly end: number;
 };
 
-type Request = (signal: AbortSignal) => Promise<{ response?: Response }>;
+type Request = (signal: AbortSignal) => Promise<{
+  response?: Response;
+  error?: unknown;
+}>;
 
 async function sample(request: Request): Promise<Sample> {
   const start = performance.now();
-  const { response } = await request(AbortSignal.timeout(6000));
-  return { status: response?.status ?? 0, start, end: performance.now() };
+  const { response, error } = await request(AbortSignal.timeout(6000));
+  const code =
+    error !== null &&
+    typeof error === 'object' &&
+    'code' in error &&
+    typeof error.code === 'string'
+      ? error.code
+      : null;
+  return { status: response?.status ?? 0, code, start, end: performance.now() };
 }
 
 function monitor(name: string, concurrency: number, request: Request) {
@@ -292,6 +304,9 @@ await test(
       monitor('Readiness', 1, (signal) => getReadiness({ signal })),
       monitor('API key', 2, changes(authorization)),
       monitor('Browser session', 2, changes(headers)),
+      monitor('Public session endpoint', 1, (signal) =>
+        getAuthSession({ headers, signal }),
+      ),
     ];
     for (const { done } of monitors) cleanup.defer(done);
     const lanes = monitors.flatMap(({ name, workers }) =>
@@ -366,12 +381,17 @@ await test(
       t.diagnostic(
         `${name} recovered in ${recoveryMs} ms. Longest failed request was ${longestFailureMs} ms.`,
       );
-      assert.ok(failed.length > 0, `${name} did not observe the outage.`);
       assert.deepEqual(
         samples.filter(({ status }) => status !== 200 && status !== 503),
         [],
         `${name} returned an unexpected response.`,
       );
+      assert.ok(failed.length > 0, `${name} did not observe the outage.`);
+      if (name !== 'Readiness')
+        assert.ok(
+          failed.every(({ code }) => code === 'storage_unavailable'),
+          name,
+        );
       assert.ok(
         recoveryMs <= (name === 'Readiness' ? 1000 : 1250),
         `${name} recovery took ${recoveryMs} ms.`,

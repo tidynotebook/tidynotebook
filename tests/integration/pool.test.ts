@@ -97,7 +97,7 @@ await test('a pool keeps working after the database ends a checked-out connectio
   }
 });
 
-await test('a workspace transaction reports a disconnect between statements as unavailable', async (context) => {
+await test('the sync feed reports a disconnect between statements as unavailable', async (context) => {
   const accountId = randomUUID();
   const workspaceId = randomUUID();
   await seedWorkspace(database, workspaceId, [{ accountId, role: 'owner' }]);
@@ -119,10 +119,11 @@ await test('a workspace transaction reports a disconnect between statements as u
   const actor = memberActor(accountId, workspaceId);
   try {
     await assert.rejects(
-      store.transact(actor, workspaceId, async () => {
+      store.transact(actor, workspaceId, async (tx) => {
         assert.ok(disconnected);
         await endEverySession();
         await disconnected;
+        return tx.syncChanges('0', 1);
       }),
       (error) =>
         error instanceof OperationalError && error.kind === 'unavailable',

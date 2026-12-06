@@ -171,6 +171,6 @@ export async function withAcceptSavepoint<T>(
     await client.query('rollback to savepoint notesapp_accept');
     const mapped = onError(error);
     if (mapped !== null) return mapped;
-    throw operational(error);
+    throw operational(error, client);
   }
 }
