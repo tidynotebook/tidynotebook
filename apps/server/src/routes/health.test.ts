@@ -292,6 +292,7 @@ function storeWithProbe(probe: () => Promise<boolean>): ObjectStore {
     declaredSize: refuse,
     writePart: refuse,
     listParts: refuse,
+    lastUploadActivity: refuse,
     completeUpload: refuse,
     abortUpload: refuse,
     uploadSession: refuse,
