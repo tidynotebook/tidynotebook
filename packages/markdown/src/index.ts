@@ -50,6 +50,7 @@ export type {
 export {
   mapRelativeReferences,
   migrateLegacyReferences,
+  prepareLegacyReferenceMigration,
   portableRelativePath,
   rewriteRelativeReferences,
 } from './rewrite.ts';

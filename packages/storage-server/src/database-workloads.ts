@@ -39,16 +39,6 @@ export const databaseWorkloads = {
   oauth: { lockTimeoutMs: 2000, statementTimeoutMs: 5000 },
   oauthConsentLock: { lockTimeoutMs: 5000, statementTimeoutMs: 5500 },
   importStart: { lockTimeoutMs: 30_000, statementTimeoutMs: 32_000 },
-  migration: {
-    lockTimeoutMs: 250,
-    statementTimeoutMs: 120_000,
-    minimumStatement: true,
-  },
-  migrationMaintenance: {
-    lockTimeoutMs: 110_000,
-    statementTimeoutMs: 120_000,
-    minimumStatement: true,
-  },
   migrationLock: { lockTimeoutMs: 5000, statementTimeoutMs: 6000 },
 } as const;
 

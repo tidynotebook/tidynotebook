@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import pg from 'pg';
 import { commitChangeset, listBacklinks, readFile } from '@notesapp/core';
 import { readDocumentText } from '@notesapp/note-document';
 import {
@@ -9,6 +10,9 @@ import {
   migrateNoteDocuments,
   migratePortableMarkdown,
   openWorkspaceStore,
+  runMigrations,
+  testAuthPassword,
+  testRuntimePassword,
 } from '@notesapp/storage-server';
 import {
   changeset,
@@ -339,6 +343,87 @@ for (const [kind, tail] of refusedTails) {
     if (kept.ok) assert.equal(kept.value.head?.revisionId, refused.id);
   });
 }
+
+await test('the migration reads bounded Markdown batches without a query deadline', async (t) => {
+  const workspaceId = randomUUID();
+  const accountId = randomUUID();
+  await seedWorkspace(database, workspaceId, [{ accountId, role: 'owner' }]);
+  const actor = memberActor(accountId, workspaceId);
+  const id = (n: number) =>
+    `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const notes = Array.from({ length: 18 }, (_, n) =>
+    revision({
+      fileId: id(n + 1),
+      path: `note-${String(n + 1)}.md`,
+      text:
+        n === 0
+          ? `[Last](/notes/${id(18)})\n`
+          : n === 17
+            ? `[First](/notes/${id(1)})\n`
+            : '# Note\n',
+    }),
+  );
+  const seeded = await commitChangeset(
+    store,
+    actor,
+    changeset(workspaceId, notes),
+    'bounded-markdown-scan',
+  );
+  assert.equal(seeded.ok, true, JSON.stringify(seeded));
+  const sql = await openSession(database.migrationUrl);
+  t.after(() => sql.close());
+  await sql.query(`create function test_slow_markdown_scan() returns int language plpgsql as $$
+    begin
+      if current_setting('statement_timeout') <> '0' then
+        raise exception 'Markdown scan has a statement deadline';
+      end if;
+      perform pg_sleep(1.1);
+      return 1;
+    end $$`);
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let pages = 0;
+  t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const text = args[0];
+      if (
+        typeof text === 'string' &&
+        text.includes('head_revision_id,') &&
+        text.includes("m.role = 'owner'")
+      ) {
+        pages += 1;
+        if (pages === 1)
+          return Reflect.apply(query, this, [
+            text.replace(
+              'from files f',
+              'from files f cross join test_slow_markdown_scan()',
+            ),
+            ...args.slice(1),
+          ]);
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const url = new URL(database.migrationUrl);
+  url.searchParams.set('query_timeout', '50');
+  url.searchParams.set('options', '-c statement_timeout=100');
+  await runMigrations({
+    databaseUrl: url.href,
+    documents: createDocumentService(),
+    runtimePassword: testRuntimePassword,
+    authPassword: testAuthPassword,
+  });
+  assert.ok(
+    pages >= 3,
+    `Expected multiple Markdown batches, observed ${String(pages)} queries.`,
+  );
+  const first = await readFile(store, actor, workspaceId, id(1));
+  const last = await readFile(store, actor, workspaceId, id(18));
+  assert.equal(first.ok && first.value.head?.text, '[Last](note-18.md)\n');
+  assert.equal(last.ok && last.value.head?.text, '[First](note-1.md)\n');
+});
 
 await store.close();
 await database.destroy();

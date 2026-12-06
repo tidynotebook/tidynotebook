@@ -141,8 +141,23 @@ export function migrateLegacyReferences(
   sourcePath: string,
   references: LegacyReferenceMap,
 ): PortableMigration {
-  const replacements: Replacement[] = [];
-  const deadReferences: string[] = [];
+  return prepareLegacyReferenceMigration(source, sourcePath).rewrite(
+    references,
+  );
+}
+
+export function prepareLegacyReferenceMigration(
+  source: string,
+  sourcePath: string,
+) {
+  const noteIds = new Set<string>();
+  const attachmentIds = new Set<string>();
+  const links: {
+    readonly kind: 'note' | 'attachment';
+    readonly id: string;
+    readonly url: string;
+    readonly range: ReturnType<typeof linkDestinationRange>;
+  }[] = [];
   const shift = source.startsWith('\ufeff') ? 1 : 0;
   visit(parseMarkdown(source, { trackDestinations: true }), (node) => {
     if (
@@ -152,29 +167,43 @@ export function migrateLegacyReferences(
     )
       return;
     const target = classifyUrl(node.url, sourcePath);
-    const targetPath =
-      target.kind === 'note'
-        ? references.notes.get(target.id)
-        : target.kind === 'attachment'
-          ? references.attachments.get(target.id)
-          : undefined;
     if (target.kind !== 'note' && target.kind !== 'attachment') return;
-    if (targetPath === undefined) {
-      deadReferences.push(node.url);
-      return;
-    }
-    const hash = node.url.indexOf('#');
-    const fragment = hash === -1 ? '' : node.url.slice(hash);
-    const range = linkDestinationRange(node, shift);
-    if (!range) return;
-    replacements.push({
-      ...range,
-      text: `${portableRelativePath(sourcePath, targetPath)}${fragment}`,
+    const ids = target.kind === 'note' ? noteIds : attachmentIds;
+    ids.add(target.id);
+    links.push({
+      kind: target.kind,
+      id: target.id,
+      url: node.url,
+      range: linkDestinationRange(node, shift),
     });
   });
   return {
-    text: rewrite(source, replacements),
-    count: replacements.length,
-    deadReferences,
+    noteIds,
+    attachmentIds,
+    rewrite: (references: LegacyReferenceMap): PortableMigration => {
+      const replacements: Replacement[] = [];
+      const deadReferences: string[] = [];
+      for (const { kind, id, url, range } of links) {
+        const paths =
+          kind === 'note' ? references.notes : references.attachments;
+        const targetPath = paths.get(id);
+        if (targetPath === undefined) {
+          deadReferences.push(url);
+          continue;
+        }
+        if (!range) continue;
+        const hash = url.indexOf('#');
+        const fragment = hash === -1 ? '' : url.slice(hash);
+        replacements.push({
+          ...range,
+          text: `${portableRelativePath(sourcePath, targetPath)}${fragment}`,
+        });
+      }
+      return {
+        text: rewrite(source, replacements),
+        count: replacements.length,
+        deadReferences,
+      };
+    },
   };
 }

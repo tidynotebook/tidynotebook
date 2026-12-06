@@ -20,9 +20,11 @@ import {
   startSnapshot,
 } from '@notesapp/api-client';
 import { createApp, loadServerConfig } from '@notesapp/server';
+import { OperationalError } from '@notesapp/core';
 import {
   authRole,
   createDocumentService,
+  openPool,
   openWorkspaceStore,
   runMigrations,
   runtimeRole,
@@ -31,7 +33,12 @@ import {
   withCredentials,
 } from '@notesapp/storage-server';
 import pg from 'pg';
-import { testServerUrl } from './support/database.ts';
+import {
+  databaseWorkloads,
+  type ServerQueryLimits,
+} from '../../packages/storage-server/dist/database-workloads.js';
+import { openTaskArchive } from '../../packages/storage-server/dist/task-archive.js';
+import { memberActor, openSession, testServerUrl } from './support/database.ts';
 import { testEnvironment } from './support/server.ts';
 
 const exec = promisify(execFile);
@@ -77,6 +84,130 @@ async function acceptedAt(connectionString: string): Promise<number | null> {
     await client.end();
   }
 }
+
+await test(
+  'PostgreSQL 16 stops a held cursor before the client can retry',
+  { timeout: 75_000 },
+  async (t) => {
+    await using cleanup = new AsyncDisposableStack();
+    const image =
+      'postgres@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37';
+    const container = `notesapp-restart-${randomUUID()}`;
+    await exec('docker', ['pull', image], { cwd: repo, timeout: 45_000 });
+    await docker(
+      'run',
+      '--detach',
+      '--name',
+      container,
+      '--publish',
+      `${host}::5432`,
+      '--env',
+      'POSTGRES_PASSWORD=postgres_test',
+      '--tmpfs',
+      '/var/lib/postgresql/data',
+      image,
+    );
+    cleanup.defer(async () => {
+      await docker('rm', '--force', '--volumes', container);
+    });
+    const published = await docker('port', container, '5432/tcp');
+    const url = `postgres://postgres:postgres_test@${published}/postgres`;
+    await until('PostgreSQL 16', async () => (await acceptedAt(url)) !== null);
+    const observer = await openSession(url);
+    cleanup.defer(() => observer.close());
+    const version = await observer.query<{ server_version: string }>(
+      'show server_version',
+    );
+    assert.match(version[0]?.server_version ?? '', /^16\./);
+    await observer.query(
+      "create role export_test login password 'export_test_password'",
+    );
+    const runtime = withCredentials(url, 'export_test', 'export_test_password');
+    for (const escalate of [false, true]) {
+      await t.test(
+        escalate
+          ? 'terminates a backend that ignores cancel'
+          : 'cancels the backend through a separate session',
+        async (subtest) => {
+          const workloads: Readonly<{ exportCursor: ServerQueryLimits }> =
+            databaseWorkloads;
+          subtest.mock.property(workloads, 'exportCursor', {
+            lockTimeoutMs: 50,
+            statementTimeoutMs: 100,
+          });
+          const pool = openPool({ connectionString: runtime, max: 1 });
+          const control = openPool({ connectionString: runtime, max: 1 });
+          subtest.after(async () => {
+            await Promise.all([pool.end(), control.end()]);
+          });
+          const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+          assert.ok(typeof query === 'function');
+          let cursorPid: unknown;
+          let controlPid: unknown;
+          let terminated = false;
+          subtest.mock.method(
+            pg.Client.prototype,
+            'query',
+            function (this: pg.Client, ...args: unknown[]) {
+              const sql = args[0];
+              if (typeof sql === 'string') {
+                if (sql.startsWith('declare export_tasks')) {
+                  cursorPid = Reflect.get(this, 'processID');
+                  return Reflect.apply(query, this, [
+                    `declare export_tasks scroll cursor with hold for
+               select 1 as section, '{}'::text as value from pg_sleep(5)
+               where $1::uuid is not null`,
+                    ...args.slice(1),
+                  ]);
+                }
+                if (
+                  sql.includes("set_config('client_connection_check_interval'")
+                )
+                  return Reflect.apply(query, this, [
+                    sql.replace("'100ms'", "'10s'"),
+                    ...args.slice(1),
+                  ]);
+                if (sql.startsWith('select pg_cancel_backend(pid)')) {
+                  controlPid = Reflect.get(this, 'processID');
+                  if (escalate)
+                    return Reflect.apply(query, this, [
+                      sql.replace('pg_cancel_backend(pid)', 'false'),
+                      ...args.slice(1),
+                    ]);
+                }
+                if (sql.startsWith('select pg_terminate_backend(pid,'))
+                  terminated = true;
+              }
+              return Reflect.apply(query, this, args);
+            },
+          );
+          const workspaceId = randomUUID();
+          await assert.rejects(
+            openTaskArchive(
+              pool,
+              control,
+              memberActor(randomUUID(), workspaceId),
+              workspaceId,
+            ),
+            (error) =>
+              error instanceof OperationalError && error.kind === 'unavailable',
+          );
+          assert.equal(typeof cursorPid, 'number');
+          assert.equal(typeof controlPid, 'number');
+          assert.notEqual(cursorPid, controlPid);
+          assert.equal(terminated, escalate);
+          assert.deepEqual(
+            await observer.query(
+              'select pid from pg_stat_activity where pid = $1',
+              [cursorPid],
+            ),
+            [],
+          );
+        },
+      );
+    }
+  },
+);
 
 async function databaseProxy(port: number) {
   const sockets = new Set<Socket>();

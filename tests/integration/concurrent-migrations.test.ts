@@ -155,9 +155,7 @@ await test('losing the migration lock stops data maintenance', async (t) => {
         lockPid = Reflect.get(this, 'processID');
       if (typeof sql === 'string') {
         if (
-          sql.includes(
-            "join memberships m on m.workspace_id = f.workspace_id and m.role = 'owner'",
-          )
+          sql.includes("m.workspace_id = f.workspace_id and m.role = 'owner'")
         )
           portableStarted.resolve();
         if (sql.includes('select 1 from note_documents d')) documentReads += 1;

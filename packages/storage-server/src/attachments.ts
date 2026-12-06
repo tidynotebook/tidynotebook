@@ -25,6 +25,10 @@ import type {
   AttachmentObjectRecord,
 } from '@notesapp/core';
 import { OperationalError } from '@notesapp/core';
+import {
+  clientQueryDeadline,
+  databaseWorkloads,
+} from './database-workloads.ts';
 import { storedAttachmentState, storedMediaType } from './attachment-row.ts';
 import { attachmentObjects } from './schema.ts';
 import {
@@ -239,6 +243,16 @@ export function openAttachmentStore(
     ...(options.statementTimeoutMs === undefined
       ? {}
       : { statement_timeout: options.statementTimeoutMs }),
+  });
+  const archiveControl = openPool({
+    connectionString: databaseUrl,
+    max: poolSizes.archiveControl,
+    idleTimeoutMillis: 1000,
+    connectionTimeoutMillis: defaultConnectionTimeoutMs,
+    usePoolTimeouts: true,
+    statement_timeout: databaseWorkloads.standard.statementTimeoutMs,
+    lock_timeout: databaseWorkloads.standard.lockTimeoutMs,
+    query_timeout: clientQueryDeadline(0, databaseWorkloads.standard),
   });
 
   /**
@@ -550,7 +564,7 @@ export function openAttachmentStore(
     },
 
     taskArchive: (actor, workspaceId) =>
-      openTaskArchive(pool, actor, workspaceId),
+      openTaskArchive(pool, archiveControl, actor, workspaceId),
 
     async archivePlan(actor, workspaceId, after, limit, order = 'path') {
       return withClient(actor, workspaceId, async (client) => {
@@ -812,7 +826,7 @@ export function openAttachmentStore(
     },
 
     async close(): Promise<void> {
-      await pool.end();
+      await Promise.all([pool.end(), archiveControl.end()]);
     },
   };
 }

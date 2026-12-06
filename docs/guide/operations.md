@@ -397,13 +397,13 @@ when the migrations are complete, with no restart.
 
 Each serving replica can open up to 42 PostgreSQL connections. Four of
 these slots are for import locks. An import lock connection closes after
-one second idle.
+one second idle. One slot is for stopping timed-out export cursors.
 
 During the schema migration, each database lock has a timeout of 250
-milliseconds. Each schema statement has a default limit of 120 seconds. For
-a large upgrade, set a longer PostgreSQL `statement_timeout` in the migration
-connection options, for example `options=-c%20statement_timeout%3D10min`.
-Core gives the client the same limit plus time for the reply. A second
+milliseconds. You can set a PostgreSQL `statement_timeout` for schema
+statements in the migration connection options. Core reads Markdown in
+batches, without a fixed deadline. TCP keepalive detects a lost connection
+and PostgreSQL stops the work on that session. A second
 migration run retries its five-second wait for the session lock while
 PostgreSQL responds. On a schema lock timeout or a deadlock, Core rolls
 back the pending schema changes and retries them together. It makes up to

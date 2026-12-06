@@ -18,7 +18,12 @@ import type { DocumentService } from '@notesapp/core';
 import { createDocumentService } from './document-service.ts';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import type pg from 'pg';
-import { openPool, restoreQueryWorkload, setQueryWorkload } from './pool.ts';
+import {
+  readDatabaseTimeouts,
+  writeDatabaseTimeouts,
+} from './database-workloads.ts';
+import { withMigrationSession } from './migration-session.ts';
+import { setQueryWorkload } from './pool.ts';
 import { migrateTaskTimeZones } from './task-time-zones.ts';
 import {
   assertProfileDatabase,
@@ -131,8 +136,13 @@ async function setRolePassword(
 async function migrateSchema(
   client: pg.PoolClient,
   folder: string,
+  statementTimeoutMs: number,
 ): Promise<void> {
-  const previous = await setQueryWorkload(client, 'migration', false);
+  await writeDatabaseTimeouts(
+    client,
+    { lockTimeoutMs: 250, statementTimeoutMs },
+    false,
+  );
   const database = drizzle(client);
   for (let attempt = 1; ; attempt += 1) {
     try {
@@ -150,7 +160,6 @@ async function migrateSchema(
       await setTimeout(schemaRetryDelayMs * 2 ** (attempt - 1));
     }
   }
-  await restoreQueryWorkload(client, previous, false);
 }
 
 /** What one migration run needs. */
@@ -197,55 +206,51 @@ export async function runMigrations(run: MigrationRun): Promise<void> {
       'Tidy Notebook: the runtime role and the identity role need different passwords.',
     );
   }
-  const pool = openPool({
-    connectionString: run.databaseUrl,
-    max: 1,
-    connectionTimeoutMillis: 10_000,
-  });
-  try {
-    const client = await pool.connect();
-    try {
-      await setQueryWorkload(client, 'migrationLock', false);
-      for (;;) {
-        try {
-          await client.query('select pg_advisory_lock($1::bigint)', [
-            migrationLockKey,
-          ]);
-          break;
-        } catch (error) {
-          const code = postgresFailure(error)?.code;
-          if (code !== '55P03' && code !== '57014') throw error;
-        }
+  await withMigrationSession(run.databaseUrl, async (client) => {
+    const { statementTimeoutMs } = await readDatabaseTimeouts(client);
+    await setQueryWorkload(client, 'migrationLock', false);
+    for (;;) {
+      try {
+        await client.query('select pg_advisory_lock($1::bigint)', [
+          migrationLockKey,
+        ]);
+        break;
+      } catch (error) {
+        const code = postgresFailure(error)?.code;
+        if (code !== '55P03' && code !== '57014') throw error;
       }
-      await setQueryWorkload(client, 'migrationMaintenance', false);
-      await migrateSchema(client, run.migrationsFolder ?? migrationsFolder());
-      for (const [role, password] of [
-        [runtimeRole, run.runtimePassword],
-        [authRole, run.authPassword],
-      ] as const) {
-        await setRolePassword(client, role, password);
-      }
-      const worker = await client.query<{ installed: boolean }>(
-        "select to_regprocedure('public.plan_due_schedules()') is not null as installed",
-      );
-      if (worker.rows[0]?.installed)
-        await setRolePassword(
-          client,
-          notificationWorkerRole,
-          notificationWorkerPassword(run.runtimePassword),
-        );
-
-      await migratePortableMarkdown(client, run.documents);
-      await migrateNoteDocuments(client, run.documents);
-      await migrateSearchIndex(client);
-      if (worker.rows[0]?.installed) await migrateTaskTimeZones(client);
-    } finally {
-      // The lock covers every migration step and ends with this session.
-      client.release(true);
     }
-  } finally {
-    await pool.end();
-  }
+    await migrateSchema(
+      client,
+      run.migrationsFolder ?? migrationsFolder(),
+      statementTimeoutMs,
+    );
+    await writeDatabaseTimeouts(
+      client,
+      { statementTimeoutMs: 0, lockTimeoutMs: 0 },
+      false,
+    );
+    for (const [role, password] of [
+      [runtimeRole, run.runtimePassword],
+      [authRole, run.authPassword],
+    ] as const) {
+      await setRolePassword(client, role, password);
+    }
+    const worker = await client.query<{ installed: boolean }>(
+      "select to_regprocedure('public.plan_due_schedules()') is not null as installed",
+    );
+    if (worker.rows[0]?.installed)
+      await setRolePassword(
+        client,
+        notificationWorkerRole,
+        notificationWorkerPassword(run.runtimePassword),
+      );
+
+    await migratePortableMarkdown(client, run.documents);
+    await migrateNoteDocuments(client, run.documents);
+    await migrateSearchIndex(client);
+    if (worker.rows[0]?.installed) await migrateTaskTimeZones(client);
+  });
 }
 
 /**

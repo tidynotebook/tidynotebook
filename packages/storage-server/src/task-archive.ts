@@ -1,10 +1,15 @@
 import type pg from 'pg';
-import type { Actor } from '@notesapp/core';
+import { setTimeout } from 'node:timers/promises';
+import { OperationalError, type Actor } from '@notesapp/core';
 import {
   databaseWorkloads,
   type ServerQueryLimits,
 } from './database-workloads.ts';
-import { restoreQueryWorkload, setQueryWorkload } from './pool.ts';
+import {
+  queryWithDeadlineCleanup,
+  restoreQueryWorkload,
+  setQueryWorkload,
+} from './pool.ts';
 import { operational } from './workspace-store/errors.ts';
 import {
   taskProjection,
@@ -16,9 +21,46 @@ export type TaskArchive = {
   close(): Promise<void>;
 };
 
+type Backend = { readonly pid: number; readonly started: string };
+
+async function stopCursor(
+  pool: pg.Pool,
+  backend: Backend,
+  disconnect: () => Promise<void>,
+): Promise<void> {
+  const connection = await pool.connect();
+  const target =
+    'from pg_stat_activity where pid = $1 and backend_start = $2::timestamptz';
+  const values = [backend.pid, backend.started];
+  const exists = async () =>
+    (await connection.query(`select pid ${target}`, values)).rows.length > 0;
+  try {
+    // An export and its cancellation use separate sessions of the same role.
+    // The backend start time keeps a reused PID outside the cancellation.
+    await connection.query(`select pg_cancel_backend(pid) ${target}`, values);
+    await disconnect();
+    const grace = performance.now() + 100;
+    while (await exists()) {
+      if (performance.now() >= grace) {
+        await connection.query(
+          `select pg_terminate_backend(pid, 500) ${target}`,
+          values,
+        );
+        if (await exists())
+          throw new Error('The export backend is still running.');
+        return;
+      }
+      await setTimeout(20);
+    }
+  } finally {
+    connection.release();
+  }
+}
+
 /** Commit freezes the cursor rows and releases their database snapshot before a download waits on its reader. */
 export async function openTaskArchive(
   pool: pg.Pool,
+  controlPool: pg.Pool,
   actor: Actor,
   workspaceId: string,
 ): Promise<TaskArchive> {
@@ -44,16 +86,31 @@ export async function openTaskArchive(
       [workspaceId],
     );
     const cursorReadLimits = await setQueryWorkload(client, 'exportCursor');
-    // PostgreSQL disables statement_timeout before persisting a held cursor
-    // at COMMIT. Older servers can detect a socket closed by our deadline.
-    await client.query(
-      `select case when current_setting('transaction_timeout', true) is not null
+    // PostgreSQL disables statement_timeout before persisting a held cursor at COMMIT.
+    const {
+      rows: [backend],
+    } = await client.query<Backend>(
+      `select pid, backend_start::text as started,
+              case when current_setting('transaction_timeout', true) is not null
                    then set_config('transaction_timeout', $1, true)
                    when current_setting('client_connection_check_interval', true) is not null
-                   then set_config('client_connection_check_interval', '100ms', true) end`,
+                   then set_config('client_connection_check_interval', '100ms', true) end
+       from pg_stat_activity where pid = pg_backend_pid()`,
       [`${String(databaseWorkloads.exportCursor.statementTimeoutMs)}ms`],
     );
-    await client.query('commit');
+    if (backend === undefined)
+      throw new Error('The export backend has no activity row.');
+    await queryWithDeadlineCleanup(client, 'commit', async (disconnect) => {
+      try {
+        await stopCursor(controlPool, backend, disconnect);
+      } catch {
+        // A retry is safe only after PostgreSQL confirms the old session is gone.
+        throw new OperationalError(
+          'unexpected',
+          'The export backend could not be cleared.',
+        );
+      }
+    });
     await restoreQueryWorkload(client, cursorReadLimits, false);
   } catch (error) {
     client.release(true);

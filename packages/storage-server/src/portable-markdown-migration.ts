@@ -8,9 +8,8 @@ import {
 } from '@notesapp/core';
 import {
   MarkdownLimitError,
-  migrateLegacyReferences,
-  type LegacyReferenceMap,
-  type PortableMigration,
+  markdownLimits,
+  prepareLegacyReferenceMigration,
 } from '@notesapp/markdown';
 import type pg from 'pg';
 import { withMigrationSession } from './migration-session.ts';
@@ -26,16 +25,17 @@ type LiveRow = {
   readonly account_id: string;
   readonly file_id: string;
   readonly path: string;
-  readonly kind: 'note' | 'attachment';
   readonly head_revision_id: string;
   readonly markdown: string | null;
 };
 
-type AttachmentRevisionRow = {
-  readonly workspace_id: string;
-  readonly revision_id: string;
+type ReferenceRow = {
+  readonly kind: 'note' | 'attachment';
+  readonly id: string;
   readonly path: string;
 };
+
+const noteBatchSize = 16;
 
 /**
  * The portable form of one note, or `null` when the grammar refuses it.
@@ -46,13 +46,9 @@ type AttachmentRevisionRow = {
  * text as it is, and the run goes on to the next note. One such note never
  * stops the server from starting.
  */
-function portableNote(
-  markdown: string,
-  path: string,
-  references: LegacyReferenceMap,
-): PortableMigration | null {
+function portableNote(markdown: string, path: string) {
   try {
-    return migrateLegacyReferences(markdown, path, references);
+    return prepareLegacyReferenceMigration(markdown, path);
   } catch (error) {
     if (error instanceof MarkdownLimitError) return null;
     throw error;
@@ -68,55 +64,63 @@ export async function migratePortableMarkdown(
     const store = workspaceTransactions(client, documents);
     let revisedNotes = 0;
     let deadReferences = 0;
-    const live = await client.query<LiveRow>(`
-      select f.workspace_id, m.account_id, f.id as file_id, f.path, f.kind,
-             f.head_revision_id, c.markdown
+    let after: readonly [string | null, string | null] = [null, null];
+    for (;;) {
+      const live = await client.query<LiveRow>(
+        `
+      select f.workspace_id, owner.account_id, f.id as file_id, f.path,
+             f.head_revision_id,
+             case when octet_length(c.markdown) <= $4 then c.markdown end as markdown
       from files f
-      join memberships m on m.workspace_id = f.workspace_id and m.role = 'owner'
+      join lateral (
+        select m.account_id from memberships m
+        where m.workspace_id = f.workspace_id and m.role = 'owner'
+        order by m.account_id limit 1
+      ) owner on true
       join revisions r
         on r.workspace_id = f.workspace_id and r.id = f.head_revision_id
       join contents c
         on c.workspace_id = r.workspace_id and c.digest = r.content_digest
-      where not f.deleted
-      order by f.workspace_id, f.path
-    `);
-    const attachmentRevisions = await client.query<AttachmentRevisionRow>(`
-      select r.workspace_id, r.id as revision_id, f.path
-      from revisions r
-      join files f
-        on f.workspace_id = r.workspace_id and f.id = r.file_id
-      where f.kind = 'attachment' and not f.deleted
-    `);
-    const workspaceIds = new Set(live.rows.map((row) => row.workspace_id));
-    for (const workspaceId of workspaceIds) {
-      const rows = live.rows.filter((row) => row.workspace_id === workspaceId);
-      const owner = rows[0]?.account_id;
-      if (owner === undefined) continue;
-      const notes = new Map(
-        rows
-          .filter((row) => row.kind === 'note')
-          .map((row) => [row.file_id, row.path]),
+      where f.kind = 'note' and not f.deleted
+        and ($1::uuid is null or (f.workspace_id, f.id) > ($1, $2::uuid))
+      order by f.workspace_id, f.id
+      limit $3`,
+        [...after, noteBatchSize, markdownLimits.maxInputBytes],
       );
-      const attachments = new Map(
-        attachmentRevisions.rows
-          .filter((row) => row.workspace_id === workspaceId)
-          .map((row) => [row.revision_id, row.path]),
-      );
-      const verified = verifyActor(owner, [
-        {
-          workspaceId,
-          actions: ['read', 'write', 'history', 'purge'],
-        },
-      ]);
-      if (!verified.ok)
-        throw new Error('Tidy Notebook: the migration owner is not valid.');
-      for (const row of rows) {
-        if (row.kind !== 'note' || row.markdown === null) continue;
-        const migrated = portableNote(row.markdown, row.path, {
-          notes,
-          attachments,
-        });
-        if (migrated === null) continue;
+      const last = live.rows.at(-1);
+      if (last === undefined) break;
+      after = [last.workspace_id, last.file_id];
+      for (const row of live.rows) {
+        if (row.markdown === null) continue;
+        const prepared = portableNote(row.markdown, row.path);
+        if (
+          prepared === null ||
+          prepared.noteIds.size + prepared.attachmentIds.size === 0
+        )
+          continue;
+        const workspaceId = row.workspace_id;
+        const targets = await client.query<ReferenceRow>(
+          `
+          select 'note' as kind, f.id, f.path
+          from files f
+          join revisions r on r.workspace_id = f.workspace_id and r.id = f.head_revision_id
+          where f.workspace_id = $1 and f.id = any($2::uuid[])
+            and f.kind = 'note' and not f.deleted
+          union all
+          select 'attachment', r.id, f.path
+          from revisions r
+          join files f on f.workspace_id = r.workspace_id and f.id = r.file_id
+          where r.workspace_id = $1 and r.id = any($3::uuid[])
+            and f.kind = 'attachment' and not f.deleted`,
+          [workspaceId, [...prepared.noteIds], [...prepared.attachmentIds]],
+        );
+        const notes = new Map<string, string>();
+        const attachments = new Map<string, string>();
+        for (const target of targets.rows) {
+          const paths = target.kind === 'note' ? notes : attachments;
+          paths.set(target.id, target.path);
+        }
+        const migrated = prepared.rewrite({ notes, attachments });
         for (const reference of migrated.deadReferences) {
           await client.query(
             `insert into portable_markdown_migration_report
@@ -128,6 +132,11 @@ export async function migratePortableMarkdown(
           deadReferences += 1;
         }
         if (migrated.count === 0) continue;
+        const verified = verifyActor(row.account_id, [
+          { workspaceId, actions: ['read', 'write', 'history', 'purge'] },
+        ]);
+        if (!verified.ok)
+          throw new Error('Tidy Notebook: the migration owner is not valid.');
         const outcome = await commitChangeset(
           store,
           verified.value,

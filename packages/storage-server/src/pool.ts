@@ -53,11 +53,12 @@ const fallbackStatementLimits = new WeakMap<pg.ClientBase, number>();
 
 type DeadlineClientConfig = pg.ClientConfig & {
   readonly usePoolTimeouts?: boolean;
+  readonly useQueryDeadlines?: boolean;
 };
 
 // pg-pool awaits this hook before it checks out the client.
 type DatabasePoolConfig = Omit<pg.PoolConfig, 'onConnect'> &
-  Pick<DeadlineClientConfig, 'usePoolTimeouts'> & {
+  Pick<DeadlineClientConfig, 'usePoolTimeouts' | 'useQueryDeadlines'> & {
     readonly onConnect?: (client: pg.ClientBase) => void | Promise<void>;
   };
 
@@ -101,19 +102,7 @@ export async function setQueryWorkload(
       local,
     );
   } else {
-    await applyQueryLimits(
-      client,
-      'minimumStatement' in limits
-        ? {
-            lockTimeoutMs: limits.lockTimeoutMs,
-            statementTimeoutMs: Math.max(
-              session?.statementTimeoutMs ?? 0,
-              limits.statementTimeoutMs,
-            ),
-          }
-        : limits,
-      local,
-    );
+    await applyQueryLimits(client, limits, local);
   }
   return previous;
 }
@@ -147,6 +136,8 @@ async function applyQueryLimits(
 }
 
 const batchSizes = new WeakMap<object, number>();
+type DeadlineCleanup = (disconnect: () => Promise<void>) => Promise<void>;
+const deadlineCleanups = new WeakMap<object, DeadlineCleanup>();
 
 /** Sends a trusted SQL batch in one round trip, with one budget per statement. */
 export function queryBatch(
@@ -155,6 +146,16 @@ export function queryBatch(
 ): Promise<unknown> {
   const query = { text: statements.join('; ') };
   batchSizes.set(query, statements.length);
+  return client.query(query);
+}
+
+export function queryWithDeadlineCleanup(
+  client: pg.PoolClient,
+  text: string,
+  cleanup: DeadlineCleanup,
+): Promise<unknown> {
+  const query = { text };
+  deadlineCleanups.set(query, cleanup);
   return client.query(query);
 }
 
@@ -203,9 +204,11 @@ async function readSessionLimits(client: pg.ClientBase): Promise<void> {
 
 class DeadlineClient extends pg.Client {
   readonly #configuredTimeoutMs: number | undefined;
+  readonly #useQueryDeadlines: boolean;
 
   constructor(config: DeadlineClientConfig = {}) {
-    const { connectionString, usePoolTimeouts, ...options } = config;
+    const { connectionString, usePoolTimeouts, useQueryDeadlines, ...options } =
+      config;
     const parsed = connectionString
       ? parseIntoClientConfig(connectionString)
       : {};
@@ -221,6 +224,7 @@ class DeadlineClient extends pg.Client {
         : {}),
     };
     super(clientOptions);
+    this.#useQueryDeadlines = useQueryDeadlines !== false;
     const configuredTimeout = Number(query_timeout);
     this.#configuredTimeoutMs =
       Number.isFinite(configuredTimeout) && configuredTimeout > 0
@@ -269,15 +273,20 @@ class DeadlineClient extends pg.Client {
         input !== null && typeof input === 'object'
           ? (batchSizes.get(input) ?? 1)
           : 1;
-      const timeoutMs =
-        clientQueryDeadline(
-          this.#configuredTimeoutMs ?? defaultQueryTimeoutMs,
-          {
-            ...sessionLimits.get(this),
-            ...checkoutLimits.get(this),
-            ...transactionLimits.get(this),
-          },
-        ) * statementCount;
+      const cleanup =
+        input !== null && typeof input === 'object'
+          ? deadlineCleanups.get(input)
+          : undefined;
+      const timeoutMs = this.#useQueryDeadlines
+        ? clientQueryDeadline(
+            this.#configuredTimeoutMs ?? defaultQueryTimeoutMs,
+            {
+              ...sessionLimits.get(this),
+              ...checkoutLimits.get(this),
+              ...transactionLimits.get(this),
+            },
+          ) * statementCount
+        : 0;
       const callback = args.at(-1);
       if (typeof callback === 'function') {
         this.#queryBeforeDeadline(
@@ -286,14 +295,20 @@ class DeadlineClient extends pg.Client {
           (error, result) => {
             Reflect.apply(callback, undefined, [error, result]);
           },
+          cleanup,
         );
         return;
       }
       return new Promise((resolve, reject) => {
-        this.#queryBeforeDeadline(args, timeoutMs, (error, result) => {
-          if (error) reject(error);
-          else resolve(result);
-        });
+        this.#queryBeforeDeadline(
+          args,
+          timeoutMs,
+          (error, result) => {
+            if (error) reject(error);
+            else resolve(result);
+          },
+          cleanup,
+        );
       });
     },
   });
@@ -302,33 +317,47 @@ class DeadlineClient extends pg.Client {
     args: unknown[],
     timeoutMs: number,
     done: (error: unknown, result?: unknown) => void,
+    cleanup: DeadlineCleanup | undefined,
   ): void {
     let expired = false;
-    const cancel = startQueryTimer(timeoutMs, () => {
-      expired = true;
-      const error = new Error(
-        'The database query did not finish before its deadline.',
-      );
-      connectionFailures.add(error);
-      disconnectedClients.add(this);
-      this.#recordQueryFailure(error);
-      // A server or network fault can leave the connection waiting for a reply.
-      // Closing an active client stops the wait and prevents its reuse.
-      void this.end().catch(() => undefined);
-      done(error);
-    });
+    const cancel =
+      timeoutMs === 0
+        ? undefined
+        : startQueryTimer(timeoutMs, () => {
+            expired = true;
+            const error = new Error(
+              'The database query did not finish before its deadline.',
+            );
+            connectionFailures.add(error);
+            disconnectedClients.add(this);
+            this.#recordQueryFailure(error);
+            if (cleanup !== undefined) {
+              void cleanup(() => this.end()).then(
+                () => done(error),
+                (failure: unknown) => {
+                  void this.end().catch(() => undefined);
+                  done(failure);
+                },
+              );
+              return;
+            }
+            // A server or network fault can leave the connection waiting for a reply.
+            // Closing an active client stops the wait and prevents its reuse.
+            void this.end().catch(() => undefined);
+            done(error);
+          });
     try {
       Reflect.apply(super.query.bind(this), undefined, [
         ...args,
         (error: unknown, result: unknown) => {
-          cancel();
+          cancel?.();
           if (expired) return;
           this.#recordQueryFailure(error);
           done(error, result);
         },
       ]);
     } catch (error) {
-      cancel();
+      cancel?.();
       this.#recordQueryFailure(error);
       throw error;
     }
@@ -395,6 +424,7 @@ class ClosingPool extends pg.Pool {
       Client: DeadlineClient,
       onConnect: async (client) => {
         await config.onConnect?.(client);
+        if (config.useQueryDeadlines === false) return;
         if (config.usePoolTimeouts === true) {
           const statementTimeoutMs = Number(config.statement_timeout) || 0;
           const lockTimeoutMs = Number(config.lock_timeout) || 0;
@@ -479,7 +509,8 @@ export const poolSizes = {
   identity: 10,
   content: 10,
   readiness: 1,
-  attachments: 5,
+  attachments: 4,
+  archiveControl: 1,
   coordination: 4,
   importLocks: 4,
   auth: 5,
