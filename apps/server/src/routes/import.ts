@@ -134,6 +134,7 @@ import {
 import { readText } from './files.ts';
 import {
   fileSource,
+  ArchiveSourceReadError,
   readArchiveDirectory,
   readArchiveEntry,
   type ArchiveEntry,
@@ -532,7 +533,11 @@ async function readDirectory(
     // The reader names each cause it knows (issue 243). Anything else that
     // it meets is an archive it cannot read, which is never a digest that
     // does not match.
-    if (error instanceof ArchiveRefusedError) throw error;
+    if (
+      error instanceof ArchiveRefusedError ||
+      error instanceof ArchiveSourceReadError
+    )
+      throw error;
     throw new ArchiveRefusedError(
       'archive_invalid',
       'The file is not a zip archive that this server can read.',
@@ -840,13 +845,17 @@ async function readImportStorage<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
-    if (isTemporaryObjectReadError(error))
-      throw new OperationalError(
+    throw importStorageFailure(error);
+  }
+}
+
+function importStorageFailure(error: unknown): unknown {
+  return isTemporaryObjectReadError(error)
+    ? new OperationalError(
         'unavailable',
         'The archive object is temporarily unavailable.',
-      );
-    throw error;
-  }
+      )
+    : error;
 }
 
 async function joinImportUpload(
@@ -1210,7 +1219,7 @@ export function createImportHandlers(
         if (handle === null) throw noImport();
         try {
           const written = openLocalArchive
-            ? (await handle.stat()).size
+            ? (await readImportStorage(() => handle.stat())).size
             : await readImportStorage(async () => {
                 const stream = await objects.read(sourceKey, lease.signal);
                 if (stream === null) throw noImport();
@@ -1260,11 +1269,15 @@ export function createImportHandlers(
         if (error instanceof NotFoundError) return await savedOrNotFound();
         if (error instanceof ArchiveCommitUnknownError) throw error;
         if (!(error instanceof ImportIncompleteError)) lease.assertHeld();
+        const failure =
+          error instanceof ArchiveSourceReadError
+            ? importStorageFailure(error.cause)
+            : error;
         terminal ||=
           copiedArchive &&
-          (error instanceof ImportIncompleteError ||
-            classifyError(error).status < 500);
-        throw error;
+          (failure instanceof ImportIncompleteError ||
+            classifyError(failure).status < 500);
+        throw failure;
       } finally {
         const runDelete = async (entry: ArchiveDelete): Promise<boolean> => {
           try {
@@ -1321,21 +1334,21 @@ export function createImportHandlers(
             }
           }
           if (!committed && !terminal) return;
-          const entries = (['session', 'marker', 'object'] as const).map(
-            (action) => ({ key, action, sessionId }),
-          );
-          const results = await Promise.all(entries.map(runDelete));
-          const sessionRemoved = results[0];
-          // An unconfirmed multipart abort can still leave a late intake.
-          await Promise.all(
-            entries.map(async (entry, index) => {
-              if (
-                results[index] &&
-                (entry.action !== 'object' || sessionRemoved)
-              )
-                await acknowledge(entry);
-            }),
-          );
+          const session = { key, action: 'session', sessionId } as const;
+          const marker = { key, action: 'marker' } as const;
+          const intake = { key, action: 'object' } as const;
+          const [sessionRemoved, markerRemoved] = await Promise.all([
+            runDelete(session),
+            runDelete(marker),
+          ]);
+          const finished: Promise<void>[] = [];
+          if (markerRemoved) finished.push(acknowledge(marker));
+          if (sessionRemoved) {
+            // A native completion can publish the ZIP until the session ends.
+            finished.push(acknowledge(session));
+            if (await runDelete(intake)) finished.push(acknowledge(intake));
+          }
+          await Promise.all(finished);
         };
         await Promise.allSettled([removeAttempt(), removeIntake()]);
         const released = lease.release().catch(() => {

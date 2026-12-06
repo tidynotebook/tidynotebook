@@ -243,6 +243,82 @@ for (const pair of pairs) {
     assert.equal(answer.data?.notes, 1);
   });
 
+  if (pair.kind === 'filesystem') {
+    for (const phase of ['directory', 'entry']) {
+      await test(`a local ZIP ${phase} read timeout keeps the upload available for retry`, async (t) => {
+        const workspaceId = await newWorkspace(
+          pair.one.baseUrl,
+          `ZIP ${phase} timeout`,
+        );
+        const archive = storedArchive([[`${phase}.md`, '# Retry\n']]);
+        const started = await startWorkspaceImport({
+          baseUrl: pair.one.baseUrl,
+          headers,
+          path: { workspaceId },
+          body: { size: archive.length },
+        });
+        assert.ok(started.data);
+        const { importId } = started.data;
+        const key = importKey(workspaceId, ownerId, importId);
+        assert.equal(
+          await pair.store.writePart(
+            key,
+            1,
+            Readable.from([archive]),
+            archive.length,
+          ),
+          true,
+        );
+        const failAt =
+          phase === 'directory'
+            ? 0
+            : 30 + archive.readUInt16LE(26) + archive.readUInt16LE(28);
+        const open = fs.open;
+        let timedOut = false;
+        t.mock.method(fs, 'open', async (...args: Parameters<typeof open>) => {
+          const handle = await open(...args);
+          if (typeof args[0] !== 'string' || !args[0].includes(`/${importId}/`))
+            return handle;
+          const read: unknown = Reflect.get(handle, 'read');
+          assert.ok(typeof read === 'function');
+          t.mock.method(handle, 'read', (...params: unknown[]) => {
+            if (!timedOut && params[3] === failAt) {
+              timedOut = true;
+              return Promise.reject(
+                Object.assign(new Error('The archive read timed out.'), {
+                  code: 'ETIMEDOUT',
+                }),
+              );
+            }
+            return Reflect.apply(read, handle, params);
+          });
+          return handle;
+        });
+        syncBuiltinESMExports();
+        t.after(() => {
+          t.mock.restoreAll();
+          syncBuiltinESMExports();
+        });
+        const path = { workspaceId, importId };
+        const unavailable = await completeWorkspaceImport({
+          baseUrl: pair.one.baseUrl,
+          headers,
+          path,
+        });
+        assert.equal(responseOf(unavailable.response).status, 503);
+        assert.ok(unavailable.response?.headers.has('retry-after'));
+        assert.equal(timedOut, true);
+        assert.equal(await pair.store.size(key), archive.length);
+        const retried = await completeWorkspaceImport({
+          baseUrl: pair.two.baseUrl,
+          headers,
+          path,
+        });
+        assert.equal(responseOf(retried.response).status, 200);
+        assert.equal(retried.data?.notes, 1);
+      });
+    }
+  }
   if (pair.kind === 's3') {
     await test('S3 multipart completion refreshes a replaced part after timing out', async (t) => {
       const workspaceId = await newWorkspace(

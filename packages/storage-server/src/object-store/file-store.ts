@@ -66,6 +66,10 @@ function isMissing(error: unknown): boolean {
   return code === 'ENOENT' || code === 'ENOTDIR';
 }
 
+function existsAlready(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === 'EEXIST';
+}
+
 /** The file name of one part, which sorts in the order of the numbers. */
 function partName(partNumber: number): string {
   return `part-${String(partNumber).padStart(5, '0')}`;
@@ -131,17 +135,19 @@ export function openFileObjectStore(
     folder: string,
     completed: string,
     target: string,
-  ): Promise<boolean> {
+  ): Promise<'created' | 'existing' | 'missing'> {
     const winner =
       (await selectedArchive(folder)) ?? (await selectedArchive(completed));
-    if (winner === null) return false;
+    if (winner === null) return 'missing';
     // Older replicas read the ZIP at its original path. Publish that path
     // before moving the writable directory out of their view.
     await mkdir(dirname(target), { recursive: true });
+    let published: 'created' | 'existing' = 'created';
     try {
       await link(join(folder, winner), target);
     } catch (error) {
       if (!(await statOf(target))?.isFile()) throw error;
+      published = 'existing';
     }
     await mkdir(completedUploads, { recursive: true });
     try {
@@ -157,7 +163,7 @@ export function openFileObjectStore(
       )
         await rm(join(completed, name), { force: true });
     }
-    return true;
+    return published;
   }
 
   async function matchesArchive(
@@ -222,7 +228,7 @@ export function openFileObjectStore(
     signal?.throwIfAborted();
     if (
       (await selectedArchive(folder)) !== null &&
-      (await retireParts(folder, completed, pathOf(key)))
+      (await retireParts(folder, completed, pathOf(key))) !== 'missing'
     )
       return null;
     if ((await statOf(join(folder, 'key'))) === null) return null;
@@ -389,6 +395,12 @@ export function openFileObjectStore(
       const completed = completedFolder(folder);
       const target = pathOf(key);
       const ordered = [...parts].sort((a, b) => a.partNumber - b.partNumber);
+      const verifyIntake = async () => {
+        for (const expected of [ordered, ...(completion?.previousParts ?? [])])
+          if (await matchesArchive(target, expected, signal))
+            return 'completed';
+        return 'corrupt';
+      };
       const existing = async () => {
         if (
           !(await statOf(target))?.isFile() ||
@@ -396,10 +408,7 @@ export function openFileObjectStore(
             (await statOf(join(folder, 'key'))) !== null)
         )
           return null;
-        for (const expected of [ordered, ...(completion?.previousParts ?? [])])
-          if (await matchesArchive(target, expected, signal))
-            return 'completed';
-        return 'corrupt';
+        return verifyIntake();
       };
       signal?.throwIfAborted();
       const prior = await existing();
@@ -459,14 +468,17 @@ export function openFileObjectStore(
           createWriteStream(temporary, { mode: 0o600 }),
           { signal },
         );
-        if (!matched) {
-          await rm(temporary, { force: true });
-          return 'changed';
-        }
+        if (!matched) return 'changed';
         signal?.throwIfAborted();
         if (completion?.legacy) {
           await mkdir(dirname(target), { recursive: true });
-          await rename(temporary, target);
+          signal?.throwIfAborted();
+          try {
+            await link(temporary, target);
+          } catch (error) {
+            if (!existsAlready(error)) throw error;
+            return verifyIntake();
+          }
           await rm(folder, { recursive: true, force: true });
           return 'completed';
         }
@@ -479,22 +491,16 @@ export function openFileObjectStore(
           await symlink(candidate, join(folder, 'archive'));
           selected = true;
         } catch (error) {
-          if (
-            !isMissing(error) &&
-            !(
-              error instanceof Error &&
-              'code' in error &&
-              error.code === 'EEXIST'
-            )
-          )
-            throw error;
+          if (!isMissing(error) && !existsAlready(error)) throw error;
         }
-        if ((await retireParts(folder, completed, target)) && selected)
+        if (
+          (await retireParts(folder, completed, target)) === 'created' &&
+          selected
+        )
           return 'completed';
         return (await existing()) ?? 'missing';
       } catch (error) {
         // The parts stay, so a later completion joins them again.
-        await rm(temporary, { force: true });
         signal?.throwIfAborted();
         if (isMissing(error)) {
           const joined = await existing();
@@ -503,6 +509,7 @@ export function openFileObjectStore(
         throw error;
       } finally {
         for (const handle of handles) await handle.close();
+        await rm(temporary, { force: true });
         if (staged && !selected) {
           await rm(join(folder, candidate), { force: true });
           await rm(join(completed, candidate), { force: true });

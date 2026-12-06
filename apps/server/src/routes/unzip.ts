@@ -54,6 +54,13 @@ export type ArchiveSource = {
   read(offset: number, length: number): Promise<Buffer>;
 };
 
+export class ArchiveSourceReadError extends Error {
+  constructor(cause: unknown) {
+    super('The server could not read the archive source.', { cause });
+    this.name = 'ArchiveSourceReadError';
+  }
+}
+
 /** One file of an archive, as its central directory states it. */
 export type ArchiveEntry = {
   readonly path: string;
@@ -172,12 +179,11 @@ export function fileSource(handle: FileHandle, size: number): ArchiveSource {
       const buffer = Buffer.alloc(wanted);
       let done = 0;
       while (done < wanted) {
-        const { bytesRead } = await handle.read(
-          buffer,
-          done,
-          wanted - done,
-          offset + done,
-        );
+        const { bytesRead } = await handle
+          .read(buffer, done, wanted - done, offset + done)
+          .catch((cause: unknown) => {
+            throw new ArchiveSourceReadError(cause);
+          });
         if (bytesRead === 0) break;
         done += bytesRead;
       }
@@ -468,7 +474,11 @@ export async function readArchiveEntry(
     if (entry.method === 0) await collect(range);
     else await pipeline(range, createInflateRaw(), collect);
   } catch (error) {
-    if (error instanceof ArchiveRefusedError) throw error;
+    if (
+      error instanceof ArchiveRefusedError ||
+      error instanceof ArchiveSourceReadError
+    )
+      throw error;
     throw unreadable('A file of the zip archive is not valid.');
   }
   if (total !== entry.size)

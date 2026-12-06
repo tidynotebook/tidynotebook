@@ -524,6 +524,49 @@ await test('prefix removal hides a completed filesystem archive while retaining 
 });
 
 await test(
+  'a delayed legacy join cannot overwrite the new filesystem intake',
+  { timeout: 5_000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-legacy-race-'));
+    const paused = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    t.after(async () => {
+      resume.resolve();
+      await rm(root, { recursive: true, force: true });
+    });
+    let joins = 0;
+    const store = openFileObjectStore(root, {
+      async onPartsChecked() {
+        if (++joins !== 1) return;
+        paused.resolve();
+        await resume.promise;
+      },
+    });
+    const key = importKey(randomUUID(), randomUUID(), randomUUID());
+    await store.startUpload(key, 3);
+    await store.writePart(key, 1, Readable.from([Buffer.from('old')]), 3);
+    const previous = await store.listParts(key);
+    assert.ok(previous);
+    const stale = store.completeUpload(key, previous, undefined, {
+      legacy: true,
+    });
+    try {
+      await paused.promise;
+      await store.writePart(key, 1, Readable.from([Buffer.from('new')]), 3);
+      const replacement = await store.listParts(key);
+      assert.ok(replacement);
+      assert.equal(await store.completeUpload(key, replacement), 'completed');
+      resume.resolve();
+      assert.equal(await stale, 'corrupt');
+      assert.equal((await bytesOf(await store.read(key))).toString(), 'new');
+    } finally {
+      resume.resolve();
+      await stale.catch(() => undefined);
+    }
+  },
+);
+
+await test(
   'a concurrent filesystem completion verifies the winner after the parts move',
   { timeout: 5_000 },
   async (t) => {

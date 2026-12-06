@@ -631,6 +631,31 @@ await test('a successful import acknowledges all of its pending deletes', async 
   assert.deepEqual(rows, []);
 });
 
+await test('terminal cleanup confirms the session ended before it deletes the intake', async (t) => {
+  const archive = storedArchive([['late-intake.md', '# Saved\n']]);
+  const importId = (await start(archive.length)).data?.importId ?? '';
+  const intake = importKey(workspaceId, accountId, importId);
+  assert.equal((await part(importId, 1, archive)).error, undefined);
+  let sessionEnded = false;
+  t.mock.method(objects, 'abortUploadSession', async (key: string) => {
+    await files.write(key, Readable.from([archive]), archive.length);
+    await files.abortUploadSession(key, null);
+    sessionEnded = true;
+  });
+  const remove = t.mock.method(objects, 'remove', async (key: string) => {
+    if (key === intake) assert.equal(sessionEnded, true);
+    await files.remove(key);
+  });
+  const saved = await completeWorkspaceImport({
+    headers,
+    path: { workspaceId, importId },
+  });
+  assert.equal(responseOf(saved.response).status, 200);
+  assert.ok(remove.mock.calls.some(({ arguments: [key] }) => key === intake));
+  assert.equal(sessionEnded, true);
+  assert.equal(await files.size(intake), null);
+});
+
 await test('the scheduled archive cleanup drains more than one batch per run', async (t) => {
   const admin = new pg.Pool({ connectionString: database.migrationUrl });
   t.after(() => admin.end());
