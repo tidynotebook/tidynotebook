@@ -132,8 +132,11 @@ export async function runTransaction<Built, T>(
       // that the callback threw for its own reasons travels unchanged, so
       // a use case above this port keeps its own error type.
       if (error instanceof OperationalError) throw error;
-      if (postgresFailure(error) !== null || isPoolConnectionFailure(error))
-        throw operational(error);
+      if (
+        postgresFailure(error) !== null ||
+        isPoolConnectionFailure(error, client)
+      )
+        throw operational(error, client);
       throw error;
     }
   } finally {

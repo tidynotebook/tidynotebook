@@ -19,6 +19,7 @@
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
 import { OperationalError } from '@notesapp/core';
+import { isPoolConnectionFailure } from '../pool.ts';
 import {
   assertUuid,
   operational,
@@ -92,8 +93,8 @@ export async function runPublicationRead<Built, T>(
     throw unreachable(error);
   }
   try {
-    await client.query('begin');
     try {
+      await client.query('begin');
       await client.query('set transaction read only');
       const value = await run(build(openSession(client)));
       await client.query('commit');
@@ -105,7 +106,11 @@ export async function runPublicationRead<Built, T>(
         // The connection is already unusable; report the first failure.
       }
       if (error instanceof OperationalError) throw error;
-      if (postgresFailure(error) !== null) throw operational(error);
+      if (
+        postgresFailure(error) !== null ||
+        isPoolConnectionFailure(error, client)
+      )
+        throw operational(error, client);
       throw error;
     }
   } finally {
@@ -149,7 +154,7 @@ export async function probePublicationWrite(
         );
       } catch (error) {
         const failure = postgresFailure(error);
-        if (failure === null) throw operational(error);
+        if (failure === null) throw operational(error, session.client);
         return failure.code;
       }
       throw new OperationalError(

@@ -267,6 +267,18 @@ await test('PostgreSQL cancels a slow readiness statement', async () => {
       reachable: true,
       schemaVersion: null,
     });
+    await session.query(`
+      create or replace function public.notesapp_schema_version()
+      returns integer language plpgsql as $$
+      begin
+        return (select version from public.missing_schema_version_table);
+      end;
+      $$
+    `);
+    assert.deepEqual(await store.probeDatabase(), {
+      reachable: true,
+      schemaVersion: null,
+    });
   } finally {
     await store.close();
     await session.close();

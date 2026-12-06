@@ -30,6 +30,7 @@ import {
   type ObjectStore,
 } from './object-store/index.ts';
 import { contentWriteReserveBytes } from './workspace-store/sync-quota.ts';
+import { operational } from './workspace-store/errors.ts';
 import {
   defaultConnectionTimeoutMs,
   WorkspaceUnavailableError,
@@ -374,7 +375,8 @@ export function openAttachmentStore(
       } catch {
         // Rollback failure is ignored after an error.
       }
-      throw err;
+      const failure = operational(err, client);
+      throw failure.kind === 'unavailable' ? failure : err;
     } finally {
       client.release();
     }
@@ -664,7 +666,8 @@ export function openAttachmentStore(
         } catch {
           // The connection is already unusable; report the first failure.
         }
-        throw error;
+        const failure = operational(error, client);
+        throw failure.kind === 'unavailable' ? failure : error;
       } finally {
         client.release();
       }

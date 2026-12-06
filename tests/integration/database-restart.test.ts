@@ -13,6 +13,8 @@ import {
   configureClient,
   createApiKey,
   createOwner,
+  getChanges,
+  getReadiness,
   listWorkspaces,
   startSnapshot,
 } from '@notesapp/api-client';
@@ -20,6 +22,7 @@ import { createApp, loadServerConfig } from '@notesapp/server';
 import {
   authRole,
   createDocumentService,
+  openWorkspaceStore,
   runMigrations,
   runtimeRole,
   testAuthPassword,
@@ -57,7 +60,7 @@ async function until(
   assert.fail(`Timed out waiting for ${description}.`);
 }
 
-async function acceptsConnections(connectionString: string): Promise<boolean> {
+async function acceptedAt(connectionString: string): Promise<number | null> {
   const client = new pg.Client({
     connectionString,
     connectionTimeoutMillis: 250,
@@ -66,9 +69,9 @@ async function acceptsConnections(connectionString: string): Promise<boolean> {
   try {
     await client.connect();
     await client.query('select 1');
-    return true;
+    return performance.now();
   } catch {
-    return false;
+    return null;
   } finally {
     await client.end();
   }
@@ -76,6 +79,7 @@ async function acceptsConnections(connectionString: string): Promise<boolean> {
 
 async function databaseProxy(port: number) {
   const sockets = new Set<Socket>();
+  const forwarded = new Map<Socket, Socket>();
   let stallNewConnections = false;
   let stalled = 0;
   const track = (socket: Socket) => {
@@ -94,8 +98,12 @@ async function databaseProxy(port: number) {
     }
     const upstream = createConnection({ host, port });
     track(upstream);
+    forwarded.set(upstream, incoming);
     incoming.once('close', () => upstream.destroy());
-    upstream.once('close', () => incoming.destroy());
+    upstream.once('close', () => {
+      forwarded.delete(upstream);
+      incoming.destroy();
+    });
     incoming.pipe(upstream).pipe(incoming);
   });
   listener.listen(0, host);
@@ -111,6 +119,12 @@ async function databaseProxy(port: number) {
       stallNewConnections = false;
     },
     stalled: () => stalled,
+    stallReplies: () => {
+      for (const [upstream, incoming] of forwarded) {
+        upstream.unpipe(incoming);
+        upstream.resume();
+      }
+    },
     close: async () => {
       for (const socket of sockets) socket.destroy();
       await promisify(listener.close.bind(listener))();
@@ -124,38 +138,28 @@ type Sample = {
   readonly end: number;
 };
 
-async function sample(
-  origin: string,
-  path: string,
-  headers: Record<string, string>,
-): Promise<Sample> {
+type Request = (signal: AbortSignal) => Promise<{ response?: Response }>;
+
+async function sample(request: Request): Promise<Sample> {
   const start = performance.now();
-  const reply = await fetch(new URL(path, origin), {
-    headers,
-    signal: AbortSignal.timeout(6000),
-  });
-  await reply.arrayBuffer();
-  return { status: reply.status, start, end: performance.now() };
+  const { response } = await request(AbortSignal.timeout(6000));
+  return { status: response?.status ?? 0, start, end: performance.now() };
 }
 
-function monitor(
-  origin: string,
-  path: string,
-  concurrency: number,
-  headers: Record<string, string> = {},
-) {
+function monitor(name: string, concurrency: number, request: Request) {
   let stopped = false;
-  const samples: Sample[] = [];
+  const workers = Array.from({ length: concurrency }, (): Sample[] => []);
   const requests = Promise.allSettled(
-    Array.from({ length: concurrency }, async () => {
+    workers.map(async (samples) => {
       while (!stopped) {
-        samples.push(await sample(origin, path, headers));
+        samples.push(await sample(request));
         await delay(25);
       }
     }),
   );
   return {
-    samples,
+    name,
+    workers,
     done: async () => {
       stopped = true;
       for (const result of await requests) {
@@ -203,8 +207,9 @@ await test(
     const port = published.match(/^127\.0\.0\.1:(\d+)$/)?.[1];
     assert.ok(port, published);
     const migrationUrl = atPort(testServerUrl(), port);
-    await until('the test database to start', () =>
-      acceptsConnections(migrationUrl),
+    await until(
+      'the test database to start',
+      async () => (await acceptedAt(migrationUrl)) !== null,
     );
     await runMigrations({
       databaseUrl: migrationUrl,
@@ -221,6 +226,20 @@ await test(
     const auth = withCredentials(migrationUrl, authRole, testAuthPassword);
     const proxy = await databaseProxy(Number(port));
     cleanup.defer(proxy.close);
+    const probeUrl = new URL(atPort(database, proxy.port));
+    probeUrl.searchParams.set('query_timeout', '1300');
+    probeUrl.searchParams.set('statement_timeout', '0');
+    const store = openWorkspaceStore(probeUrl.href, createDocumentService());
+    try {
+      assert.equal((await store.probeDatabase()).reachable, true);
+      proxy.stallReplies();
+      const start = performance.now();
+      assert.equal((await store.probeDatabase()).reachable, false);
+      assert.ok(performance.now() - start < 1000);
+      assert.equal((await store.probeDatabase()).reachable, true);
+    } finally {
+      await store.close();
+    }
     const storageRoot = await mkdtemp(
       resolve(tmpdir(), 'notesapp-db-restart-'),
     );
@@ -256,24 +275,33 @@ await test(
       body: { syncVersion: 1 },
     });
     assert.ok(snapshot.data?.cursor, JSON.stringify(snapshot.error));
-    const path = `/api/workspaces/${workspace.workspaceId}/sync/changes?cursor=${snapshot.data.cursor}`;
+    const cursor = snapshot.data.cursor;
     const authorization = { authorization: `Bearer ${key.data.token}` };
-    const warm = await fetch(new URL(path, origin), {
-      headers: authorization,
-      signal: AbortSignal.timeout(6000),
-    });
-    const body = await warm.text();
-    assert.equal(warm.status, 200, body);
+    const changes =
+      (credentials: Record<string, string>) => (signal: AbortSignal) =>
+        getChanges({
+          headers: credentials,
+          path: { workspaceId: workspace.workspaceId },
+          query: { cursor },
+          signal,
+        });
+    const warm = await changes(authorization)(AbortSignal.timeout(6000));
+    assert.equal(warm.response?.status, 200, JSON.stringify(warm.error));
 
-    const readiness = monitor(origin, '/api/ready', 1);
-    cleanup.defer(readiness.done);
-    const traffic = monitor(origin, path, 4, authorization);
-    cleanup.defer(traffic.done);
-    await until(
-      'readiness and user traffic before the restart',
-      () =>
-        readiness.samples.some(({ status }) => status === 200) &&
-        traffic.samples.filter(({ status }) => status === 200).length >= 8,
+    const monitors = [
+      monitor('Readiness', 1, (signal) => getReadiness({ signal })),
+      monitor('API key', 2, changes(authorization)),
+      monitor('Browser session', 2, changes(headers)),
+    ];
+    for (const { done } of monitors) cleanup.defer(done);
+    const lanes = monitors.flatMap(({ name, workers }) =>
+      workers.map((samples) => ({ name, samples })),
+    );
+    await until('every worker to serve traffic before the restart', () =>
+      lanes.every(
+        ({ samples }) =>
+          samples.filter(({ status }) => status === 200).length >= 2,
+      ),
     );
 
     proxy.stall();
@@ -306,8 +334,9 @@ await test(
     await Promise.all([
       starting,
       until('PostgreSQL to accept connections again', async () => {
-        if (!(await acceptsConnections(database))) return false;
-        availableAt = performance.now();
+        const accepted = await acceptedAt(database);
+        if (accepted === null) return false;
+        availableAt = accepted;
         proxy.restore();
         return true;
       }),
@@ -315,49 +344,42 @@ await test(
 
     const recovered = (samples: Sample[]) =>
       samples.find(({ end, status }) => end >= availableAt && status === 200);
-    await until(
-      'Core to recover',
-      () =>
-        recovered(readiness.samples) !== undefined &&
-        recovered(traffic.samples) !== undefined,
+    await until('every worker to recover', () =>
+      lanes.every(({ samples }) => recovered(samples) !== undefined),
     );
-    await Promise.all([readiness.done(), traffic.done()]);
-    const ready = recovered(readiness.samples);
-    const serving = recovered(traffic.samples);
-    assert.ok(ready && serving);
-    const failed = traffic.samples.filter(
-      ({ end, status }) => end >= restartAt && status === 503,
-    );
-    const longestFailure = failed.reduce(
-      (longest, { start, end }) => Math.max(longest, end - start),
-      0,
-    );
-    const readinessRecovery = Math.round(ready.end - availableAt);
-    const trafficRecovery = Math.round(serving.end - availableAt);
-    t.diagnostic(
-      `Readiness recovered in ${readinessRecovery} ms. User traffic recovered in ${trafficRecovery} ms. Longest failed request was ${Math.round(longestFailure)} ms.`,
-    );
-    assert.ok(
-      readiness.samples.some(
-        ({ end, status }) => end >= restartAt && status === 503,
-      ),
-    );
-    assert.ok(failed.length > 0, 'User traffic observed the outage.');
-    assert.deepEqual(
-      traffic.samples.filter(({ status }) => status !== 200 && status !== 503),
-      [],
-    );
-    assert.ok(
-      readinessRecovery <= 1000,
-      `Readiness recovery took ${readinessRecovery} ms.`,
-    );
-    assert.ok(
-      trafficRecovery <= 1250,
-      `User traffic recovery took ${trafficRecovery} ms.`,
-    );
-    assert.ok(
-      longestFailure <= 1500,
-      `A failed request took ${Math.round(longestFailure)} ms.`,
-    );
+    await Promise.all(monitors.map(({ done }) => done()));
+
+    for (const { name, samples } of lanes) {
+      const firstSuccess = recovered(samples);
+      assert.ok(firstSuccess);
+      const failed = samples.filter(
+        ({ start, end, status }) =>
+          start < availableAt && end >= restartAt && status === 503,
+      );
+      const recoveryMs = Math.round(firstSuccess.end - availableAt);
+      const longestFailureMs = Math.round(
+        failed.reduce(
+          (longest, { start, end }) => Math.max(longest, end - start),
+          0,
+        ),
+      );
+      t.diagnostic(
+        `${name} recovered in ${recoveryMs} ms. Longest failed request was ${longestFailureMs} ms.`,
+      );
+      assert.ok(failed.length > 0, `${name} did not observe the outage.`);
+      assert.deepEqual(
+        samples.filter(({ status }) => status !== 200 && status !== 503),
+        [],
+        `${name} returned an unexpected response.`,
+      );
+      assert.ok(
+        recoveryMs <= (name === 'Readiness' ? 1000 : 1250),
+        `${name} recovery took ${recoveryMs} ms.`,
+      );
+      assert.ok(
+        longestFailureMs <= 1500,
+        `${name} failed after ${longestFailureMs} ms.`,
+      );
+    }
   },
 );

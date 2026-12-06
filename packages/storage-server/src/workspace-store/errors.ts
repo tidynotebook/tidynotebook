@@ -12,6 +12,7 @@ import {
   type OperationalErrorKind,
   type Result,
 } from '@notesapp/core';
+import type pg from 'pg';
 import { markdownLimitCode } from '../markdown-limits.ts';
 import { isPoolConnectionFailure } from '../pool.ts';
 
@@ -180,11 +181,21 @@ function failureKind(code: string): OperationalErrorKind {
   return 'unexpected';
 }
 
+/** Whether a database operation failed because the connection is unavailable. */
+export function isDatabaseUnavailable(value: unknown): boolean {
+  if (isPoolConnectionFailure(value)) return true;
+  const failure = postgresFailure(value);
+  return failure !== null && failureKind(failure.code) === 'unavailable';
+}
+
 /** Wraps an unexpected failure as an infrastructure failure. */
-export function operational(value: unknown): OperationalError {
+export function operational(
+  value: unknown,
+  client?: pg.PoolClient,
+): OperationalError {
   if (value instanceof OperationalError) return value;
   const failure = postgresFailure(value);
-  const kind = isPoolConnectionFailure(value)
+  const kind = isPoolConnectionFailure(value, client)
     ? 'unavailable'
     : failure === null
       ? 'unexpected'

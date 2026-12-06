@@ -20,8 +20,13 @@
 import pg from 'pg';
 
 const connectionFailures = new WeakSet<Error>();
+const disconnectedClients = new WeakSet<pg.PoolClient>();
 
-export function isPoolConnectionFailure(value: unknown): boolean {
+export function isPoolConnectionFailure(
+  value: unknown,
+  client?: pg.PoolClient,
+): boolean {
+  if (client !== undefined && disconnectedClients.has(client)) return true;
   let current = value;
   for (let depth = 0; depth < 5 && current instanceof Error; depth += 1) {
     if (connectionFailures.has(current)) return true;
@@ -29,6 +34,8 @@ export function isPoolConnectionFailure(value: unknown): boolean {
   }
   return false;
 }
+
+type ConnectCallback = Parameters<pg.Pool['connect']>[0];
 
 /**
  * A pool whose `end()` waits for the close of every client.
@@ -50,10 +57,25 @@ class ClosingPool extends pg.Pool {
       // The driver emits terminal socket failures without requiring a SQLSTATE.
       client.on('error', (error: Error) => {
         connectionFailures.add(error);
+        disconnectedClients.add(client);
       });
       client.once('end', () => {
         this.#open.delete(client);
       });
+    });
+  }
+
+  override connect(): Promise<pg.PoolClient>;
+  override connect(callback: ConnectCallback): void;
+  override connect(callback?: ConnectCallback): Promise<pg.PoolClient> | void {
+    if (callback === undefined)
+      return super.connect().catch((error: unknown) => {
+        if (error instanceof Error) connectionFailures.add(error);
+        throw error;
+      });
+    super.connect((error, client, release) => {
+      if (error instanceof Error) connectionFailures.add(error);
+      callback(error, client, release);
     });
   }
 

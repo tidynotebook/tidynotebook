@@ -19,7 +19,13 @@ import {
 } from '@notesapp/api-contract';
 import type { FastifyRequest } from 'fastify';
 import type { Actor, ControlStanding } from '@notesapp/core';
-import { lockedAccountKeeps, sessionGrants, verifyActor } from '@notesapp/core';
+import {
+  lockedAccountKeeps,
+  OperationalError,
+  sessionGrants,
+  verifyActor,
+} from '@notesapp/core';
+import { isDatabaseUnavailable } from '@notesapp/storage-server';
 import type {
   IdentityStoreHandle,
   OAuthTokenIdentity,
@@ -396,9 +402,16 @@ export function createIdentityAdapter(
   async function fromSession(
     request: FastifyRequest,
   ): Promise<ResolvedActor | null> {
-    const session: unknown = await dependencies.auth.api.getSession({
-      headers: toRequestHeaders(request),
-    });
+    const session: unknown = await dependencies.auth.api
+      .getSession({ headers: toRequestHeaders(request) })
+      .catch((error: unknown) => {
+        if (isDatabaseUnavailable(error))
+          throw new OperationalError(
+            'unavailable',
+            'The session store is unavailable.',
+          );
+        throw error;
+      });
     const user = readSessionUser(session);
     if (user === null) return null;
     // A session resolves to its enabled account and never makes one.

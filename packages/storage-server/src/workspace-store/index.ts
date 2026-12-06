@@ -32,7 +32,6 @@ import type {
 import { runSyncCleanup } from '../snapshots.ts';
 import {
   operational,
-  postgresFailure,
   unreachable,
   WorkspaceUnavailableError,
 } from './errors.ts';
@@ -285,8 +284,11 @@ export function openWorkspaceStore(
       ? {}
       : { statement_timeout: options.statementTimeoutMs }),
   });
+  const readinessUrl = new URL(databaseUrl);
+  readinessUrl.searchParams.delete('statement_timeout');
+  readinessUrl.searchParams.delete('query_timeout');
   const readinessPool = openPool({
-    connectionString: databaseUrl,
+    connectionString: readinessUrl.href,
     max: poolSizes.readiness,
     connectionTimeoutMillis: 400,
     statement_timeout: 250,
@@ -306,7 +308,7 @@ export function openWorkspaceStore(
     try {
       return await run(client);
     } catch (error) {
-      throw operational(error);
+      throw operational(error, client);
     } finally {
       client.release();
     }
@@ -505,8 +507,7 @@ export function openWorkspaceStore(
         );
         return { reachable: true, schemaVersion: result.rows[0]?.version ?? 0 };
       } catch (error) {
-        const code = postgresFailure(error)?.code;
-        return code === '42883' || code === '42501' || code === '57014'
+        return error instanceof pg.DatabaseError && error.severity === 'ERROR'
           ? { reachable: true, schemaVersion: null }
           : unreachableDatabase;
       }
