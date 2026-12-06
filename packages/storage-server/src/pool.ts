@@ -18,6 +18,7 @@
  * either rule.
  */
 import pg from 'pg';
+import { parseIntoClientConfig } from 'pg-connection-string';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 const connectionFailures = new WeakSet<Error>();
@@ -44,6 +45,10 @@ type ServerQueryLimits = {
   readonly lockTimeoutMs?: number;
 };
 const checkoutLimits = new WeakMap<pg.ClientBase, ServerQueryLimits>();
+
+type DeadlineClientConfig = pg.ClientConfig & {
+  readonly usePoolTimeouts?: boolean;
+};
 
 export async function withDefaultQueryTimeout<T>(
   client: pg.PoolClient,
@@ -103,28 +108,31 @@ class DeadlineClient extends pg.Client {
   readonly #configuredTimeoutMs: number | undefined;
   readonly #startupLimits: ServerQueryLimits;
 
-  constructor(config: pg.ClientConfig = {}) {
-    const { connectionString, query_timeout, ...options } = config;
-    const url =
-      connectionString === undefined ? null : URL.parse(connectionString);
-    const urlTimeout = Number(url?.searchParams.get('query_timeout'));
-    const hasUrlTimeout = url?.searchParams.has('query_timeout') === true;
-    if (hasUrlTimeout) url.searchParams.delete('query_timeout');
-    super({
+  constructor(config: DeadlineClientConfig = {}) {
+    const { connectionString, usePoolTimeouts, ...options } = config;
+    const parsed = connectionString
+      ? parseIntoClientConfig(connectionString)
+      : {};
+    const { query_timeout, ...clientOptions } = {
       ...options,
-      connectionString: hasUrlTimeout ? url.href : connectionString,
-    });
+      ...parsed,
+      ...(usePoolTimeouts === true
+        ? {
+            query_timeout: options.query_timeout,
+            statement_timeout: options.statement_timeout,
+            lock_timeout: options.lock_timeout,
+          }
+        : {}),
+    };
+    super(clientOptions);
+    const configuredTimeout = Number(query_timeout);
     this.#configuredTimeoutMs =
-      Number.isFinite(urlTimeout) && urlTimeout > 0
-        ? urlTimeout
-        : query_timeout || undefined;
+      Number.isFinite(configuredTimeout) && configuredTimeout > 0
+        ? configuredTimeout
+        : undefined;
     this.#startupLimits = {
-      statementTimeoutMs: startupLimit(
-        url?.searchParams.get('statement_timeout') ?? config.statement_timeout,
-      ),
-      lockTimeoutMs: startupLimit(
-        url?.searchParams.get('lock_timeout') ?? config.lock_timeout,
-      ),
+      statementTimeoutMs: startupLimit(clientOptions.statement_timeout),
+      lockTimeoutMs: startupLimit(clientOptions.lock_timeout),
     };
   }
 
@@ -231,7 +239,9 @@ type ConnectCallback = Parameters<pg.Pool['connect']>[0];
 class ClosingPool extends pg.Pool {
   readonly #open = new Set<pg.PoolClient>();
 
-  constructor(config: pg.PoolConfig) {
+  constructor(
+    config: pg.PoolConfig & Pick<DeadlineClientConfig, 'usePoolTimeouts'>,
+  ) {
     super({
       keepAlive: true,
       keepAliveInitialDelayMillis: 5000,
@@ -326,6 +336,8 @@ export const processConnectionLimit = Object.values(poolSizes).reduce(
 );
 
 /** Opens one connection pool with the two rules of this module. */
-export function openPool(config: pg.PoolConfig): pg.Pool {
+export function openPool(
+  config: pg.PoolConfig & Pick<DeadlineClientConfig, 'usePoolTimeouts'>,
+): pg.Pool {
   return new ClosingPool(config);
 }

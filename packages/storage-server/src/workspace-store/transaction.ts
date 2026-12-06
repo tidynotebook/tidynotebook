@@ -22,6 +22,8 @@ import {
   WorkspaceUnavailableError,
 } from './errors.ts';
 
+const workspaceLockTimeoutMs = 5000;
+
 /**
  * Assembles the repositories of one context over one open transaction.
  *
@@ -93,17 +95,19 @@ export async function runTransaction<Built, T>(
       // viewer holds no UPDATE right on the workspace row. A hash
       // collision between two workspaces costs extra serialization only.
       if (options.readOnly !== true) {
-        await client.query(
-          // The one-row materialized context runs before the lock reads its
-          // row. Both settings stay transaction local, in the same order as
-          // before. The visibility read below still starts after the lock.
-          `with transaction_context as materialized (
+        await withDefaultQueryTimeout(client, workspaceLockTimeoutMs, () =>
+          client.query(
+            // The one-row materialized context runs before the lock reads its
+            // row. Both settings stay transaction local, in the same order as
+            // before. The visibility read below still starts after the lock.
+            `with transaction_context as materialized (
              select set_config('notesapp.account_id', $1, true),
                     set_config($2, 'on', true)
            )
            select pg_advisory_xact_lock(hashtext($3::text)::bigint)
            from transaction_context`,
-          [actor.accountId, deferHintsSetting, workspaceId],
+            [actor.accountId, deferHintsSetting, workspaceId],
+          ),
         );
       }
       const seen = await client.query<{ id: string }>(

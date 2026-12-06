@@ -144,6 +144,45 @@ type Sample = {
   readonly end: number;
 };
 
+function failuresThroughRecovery(
+  samples: readonly Sample[],
+  restartAt: number,
+  recoveredAt: number,
+): Sample[] {
+  return samples.filter(
+    ({ start, end, status }) =>
+      status === 503 && end >= restartAt && start < recoveredAt,
+  );
+}
+
+await test('restart assertions include failures after PostgreSQL is ready', () => {
+  const availableAt = 100;
+  const recoveredAt = 200;
+  const outage = {
+    status: 503,
+    code: 'storage_unavailable',
+    start: 70,
+    end: 95,
+  };
+  const recovery = {
+    status: 503,
+    code: 'internal_error',
+    start: 110,
+    end: 180,
+  };
+  const later = {
+    status: 503,
+    code: 'storage_unavailable',
+    start: 250,
+    end: 280,
+  };
+  assert.ok(recovery.start > availableAt);
+  assert.deepEqual(
+    failuresThroughRecovery([outage, recovery, later], 50, recoveredAt),
+    [outage, recovery],
+  );
+});
+
 type Request = (signal: AbortSignal) => Promise<{
   response?: Response;
   error?: unknown;
@@ -398,9 +437,10 @@ await test(
     for (const { name, samples } of lanes) {
       const firstSuccess = recovered(samples);
       assert.ok(firstSuccess);
-      const failed = samples.filter(
-        ({ start, end, status }) =>
-          start < availableAt && end >= restartAt && status === 503,
+      const failed = failuresThroughRecovery(
+        samples,
+        restartAt,
+        firstSuccess.end,
       );
       const recoveryMs = Math.round(firstSuccess.end - availableAt);
       const longestFailureMs = Math.round(
@@ -417,7 +457,10 @@ await test(
         [],
         `${name} returned an unexpected response.`,
       );
-      assert.ok(failed.length > 0, `${name} did not observe the outage.`);
+      assert.ok(
+        failed.some(({ start }) => start < availableAt),
+        `${name} did not observe the outage.`,
+      );
       if (name !== 'Readiness')
         assert.ok(
           failed.every(({ code }) => code === 'storage_unavailable'),

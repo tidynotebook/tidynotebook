@@ -27,7 +27,8 @@
     "@notesapp/markdown": "workspace:*",
     "@notesapp/note-document": "workspace:*",
     "drizzle-orm": "catalog:",
-    "pg": "catalog:"
+    "pg": "catalog:",
+    "pg-connection-string": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

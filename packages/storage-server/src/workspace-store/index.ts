@@ -284,11 +284,9 @@ export function openWorkspaceStore(
       ? {}
       : { statement_timeout: options.statementTimeoutMs }),
   });
-  const readinessUrl = new URL(databaseUrl);
-  readinessUrl.searchParams.delete('statement_timeout');
-  readinessUrl.searchParams.delete('query_timeout');
   const readinessPool = openPool({
-    connectionString: readinessUrl.href,
+    connectionString: databaseUrl,
+    usePoolTimeouts: true,
     max: poolSizes.readiness,
     connectionTimeoutMillis: 400,
     statement_timeout: 250,

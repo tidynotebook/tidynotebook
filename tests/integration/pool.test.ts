@@ -8,8 +8,13 @@
  */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { EventEmitter } from 'node:events';
+import { EventEmitter, once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { createConnection, createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import { OperationalError } from '@notesapp/core';
 import { createAuthPool, loadServerConfig } from '@notesapp/server';
@@ -121,6 +126,107 @@ await test('the client waits for a configured server statement timeout', async (
     assert.equal((await pool.query('select 1')).rowCount, 1);
   } finally {
     await pool.end();
+  }
+});
+
+await test('readiness preserves socket and TCP connections with fixed timeouts', async (t) => {
+  await using cleanup = new AsyncDisposableStack();
+  const dir = await mkdtemp(join(tmpdir(), 'notesapp-pg-'));
+  cleanup.defer(() => rm(dir, { recursive: true, force: true }));
+  const tcp = new URL(database.runtimeUrl);
+  const port = Number(tcp.port || 5432);
+  await using listener = createServer((socket) => {
+    const upstream = createConnection({ host: tcp.hostname, port });
+    socket.on('error', () => upstream.destroy());
+    socket.on('close', () => upstream.destroy());
+    upstream.on('error', () => socket.destroy());
+    upstream.on('close', () => socket.destroy());
+    socket.pipe(upstream).pipe(socket);
+  });
+  listener.listen(join(dir, `.s.PGSQL.${String(port)}`));
+  await once(listener, 'listening');
+
+  tcp.searchParams.set('statement_timeout', '0');
+  tcp.searchParams.set('query_timeout', '1500');
+  const socketUrl = `postgresql://${tcp.username}:${tcp.password}@${tcp.pathname}?host=${encodeURIComponent(dir)}&port=${String(port)}&${tcp.searchParams.toString()}`;
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let slow = false;
+  t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      if (
+        slow &&
+        args[0] === 'select public.notesapp_schema_version() as version'
+      )
+        args[0] =
+          'select public.notesapp_schema_version() as version from pg_sleep(0.55)';
+      return Reflect.apply(query, this, args);
+    },
+  );
+  for (const address of [socketUrl, tcp.href]) {
+    const store = openWorkspaceStore(address, createDocumentService());
+    try {
+      const healthy = await store.probeDatabase();
+      assert.equal(healthy.reachable, true);
+      assert.ok(healthy.schemaVersion);
+      slow = true;
+      assert.deepEqual(await store.probeDatabase(), {
+        reachable: true,
+        schemaVersion: null,
+      });
+    } finally {
+      slow = false;
+      await store.close();
+    }
+  }
+});
+
+await test('an ordinary workspace write waits for a lock held longer than one second', async (t) => {
+  const accountId = randomUUID();
+  const workspaceId = randomUUID();
+  await seedWorkspace(database, workspaceId, [{ accountId, role: 'owner' }]);
+  const store = openWorkspaceStore(
+    database.runtimeUrl,
+    createDocumentService(),
+  );
+  const held = await openSession(database.migrationUrl);
+  try {
+    await held.query('begin');
+    await held.query(
+      'select pg_advisory_xact_lock(hashtext($1::text)::bigint)',
+      [workspaceId],
+    );
+    const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+    assert.ok(typeof query === 'function');
+    const started = Promise.withResolvers<void>();
+    t.mock.method(
+      pg.Client.prototype,
+      'query',
+      function (this: pg.Client, ...args: unknown[]) {
+        if (
+          typeof args[0] === 'string' &&
+          args[0].includes('from transaction_context')
+        )
+          started.resolve();
+        return Reflect.apply(query, this, args);
+      },
+    );
+    const waiting = store.transact(
+      memberActor(accountId, workspaceId),
+      workspaceId,
+      async () => true,
+    );
+    const release = async () => {
+      await started.promise;
+      await delay(1150);
+      await held.query('rollback');
+    };
+    assert.equal((await Promise.all([waiting, release()]))[0], true);
+  } finally {
+    await held.close();
+    await store.close();
   }
 });
 

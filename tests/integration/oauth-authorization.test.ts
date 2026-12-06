@@ -2053,12 +2053,13 @@ try {
       await second.close();
     }
   });
-  await test('the daily sweep removes unused clients on one replica only', async () => {
+  await test('the daily sweep waits for a lock and removes unused clients on one replica only', async (t) => {
     const unused = await register();
     const stale = await register();
     const boundary = await register();
     const createdBoundary = await register();
     const renewed = await register();
+    await tokens(stale);
     const granted = await tokens(renewed);
     const at = new Date();
     await identity.query(
@@ -2080,10 +2081,45 @@ try {
     assert.ok(
       await resolveOAuthToken(runtime, digest(granted.access), resource),
     );
-    const swept = await Promise.all([
-      expireOAuthClients(authPool, at),
-      expireOAuthClients(authPool, at),
-    ]);
+    const held = await authPool.connect();
+    const swept = await (async () => {
+      try {
+        await held.query('begin');
+        await held.query('select notesapp_oauth_lock_pair($1,$2)', [
+          stale,
+          userId,
+        ]);
+        const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+        assert.ok(typeof query === 'function');
+        const started = Promise.withResolvers<void>();
+        t.mock.method(
+          pg.Client.prototype,
+          'query',
+          function (this: pg.Client, ...args: unknown[]) {
+            if (args[0] === 'select notesapp_lock_account($1::uuid)')
+              started.resolve();
+            return Reflect.apply(query, this, args);
+          },
+        );
+        const running = Promise.all([
+          expireOAuthClients(authPool, at),
+          expireOAuthClients(authPool, at),
+        ]);
+        assert.equal(
+          await Promise.race([
+            started.promise.then(() => true),
+            running.then(() => false),
+          ]),
+          true,
+        );
+        await delay(1150);
+        await held.query('rollback');
+        return await running;
+      } finally {
+        if (held.getTransactionStatus() !== 'I') await held.query('rollback');
+        held.release();
+      }
+    })();
     assert.equal(
       swept.reduce((sum, count) => sum + count, 0),
       2,
