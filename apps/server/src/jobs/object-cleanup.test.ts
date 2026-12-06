@@ -30,6 +30,7 @@ function memoryStore(
     write: refuse,
     read: refuse,
     size: refuse,
+    copy: refuse,
     promote: refuse,
     removePrefix: refuse,
     startUpload: refuse,

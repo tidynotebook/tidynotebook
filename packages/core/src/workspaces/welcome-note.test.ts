@@ -66,6 +66,9 @@ function fakeStore(code: DomainErrorCode | null, state: Partial<State> = {}) {
       throw new Error('Unexpected task access.');
     },
     role: () => Promise.resolve('owner'),
+    archiveImportResult: () => Promise.resolve(null),
+    saveArchiveImportResult: () =>
+      Promise.reject(new Error('No archive import is expected.')),
     receipt: () => Promise.resolve(null),
     purgedFiles: () => Promise.resolve([]),
     headStates: () => Promise.resolve(new Map()),

@@ -47,6 +47,7 @@ import {
 import {
   createDocumentService,
   importKey,
+  importAttemptPrefix,
   openAttachmentStore,
   openCoordination,
   openFileObjectStore,
@@ -55,7 +56,7 @@ import {
   provisionAccounts,
   type ObjectStore,
 } from '@notesapp/storage-server';
-import { createDisposableDatabase } from './support/database.ts';
+import { createDisposableDatabase, memberActor } from './support/database.ts';
 import { startTestServer } from './support/server.ts';
 import { storedArchive } from './support/zip.ts';
 
@@ -182,6 +183,15 @@ function part(
 /** The parts that the store holds for an import of the owner. */
 function partsOf(importId: string) {
   return objects.listParts(importKey(workspaceId, accountId, importId));
+}
+
+async function attemptObjects(importId: string): Promise<string[]> {
+  const keys: string[] = [];
+  for await (const item of files.list(
+    importAttemptPrefix(workspaceId, accountId, importId),
+  ))
+    keys.push(item.key);
+  return keys.sort();
 }
 
 await test('a start and a part that the disk cannot hold answer storage_full', async () => {
@@ -347,6 +357,7 @@ for (const result of ['refused', 'pending'] as const) {
       assert.equal(stream.destroyed, true);
       assert.deepEqual(await readdir(join(storageRoot, 'tmp')), []);
       assert.equal(await objects.size(key), archive.length);
+      const failedCopies = await attemptObjects(importId);
       assert.equal(releaseJob.mock.callCount(), 1);
       const releasing = releaseJob.mock.calls[0]?.result;
 
@@ -360,7 +371,8 @@ for (const result of ['refused', 'pending'] as const) {
       });
       assert.equal(retried.error, undefined, JSON.stringify(retried.error));
       assert.equal(retried.data?.notes, 1);
-      assert.equal(await objects.size(key), null);
+      assert.equal(await objects.size(key), archive.length);
+      assert.deepEqual(await attemptObjects(importId), failedCopies);
     },
   );
 }
@@ -404,12 +416,14 @@ for (const failure of ['quota timeout', 'takeover before write'] as const) {
     assert.equal(responseOf(refused.response).status, 503);
     assert.equal(readProperty(refused.error, 'code'), 'storage_unavailable');
     assert.equal(await objects.size(key), archive.length);
+    const failedCopies = await attemptObjects(importId);
     t.mock.restoreAll();
 
     const retried = await completeWorkspaceImport({ headers, path });
     assert.equal(retried.error, undefined, JSON.stringify(retried.error));
     assert.equal(retried.data?.notes, 1);
-    assert.equal(await objects.size(key), null);
+    assert.equal(await objects.size(key), archive.length);
+    assert.deepEqual(await attemptObjects(importId), failedCopies);
   });
 }
 
@@ -492,11 +506,11 @@ await test('lease loss during cleanup keeps the committed import successful', as
     return files.read(key, signal);
   });
   t.mock.method(coordination, 'renewArchiveJob', () => Promise.resolve(false));
-  t.mock.method(objects, 'abortUpload', async (key: string) => {
+  t.mock.method(objects, 'remove', async (key: string) => {
     t.mock.timers.tick(20_000);
     await new Promise<void>((resolve) => setImmediate(resolve));
     assert.equal(leaseSignal?.aborted, true);
-    await files.abortUpload(key);
+    await files.remove(key);
   });
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const answer = await completeWorkspaceImport({
@@ -506,11 +520,11 @@ await test('lease loss during cleanup keeps the committed import successful', as
   assert.equal(responseOf(answer.response).status, 200);
   assert.equal(answer.data?.notes, 1);
   const key = importKey(workspaceId, accountId, importId);
-  assert.equal(await objects.size(key), null);
-  assert.equal(await objects.declaredSize(key), null);
+  assert.equal(await objects.size(key), archive.length);
+  assert.deepEqual(await attemptObjects(importId), []);
 });
 
-for (const failure of ['S3 503', 'stream reset']) {
+for (const failure of ['S3 503', 'S3 RequestTimeout', 'stream reset']) {
   await test(`the same import can retry after a ${failure}`, async (t) => {
     const archive = storedArchive([[`${failure}.md`, '# Retry\n']]);
     const importId = (await start(archive.length)).data?.importId ?? '';
@@ -523,6 +537,12 @@ for (const failure of ['S3 503', 'stream reset']) {
           name: 'SlowDown',
           $fault: 'server',
           $metadata: { httpStatusCode: 503 },
+        });
+      if (failure === 'S3 RequestTimeout')
+        throw new S3ServiceException({
+          name: 'RequestTimeout',
+          $fault: 'client',
+          $metadata: { httpStatusCode: 400 },
         });
       return Readable.from(
         (async function* () {
@@ -542,18 +562,18 @@ for (const failure of ['S3 503', 'stream reset']) {
     assert.ok(unavailable.response?.headers.has('retry-after'));
     assert.equal(await files.size(key), archive.length);
     assert.equal(await files.declaredSize(key), archive.length);
+    const failedCopies = await attemptObjects(importId);
     t.mock.restoreAll();
     const retried = await completeWorkspaceImport({ headers, path });
     assert.equal(retried.data?.notes, 1);
-    assert.equal(await files.size(key), null);
+    assert.equal(await files.size(key), archive.length);
+    assert.deepEqual(await attemptObjects(importId), failedCopies);
   });
 }
 
-for (const canVerify of [true, false]) {
-  await test(`an import handles a lost commit acknowledgement with verification ${canVerify ? 'available' : 'unavailable'}`, async (t) => {
-    const archive = storedArchive([
-      [`ack-${String(canVerify)}.md`, '# Receipt\n'],
-    ]);
+for (const verification of ['available', 'unavailable', 'after takeover']) {
+  await test(`an import handles a lost commit acknowledgement with verification ${verification}`, async (t) => {
+    const archive = storedArchive([[`ack-${verification}.md`, '# Receipt\n']]);
     const importId = (await start(archive.length)).data?.importId ?? '';
     const path = { workspaceId, importId };
     const key = importKey(workspaceId, accountId, importId);
@@ -562,6 +582,13 @@ for (const canVerify of [true, false]) {
     assert.ok(typeof original === 'function');
     const fenced = new WeakSet<pg.Client>();
     let lostAck = false;
+    let takeover: Promise<unknown> | undefined;
+    const admin = new pg.Pool({ connectionString: database.migrationUrl });
+    const successor = randomUUID();
+    t.after(async () => {
+      await coordination.releaseArchiveJob(successor);
+      await admin.end();
+    });
     const disconnect = () =>
       Object.assign(new Error('Database connection lost.'), { code: '08006' });
     t.mock.method(
@@ -575,9 +602,15 @@ for (const canVerify of [true, false]) {
           typeof sql === 'string' &&
           sql.includes('notesapp_hold_archive_job')
         ) {
-          if (lostAck && !canVerify) throw disconnect();
           fenced.add(this);
         }
+        if (
+          lostAck &&
+          verification === 'unavailable' &&
+          typeof sql === 'string' &&
+          sql.includes('mutation_receipts')
+        )
+          throw disconnect();
         if (
           !lostAck &&
           fenced.has(this) &&
@@ -592,6 +625,29 @@ for (const canVerify of [true, false]) {
               if (error)
                 return Reflect.apply(callback, undefined, [error, result]);
               lostAck = true;
+              if (verification === 'after takeover') {
+                takeover = admin
+                  .query(
+                    'update archive_jobs set expires_at = clock_timestamp() where account_id = $1',
+                    [accountId],
+                  )
+                  .then(async () => {
+                    const held = await coordination.reserveArchiveJob(
+                      successor,
+                      accountId,
+                      60_000,
+                      { account: 1, installation: 2 },
+                      archive.length,
+                    );
+                    assert.equal(held.state, 'reserved');
+                  });
+                void takeover.then(
+                  () => Reflect.apply(callback, undefined, [disconnect()]),
+                  (failure: unknown) =>
+                    Reflect.apply(callback, undefined, [failure]),
+                );
+                return;
+              }
               return Reflect.apply(callback, undefined, [disconnect()]);
             },
           ]);
@@ -601,10 +657,13 @@ for (const canVerify of [true, false]) {
     );
     const answer = await completeWorkspaceImport({ headers, path });
     assert.equal(lostAck, true);
-    if (canVerify) {
+    if (takeover) await takeover;
+    if (verification !== 'unavailable') {
       assert.equal(responseOf(answer.response).status, 200);
       assert.equal(answer.data?.notes, 1);
-      assert.equal(await files.size(key), null);
+      assert.equal(await files.size(key), archive.length);
+      if (verification === 'available')
+        assert.deepEqual(await attemptObjects(importId), []);
     } else {
       assert.equal(responseOf(answer.response).status, 503);
       assert.equal(readProperty(answer.error, 'code'), 'import_commit_unknown');
@@ -614,6 +673,16 @@ for (const canVerify of [true, false]) {
       );
       assert.equal(await files.size(key), archive.length);
     }
+    t.mock.restoreAll();
+    const removed = await abortWorkspaceImport({ headers, path });
+    assert.deepEqual(removed.data, { removed: true });
+    const repeated = await completeWorkspaceImport({ headers, path });
+    assert.equal(responseOf(repeated.response).status, 200);
+    assert.deepEqual(repeated.data, {
+      notes: 1,
+      attachments: 0,
+      skipped: { files: 0, kinds: [] },
+    });
   });
 }
 
@@ -648,7 +717,8 @@ await test('a scratch close error preserves the successful import result', async
     assert.equal(closeFailed, true);
     assert.equal(responseOf(answer.response).status, 200);
     assert.equal(answer.data?.notes, 1);
-    assert.equal(await files.size(key), null);
+    assert.equal(await files.size(key), archive.length);
+    assert.deepEqual(await attemptObjects(importId), []);
   } finally {
     t.mock.restoreAll();
     syncBuiltinESMExports();
@@ -693,6 +763,132 @@ await test('a stale import cannot clean the archive after takeover', async (t) =
   assert.equal(readProperty(conflict.error, 'code'), 'path_conflict');
   assert.equal(await files.size(key), archive.length);
   assert.equal(await files.declaredSize(key), archive.length);
+});
+
+await test(
+  'a pending archive deletion cannot remove the successor copy after a database disconnect',
+  { timeout: 10_000 },
+  async (t) => {
+    const archive = storedArchive([['room/parts.md', '# Already imported\n']]);
+    const importId = (await start(archive.length)).data?.importId ?? '';
+    const path = { workspaceId, importId };
+    const key = importKey(workspaceId, accountId, importId);
+    assert.equal((await part(importId, 1, archive)).error, undefined);
+
+    const admin = new pg.Pool({ connectionString: database.migrationUrl });
+    const deletionStarted = Promise.withResolvers<string>();
+    const finishDeletion = Promise.withResolvers<void>();
+    let cleanupPid: number | undefined;
+    t.after(async () => {
+      finishDeletion.resolve();
+      await admin.end();
+    });
+    const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+    assert.ok(typeof query === 'function');
+    t.mock.method(
+      pg.Client.prototype,
+      'query',
+      function (this: pg.Client, ...args: unknown[]) {
+        if (
+          typeof args[0] === 'string' &&
+          args[0].includes('notesapp_hold_archive_job')
+        ) {
+          const pid = readProperty(this, 'processID');
+          if (typeof pid === 'number') cleanupPid = pid;
+        }
+        return Reflect.apply(query, this, args);
+      },
+    );
+    t.mock.method(objects, 'remove', async (objectKey: string) => {
+      deletionStarted.resolve(objectKey);
+      await finishDeletion.promise;
+      await files.remove(objectKey);
+    });
+
+    const stale = completeWorkspaceImport({
+      headers,
+      path,
+      signal: AbortSignal.timeout(8_000),
+    });
+    try {
+      const staleKey = await deletionStarted.promise;
+      assert.ok(cleanupPid !== undefined);
+      const stopped = await admin.query<{ stopped: boolean }>(
+        'select pg_terminate_backend($1, 4000) as stopped',
+        [cleanupPid],
+      );
+      assert.equal(stopped.rows[0]?.stopped, true);
+      await admin.query(
+        'update archive_jobs set expires_at = clock_timestamp() where account_id = $1',
+        [accountId],
+      );
+
+      let successorKey: string | undefined;
+      t.mock.method(objects, 'read', (objectKey: string) => {
+        successorKey = objectKey;
+        throw Object.assign(new Error('Connection reset.'), {
+          code: 'ECONNRESET',
+        });
+      });
+      const retryable = await completeWorkspaceImport({ headers, path });
+      assert.equal(responseOf(retryable.response).status, 503);
+      assert.equal(
+        readProperty(retryable.error, 'code'),
+        'storage_unavailable',
+      );
+      assert.ok(successorKey);
+      assert.notEqual(successorKey, staleKey);
+      assert.equal(await files.size(successorKey), archive.length);
+
+      finishDeletion.resolve();
+      const conflict = await stale;
+      assert.equal(responseOf(conflict.response).status, 409);
+      assert.equal(await files.size(staleKey), null);
+      assert.equal(await files.size(successorKey), archive.length);
+      assert.equal(await files.size(key), archive.length);
+      assert.equal(await files.declaredSize(key), archive.length);
+
+      t.mock.restoreAll();
+      const aborted = await abortWorkspaceImport({ headers, path });
+      assert.deepEqual(aborted.data, { removed: true });
+      assert.equal(await files.size(key), null);
+      assert.equal(await files.size(successorKey), null);
+    } finally {
+      finishDeletion.resolve();
+      await stale.catch(() => undefined);
+    }
+  },
+);
+
+await test('a read-only transaction rejects an archive fence before querying PostgreSQL', async (t) => {
+  const query = t.mock.method(pg.Client.prototype, 'query', () => {
+    throw new Error('The invalid transaction reached PostgreSQL.');
+  });
+  const run = t.mock.fn(() => Promise.resolve());
+  await assert.rejects(() => {
+    const result: unknown = Reflect.apply(
+      content.transact.bind(content),
+      undefined,
+      [
+        memberActor(accountId, workspaceId),
+        workspaceId,
+        run,
+        {
+          readOnly: true,
+          archiveFence: {
+            id: randomUUID(),
+            lost: () => {
+              throw new Error('The fence is missing.');
+            },
+          },
+        },
+      ],
+    );
+    assert.ok(result instanceof Promise);
+    return result;
+  }, /An archive write fence requires a writable transaction/);
+  assert.equal(query.mock.callCount(), 0);
+  assert.equal(run.mock.callCount(), 0);
 });
 
 // Teardown

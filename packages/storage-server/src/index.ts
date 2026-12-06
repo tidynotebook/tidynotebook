@@ -60,6 +60,8 @@ export {
   attachmentKey,
   BodyLengthError,
   importKey,
+  importAttemptKey,
+  importAttemptPrefix,
   legacyStagingKey,
   probePrefix,
   isObjectKey,

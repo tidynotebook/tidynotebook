@@ -1467,9 +1467,13 @@ await test('an import refuses blocked and corrupt images before any write', asyn
     .avif()
     .toBuffer();
   const corrupt = Buffer.from('89504e470d0a1a0a0000000d494844', 'hex');
+  const stagedUploads = join(storageRoot, 'completed-uploads');
   const files = async () =>
     (await readdir(storageRoot, { recursive: true, withFileTypes: true }))
-      .filter((entry) => entry.isFile())
+      .filter(
+        (entry) =>
+          entry.isFile() && !entry.parentPath.startsWith(`${stagedUploads}/`),
+      )
       .map((entry) => join(entry.parentPath, entry.name))
       .sort();
   for (const [name, bytes, detail] of [
@@ -1528,7 +1532,7 @@ await test('an import refuses blocked and corrupt images before any write', asyn
     assert.deepEqual(
       await files(),
       beforeFiles,
-      'no import or attachment bytes remain',
+      'no import attempt or attachment bytes remain',
     );
     const exported = await exportWorkspace({
       headers: browser(cookie),

@@ -29,6 +29,8 @@ export {
   accountImportPrefix,
   attachmentKey,
   importKey,
+  importAttemptKey,
+  importAttemptPrefix,
   legacyStagingKey,
   probePrefix,
   isObjectKey,

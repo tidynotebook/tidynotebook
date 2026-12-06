@@ -86,6 +86,8 @@ export async function runTransaction<Built, T>(
   options: TransactOptions,
   build: TransactionBuilder<Built>,
 ): Promise<T> {
+  if (options.readOnly && options.archiveFence)
+    throw new Error('An archive write fence requires a writable transaction.');
   assertUuid(actor.accountId, 'the actor account');
   assertUuid(workspaceId, 'the workspace');
   // A refused connection must not escape as a driver error: its message

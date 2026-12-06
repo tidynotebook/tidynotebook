@@ -23,7 +23,9 @@ post:
     workspace change, the server keeps the archive for another completion.
     If the server cannot confirm a commit, it keeps the archive and answers
     503 import_commit_unknown. Check the workspace before starting again.
-    The server removes the archive after success or a terminal failure.
+    Each completion uses its own ZIP copy. The staged upload stays until it
+    is aborted, replaced by a new upload, or removed by daily cleanup.
+    Completing a saved import again returns its original result.
   tags:
     - files
   parameters:

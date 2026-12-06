@@ -283,6 +283,7 @@ function storeWithProbe(probe: () => Promise<boolean>): ObjectStore {
     write: refuse,
     read: refuse,
     size: refuse,
+    copy: refuse,
     promote: refuse,
     remove: refuse,
     removePrefix: refuse,

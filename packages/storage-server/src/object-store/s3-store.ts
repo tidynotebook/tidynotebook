@@ -155,11 +155,27 @@ const temporaryReadCodes = new Set([
   'ERR_STREAM_PREMATURE_CLOSE',
 ]);
 
+const temporaryS3Names = new Set([
+  'RequestTimeout',
+  'RequestTimeoutException',
+  'SlowDown',
+  'Throttling',
+  'ThrottlingException',
+  'TooManyRequestsException',
+  'RequestLimitExceeded',
+  'BandwidthLimitExceeded',
+  'InternalError',
+  'InternalFailure',
+  'ServiceUnavailable',
+  'ServiceUnavailableException',
+]);
+
 export function isTemporaryObjectReadError(error: unknown): boolean {
   if (error instanceof S3ServiceException) {
     const status = error.$metadata.httpStatusCode ?? 0;
     return (
       error.$retryable !== undefined ||
+      temporaryS3Names.has(error.name) ||
       status === 408 ||
       status === 429 ||
       status >= 500
@@ -378,6 +394,27 @@ export function openS3ObjectStore(
     }
   }
 
+  async function copy(
+    from: string,
+    to: string,
+    signal?: AbortSignal,
+  ): Promise<boolean> {
+    try {
+      await client.send(
+        new CopyObjectCommand({
+          Bucket,
+          Key: checkedKey(to),
+          CopySource: `${Bucket}/${checkedKey(from)}`,
+        }),
+        signal && { abortSignal: signal },
+      );
+      return true;
+    } catch (error) {
+      if (isMissing(error)) return false;
+      throw error;
+    }
+  }
+
   return {
     kind: 's3',
 
@@ -415,22 +452,11 @@ export function openS3ObjectStore(
 
     size: sizeOf,
 
+    copy,
+
     async promote(from, to) {
       checkedKey(from);
-      if ((await sizeOf(to)) === null) {
-        try {
-          await client.send(
-            new CopyObjectCommand({
-              Bucket,
-              Key: to,
-              CopySource: `${Bucket}/${from}`,
-            }),
-          );
-        } catch (error) {
-          if (isMissing(error)) return false;
-          throw error;
-        }
-      }
+      if ((await sizeOf(to)) === null && !(await copy(from, to))) return false;
       await client.send(new DeleteObjectCommand({ Bucket, Key: from }));
       return true;
     },

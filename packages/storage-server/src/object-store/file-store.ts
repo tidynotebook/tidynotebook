@@ -17,14 +17,17 @@ import { createReadStream, createWriteStream, type Stats } from 'node:fs';
 import {
   access,
   constants,
+  link,
   mkdir,
   open,
   readdir,
   readFile,
+  readlink,
   rename,
   rm,
   stat,
   statfs,
+  symlink,
   writeFile,
   type FileHandle,
 } from 'node:fs/promises';
@@ -82,6 +85,8 @@ export type FileStoreOptions = {
    * and no public call reaches the window.
    */
   readonly onPartsChecked?: (folder: string) => Promise<void>;
+  /** Pauses a staged join before it tries to publish the upload record. */
+  readonly onArchiveStaged?: () => Promise<void>;
 };
 
 export function openFileObjectStore(
@@ -112,24 +117,46 @@ export function openFileObjectStore(
     return join(completedUploads, basename(folder));
   }
 
-  async function publishJoined(
-    folder: string,
-    target: string,
-    signal?: AbortSignal,
-  ): Promise<void> {
-    const archive = join(folder, 'archive');
-    if ((await statOf(archive)) === null) return;
-    for (const name of await readdir(folder)) {
-      if (partNumberOf(name) !== null)
-        await rm(join(folder, name), { force: true });
-    }
-    await mkdir(dirname(target), { recursive: true });
-    signal?.throwIfAborted();
+  async function selectedArchive(folder: string): Promise<string | null> {
     try {
-      await rename(archive, target);
+      return await readlink(join(folder, 'archive'));
     } catch (error) {
-      if (!isMissing(error) || !(await statOf(target))?.isFile()) throw error;
+      if (isMissing(error)) return null;
+      throw error;
     }
+  }
+
+  async function storedPath(key: string): Promise<string> {
+    if (key.startsWith('staging/imports/') && key.split('/').length === 5) {
+      const folder = completedFolder(uploadFolder(key));
+      const winner = await selectedArchive(folder);
+      if (winner !== null) return join(folder, basename(winner));
+    }
+    return pathOf(key);
+  }
+
+  async function retireParts(
+    folder: string,
+    completed: string,
+  ): Promise<boolean> {
+    await mkdir(completedUploads, { recursive: true });
+    try {
+      // Moving the directory retires the writable part paths and publishes
+      // the selected generation in the same step.
+      await rename(folder, completed);
+    } catch (error) {
+      if (!isMissing(error)) throw error;
+    }
+    const winner = await selectedArchive(completed);
+    if (winner === null) return false;
+    for (const name of await readdir(completed)) {
+      if (
+        partNumberOf(name) !== null ||
+        (name.startsWith('archive-') && name !== winner)
+      )
+        await rm(join(completed, name), { force: true });
+    }
+    return true;
   }
 
   /**
@@ -167,10 +194,13 @@ export function openFileObjectStore(
   ): Promise<readonly StoredPart[] | null> {
     const folder = uploadFolder(key);
     const completed = completedFolder(folder);
-    if ((await statOf(completed)) !== null) {
-      await publishJoined(completed, pathOf(key), signal);
+    if ((await statOf(completed)) !== null) return null;
+    signal?.throwIfAborted();
+    if (
+      (await selectedArchive(folder)) !== null &&
+      (await retireParts(folder, completed))
+    )
       return null;
-    }
     if ((await statOf(join(folder, 'key'))) === null) return null;
     if ((await statOf(pathOf(key)))?.isFile()) return null;
     const parts: StoredPart[] = [];
@@ -192,15 +222,29 @@ export function openFileObjectStore(
     },
 
     async read(key) {
-      const path = pathOf(key);
+      const path = await storedPath(key);
       const found = await statOf(path);
       if (found === null || !found.isFile()) return null;
       return createReadStream(path);
     },
 
     async size(key) {
-      const found = await statOf(pathOf(key));
+      const found = await statOf(await storedPath(key));
       return found !== null && found.isFile() ? found.size : null;
+    },
+
+    async copy(from, to, signal) {
+      const source = await storedPath(from);
+      const target = pathOf(to);
+      await mkdir(dirname(target), { recursive: true });
+      signal?.throwIfAborted();
+      try {
+        await link(source, target);
+      } catch (error) {
+        if (isMissing(error)) return false;
+        throw error;
+      }
+      return true;
     },
 
     async promote(from, to) {
@@ -221,7 +265,7 @@ export function openFileObjectStore(
     },
 
     async remove(key) {
-      await rm(pathOf(key), { force: true });
+      await rm(await storedPath(key), { force: true });
     },
 
     async removePrefix(prefix) {
@@ -302,18 +346,17 @@ export function openFileObjectStore(
     async completeUpload(key, parts, signal) {
       const folder = uploadFolder(key);
       const completed = completedFolder(folder);
-      const target = pathOf(key);
       signal?.throwIfAborted();
-      if ((await statOf(completed)) !== null) {
-        await publishJoined(completed, target, signal);
-        return (await statOf(target))?.isFile() ? 'completed' : 'missing';
-      }
+      if ((await selectedArchive(completed)) !== null) return 'completed';
+      if ((await selectedArchive(folder)) !== null)
+        return (await retireParts(folder, completed)) ? 'completed' : 'missing';
       if ((await statOf(join(folder, 'key'))) === null) return 'missing';
       // Each part opens first, and its tag is read from that open file, so
       // a part sent again, which moves another file to the same name, cannot
       // put other bytes in the join than the bytes that the caller checked.
       const handles: FileHandle[] = [];
       const temporary = join(scratch, `object-${randomUUID()}`);
+      const candidate = `archive-${randomUUID()}`;
       try {
         for (const part of [...parts].sort(
           (a, b) => a.partNumber - b.partNumber,
@@ -340,23 +383,36 @@ export function openFileObjectStore(
           createWriteStream(temporary, { mode: 0o600 }),
           { signal },
         );
-        await mkdir(completedUploads, { recursive: true });
         signal?.throwIfAborted();
-        await rename(temporary, join(folder, 'archive'));
-        // Moving the directory retires every writable part path at once.
-        // The joined ZIP moves with its record, so publication can be retried.
-        await rename(folder, completed);
+        await rename(temporary, join(folder, candidate));
+        await options.onArchiveStaged?.();
+        signal?.throwIfAborted();
+        try {
+          // Creating a link is exclusive. A late join cannot replace the winner.
+          await symlink(candidate, join(folder, 'archive'));
+        } catch (error) {
+          if (
+            !isMissing(error) &&
+            !(
+              error instanceof Error &&
+              'code' in error &&
+              error.code === 'EEXIST'
+            )
+          )
+            throw error;
+        }
+        if (await retireParts(folder, completed)) return 'completed';
+        return 'missing';
       } catch (error) {
         // The parts stay, so a later completion joins them again.
         await rm(temporary, { force: true });
         signal?.throwIfAborted();
+        if (isMissing(error) && (await selectedArchive(completed)) !== null)
+          return 'completed';
         throw error;
       } finally {
         for (const handle of handles) await handle.close();
       }
-      await publishJoined(completed, target, signal);
-      signal?.throwIfAborted();
-      return 'completed';
     },
 
     async abortUpload(key) {

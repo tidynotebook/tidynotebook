@@ -288,6 +288,11 @@ export type SnapshotRevisionRecord = Pick<
 /** Reads and the one write of an open workspace transaction. */
 export type WorkspaceTransaction = {
   tasks(): TaskRepository;
+  archiveImportResult(importId: string): Promise<ArchiveImportResult | null>;
+  saveArchiveImportResult(
+    importId: string,
+    result: ArchiveImportResult,
+  ): Promise<void>;
   /** The account's current role in this workspace, or `null` for a stranger. */
   role(accountId: string): Promise<Role | null>;
   /**
@@ -709,6 +714,15 @@ export type SyncPage = {
 export type ArchiveJobFence = {
   readonly id: string;
   readonly lost: () => never;
+};
+
+export type ArchiveImportResult = {
+  readonly notes: number;
+  readonly attachments: number;
+  readonly skipped: {
+    readonly files: number;
+    readonly kinds: readonly string[];
+  };
 };
 
 /** Options of one open workspace transaction. */

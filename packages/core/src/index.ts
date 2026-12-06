@@ -271,6 +271,7 @@ export type {
   SyncPage,
   TransactOptions,
   ArchiveJobFence,
+  ArchiveImportResult,
   WorkspaceStore,
   WorkspaceTransaction,
 } from './files/ports.ts';

@@ -385,9 +385,8 @@ function waitFor(milliseconds: number): Promise<void> {
  * a proxy in front of the server refuses a large body (record 0192). Each
  * part is a slice of the file, so the browser never holds the whole archive
  * in memory, and the completion reads it on the server. A completion that a
- * busy server refused tries again, by `completeWithRetries`. When a part or
- * the completion fails for good, the import is removed at once, so its parts
- * do not hold the storage of the server.
+ * busy server refused tries again, by `completeWithRetries`. A failed part
+ * abandons the upload. The server keeps the staged ZIP for retries after join.
  */
 export async function importAll(
   workspaceId: string,
@@ -401,8 +400,6 @@ export async function importAll(
     throw refuseImport(started.error);
   const { importId, partBytes } = started.data;
   const abandon = async (error: unknown): Promise<never> => {
-    if (problemCode(error) === 'import_commit_unknown')
-      throw refuseImport(error);
     // The removal is a courtesy: the daily cleanup of the server takes an
     // import that it leaves, so its own failure changes no answer.
     await abortWorkspaceImport({ path: { workspaceId, importId } }).catch(
@@ -422,6 +419,6 @@ export async function importAll(
     waitFor,
   );
   if (answer.error !== undefined || answer.data === undefined)
-    return abandon(answer.error);
+    throw refuseImport(answer.error);
   return answer.data;
 }

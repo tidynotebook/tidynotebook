@@ -67,6 +67,9 @@ export type ObjectStore = {
   /** The bytes of the object, or `null` when the store holds none. */
   size(key: string, signal?: AbortSignal): Promise<number | null>;
 
+  /** Copies an immutable source to a new key. Returns false if the source is gone. */
+  copy(from: string, to: string, signal?: AbortSignal): Promise<boolean>;
+
   /**
    * Moves the object at `from` to `to`.
    *

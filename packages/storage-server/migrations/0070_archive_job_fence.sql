@@ -62,5 +62,26 @@ AS $$
   SELECT EXISTS (SELECT 1 FROM renewed)
 $$;
 --> statement-breakpoint
+CREATE TABLE public.archive_import_results (
+  workspace_id uuid NOT NULL REFERENCES public.workspaces(id) ON DELETE CASCADE,
+  account_id uuid NOT NULL REFERENCES public.accounts(id) ON DELETE CASCADE,
+  import_id uuid NOT NULL,
+  notes integer NOT NULL CHECK (notes >= 0),
+  attachments integer NOT NULL CHECK (attachments >= 0),
+  skipped_files integer NOT NULL CHECK (skipped_files >= 0),
+  skipped_kinds text[] NOT NULL,
+  PRIMARY KEY (workspace_id, account_id, import_id)
+);
+--> statement-breakpoint
+ALTER TABLE public.archive_import_results ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.archive_import_results FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE POLICY archive_import_actor ON public.archive_import_results TO notesapp_app
+  USING (account_id::text = current_setting('notesapp.account_id', true)
+    AND EXISTS (SELECT 1 FROM public.workspaces WHERE id = archive_import_results.workspace_id));
+--> statement-breakpoint
+GRANT SELECT, INSERT ON public.archive_import_results TO notesapp_app;
+--> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_schema_version() RETURNS integer
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$ SELECT 71; $$;

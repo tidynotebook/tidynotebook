@@ -75,6 +75,9 @@ function fakeStore(files: readonly FileRecord[]): WorkspaceStore & {
     },
     templateSettings: unused,
     saveTemplateSettings: unused,
+    archiveImportResult: () => Promise.resolve(null),
+    saveArchiveImportResult: () =>
+      Promise.reject(new Error('No archive import is expected.')),
     receipt: unused,
     documents: unused,
     heads: unused,

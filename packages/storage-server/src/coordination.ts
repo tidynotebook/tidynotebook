@@ -404,6 +404,11 @@ export function openCoordination(
         throw operational(error);
       });
       let discard = false;
+      // Deletion waits on the object store while the database client is idle.
+      const disconnected = () => {
+        discard = true;
+      };
+      client.on('error', disconnected);
       try {
         await client.query('begin');
         const result = await client.query<{ held: boolean }>(holdArchiveJob, [
@@ -418,6 +423,7 @@ export function openCoordination(
         });
         throw operational(error);
       } finally {
+        client.off('error', disconnected);
         client.release(discard);
       }
     },
