@@ -15,6 +15,7 @@
  * together never both count the same room.
  */
 import { randomUUID } from 'node:crypto';
+import type { ArchiveJobFence } from '@notesapp/core';
 import type { FastifyReply } from 'fastify';
 import {
   CoordinationLockTimeoutError,
@@ -40,18 +41,16 @@ const reservationTtlMs = 60_000;
 /** How often a running job renews its reservation. */
 const renewalMs = 20_000;
 
-// Give a renewal one interval to answer and leave an interval for cleanup.
-const confirmationMs = reservationTtlMs - renewalMs;
+const renewalRetryMs = 1_000;
 
 /** One running job. Its release is safe to call more than once. */
-export type ArchiveJobLease = {
+export type ArchiveJobLease = ArchiveJobFence & {
   /**
    * The most bytes that the other running jobs may write to the storage
    * volume, at the time of the reservation.
    */
   readonly otherDiskBytes: number;
-  readonly signal: AbortSignal;
-  readonly assertHeld: () => void;
+  readonly confirm: () => Promise<void>;
   readonly release: () => Promise<void>;
 };
 
@@ -83,6 +82,7 @@ export function coordinatedArchiveJobs(
     CoordinationHandle,
     | 'reserveArchiveJob'
     | 'renewArchiveJob'
+    | 'confirmArchiveJob'
     | 'releaseArchiveJob'
     | 'runSerialized'
   >,
@@ -128,23 +128,31 @@ export function coordinatedArchiveJobs(
         );
       const controller = new AbortController();
       const { signal } = controller;
-      let confirmedUntil = requestedAt + confirmationMs;
+      let confirmedUntil = requestedAt + reservationTtlMs;
       let renewal: NodeJS.Timeout | undefined;
       let expiry: NodeJS.Timeout | undefined;
       let released = false;
+      let retryMs = renewalRetryMs;
 
       function stopTimers(): void {
         clearTimeout(renewal);
         clearTimeout(expiry);
       }
 
-      function loseLease(): void {
+      function abortLease(): ArchiveJobLeaseLostError {
         stopTimers();
-        controller.abort(new ArchiveJobLeaseLostError());
+        const error = new ArchiveJobLeaseLostError();
+        controller.abort(error);
+        return error;
+      }
+
+      function lost(): never {
+        throw abortLease();
       }
 
       function assertHeld(): void {
-        if (!signal.aborted && performance.now() >= confirmedUntil) loseLease();
+        if (!signal.aborted && performance.now() >= confirmedUntil)
+          abortLease();
         signal.throwIfAborted();
       }
 
@@ -159,27 +167,30 @@ export function coordinatedArchiveJobs(
           if (released || signal.aborted) return;
           assertHeld();
           if (!renewed) {
-            loseLease();
+            abortLease();
             return;
           }
+          retryMs = renewalRetryMs;
           schedule(startedAt);
         } catch {
-          if (!released && !signal.aborted) loseLease();
+          if (released || signal.aborted) return;
+          renewal = setTimeout(() => void renew(), retryMs).unref();
+          retryMs = Math.min(retryMs * 2, 5_000);
         }
       }
 
       function schedule(startedAt: number): void {
         // PostgreSQL can start the lease before its answer reaches this server.
-        confirmedUntil = startedAt + confirmationMs;
+        confirmedUntil = startedAt + reservationTtlMs;
         const elapsed = performance.now() - startedAt;
-        if (elapsed >= confirmationMs) {
-          loseLease();
+        if (elapsed >= reservationTtlMs) {
+          abortLease();
           return;
         }
         clearTimeout(expiry);
         expiry = setTimeout(
-          loseLease,
-          Math.ceil(confirmationMs - elapsed),
+          abortLease,
+          Math.ceil(reservationTtlMs - elapsed),
         ).unref();
         renewal = setTimeout(
           () => void renew(),
@@ -189,9 +200,16 @@ export function coordinatedArchiveJobs(
 
       schedule(requestedAt);
       return {
+        id,
         otherDiskBytes: reservation.otherDiskBytes,
         signal,
         assertHeld,
+        lost,
+        confirm: async () => {
+          assertHeld();
+          if (!(await coordination.confirmArchiveJob(id, accountId))) lost();
+          assertHeld();
+        },
         release: async () => {
           if (released) return;
           released = true;

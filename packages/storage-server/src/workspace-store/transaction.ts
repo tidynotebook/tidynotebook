@@ -22,6 +22,7 @@ import type {
   WorkspaceTransaction,
 } from '@notesapp/core';
 import { commitWithHints, deferHintsSetting } from '../sync-hints.ts';
+import { assertArchiveJobFence } from '../archive-job-fence.ts';
 import {
   isPoolQueryFailure,
   setQueryWorkload,
@@ -146,7 +147,19 @@ export async function runTransaction<Built, T>(
       if (seen.rowCount === 0) {
         throw new WorkspaceUnavailableError(workspaceId);
       }
+      if (options.archiveFence)
+        await assertArchiveJobFence(
+          client,
+          actor.accountId,
+          options.archiveFence,
+        );
       const value = await run(build(client, db, actor, workspaceId));
+      if (options.archiveFence)
+        await assertArchiveJobFence(
+          client,
+          actor.accountId,
+          options.archiveFence,
+        );
       await commitWithHints(client);
       return value;
     } catch (error) {

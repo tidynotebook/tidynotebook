@@ -53,7 +53,7 @@ import { manifestEntries, manifestPath } from './archive-manifest.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, statfs, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { finished, PassThrough, Readable } from 'node:stream';
+import { addAbortSignal, finished, PassThrough, Readable } from 'node:stream';
 import type { FastifyRequest } from 'fastify';
 import {
   attachmentMediaTypeOf,
@@ -88,6 +88,7 @@ import { inspectImage } from '../jobs/inspect-image.ts';
 import { watchBodyIdle } from '../plugins/body-idle-timeout.ts';
 import {
   ArchiveRefusedError,
+  classifyError,
   DomainProblemError,
   ForbiddenError,
   ImportIncompleteError,
@@ -319,7 +320,7 @@ async function importAttachment(
   image: CheckedImage,
   context: ImportContext,
 ): Promise<void> {
-  const { actor, workspaceId, store, attachments } = context;
+  const { actor, workspaceId, store, attachments, lease } = context;
   const bytes = await readArchiveEntry(source, image.entry);
   const digest = createHash('sha256').update(bytes).digest('hex');
   if (digest !== image.digest)
@@ -327,24 +328,31 @@ async function importAttachment(
       'Tidy Notebook: an image of the import changed in its file.',
     );
   const objectId = randomUUID();
+  lease.assertHeld();
   await attachments.stageAttachmentBytes(
     objectId,
-    Readable.from([bytes]),
+    addAbortSignal(lease.signal, Readable.from([bytes])),
     bytes.length,
   );
-  await attachments.saveTemporaryAttachment(actor, workspaceId, {
-    id: objectId,
-    digest,
-    size: BigInt(bytes.length),
-    mediaType: image.mediaType,
-    width: image.width,
-    height: image.height,
-  });
+  await attachments.saveTemporaryAttachment(
+    actor,
+    workspaceId,
+    {
+      id: objectId,
+      digest,
+      size: BigInt(bytes.length),
+      mediaType: image.mediaType,
+      width: image.width,
+      height: image.height,
+    },
+    lease,
+  );
   const finalized = await attachments.finalizeAttachmentObject(
     actor,
     workspaceId,
     objectId,
     digest,
+    lease,
   );
   if (!finalized.ok)
     throw new InvalidContentError('The imported image did not finalize.');
@@ -619,20 +627,36 @@ async function commitArchive(
   context: ImportContext,
 ): Promise<void> {
   const total = plan.notes.length + plan.images.length;
+  const { store, lease } = context;
+  const fencedStore: WorkspaceStore = {
+    documents: store.documents,
+    transact(actor, workspaceId, run, options) {
+      return store.transact(actor, workspaceId, run, {
+        ...options,
+        archiveFence: lease,
+      });
+    },
+  };
+  const writeContext = { ...context, store: fencedStore };
   let done = 0;
   try {
     for (const batch of noteBatches(plan.notes)) {
-      await importNoteBatch(source, batch, plan.links, context);
+      lease.assertHeld();
+      await importNoteBatch(source, batch, plan.links, writeContext);
       done += batch.length;
     }
     for (const image of plan.images) {
-      await importAttachment(source, image, context);
+      lease.assertHeld();
+      await importAttachment(source, image, writeContext);
       done += 1;
     }
+    await lease.confirm();
   } catch (error) {
     if (done === 0) throw error;
     throw new ImportIncompleteError(
-      `${filePhrase(done)} of ${String(total)} came in before the import stopped, and they stay in the workspace. Import a zip file of the other files to finish.`,
+      done === total
+        ? `The server saved all ${String(total)} files before it lost the reservation.`
+        : `${filePhrase(done)} of ${String(total)} came in before the import stopped, and they stay in the workspace. Import a zip file of the other files to finish.`,
     );
   }
 }
@@ -904,21 +928,23 @@ export function createImportHandlers(
       // stopped after the join is one object of the store already.
       // The parts make the archive that the start declared, or nothing.
       const declared = await attachments.objects.declaredSize(key);
-      const parts = await attachments.objects.listParts(key);
-      let size: number;
-      if (parts === null) {
-        const joined = await attachments.objects.size(key);
-        if (joined === null) throw noImport();
-        size = joined;
-      } else {
-        if (declared === null) throw noImport();
-        const problem = importPartsProblem(parts, declared);
-        if (problem === 'too_large') throw archiveTooLarge();
-        if (problem !== null) throw partsRefused();
-        size = declared;
-      }
+      const size = declared ?? (await attachments.objects.size(key));
+      if (size === null) throw noImport();
       const lease = await reserveArchiveJob(jobs, reply, actor.accountId, size);
+      let joinedArchive = false;
+      let removeArchive = false;
       try {
+        lease.assertHeld();
+        const parts = await attachments.objects.listParts(key, lease.signal);
+        if (parts === null) {
+          const joined = await attachments.objects.size(key, lease.signal);
+          if (joined === null) throw noImport();
+          if (joined !== size) throw partsRefused();
+        } else {
+          const problem = importPartsProblem(parts, size);
+          if (problem === 'too_large') throw archiveTooLarge();
+          if (problem !== null) throw partsRefused();
+        }
         await checkBodyRoom(
           scratch,
           size,
@@ -937,23 +963,13 @@ export function createImportHandlers(
           if (joined === 'missing') throw noImport();
           if (joined === 'changed') throw partsRefused();
         }
+        joinedArchive = true;
         const handle = await openArchiveFile(scratch, 'import');
         try {
           lease.assertHeld();
-          const stream = await attachments.objects
-            .read(key, lease.signal)
-            .catch((error: unknown) => {
-              lease.assertHeld();
-              throw error;
-            });
-          if (stream === null) {
-            lease.assertHeld();
-            throw noImport();
-          }
+          const stream = await attachments.objects.read(key, lease.signal);
+          if (stream === null) throw noImport();
           const written = await writeArchiveFile(handle, stream, lease);
-          // The archive is in the file of this request now. The store keeps
-          // it no longer, whatever the import answers.
-          await attachments.objects.remove(key);
           lease.assertHeld();
           if (written !== size) throw partsRefused();
           const source = fileSource(handle, size);
@@ -974,6 +990,7 @@ export function createImportHandlers(
           );
           lease.assertHeld();
           await commitArchive(source, plan, context);
+          removeArchive = true;
           return {
             status: 200,
             mediaType: 'application/json',
@@ -986,11 +1003,29 @@ export function createImportHandlers(
         } finally {
           await handle.close();
         }
+      } catch (error) {
+        if (!(error instanceof ImportIncompleteError)) lease.assertHeld();
+        removeArchive =
+          joinedArchive && classifyError(error).code !== 'storage_unavailable';
+        throw error;
       } finally {
-        const released = lease.release();
+        if (removeArchive) {
+          try {
+            await attachments.objects.abortUpload(key);
+            await attachments.objects.remove(key);
+          } catch {
+            request.log.warn(
+              'The server could not remove the imported archive.',
+            );
+          }
+        }
+        const released = lease.release().catch(() => {
+          request.log.warn(
+            'The server could not release the import reservation.',
+          );
+        });
         // If PostgreSQL cannot answer, the reservation still expires on its own.
-        if (lease.signal.aborted) void released.catch(() => undefined);
-        else await released;
+        if (!lease.signal.aborted) await released;
       }
     },
 

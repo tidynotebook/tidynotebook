@@ -209,6 +209,7 @@ await test('a completion that a busy server refused tries again, a few times', a
   const answers = [
     { error: { code: 'archive_job_running' } },
     { error: { code: 'archive_jobs_busy' } },
+    { error: { code: 'storage_unavailable' } },
     { error: undefined, data: 'imported' },
   ];
   let calls = 0;
@@ -217,8 +218,8 @@ await test('a completion that a busy server refused tries again, a few times', a
     wait,
   );
   assert.equal(done.error, undefined);
-  assert.equal(calls, 3);
-  assert.deepEqual(waits, completionRetryDelaysMs.slice(0, 2));
+  assert.equal(calls, 4);
+  assert.deepEqual(waits, completionRetryDelaysMs);
 });
 
 await test('a completion stops trying after the last wait, and at a final refusal', async () => {
@@ -237,7 +238,12 @@ await test('a completion stops trying after the last wait, and at a final refusa
   assert.deepEqual(waits, completionRetryDelaysMs);
   // No room does not come back in seconds, and a refusal of the zip file
   // never passes, so neither waits.
-  for (const code of ['storage_full', 'archive_invalid', 'path_conflict']) {
+  for (const code of [
+    'storage_full',
+    'archive_invalid',
+    'path_conflict',
+    'import_incomplete',
+  ]) {
     waits.length = 0;
     calls = 0;
     const answer = await completeWithRetries(() => {

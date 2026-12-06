@@ -17,7 +17,8 @@
  */
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
-import { Readable } from 'node:stream';
+import { PassThrough, type Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { crc32 } from 'node:zlib';
 import type { FastifyRequest } from 'fastify';
 import type { Actor, WorkspaceStore } from '@notesapp/core';
@@ -287,8 +288,10 @@ export function createExportHandlers(
     actor: Actor,
     workspaceId: string,
     plan: readonly ArchivePlanRow[],
+    lease: ArchiveJobLease,
   ): AsyncGenerator<ZipEntry> {
     for (let offset = 0; offset < plan.length; offset += exportReadBatchSize) {
+      lease.assertHeld();
       const batch = plan.slice(offset, offset + exportReadBatchSize);
       const notes = await attachments.readArchiveNotes(
         actor,
@@ -298,12 +301,14 @@ export function createExportHandlers(
           .map((row) => row.headRevisionId),
       );
       for (const row of batch) {
+        lease.assertHeld();
         let bytes: Buffer;
         if (row.kind === 'attachment') {
           const found = await attachments.readAttachmentRevision(
             actor,
             workspaceId,
             row.headRevisionId,
+            lease.signal,
           );
           if (found === null)
             throw new Error(
@@ -407,19 +412,22 @@ export function createExportHandlers(
         }
       }
       const modified = new Date();
-      async function* content(): AsyncGenerator<ZipEntry> {
+      async function* content(
+        lease: ArchiveJobLease,
+      ): AsyncGenerator<ZipEntry> {
+        lease.assertHeld();
         yield { path: manifestPath, bytes: manifest, modified };
         if (taskArchive) {
           yield {
             path: tasksPath,
             size,
             checksum,
-            chunks: taskArchive.read(),
+            chunks: taskArchive.read(lease.signal),
             modified,
           };
           await taskArchive.close();
         }
-        yield* plannedEntries(actor, workspaceId, files);
+        yield* plannedEntries(actor, workspaceId, files, lease);
       }
       return {
         length: archiveLength(entries) + size,
@@ -481,7 +489,7 @@ export function createExportHandlers(
     exportWorkspace: async (request, reply): Promise<HandlerResult> => {
       refuseCrossSite(request);
       const plan = await planRequest(request);
-      let lease: ArchiveJobLease;
+      let lease: ArchiveJobLease | undefined;
       try {
         lease = await reserveArchiveJob(
           jobs,
@@ -489,15 +497,21 @@ export function createExportHandlers(
           requireActor(request).actor.accountId,
           0,
         );
+        lease.assertHeld();
       } catch (error) {
+        if (lease) void lease.release().catch(() => undefined);
         await plan.close()?.catch(() => undefined);
         throw error;
       }
       // Fastify destroys the HTTP response if the archive stream fails after headers.
-      const body = zipArchive(plan.content());
+      const { signal, release } = lease;
+      const body = new PassThrough();
       body.once('close', () => {
-        void Promise.allSettled([plan.close(), lease.release()]);
+        void Promise.allSettled([plan.close(), release()]);
       });
+      void pipeline(zipArchive(plan.content(lease)), body, { signal }).catch(
+        () => undefined,
+      );
       return {
         status: 200,
         mediaType: archiveMediaType,

@@ -65,7 +65,7 @@ export type ObjectStore = {
   read(key: string, signal?: AbortSignal): Promise<Readable | null>;
 
   /** The bytes of the object, or `null` when the store holds none. */
-  size(key: string): Promise<number | null>;
+  size(key: string, signal?: AbortSignal): Promise<number | null>;
 
   /**
    * Moves the object at `from` to `to`.
@@ -74,7 +74,7 @@ export type ObjectStore = {
    * because a key of a finished attachment names its digest. Answers whether
    * `to` holds an object afterwards.
    */
-  promote(from: string, to: string): Promise<boolean>;
+  promote(from: string, to: string, signal?: AbortSignal): Promise<boolean>;
 
   /** Removes one object. An object that is not there needs no removal. */
   remove(key: string): Promise<void>;
@@ -110,7 +110,10 @@ export type ObjectStore = {
   ): Promise<boolean>;
 
   /** The parts of the open upload of `key`, or `null` when none is open. */
-  listParts(key: string): Promise<readonly StoredPart[] | null>;
+  listParts(
+    key: string,
+    signal?: AbortSignal,
+  ): Promise<readonly StoredPart[] | null>;
 
   /**
    * Joins exactly `parts`, which the caller read with `listParts` and

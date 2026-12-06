@@ -19,7 +19,9 @@ post:
     stay, so the client completes the import again later. Every file is
     checked before the first commit, so only a failure of the service
     stops an import after it (503 import_incomplete, which states how many
-    files came in). The upload is removed when the import ends.
+    files came in). If storage is temporarily unavailable before the first
+    workspace change, the server keeps the archive for another completion.
+    The server removes the archive after success or a terminal failure.
   tags:
     - files
   parameters:

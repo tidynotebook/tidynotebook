@@ -270,6 +270,7 @@ export type {
   SyncEntityKind,
   SyncPage,
   TransactOptions,
+  ArchiveJobFence,
   WorkspaceStore,
   WorkspaceTransaction,
 } from './files/ports.ts';

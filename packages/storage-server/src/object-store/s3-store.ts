@@ -24,7 +24,7 @@
  * (`calls.ts`), so no call of this file can go uncounted.
  */
 import { Buffer } from 'node:buffer';
-import { Readable } from 'node:stream';
+import { addAbortSignal, Readable } from 'node:stream';
 import {
   AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
@@ -238,12 +238,16 @@ export function openS3ObjectStore(
   /** The marker of the open upload of `key`, or `null`. */
   async function markerOf(
     key: string,
+    signal?: AbortSignal,
   ): Promise<{ readonly uploadId: string; readonly size: number } | null> {
     let text: string;
     try {
       const answer = await client.send(
         new GetObjectCommand({ Bucket, Key: `${key}${uploadMarker}` }),
+        signal && { abortSignal: signal },
       );
+      if (signal && answer.Body instanceof Readable)
+        addAbortSignal(signal, answer.Body);
       text = (await answer.Body?.transformToString()) ?? '';
     } catch (error) {
       if (isMissing(error)) return null;
@@ -256,14 +260,18 @@ export function openS3ObjectStore(
   }
 
   /** The identifier of the open upload of `key`, from its marker, or `null`. */
-  async function uploadIdOf(key: string): Promise<string | null> {
-    return (await markerOf(key))?.uploadId ?? null;
+  async function uploadIdOf(
+    key: string,
+    signal?: AbortSignal,
+  ): Promise<string | null> {
+    return (await markerOf(key, signal))?.uploadId ?? null;
   }
 
   /** Every part of one open upload, with the tag that completes it. */
   async function partsOf(
     key: string,
     uploadId: string,
+    signal?: AbortSignal,
   ): Promise<readonly StoredPart[]> {
     const parts: StoredPart[] = [];
     let marker: string | undefined;
@@ -275,6 +283,7 @@ export function openS3ObjectStore(
           UploadId: uploadId,
           PartNumberMarker: marker,
         }),
+        signal && { abortSignal: signal },
       );
       for (const part of page.Parts ?? [])
         if (part.PartNumber !== undefined && part.ETag !== undefined)
@@ -322,10 +331,14 @@ export function openS3ObjectStore(
       );
   }
 
-  async function sizeOf(key: string): Promise<number | null> {
+  async function sizeOf(
+    key: string,
+    signal?: AbortSignal,
+  ): Promise<number | null> {
     try {
       const head = await client.send(
         new HeadObjectCommand({ Bucket, Key: checkedKey(key) }),
+        signal && { abortSignal: signal },
       );
       return head.ContentLength ?? 0;
     } catch (error) {
@@ -371,9 +384,9 @@ export function openS3ObjectStore(
 
     size: sizeOf,
 
-    async promote(from, to) {
+    async promote(from, to, signal) {
       checkedKey(from);
-      if ((await sizeOf(to)) === null) {
+      if ((await sizeOf(to, signal)) === null) {
         try {
           await client.send(
             new CopyObjectCommand({
@@ -381,13 +394,18 @@ export function openS3ObjectStore(
               Key: to,
               CopySource: `${Bucket}/${from}`,
             }),
+            signal && { abortSignal: signal },
           );
         } catch (error) {
           if (isMissing(error)) return false;
           throw error;
         }
       }
-      await client.send(new DeleteObjectCommand({ Bucket, Key: from }));
+      signal?.throwIfAborted();
+      await client.send(
+        new DeleteObjectCommand({ Bucket, Key: from }),
+        signal && { abortSignal: signal },
+      );
       return true;
     },
 
@@ -480,11 +498,11 @@ export function openS3ObjectStore(
       }
     },
 
-    async listParts(key) {
-      const uploadId = await uploadIdOf(checkedKey(key));
+    async listParts(key, signal) {
+      const uploadId = await uploadIdOf(checkedKey(key), signal);
       if (uploadId === null) return null;
       try {
-        return await partsOf(key, uploadId);
+        return await partsOf(key, uploadId, signal);
       } catch (error) {
         if (isMissing(error)) return null;
         throw error;
@@ -492,9 +510,9 @@ export function openS3ObjectStore(
     },
 
     async completeUpload(key, parts, signal) {
-      const uploadId = await uploadIdOf(checkedKey(key));
+      const marker = await markerOf(checkedKey(key), signal);
       signal?.throwIfAborted();
-      if (uploadId === null) return 'missing';
+      if (marker === null) return 'missing';
       try {
         // The service joins exactly these writes of the parts. A part sent
         // again has another tag, which the service refuses.
@@ -502,7 +520,7 @@ export function openS3ObjectStore(
           new CompleteMultipartUploadCommand({
             Bucket,
             Key: key,
-            UploadId: uploadId,
+            UploadId: marker.uploadId,
             MultipartUpload: {
               Parts: [...parts]
                 .sort((a, b) => a.partNumber - b.partNumber)
@@ -512,15 +530,20 @@ export function openS3ObjectStore(
                 })),
             },
           }),
+          signal && { abortSignal: signal },
         );
       } catch (error) {
-        if (isMissing(error)) return 'missing';
+        signal?.throwIfAborted();
         if (error instanceof S3ServiceException && error.name === 'InvalidPart')
           return 'changed';
-        throw error;
+        if (!isMissing(error)) throw error;
+        // The prior request may have finished at S3 after its client stopped.
+        if ((await sizeOf(key, signal)) !== marker.size) return 'missing';
       }
+      signal?.throwIfAborted();
       await client.send(
         new DeleteObjectCommand({ Bucket, Key: `${key}${uploadMarker}` }),
+        signal && { abortSignal: signal },
       );
       return 'completed';
     },

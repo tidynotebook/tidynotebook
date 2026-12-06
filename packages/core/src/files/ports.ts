@@ -705,6 +705,14 @@ export type SyncPage = {
   readonly nextCursor: string;
 };
 
+/** The unique reservation that authorizes the writes of one archive job. */
+export type ArchiveJobFence = {
+  readonly id: string;
+  readonly signal: AbortSignal;
+  readonly assertHeld: () => void;
+  readonly lost: () => never;
+};
+
 /** Options of one open workspace transaction. */
 export type TransactOptions = {
   /**
@@ -725,6 +733,7 @@ export type TransactOptions = {
   readonly readOnly?: true;
   /** A changeset updates many rows. A bulk read can return several documents. */
   readonly workload?: 'changeset' | 'bulkRead';
+  readonly archiveFence?: ArchiveJobFence;
 };
 
 /** Opens one workspace transaction for a verified actor. */

@@ -169,14 +169,16 @@ export function openFileObjectStore(
       return found !== null && found.isFile() ? found.size : null;
     },
 
-    async promote(from, to) {
+    async promote(from, to, signal) {
       const source = pathOf(from);
       const target = pathOf(to);
       if ((await statOf(target)) !== null) {
+        signal?.throwIfAborted();
         await rm(source, { force: true });
         return true;
       }
       await mkdir(dirname(target), { recursive: true });
+      signal?.throwIfAborted();
       try {
         await rename(source, target);
         return true;

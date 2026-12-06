@@ -331,6 +331,68 @@ await test('a database disconnect aborts a workspace export after it starts stre
   }
 });
 
+await test(
+  'an export retries a failed renewal and cuts off the download when it loses the lease',
+  { timeout: 5_000 },
+  async (t) => {
+    const reading = Promise.withResolvers<void>();
+    const finishRead = Promise.withResolvers<void>();
+    const closed = Promise.withResolvers<void>();
+    let reads = 0;
+    t.mock.method(attachments, 'taskArchive', () =>
+      Promise.resolve({
+        async *read() {
+          if (++reads === 2) {
+            reading.resolve();
+            await finishRead.promise;
+          }
+          yield Buffer.from('{"tasks":[],"completions":[]}\n');
+        },
+        close() {
+          closed.resolve();
+          return Promise.resolve();
+        },
+      }),
+    );
+    let renewals = 0;
+    t.mock.method(coordination, 'renewArchiveJob', () => {
+      if (++renewals === 1)
+        return Promise.reject(new Error('Database unavailable.'));
+      return Promise.resolve(false);
+    });
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const result = await exportWorkspace({
+        headers: browser(cookie),
+        path: { workspaceId },
+        parseAs: 'stream',
+        signal: AbortSignal.timeout(4_000),
+      });
+      const response = responseOf(result.response);
+      assert.equal(response.status, 200);
+      const reader = response.body?.getReader();
+      assert.ok(reader);
+      assert.ok((await reader.read()).value?.length);
+      await reading.promise;
+      t.mock.timers.tick(20_000);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      assert.equal(renewals, 1);
+      t.mock.timers.tick(1_000);
+      await assert.rejects(
+        async () => {
+          while (!(await reader.read()).done) continue;
+        },
+        { name: 'TypeError' },
+      );
+      assert.equal(renewals, 2);
+      await closed.promise;
+    } finally {
+      finishRead.resolve();
+      t.mock.timers.reset();
+    }
+  },
+);
+
 await test('an export cursor can take more than ten seconds to materialize', async (t) => {
   const query: unknown = Reflect.get(pg.Client.prototype, 'query');
   assert.ok(typeof query === 'function');

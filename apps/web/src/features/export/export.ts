@@ -325,8 +325,8 @@ async function downloadsPaused(): Promise<boolean> {
 /**
  * The waits before each new try of a completion that a busy server refused.
  *
- * The server keeps the parts when it refuses a completion because another
- * import or export runs (record 0170), so the import tries again a few times
+ * The server keeps the upload when it is busy or storage is temporarily
+ * unavailable before the first write, so the import tries again a few times
  * before it gives up, and a short wait never costs the person the upload of
  * a large zip file.
  */
@@ -334,15 +334,14 @@ export const completionRetryDelaysMs: readonly number[] = [
   5_000, 10_000, 20_000,
 ];
 
-/**
- * Whether a refusal of the completion passes when another archive job ends.
- *
- * A server with no room (`storage_full`) does not gain room in seconds, and
- * every other refusal names the zip file, so only these two wait.
- */
+/** Whether the server keeps the upload for another completion. */
 export function completionRefusalPasses(error: unknown): boolean {
   const code = problemCode(error);
-  return code === 'archive_job_running' || code === 'archive_jobs_busy';
+  return (
+    code === 'archive_job_running' ||
+    code === 'archive_jobs_busy' ||
+    code === 'storage_unavailable'
+  );
 }
 
 /**

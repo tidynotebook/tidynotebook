@@ -14,6 +14,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import test from 'node:test';
+import pg from 'pg';
+import type {
+  Actor,
+  TransactOptions,
+  WorkspaceTransaction,
+} from '@notesapp/core';
 import {
   abortWorkspaceImport,
   completeWorkspaceImport,
@@ -271,7 +277,7 @@ await test('an import in parts still imports when the disk has room', async () =
   assert.equal(completed.data?.notes, 1);
 });
 
-for (const result of ['refused', 'rejected', 'pending'] as const) {
+for (const result of ['refused', 'pending'] as const) {
   await test(
     `the import stops when lease renewal is ${result}`,
     { timeout: 5_000 },
@@ -297,8 +303,6 @@ for (const result of ['refused', 'rejected', 'pending'] as const) {
       t.mock.method(objects, 'read', () => Promise.resolve(stream));
       const renew = t.mock.method(coordination, 'renewArchiveJob', () => {
         if (result === 'refused') return Promise.resolve(false);
-        if (result === 'rejected')
-          return Promise.reject(new Error('Database unavailable.'));
         return pendingRenewal.promise;
       });
       const releaseJob = t.mock.method(
@@ -319,7 +323,9 @@ for (const result of ['refused', 'rejected', 'pending'] as const) {
       t.mock.timers.tick(20_000);
       assert.equal(renew.mock.callCount(), 1);
       if (result === 'pending') {
-        t.mock.timers.tick(21_000);
+        t.mock.timers.tick(39_000);
+        assert.equal(stream.destroyed, false);
+        t.mock.timers.tick(2_000);
         assert.equal(stream.destroyed, true);
       }
 
@@ -355,6 +361,94 @@ for (const result of ['refused', 'rejected', 'pending'] as const) {
     },
   );
 }
+
+for (const failure of [
+  'quota timeout',
+  'expired before write',
+  'expired during write',
+] as const) {
+  await test(`the same import can retry after ${failure}`, async (t) => {
+    const archive = storedArchive([[`${failure}.md`, '# Lease\n']]);
+    const importId = (await start(archive.length)).data?.importId ?? '';
+    const path = { workspaceId, importId };
+    const key = importKey(workspaceId, accountId, importId);
+    assert.equal((await part(importId, 1, archive)).error, undefined);
+
+    const admin = new pg.Pool({
+      connectionString: database.migrationUrl,
+      max: 1,
+    });
+    t.after(() => admin.end());
+    const expire = async () => {
+      const expired = await admin.query(
+        'update archive_jobs set expires_at = clock_timestamp() where account_id = $1',
+        [accountId],
+      );
+      assert.equal(expired.rowCount, 1);
+    };
+
+    if (failure === 'quota timeout') {
+      t.mock.method(attachments, 'workspaceRoom', () => {
+        throw Object.assign(new Error('Quota query timed out.'), {
+          code: '57014',
+        });
+      });
+    } else {
+      const transact = content.transact.bind(content);
+      t.mock.method(content, 'transact', async function <
+        T,
+      >(actor: Actor, scope: string, run: (tx: WorkspaceTransaction) => Promise<T>, options?: TransactOptions): Promise<T> {
+        if (options?.workload !== 'changeset')
+          return transact(actor, scope, run, options);
+        if (failure === 'expired before write') await expire();
+        return transact(
+          actor,
+          scope,
+          async (tx) => {
+            const value = await run(tx);
+            if (failure === 'expired during write') await expire();
+            return value;
+          },
+          options,
+        );
+      });
+    }
+
+    const refused = await completeWorkspaceImport({ headers, path });
+    assert.equal(responseOf(refused.response).status, 503);
+    assert.equal(readProperty(refused.error, 'code'), 'storage_unavailable');
+    assert.equal(await objects.size(key), archive.length);
+    t.mock.restoreAll();
+
+    const retried = await completeWorkspaceImport({ headers, path });
+    assert.equal(retried.error, undefined, JSON.stringify(retried.error));
+    assert.equal(retried.data?.notes, 1);
+    assert.equal(await objects.size(key), null);
+  });
+}
+
+await test('an import confirms its lease before it reports success', async (t) => {
+  const archive = storedArchive([['confirm-lease.md', '# Lease\n']]);
+  const importId = (await start(archive.length)).data?.importId ?? '';
+  assert.equal((await part(importId, 1, archive)).error, undefined);
+  t.mock.method(coordination, 'confirmArchiveJob', () =>
+    Promise.resolve(false),
+  );
+  const answer = await completeWorkspaceImport({
+    headers,
+    path: { workspaceId, importId },
+  });
+  assert.equal(responseOf(answer.response).status, 503);
+  assert.equal(readProperty(answer.error, 'code'), 'import_incomplete');
+  assert.match(
+    String(readProperty(answer.error, 'detail')),
+    /saved all 1 files/,
+  );
+  assert.equal(
+    await objects.size(importKey(workspaceId, accountId, importId)),
+    null,
+  );
+});
 
 // Teardown
 await server.close();
