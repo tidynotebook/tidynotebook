@@ -30,7 +30,8 @@ type Candidate = {
   readonly file_id: string;
 };
 
-type LiveRow = Candidate & {
+type LiveRow = {
+  readonly file_id: string;
   readonly path: string;
   readonly head_revision_id: string;
   readonly markdown: string | null;
@@ -64,21 +65,22 @@ function portableNote(markdown: string, path: string) {
 
 async function readLiveNotes(
   client: pg.PoolClient,
+  workspaceId: string,
   candidates: readonly Candidate[],
 ) {
   const { rows } = await client.query<LiveRow>(
     `
-    select candidate.*, f.path, f.head_revision_id,
-           case when octet_length(c.markdown) <= $4 then c.markdown end as markdown
-    from unnest($1::uuid[], $2::uuid[], $3::uuid[]) as candidate(workspace_id, file_id, account_id)
-    join files f on f.workspace_id = candidate.workspace_id and f.id = candidate.file_id
+    select f.id as file_id, f.path, f.head_revision_id,
+           case when octet_length(c.markdown) <= $3 then c.markdown end as markdown
+    from files f
     join revisions r on r.workspace_id = f.workspace_id and r.id = f.head_revision_id
     join contents c on c.workspace_id = r.workspace_id and c.digest = r.content_digest
-    where f.kind = 'note' and not f.deleted`,
+    where f.workspace_id = $1 and f.id = any($2::uuid[])
+      and f.kind = 'note' and not f.deleted
+    order by f.id`,
     [
-      candidates.map((item) => item.workspace_id),
+      workspaceId,
       candidates.map((item) => item.file_id),
-      candidates.map((item) => item.account_id),
       markdownLimits.maxInputBytes,
     ],
   );
@@ -114,16 +116,14 @@ export async function migratePortableMarkdown(
         `fetch forward ${String(noteBatchSize)} from portable_markdown_candidates`,
       );
       if (candidates.rows.length === 0) break;
-      for (const candidate of await readLiveNotes(client, candidates.rows)) {
-        if (candidate.markdown === null) continue;
-        const initial = portableNote(candidate.markdown, candidate.path);
-        if (
-          initial === null ||
-          initial.noteIds.size + initial.attachmentIds.size === 0
-        )
-          continue;
-        const workspaceId = candidate.workspace_id;
-        const verified = verifyActor(candidate.account_id, [
+      const workspaces = Map.groupBy(
+        candidates.rows,
+        (row) => row.workspace_id,
+      );
+      for (const [workspaceId, notesInWorkspace] of workspaces) {
+        const owner = notesInWorkspace[0]?.account_id;
+        if (owner === undefined) continue;
+        const verified = verifyActor(owner, [
           { workspaceId, actions: ['read', 'write', 'history', 'purge'] },
         ]);
         if (!verified.ok)
@@ -131,20 +131,20 @@ export async function migratePortableMarkdown(
         const actor = verified.value;
         await store
           .transact(actor, workspaceId, async (tx) => {
-            const [row] = await readLiveNotes(client, [candidate]);
-            if (row === undefined || row.markdown === null) return;
-            const prepared =
-              row.head_revision_id === candidate.head_revision_id &&
-              row.path === candidate.path
-                ? initial
-                : portableNote(row.markdown, row.path);
-            if (
-              prepared === null ||
-              prepared.noteIds.size + prepared.attachmentIds.size === 0
-            )
-              return;
-            const targets = await client.query<ReferenceRow>(
-              `
+            for (const row of await readLiveNotes(
+              client,
+              workspaceId,
+              notesInWorkspace,
+            )) {
+              if (row.markdown === null) continue;
+              const prepared = portableNote(row.markdown, row.path);
+              if (
+                prepared === null ||
+                prepared.noteIds.size + prepared.attachmentIds.size === 0
+              )
+                continue;
+              const targets = await client.query<ReferenceRow>(
+                `
           select 'note' as kind, f.id, f.path
           from files f
           join revisions r on r.workspace_id = f.workspace_id and r.id = f.head_revision_id
@@ -156,61 +156,66 @@ export async function migratePortableMarkdown(
           join files f on f.workspace_id = r.workspace_id and f.id = r.file_id
           where r.workspace_id = $1 and r.id = any($3::uuid[])
             and f.kind = 'attachment' and not f.deleted`,
-              [workspaceId, [...prepared.noteIds], [...prepared.attachmentIds]],
-            );
-            const notes = new Map<string, string>();
-            const attachments = new Map<string, string>();
-            for (const target of targets.rows) {
-              const paths = target.kind === 'note' ? notes : attachments;
-              paths.set(target.id, target.path);
-            }
-            const migrated = prepared.rewrite({ notes, attachments });
-            for (const reference of migrated.deadReferences) {
-              await client.query(
-                `insert into portable_markdown_migration_report
+                [
+                  workspaceId,
+                  [...prepared.noteIds],
+                  [...prepared.attachmentIds],
+                ],
+              );
+              const notes = new Map<string, string>();
+              const attachments = new Map<string, string>();
+              for (const target of targets.rows) {
+                const paths = target.kind === 'note' ? notes : attachments;
+                paths.set(target.id, target.path);
+              }
+              const migrated = prepared.rewrite({ notes, attachments });
+              for (const reference of migrated.deadReferences) {
+                await client.query(
+                  `insert into portable_markdown_migration_report
                (workspace_id, source_path, reference)
              values ($1, $2, $3)
              on conflict do nothing`,
-                [workspaceId, row.path, reference],
+                  [workspaceId, row.path, reference],
+                );
+                deadReferences += 1;
+              }
+              if (migrated.count === 0) continue;
+              const epoch =
+                (await tx.documents([row.file_id])).get(row.file_id)?.epoch ??
+                1;
+              const outcome = await commitChangeset(
+                workspaceStoreInTransaction(documents, actor, workspaceId, tx),
+                actor,
+                {
+                  workspaceId,
+                  mutationId: generateUUID(),
+                  deviceId: 'portable-markdown-migration',
+                  expectedHeads: { [row.file_id]: row.head_revision_id },
+                  revisions: [
+                    {
+                      id: generateUUID(),
+                      fileId: row.file_id,
+                      parents: [row.head_revision_id],
+                      path: row.path,
+                      deleted: false,
+                      // The migration writes the text into the document of the
+                      // note, so the note keeps its identities (record 0084).
+                      content: workspaceText(migrated.text, epoch),
+                      clientTime: new Date().toISOString(),
+                      message: 'Make links portable.',
+                      restoredFrom: null,
+                    },
+                  ],
+                },
+                `portable-markdown-${row.head_revision_id}`,
+                'strict',
               );
-              deadReferences += 1;
+              if (!outcome.ok)
+                throw new Error(
+                  `Tidy Notebook: portable Markdown migration failed with ${outcome.error.code}.`,
+                );
+              revisedNotes += 1;
             }
-            if (migrated.count === 0) return;
-            const epoch =
-              (await tx.documents([candidate.file_id])).get(candidate.file_id)
-                ?.epoch ?? 1;
-            const outcome = await commitChangeset(
-              workspaceStoreInTransaction(documents, actor, workspaceId, tx),
-              actor,
-              {
-                workspaceId,
-                mutationId: generateUUID(),
-                deviceId: 'portable-markdown-migration',
-                expectedHeads: { [candidate.file_id]: row.head_revision_id },
-                revisions: [
-                  {
-                    id: generateUUID(),
-                    fileId: candidate.file_id,
-                    parents: [row.head_revision_id],
-                    path: row.path,
-                    deleted: false,
-                    // The migration writes the text into the document of the
-                    // note, so the note keeps its identities (record 0084).
-                    content: workspaceText(migrated.text, epoch),
-                    clientTime: new Date().toISOString(),
-                    message: 'Make links portable.',
-                    restoredFrom: null,
-                  },
-                ],
-              },
-              `portable-markdown-${row.head_revision_id}`,
-              'strict',
-            );
-            if (!outcome.ok)
-              throw new Error(
-                `Tidy Notebook: portable Markdown migration failed with ${outcome.error.code}.`,
-              );
-            revisedNotes += 1;
           })
           .catch((error: unknown) => {
             if (!(error instanceof WorkspaceUnavailableError)) throw error;

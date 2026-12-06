@@ -454,26 +454,9 @@ await test('the migration keeps a restored note in its bounded snapshot scan', a
     end $$`);
   const query: unknown = Reflect.get(pg.Client.prototype, 'query');
   assert.ok(typeof query === 'function');
-  const afterQuery = (
-    client: pg.Client,
-    args: unknown[],
-    action: () => Promise<void>,
-  ) => {
-    const next = args.at(-1);
-    assert.ok(typeof next === 'function');
-    return Reflect.apply(query, client, [
-      ...args.slice(0, -1),
-      (error: unknown, rows: unknown) => {
-        if (error) Reflect.apply(next, undefined, [error]);
-        else
-          void action().then(
-            () => Reflect.apply(next, undefined, [null, rows]),
-            (failure: unknown) => Reflect.apply(next, undefined, [failure]),
-          );
-      },
-    ]);
-  };
   let pages = 0;
+  let restoreBeforeLock = false;
+  let restoredBeforeRead = false;
   t.mock.method(
     pg.Client.prototype,
     'query',
@@ -502,7 +485,8 @@ await test('the migration keeps a restored note in its bounded snapshot scan', a
           assert.ok(typeof next === 'function');
           void remove()
             .then(() => {
-              afterQuery(this, args, restore);
+              restoreBeforeLock = true;
+              Reflect.apply(query, this, args);
             })
             .catch((failure: unknown) =>
               Reflect.apply(next, undefined, [failure]),
@@ -510,18 +494,26 @@ await test('the migration keeps a restored note in its bounded snapshot scan', a
           return;
         }
       }
-      const params = args[1];
-      const fileIds: unknown = Array.isArray(params) ? params[1] : null;
       if (
+        restoreBeforeLock &&
         typeof text === 'string' &&
-        text.includes('from unnest(') &&
-        Array.isArray(fileIds) &&
-        fileIds.length > 1 &&
-        fileIds.includes(source.fileId)
+        text.includes('pg_advisory_xact_lock(hashtext($3::text)::bigint)')
       ) {
-        // The unlocked batch has read the restored head. Only the locked
-        // read sees this edit.
-        return afterQuery(this, args, edit);
+        // The old unlocked body read would miss the note. Restore it before
+        // the lock is taken, so the locked read sees the new head.
+        restoreBeforeLock = false;
+        const next = args.at(-1);
+        assert.ok(typeof next === 'function');
+        void restore()
+          .then(edit)
+          .then(() => {
+            restoredBeforeRead = true;
+            Reflect.apply(query, this, args);
+          })
+          .catch((failure: unknown) =>
+            Reflect.apply(next, undefined, [failure]),
+          );
+        return;
       }
       return Reflect.apply(query, this, args);
     },
@@ -539,6 +531,7 @@ await test('the migration keeps a restored note in its bounded snapshot scan', a
     pages >= 3,
     `Expected multiple Markdown batches, observed ${String(pages)} queries.`,
   );
+  assert.equal(restoredBeforeRead, true);
   const first = await readFile(scanStore, actor, workspaceId, id(1));
   const last = await readFile(scanStore, actor, workspaceId, id(18));
   assert.equal(first.ok && first.value.head?.text, '[Last](note-18.md)\n');

@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Actor } from '@notesapp/core';
+import { OperationalError, type Actor } from '@notesapp/core';
 import {
   databaseWorkloads,
   type ServerQueryLimits,
@@ -102,16 +102,25 @@ export async function openTaskArchive(
     throw operational(error);
   });
   let originalTimeout: ServerQueryLimits | undefined;
+  let rolledBack = false;
   try {
-    originalTimeout = await setQueryWorkload(client, 'bulkRead', false);
     await client.query('begin read only');
-    const readLimits = await setQueryWorkload(client, 'standard');
     // COMMIT materializes the cursor before it releases the transaction lock.
-    await client.query(
-      "select pg_advisory_xact_lock(hashtextextended('notesapp:export:' || $1::uuid::text, 0))",
+    const {
+      rows: [lock],
+    } = await client.query<{ acquired: boolean }>(
+      "select pg_try_advisory_xact_lock(hashtextextended('notesapp:export:' || $1::uuid::text, 0)) as acquired",
       [workspaceId],
     );
-    await restoreQueryWorkload(client, readLimits, true);
+    if (lock?.acquired !== true) {
+      await client.query('rollback');
+      rolledBack = true;
+      throw new OperationalError(
+        'unavailable',
+        'A task export is already running for this workspace.',
+      );
+    }
+    originalTimeout = await setQueryWorkload(client, 'bulkRead', false);
     await client.query("select set_config('notesapp.account_id', $1, true)", [
       actor.accountId,
     ]);
@@ -146,7 +155,7 @@ export async function openTaskArchive(
     );
     await restoreQueryWorkload(client, cursorReadLimits, false);
   } catch (error) {
-    client.release(true);
+    client.release(!rolledBack);
     throw operational(error);
   }
   let closed = false;

@@ -412,6 +412,25 @@ await test('PostgreSQL stops an export that exceeds the held cursor budget', asy
   );
 });
 
+await test('a held workspace export lock returns a retryable storage response', async (t) => {
+  const holder = await openSession(database.runtimeUrl);
+  t.after(() => holder.close());
+  await holder.query('begin');
+  await holder.query(
+    "select pg_advisory_xact_lock(hashtextextended('notesapp:export:' || $1::uuid::text, 0))",
+    [workspaceId],
+  );
+  const result = await exportWorkspace({
+    headers: browser(cookie),
+    path: { workspaceId },
+    signal: AbortSignal.timeout(5000),
+  });
+  const response = responseOf(result.response);
+  assert.equal(response.status, 503);
+  assert.equal(readProperty(result.error, 'code'), 'storage_unavailable');
+  assert.ok(response.headers.has('retry-after'));
+});
+
 /** The identifiers that every write of this test carries. */
 function ids(): { revisionId: string; mutationId: string; deviceId: string } {
   return {

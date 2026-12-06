@@ -139,7 +139,11 @@ await test(
             lockTimeoutMs: 50,
             statementTimeoutMs: 100,
           });
-          const pool = openPool({ connectionString: runtime, max: 1 });
+          const pool = openPool({
+            connectionString: runtime,
+            max: 1,
+            connectionTimeoutMillis: 1000,
+          });
           const control = openPool({
             connectionString: runtime,
             max: 1,
@@ -223,15 +227,41 @@ await test(
               ),
               [{ pid: cursorPid }],
             );
-            await assert.rejects(
-              openTaskArchive(pool, control, actor, workspaceId),
-              (error) =>
-                error instanceof OperationalError && error.kind === 'timeout',
+            const blockedPid = cursorPid;
+            slow = false;
+            const queuedAt = performance.now();
+            const retries = Array.from({ length: 6 }, async () => {
+              await assert.rejects(
+                openTaskArchive(pool, control, actor, workspaceId),
+                (error) =>
+                  error instanceof OperationalError &&
+                  error.kind === 'unavailable' &&
+                  error.message ===
+                    'A task export is already running for this workspace.',
+              );
+            });
+            const otherWorkspace = randomUUID();
+            const unrelated = openTaskArchive(
+              pool,
+              control,
+              memberActor(actor.accountId, otherWorkspace),
+              otherWorkspace,
+            ).then((archive) => archive.close());
+            await Promise.all([...retries, unrelated]);
+            assert.ok(
+              performance.now() - queuedAt < 1500,
+              'export retries held the shared pool',
+            );
+            assert.deepEqual(
+              await observer.query(
+                "select pid from pg_stat_activity where pid = $1 and wait_event = 'PgSleep'",
+                [blockedPid],
+              ),
+              [{ pid: blockedPid }],
             );
             await observer.query('select pg_terminate_backend($1, 2000)', [
-              cursorPid,
+              blockedPid,
             ]);
-            slow = false;
             const archive = await openTaskArchive(
               pool,
               control,
