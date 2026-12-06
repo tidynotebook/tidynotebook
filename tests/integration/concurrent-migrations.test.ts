@@ -17,6 +17,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import pg from 'pg';
 import {
   createDocumentService,
   createTestDatabase,
@@ -73,16 +74,36 @@ await test('two databases of one cluster migrate together', async () => {
   }
 });
 
-await test('the migration lock can wait longer than a statement deadline', async (t) => {
+await test('a competing migration retries PostgreSQL timeouts while the lock is held', async (t) => {
   const database = await createDisposableDatabase();
   t.after(() => database.destroy());
   const url = database.migrationUrl;
   const held = await openSession(url);
   const key = '6178626538595505297';
-  await held.query('select pg_advisory_lock($1::bigint)', [key]);
+  const lockSql = 'select pg_advisory_lock($1::bigint)';
+  await held.query(lockSql, [key]);
   const address = new URL(url);
   address.searchParams.set('statement_timeout', '1000');
   address.searchParams.set('query_timeout', '1000');
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  const retry = Promise.withResolvers<boolean>();
+  let attempts = 0;
+  t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      if (args[0] === lockSql) {
+        attempts += 1;
+        if (attempts === 2)
+          throw Object.assign(new Error('Test statement timeout.'), {
+            code: '57014',
+          });
+        if (attempts === 3) retry.resolve(true);
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
   const run = runMigrations({
     documents: createDocumentService(),
     databaseUrl: address.href,
@@ -93,20 +114,15 @@ await test('the migration lock can wait longer than a statement deadline', async
     (error: unknown) => error,
   );
   try {
-    const deadline = performance.now() + 5000;
-    for (;;) {
-      const [row] = await held.query<{ waiting: boolean }>(`select exists (
-        select 1 from pg_stat_activity where datname = current_database()
-          and wait_event = 'advisory' and pg_backend_pid() = any(pg_blocking_pids(pid))
-      ) as waiting`);
-      if (row?.waiting === true) break;
-      assert.ok(
-        performance.now() < deadline,
-        'migration did not wait for the lock',
-      );
-      await delay(10);
-    }
-    await delay(1150);
+    assert.equal(
+      await Promise.race([
+        retry.promise,
+        run.then(() => false),
+        delay(9000, false, { ref: false }),
+      ]),
+      true,
+      'migration did not retry while the other run held the lock',
+    );
   } finally {
     await held.close();
     await run;

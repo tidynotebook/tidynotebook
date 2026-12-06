@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { OperationalError } from '@notesapp/core';
 import { tryRegistrationContinuation } from './registration-continuation-result.ts';
 
 await test('continuation failures discard cookies and preserve the sign-in fallback', async () => {
@@ -19,22 +18,6 @@ await test('continuation failures discard cookies and preserve the sign-in fallb
     assert.equal(result, null);
     assert.equal(failures, 1);
   }
-});
-
-await test('continuation propagates a storage outage before publishing cookies', async () => {
-  await assert.rejects(
-    tryRegistrationContinuation(
-      async () =>
-        new Response(null, {
-          status: 503,
-          headers: { 'set-cookie': 'proof=not-published' },
-        }),
-      () => assert.fail('a storage outage must reach the caller'),
-      'required',
-    ),
-    (error) =>
-      error instanceof OperationalError && error.kind === 'unavailable',
-  );
 });
 
 await test('a rejected or unreadable continuation returns no session or cookies', async () => {

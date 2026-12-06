@@ -481,6 +481,7 @@ export const poolSizes = {
   readiness: 1,
   attachments: 10,
   coordination: 4,
+  importLocks: 4,
   auth: 5,
   listener: 1,
   notifications: 1,

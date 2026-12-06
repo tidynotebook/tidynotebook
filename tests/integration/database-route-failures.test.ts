@@ -587,6 +587,8 @@ await test(
         fault,
         async () => await inject(importStart),
       );
+      if (status === 429)
+        assert.match(String(result.headers['retry-after']), /^\d+$/);
       if (
         !fault.hit ||
         result.statusCode !== status ||

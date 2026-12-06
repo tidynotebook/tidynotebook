@@ -186,6 +186,11 @@ export function openCoordination(
     max: options.poolSize ?? poolSizes.coordination,
     connectionTimeoutMillis: defaultConnectionTimeoutMs,
   });
+  const importLocks = openPool({
+    connectionString: databaseUrl,
+    max: options.poolSize ?? poolSizes.importLocks,
+    connectionTimeoutMillis: defaultConnectionTimeoutMs,
+  });
 
   async function query<Row extends pg.QueryResultRow>(
     text: string,
@@ -276,7 +281,7 @@ export function openCoordination(
       checkKey(key);
       let client: pg.PoolClient;
       try {
-        client = await pool.connect();
+        client = await importLocks.connect();
       } catch (error) {
         throw operational(error);
       }
@@ -425,7 +430,7 @@ export function openCoordination(
     },
 
     async close() {
-      await pool.end();
+      await Promise.all([pool.end(), importLocks.end()]);
     },
   };
 }

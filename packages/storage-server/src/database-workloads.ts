@@ -49,7 +49,7 @@ export const databaseWorkloads = {
     statementTimeoutMs: 120_000,
     minimumStatement: true,
   },
-  migrationLock: { lockTimeoutMs: 900_000, statementTimeoutMs: 960_000 },
+  migrationLock: { lockTimeoutMs: 5000, statementTimeoutMs: 6000 },
 } as const;
 
 export type DatabaseWorkload = keyof typeof databaseWorkloads;

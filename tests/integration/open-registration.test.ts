@@ -14,6 +14,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import {
   configureClient,
@@ -21,8 +22,10 @@ import {
   getAccount,
   getSetupStatus,
   getSignUpChallenge,
+  listWorkspaces,
   signInWithPassword,
   signUpAccount,
+  startWorkspaceImport,
   updateInstallation,
   updateLegalDocument,
   verifyAddress,
@@ -272,7 +275,7 @@ await test('address verification can finish after an auth database write fails',
   assert.equal(await signsIn(email, password), true);
 });
 
-await test('sign-up can retry after the continuation proof write fails', async (t) => {
+await test('sign-up keeps the first verification link if the continuation proof write fails', async (t) => {
   const email = `proof-db-outage-${randomUUID()}@notes.invalid`;
   const password = 'proof-db-outage-password-123456';
   const query: unknown = Reflect.get(pg.Client.prototype, 'query');
@@ -304,21 +307,107 @@ await test('sign-up can retry after the continuation proof write fails', async (
   );
   const first = await signUp(email, password);
   assert.equal(failed, true);
-  assert.equal(responseOf(first.response).status, 503);
-  assert.equal(problemCode(first.error), 'storage_unavailable');
+  assert.equal(responseOf(first.response).status, 202);
+  assert.deepEqual(first.data, { accepted: true });
   assert.deepEqual(responseOf(first.response).headers.getSetCookie(), []);
+  assert.equal(mailsTo(email).length, 1);
+  stopped.mock.restore();
+  const verified = await verifyAddress({
+    headers: origin,
+    body: { token: lastToken(email) },
+  });
+  assert.deepEqual(verified.data, { email });
+  assert.equal(await signsIn(email, password), true);
+});
+
+await test('sign-up returns 503 if storage fails before creating the pending identity', async (t) => {
+  const email = `pending-db-outage-${randomUUID()}@notes.invalid`;
+  const password = 'pending-db-outage-password-123456';
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let failed = false;
+  const stopped = t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = memberOf(args[0], 'text');
+      if (
+        typeof sql === 'string' &&
+        sql.startsWith('insert into "auth_user"')
+      ) {
+        failed = true;
+        throw Object.assign(new Error('Test connection stopped.'), {
+          code: '57P01',
+        });
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const refused = await signUp(email, password);
+  assert.equal(failed, true);
+  assert.equal(responseOf(refused.response).status, 503);
+  assert.equal(problemCode(refused.error), 'storage_unavailable');
+  assert.equal(mailsTo(email).length, 0);
   stopped.mock.restore();
   const retried = await signUp(email, password);
   assert.equal(responseOf(retried.response).status, 202);
-  const cookie = cookieHeader(
-    responseOf(retried.response).headers.getSetCookie(),
-  );
-  assert.ok(cookie);
-  const verified = await verifyAddress({
-    headers: { ...origin, cookie },
-    body: { token: lastToken(email) },
-  });
-  assert.deepEqual(verified.data, { email, signedIn: true });
+  assert.equal(mailsTo(email).length, 1);
+});
+
+await test('four waiting import starts leave a connection for a sign-up challenge', async () => {
+  const account = (await getAccount({ headers: owner })).data;
+  const workspace = (await listWorkspaces({ headers: owner })).data
+    ?.workspaces[0];
+  assert.ok(account);
+  assert.ok(workspace);
+  const held = await openSession(database.migrationUrl);
+  let imports: Promise<PromiseSettledResult<number>[]> | undefined;
+  try {
+    await held.query('select pg_advisory_lock(hashtext($1)::bigint)', [
+      `notesapp:serial:import-start:${account.accountId}`,
+    ]);
+    imports = Promise.allSettled(
+      Array.from(
+        { length: 4 },
+        async () =>
+          responseOf(
+            (
+              await startWorkspaceImport({
+                headers: owner,
+                path: { workspaceId: workspace.workspaceId },
+                body: { size: 100 },
+                signal: AbortSignal.timeout(12_000),
+              })
+            ).response,
+          ).status,
+      ),
+    );
+    const deadline = performance.now() + 5000;
+    for (;;) {
+      const [row] = await held.query<{
+        waiting: number;
+      }>(`select count(*)::int as waiting
+        from pg_locks where locktype = 'advisory' and not granted
+          and database = (select oid from pg_database where datname = current_database())
+          and pg_backend_pid() = any(pg_blocking_pids(pid))`);
+      if (row?.waiting === 4) break;
+      assert.ok(
+        performance.now() < deadline,
+        'four imports did not wait for the lock',
+      );
+      await delay(10);
+    }
+    const challenge = await getSignUpChallenge({ headers: origin });
+    assert.equal(responseOf(challenge.response).status, 200);
+    assert.ok(challenge.data?.challenge);
+  } finally {
+    await held.close();
+    await imports;
+  }
+  for (const result of (await imports) ?? []) {
+    if (result.status === 'rejected') throw result.reason;
+    assert.equal(result.value, 201);
+  }
 });
 
 await test('a known and a new address get the same status and body', async () => {

@@ -206,9 +206,17 @@ export async function runMigrations(run: MigrationRun): Promise<void> {
     const client = await pool.connect();
     try {
       await setQueryWorkload(client, 'migrationLock', false);
-      await client.query('select pg_advisory_lock($1::bigint)', [
-        migrationLockKey,
-      ]);
+      for (;;) {
+        try {
+          await client.query('select pg_advisory_lock($1::bigint)', [
+            migrationLockKey,
+          ]);
+          break;
+        } catch (error) {
+          const code = postgresFailure(error)?.code;
+          if (code !== '55P03' && code !== '57014') throw error;
+        }
+      }
       await setQueryWorkload(client, 'migrationMaintenance', false);
       await migrateSchema(client, run.migrationsFolder ?? migrationsFolder());
       for (const [role, password] of [

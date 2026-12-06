@@ -102,7 +102,11 @@ import {
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import { mebibyte } from '../config.ts';
 import { openArchiveFile, writeArchiveFile } from './archive-file.ts';
-import { reserveArchiveJob, type ArchiveJobs } from './archive-jobs.ts';
+import {
+  reserveArchiveJob,
+  withArchiveJobRetryAfter,
+  type ArchiveJobs,
+} from './archive-jobs.ts';
 import {
   archiveLinks,
   entryRole,
@@ -791,7 +795,7 @@ export function createImportHandlers(
   scratch: string,
 ): HandlerMap {
   return {
-    startWorkspaceImport: async (request): Promise<HandlerResult> => {
+    startWorkspaceImport: async (request, reply): Promise<HandlerResult> => {
       const { actor, workspaceId } = writer(request);
       const size = readCount(request.body, 'size');
       if (size > maxArchiveBytes) throw archiveTooLarge();
@@ -799,14 +803,16 @@ export function createImportHandlers(
       // The earlier imports of the account go first, so their room counts
       // for this one. Two starts of one account on two processes run one
       // after the other, so neither keeps an import that the other opened.
-      await jobs.serializeImportStart(actor.accountId, async () => {
-        await removeAccountImports(attachments, actor.accountId);
-        await checkStoreRoom(attachments, size);
-        await attachments.objects.startUpload(
-          importKey(workspaceId, actor.accountId, importId),
-          size,
-        );
-      });
+      await withArchiveJobRetryAfter(reply, () =>
+        jobs.serializeImportStart(actor.accountId, async () => {
+          await removeAccountImports(attachments, actor.accountId);
+          await checkStoreRoom(attachments, size);
+          await attachments.objects.startUpload(
+            importKey(workspaceId, actor.accountId, importId),
+            size,
+          );
+        }),
+      );
       return {
         status: 201,
         mediaType: 'application/json',

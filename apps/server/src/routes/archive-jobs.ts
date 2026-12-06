@@ -141,14 +141,23 @@ export function coordinatedArchiveJobs(
  * Reserves the job of one account for one answer, and writes `Retry-After`
  * on the answer when the job is refused.
  */
-export async function reserveArchiveJob(
+export function reserveArchiveJob(
   jobs: ArchiveJobs,
   reply: FastifyReply,
   accountId: string,
   diskBytes: number,
 ): Promise<ArchiveJobLease> {
+  return withArchiveJobRetryAfter(reply, () =>
+    jobs.reserve(accountId, diskBytes),
+  );
+}
+
+export async function withArchiveJobRetryAfter<T>(
+  reply: FastifyReply,
+  run: () => Promise<T>,
+): Promise<T> {
   try {
-    return await jobs.reserve(accountId, diskBytes);
+    return await run();
   } catch (error) {
     if (error instanceof ArchiveJobRefusedError)
       reply.header('retry-after', String(archiveJobRetryAfterSeconds));
