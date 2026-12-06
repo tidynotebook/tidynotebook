@@ -21,7 +21,12 @@ import { collaborationTransaction } from './collaboration-store.ts';
  * after it.
  */
 import { randomUUID } from 'node:crypto';
-import { resolveOAuthToken, type OAuthTokenIdentity } from './oauth-store.ts';
+import {
+  oauthLockTimeoutMs,
+  oauthStatementTimeoutMs,
+  resolveOAuthToken,
+  type OAuthTokenIdentity,
+} from './oauth-store.ts';
 import { apiKeyOf, type ApiKeyRow } from './api-key-row.ts';
 import { connectedAppOf, type ConnectedAppRow } from './connected-app-row.ts';
 import { readOperatorSeatUsage } from './operator-seats.ts';
@@ -103,7 +108,7 @@ import {
   storedStanding,
   type AccountControlsRow,
 } from './account-controls-row.ts';
-import { openPool, poolSizes } from './pool.ts';
+import { openPool, poolSizes, setQueryLimits } from './pool.ts';
 import {
   defaultConnectionTimeoutMs,
   WorkspaceUnavailableError,
@@ -515,13 +520,8 @@ export function openIdentityStore(
     let client: pg.PoolClient;
     try {
       client = await pool.connect();
-    } catch {
-      // The driver's own message repeats the host, the port, and the role of
-      // the connection URL, so it is replaced rather than wrapped.
-      throw new OperationalError(
-        'unavailable',
-        'Tidy Notebook: the identity store is not reachable.',
-      );
+    } catch (error) {
+      throw operational(error);
     }
     try {
       await client.query(
@@ -650,6 +650,15 @@ export function openIdentityStore(
         return rows.rows.map(connectedAppOf);
       },
       async revokeConnectedApp(grantId) {
+        // Apply the function's limits before its statement starts, and keep them through commit.
+        await setQueryLimits(
+          client,
+          {
+            lockTimeoutMs: oauthLockTimeoutMs,
+            statementTimeoutMs: oauthStatementTimeoutMs,
+          },
+          true,
+        );
         const rows = await client.query<{ revoked: boolean }>(
           'select notesapp_revoke_connected_app($1) as revoked',
           [grantId],

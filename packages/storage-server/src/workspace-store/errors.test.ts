@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DatabaseFailure, operational } from './errors.ts';
 
-await test('database resource failures are unavailable and keep no private detail', () => {
-  for (const code of ['53000', '53100', '53200', '53300', '53400']) {
+await test('database connection failures are unavailable and keep no private detail', () => {
+  for (const code of ['08000', '08006', '57P01', '57P02', '57P03']) {
     const driver = {
       code,
       detail: 'private detail',
@@ -26,6 +26,16 @@ await test('database resource failures are unavailable and keep no private detai
 });
 
 await test('a database defect remains unexpected', () => {
+  assert.equal(operational({ code: '42601' }).kind, 'unexpected');
   assert.equal(operational({ code: 'XX000' }).kind, 'unexpected');
   assert.equal(operational({ code: '23505' }).kind, 'unexpected');
+});
+
+await test('database capacity failures have their own class', () => {
+  assert.equal(operational({ code: '53300' }).kind, 'capacity');
+});
+
+await test('database lock and statement timeouts keep their timeout class', () => {
+  assert.equal(operational({ code: '55P03' }).kind, 'timeout');
+  assert.equal(operational({ code: '57014' }).kind, 'timeout');
 });

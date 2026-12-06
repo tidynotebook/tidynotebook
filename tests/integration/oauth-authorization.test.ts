@@ -6,6 +6,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import { compileSchema } from '@notesapp/api-contract';
 import {
@@ -14,6 +15,7 @@ import {
   registerOAuthClient,
   exchangeOAuthToken,
   giveOAuthConsent,
+  revokeConnectedApp,
   signInWithPassword,
 } from '@notesapp/api-client';
 import {
@@ -1798,6 +1800,61 @@ try {
     } finally {
       await first.close();
       await second.close();
+    }
+  });
+  await test('connected-app revocation waits for a lock within the server limit', async (t) => {
+    const id = await register();
+    const granted = await tokens(id);
+    const resolved = await resolveOAuthToken(
+      runtime,
+      digest(granted.access),
+      resource,
+    );
+    assert.ok(resolved);
+    const held = await authPool.connect();
+    try {
+      await held.query('begin');
+      await held.query('select notesapp_oauth_lock_pair($1,$2)', [id, userId]);
+      const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+      assert.ok(typeof query === 'function');
+      const started = Promise.withResolvers<void>();
+      t.mock.method(
+        pg.Client.prototype,
+        'query',
+        function (this: pg.Client, ...args: unknown[]) {
+          const input = args[0];
+          const sql: unknown =
+            input !== null && typeof input === 'object'
+              ? Reflect.get(input, 'text')
+              : input;
+          if (
+            typeof sql === 'string' &&
+            sql.startsWith('select notesapp_revoke_connected_app')
+          )
+            started.resolve();
+          return Reflect.apply(query, this, args);
+        },
+      );
+      const revoking = revokeConnectedApp({
+        headers: { cookie, origin: config.origin },
+        path: { grantId: resolved.grantId },
+      });
+      const waiting = await Promise.race([
+        started.promise.then(() => true),
+        revoking.then(() => false),
+      ]);
+      if (!waiting) assert.fail(JSON.stringify((await revoking).error));
+      await delay(1150);
+      await held.query('rollback');
+      const answer = await revoking;
+      assert.equal(answer.response?.status, 200, JSON.stringify(answer.error));
+      assert.equal(
+        await resolveOAuthToken(runtime, digest(granted.access), resource),
+        null,
+      );
+    } finally {
+      if (held.getTransactionStatus() !== 'I') await held.query('rollback');
+      held.release();
     }
   });
   await test('token requests bound lock waits and write nothing on timeout', async () => {

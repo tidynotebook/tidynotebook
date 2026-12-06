@@ -344,11 +344,8 @@ export function openAttachmentStore(
     let client: pg.PoolClient;
     try {
       client = await pool.connect();
-    } catch {
-      throw new OperationalError(
-        'unavailable',
-        'Tidy Notebook: database connection refused.',
-      );
+    } catch (error) {
+      throw operational(error);
     }
     try {
       await client.query('begin');
@@ -626,11 +623,8 @@ export function openAttachmentStore(
       let client: pg.PoolClient;
       try {
         client = await pool.connect();
-      } catch {
-        throw new OperationalError(
-          'unavailable',
-          'Tidy Notebook: database connection refused.',
-        );
+      } catch (error) {
+        throw operational(error);
       }
       try {
         await client.query('begin');

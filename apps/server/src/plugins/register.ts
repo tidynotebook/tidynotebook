@@ -24,6 +24,7 @@ import type {
   SecurityRequirement,
   ValidationIssue,
 } from '@notesapp/api-contract';
+import { propagateDatabaseUnavailable } from '@notesapp/storage-server';
 import {
   describeIssues,
   findOperation,
@@ -1000,11 +1001,13 @@ function registerProtocol(
                   .send(
                     JSON.stringify({
                       error:
-                        status >= 500
-                          ? 'server_error'
-                          : status === 403
-                            ? 'access_denied'
-                            : 'invalid_request',
+                        classified.code === 'storage_unavailable'
+                          ? 'temporarily_unavailable'
+                          : status >= 500
+                            ? 'server_error'
+                            : status === 403
+                              ? 'access_denied'
+                              : 'invalid_request',
                     }),
                   );
               },
@@ -1012,7 +1015,12 @@ function registerProtocol(
           : {}),
         handler: async (request, reply) => {
           if (id !== undefined) checkProtocolRequest(id, request);
-          const result = await adapter.handle(request);
+          const result =
+            adapter.protocol === 'better-auth'
+              ? await propagateDatabaseUnavailable(() =>
+                  adapter.handle(request),
+                )
+              : await adapter.handle(request);
           if (id !== undefined) checkProtocolResponse(request, id, result);
           await sendProtocolResult(reply, result);
         },

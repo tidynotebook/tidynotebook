@@ -31,8 +31,8 @@ import type {
 } from '@notesapp/core';
 import { runSyncCleanup } from '../snapshots.ts';
 import {
+  isDatabaseUnavailable,
   operational,
-  unreachable,
   WorkspaceUnavailableError,
 } from './errors.ts';
 import { runTransaction, type TransactionBuilder } from './transaction.ts';
@@ -303,7 +303,7 @@ export function openWorkspaceStore(
     try {
       client = await pool.connect();
     } catch (error) {
-      throw unreachable(error);
+      throw operational(error);
     }
     try {
       return await run(client);
@@ -507,7 +507,9 @@ export function openWorkspaceStore(
         );
         return { reachable: true, schemaVersion: result.rows[0]?.version ?? 0 };
       } catch (error) {
-        return error instanceof pg.DatabaseError && error.severity === 'ERROR'
+        return error instanceof pg.DatabaseError &&
+          error.severity === 'ERROR' &&
+          !isDatabaseUnavailable(error)
           ? { reachable: true, schemaVersion: null }
           : unreachableDatabase;
       }

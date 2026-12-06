@@ -108,6 +108,22 @@ await test('a pool honors the read deadline configured in the database URL', asy
   }
 });
 
+await test('the client waits for a configured server statement timeout', async () => {
+  const address = new URL(database.runtimeUrl);
+  address.searchParams.set('statement_timeout', '1600');
+  const pool = openPool({ connectionString: address.href, max: 1 });
+  try {
+    assert.equal((await pool.query('select pg_sleep(1.1)')).rowCount, 1);
+    await assert.rejects(
+      pool.query('select pg_sleep(3)'),
+      (error) => error instanceof pg.DatabaseError && error.code === '57014',
+    );
+    assert.equal((await pool.query('select 1')).rowCount, 1);
+  } finally {
+    await pool.end();
+  }
+});
+
 await test('the sync feed reports a disconnect between statements as unavailable', async (context) => {
   const accountId = randomUUID();
   const workspaceId = randomUUID();

@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import type { Actor } from '@notesapp/core';
 import { withDefaultQueryTimeout } from './pool.ts';
-import { operational, unreachable } from './workspace-store/errors.ts';
+import { operational } from './workspace-store/errors.ts';
 import {
   taskProjection,
   completionProjection,
@@ -19,7 +19,7 @@ export async function openTaskArchive(
   workspaceId: string,
 ): Promise<TaskArchive> {
   const client = await pool.connect().catch((error: unknown) => {
-    throw unreachable(error);
+    throw operational(error);
   });
   try {
     await client.query('begin read only');

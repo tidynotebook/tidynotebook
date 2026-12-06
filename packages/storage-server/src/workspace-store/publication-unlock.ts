@@ -35,7 +35,7 @@ import {
 import { isSecretDigest, parsePublicationRow } from './publication-row.ts';
 import type { PublicationLookupRow } from './publication-row.ts';
 import { isPoolQueryFailure } from '../pool.ts';
-import { assertUuid, operational, unreachable } from './errors.ts';
+import { assertUuid, operational } from './errors.ts';
 
 /** What one unlock attempt carries. */
 export type PublicationUnlockAttempt = {
@@ -89,7 +89,7 @@ export async function unlockPublication(
   try {
     client = await pool.connect();
   } catch (error) {
-    throw unreachable(error);
+    throw operational(error);
   }
   try {
     try {

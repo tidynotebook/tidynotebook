@@ -16,7 +16,10 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { FastifyReply } from 'fastify';
-import type { CoordinationHandle } from '@notesapp/storage-server';
+import {
+  CoordinationLockTimeoutError,
+  type CoordinationHandle,
+} from '@notesapp/storage-server';
 import { ArchiveJobRefusedError } from '../plugins/problem.ts';
 
 /** How many archive jobs one account runs at once. */
@@ -77,8 +80,21 @@ export function coordinatedArchiveJobs(
   >,
 ): ArchiveJobs {
   return {
-    serializeImportStart: (accountId, run) =>
-      coordination.runSerialized(`import-start:${accountId}`, run),
+    async serializeImportStart(accountId, run) {
+      try {
+        return await coordination.runSerialized(
+          `import-start:${accountId}`,
+          run,
+        );
+      } catch (error) {
+        if (error instanceof CoordinationLockTimeoutError)
+          throw new ArchiveJobRefusedError(
+            'archive_job_running',
+            'Another import is starting for this account. Try again after it starts.',
+          );
+        throw error;
+      }
+    },
     reserve: async (accountId, diskBytes) => {
       const id = randomUUID();
       const reservation = await coordination.reserveArchiveJob(

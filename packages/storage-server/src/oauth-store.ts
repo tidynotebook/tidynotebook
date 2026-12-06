@@ -7,11 +7,8 @@ import {
   oauthGrantCountAllowed,
   type ControlStanding,
 } from '@notesapp/core';
-import { boundedQuery } from './pool.ts';
-import {
-  isDatabaseUnavailable,
-  operational,
-} from './workspace-store/errors.ts';
+import { setQueryLimits } from './pool.ts';
+import { operational } from './workspace-store/errors.ts';
 
 export const oauthLockTimeoutMs = 2000;
 export const oauthStatementTimeoutMs = 5000;
@@ -142,22 +139,6 @@ async function tokenPair(
   return rows.rows[0] ?? null;
 }
 
-/** Drizzle wraps driver faults. A bounded walk also refuses a cyclic cause chain. */
-function timeout(error: unknown): boolean {
-  let current = error;
-  for (let depth = 0; depth < 8; depth += 1) {
-    if (current === null || typeof current !== 'object') return false;
-    if (
-      'code' in current &&
-      (current.code === '55P03' || current.code === '57014')
-    )
-      return true;
-    if (!('cause' in current)) return false;
-    current = current.cause;
-  }
-  return false;
-}
-
 /** A refusal returns normally and commits. A fault rolls back the whole request. */
 export async function oauthRequestTransaction<T>(
   pool: pg.Pool,
@@ -201,26 +182,27 @@ async function oauthPairTransaction<T>(
   let discard = false;
   try {
     await client.query('begin');
-    await client.query(
-      `set local lock_timeout = '${String(pairLockTimeoutMs)}ms'`,
-    );
-    await client.query(
-      `set local statement_timeout = '${String(oauthStatementTimeoutMs)}ms'`,
+    await setQueryLimits(
+      client,
+      {
+        lockTimeoutMs: pairLockTimeoutMs,
+        statementTimeoutMs: oauthStatementTimeoutMs,
+      },
+      true,
     );
     let allowed = true;
     if (pair !== null) {
-      await client.query(
-        boundedQuery(
-          'select notesapp_oauth_lock_pair($1, $2)',
-          pairLockTimeoutMs + 1000,
-          [pair.client_id, pair.user_id],
-        ),
-      );
+      await client.query('select notesapp_oauth_lock_pair($1, $2)', [
+        pair.client_id,
+        pair.user_id,
+      ]);
       // Other consent requests can wait for the holder's database statement.
       // Keep the shorter lock bound for database work after the pair is held.
       if (pairLockTimeoutMs !== oauthLockTimeoutMs)
-        await client.query(
-          `set local lock_timeout = '${String(oauthLockTimeoutMs)}ms'`,
+        await setQueryLimits(
+          client,
+          { lockTimeoutMs: oauthLockTimeoutMs },
+          true,
         );
       const current =
         locator === null ? pair : await tokenPair(client, locator);
@@ -241,16 +223,11 @@ async function oauthPairTransaction<T>(
     await client.query(rollbackWhen(value) ? 'rollback' : 'commit');
     return value;
   } catch (error) {
-    const failure = isDatabaseUnavailable(error) ? operational(error) : error;
+    const failure = operational(error);
     await client.query('rollback').catch(() => {
       discard = true;
     });
-    if (timeout(error))
-      throw new OperationalError(
-        'timeout',
-        'The OAuth database request did not complete.',
-      );
-    throw failure;
+    throw failure.kind === 'unexpected' ? error : failure;
   } finally {
     client.release(discard);
   }
@@ -265,17 +242,16 @@ export async function oauthClientRoom(
   let discard = false;
   try {
     await client.query('begin');
-    await client.query(
-      `set local lock_timeout = '${String(oauthLockTimeoutMs)}ms'`,
+    await setQueryLimits(
+      client,
+      {
+        lockTimeoutMs: oauthLockTimeoutMs,
+        statementTimeoutMs: oauthStatementTimeoutMs,
+      },
+      true,
     );
     await client.query(
-      `set local statement_timeout = '${String(oauthStatementTimeoutMs)}ms'`,
-    );
-    await client.query(
-      boundedQuery(
-        "select pg_advisory_xact_lock(hashtext('notesapp:oauth-client-bound')::bigint)",
-        oauthLockTimeoutMs + 1000,
-      ),
+      "select pg_advisory_xact_lock(hashtext('notesapp:oauth-client-bound')::bigint)",
     );
     const rows = await client.query<{ count: number; existing: boolean }>(
       `select count(*)::int as count, coalesce(bool_or(client_id = $1), false) as existing
@@ -288,11 +264,11 @@ export async function oauthClientRoom(
       (rows.rows[0]?.count ?? maxOAuthClients) < maxOAuthClients
     );
   } catch (error) {
-    const failure = isDatabaseUnavailable(error) ? operational(error) : error;
+    const failure = operational(error);
     await client.query('rollback').catch(() => {
       discard = true;
     });
-    throw failure;
+    throw failure.kind === 'unexpected' ? error : failure;
   } finally {
     client.release(discard);
   }
@@ -306,11 +282,13 @@ export async function expireOAuthClients(
   const client = await pool.connect();
   try {
     await client.query('begin');
-    await client.query(
-      `set local lock_timeout = '${String(oauthLockTimeoutMs)}ms'`,
-    );
-    await client.query(
-      `set local statement_timeout = '${String(oauthStatementTimeoutMs)}ms'`,
+    await setQueryLimits(
+      client,
+      {
+        lockTimeoutMs: oauthLockTimeoutMs,
+        statementTimeoutMs: oauthStatementTimeoutMs,
+      },
+      true,
     );
     const lock = await client.query<{ held: boolean }>(
       "select pg_try_advisory_xact_lock(hashtext('notesapp:oauth-client-expiry')::bigint) as held",

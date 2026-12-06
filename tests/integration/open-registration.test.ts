@@ -272,6 +272,55 @@ await test('address verification can finish after an auth database write fails',
   assert.equal(await signsIn(email, password), true);
 });
 
+await test('sign-up can retry after the continuation proof write fails', async (t) => {
+  const email = `proof-db-outage-${randomUUID()}@notes.invalid`;
+  const password = 'proof-db-outage-password-123456';
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let failed = false;
+  const stopped = t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = memberOf(args[0], 'text');
+      const values = args[1];
+      if (
+        typeof sql === 'string' &&
+        sql.startsWith('insert into "auth_verification"') &&
+        Array.isArray(values) &&
+        values.some(
+          (value: unknown) =>
+            typeof value === 'string' &&
+            value.startsWith('notesapp-registration:'),
+        )
+      ) {
+        failed = true;
+        throw Object.assign(new Error('Test connection stopped.'), {
+          code: '57P01',
+        });
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const first = await signUp(email, password);
+  assert.equal(failed, true);
+  assert.equal(responseOf(first.response).status, 503);
+  assert.equal(problemCode(first.error), 'storage_unavailable');
+  assert.deepEqual(responseOf(first.response).headers.getSetCookie(), []);
+  stopped.mock.restore();
+  const retried = await signUp(email, password);
+  assert.equal(responseOf(retried.response).status, 202);
+  const cookie = cookieHeader(
+    responseOf(retried.response).headers.getSetCookie(),
+  );
+  assert.ok(cookie);
+  const verified = await verifyAddress({
+    headers: { ...origin, cookie },
+    body: { token: lastToken(email) },
+  });
+  assert.deepEqual(verified.data, { email, signedIn: true });
+});
+
 await test('a known and a new address get the same status and body', async () => {
   const fresh = `fresh-${randomUUID()}@notes.invalid`;
   const known = await signUp(ownerEmail, 'another-password-12345');

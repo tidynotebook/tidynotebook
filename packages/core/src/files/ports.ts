@@ -751,7 +751,7 @@ export type WorkspaceStore = {
 
 /** The kind of infrastructure failure that an adapter reports. */
 export type OperationalErrorKind =
-  'unavailable' | 'timeout' | 'serialization' | 'unexpected';
+  'unavailable' | 'capacity' | 'timeout' | 'serialization' | 'unexpected';
 
 /**
  * An infrastructure failure, such as an unreachable database or a lock

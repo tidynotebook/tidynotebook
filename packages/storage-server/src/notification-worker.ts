@@ -4,12 +4,7 @@ import type {
   NotificationWork,
 } from '@notesapp/core';
 import { notificationWorkerUrl } from './notification-worker-role.ts';
-import {
-  boundedQuery,
-  defaultQueryTimeoutMs,
-  openPool,
-  poolSizes,
-} from './pool.ts';
+import { openPool, poolSizes } from './pool.ts';
 import { operational } from './workspace-store/errors.ts';
 
 export function openNotificationWork(
@@ -76,13 +71,7 @@ export function openNotificationWork(
     },
     async recordReceipt(id: string) {
       try {
-        await pool.query(
-          boundedQuery(
-            'select public.record_notification_receipt($1)',
-            defaultQueryTimeoutMs,
-            [id],
-          ),
-        );
+        await pool.query('select public.record_notification_receipt($1)', [id]);
       } catch (error) {
         throw operational(error);
       }

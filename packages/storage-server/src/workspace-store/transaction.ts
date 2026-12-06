@@ -19,7 +19,6 @@ import { isPoolQueryFailure, withDefaultQueryTimeout } from '../pool.ts';
 import {
   assertUuid,
   operational,
-  unreachable,
   WorkspaceUnavailableError,
 } from './errors.ts';
 
@@ -64,7 +63,7 @@ export async function runTransaction<Built, T>(
   try {
     client = await pool.connect();
   } catch (error) {
-    throw unreachable(error);
+    throw operational(error);
   }
   let discard = false;
   const execute = async (): Promise<T> => {

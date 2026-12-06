@@ -17,7 +17,7 @@ import {
   type MonthlyUsageStore,
 } from '@notesapp/core';
 import pg from 'pg';
-import { boundedQuery, openPool, poolSizes } from './pool.ts';
+import { openPool, poolSizes, setQueryLimits } from './pool.ts';
 import { storedUsageOf, usageArrays, usageSubjectOf } from './usage-rows.ts';
 import { operational } from './workspace-store/errors.ts';
 import { defaultConnectionTimeoutMs } from './workspace-store/index.ts';
@@ -147,6 +147,16 @@ function serialLockName(key: string): string {
 /** How long a serialized work waits for the work before it. */
 export const serialWaitTimeoutMs = 30_000;
 
+export class CoordinationLockTimeoutError extends OperationalError {
+  constructor(cause: OperationalError) {
+    super(
+      'timeout',
+      'Tidy Notebook: the previous operation still holds the lock.',
+      { cause },
+    );
+  }
+}
+
 /** Reads one count row of a counter function. */
 function countOf(
   rows: readonly { current: number; ttl_ms: number }[],
@@ -227,11 +237,8 @@ export function openCoordination(
       let client: pg.PoolClient;
       try {
         client = await pool.connect();
-      } catch {
-        throw new OperationalError(
-          'unavailable',
-          'Tidy Notebook: the coordination store is not reachable.',
-        );
+      } catch (error) {
+        throw operational(error);
       }
       try {
         // A session lock, because a job runs many transactions of its own on
@@ -261,11 +268,8 @@ export function openCoordination(
       let client: pg.PoolClient;
       try {
         client = await pool.connect();
-      } catch {
-        throw new OperationalError(
-          'unavailable',
-          'Tidy Notebook: the coordination store is not reachable.',
-        );
+      } catch (error) {
+        throw operational(error);
       }
       let failed = false;
       try {
@@ -273,22 +277,25 @@ export function openCoordination(
         // own outside this connection. The wait is bounded, and a process
         // that dies frees the lock with its connection.
         try {
-          await client.query(`select set_config('lock_timeout', $1, false)`, [
-            `${String(serialWaitTimeoutMs)}ms`,
-          ]);
-          await client.query(
-            boundedQuery(
-              'select pg_advisory_lock(hashtext($1)::bigint)',
-              serialWaitTimeoutMs + 1000,
-              [serialLockName(key)],
-            ),
+          await setQueryLimits(
+            client,
+            { lockTimeoutMs: serialWaitTimeoutMs },
+            false,
           );
-        } catch {
+        } catch (error) {
           failed = true;
-          throw new OperationalError(
-            'unavailable',
-            'Tidy Notebook: other work of the same kind did not end in time.',
-          );
+          throw operational(error);
+        }
+        try {
+          await client.query('select pg_advisory_lock(hashtext($1)::bigint)', [
+            serialLockName(key),
+          ]);
+        } catch (error) {
+          failed = true;
+          const failure = operational(error);
+          throw failure.kind === 'timeout'
+            ? new CoordinationLockTimeoutError(failure)
+            : failure;
         }
         let completed = false;
         try {
@@ -307,11 +314,9 @@ export function openCoordination(
         }
       } finally {
         if (!failed)
-          await client
-            .query(`select set_config('lock_timeout', '0', false)`)
-            .catch(() => {
-              failed = true;
-            });
+          await client.query('reset lock_timeout').catch(() => {
+            failed = true;
+          });
         client.release(failed);
       }
     },

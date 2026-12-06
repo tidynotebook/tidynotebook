@@ -18,14 +18,32 @@
  * either rule.
  */
 import pg from 'pg';
+import { AsyncLocalStorage } from 'node:async_hooks';
 
 const connectionFailures = new WeakSet<Error>();
 const queryFailures = new WeakSet<Error>();
 const disconnectedClients = new WeakSet<pg.ClientBase>();
 const checkoutTimeouts = new WeakMap<pg.ClientBase, number>();
+const failureObserver = new AsyncLocalStorage<(error: Error) => void>();
+
+export function observeDatabaseFailures<T>(
+  observe: (error: Error) => void,
+  run: () => Promise<T>,
+): Promise<T> {
+  const parent = failureObserver.getStore();
+  return failureObserver.run((error) => {
+    parent?.(error);
+    observe(error);
+  }, run);
+}
 
 export const defaultQueryTimeoutMs = 1000;
-const queryDeadline = Symbol('queryDeadline');
+const queryTimeoutMarginMs = 150;
+type ServerQueryLimits = {
+  readonly statementTimeoutMs?: number;
+  readonly lockTimeoutMs?: number;
+};
+const checkoutLimits = new WeakMap<pg.ClientBase, ServerQueryLimits>();
 
 export async function withDefaultQueryTimeout<T>(
   client: pg.PoolClient,
@@ -42,16 +60,48 @@ export async function withDefaultQueryTimeout<T>(
   }
 }
 
-export function boundedQuery(
-  text: string,
-  timeoutMs: number,
-  values: unknown[] = [],
-) {
-  return { text, values, [queryDeadline]: timeoutMs };
+/** Set limits for the current checkout alongside the server's setting. */
+export async function setQueryLimits(
+  client: pg.PoolClient,
+  limits: ServerQueryLimits,
+  local: boolean,
+): Promise<void> {
+  await client.query(
+    `select case when $1::text is not null then set_config('statement_timeout', $1, $3) end,
+            case when $2::text is not null then set_config('lock_timeout', $2, $3) end`,
+    [
+      limits.statementTimeoutMs === undefined
+        ? null
+        : `${String(limits.statementTimeoutMs)}ms`,
+      limits.lockTimeoutMs === undefined
+        ? null
+        : `${String(limits.lockTimeoutMs)}ms`,
+      local,
+    ],
+  );
+  checkoutLimits.set(client, { ...checkoutLimits.get(client), ...limits });
+}
+
+function clientDeadline(base: number, limits: ServerQueryLimits): number {
+  const serverDeadline = Math.max(
+    limits.statementTimeoutMs ?? 0,
+    limits.lockTimeoutMs ?? 0,
+  );
+  return serverDeadline === 0
+    ? base
+    : Math.max(base, serverDeadline + queryTimeoutMarginMs);
+}
+
+function startupLimit(
+  value: string | number | false | null | undefined,
+): number {
+  const limit = Number.parseInt(String(value ?? 0), 10);
+  return Number.isFinite(limit) && limit > 0 ? limit : 0;
 }
 
 class DeadlineClient extends pg.Client {
   readonly #configuredTimeoutMs: number | undefined;
+  readonly #startupLimits: ServerQueryLimits;
 
   constructor(config: pg.ClientConfig = {}) {
     const { connectionString, query_timeout, ...options } = config;
@@ -68,6 +118,14 @@ class DeadlineClient extends pg.Client {
       Number.isFinite(urlTimeout) && urlTimeout > 0
         ? urlTimeout
         : query_timeout || undefined;
+    this.#startupLimits = {
+      statementTimeoutMs: startupLimit(
+        url?.searchParams.get('statement_timeout') ?? config.statement_timeout,
+      ),
+      lockTimeoutMs: startupLimit(
+        url?.searchParams.get('lock_timeout') ?? config.lock_timeout,
+      ),
+    };
   }
 
   override query = new Proxy(super.query.bind(this), {
@@ -75,15 +133,12 @@ class DeadlineClient extends pg.Client {
       const input = args[0];
       if (input !== null && typeof input === 'object' && 'submit' in input)
         return Reflect.apply(super.query.bind(this), undefined, args);
-      const timeoutMs =
-        input !== null &&
-        typeof input === 'object' &&
-        queryDeadline in input &&
-        typeof input[queryDeadline] === 'number'
-          ? input[queryDeadline]
-          : (this.#configuredTimeoutMs ??
-            checkoutTimeouts.get(this) ??
-            defaultQueryTimeoutMs);
+      const timeoutMs = clientDeadline(
+        this.#configuredTimeoutMs ??
+          checkoutTimeouts.get(this) ??
+          defaultQueryTimeoutMs,
+        { ...this.#startupLimits, ...checkoutLimits.get(this) },
+      );
       const callback = args.at(-1);
       if (typeof callback === 'function') {
         this.#queryBeforeDeadline(
@@ -115,9 +170,9 @@ class DeadlineClient extends pg.Client {
       const error = new Error(
         'The database query did not finish before its deadline.',
       );
-      queryFailures.add(error);
       connectionFailures.add(error);
       disconnectedClients.add(this);
+      this.#recordQueryFailure(error);
       // A server or network fault can leave the connection waiting for a reply.
       // Closing an active client stops the wait and prevents its reuse.
       void this.end().catch(() => undefined);
@@ -144,6 +199,7 @@ class DeadlineClient extends pg.Client {
     if (!(error instanceof Error)) return;
     queryFailures.add(error);
     if (disconnectedClients.has(this)) connectionFailures.add(error);
+    failureObserver.getStore()?.(error);
   }
 }
 
@@ -186,6 +242,9 @@ class ClosingPool extends pg.Pool {
     // new one. A query that needs the database reports its own failure, so
     // nothing is lost here.
     this.on('error', () => {});
+    this.on('release', (_error: Error | undefined, client: pg.PoolClient) => {
+      checkoutLimits.delete(client);
+    });
     this.on('connect', (client) => {
       this.#open.add(client);
       // The driver emits terminal socket failures without requiring a SQLSTATE.
@@ -205,13 +264,19 @@ class ClosingPool extends pg.Pool {
   override connect(callback?: ConnectCallback): Promise<pg.PoolClient> | void {
     if (callback === undefined)
       return super.connect().catch((error: unknown) => {
-        if (error instanceof Error) connectionFailures.add(error);
+        this.#recordConnectFailure(error);
         throw error;
       });
     super.connect((error, client, release) => {
-      if (error instanceof Error) connectionFailures.add(error);
+      this.#recordConnectFailure(error);
       callback(error, client, release);
     });
+  }
+
+  #recordConnectFailure(error: unknown): void {
+    if (!(error instanceof Error)) return;
+    connectionFailures.add(error);
+    failureObserver.getStore()?.(error);
   }
 
   /** Waits until every client of this pool has closed its connection. */
