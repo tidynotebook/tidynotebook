@@ -100,7 +100,7 @@ import {
 } from '@notesapp/storage-server';
 import { requireActor } from '../auth/actor.ts';
 import { inspectImage } from '../jobs/inspect-image.ts';
-import { drainArchiveDeletes } from '../jobs/object-cleanup.ts';
+import { beforeAbort, drainArchiveDeletes } from '../jobs/object-cleanup.ts';
 import { watchBodyIdle } from '../plugins/body-idle-timeout.ts';
 import {
   ArchiveRefusedError,
@@ -934,16 +934,22 @@ async function checkImportStartRoom(
     await checkStoreRoom(attachments, bytes);
   } catch (error) {
     if (!(error instanceof StorageFullError)) throw error;
-    await jobs
-      .runObjectCleanup(() =>
-        drainArchiveDeletes(attachments.objects, jobs, {
-          now: new Date(),
-          budgetMs: 2_000,
-          maxEntries: 16,
-          reportFailure,
-        }),
-      )
-      .catch(reportFailure);
+    const budgetMs = 2_000;
+    const signal = AbortSignal.timeout(budgetMs);
+    await beforeAbort(
+      signal,
+      jobs
+        .runObjectCleanup(() =>
+          drainArchiveDeletes(attachments.objects, jobs, {
+            now: new Date(),
+            budgetMs,
+            signal,
+            maxEntries: 16,
+            reportFailure,
+          }),
+        )
+        .catch(reportFailure),
+    );
     await checkStoreRoom(attachments, bytes);
   }
 }
@@ -1463,6 +1469,7 @@ export function createImportHandlers(
           );
         });
       let copiedArchive = false;
+      let legacyArchive = false;
       let startedCopy = false;
       let copySettled = false;
       let committed = false;
@@ -1534,6 +1541,7 @@ export function createImportHandlers(
           if (generation !== lease.id) lease.lost();
         }
         lease.assertHeld();
+        legacyArchive = !useIntake;
         const sourceKey = useIntake ? attemptKey : key;
         const objects = attachments.objects;
         const openLocalArchive = useIntake
@@ -1553,8 +1561,6 @@ export function createImportHandlers(
                 if (stream === null) throw noImport();
                 return writeArchiveFile(handle, stream, lease);
               });
-          if (!useIntake)
-            await withImportStorage(() => attachments.objects.remove(key));
           lease.assertHeld();
           if (written !== size) throw partsRefused();
           const source = fileSource(handle, size);
@@ -1589,7 +1595,7 @@ export function createImportHandlers(
             context,
             digest === undefined ? undefined : { id: importId, digest },
           );
-          committed = useIntake;
+          committed = true;
           return {
             status: 200,
             mediaType: 'application/json',
@@ -1611,7 +1617,7 @@ export function createImportHandlers(
             ? importStorageFailure(error.cause)
             : error;
         terminal ||=
-          copiedArchive &&
+          (copiedArchive || legacyArchive) &&
           (failure instanceof ImportIncompleteError ||
             classifyError(failure).status < 500);
         throw failure;
@@ -1636,12 +1642,17 @@ export function createImportHandlers(
           if (copySettled && removed) await acknowledge(entry);
         };
         const removeIntake = async () => {
-          if (terminal) {
+          if (terminal || (committed && legacyArchive)) {
             try {
               const closed = await store.transact(
                 actor,
                 workspaceId,
-                (tx) => tx.archiveImports().closeUnstarted(importId),
+                async (tx) => {
+                  const imports = tx.archiveImports();
+                  if (!legacyArchive) return imports.closeUnstarted(importId);
+                  await imports.retire(importId, sessionId);
+                  return true;
+                },
                 {
                   archiveFence: lease,
                 },

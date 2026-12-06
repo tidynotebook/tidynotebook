@@ -40,6 +40,7 @@ import {
   PutObjectCommand,
   S3Client,
   S3ServiceException,
+  type Part,
   UploadPartCommand,
 } from '@aws-sdk/client-s3';
 import { createHash, randomUUID } from 'node:crypto';
@@ -359,13 +360,11 @@ export function openS3ObjectStore(
     );
   }
 
-  /** Every part of one open upload, with the tag that completes it. */
-  async function partsOf(
+  async function* uploadParts(
     key: string,
     uploadId: string,
     signal?: AbortSignal,
-  ): Promise<readonly StoredPart[]> {
-    const parts: StoredPart[] = [];
+  ): AsyncGenerator<Part> {
     let marker: string | undefined;
     for (;;) {
       const page = await client.send(
@@ -377,17 +376,27 @@ export function openS3ObjectStore(
         }),
         signal && { abortSignal: signal },
       );
-      for (const part of page.Parts ?? [])
-        if (part.PartNumber !== undefined && part.ETag !== undefined)
-          parts.push({
-            partNumber: part.PartNumber,
-            size: part.Size ?? 0,
-            tag: part.ETag,
-          });
-      if (page.IsTruncated !== true)
-        return parts.sort((a, b) => a.partNumber - b.partNumber);
+      yield* page.Parts ?? [];
+      if (page.IsTruncated !== true) return;
       marker = page.NextPartNumberMarker;
     }
+  }
+
+  /** Every part of one open upload, with the tag that completes it. */
+  async function partsOf(
+    key: string,
+    uploadId: string,
+    signal?: AbortSignal,
+  ): Promise<readonly StoredPart[]> {
+    const parts: StoredPart[] = [];
+    for await (const part of uploadParts(key, uploadId, signal))
+      if (part.PartNumber !== undefined && part.ETag !== undefined)
+        parts.push({
+          partNumber: part.PartNumber,
+          size: part.Size ?? 0,
+          tag: part.ETag,
+        });
+    return parts.sort((a, b) => a.partNumber - b.partNumber);
   }
 
   async function* objectsUnder(prefix: string): AsyncGenerator<StoredObject> {
@@ -706,6 +715,23 @@ export function openS3ObjectStore(
             key: item.key.slice(0, -uploadMarkerSuffix.length),
             startedAt: item.modifiedAt,
           };
+    },
+
+    async lastUploadActivity(key, signal) {
+      const uploadId = await uploadIdOf(checkedKey(key), signal);
+      if (uploadId === null) return null;
+      let latest: Date | null = null;
+      try {
+        for await (const { LastModified } of uploadParts(key, uploadId, signal))
+          if (
+            LastModified !== undefined &&
+            (latest === null || LastModified > latest)
+          )
+            latest = LastModified;
+      } catch (error) {
+        if (!isMissing(error)) throw error;
+      }
+      return latest;
     },
 
     probe,

@@ -555,6 +555,15 @@ export function openFileObjectStore(
       }
     },
 
+    async lastUploadActivity(key, signal) {
+      const folder = uploadFolder(key);
+      signal?.throwIfAborted();
+      // Publishing or replacing a part renames it into the upload directory.
+      const found =
+        (await statOf(folder)) ?? (await statOf(completedFolder(folder)));
+      return found?.mtime ?? null;
+    },
+
     async probe() {
       try {
         await access(root, constants.R_OK | constants.W_OK);

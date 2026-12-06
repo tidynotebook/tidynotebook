@@ -43,6 +43,7 @@ async function cancelCursor(
   backend: ArchiveBackend,
   disconnect: () => Promise<void>,
   signal: AbortSignal,
+  pending?: Promise<void>,
 ): Promise<void> {
   const connection = await pool.connect();
   const values = [backend.pid, backend.started];
@@ -56,6 +57,9 @@ async function cancelCursor(
   try {
     signal.throwIfAborted();
     await cancelArchiveQuery(connection, backend);
+    // Give the active query time to receive PostgreSQL's cancellation response.
+    await pending;
+    signal.throwIfAborted();
     await disconnect();
     signal.throwIfAborted();
     const grace = performance.now() + 100;
@@ -79,6 +83,7 @@ async function stopCursor(
   pool: pg.Pool,
   backend: ArchiveBackend,
   disconnect: () => Promise<void>,
+  pending?: Promise<void>,
 ): Promise<void> {
   const abort = new AbortController();
   let timer: NodeJS.Timeout | undefined;
@@ -86,7 +91,7 @@ async function stopCursor(
   const close = () => (closed ??= disconnect());
   try {
     await Promise.race([
-      cancelCursor(pool, backend, close, abort.signal),
+      cancelCursor(pool, backend, close, abort.signal, pending),
       new Promise<void>((resolve) => {
         timer = setTimeout(() => {
           abort.abort();
@@ -118,11 +123,22 @@ export async function openTaskArchive(
   let rolledBack = false;
   let backend: ArchiveBackend | undefined;
   let stopping: Promise<void> | undefined;
+  let pending: Promise<void> | undefined;
+  function query<Row extends pg.QueryResultRow = pg.QueryResultRow>(
+    sql: string,
+  ) {
+    const result = client.query<Row>(sql);
+    pending = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  }
   const stop = (disconnect: () => Promise<void>) =>
     (stopping ??=
       backend === undefined
         ? disconnect().catch(() => undefined)
-        : stopCursor(controlPool, backend, disconnect));
+        : stopCursor(controlPool, backend, disconnect, pending));
   const cancel =
     signal && addAbortListener(signal, () => void stop(() => client.end()));
   try {
@@ -186,24 +202,20 @@ export async function openTaskArchive(
   return {
     async *read(signal) {
       signal?.throwIfAborted();
-      await client
-        .query('move absolute 0 in export_tasks')
-        .catch((error: unknown) => {
-          throw operational(error);
-        });
+      await query('move absolute 0 in export_tasks').catch((error: unknown) => {
+        throw operational(error);
+      });
       let section = 1;
       let first = true;
       signal?.throwIfAborted();
       yield Buffer.from('{"tasks":[');
       for (;;) {
         signal?.throwIfAborted();
-        const page = await client
-          .query<{ section: number; value: string }>(
-            'fetch forward 64 from export_tasks',
-          )
-          .catch((error: unknown) => {
-            throw operational(error);
-          });
+        const page = await query<{ section: number; value: string }>(
+          'fetch forward 64 from export_tasks',
+        ).catch((error: unknown) => {
+          throw operational(error);
+        });
         const pieces: string[] = [];
         for (const row of page.rows) {
           if (row.section !== section) {
@@ -224,21 +236,22 @@ export async function openTaskArchive(
     async close() {
       if (closed) return;
       closed = true;
+      let failed = false;
       try {
         if (signal?.aborted) {
           await stop(() => client.end());
-          client.release(true);
           return;
         }
-        await client.query('close export_tasks');
+        await query('close export_tasks');
         await restoreQueryWorkload(client, originalTimeout, false);
       } catch (error) {
-        client.release(true);
+        failed = true;
         throw operational(error);
       } finally {
         cancel?.[Symbol.dispose]();
+        await stopping;
+        client.release(failed || stopping !== undefined);
       }
-      client.release();
     },
   };
 }

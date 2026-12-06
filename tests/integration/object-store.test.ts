@@ -246,6 +246,8 @@ async function portContract(
         await store.writePart(key, 1, Readable.from([first]), first.length),
         true,
       );
+      const activity = await store.lastUploadActivity(key);
+      assert.ok(activity && activity.getTime() > Date.now() - 60_000);
       // A part that stops early is not a part.
       await assert.rejects(
         store.writePart(key, 3, cutBody(Buffer.from('x')), 9),
@@ -787,6 +789,20 @@ await test('the S3 store keeps the contract of the port', async (t) => {
       assert.equal(await bucket.store.probe(), true);
       assert.deepEqual(await keysOf(bucket.store.list(probePrefix)), []);
     });
+    await t.test(
+      'cleanup without a session ID aborts the native S3 upload',
+      async () => {
+        const key = importKey(randomUUID(), randomUUID(), randomUUID());
+        await bucket.store.startUpload(key, 1);
+        assert.equal(
+          await bucket.store.writePart(key, 1, Readable.from(['x']), 1),
+          true,
+        );
+        assert.equal((await bucket.uploadsOf(key)).length, 1);
+        await bucket.store.abortUploadSession(key, null);
+        assert.deepEqual(await bucket.uploadsOf(key), []);
+      },
+    );
     await t.test('the S3 store states no bound of its room', async () => {
       assert.equal(await bucket.store.room(), null);
     });

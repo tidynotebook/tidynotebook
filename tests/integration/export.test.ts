@@ -407,89 +407,92 @@ await test(
   },
 );
 
-await test(
-  'disconnecting during note planning cancels the query before releasing the export slot',
-  { timeout: 8_000 },
-  async (t) => {
-    const admin = new pg.Pool({ connectionString: database.migrationUrl });
-    const client = new AbortController();
-    t.after(async () => {
-      client.abort();
-      await admin.end();
-    });
-    async function canLockWorkspace(): Promise<boolean> {
-      const {
-        rows: [row],
-      } = await admin.query<{ acquired: boolean }>(
-        'select pg_try_advisory_xact_lock(hashtext($1::text)::bigint) as acquired',
-        [workspaceId],
-      );
-      return row?.acquired === true;
-    }
-    const released = Promise.withResolvers<boolean>();
-    const release = coordination.releaseArchiveJob.bind(coordination);
-    t.mock.method(coordination, 'releaseArchiveJob', async (id: string) => {
-      const unlocked = await canLockWorkspace();
-      await release(id);
-      released.resolve(unlocked);
-    });
-    const reading = Promise.withResolvers<void>();
-    const stopped = Promise.withResolvers<unknown>();
-    const query: unknown = Reflect.get(pg.Client.prototype, 'query');
-    assert.ok(typeof query === 'function');
-    let blocked = false;
-    t.mock.method(
-      pg.Client.prototype,
-      'query',
-      function (this: pg.Client, ...args: unknown[]) {
-        const sql = args[0];
-        if (
-          blocked ||
-          typeof sql !== 'string' ||
-          !sql.startsWith('SELECT f.id, f.path')
-        )
-          return Reflect.apply(query, this, args);
-        blocked = true;
-        const callback = args.at(-1);
-        assert.ok(typeof callback === 'function');
-        // Hold a transaction lock while the read sleeps so the release order is observable.
-        const pending: unknown = Reflect.apply(query, this, [
-          `with held as materialized (select pg_advisory_xact_lock(hashtext($1::text)::bigint))
-         select pg_sleep(30) from held`,
+for (const phase of ['permission check', 'note planning'] as const)
+  await test(
+    `disconnecting during the ${phase} cancels the query before releasing the export slot`,
+    { timeout: 8_000 },
+    async (t) => {
+      const admin = new pg.Pool({ connectionString: database.migrationUrl });
+      const client = new AbortController();
+      t.after(async () => {
+        client.abort();
+        await admin.end();
+      });
+      async function canLockWorkspace(): Promise<boolean> {
+        const {
+          rows: [row],
+        } = await admin.query<{ acquired: boolean }>(
+          'select pg_try_advisory_xact_lock(hashtext($1::text)::bigint) as acquired',
           [workspaceId],
-          (error: unknown, result: unknown) => {
-            stopped.resolve(error);
-            return Reflect.apply(callback, undefined, [error, result]);
-          },
-        ]);
-        reading.resolve();
-        return pending;
-      },
-    );
-    const first = exportWorkspace({
-      headers: browser(cookie),
-      path: { workspaceId },
-      signal: client.signal,
-    });
-    await Promise.race([
-      reading.promise,
-      first.then(() => assert.fail('The export ended before the note read.')),
-    ]);
-    await until(
-      async () => !(await canLockWorkspace()),
-      'the note read holds the lock',
-    );
-    client.abort();
-    assert.equal((await first).response, undefined);
-    assert.equal(readProperty(await stopped.promise, 'code'), '57014');
-    assert.equal(await released.promise, true);
-    const next = await inspectWorkspaceExport({
-      headers: browser(cookie),
-      path: { workspaceId },
-    });
-    assert.equal(responseOf(next.response).status, 200);
-  },
-);
+        );
+        return row?.acquired === true;
+      }
+      const released = Promise.withResolvers<boolean>();
+      const release = coordination.releaseArchiveJob.bind(coordination);
+      t.mock.method(coordination, 'releaseArchiveJob', async (id: string) => {
+        const unlocked = await canLockWorkspace();
+        await release(id);
+        released.resolve(unlocked);
+      });
+      const reading = Promise.withResolvers<void>();
+      const stopped = Promise.withResolvers<unknown>();
+      const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+      assert.ok(typeof query === 'function');
+      let blocked = false;
+      t.mock.method(
+        pg.Client.prototype,
+        'query',
+        function (this: pg.Client, ...args: unknown[]) {
+          const sql = args[0];
+          if (
+            blocked ||
+            typeof sql !== 'string' ||
+            !(phase === 'note planning'
+              ? sql.startsWith('SELECT f.id, f.path')
+              : sql === 'select id from workspaces where id = $1')
+          )
+            return Reflect.apply(query, this, args);
+          blocked = true;
+          const callback = args.at(-1);
+          assert.ok(typeof callback === 'function');
+          // Hold a transaction lock while the read sleeps so the release order is observable.
+          const pending: unknown = Reflect.apply(query, this, [
+            `with held as materialized (select pg_advisory_xact_lock(hashtext($1::text)::bigint))
+         select pg_sleep(30) from held`,
+            [workspaceId],
+            (error: unknown, result: unknown) => {
+              stopped.resolve(error);
+              return Reflect.apply(callback, undefined, [error, result]);
+            },
+          ]);
+          reading.resolve();
+          return pending;
+        },
+      );
+      const first = exportWorkspace({
+        headers: browser(cookie),
+        path: { workspaceId },
+        signal: client.signal,
+      });
+      await Promise.race([
+        reading.promise,
+        first.then(() => assert.fail(`The export ended before the ${phase}.`)),
+      ]);
+      await until(
+        async () => !(await canLockWorkspace()),
+        'the read holds the lock',
+      );
+      client.abort();
+      assert.equal((await first).response, undefined);
+      assert.equal(readProperty(await stopped.promise, 'code'), '57014');
+      assert.equal(await released.promise, true);
+      const next = await inspectWorkspaceExport({
+        headers: browser(cookie),
+        path: { workspaceId },
+      });
+      assert.equal(responseOf(next.response).status, 200);
+    },
+  );
 
 await test(
   'disconnecting during task planning cancels the database read and releases the export slot',
@@ -497,11 +500,14 @@ await test(
   async (t) => {
     const reading = Promise.withResolvers<void>();
     const stopped = Promise.withResolvers<unknown>();
-    const released = Promise.withResolvers<void>();
+    const observer = new pg.Pool({ connectionString: database.runtimeUrl });
+    t.after(() => observer.end());
+    const released = Promise.withResolvers<boolean>();
     const release = coordination.releaseArchiveJob.bind(coordination);
+    let readStopped = false;
     t.mock.method(coordination, 'releaseArchiveJob', async (id: string) => {
       await release(id);
-      released.resolve();
+      released.resolve(readStopped);
     });
     const query: unknown = Reflect.get(pg.Client.prototype, 'query');
     assert.ok(typeof query === 'function');
@@ -518,6 +524,7 @@ await test(
         const pending: unknown = Reflect.apply(query, this, [
           'select pg_sleep(30)',
           (error: unknown, result: unknown) => {
+            readStopped = true;
             stopped.resolve(error);
             return Reflect.apply(callback, undefined, [error, result]);
           },
@@ -537,10 +544,17 @@ await test(
       reading.promise,
       first.then(() => assert.fail('The export ended before the task read.')),
     ]);
+    await until(async () => {
+      const activity = await observer.query(
+        `select 1 from pg_stat_activity where datname = current_database()
+         and state = 'active' and query = 'select pg_sleep(30)'`,
+      );
+      return activity.rowCount === 1;
+    }, 'the task read is active');
     client.abort();
     assert.equal((await first).response, undefined);
-    await released.promise;
-    assert.ok((await stopped.promise) instanceof Error);
+    assert.equal(await released.promise, true);
+    assert.equal(readProperty(await stopped.promise, 'code'), '57014');
     const next = await inspectWorkspaceExport({
       headers: browser(cookie),
       path: { workspaceId },

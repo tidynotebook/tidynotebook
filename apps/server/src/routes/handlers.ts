@@ -114,6 +114,7 @@ function missingAttachmentStore(): AttachmentStore {
     readAttachmentRevision: fail,
     readPublishedAttachmentRevision: fail,
     archivePlan: fail,
+    permitArchiveRead: fail,
     taskArchive: fail,
     readArchiveNotes: fail,
     workspaceRoom: fail,

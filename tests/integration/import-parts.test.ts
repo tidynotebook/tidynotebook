@@ -8,13 +8,14 @@
  * filling a disk.
  */
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import fs, { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import test, { type TestContext } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import sharp from 'sharp';
 import { S3ServiceException } from '@aws-sdk/client-s3';
@@ -417,6 +418,150 @@ await test('a start with little disk space drains due uploads of another account
   for (const key of keys) assert.equal(await files.listParts(key), null);
 });
 
+await test('a removed editor leaves a due intake in the surviving workspace', async (t) => {
+  const editorId = randomUUID();
+  const scope = randomUUID();
+  await provisionAccounts(database.migrationUrl, [editorId]);
+  await provisionWorkspace(database.migrationUrl, {
+    workspaceId: scope,
+    name: 'Workspace with a removed editor',
+    members: [
+      { accountId, role: 'owner' },
+      { accountId: editorId, role: 'editor' },
+    ],
+  });
+  const key = importKey(scope, editorId, randomUUID());
+  await files.startUpload(key, 1);
+  assert.equal(await files.writePart(key, 1, Readable.from(['x']), 1), true);
+  const admin = new pg.Pool({ connectionString: database.migrationUrl });
+  const editor = await openSession(database.runtimeUrl, editorId);
+  t.after(async () => {
+    await editor.close();
+    await admin.end();
+  });
+  await admin.query(
+    `insert into public.archive_import_deletes (workspace_id, account_id, object_key, action, due_at, intake_confirmed)
+     values ($1, $2, $3, 'session', clock_timestamp() + interval '24 hours', true)`,
+    [scope, editorId, key],
+  );
+  await editor.query('select public.notesapp_remove_account($1)', [editorId]);
+  assert.equal(
+    (
+      await admin.query('select id from public.workspaces where id = $1', [
+        scope,
+      ])
+    ).rowCount,
+    1,
+  );
+  assert.ok(
+    (await coordination.dueArchiveDeletes(new Date())).some(
+      (entry) => entry.key === key,
+    ),
+  );
+  t.mock.method(
+    objects,
+    'room',
+    async () =>
+      archiveDiskReserveBytes + Number((await files.listParts(key)) === null),
+  );
+  assert.equal(responseOf((await start(1)).response).status, 201);
+  assert.equal(await files.listParts(key), null);
+});
+
+await test(
+  'a slow delete leaves the cleanup lock held after the start deadline',
+  { timeout: 8_000 },
+  async (t) => {
+    const [key] = await uploadsOfRemovedOwner(t, 1, true);
+    assert.ok(key);
+    const entered = Promise.withResolvers<void>();
+    const proceed = Promise.withResolvers<void>();
+    const abort = objects.abortUploadSession.bind(objects);
+    t.after(() => proceed.resolve());
+    t.mock.method(
+      objects,
+      'abortUploadSession',
+      async (...args: Parameters<ObjectStore['abortUploadSession']>) => {
+        if (args[0] === key) {
+          entered.resolve();
+          await proceed.promise;
+        }
+        return abort(...args);
+      },
+    );
+    t.mock.method(objects, 'room', () =>
+      Promise.resolve(archiveDiskReserveBytes),
+    );
+    const opening = start(1);
+    await entered.promise;
+    assert.equal(responseOf((await opening).response).status, 507);
+    assert.equal(
+      await coordination.runExclusive('objects', () => Promise.resolve()),
+      false,
+    );
+    proceed.resolve();
+    let acquired = false;
+    for (let retry = 0; retry < 50 && !acquired; retry += 1) {
+      acquired = await coordination.runExclusive('objects', () =>
+        Promise.resolve(),
+      );
+      if (!acquired) await delay(20);
+    }
+    assert.equal(acquired, true);
+    assert.equal(await files.listParts(key), null);
+  },
+);
+
+await test('low disk cleanup preserves an intake held by another account', async (t) => {
+  const other = randomUUID();
+  const scope = randomUUID();
+  await provisionAccounts(database.migrationUrl, [other]);
+  await provisionWorkspace(database.migrationUrl, {
+    workspaceId: scope,
+    name: 'Completing an archive',
+    members: [{ accountId: other, role: 'owner' }],
+  });
+  const key = importKey(scope, other, randomUUID());
+  await files.startUpload(key, 1);
+  assert.equal(await files.writePart(key, 1, Readable.from(['x']), 1), true);
+  const admin = new pg.Pool({ connectionString: database.migrationUrl });
+  t.after(() => admin.end());
+  await admin.query(
+    `insert into public.archive_import_deletes (workspace_id, account_id, object_key, action, generation, due_at)
+     values ($1, $2, $3, 'session', $4, clock_timestamp() - interval '1 second')`,
+    [scope, other, key, randomUUID()],
+  );
+  const completion = randomUUID();
+  const reserved = await coordination.reserveArchiveJob(
+    completion,
+    other,
+    60_000,
+    { account: 1, installation: 2 },
+    1,
+  );
+  assert.equal(reserved.state, 'reserved');
+  t.mock.method(
+    objects,
+    'room',
+    async () =>
+      archiveDiskReserveBytes + ((await files.listParts(key)) === null ? 1 : 0),
+  );
+  try {
+    const refused = await start(1);
+    assert.equal(responseOf(refused.response).status, 507);
+    assert.equal((await files.listParts(key))?.length, 1);
+  } finally {
+    await coordination.releaseArchiveJob(completion);
+  }
+  const opened = await start(1);
+  assert.equal(
+    responseOf(opened.response).status,
+    201,
+    JSON.stringify(opened.error),
+  );
+  assert.equal(await files.listParts(key), null);
+});
+
 await test('scheduled cleanup queues unrecorded orphan and expired uploads before deleting them', async (t) => {
   const [orphan] = await uploadsOfRemovedOwner(t, 1, false);
   assert.ok(orphan);
@@ -427,6 +572,7 @@ await test('scheduled cleanup queues unrecorded orphan and expired uploads befor
     assert.equal(await files.writePart(key, 1, Readable.from(['x']), 1), true);
   }
   const now = new Date();
+  const inactive = new Date(now.getTime() - 26 * 60 * 60 * 1_000);
   assert.ok(
     !(await coordination.dueArchiveDeletes(now)).some(
       (entry) => entry.key === orphan,
@@ -434,11 +580,12 @@ await test('scheduled cleanup queues unrecorded orphan and expired uploads befor
   );
   t.mock.method(objects, 'listUploads', async function* (prefix: string) {
     for await (const item of files.listUploads(prefix)) {
-      yield item.key === expired
-        ? { ...item, startedAt: new Date(now.getTime() - 25 * 60 * 60 * 1_000) }
-        : item;
+      yield item.key === expired ? { ...item, startedAt: inactive } : item;
     }
   });
+  t.mock.method(objects, 'lastUploadActivity', (key: string) =>
+    key === expired ? Promise.resolve(inactive) : files.lastUploadActivity(key),
+  );
   const remove = t.mock.method(
     objects,
     'abortUploadSession',
@@ -476,6 +623,37 @@ await test('scheduled cleanup queues unrecorded orphan and expired uploads befor
       (entry) => entry.key === orphan,
     ),
   );
+});
+
+await test('scheduled cleanup preserves a legacy intake with a recent part and an old marker', async () => {
+  const archive = storedArchive([['recent-legacy-part.md', '# Import\n']]);
+  const importId = randomUUID();
+  const key = importKey(workspaceId, accountId, importId);
+  await files.startUpload(key, archive.length);
+  const marker = join(
+    storageRoot,
+    'uploads',
+    createHash('sha256').update(key).digest('hex'),
+    'key',
+  );
+  const old = new Date(Date.now() - 26 * 60 * 60 * 1_000);
+  await fs.utimes(marker, old, old);
+  assert.equal(
+    await files.writePart(key, 1, Readable.from([archive]), archive.length),
+    true,
+  );
+  const cleanup = createObjectCleanup(
+    objects,
+    join(storageRoot, 'tmp'),
+    coordination,
+  );
+  await cleanup();
+  assert.equal((await files.listParts(key))?.length, 1);
+  const completed = await completeWorkspaceImport({
+    headers,
+    path: { workspaceId, importId },
+  });
+  assert.equal(responseOf(completed.response).status, 200);
 });
 
 await test('a closed upload refuses parts even when its storage cleanup failed', async (t) => {
@@ -656,6 +834,58 @@ for (const operation of ['start', 'abort'] as const) {
     },
   );
 }
+
+await test(
+  'a rolled-back renewal leaves the original lease expiry in effect',
+  { timeout: 8_000 },
+  async (t) => {
+    const renewed = Promise.withResolvers<boolean>();
+    const withFence = coordination.withArchiveJobFence.bind(coordination);
+    t.mock.method(
+      coordination,
+      'withArchiveJobFence',
+      (
+        fence: Parameters<typeof withFence>[0],
+        account: string,
+        run: Parameters<typeof withFence>[2],
+      ) =>
+        withFence(fence, account, (connection) =>
+          run({
+            ...connection,
+            async renew(ttlMs) {
+              const success = await connection.renew(ttlMs);
+              renewed.resolve(success);
+              return success;
+            },
+          }),
+        ),
+    );
+    let now = Math.floor(performance.now());
+    t.mock.method(performance, 'now', () => now);
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const lease = await coordinatedArchiveJobs(coordination).reserve(
+      accountId,
+      0,
+    );
+    try {
+      await assert.rejects(
+        lease.withFence(async () => {
+          now += 21_000;
+          t.mock.timers.tick(21_000);
+          assert.equal(await renewed.promise, true);
+          throw new Error('The fenced operation failed.');
+        }),
+        /The fenced operation failed/,
+      );
+      now += 40_000;
+      assert.throws(() => lease.assertHeld());
+      assert.equal(lease.signal.aborted, true);
+    } finally {
+      t.mock.timers.reset();
+      await lease.release();
+    }
+  },
+);
 
 await test(
   'the outbox removes an upload created after its start lost the lease',
@@ -1698,6 +1928,50 @@ for (const operation of ['write', 'promote'] as const) {
     assert.equal(retried.data?.attachments, 1);
   });
 }
+
+await test('a legacy completion can retry a temporary storage failure during an image write', async (t) => {
+  const legacy = await startTestServer({
+    environment: { ...environment, NOTESAPP_ARCHIVE_INTAKE_V2: 'off' },
+    handlers: (value) =>
+      createHandlers(value, undefined, {
+        store: identity,
+        content,
+        attachments,
+        archiveJobs: coordinatedArchiveJobs(coordination),
+      }),
+    identity: adapter.resolver,
+  });
+  t.after(() => legacy.close());
+  const image = await sharp({
+    create: { width: 2, height: 2, channels: 3, background: 'green' },
+  })
+    .png()
+    .toBuffer();
+  const path = await stageArchive(
+    storedArchive([['attachments/retry-legacy.png', image]]),
+  );
+  const write = t.mock.method(objects, 'write', () => {
+    throw new S3ServiceException({
+      name: 'SlowDown',
+      $fault: 'server',
+      $metadata: { httpStatusCode: 503 },
+    });
+  });
+  const complete = () =>
+    completeWorkspaceImport({ baseUrl: legacy.baseUrl, headers, path });
+  const failed = await complete();
+  assert.equal(responseOf(failed.response).status, 503);
+  assert.ok(failed.response?.headers.has('retry-after'));
+  assert.equal(write.mock.callCount(), 1);
+  write.mock.restore();
+  const retried = await complete();
+  assert.equal(responseOf(retried.response).status, 200);
+  assert.equal(retried.data?.attachments, 1);
+  assert.equal(
+    await files.size(importKey(workspaceId, accountId, path.importId)),
+    null,
+  );
+});
 
 await test('a timed-out join can retry with a replacement part', async (t) => {
   const original = storedArchive([['old.md', '# Archive\n']]);

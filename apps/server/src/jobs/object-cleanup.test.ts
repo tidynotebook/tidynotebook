@@ -1,11 +1,15 @@
 /** Checks the daily cleanup of the object store (record 0192). */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type {
-  ObjectStore,
-  PendingUpload,
-  StoredObject,
+import {
+  archiveImportPrefix,
+  importKey,
+  type ArchiveIntakeCandidate,
+  type ObjectStore,
+  type PendingUpload,
+  type StoredObject,
 } from '@notesapp/storage-server';
+import { randomUUID } from 'node:crypto';
 import { mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -37,6 +41,7 @@ function memoryStore(
     declaredSize: refuse,
     writePart: refuse,
     listParts: refuse,
+    lastUploadActivity: refuse,
     completeUpload: refuse,
     uploadSession: refuse,
     abortUploadSession: refuse,
@@ -109,6 +114,41 @@ await test('one process lists the store once a day, though the run is hourly', a
     null,
   );
   assert.equal(lists(), 2);
+});
+
+await test('the intake sweep queues entries read before a listing failure', async (t) => {
+  const now = new Date();
+  const [workspaceId, accountId, importId] = [
+    randomUUID(),
+    randomUUID(),
+    randomUUID(),
+  ];
+  const { store } = memoryStore([], []);
+  t.mock.method(store, 'listUploads', async function* (prefix: string) {
+    if (prefix !== archiveImportPrefix) return;
+    yield { key: importKey(workspaceId, accountId, importId), startedAt: now };
+    throw new Error('The second listing page failed.');
+  });
+  const queued: ArchiveIntakeCandidate[] = [];
+  const report = t.mock.fn();
+  const run = createObjectCleanup(
+    store,
+    join(tmpdir(), 'notesapp-no-folder'),
+    {
+      queueExpiredArchiveIntakes: async (entries) => {
+        queued.push(...entries);
+      },
+      dueArchiveDeletes: async () => [],
+      finishArchiveDelete: async () => undefined,
+      retryArchiveDelete: async () => undefined,
+    },
+    report,
+  );
+  await run(now);
+  assert.equal(report.mock.callCount(), 1);
+  assert.deepEqual(queued, [
+    { workspaceId, accountId, importId, observedAt: now },
+  ]);
 });
 
 await test('the cleanup removes the files that a stopped request left behind', async () => {

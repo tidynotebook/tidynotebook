@@ -227,20 +227,25 @@ export function coordinatedArchiveJobs(
           );
       }
 
-      function schedule(startedAt: number): void {
+      function setExpiry(startedAt: number): boolean {
         // PostgreSQL can start the lease before its answer reaches this server.
         confirmedUntil = startedAt + reservationTtlMs;
         const elapsed = performance.now() - startedAt;
         if (elapsed >= reservationTtlMs) {
           abortLease();
-          return;
+          return false;
         }
         clearTimeout(expiry);
         expiry = setTimeout(
           abortLease,
           Math.ceil(reservationTtlMs - elapsed),
         ).unref();
-        scheduleRenewal(renewalMs - elapsed);
+        return true;
+      }
+
+      function schedule(startedAt: number): void {
+        if (setExpiry(startedAt))
+          scheduleRenewal(renewalMs - (performance.now() - startedAt));
       }
 
       schedule(requestedAt);
@@ -254,6 +259,7 @@ export function coordinatedArchiveJobs(
           assertHeld();
           // A renewal from another session waits for this transaction's lock.
           await pauseRenewal();
+          const priorExpiry = confirmedUntil;
           try {
             assertHeld();
             await coordination.withArchiveJobFence(
@@ -276,6 +282,10 @@ export function coordinatedArchiveJobs(
                 assertFenced();
               },
             );
+          } catch (error) {
+            if (!released && !signal.aborted && confirmedUntil !== priorExpiry)
+              setExpiry(priorExpiry - reservationTtlMs);
+            throw error;
           } finally {
             resumeRenewal();
           }

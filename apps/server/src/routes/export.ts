@@ -26,7 +26,6 @@ import type { Actor, WorkspaceStore } from '@notesapp/core';
 import {
   archiveBytesAllowed,
   archiveNamesAllowed,
-  permitRead,
   maxArchiveBytes,
   maxArchiveEntries,
   readFile,
@@ -350,12 +349,7 @@ export function createExportHandlers(
     signal.throwIfAborted();
     lease.assertHeld();
     unwrapDomain(
-      await store.transact(
-        actor,
-        workspaceId,
-        (tx) => permitRead(tx, actor, workspaceId),
-        { readOnly: true },
-      ),
+      await attachments.permitArchiveRead(actor, workspaceId, signal),
     );
     const areas = readableAreas(request);
     const part = readPart(readOptionalText(request.query, 'part'));

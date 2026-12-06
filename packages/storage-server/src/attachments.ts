@@ -30,9 +30,10 @@ import type {
   ArchiveJobFence,
   AttachmentMediaType,
   AttachmentObjectRecord,
+  Result,
 } from '@notesapp/core';
 import { assertArchiveJobFence } from './archive-job-fence.ts';
-import { OperationalError } from '@notesapp/core';
+import { OperationalError, permitRead } from '@notesapp/core';
 import {
   clientQueryDeadline,
   databaseWorkloads,
@@ -48,6 +49,7 @@ import {
   type ObjectStore,
 } from './object-store/index.ts';
 import { contentWriteReserveBytes } from './workspace-store/sync-quota.ts';
+import { membershipRepository } from './workspace-store/membership-repository.ts';
 import { operational } from './workspace-store/errors.ts';
 import {
   defaultConnectionTimeoutMs,
@@ -55,6 +57,11 @@ import {
 } from './workspace-store/index.ts';
 
 export type AttachmentStore = {
+  permitArchiveRead(
+    actor: Actor,
+    workspaceId: string,
+    signal: AbortSignal,
+  ): Promise<Result<void>>;
   taskArchive(
     actor: Actor,
     workspaceId: string,
@@ -472,6 +479,20 @@ export function openAttachmentStore(
 
   return {
     objects,
+
+    permitArchiveRead(actor, workspaceId, signal) {
+      return withClient(
+        actor,
+        workspaceId,
+        (client) =>
+          permitRead(
+            membershipRepository({ db: drizzle({ client }), workspaceId }),
+            actor,
+            workspaceId,
+          ),
+        { readOnly: true, signal },
+      );
+    },
 
     async stageAttachmentBytes(objectId, body, size): Promise<void> {
       await objects.write(stagingKey(objectId), body, size);

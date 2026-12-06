@@ -158,6 +158,9 @@ export type ObjectStore = {
   /** Every open upload whose key starts with `prefix`. */
   listUploads(prefix: string): AsyncIterable<PendingUpload>;
 
+  /** The latest stored part activity, including parts sent by older replicas. */
+  lastUploadActivity(key: string, signal?: AbortSignal): Promise<Date | null>;
+
   /**
    * Whether the store answers a read and takes a write now. The S3 store
    * writes a probe object at most once in a while, as `write-probe.ts`
