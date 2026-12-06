@@ -176,6 +176,10 @@ export type AttachmentBytes = {
   readonly path: string;
 };
 
+type AttachmentRevision = Omit<AttachmentBytes, 'stream'> & {
+  readonly objectId: string;
+};
+
 /** One live file of a workspace with the size of its head (record 0170). */
 export type ArchivePlanRow = {
   readonly fileId: string;
@@ -238,17 +242,17 @@ export function openAttachmentStore(
   });
 
   /**
-   * The bytes of one accepted revision, inside an open transaction.
+   * The metadata of one accepted revision, inside an open transaction.
    *
    * The account path and the reader path of a published link both read the
-   * same row and the same file, so one statement serves both. The caller sets
+   * same row, so one statement serves both. The caller sets
    * the identity that the row policies read before it calls.
    */
-  async function revisionBytes(
+  async function revisionMetadata(
     client: pg.PoolClient,
     workspaceId: string,
     revisionId: string,
-  ): Promise<AttachmentBytes | null> {
+  ): Promise<AttachmentRevision | null> {
     const query = `
       SELECT r.id AS revision_id, r.deleted, r.content_digest AS digest,
              r.path,
@@ -275,19 +279,26 @@ export function openAttachmentStore(
     const row = result.rows[0];
     if (!row || row.deleted || row.state === 'unavailable') return null;
 
-    const stream =
-      (await objects.read(attachmentKey(workspaceId, row.digest))) ??
-      (await objects.read(stagingKey(row.object_id)));
-    if (stream === null) return null;
-
     return {
-      stream,
+      objectId: row.object_id,
       size: BigInt(row.size),
       mediaType: storedMediaType(row.media_type),
       digest: row.digest,
       revisionId: row.revision_id,
       path: row.path,
     };
+  }
+
+  async function openRevisionBytes(
+    workspaceId: string,
+    revision: AttachmentRevision | null,
+  ): Promise<AttachmentBytes | null> {
+    if (revision === null) return null;
+    const { objectId, ...metadata } = revision;
+    const stream =
+      (await objects.read(attachmentKey(workspaceId, metadata.digest))) ??
+      (await objects.read(stagingKey(objectId)));
+    return stream === null ? null : { ...metadata, stream };
   }
 
   /**
@@ -617,9 +628,10 @@ export function openAttachmentStore(
       workspaceId,
       revisionId,
     ): Promise<AttachmentBytes | null> {
-      return withClient(actor, workspaceId, (client) =>
-        revisionBytes(client, workspaceId, revisionId),
+      const revision = await withClient(actor, workspaceId, (client) =>
+        revisionMetadata(client, workspaceId, revisionId),
       );
+      return openRevisionBytes(workspaceId, revision);
     },
 
     async readPublishedAttachmentRevision(
@@ -635,6 +647,7 @@ export function openAttachmentStore(
       } catch (error) {
         throw operational(error);
       }
+      let revision: AttachmentRevision | null;
       try {
         await client.query('begin');
         // The reader writes nothing, and the database holds that here as it
@@ -660,9 +673,8 @@ export function openAttachmentStore(
           "select set_config('notesapp.account_id', $1, true)",
           [row.owner_account_id],
         );
-        const bytes = await revisionBytes(client, workspaceId, revisionId);
+        revision = await revisionMetadata(client, workspaceId, revisionId);
         await client.query('commit');
-        return bytes;
       } catch (error) {
         try {
           await client.query('rollback');
@@ -674,6 +686,7 @@ export function openAttachmentStore(
       } finally {
         client.release();
       }
+      return openRevisionBytes(workspaceId, revision);
     },
 
     async reclaimAttachments(now: Date): Promise<number> {
