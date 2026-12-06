@@ -21,12 +21,7 @@ import { collaborationTransaction } from './collaboration-store.ts';
  * after it.
  */
 import { randomUUID } from 'node:crypto';
-import {
-  oauthLockTimeoutMs,
-  oauthStatementTimeoutMs,
-  resolveOAuthToken,
-  type OAuthTokenIdentity,
-} from './oauth-store.ts';
+import { resolveOAuthToken, type OAuthTokenIdentity } from './oauth-store.ts';
 import { apiKeyOf, type ApiKeyRow } from './api-key-row.ts';
 import { connectedAppOf, type ConnectedAppRow } from './connected-app-row.ts';
 import { readOperatorSeatUsage } from './operator-seats.ts';
@@ -111,7 +106,7 @@ import {
 import {
   openPool,
   poolSizes,
-  setQueryLimits,
+  setQueryWorkload,
   withWorkspaceLockAllowance,
 } from './pool.ts';
 import {
@@ -654,14 +649,7 @@ export function openIdentityStore(
       },
       async revokeConnectedApp(grantId) {
         // Apply the function's limits before its statement starts, and keep them through commit.
-        await setQueryLimits(
-          client,
-          {
-            lockTimeoutMs: oauthLockTimeoutMs,
-            statementTimeoutMs: oauthStatementTimeoutMs,
-          },
-          true,
-        );
+        await setQueryWorkload(client, 'oauth');
         const rows = await client.query<{ revoked: boolean }>(
           'select notesapp_revoke_connected_app($1) as revoked',
           [grantId],

@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import type { Actor } from '@notesapp/core';
-import { setQueryLimits, setQueryWorkload } from './pool.ts';
+import type { ServerQueryLimits } from './database-workloads.ts';
+import { restoreQueryWorkload, setQueryWorkload } from './pool.ts';
 import { operational } from './workspace-store/errors.ts';
 import {
   taskProjection,
@@ -21,7 +22,7 @@ export async function openTaskArchive(
   const client = await pool.connect().catch((error: unknown) => {
     throw operational(error);
   });
-  let originalTimeout: number | undefined;
+  let originalTimeout: ServerQueryLimits | undefined;
   try {
     originalTimeout = await setQueryWorkload(client, 'bulkRead', false);
     await client.query('begin read only');
@@ -84,12 +85,7 @@ export async function openTaskArchive(
       closed = true;
       try {
         await client.query('close export_tasks');
-        if (originalTimeout !== undefined)
-          await setQueryLimits(
-            client,
-            { statementTimeoutMs: originalTimeout },
-            false,
-          );
+        await restoreQueryWorkload(client, originalTimeout, false);
       } catch (error) {
         client.release(true);
         throw operational(error);

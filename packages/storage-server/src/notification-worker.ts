@@ -4,6 +4,7 @@ import type {
   NotificationWork,
 } from '@notesapp/core';
 import { notificationWorkerUrl } from './notification-worker-role.ts';
+import { databaseWorkloads } from './database-workloads.ts';
 import { openPool, poolSizes } from './pool.ts';
 import { operational } from './workspace-store/errors.ts';
 
@@ -15,7 +16,7 @@ export function openNotificationWork(
     connectionString: notificationWorkerUrl(runtimeUrl),
     max: poolSizes.notifications,
     connectionTimeoutMillis: 1_000,
-    statement_timeout: 5_000,
+    statement_timeout: databaseWorkloads.notifications.statementTimeoutMs,
     query_timeout: 8_000,
   });
   return {

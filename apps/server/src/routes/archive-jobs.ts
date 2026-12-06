@@ -53,6 +53,7 @@ export type ArchiveJobLease = {
  * archive file of an import or export.
  */
 export type ArchiveJobs = {
+  readonly readDiskBytes: () => Promise<number>;
   readonly reserve: (
     accountId: string,
     diskBytes: number,
@@ -73,12 +74,14 @@ export function coordinatedArchiveJobs(
   coordination: Pick<
     CoordinationHandle,
     | 'reserveArchiveJob'
+    | 'readArchiveDiskBytes'
     | 'renewArchiveJob'
     | 'releaseArchiveJob'
     | 'runSerialized'
   >,
 ): ArchiveJobs {
   return {
+    readDiskBytes: () => coordination.readArchiveDiskBytes(),
     async serializeImportStart(accountId, run) {
       try {
         return await coordination.runSerialized(

@@ -17,7 +17,16 @@ import {
   type MonthlyUsageStore,
 } from '@notesapp/core';
 import pg from 'pg';
-import { openPool, poolSizes, setQueryLimits } from './pool.ts';
+import {
+  databaseWorkloads,
+  type ServerQueryLimits,
+} from './database-workloads.ts';
+import {
+  openPool,
+  poolSizes,
+  restoreQueryWorkload,
+  setQueryWorkload,
+} from './pool.ts';
 import { storedUsageOf, usageArrays, usageSubjectOf } from './usage-rows.ts';
 import { operational } from './workspace-store/errors.ts';
 import { defaultConnectionTimeoutMs } from './workspace-store/index.ts';
@@ -92,6 +101,8 @@ export type CoordinationHandle = MonthlyUsageStore & {
     limits: { readonly account: number; readonly installation: number },
     diskBytes: number,
   ): Promise<ArchiveJobReservation>;
+  /** Reads the disk reservations of active jobs, without taking a job slot. */
+  readArchiveDiskBytes(): Promise<number>;
   /** Moves the expiry of a job, and answers false when it expired. */
   renewArchiveJob(id: string, ttlMs: number): Promise<boolean>;
   /** Ends a job. Ending one that is gone does nothing. */
@@ -117,17 +128,21 @@ export function archiveReservation(row: {
 }): ArchiveJobReservation {
   const { state } = row;
   if (state === 'account' || state === 'installation') return { state };
-  // PostgreSQL sends a bigint as a decimal string.
-  const bytes =
-    typeof row.other_disk_bytes === 'string' &&
-    /^\d+$/.test(row.other_disk_bytes)
-      ? Number(row.other_disk_bytes)
-      : Number.NaN;
-  if (state === 'reserved' && Number.isSafeInteger(bytes))
-    return { state, otherDiskBytes: bytes };
+  if (state === 'reserved')
+    return { state, otherDiskBytes: archiveDiskBytes(row.other_disk_bytes) };
   throw new OperationalError(
     'unexpected',
     'Tidy Notebook: the archive job reservation answered an unknown state.',
+  );
+}
+
+function archiveDiskBytes(value: unknown): number {
+  const bytes =
+    typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN;
+  if (Number.isSafeInteger(bytes)) return bytes;
+  throw new OperationalError(
+    'unexpected',
+    'Tidy Notebook: the archive job disk usage is not a byte count.',
   );
 }
 
@@ -145,7 +160,7 @@ function serialLockName(key: string): string {
 }
 
 /** How long a serialized work waits for the work before it. */
-export const serialWaitTimeoutMs = 30_000;
+export const serialWaitTimeoutMs = databaseWorkloads.importStart.lockTimeoutMs;
 
 export class CoordinationLockTimeoutError extends OperationalError {
   constructor(cause: OperationalError) {
@@ -272,16 +287,13 @@ export function openCoordination(
         throw operational(error);
       }
       let failed = false;
+      let previous: ServerQueryLimits | undefined;
       try {
         // A session lock, as a job takes, so the work may run calls of its
         // own outside this connection. The wait is bounded, and a process
         // that dies frees the lock with its connection.
         try {
-          await setQueryLimits(
-            client,
-            { lockTimeoutMs: serialWaitTimeoutMs },
-            false,
-          );
+          previous = await setQueryWorkload(client, 'importStart', false);
         } catch (error) {
           failed = true;
           throw operational(error);
@@ -314,7 +326,7 @@ export function openCoordination(
         }
       } finally {
         if (!failed)
-          await client.query('reset lock_timeout').catch(() => {
+          await restoreQueryWorkload(client, previous, false).catch(() => {
             failed = true;
           });
         client.release(failed);
@@ -374,6 +386,13 @@ export function openCoordination(
         [id, Math.max(1, Math.round(ttlMs))],
       );
       return result.rows[0]?.renewed === true;
+    },
+
+    async readArchiveDiskBytes() {
+      const result = await query<{ reserved: string }>(
+        'select public.notesapp_archive_disk_bytes() as reserved',
+      );
+      return archiveDiskBytes(result.rows[0]?.reserved);
     },
 
     async releaseArchiveJob(id) {

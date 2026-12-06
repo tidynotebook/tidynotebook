@@ -314,6 +314,51 @@ await test('export preflight refuses a ZIP that scratch space cannot hold', asyn
   }
 });
 
+await test('export preflight and download both count the disk reserved by other accounts', async (t) => {
+  const volume = await statfs(storageRoot);
+  const mib = 1024 * 1024;
+  volume.bavail = Math.floor((900 * mib) / volume.bsize);
+  const mock = t.mock.method(fs, 'statfs', async () => volume);
+  syncBuiltinESMExports();
+  const other = randomUUID();
+  const held = randomUUID();
+  const request = { headers: browser(cookie), path: { workspaceId } };
+  try {
+    const empty = await inspectWorkspaceExport(request);
+    assert.equal(responseOf(empty.response).status, 200);
+    await provisionAccounts(database.migrationUrl, [other]);
+    assert.equal(
+      (
+        await coordination.reserveArchiveJob(
+          held,
+          other,
+          60_000,
+          {
+            account: 1,
+            installation: archiveJobsPerInstallation,
+          },
+          400 * mib,
+        )
+      ).state,
+      'reserved',
+    );
+    const check = await inspectWorkspaceExport(request);
+    assert.equal(responseOf(check.response).status, 507);
+    const download = await exportWorkspace(request);
+    assert.equal(responseOf(download.response).status, 507);
+    assert.equal(readProperty(download.error, 'code'), 'storage_full');
+    await coordination.releaseArchiveJob(held);
+    assert.equal(
+      responseOf((await inspectWorkspaceExport(request)).response).status,
+      200,
+    );
+  } finally {
+    await coordination.releaseArchiveJob(held);
+    mock.mock.restore();
+    syncBuiltinESMExports();
+  }
+});
+
 await test('an export cursor can take more than one second to materialize', async (t) => {
   const query: unknown = Reflect.get(pg.Client.prototype, 'query');
   assert.ok(typeof query === 'function');

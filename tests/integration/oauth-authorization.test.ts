@@ -698,6 +698,147 @@ try {
     assert.equal(result.response?.status, 503);
     assert.deepEqual(result.error, { error: 'temporarily_unavailable' });
   });
+  await test('the mounted OAuth provider preserves storage failures inside its catch paths', async (t) => {
+    const id = await register();
+    const granted = await tokens(id);
+    const consentStart = await app.inject({
+      url: authorization(id, { prompt: 'consent' }),
+      headers: { cookie },
+    });
+    assert.equal(consentStart.statusCode, 302, consentStart.body);
+    const consentQuery = new URL(
+      String(consentStart.headers.location),
+      config.origin,
+    ).search.slice(1);
+    const request = (path: string, fields: Record<string, string>) =>
+      app.inject({
+        method: 'POST',
+        url: `/api/auth/oauth2/${path}`,
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          accept: 'application/json',
+        },
+        payload: new URLSearchParams(fields).toString(),
+      });
+    const codeFields = {
+      grant_type: 'authorization_code',
+      client_id: id,
+      code: granted.code,
+      code_verifier: verifier,
+      redirect_uri: callback,
+      resource,
+    };
+    const revoke = () =>
+      request('revoke', { client_id: id, token: granted.access });
+    const cases = [
+      [
+        'consent resource policy',
+        '"auth_oauth_client_resource"',
+        () =>
+          app.inject({
+            method: 'POST',
+            url: '/api/auth/oauth2/consent',
+            headers: {
+              cookie,
+              origin: config.origin,
+              accept: 'application/json',
+              'content-type': 'application/json',
+            },
+            payload: {
+              oauth_query: consentQuery,
+              accept: true,
+              scope: 'notes:read offline_access',
+            },
+          }),
+      ],
+      [
+        'CIMD database admission',
+        'notesapp_count_attempt',
+        () =>
+          app.inject({
+            url: authorization('https://storage-lookup.example/client.json'),
+            headers: { cookie, accept: 'application/json' },
+          }),
+      ],
+      [
+        'scoped provider resource initialization',
+        'from "auth_oauth_resource"',
+        () => refresh(id, granted.refresh),
+      ],
+      [
+        'opaque access token issuance',
+        'insert into "auth_oauth_access_token"',
+        () => refresh(id, granted.refresh),
+      ],
+      [
+        'authorization code replay cleanup',
+        'delete from "auth_oauth_access_token"',
+        () => request('token', codeFields),
+      ],
+      [
+        'opaque access token revocation fallback',
+        'from "auth_oauth_access_token"',
+        revoke,
+      ],
+      [
+        'refresh token revocation fallback',
+        'from "auth_oauth_refresh_token"',
+        revoke,
+      ],
+    ] as const;
+    for (const [name, match, run] of cases) {
+      await t.test(name, async (context) => {
+        const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+        assert.ok(typeof query === 'function');
+        let hit = false;
+        context.mock.method(
+          pg.Client.prototype,
+          'query',
+          function (this: pg.Client, ...args: unknown[]) {
+            const input = args[0];
+            const sql: unknown =
+              input !== null && typeof input === 'object'
+                ? Reflect.get(input, 'text')
+                : input;
+            const callback = args.at(-1);
+            if (
+              !hit &&
+              typeof sql === 'string' &&
+              sql.toLowerCase().includes(match) &&
+              typeof callback === 'function'
+            ) {
+              hit = true;
+              return Reflect.apply(query, this, [
+                "do $$ begin raise exception using errcode = '57P01'; end $$",
+                callback,
+              ]);
+            }
+            return Reflect.apply(query, this, args);
+          },
+        );
+        const answer = await run();
+        assert.ok(
+          hit,
+          `the provider must execute ${match}: ${answer.statusCode} ${answer.body}`,
+        );
+        assert.equal(answer.statusCode, 503, answer.body);
+        assert.deepEqual(answer.json(), { error: 'temporarily_unavailable' });
+      });
+    }
+  });
+  await test('OAuth catch audit accounts for paths outside the mounted storage calls', (t) => {
+    const exclusions = [
+      'Better Auth session endpoint already rethrows typed API errors. Its session middleware fallback is tested by the warmed and queued public-client requests.',
+      'Provider authorize redirect URL validation is disabled. The resource-policy catch is tested in the route audit. Consent and continue share the authorize endpoint and storage adapter.',
+      'JWT access validation, revocation and JWKS lookup are disabled. Resource, client and token administration, introspection, UserInfo and provider logout are not mounted.',
+      'The MCP profile rejects private_key_jwt in both dynamic registration and CIMD. The assertion replay insert and lookup catches are unreachable in this profile.',
+      'Refresh rotation replay storage is disabled by the zero reuse interval. Its decoder only decrypts stored data and does not query storage.',
+      'Provider resource seed insertion retries only if the row is absent. Core provisions its configured resource before constructing the provider, and mounts no route that deletes it. The scoped initialization read is tested above.',
+      'CIMD fetch catches handle URL parsing, HTTP, response streaming and transport fallback. Its database-backed admission callback rejects directly; stale fallback only accepts transport failures. The persistence catch rethrows, as do the provider registration collision branches for errors other than uniqueness.',
+      'The remaining mounted token catches are local decoding, JWT signature parsing or DPoP validation; they rethrow errors outside their own invalid-proof types. The configured profile does not supply callbacks for an initial registration token, redirect validation, or cross-origin JWKS.',
+    ];
+    for (const reason of exclusions) t.diagnostic(reason);
+  });
   await test('form errors keep OAuth format while identity errors keep problem details', async () => {
     for (const payload of [
       'not-json',

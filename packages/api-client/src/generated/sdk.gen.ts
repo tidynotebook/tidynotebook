@@ -1633,7 +1633,7 @@ export const exportWorkspace = <ThrowOnError extends boolean = false>(options: O
 /**
  * Check that the workspace can be exported now.
  *
- * Plans the archive of exportWorkspace and answers its headers with no body: the exact length and the download name. It runs no export job, and includes the sizes of the manifest and task data in the plan. The check returns 507 if available disk space cannot hold the archive. A client checks it before it hands the address of exportWorkspace to the browser, so a workspace that one archive cannot hold, a missing workspace and a missing session reach the person as a sentence (record 0178). A HEAD answer has no body, so the status names the cause.
+ * Plans the archive of exportWorkspace and answers its headers with no body: the exact length and the download name. It runs no export job, and includes the sizes of the manifest and task data in the plan. The check counts disk space reserved by active jobs and returns 507 if the remaining space cannot hold the archive. A client checks it before it hands the address of exportWorkspace to the browser, so a workspace that one archive cannot hold, a missing workspace and a missing session reach the person as a sentence (record 0178). A HEAD answer has no body, so the status names the cause.
  */
 export const inspectWorkspaceExport = <ThrowOnError extends boolean = false>(options: Options<InspectWorkspaceExportData, ThrowOnError>): RequestResult<InspectWorkspaceExportResponses, InspectWorkspaceExportErrors, ThrowOnError> => (options.client ?? client).head<InspectWorkspaceExportResponses, InspectWorkspaceExportErrors, ThrowOnError>({
     security: [{

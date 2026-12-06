@@ -1217,6 +1217,8 @@ export function createAuthProtocol(
                   const authenticated = await scoped.handler(
                     authenticationRequest,
                   );
+                  const storage = authStorageFailure(authenticated);
+                  if (storage !== undefined) throw storage;
                   const parsed = parseJson(await authenticated.clone().text());
                   const failure: unknown =
                     parsed.ok &&

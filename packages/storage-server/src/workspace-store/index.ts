@@ -17,6 +17,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { openPool, poolSizes } from '../pool.ts';
+import { databaseWorkloads } from '../database-workloads.ts';
 import type {
   Actor,
   DocumentService,
@@ -289,7 +290,8 @@ export function openWorkspaceStore(
     usePoolTimeouts: true,
     max: poolSizes.readiness,
     connectionTimeoutMillis: 400,
-    statement_timeout: 250,
+    statement_timeout: databaseWorkloads.readiness.statementTimeoutMs,
+    lock_timeout: databaseWorkloads.readiness.lockTimeoutMs,
     query_timeout: 400,
   });
 

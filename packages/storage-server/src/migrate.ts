@@ -16,6 +16,12 @@ import { fileURLToPath } from 'node:url';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { DocumentService } from '@notesapp/core';
 import { createDocumentService } from './document-service.ts';
+import {
+  clientQueryDeadline,
+  databaseWorkloads,
+  readDatabaseTimeouts,
+  writeDatabaseTimeouts,
+} from './database-workloads.ts';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { migrateTaskTimeZones } from './task-time-zones.ts';
@@ -54,7 +60,7 @@ export const authRole = 'notesapp_auth';
  * `migrations/meta/_journal.json`. The readiness probe compares its answer
  * with this constant, so one value describes the required set.
  */
-export const requiredSchemaVersion = 70;
+export const requiredSchemaVersion = 71;
 
 /**
  * One PostgreSQL advisory lock serializes every migration run.
@@ -64,7 +70,6 @@ export const requiredSchemaVersion = 70;
  */
 const migrationLockKey = '6178626538595505297';
 
-const schemaLockTimeout = '250ms';
 const schemaMigrationAttempts = 5;
 const schemaRetryDelayMs = 100;
 
@@ -129,9 +134,8 @@ async function setRolePassword(
 }
 
 async function migrateSchema(client: pg.Client, folder: string): Promise<void> {
-  await client.query("select set_config('lock_timeout', $1, false)", [
-    schemaLockTimeout,
-  ]);
+  const previous = await readDatabaseTimeouts(client);
+  await writeDatabaseTimeouts(client, databaseWorkloads.migration, false);
   try {
     const database = drizzle(client);
     for (let attempt = 1; ; attempt += 1) {
@@ -151,7 +155,7 @@ async function migrateSchema(client: pg.Client, folder: string): Promise<void> {
       }
     }
   } finally {
-    await client.query('reset lock_timeout');
+    await writeDatabaseTimeouts(client, previous, false);
   }
 }
 
@@ -199,7 +203,10 @@ export async function runMigrations(run: MigrationRun): Promise<void> {
       'Tidy Notebook: the runtime role and the identity role need different passwords.',
     );
   }
-  const client = new pg.Client({ connectionString: run.databaseUrl });
+  const client = new pg.Client({
+    connectionString: run.databaseUrl,
+    query_timeout: clientQueryDeadline(0, databaseWorkloads.migration),
+  });
   await client.connect();
   try {
     await client.query('select pg_advisory_lock($1::bigint)', [

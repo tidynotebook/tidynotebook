@@ -127,6 +127,10 @@ function missingAttachmentStore(): AttachmentStore {
 
 function missingArchiveJobs(): ArchiveJobs {
   return {
+    readDiskBytes: () =>
+      Promise.reject(
+        new Error('Tidy Notebook: the server was built without archive jobs.'),
+      ),
     reserve: () =>
       Promise.reject(
         new Error('Tidy Notebook: the server was built without archive jobs.'),

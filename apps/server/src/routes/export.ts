@@ -88,7 +88,7 @@ const nextExportPartHeader = 'notesapp-next-export-part';
 async function checkExportRoom(
   scratch: string,
   archiveBytes: number,
-  otherJobBytes = 0,
+  otherJobBytes: number,
 ): Promise<void> {
   await mkdir(scratch, { recursive: true });
   const volume = await statfs(scratch);
@@ -491,7 +491,7 @@ export function createExportHandlers(
       refuseCrossSite(request);
       const plan = await planRequest(request);
       await plan.close();
-      await checkExportRoom(scratch, plan.length);
+      await checkExportRoom(scratch, plan.length, await jobs.readDiskBytes());
       return {
         ...noContent(200),
         headers: archiveHeaders(

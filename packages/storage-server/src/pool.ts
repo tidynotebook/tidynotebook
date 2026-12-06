@@ -19,6 +19,15 @@
  */
 import pg from 'pg';
 import { parseIntoClientConfig } from 'pg-connection-string';
+import {
+  clientQueryDeadline,
+  databaseWorkloads,
+  queryTimeoutMarginMs,
+  readDatabaseTimeouts,
+  writeDatabaseTimeouts,
+  type DatabaseWorkload,
+  type ServerQueryLimits,
+} from './database-workloads.ts';
 
 const connectionFailures = new WeakSet<Error>();
 const checkoutFailures = new WeakSet<Error>();
@@ -26,24 +35,17 @@ const startupFailures = new WeakSet<Error>();
 const queryFailures = new WeakSet<Error>();
 const disconnectedClients = new WeakSet<pg.ClientBase>();
 
-const defaultQueryTimeoutMs = 1000;
-const queryTimeoutMarginMs = 150;
+const defaultQueryTimeoutMs = clientQueryDeadline(
+  0,
+  databaseWorkloads.standard,
+);
 const maxTimerMs = 2_147_483_647;
-type ServerQueryLimits = {
-  readonly statementTimeoutMs?: number;
-  readonly lockTimeoutMs?: number;
-};
 const checkoutLimits = new WeakMap<pg.ClientBase, ServerQueryLimits>();
 const sessionLimits = new WeakMap<
   pg.ClientBase,
   ServerQueryLimits & { readonly defaultStatement?: boolean }
 >();
 const fallbackStatementLimits = new WeakMap<pg.ClientBase, number>();
-const workloadStatementLimits = {
-  workspaceLock: 5000,
-  changeset: 5000,
-  bulkRead: 10_000,
-} as const;
 
 type DeadlineClientConfig = pg.ClientConfig & {
   readonly usePoolTimeouts?: boolean;
@@ -57,17 +59,33 @@ type DatabasePoolConfig = Omit<pg.PoolConfig, 'onConnect'> &
 
 export async function setQueryWorkload(
   client: pg.PoolClient,
-  workload: keyof typeof workloadStatementLimits,
+  workload: DatabaseWorkload,
   local = true,
-): Promise<number | undefined> {
+): Promise<ServerQueryLimits | undefined> {
   const session = sessionLimits.get(client);
-  if (!session?.defaultStatement) return;
-  const previous =
-    checkoutLimits.get(client)?.statementTimeoutMs ??
-    session.statementTimeoutMs;
-  const statementTimeoutMs = workloadStatementLimits[workload];
-  if (previous === undefined || previous >= statementTimeoutMs) return;
-  await setQueryLimits(client, { statementTimeoutMs }, local);
+  const previous = { ...session, ...checkoutLimits.get(client) };
+  const limits = databaseWorkloads[workload];
+  if ('fallbackOnly' in limits) {
+    if (
+      !session?.defaultStatement ||
+      (previous.statementTimeoutMs ?? 0) >= limits.statementTimeoutMs
+    )
+      return;
+    const lockTimeoutMs = previous.lockTimeoutMs || limits.lockTimeoutMs;
+    await applyQueryLimits(
+      client,
+      {
+        statementTimeoutMs: limits.statementTimeoutMs,
+        ...(lockTimeoutMs < limits.statementTimeoutMs &&
+        lockTimeoutMs !== previous.lockTimeoutMs
+          ? { lockTimeoutMs }
+          : {}),
+      },
+      local,
+    );
+  } else {
+    await applyQueryLimits(client, limits, local);
+  }
   return previous;
 }
 
@@ -75,43 +93,27 @@ export async function withWorkspaceLockAllowance<T>(
   client: pg.PoolClient,
   run: () => Promise<T>,
 ): Promise<T> {
-  const statementTimeoutMs = await setQueryWorkload(client, 'workspaceLock');
+  const previous = await setQueryWorkload(client, 'workspaceLock');
   const result = await run();
-  if (statementTimeoutMs !== undefined)
-    await setQueryLimits(client, { statementTimeoutMs }, true);
+  await restoreQueryWorkload(client, previous, true);
   return result;
 }
 
-/** Set limits for the current checkout alongside the server's setting. */
-export async function setQueryLimits(
+export async function restoreQueryWorkload(
+  client: pg.PoolClient,
+  previous: ServerQueryLimits | undefined,
+  local: boolean,
+): Promise<void> {
+  if (previous !== undefined) await applyQueryLimits(client, previous, local);
+}
+
+async function applyQueryLimits(
   client: pg.PoolClient,
   limits: ServerQueryLimits,
   local: boolean,
 ): Promise<void> {
-  await client.query(
-    `select case when $1::text is not null then set_config('statement_timeout', $1, $3) end,
-            case when $2::text is not null then set_config('lock_timeout', $2, $3) end`,
-    [
-      limits.statementTimeoutMs === undefined
-        ? null
-        : `${String(limits.statementTimeoutMs)}ms`,
-      limits.lockTimeoutMs === undefined
-        ? null
-        : `${String(limits.lockTimeoutMs)}ms`,
-      local,
-    ],
-  );
+  await writeDatabaseTimeouts(client, limits, local);
   checkoutLimits.set(client, { ...checkoutLimits.get(client), ...limits });
-}
-
-function clientDeadline(base: number, limits: ServerQueryLimits): number {
-  const serverDeadline = Math.max(
-    limits.statementTimeoutMs ?? 0,
-    limits.lockTimeoutMs ?? 0,
-  );
-  return serverDeadline === 0
-    ? base
-    : Math.max(base, serverDeadline + queryTimeoutMarginMs);
 }
 
 function startQueryTimer(timeoutMs: number, expire: () => void): () => void {
@@ -128,25 +130,18 @@ function startQueryTimer(timeoutMs: number, expire: () => void): () => void {
 
 async function readSessionLimits(client: pg.ClientBase): Promise<void> {
   // PostgreSQL resolves precedence for startup options, roles and databases.
-  const { rows } = await client.query<{ name: string; milliseconds: number }>(
-    `select name, setting::int as milliseconds from pg_settings
-     where name in ('statement_timeout', 'lock_timeout')`,
-  );
-  const stated =
-    rows.find((row) => row.name === 'statement_timeout')?.milliseconds ?? 0;
+  const { statementTimeoutMs: stated, lockTimeoutMs } =
+    await readDatabaseTimeouts(client);
   const statementTimeoutMs =
     stated ||
     (fallbackStatementLimits.get(client) ??
       defaultQueryTimeoutMs - queryTimeoutMarginMs);
   if (stated === 0)
-    await client.query("select set_config('statement_timeout', $1, false)", [
-      `${statementTimeoutMs}ms`,
-    ]);
+    await writeDatabaseTimeouts(client, { statementTimeoutMs }, false);
   sessionLimits.set(client, {
     statementTimeoutMs,
     defaultStatement: stated === 0,
-    lockTimeoutMs:
-      rows.find((row) => row.name === 'lock_timeout')?.milliseconds ?? 0,
+    lockTimeoutMs,
   });
 }
 
@@ -213,7 +208,7 @@ class DeadlineClient extends pg.Client {
       const input = args[0];
       if (input !== null && typeof input === 'object' && 'submit' in input)
         return Reflect.apply(super.query.bind(this), undefined, args);
-      const timeoutMs = clientDeadline(
+      const timeoutMs = clientQueryDeadline(
         this.#configuredTimeoutMs ?? defaultQueryTimeoutMs,
         { ...sessionLimits.get(this), ...checkoutLimits.get(this) },
       );
@@ -337,10 +332,10 @@ class ClosingPool extends pg.Pool {
         if (config.usePoolTimeouts === true) {
           const statementTimeoutMs = Number(config.statement_timeout) || 0;
           const lockTimeoutMs = Number(config.lock_timeout) || 0;
-          await client.query(
-            `select set_config('statement_timeout', $1, false),
-                    set_config('lock_timeout', $2, false)`,
-            [`${statementTimeoutMs}ms`, `${lockTimeoutMs}ms`],
+          await writeDatabaseTimeouts(
+            client,
+            { statementTimeoutMs, lockTimeoutMs },
+            false,
           );
           sessionLimits.set(client, { statementTimeoutMs, lockTimeoutMs });
         } else {

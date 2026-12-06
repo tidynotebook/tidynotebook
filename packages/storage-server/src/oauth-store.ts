@@ -7,11 +7,13 @@ import {
   oauthGrantCountAllowed,
   type ControlStanding,
 } from '@notesapp/core';
-import { setQueryLimits } from './pool.ts';
+import { setQueryWorkload } from './pool.ts';
+import { databaseWorkloads } from './database-workloads.ts';
 import { operational } from './workspace-store/errors.ts';
 
-export const oauthLockTimeoutMs = 2000;
-export const oauthStatementTimeoutMs = 5000;
+export const oauthLockTimeoutMs = databaseWorkloads.oauth.lockTimeoutMs;
+export const oauthStatementTimeoutMs =
+  databaseWorkloads.oauth.statementTimeoutMs;
 
 type OAuthResourcePolicy = {
   readonly identifier: string;
@@ -165,7 +167,7 @@ export function oauthConsentTransaction<T>(
     (client) => run(client),
     () => true,
     (value) => !accepted(value),
-    oauthStatementTimeoutMs,
+    'oauthConsentLock',
   );
 }
 
@@ -176,20 +178,13 @@ async function oauthPairTransaction<T>(
   run: (client: pg.PoolClient, accountAllowed: boolean) => Promise<T>,
   commitWhen: (value: T) => boolean,
   rollbackWhen: (value: T) => boolean = () => false,
-  pairLockTimeoutMs = oauthLockTimeoutMs,
+  lockWorkload: 'oauth' | 'oauthConsentLock' = 'oauth',
 ): Promise<T> {
   const client = await pool.connect();
   let discard = false;
   try {
     await client.query('begin');
-    await setQueryLimits(
-      client,
-      {
-        lockTimeoutMs: pairLockTimeoutMs,
-        statementTimeoutMs: oauthStatementTimeoutMs,
-      },
-      true,
-    );
+    await setQueryWorkload(client, lockWorkload);
     let allowed = true;
     if (pair !== null) {
       await client.query('select notesapp_oauth_lock_pair($1, $2)', [
@@ -198,12 +193,7 @@ async function oauthPairTransaction<T>(
       ]);
       // Other consent requests can wait for the holder's database statement.
       // Keep the shorter lock bound for database work after the pair is held.
-      if (pairLockTimeoutMs !== oauthLockTimeoutMs)
-        await setQueryLimits(
-          client,
-          { lockTimeoutMs: oauthLockTimeoutMs },
-          true,
-        );
+      if (lockWorkload !== 'oauth') await setQueryWorkload(client, 'oauth');
       const current =
         locator === null ? pair : await tokenPair(client, locator);
       const active = await client.query<{ allowed: boolean }>(
@@ -242,14 +232,7 @@ export async function oauthClientRoom(
   let discard = false;
   try {
     await client.query('begin');
-    await setQueryLimits(
-      client,
-      {
-        lockTimeoutMs: oauthLockTimeoutMs,
-        statementTimeoutMs: oauthStatementTimeoutMs,
-      },
-      true,
-    );
+    await setQueryWorkload(client, 'oauth');
     await client.query(
       "select pg_advisory_xact_lock(hashtext('notesapp:oauth-client-bound')::bigint)",
     );
@@ -282,14 +265,7 @@ export async function expireOAuthClients(
   const client = await pool.connect();
   try {
     await client.query('begin');
-    await setQueryLimits(
-      client,
-      {
-        lockTimeoutMs: oauthLockTimeoutMs,
-        statementTimeoutMs: oauthStatementTimeoutMs,
-      },
-      true,
-    );
+    await setQueryWorkload(client, 'oauth');
     const lock = await client.query<{ held: boolean }>(
       "select pg_try_advisory_xact_lock(hashtext('notesapp:oauth-client-expiry')::bigint) as held",
     );

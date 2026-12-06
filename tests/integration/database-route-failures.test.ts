@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHmac, hkdfSync, randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { Socket } from 'node:net';
+import { setTimeout as delay } from 'node:timers/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
@@ -21,7 +22,7 @@ import {
   createVerificationTokens,
   loadServerConfig,
 } from '@notesapp/server';
-import { createDisposableDatabase } from './support/database.ts';
+import { createDisposableDatabase, openSession } from './support/database.ts';
 import { testEnvironment } from './support/server.ts';
 
 type Fault = {
@@ -335,7 +336,10 @@ await test(
         verifyAddress: { token: verification },
       };
 
-    async function inject(route: Route): Promise<LightMyRequestResponse> {
+    async function inject(
+      route: Route,
+      extraHeaders: Record<string, string> = {},
+    ): Promise<LightMyRequestResponse> {
       const { method, path, operation } = route;
       const name = operation?.id ?? '';
       const address = path.replaceAll(
@@ -354,7 +358,11 @@ await test(
           : path.endsWith('/authorize')
             ? `?${oauthQuery}`
             : '';
-      const headers: Record<string, string> = { origin, cookie: cookies };
+      const headers: Record<string, string> = {
+        origin,
+        cookie: cookies,
+        ...extraHeaders,
+      };
       if (operation?.security.some((entry) => 'operatorToken' in entry))
         headers.authorization = `Bearer ${operator}x`;
       if (path === '/mcp') headers.authorization = `Bearer ${token}`;
@@ -382,6 +390,32 @@ await test(
     }
 
     stopQueries(t);
+    for (const [label, suffix, relation] of [
+      [
+        'authorize resource validation',
+        '/oauth2/authorize',
+        'auth_oauth_resource',
+      ],
+      ['public client lookup', '/oauth2/public-client', 'auth_oauth_client'],
+    ] as const) {
+      await t.test(`OAuth ${label} reports a storage fault`, async () => {
+        const route = routes.find(
+          ({ method, path }) => method === 'GET' && path.endsWith(suffix),
+        );
+        assert.ok(route);
+        const fault: Fault = {
+          mode: '57P01',
+          match: (sql) => sql.includes(`"${relation}"`),
+          hit: false,
+        };
+        const result = await failure.run(fault, () =>
+          inject(route, { accept: 'application/json' }),
+        );
+        assert.ok(fault.hit, `the provider must read ${relation}`);
+        assert.equal(result.statusCode, 503, result.body);
+        assert.equal(field(result.json(), 'error'), 'temporarily_unavailable');
+      });
+    }
     await t.test(
       'OAuth session lookup reports shutdown on a reused connection',
       async () => {
@@ -500,6 +534,45 @@ await test(
       ({ operation }) => operation?.id === 'startWorkspaceImport',
     );
     assert.ok(importStart);
+    await t.test(
+      'import start waits for a healthy session lock beyond the control query limit',
+      async () => {
+        const account = await app.inject({
+          url: '/api/account',
+          headers: { cookie: cookies },
+        });
+        const accountId = field(account.json(), 'accountId');
+        assert.ok(typeof accountId === 'string');
+        const held = await openSession(database.migrationUrl);
+        try {
+          await held.query('select pg_advisory_lock(hashtext($1)::bigint)', [
+            `notesapp:serial:import-start:${accountId}`,
+          ]);
+          const started = Promise.withResolvers<void>();
+          const observe: Fault = {
+            mode: 'observe',
+            match: (sql) => {
+              if (!sql.startsWith('select pg_advisory_lock(hashtext'))
+                return false;
+              started.resolve();
+              return true;
+            },
+            hit: false,
+          };
+          const pending = failure.run(observe, () => inject(importStart));
+          await Promise.race([
+            started.promise,
+            pending.then((answer) => assert.fail(answer.body)),
+          ]);
+          await delay(1150);
+          await held.query('select pg_advisory_unlock_all()');
+          const result = await pending;
+          assert.equal(result.statusCode, 201, result.body);
+        } finally {
+          await held.close();
+        }
+      },
+    );
     for (const [mode, sql, status, code] of [
       ['42601', "set_config('lock_timeout'", 500, 'internal_error'],
       ['42601', 'pg_advisory_lock(hashtext', 500, 'internal_error'],
