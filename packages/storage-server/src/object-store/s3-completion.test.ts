@@ -89,10 +89,13 @@ await test(
     assert.equal(await store.completeUpload(key, parts), 'completed');
     assert.equal(await store.completeUpload(key, parts), 'completed');
     intakeTag = '"00000000000000000000000000000000-1"';
-    assert.equal(await store.completeUpload(key, parts), 'changed');
+    assert.equal(await store.completeUpload(key, parts), 'corrupt');
     assert.deepEqual(conditions, ['*', '*', '*', '*']);
     assert.equal(marker, true);
     await store.abortUpload(key);
     assert.equal(marker, false);
+    intakeTag = '"7fc597a78db7a5e206de1a686677526c-1"';
+    assert.equal(await store.completeUpload(key, parts), 'completed');
+    assert.deepEqual(conditions, ['*', '*', '*', '*']);
   },
 );

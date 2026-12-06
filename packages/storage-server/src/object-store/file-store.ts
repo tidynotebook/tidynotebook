@@ -384,17 +384,24 @@ export function openFileObjectStore(
 
     listParts: partsOf,
 
-    async completeUpload(key, parts, signal) {
+    async completeUpload(key, parts, signal, completion) {
       const folder = uploadFolder(key);
       const completed = completedFolder(folder);
       const target = pathOf(key);
       const ordered = [...parts].sort((a, b) => a.partNumber - b.partNumber);
       const existing = async () => {
         const winner = await selectedArchive(completed);
-        if (winner === null) return null;
-        return (await matchesArchive(join(completed, winner), ordered, signal))
-          ? 'completed'
-          : 'changed';
+        if (
+          winner === null &&
+          ((await statOf(join(folder, 'key'))) !== null ||
+            !(await statOf(target))?.isFile())
+        )
+          return null;
+        const source = winner === null ? target : join(completed, winner);
+        for (const expected of [ordered, ...(completion?.previousParts ?? [])])
+          if (await matchesArchive(source, expected, signal))
+            return 'completed';
+        return 'corrupt';
       };
       signal?.throwIfAborted();
       const prior = await existing();
@@ -456,6 +463,12 @@ export function openFileObjectStore(
           return 'changed';
         }
         signal?.throwIfAborted();
+        if (completion?.legacy) {
+          await mkdir(dirname(target), { recursive: true });
+          await rename(temporary, target);
+          await rm(folder, { recursive: true, force: true });
+          return 'completed';
+        }
         await rename(temporary, join(folder, candidate));
         await options.onArchiveStaged?.();
         signal?.throwIfAborted();
@@ -496,6 +509,19 @@ export function openFileObjectStore(
       const folder = uploadFolder(key);
       await rm(folder, { recursive: true, force: true });
       await rm(completedFolder(folder), { recursive: true, force: true });
+    },
+
+    async abortUploadSession(key) {
+      await rm(uploadFolder(key), { recursive: true, force: true });
+    },
+
+    uploadSession: () => Promise.resolve(null),
+
+    async removeUploadMarker(key) {
+      await rm(completedFolder(uploadFolder(key)), {
+        recursive: true,
+        force: true,
+      });
     },
 
     async *listUploads(prefix): AsyncGenerator<PendingUpload> {

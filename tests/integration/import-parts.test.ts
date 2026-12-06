@@ -41,6 +41,7 @@ import {
   createAuthProtocol,
   createHandlers,
   createIdentityAdapter,
+  createObjectCleanup,
   loadServerConfig,
   sessionAllowedBy,
 } from '@notesapp/server';
@@ -546,6 +547,119 @@ await test('a multipart completion timeout permits retry with the same upload', 
   assert.equal(retried.data?.notes, 1);
 });
 
+await test('a timed-out join can retry with a replacement part', async (t) => {
+  const original = storedArchive([['old.md', '# Archive\n']]);
+  const replacement = storedArchive([['new.md', '# Archive\n']]);
+  assert.equal(original.length, replacement.length);
+  const importId = (await start(original.length)).data?.importId ?? '';
+  const path = { workspaceId, importId };
+  assert.equal((await part(importId, 1, original)).error, undefined);
+  t.mock.method(objects, 'completeUpload', () => {
+    throw new S3ServiceException({
+      name: 'RequestTimeout',
+      $fault: 'client',
+      $metadata: { httpStatusCode: 400 },
+    });
+  });
+  assert.equal(
+    responseOf((await completeWorkspaceImport({ headers, path })).response)
+      .status,
+    503,
+  );
+  t.mock.restoreAll();
+  assert.equal((await part(importId, 1, replacement)).error, undefined);
+  const retried = await completeWorkspaceImport({ headers, path });
+  assert.equal(responseOf(retried.response).status, 200);
+  assert.equal(retried.data?.notes, 1);
+});
+
+await test(
+  'a completion returns the saved result if storage disappeared during lookup',
+  { timeout: 8_000 },
+  async (t) => {
+    const archive = storedArchive([['lookup-race.md', '# Saved\n']]);
+    const importId = (await start(archive.length)).data?.importId ?? '';
+    const path = { workspaceId, importId };
+    assert.equal((await part(importId, 1, archive)).error, undefined);
+    const waiting = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    let reads = 0;
+    t.mock.method(objects, 'declaredSize', async (key: string) => {
+      if (++reads === 1) {
+        waiting.resolve();
+        await resume.promise;
+      }
+      return files.declaredSize(key);
+    });
+    const first = completeWorkspaceImport({ headers, path });
+    try {
+      await waiting.promise;
+      const saved = await completeWorkspaceImport({ headers, path });
+      assert.equal(responseOf(saved.response).status, 200);
+      resume.resolve();
+      const replay = await first;
+      assert.equal(responseOf(replay.response).status, 200);
+      assert.deepEqual(replay.data, saved.data);
+    } finally {
+      resume.resolve();
+      await first.catch(() => undefined);
+    }
+  },
+);
+
+await test('a throttled attempt delete leaves the saved result and the cleanup job retries', async (t) => {
+  const archive = storedArchive([['throttled-delete.md', '# Saved\n']]);
+  const importId = (await start(archive.length)).data?.importId ?? '';
+  const path = { workspaceId, importId };
+  const key = importKey(workspaceId, accountId, importId);
+  assert.equal((await part(importId, 1, archive)).error, undefined);
+  let attempt: string | undefined;
+  const abort = t.mock.method(objects, 'abortUploadSession');
+  const marker = t.mock.method(objects, 'removeUploadMarker');
+  t.mock.method(objects, 'remove', async (objectKey: string) => {
+    if (
+      objectKey.startsWith(
+        importAttemptPrefix(workspaceId, accountId, importId),
+      ) &&
+      attempt === undefined
+    ) {
+      attempt = objectKey;
+      throw new S3ServiceException({
+        name: 'SlowDown',
+        $fault: 'server',
+        $metadata: { httpStatusCode: 503 },
+      });
+    }
+    await files.remove(objectKey);
+  });
+  const saved = await completeWorkspaceImport({ headers, path });
+  assert.equal(responseOf(saved.response).status, 200);
+  assert.equal(saved.data?.notes, 1);
+  assert.equal(abort.mock.callCount(), 1);
+  assert.equal(marker.mock.callCount(), 1);
+  assert.equal(await files.size(key), null);
+  assert.equal(await files.declaredSize(key), null);
+  assert.ok(attempt);
+  assert.equal(await files.size(attempt), archive.length);
+
+  // A storage operation that completes late can leave the same key again.
+  await files.remove(attempt);
+  await files.write(attempt, Readable.from([archive]), archive.length);
+  const cleanup = createObjectCleanup(
+    objects,
+    join(storageRoot, 'tmp'),
+    coordination,
+  );
+  const due = new Date(Date.now() + 2 * 60 * 60 * 1000);
+  await cleanup(due);
+  await cleanup(due);
+  assert.equal(await files.size(attempt), null);
+  assert.deepEqual(
+    (await completeWorkspaceImport({ headers, path })).data,
+    saved.data,
+  );
+});
+
 for (const failure of ['S3 503', 'S3 RequestTimeout', 'stream reset']) {
   await test(`the same import can retry after a ${failure}`, async (t) => {
     const archive = storedArchive([[`${failure}.md`, '# Retry\n']]);
@@ -823,6 +937,13 @@ await test(
     try {
       const staleKey = await copied.promise;
       assert.equal(await files.size(staleKey), archive.length);
+      const cleanup = createObjectCleanup(
+        objects,
+        join(storageRoot, 'tmp'),
+        coordination,
+      );
+      await cleanup(new Date(Date.now() + 2 * 60 * 60 * 1000));
+      assert.equal(await files.size(staleKey), archive.length);
       await admin.query(
         'update archive_jobs set expires_at = clock_timestamp() where account_id = $1',
         [accountId],
@@ -886,6 +1007,13 @@ await test(
       if (objectKey === pendingKey) await finishDeletion.promise;
       await files.remove(objectKey);
     });
+    let recentRead: string | undefined;
+    t.mock.method(objects, 'read', (objectKey: string) => {
+      recentRead = objectKey;
+      throw Object.assign(new Error('Connection reset.'), {
+        code: 'ECONNRESET',
+      });
+    });
 
     const stale = completeWorkspaceImport({
       headers,
@@ -905,14 +1033,8 @@ await test(
         [accountId],
       );
 
-      let successorKey: string | undefined;
-      t.mock.method(objects, 'read', (objectKey: string) => {
-        successorKey = objectKey;
-        throw Object.assign(new Error('Connection reset.'), {
-          code: 'ECONNRESET',
-        });
-      });
       const retryable = await completeWorkspaceImport({ headers, path });
+      const successorKey = recentRead;
       assert.equal(responseOf(retryable.response).status, 503);
       assert.equal(
         readProperty(retryable.error, 'code'),
@@ -923,8 +1045,8 @@ await test(
       assert.equal(await files.size(successorKey), null);
 
       finishDeletion.resolve();
-      const conflict = await stale;
-      assert.equal(responseOf(conflict.response).status, 409);
+      const prior = await stale;
+      assert.equal(responseOf(prior.response).status, 503);
       assert.equal(await files.size(staleKey), null);
       assert.equal(await files.size(successorKey), null);
       assert.equal(await files.size(key), archive.length);

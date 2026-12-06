@@ -134,6 +134,7 @@ export type ServerConfig = {
    * (record 0207).
    */
   readonly objectStore: ObjectStoreConfig;
+  readonly archiveIntakeV2: boolean;
   /** Secret that signs sessions and tokens. */
   readonly authSecret: string;
   readonly notifications: NotificationSettings;
@@ -434,6 +435,7 @@ export const optionalVariables = [
   'NOTESAPP_PRIVACY_VERSION',
   'NOTESAPP_BREACH_CHECK',
   'NOTESAPP_OBJECT_STORE',
+  'NOTESAPP_ARCHIVE_INTAKE_V2',
   'NOTESAPP_S3_BUCKET',
   'NOTESAPP_S3_REGION',
   'NOTESAPP_S3_ENDPOINT',
@@ -730,6 +732,7 @@ const configSchema: SchemaObject = {
     },
     NOTESAPP_BREACH_CHECK: { type: 'string', enum: ['on', 'off'] },
     NOTESAPP_OBJECT_STORE: { type: 'string', enum: ['filesystem', 's3'] },
+    NOTESAPP_ARCHIVE_INTAKE_V2: { type: 'string', enum: ['on', 'off'] },
     // The rule of a bucket name that every S3 compatible store shares.
     NOTESAPP_S3_BUCKET: {
       type: 'string',
@@ -954,6 +957,7 @@ export function loadServerConfig(
     authDatabaseUrl: raw.NOTESAPP_AUTH_DATABASE_URL,
     storageRoot: raw.NOTESAPP_STORAGE_ROOT,
     objectStore: readObjectStore(raw, environment),
+    archiveIntakeV2: raw.NOTESAPP_ARCHIVE_INTAKE_V2 !== 'off',
     authSecret: raw.NOTESAPP_AUTH_SECRET,
     notifications: notifications.value,
     servedOrigins: withMcpOrigin(served.origins, mcpOrigin),

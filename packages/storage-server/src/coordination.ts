@@ -18,6 +18,7 @@ import {
 } from '@notesapp/core';
 import pg from 'pg';
 import { holdArchiveJob } from './archive-job-fence.ts';
+import type { ArchiveDelete } from './object-store/cleanup.ts';
 import {
   databaseWorkloads,
   type ServerQueryLimits,
@@ -112,6 +113,8 @@ export type CoordinationHandle = MonthlyUsageStore & {
     accountId: string,
     run: () => Promise<void>,
   ): Promise<void>;
+  dueArchiveDeletes(now: Date): Promise<readonly ArchiveDelete[]>;
+  finishArchiveDelete(entry: ArchiveDelete): Promise<void>;
   /** Closes every pooled connection. */
   close(): Promise<void>;
 };
@@ -426,6 +429,21 @@ export function openCoordination(
         client.off('error', disconnected);
         client.release(discard);
       }
+    },
+
+    async dueArchiveDeletes(now) {
+      const result = await query<ArchiveDelete>(
+        'select object_key as key, action, session_id as "sessionId" from notesapp_due_archive_import_deletes($1)',
+        [now],
+      );
+      return result.rows;
+    },
+
+    async finishArchiveDelete({ key, action }) {
+      await query('select notesapp_finish_archive_import_delete($1, $2)', [
+        key,
+        action,
+      ]);
     },
 
     async addUsage(entries) {

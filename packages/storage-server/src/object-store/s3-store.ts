@@ -324,6 +324,33 @@ export function openS3ObjectStore(
     return (await markerOf(key, signal))?.uploadId ?? null;
   }
 
+  async function abortSession(key: string, uploadId: string): Promise<void> {
+    try {
+      await client.send(
+        new AbortMultipartUploadCommand({
+          Bucket,
+          Key: key,
+          UploadId: uploadId,
+        }),
+      );
+    } catch (error) {
+      if (!isMissing(error)) throw error;
+    }
+  }
+
+  async function removeUploadMarker(
+    key: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    await client.send(
+      new DeleteObjectCommand({
+        Bucket,
+        Key: `${checkedKey(key)}${uploadMarker}`,
+      }),
+      signal && { abortSignal: signal },
+    );
+  }
+
   /** Every part of one open upload, with the tag that completes it. */
   async function partsOf(
     key: string,
@@ -571,11 +598,36 @@ export function openS3ObjectStore(
       }
     },
 
-    async completeUpload(key, parts, signal) {
+    async completeUpload(key, parts, signal, completion) {
       const marker = await markerOf(checkedKey(key), signal);
       signal?.throwIfAborted();
-      if (marker === null) return 'missing';
       const ordered = [...parts].sort((a, b) => a.partNumber - b.partNumber);
+      const verifyExisting = async () => {
+        // A request can finish at S3 after its client loses the response.
+        try {
+          const object = await client.send(
+            new HeadObjectCommand({ Bucket, Key: key }),
+            signal && { abortSignal: signal },
+          );
+          const matches = [ordered, ...(completion?.previousParts ?? [])].some(
+            (expected) => {
+              const tag = multipartTag(expected);
+              return (
+                tag !== null &&
+                object.ETag === tag &&
+                object.ContentLength ===
+                  expected.reduce((sum, part) => sum + part.size, 0)
+              );
+            },
+          );
+          return matches ? ('completed' as const) : ('corrupt' as const);
+        } catch (error) {
+          if (isMissing(error)) return 'missing' as const;
+          throw error;
+        }
+      };
+      if (marker === null)
+        return completion?.legacy ? 'missing' : verifyExisting();
       try {
         // The service joins exactly these writes of the parts. A part sent
         // again has another tag, which the service refuses.
@@ -584,7 +636,7 @@ export function openS3ObjectStore(
             Bucket,
             Key: key,
             UploadId: marker.uploadId,
-            IfNoneMatch: '*',
+            ...(completion?.legacy ? {} : { IfNoneMatch: '*' }),
             MultipartUpload: {
               Parts: ordered.map((part) => ({
                 PartNumber: part.partNumber,
@@ -596,9 +648,15 @@ export function openS3ObjectStore(
         );
       } catch (error) {
         signal?.throwIfAborted();
-        if (error instanceof S3ServiceException && error.name === 'InvalidPart')
-          return 'changed';
+        const replaced =
+          error instanceof S3ServiceException && error.name === 'InvalidPart';
+        if (completion?.legacy) {
+          if (replaced) return 'changed';
+          if (isMissing(error)) return 'missing';
+          throw error;
+        }
         if (
+          !replaced &&
           !isMissing(error) &&
           !(
             error instanceof S3ServiceException &&
@@ -606,49 +664,27 @@ export function openS3ObjectStore(
           )
         )
           throw error;
-        // S3 can finish after the client loses its response. Its multipart
-        // tag verifies the exact ordered part tags in that request.
-        try {
-          const object = await client.send(
-            new HeadObjectCommand({ Bucket, Key: key }),
-            signal && { abortSignal: signal },
-          );
-          const expected = multipartTag(ordered);
-          if (
-            expected === null ||
-            object.ETag !== expected ||
-            object.ContentLength !==
-              ordered.reduce((sum, part) => sum + part.size, 0)
-          )
-            return 'changed';
-        } catch (readError) {
-          if (isMissing(readError)) return 'missing';
-          throw readError;
-        }
+        const existing = await verifyExisting();
+        return replaced && existing === 'missing' ? 'changed' : existing;
       }
       signal?.throwIfAborted();
+      if (completion?.legacy) await removeUploadMarker(key, signal);
       return 'completed';
     },
 
     async abortUpload(key) {
       const uploadId = await uploadIdOf(checkedKey(key));
-      if (uploadId !== null) {
-        try {
-          await client.send(
-            new AbortMultipartUploadCommand({
-              Bucket,
-              Key: key,
-              UploadId: uploadId,
-            }),
-          );
-        } catch (error) {
-          if (!isMissing(error)) throw error;
-        }
-      }
-      await client.send(
-        new DeleteObjectCommand({ Bucket, Key: `${key}${uploadMarker}` }),
-      );
+      if (uploadId !== null) await abortSession(key, uploadId);
+      await removeUploadMarker(key);
     },
+
+    uploadSession: (key, signal) => uploadIdOf(checkedKey(key), signal),
+
+    async abortUploadSession(key, sessionId) {
+      if (sessionId !== null) await abortSession(checkedKey(key), sessionId);
+    },
+
+    removeUploadMarker,
 
     async *listUploads(prefix): AsyncGenerator<PendingUpload> {
       for await (const item of objectsUnder(checkedPrefix(prefix)))

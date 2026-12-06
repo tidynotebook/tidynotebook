@@ -40,6 +40,8 @@ export {
 } from './keys.ts';
 export {
   removeStaleObjects,
+  deleteArchiveObject,
+  type ArchiveDelete,
   stagingLifetimeMs,
   type StaleObjectsRemoved,
 } from './cleanup.ts';

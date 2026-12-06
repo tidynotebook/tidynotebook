@@ -13,7 +13,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Operator changes
 
-- During the schema 71 rollout, a new replica can finish an archive whose parts an older replica uploaded.
+- For a multi-replica rollout to schema 71, set `NOTESAPP_ARCHIVE_INTAKE_V2=off` on the new replicas, then set it to `on` after all replicas run the new version.
 
 ## 0.35.8 - 2026-12-06
 

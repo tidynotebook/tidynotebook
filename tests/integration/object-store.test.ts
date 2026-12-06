@@ -269,8 +269,9 @@ async function portContract(
       assert.equal(joined.subarray(first.length).toString(), 'the last part');
       await store.abortUpload(key);
       assert.equal(await store.declaredSize(key), null);
-      assert.equal(await store.completeUpload(key, parts), 'missing');
+      assert.equal(await store.completeUpload(key, parts), 'completed');
       await store.remove(key);
+      assert.equal(await store.completeUpload(key, parts), 'missing');
     },
   );
 
@@ -481,7 +482,7 @@ await test(
         assert.equal(await readFile(join(root, key), 'utf8'), 'new');
       } finally {
         resume.resolve();
-        assert.equal(await stale, 'changed');
+        assert.equal(await stale, 'corrupt');
       }
       assert.equal((await bytesOf(await store.read(key))).toString(), 'new');
       assert.equal(await store.listParts(key), null);
@@ -567,7 +568,7 @@ await test('the S3 store keeps the contract of the port', async (t) => {
           );
         } finally {
           resume.resolve();
-          assert.equal(await stale, 'changed');
+          assert.equal(await stale, 'corrupt');
           await store.abortUpload(key);
           await store.remove(key);
         }

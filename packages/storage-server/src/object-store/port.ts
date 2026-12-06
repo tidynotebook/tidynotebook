@@ -41,7 +41,14 @@ export type UploadCompletion =
   /** No upload of the key is open. */
   | 'missing'
   /** A part is not the part that the caller checked: it was sent again. */
-  | 'changed';
+  | 'changed'
+  /** The joined object does not match any recorded part list. */
+  | 'corrupt';
+
+export type UploadCompletionOptions = {
+  readonly legacy?: boolean;
+  readonly previousParts?: readonly (readonly StoredPart[])[];
+};
 
 /** Which adapter answers. */
 export type ObjectStoreKind = 'filesystem' | 's3';
@@ -124,10 +131,14 @@ export type ObjectStore = {
     key: string,
     parts: readonly StoredPart[],
     signal?: AbortSignal,
+    options?: UploadCompletionOptions,
   ): Promise<UploadCompletion>;
 
   /** Removes the open upload of `key` and its parts, when there is one. */
   abortUpload(key: string): Promise<void>;
+  uploadSession(key: string, signal?: AbortSignal): Promise<string | null>;
+  abortUploadSession(key: string, sessionId: string | null): Promise<void>;
+  removeUploadMarker(key: string): Promise<void>;
 
   /** Every open upload whose key starts with `prefix`. */
   listUploads(prefix: string): AsyncIterable<PendingUpload>;

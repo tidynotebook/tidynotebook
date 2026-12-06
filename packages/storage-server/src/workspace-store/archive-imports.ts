@@ -1,7 +1,9 @@
 import type {
   ArchiveImportRepository,
+  ArchiveImportResult,
   ArchiveImportUpload,
 } from '@notesapp/core';
+import { importAttemptKey, importKey } from '../object-store/keys.ts';
 import type { RepositoryContext } from './context.ts';
 
 export function archiveImportRepository({
@@ -11,23 +13,67 @@ export function archiveImportRepository({
 }: RepositoryContext): ArchiveImportRepository {
   async function close(importId: string): Promise<void> {
     await client.query(
-      'update public.archive_import_uploads set closed = true, parts = null, generation = null where workspace_id = $1 and account_id = $2 and import_id = $3',
-      [workspaceId, actor.accountId, importId],
+      `with closed as (
+         update public.archive_import_uploads set closed = true, parts = null, previous_parts = '[]', generation = null
+           where workspace_id = $1 and account_id = $2 and import_id = $3 returning session_id
+       )
+       insert into public.archive_import_deletes (workspace_id, account_id, object_key, action, session_id, due_at)
+       select $1, $2, $4, action, case when action = 'session' then session_id end,
+         clock_timestamp() + interval '1 hour' from closed, unnest(array['session','marker','object']) as action
+       on conflict do nothing`,
+      [
+        workspaceId,
+        actor.accountId,
+        importId,
+        importKey(workspaceId, actor.accountId, importId),
+      ],
     );
   }
 
   return {
-    async upload(importId) {
-      const { rows } = await client.query<ArchiveImportUpload>(
-        'select parts, generation, closed from public.archive_import_uploads where workspace_id = $1 and account_id = $2 and import_id = $3',
+    async status(importId) {
+      const { rows } = await client.query<{
+        result: ArchiveImportResult | null;
+        upload: ArchiveImportUpload | null;
+      }>(
+        `select
+          (select jsonb_build_object('notes', notes, 'attachments', attachments,
+            'skipped', jsonb_build_object('files', skipped_files, 'kinds', skipped_kinds))
+           from public.archive_import_results where workspace_id = $1 and account_id = $2 and import_id = $3) as result,
+          (select jsonb_build_object('parts', parts, 'previousParts', previous_parts, 'generation', generation, 'closed', closed, 'sessionId', session_id)
+           from public.archive_import_uploads where workspace_id = $1 and account_id = $2 and import_id = $3) as upload`,
         [workspaceId, actor.accountId, importId],
       );
-      return rows[0] ?? null;
+      return rows[0] ?? { result: null, upload: null };
     },
-    async recordParts(importId, parts) {
+    async recordParts(importId, parts, sessionId) {
       await client.query(
-        'insert into public.archive_import_uploads (workspace_id, account_id, import_id, parts) values ($1, $2, $3, $4) on conflict do nothing',
-        [workspaceId, actor.accountId, importId, JSON.stringify(parts)],
+        `insert into public.archive_import_uploads as existing (workspace_id, account_id, import_id, parts, session_id) values ($1, $2, $3, $4, $5)
+         on conflict (workspace_id, account_id, import_id) do update set parts = excluded.parts,
+           previous_parts = case when existing.parts is null then existing.previous_parts
+             else existing.previous_parts || jsonb_build_array(existing.parts) end
+         where not existing.closed and existing.parts is distinct from excluded.parts`,
+        [
+          workspaceId,
+          actor.accountId,
+          importId,
+          parts === null ? null : JSON.stringify(parts),
+          sessionId,
+        ],
+      );
+    },
+    async queueAttemptDelete(importId, generation) {
+      // A provider can finish a copy after its request and immediate delete
+      // have ended. Keep the queued delete for the scheduled recheck.
+      await client.query(
+        `insert into public.archive_import_deletes (workspace_id, account_id, object_key, action, generation, due_at)
+         values ($1, $2, $3, 'object', $4, clock_timestamp() + interval '1 hour') on conflict do nothing`,
+        [
+          workspaceId,
+          actor.accountId,
+          importAttemptKey(workspaceId, actor.accountId, importId, generation),
+          generation,
+        ],
       );
     },
     async publish(importId, generation) {

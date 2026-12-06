@@ -92,6 +92,8 @@ CREATE TABLE public.archive_import_uploads (
   account_id uuid NOT NULL REFERENCES public.accounts(id) ON DELETE CASCADE,
   import_id uuid NOT NULL,
   parts jsonb,
+  previous_parts jsonb NOT NULL DEFAULT '[]',
+  session_id text,
   generation uuid,
   closed boolean NOT NULL DEFAULT false,
   PRIMARY KEY (workspace_id, account_id, import_id)
@@ -110,6 +112,65 @@ GRANT SELECT, INSERT, UPDATE ON public.archive_import_uploads TO notesapp_app;
 CREATE TRIGGER archive_import_uploads_locked_guard
   BEFORE INSERT OR UPDATE ON public.archive_import_uploads FOR EACH ROW
   EXECUTE FUNCTION public.notesapp_guard_locked_write('workspace_id', 'workspace');
+--> statement-breakpoint
+CREATE TABLE public.archive_import_deletes (
+  workspace_id uuid NOT NULL,
+  account_id uuid NOT NULL,
+  object_key text NOT NULL,
+  action text NOT NULL CHECK (action IN ('session', 'marker', 'object')),
+  session_id text,
+  generation uuid,
+  due_at timestamptz NOT NULL,
+  PRIMARY KEY (object_key, action),
+  CHECK (object_key LIKE 'staging/imports/' || account_id || '/' || workspace_id || '/%')
+);
+--> statement-breakpoint
+CREATE INDEX archive_import_deletes_due ON public.archive_import_deletes(due_at);
+--> statement-breakpoint
+ALTER TABLE public.archive_import_deletes ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE POLICY archive_import_delete_actor ON public.archive_import_deletes TO notesapp_app
+  WITH CHECK (account_id::text = current_setting('notesapp.account_id', true)
+    AND EXISTS (SELECT 1 FROM public.workspaces WHERE id = archive_import_deletes.workspace_id));
+--> statement-breakpoint
+GRANT INSERT ON public.archive_import_deletes TO notesapp_app;
+--> statement-breakpoint
+CREATE TRIGGER archive_import_deletes_locked_guard
+  BEFORE INSERT ON public.archive_import_deletes FOR EACH ROW
+  EXECUTE FUNCTION public.notesapp_guard_locked_write('workspace_id', 'workspace');
+--> statement-breakpoint
+CREATE FUNCTION public.notesapp_due_archive_import_deletes(p_now timestamptz)
+RETURNS TABLE (object_key text, action text, session_id text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext('notesapp:archive-jobs')::bigint);
+  DELETE FROM public.archive_jobs AS jobs USING (
+    SELECT id FROM public.archive_jobs
+      WHERE expires_at <= clock_timestamp() FOR UPDATE SKIP LOCKED
+  ) AS expired WHERE jobs.id = expired.id;
+  RETURN QUERY
+    WITH due AS (
+      SELECT d.object_key, d.action FROM public.archive_import_deletes d
+        WHERE d.due_at <= p_now
+          AND NOT EXISTS (SELECT 1 FROM public.archive_jobs j WHERE j.id = d.generation)
+        ORDER BY d.due_at LIMIT 100 FOR UPDATE SKIP LOCKED
+    )
+    UPDATE public.archive_import_deletes d SET due_at = p_now + interval '1 hour'
+      FROM due WHERE d.object_key = due.object_key AND d.action = due.action
+      RETURNING d.object_key, d.action, d.session_id;
+END
+$$;
+--> statement-breakpoint
+CREATE FUNCTION public.notesapp_finish_archive_import_delete(p_key text, p_action text)
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  DELETE FROM public.archive_import_deletes WHERE object_key = p_key AND action = p_action
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_due_archive_import_deletes(timestamptz),
+  public.notesapp_finish_archive_import_delete(text, text) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.notesapp_due_archive_import_deletes(timestamptz),
+  public.notesapp_finish_archive_import_delete(text, text) TO notesapp_app;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_schema_version() RETURNS integer
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$ SELECT 71; $$;

@@ -20,6 +20,11 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import test from 'node:test';
 import {
+  CompleteMultipartUploadCommand,
+  S3Client,
+  S3ServiceException,
+} from '@aws-sdk/client-s3';
+import {
   completeWorkspaceImport,
   createWorkspace,
   finalizeAttachment,
@@ -235,6 +240,162 @@ for (const pair of pairs) {
     });
     assert.equal(responseOf(answer.response).status, 200);
     assert.equal(answer.data?.notes, 1);
+  });
+
+  if (pair.kind === 's3') {
+    await test('S3 multipart completion refreshes a replaced part after timing out', async (t) => {
+      const workspaceId = await newWorkspace(
+        pair.one.baseUrl,
+        'S3 replacement',
+      );
+      const original = storedArchive([['part-old.md', '# Archive\n']]);
+      const replacement = storedArchive([['part-new.md', '# Archive\n']]);
+      assert.equal(replacement.length, original.length);
+      const started = await startWorkspaceImport({
+        baseUrl: pair.one.baseUrl,
+        headers,
+        path: { workspaceId },
+        body: { size: original.length },
+      });
+      assert.ok(started.data);
+      const { importId } = started.data;
+      const key = importKey(workspaceId, ownerId, importId);
+      assert.equal(
+        await pair.store.writePart(
+          key,
+          1,
+          Readable.from([original]),
+          original.length,
+        ),
+        true,
+      );
+      const send: unknown = Reflect.get(S3Client.prototype, 'send');
+      assert.ok(typeof send === 'function');
+      let timedOut = false;
+      t.mock.method(
+        S3Client.prototype,
+        'send',
+        function (this: S3Client, ...args: unknown[]) {
+          if (
+            !timedOut &&
+            args[0] instanceof CompleteMultipartUploadCommand &&
+            args[0].input.Key === key
+          ) {
+            timedOut = true;
+            throw new S3ServiceException({
+              name: 'RequestTimeout',
+              $fault: 'client',
+              $metadata: { httpStatusCode: 400 },
+            });
+          }
+          return Reflect.apply(send, this, args);
+        },
+      );
+      const path = { workspaceId, importId };
+      const unavailable = await completeWorkspaceImport({
+        baseUrl: pair.one.baseUrl,
+        headers,
+        path,
+      });
+      assert.equal(responseOf(unavailable.response).status, 503);
+      assert.equal(timedOut, true);
+      assert.equal(
+        await pair.store.writePart(
+          key,
+          1,
+          Readable.from([replacement]),
+          replacement.length,
+        ),
+        true,
+      );
+      const retried = await completeWorkspaceImport({
+        baseUrl: pair.two.baseUrl,
+        headers,
+        path,
+      });
+      assert.equal(responseOf(retried.response).status, 200);
+      const files = await listFiles({
+        baseUrl: pair.one.baseUrl,
+        headers,
+        path: { workspaceId },
+      });
+      assert.ok(files.data?.files.some((file) => file.path === 'part-new.md'));
+      assert.ok(!files.data?.files.some((file) => file.path === 'part-old.md'));
+    });
+  }
+
+  await test(`${pair.kind}: rollout mode completes a legacy upload and honors new state`, async (t) => {
+    const root =
+      pair.kind === 'filesystem' ? sharedRoot : await folder('rollout');
+    const storeEnv = pair.kind === 's3' ? bucket.environment : {};
+    const legacy = await instance(
+      environment(root, { ...storeEnv, NOTESAPP_ARCHIVE_INTAKE_V2: 'off' }),
+    );
+    t.after(() => legacy.app.close());
+    const workspaceId = await newWorkspace(
+      legacy.baseUrl,
+      `Rollout ${pair.kind}`,
+    );
+    const archive = storedArchive([['legacy-rollout.md', '# Rollout\n']]);
+    const started = await startWorkspaceImport({
+      baseUrl: legacy.baseUrl,
+      headers,
+      path: { workspaceId },
+      body: { size: archive.length },
+    });
+    assert.ok(started.data);
+    const { importId } = started.data;
+    const key = importKey(workspaceId, ownerId, importId);
+    // Schema 70 sends a part using the original storage upload record.
+    assert.equal(
+      await pair.store.writePart(
+        key,
+        1,
+        Readable.from([archive]),
+        archive.length,
+      ),
+      true,
+    );
+    const path = { workspaceId, importId };
+    const completed = await completeWorkspaceImport({
+      baseUrl: legacy.baseUrl,
+      headers,
+      path,
+    });
+    assert.equal(responseOf(completed.response).status, 200);
+    assert.equal(completed.data?.notes, 1);
+    assert.equal(await pair.store.declaredSize(key), null);
+    assert.equal(await pair.store.size(key), null);
+    const repeated = await completeWorkspaceImport({
+      baseUrl: pair.one.baseUrl,
+      headers,
+      path,
+    });
+    assert.equal(responseOf(repeated.response).status, 404);
+
+    const current = await importArchive({
+      headers,
+      path: { workspaceId },
+      body: {
+        file: new Blob([
+          storedArchive([['current-rollout.md', '# Current\n']]),
+        ]),
+      },
+      route: {
+        start: pair.one.baseUrl,
+        part: () => legacy.baseUrl,
+        complete: pair.two.baseUrl,
+      },
+    });
+    assert.equal(responseOf(current.response).status, 200);
+    assert.ok(current.importId);
+    const saved = await completeWorkspaceImport({
+      baseUrl: legacy.baseUrl,
+      headers,
+      path: { workspaceId, importId: current.importId },
+    });
+    assert.equal(responseOf(saved.response).status, 200);
+    assert.deepEqual(saved.data, current.data);
   });
 
   await test(`${pair.kind}: readiness reads the object store`, async () => {

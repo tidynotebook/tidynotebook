@@ -75,6 +75,8 @@ export {
   type ObjectCallCounter,
   type ObjectCallKind,
   removeStaleObjects,
+  deleteArchiveObject,
+  type ArchiveDelete,
   stagingKey,
   stagingLifetimeMs,
   stagingPrefix,

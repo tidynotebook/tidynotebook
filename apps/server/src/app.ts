@@ -1255,6 +1255,9 @@ async function composeApp(
   const cleanupObjects = createObjectCleanup(
     objects,
     scratchFolder(config.storageRoot),
+    coordination,
+    () =>
+      app.log.warn('The server could not finish a pending archive deletion.'),
   );
   const cleanupPublications = createPublicationCleanup(content);
   // The removal of a locked account past its time, with its mails (record

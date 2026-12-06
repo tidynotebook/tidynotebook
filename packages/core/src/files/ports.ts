@@ -720,6 +720,8 @@ export type ArchiveImportPart = {
 
 export type ArchiveImportUpload = {
   readonly parts: readonly ArchiveImportPart[] | null;
+  readonly previousParts: readonly (readonly ArchiveImportPart[])[];
+  readonly sessionId: string | null;
   readonly generation: string | null;
   readonly closed: boolean;
 };
@@ -734,12 +736,17 @@ export type ArchiveImportResult = {
 };
 
 export type ArchiveImportRepository = {
-  upload(importId: string): Promise<ArchiveImportUpload | null>;
+  status(importId: string): Promise<{
+    readonly result: ArchiveImportResult | null;
+    readonly upload: ArchiveImportUpload | null;
+  }>;
   recordParts(
     importId: string,
     parts: readonly ArchiveImportPart[] | null,
+    sessionId: string | null,
   ): Promise<void>;
   publish(importId: string, generation: string): Promise<string | null>;
+  queueAttemptDelete(importId: string, generation: string): Promise<void>;
   close(importId: string): Promise<void>;
   result(importId: string): Promise<ArchiveImportResult | null>;
   saveResult(importId: string, result: ArchiveImportResult): Promise<void>;
