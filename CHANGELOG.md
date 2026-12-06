@@ -7,6 +7,14 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Fixed
+
+- Return the saved result when a client retries a completed import.
+
+### Operator changes
+
+- For a multi-replica rollout to schema 71, set `NOTESAPP_ARCHIVE_INTAKE_V2=off` on the new replicas, then set it to `on` after all replicas run the new version.
+
 ## 0.35.8 - 2026-12-06
 
 ### Fixed

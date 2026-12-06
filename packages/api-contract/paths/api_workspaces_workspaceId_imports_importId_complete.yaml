@@ -19,7 +19,13 @@ post:
     stay, so the client completes the import again later. Every file is
     checked before the first commit, so only a failure of the service
     stops an import after it (503 import_incomplete, which states how many
-    files came in). The upload is removed when the import ends.
+    files came in). If storage is temporarily unavailable before the first
+    workspace change, the server keeps the archive for another completion.
+    If the server cannot confirm a commit, it keeps the archive and answers
+    503 import_commit_unknown. Check the workspace before starting again.
+    Each completion uses its own ZIP copy. The server removes the staged
+    upload after the import succeeds or fails permanently. Completing a
+    saved import again returns its original result.
   tags:
     - files
   parameters:

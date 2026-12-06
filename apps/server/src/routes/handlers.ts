@@ -344,6 +344,7 @@ export function createHandlers(
       dependencies.archiveJobs ?? missingArchiveJobs(),
       config.limits,
       scratchFolder(config.storageRoot),
+      config.archiveIntakeV2,
     ),
     ...createWorkspaceHandlers(store),
     ...createAdministrationHandlers({

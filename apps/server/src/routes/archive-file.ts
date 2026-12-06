@@ -16,6 +16,8 @@ import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 import { mkdir, open, unlink, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
+import { addAbortSignal, type Readable } from 'node:stream';
+import type { ArchiveJobLease } from './archive-jobs.ts';
 
 /** Opens an empty archive file in `scratch` that no folder names. */
 export async function openArchiveFile(
@@ -32,22 +34,31 @@ export async function openArchiveFile(
 /** Writes every chunk in order from the start of the file, and its size. */
 export async function writeArchiveFile(
   handle: FileHandle,
-  chunks: AsyncIterable<unknown>,
+  stream: Readable,
+  lease: ArchiveJobLease,
 ): Promise<number> {
   let size = 0;
-  for await (const chunk of chunks) {
-    const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
-    let done = 0;
-    while (done < bytes.length) {
-      const { bytesWritten } = await handle.write(
-        bytes,
-        done,
-        bytes.length - done,
-        size + done,
-      );
-      done += bytesWritten;
+  try {
+    const chunks: AsyncIterable<unknown> = addAbortSignal(lease.signal, stream);
+    for await (const chunk of chunks) {
+      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+      let done = 0;
+      while (done < bytes.length) {
+        lease.assertHeld();
+        const { bytesWritten } = await handle.write(
+          bytes,
+          done,
+          bytes.length - done,
+          size + done,
+        );
+        done += bytesWritten;
+      }
+      size += bytes.length;
     }
-    size += bytes.length;
+  } catch (error) {
+    lease.assertHeld();
+    throw error;
   }
+  lease.assertHeld();
   return size;
 }

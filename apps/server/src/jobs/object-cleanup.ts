@@ -17,7 +17,9 @@ import { readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   removeStaleObjects,
+  deleteArchiveObject,
   stagingLifetimeMs,
+  type CoordinationHandle,
   type ObjectStore,
   type StaleObjectsRemoved,
 } from '@notesapp/storage-server';
@@ -69,9 +71,25 @@ export async function removeStaleFiles(
 export function createObjectCleanup(
   objects: ObjectStore,
   scratch: string,
+  pending?: Pick<
+    CoordinationHandle,
+    'dueArchiveDeletes' | 'finishArchiveDelete'
+  >,
+  reportFailure?: () => void,
 ): (now?: Date) => Promise<ObjectCleanupRun | null> {
   let lastRun: number | null = null;
   return async (now = new Date()) => {
+    if (pending) {
+      const due = await pending.dueArchiveDeletes(now);
+      for (const entry of due) {
+        try {
+          await deleteArchiveObject(objects, entry);
+          await pending.finishArchiveDelete(entry);
+        } catch {
+          reportFailure?.();
+        }
+      }
+    }
     if (lastRun !== null && now.getTime() - lastRun < objectCleanupIntervalMs)
       return null;
     const removed = await removeStaleObjects(objects, now);

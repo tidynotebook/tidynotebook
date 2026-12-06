@@ -22,6 +22,7 @@ import {
 import { Buffer } from 'node:buffer';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, readdir, rm, statfs } from 'node:fs/promises';
+import { ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -330,6 +331,177 @@ await test('a database disconnect aborts a workspace export after it starts stre
     databaseSocket?.destroy();
   }
 });
+
+await test(
+  'an export releases the slot if the client closes while it waits to reserve it',
+  { timeout: 5_000 },
+  async (t) => {
+    const waiting = Promise.withResolvers<void>();
+    const proceed = Promise.withResolvers<void>();
+    const disconnected = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<void>();
+    const close = new AbortController();
+    t.after(() => {
+      close.abort();
+      proceed.resolve();
+    });
+    const emit: unknown = Reflect.get(ServerResponse.prototype, 'emit');
+    assert.ok(typeof emit === 'function');
+    t.mock.method(
+      ServerResponse.prototype,
+      'emit',
+      function (this: ServerResponse, ...args: unknown[]) {
+        if (args[0] === 'close' && this.req.url?.endsWith('/export'))
+          disconnected.resolve();
+        return Reflect.apply(emit, this, args);
+      },
+    );
+    const reserve = coordination.reserveArchiveJob.bind(coordination);
+    t.mock.method(
+      coordination,
+      'reserveArchiveJob',
+      async (...args: Parameters<typeof reserve>) => {
+        waiting.resolve();
+        await proceed.promise;
+        return reserve(...args);
+      },
+    );
+    const release = coordination.releaseArchiveJob.bind(coordination);
+    const releaseJob = t.mock.method(
+      coordination,
+      'releaseArchiveJob',
+      async (id: string) => {
+        await release(id);
+        released.resolve();
+      },
+    );
+    const first = exportWorkspace({
+      headers: browser(cookie),
+      path: { workspaceId },
+      signal: close.signal,
+    }).catch(() => undefined);
+    await waiting.promise;
+    close.abort();
+    await disconnected.promise;
+    proceed.resolve();
+    await first;
+    await released.promise;
+    assert.equal(releaseJob.mock.callCount(), 1);
+    t.mock.restoreAll();
+    const next = await exportWorkspace({
+      headers: browser(cookie),
+      path: { workspaceId },
+    });
+    assert.equal(responseOf(next.response).status, 200);
+  },
+);
+
+await test(
+  'an export retries a failed renewal and cuts off the download when it loses the lease',
+  { timeout: 5_000 },
+  async (t) => {
+    const reading = Promise.withResolvers<void>();
+    const finishRead = Promise.withResolvers<void>();
+    const closed = Promise.withResolvers<void>();
+    let reads = 0;
+    t.mock.method(attachments, 'taskArchive', () =>
+      Promise.resolve({
+        async *read() {
+          if (++reads === 2) {
+            reading.resolve();
+            await finishRead.promise;
+          }
+          yield Buffer.from('{"tasks":[],"completions":[]}\n');
+        },
+        close() {
+          closed.resolve();
+          return Promise.resolve();
+        },
+      }),
+    );
+    let renewals = 0;
+    t.mock.method(coordination, 'renewArchiveJob', () => {
+      if (++renewals === 1)
+        return Promise.reject(new Error('Database unavailable.'));
+      return Promise.resolve(false);
+    });
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const result = await exportWorkspace({
+        headers: browser(cookie),
+        path: { workspaceId },
+        parseAs: 'stream',
+        signal: AbortSignal.timeout(4_000),
+      });
+      const response = responseOf(result.response);
+      assert.equal(response.status, 200);
+      const reader = response.body?.getReader();
+      assert.ok(reader);
+      assert.ok((await reader.read()).value?.length);
+      await reading.promise;
+      t.mock.timers.tick(20_000);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      assert.equal(renewals, 1);
+      t.mock.timers.tick(1_000);
+      await assert.rejects(
+        async () => {
+          while (!(await reader.read()).done) continue;
+        },
+        { name: 'TypeError' },
+      );
+      assert.equal(renewals, 2);
+      await closed.promise;
+    } finally {
+      finishRead.resolve();
+      t.mock.timers.reset();
+    }
+  },
+);
+
+await test(
+  'an export keeps its lease until the HTTP response closes',
+  { timeout: 5_000 },
+  async (t) => {
+    const pending = Promise.withResolvers<ServerResponse>();
+    const end: unknown = Reflect.get(ServerResponse.prototype, 'end');
+    assert.ok(typeof end === 'function');
+    t.mock.method(
+      ServerResponse.prototype,
+      'end',
+      function (this: ServerResponse, ...args: unknown[]) {
+        if (this.getHeader('content-type') === 'application/zip') {
+          pending.resolve(this);
+          return this;
+        }
+        return Reflect.apply(end, this, args);
+      },
+    );
+    const renew = t.mock.method(coordination, 'renewArchiveJob', () =>
+      Promise.resolve(false),
+    );
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const result = await exportWorkspace({
+      headers: browser(cookie),
+      path: { workspaceId },
+      parseAs: 'stream',
+      signal: AbortSignal.timeout(4_000),
+    });
+    assert.equal(responseOf(result.response).status, 200);
+    const raw = await pending.promise;
+    try {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      assert.equal(raw.destroyed, false);
+      t.mock.timers.tick(20_000);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      assert.equal(renew.mock.callCount(), 1);
+      assert.equal(raw.destroyed, true);
+    } finally {
+      raw.destroy();
+      t.mock.timers.reset();
+      await result.response?.body?.cancel().catch(() => undefined);
+    }
+  },
+);
 
 await test('an export cursor can take more than ten seconds to materialize', async (t) => {
   const query: unknown = Reflect.get(pg.Client.prototype, 'query');
@@ -1295,9 +1467,13 @@ await test('an import refuses blocked and corrupt images before any write', asyn
     .avif()
     .toBuffer();
   const corrupt = Buffer.from('89504e470d0a1a0a0000000d494844', 'hex');
+  const stagedUploads = join(storageRoot, 'completed-uploads');
   const files = async () =>
     (await readdir(storageRoot, { recursive: true, withFileTypes: true }))
-      .filter((entry) => entry.isFile())
+      .filter(
+        (entry) =>
+          entry.isFile() && !entry.parentPath.startsWith(`${stagedUploads}/`),
+      )
       .map((entry) => join(entry.parentPath, entry.name))
       .sort();
   for (const [name, bytes, detail] of [
@@ -1356,7 +1532,7 @@ await test('an import refuses blocked and corrupt images before any write', asyn
     assert.deepEqual(
       await files(),
       beforeFiles,
-      'no import or attachment bytes remain',
+      'no import attempt or attachment bytes remain',
     );
     const exported = await exportWorkspace({
       headers: browser(cookie),

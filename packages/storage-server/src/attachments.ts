@@ -9,7 +9,7 @@
  * them to the key of the digest.
  */
 import { openTaskArchive, type TaskArchive } from './task-archive.ts';
-import type { Readable } from 'node:stream';
+import { addAbortSignal, type Readable } from 'node:stream';
 import { and, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
@@ -21,9 +21,11 @@ import {
 } from './pool.ts';
 import type {
   Actor,
+  ArchiveJobFence,
   AttachmentMediaType,
   AttachmentObjectRecord,
 } from '@notesapp/core';
+import { assertArchiveJobFence } from './archive-job-fence.ts';
 import { OperationalError } from '@notesapp/core';
 import {
   clientQueryDeadline,
@@ -59,6 +61,7 @@ export type AttachmentStore = {
       readonly width: number;
       readonly height: number;
     },
+    fence?: ArchiveJobFence,
   ): Promise<void>;
 
   /**
@@ -103,6 +106,7 @@ export type AttachmentStore = {
     workspaceId: string,
     objectId: string,
     expectedDigest: string,
+    fence?: ArchiveJobFence,
   ): Promise<
     | { readonly ok: true; readonly object: AttachmentObjectRecord }
     | {
@@ -122,6 +126,7 @@ export type AttachmentStore = {
     actor: Actor,
     workspaceId: string,
     revisionId: string,
+    signal?: AbortSignal,
   ): Promise<AttachmentBytes | null>;
 
   /**
@@ -306,12 +311,15 @@ export function openAttachmentStore(
   async function openRevisionBytes(
     workspaceId: string,
     revision: AttachmentRevision | null,
+    signal?: AbortSignal,
   ): Promise<AttachmentBytes | null> {
     if (revision === null) return null;
     const { objectId, ...metadata } = revision;
     const stream =
-      (await objects.read(attachmentKey(workspaceId, metadata.digest))) ??
-      (await objects.read(stagingKey(objectId)));
+      (await objects.read(
+        attachmentKey(workspaceId, metadata.digest),
+        signal,
+      )) ?? (await objects.read(stagingKey(objectId), signal));
     return stream === null ? null : { ...metadata, stream };
   }
 
@@ -370,7 +378,10 @@ export function openAttachmentStore(
     actor: Actor,
     workspaceId: string,
     action: (client: pg.PoolClient) => Promise<T>,
-    options: { readonly readOnly?: true } = {},
+    options: {
+      readonly readOnly?: true;
+      readonly archiveFence?: ArchiveJobFence | undefined;
+    } = {},
   ): Promise<T> {
     let client: pg.PoolClient;
     try {
@@ -380,6 +391,12 @@ export function openAttachmentStore(
     }
     try {
       await client.query(options.readOnly ? 'begin read only' : 'begin');
+      if (options.archiveFence)
+        await assertArchiveJobFence(
+          client,
+          actor.accountId,
+          options.archiveFence,
+        );
       await client.query("select set_config('notesapp.account_id', $1, true)", [
         actor.accountId,
       ]);
@@ -420,20 +437,30 @@ export function openAttachmentStore(
       await objects.write(stagingKey(objectId), body, size);
     },
 
-    async saveTemporaryAttachment(actor, workspaceId, object): Promise<void> {
-      await withClient(actor, workspaceId, async (client) => {
-        const db = drizzle({ client });
-        await db.insert(attachmentObjects).values({
-          workspaceId,
-          id: object.id,
-          digest: object.digest.toLowerCase(),
-          size: object.size,
-          mediaType: object.mediaType,
-          width: object.width,
-          height: object.height,
-          state: 'temporary',
-        });
-      });
+    async saveTemporaryAttachment(
+      actor,
+      workspaceId,
+      object,
+      archiveFence,
+    ): Promise<void> {
+      await withClient(
+        actor,
+        workspaceId,
+        async (client) => {
+          const db = drizzle({ client });
+          await db.insert(attachmentObjects).values({
+            workspaceId,
+            id: object.id,
+            digest: object.digest.toLowerCase(),
+            size: object.size,
+            mediaType: object.mediaType,
+            width: object.width,
+            height: object.height,
+            state: 'temporary',
+          });
+        },
+        { archiveFence },
+      );
     },
 
     async getAttachmentObject(
@@ -474,6 +501,7 @@ export function openAttachmentStore(
       workspaceId,
       objectId,
       expectedDigest,
+      archiveFence,
     ): Promise<
       | { readonly ok: true; readonly object: AttachmentObjectRecord }
       | {
@@ -482,51 +510,73 @@ export function openAttachmentStore(
             'not_found' | 'invalid_content' | 'already_unavailable';
         }
     > {
-      return withClient(actor, workspaceId, async (client) => {
-        const selectResult = await client.query<{
-          id: string;
-          workspace_id: string;
-          digest: string;
-          size: string;
-          media_type: string;
-          width: number | null;
-          height: number | null;
-          state: string;
-          created_at: Date;
-          finalized_at: Date | null;
-        }>(
-          'SELECT * FROM attachment_objects WHERE workspace_id = $1 AND id = $2 FOR UPDATE',
-          [workspaceId, objectId],
-        );
-        if (selectResult.rowCount === 0) {
-          return { ok: false, error: 'not_found' };
-        }
-        const row = selectResult.rows[0];
-        if (!row) return { ok: false, error: 'not_found' };
-
-        if (row.state === 'unavailable') {
-          return { ok: false, error: 'already_unavailable' };
-        }
-        if (row.digest !== expectedDigest.toLowerCase()) {
-          return { ok: false, error: 'invalid_content' };
-        }
-
-        if (row.state === 'temporary') {
-          // The staged bytes move to the key of their digest. When that key
-          // already holds the same bytes, the staged copy goes. An upload
-          // that was in flight across the upgrade to record 0192 staged its
-          // bytes at the older path of the file store. An object whose bytes
-          // are in no place has nothing to finalize.
-          const target = attachmentKey(workspaceId, row.digest);
-          const present =
-            (await objects.promote(stagingKey(objectId), target)) ||
-            (await objects.promote(legacyStagingKey(objectId), target));
-          if (!present) return { ok: false, error: 'not_found' };
-          const updateResult = await client.query<{ finalized_at: Date }>(
-            "UPDATE attachment_objects SET state = 'finalized', finalized_at = clock_timestamp() WHERE workspace_id = $1 AND id = $2 RETURNING finalized_at",
+      return withClient(
+        actor,
+        workspaceId,
+        async (client) => {
+          const selectResult = await client.query<{
+            id: string;
+            workspace_id: string;
+            digest: string;
+            size: string;
+            media_type: string;
+            width: number | null;
+            height: number | null;
+            state: string;
+            created_at: Date;
+            finalized_at: Date | null;
+          }>(
+            'SELECT * FROM attachment_objects WHERE workspace_id = $1 AND id = $2 FOR UPDATE',
             [workspaceId, objectId],
           );
-          const finalizedAt = updateResult.rows[0]?.finalized_at ?? new Date();
+          if (selectResult.rowCount === 0) {
+            return { ok: false, error: 'not_found' };
+          }
+          const row = selectResult.rows[0];
+          if (!row) return { ok: false, error: 'not_found' };
+
+          if (row.state === 'unavailable') {
+            return { ok: false, error: 'already_unavailable' };
+          }
+          if (row.digest !== expectedDigest.toLowerCase()) {
+            return { ok: false, error: 'invalid_content' };
+          }
+
+          if (row.state === 'temporary') {
+            // The staged bytes move to the key of their digest. When that key
+            // already holds the same bytes, the staged copy goes. An upload
+            // that was in flight across the upgrade to record 0192 staged its
+            // bytes at the older path of the file store. An object whose bytes
+            // are in no place has nothing to finalize.
+            const target = attachmentKey(workspaceId, row.digest);
+            const present =
+              (await objects.promote(stagingKey(objectId), target)) ||
+              (await objects.promote(legacyStagingKey(objectId), target));
+            if (!present) return { ok: false, error: 'not_found' };
+            const updateResult = await client.query<{ finalized_at: Date }>(
+              "UPDATE attachment_objects SET state = 'finalized', finalized_at = clock_timestamp() WHERE workspace_id = $1 AND id = $2 RETURNING finalized_at",
+              [workspaceId, objectId],
+            );
+            const finalizedAt =
+              updateResult.rows[0]?.finalized_at ?? new Date();
+            return {
+              ok: true,
+              object: {
+                workspaceId: row.workspace_id,
+                id: row.id,
+                digest: row.digest,
+                size: Number(row.size),
+                mediaType: storedMediaType(row.media_type),
+                width: row.width,
+                height: row.height,
+                state: 'finalized',
+                createdAt: row.created_at.toISOString(),
+                finalizedAt: finalizedAt.toISOString(),
+              },
+            };
+          }
+
+          // Already finalized
           return {
             ok: true,
             object: {
@@ -539,28 +589,12 @@ export function openAttachmentStore(
               height: row.height,
               state: 'finalized',
               createdAt: row.created_at.toISOString(),
-              finalizedAt: finalizedAt.toISOString(),
+              finalizedAt: (row.finalized_at ?? row.created_at).toISOString(),
             },
           };
-        }
-
-        // Already finalized
-        return {
-          ok: true,
-          object: {
-            workspaceId: row.workspace_id,
-            id: row.id,
-            digest: row.digest,
-            size: Number(row.size),
-            mediaType: storedMediaType(row.media_type),
-            width: row.width,
-            height: row.height,
-            state: 'finalized',
-            createdAt: row.created_at.toISOString(),
-            finalizedAt: (row.finalized_at ?? row.created_at).toISOString(),
-          },
-        };
-      });
+        },
+        { archiveFence },
+      );
     },
 
     taskArchive: (actor, workspaceId) =>
@@ -643,11 +677,12 @@ export function openAttachmentStore(
       actor,
       workspaceId,
       revisionId,
+      signal,
     ): Promise<AttachmentBytes | null> {
       const revision = await withClient(actor, workspaceId, (client) =>
         revisionMetadata(client, workspaceId, revisionId),
       );
-      const bytes = await openRevisionBytes(workspaceId, revision);
+      const bytes = await openRevisionBytes(workspaceId, revision, signal);
       if (bytes === null) return null;
 
       let streamFailure: Error | undefined;
@@ -655,8 +690,10 @@ export function openAttachmentStore(
         streamFailure = error;
       };
       bytes.stream.on('error', rememberFailure);
+      if (signal) addAbortSignal(signal, bytes.stream);
       let deliver = false;
       try {
+        signal?.throwIfAborted();
         // The member's access can change while the object store opens the stream.
         const current = await withClient(
           actor,
@@ -665,6 +702,7 @@ export function openAttachmentStore(
           { readOnly: true },
         );
         if (current?.digest !== bytes.digest) return null;
+        signal?.throwIfAborted();
         if (streamFailure !== undefined) throw streamFailure;
         deliver = true;
         return bytes;

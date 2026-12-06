@@ -10,6 +10,26 @@
 import { stagingPrefix } from './keys.ts';
 import type { ObjectStore } from './port.ts';
 
+export type ArchiveDelete = {
+  readonly key: string;
+  readonly action: 'object' | 'session' | 'marker';
+  readonly sessionId?: string | null;
+};
+
+export async function deleteArchiveObject(
+  store: ObjectStore,
+  { key, action, sessionId }: ArchiveDelete,
+): Promise<void> {
+  switch (action) {
+    case 'object':
+      return store.remove(key);
+    case 'session':
+      return store.abortUploadSession(key, sessionId ?? null);
+    case 'marker':
+      return store.removeUploadMarker(key);
+  }
+}
+
 /** How long a staged object or an open upload waits for its next request. */
 export const stagingLifetimeMs = 24 * 60 * 60 * 1000;
 

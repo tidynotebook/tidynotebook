@@ -23,12 +23,17 @@ import type {
 } from '@notesapp/core';
 import { commitWithHints, deferHintsSetting } from '../sync-hints.ts';
 import {
+  ArchiveCommitUnknownError,
+  assertArchiveJobFence,
+} from '../archive-job-fence.ts';
+import {
   isPoolQueryFailure,
   setQueryWorkload,
   withWorkspaceLockAllowance,
 } from '../pool.ts';
 import {
   assertUuid,
+  isDatabaseUnavailable,
   operational,
   WorkspaceUnavailableError,
 } from './errors.ts';
@@ -81,6 +86,8 @@ export async function runTransaction<Built, T>(
   options: TransactOptions,
   build: TransactionBuilder<Built>,
 ): Promise<T> {
+  if (options.readOnly && options.archiveFence)
+    throw new Error('An archive write fence requires a writable transaction.');
   assertUuid(actor.accountId, 'the actor account');
   assertUuid(workspaceId, 'the workspace');
   // A refused connection must not escape as a driver error: its message
@@ -99,6 +106,12 @@ export async function runTransaction<Built, T>(
     const db = drizzle({ client });
     try {
       await client.query('begin');
+      if (options.archiveFence)
+        await assertArchiveJobFence(
+          client,
+          actor.accountId,
+          options.archiveFence,
+        );
       // A snapshot capture reads the files and the high-water cursor from
       // one stable view, so concurrent commits land after its cursor.
       if (options.isolation === 'repeatable-read') {
@@ -147,7 +160,15 @@ export async function runTransaction<Built, T>(
         throw new WorkspaceUnavailableError(workspaceId);
       }
       const value = await run(build(client, db, actor, workspaceId));
-      await commitWithHints(client);
+      try {
+        await commitWithHints(client);
+      } catch (error) {
+        if (options.archiveFence && isDatabaseUnavailable(error)) {
+          discard = true;
+          throw new ArchiveCommitUnknownError();
+        }
+        throw error;
+      }
       return value;
     } catch (error) {
       // Only a database failure becomes an infrastructure failure. A value
