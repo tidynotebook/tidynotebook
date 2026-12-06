@@ -19,6 +19,7 @@ import type { ArchiveJobFence } from '@notesapp/core';
 import type { FastifyReply } from 'fastify';
 import {
   CoordinationLockTimeoutError,
+  type ArchiveDelete,
   type CoordinationHandle,
 } from '@notesapp/storage-server';
 import {
@@ -65,6 +66,7 @@ export type ArchiveJobLease = ArchiveJobFence & {
  * body of an import, and nothing for an export.
  */
 export type ArchiveJobs = {
+  readonly finishArchiveDelete: (entry: ArchiveDelete) => Promise<void>;
   readonly reserve: (
     accountId: string,
     diskBytes: number,
@@ -88,10 +90,12 @@ export function coordinatedArchiveJobs(
     | 'renewArchiveJob'
     | 'releaseArchiveJob'
     | 'cleanArchiveJob'
+    | 'finishArchiveDelete'
     | 'runSerialized'
   >,
 ): ArchiveJobs {
   return {
+    finishArchiveDelete: (entry) => coordination.finishArchiveDelete(entry),
     async serializeImportStart(accountId, run) {
       try {
         return await coordination.runSerialized(

@@ -26,6 +26,7 @@ import {
 
 /** How often one process lists the store. */
 export const objectCleanupIntervalMs = 24 * 60 * 60 * 1000;
+const archiveDeleteBudgetMs = 60_000;
 
 /** What one run removed. */
 export type ObjectCleanupRun = StaleObjectsRemoved & {
@@ -80,13 +81,18 @@ export function createObjectCleanup(
   let lastRun: number | null = null;
   return async (now = new Date()) => {
     if (pending) {
-      const due = await pending.dueArchiveDeletes(now);
-      for (const entry of due) {
-        try {
-          await deleteArchiveObject(objects, entry);
-          await pending.finishArchiveDelete(entry);
-        } catch {
-          reportFailure?.();
+      const deadline = performance.now() + archiveDeleteBudgetMs;
+      drain: while (performance.now() < deadline) {
+        const due = await pending.dueArchiveDeletes(now);
+        if (due.length === 0) break;
+        for (const entry of due) {
+          if (performance.now() >= deadline) break drain;
+          try {
+            await deleteArchiveObject(objects, entry);
+            await pending.finishArchiveDelete(entry);
+          } catch {
+            reportFailure?.();
+          }
         }
       }
     }

@@ -153,6 +153,9 @@ BEGIN
       SELECT d.object_key, d.action FROM public.archive_import_deletes d
         WHERE d.due_at <= p_now
           AND NOT EXISTS (SELECT 1 FROM public.archive_jobs j WHERE j.id = d.generation)
+          AND (d.action <> 'object' OR NOT EXISTS (
+            SELECT 1 FROM public.archive_import_deletes s WHERE s.object_key = d.object_key AND s.action = 'session'
+          ))
         ORDER BY d.due_at LIMIT 100 FOR UPDATE SKIP LOCKED
     )
     UPDATE public.archive_import_deletes d SET due_at = p_now + interval '1 hour'

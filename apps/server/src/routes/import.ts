@@ -1126,6 +1126,7 @@ export function createImportHandlers(
       );
       let copiedArchive = false;
       let startedCopy = false;
+      let copySettled = false;
       let committed = false;
       let terminal = false;
       let sessionId: string | null = null;
@@ -1189,6 +1190,7 @@ export function createImportHandlers(
                 attemptKey,
                 lease.signal,
               );
+              copySettled = true;
               if (!copiedArchive) throw noImport();
               const generation = await store.transact(
                 actor,
@@ -1260,32 +1262,41 @@ export function createImportHandlers(
             classifyError(error).status < 500);
         throw error;
       } finally {
-        const runDelete = async (entry: ArchiveDelete) => {
+        const runDelete = async (entry: ArchiveDelete): Promise<boolean> => {
           try {
             await deleteArchiveObject(attachments.objects, entry);
+            return true;
           } catch {
             request.log.warn(
               'The server could not remove the imported archive.',
             );
+            return false;
           }
         };
+        const acknowledge = (entry: ArchiveDelete) =>
+          jobs.finishArchiveDelete(entry).catch(() => {
+            request.log.warn(
+              'The server could not confirm removal of the imported archive.',
+            );
+          });
         const removeAttempt = async () => {
-          if (startedCopy) {
-            if (committed) {
-              await runDelete({ key: attemptKey, action: 'object' });
-            } else {
-              let removed = false;
-              try {
-                await lease.clean(async () => {
-                  await runDelete({ key: attemptKey, action: 'object' });
-                  removed = true;
-                });
-              } finally {
-                if (!removed)
-                  await runDelete({ key: attemptKey, action: 'object' });
-              }
-            }
+          if (!startedCopy) return;
+          const entry = { key: attemptKey, action: 'object' } as const;
+          let removed: boolean | undefined;
+          if (!committed) {
+            await lease
+              .clean(async () => {
+                removed = await runDelete(entry);
+              })
+              .catch(() => {
+                request.log.warn(
+                  'The server could not finish archive cleanup under the lease.',
+                );
+              });
           }
+          removed ??= await runDelete(entry);
+          // An unconfirmed copy can appear after this delete succeeds.
+          if (copySettled && removed) await acknowledge(entry);
         };
         const removeIntake = async () => {
           if (terminal) {
@@ -1305,12 +1316,22 @@ export function createImportHandlers(
               return;
             }
           }
-          if (committed || terminal)
-            await Promise.all(
-              (['session', 'marker', 'object'] as const).map((action) =>
-                runDelete({ key, action, sessionId }),
-              ),
-            );
+          if (!committed && !terminal) return;
+          const entries = (['session', 'marker', 'object'] as const).map(
+            (action) => ({ key, action, sessionId }),
+          );
+          const results = await Promise.all(entries.map(runDelete));
+          const sessionRemoved = results[0];
+          // An unconfirmed multipart abort can still leave a late intake.
+          await Promise.all(
+            entries.map(async (entry, index) => {
+              if (
+                results[index] &&
+                (entry.action !== 'object' || sessionRemoved)
+              )
+                await acknowledge(entry);
+            }),
+          );
         };
         await Promise.allSettled([removeAttempt(), removeIntake()]);
         const released = lease.release().catch(() => {

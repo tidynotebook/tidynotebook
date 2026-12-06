@@ -607,6 +607,94 @@ await test(
   },
 );
 
+await test('a successful import acknowledges all of its pending deletes', async (t) => {
+  const archive = storedArchive([['acknowledged-cleanup.md', '# Saved\n']]);
+  const importId = (await start(archive.length)).data?.importId ?? '';
+  assert.equal((await part(importId, 1, archive)).error, undefined);
+  const saved = await completeWorkspaceImport({
+    headers,
+    path: { workspaceId, importId },
+  });
+  assert.equal(responseOf(saved.response).status, 200);
+
+  const admin = new pg.Pool({ connectionString: database.migrationUrl });
+  t.after(() => admin.end());
+  const { rows } = await admin.query(
+    'select object_key from archive_import_deletes where object_key = $1 or starts_with(object_key, $2)',
+    [
+      importKey(workspaceId, accountId, importId),
+      importAttemptPrefix(workspaceId, accountId, importId),
+    ],
+  );
+  assert.deepEqual(rows, []);
+});
+
+await test('the scheduled archive cleanup drains more than one batch per run', async (t) => {
+  const admin = new pg.Pool({ connectionString: database.migrationUrl });
+  t.after(() => admin.end());
+  const prefix = importAttemptPrefix(workspaceId, accountId, randomUUID());
+  await admin.query(
+    `insert into archive_import_deletes (workspace_id, account_id, object_key, action, due_at)
+     select $1, $2, $3 || i || '.zip', 'object', clock_timestamp() - interval '1 minute'
+     from generate_series(1, 125) i`,
+    [workspaceId, accountId, prefix],
+  );
+  const sample = `${prefix}125.zip`;
+  await files.write(sample, Readable.from([Buffer.from('late')]), 4);
+  const remove = t.mock.method(objects, 'remove');
+  const cleanup = createObjectCleanup(
+    objects,
+    join(storageRoot, 'tmp'),
+    coordination,
+  );
+  await cleanup();
+  const calls = remove.mock.calls.filter(({ arguments: [key] }) =>
+    key.startsWith(prefix),
+  );
+  assert.equal(calls.length, 125);
+  assert.equal(await files.size(sample), null);
+  const { rows } = await admin.query(
+    'select object_key from archive_import_deletes where starts_with(object_key, $1)',
+    [prefix],
+  );
+  assert.deepEqual(rows, []);
+});
+
+await test('the scheduled cleanup checks again after an unconfirmed copy', async (t) => {
+  const archive = storedArchive([['unconfirmed-copy.md', '# Retry\n']]);
+  const importId = (await start(archive.length)).data?.importId ?? '';
+  assert.equal((await part(importId, 1, archive)).error, undefined);
+  let attemptKey: string | undefined;
+  t.mock.method(objects, 'copy', (_from: string, to: string) => {
+    attemptKey = to;
+    throw new S3ServiceException({
+      name: 'RequestTimeout',
+      $fault: 'client',
+      $metadata: { httpStatusCode: 400 },
+    });
+  });
+  const answer = await completeWorkspaceImport({
+    headers,
+    path: { workspaceId, importId },
+  });
+  assert.equal(responseOf(answer.response).status, 503);
+  assert.ok(attemptKey);
+  assert.equal(await files.size(attemptKey), null);
+  assert.equal(
+    await files.size(importKey(workspaceId, accountId, importId)),
+    archive.length,
+  );
+
+  await files.write(attemptKey, Readable.from([archive]), archive.length);
+  const cleanup = createObjectCleanup(
+    objects,
+    join(storageRoot, 'tmp'),
+    coordination,
+  );
+  await cleanup(new Date(Date.now() + 2 * 60 * 60 * 1000));
+  assert.equal(await files.size(attemptKey), null);
+});
+
 await test('a throttled attempt delete leaves the saved result and the cleanup job retries', async (t) => {
   const archive = storedArchive([['throttled-delete.md', '# Saved\n']]);
   const importId = (await start(archive.length)).data?.importId ?? '';
