@@ -15,13 +15,20 @@ import {
 import { useEffect, useState, type ReactNode } from 'react';
 import { useSession } from '../../app.tsx';
 import {
+  observeHostedPlan,
   planActionPath,
   priceUsd,
   proPlanAction,
 } from '../../lib/hosted-plan.ts';
 import { useOpenPortal } from './open-portal.ts';
 
-export function useHostedPlan(enabled = true) {
+export function useHostedPlan({
+  enabled = true,
+  waitForSetup = false,
+}: {
+  readonly enabled?: boolean;
+  readonly waitForSetup?: boolean;
+} = {}) {
   const { account } = useSession();
   const accountId = account?.accountId;
   const plan = enabled ? account?.hostedPlan : undefined;
@@ -33,20 +40,19 @@ export function useHostedPlan(enabled = true) {
   const [result, setResult] = useState<{
     readonly key: string;
     readonly view: HostedPlanView | null;
+    readonly settingUp: boolean;
   }>();
   useEffect(() => {
     if (key === null) return;
-    const request = new AbortController();
-    const receive = (view: HostedPlanView | null): void => {
-      if (!request.signal.aborted) setResult({ key, view });
-    };
-    void getHostedPlan({ signal: request.signal })
-      .then(({ data }) => receive(data ?? null))
-      .catch(() => receive(null));
-    return () => request.abort();
-  }, [key, generation, plan]);
+    return observeHostedPlan(
+      async (signal) => (await getHostedPlan({ signal })).data ?? null,
+      (observation) => setResult({ key, ...observation }),
+      waitForSetup,
+    );
+  }, [key, generation, plan, waitForSetup]);
   return {
     view: result?.key === key ? result.view : undefined,
+    settingUp: result?.key === key && result.settingUp,
     retry: () => setGeneration((current) => current + 1),
   };
 }

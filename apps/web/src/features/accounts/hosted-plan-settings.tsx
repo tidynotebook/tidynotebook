@@ -301,11 +301,14 @@ function Features({ view }: { readonly view: HostedPlanView }): ReactNode {
 
 export function HostedPlanSettings(): ReactNode {
   const canOpenBilling = useSession().account?.installationRole === 'member';
-  const { view, retry } = useHostedPlan();
-  if (view === undefined)
-    return <LoadingState label="Loading plan and billing" />;
-  if (view?.plan == null) {
-    return (
+  const { view, settingUp, retry } = useHostedPlan({ waitForSetup: true });
+  let content: ReactNode;
+  if (view === undefined) {
+    content = <LoadingState label="Loading plan and billing" />;
+  } else if (settingUp) {
+    content = null;
+  } else if (view?.plan == null) {
+    content = (
       <Notice message="Plan details are unavailable.">
         <Button variant="secondary" onClick={retry}>
           Try again
@@ -319,19 +322,31 @@ export function HostedPlanSettings(): ReactNode {
         ) : null}
       </Notice>
     );
+  } else {
+    content = (
+      <Stack gap={{ fine: 6, coarse: 4 }}>
+        <CurrentPlan
+          plan={view.plan}
+          full={
+            view.storage.usedBytes >= view.storage.limitBytes ||
+            (view.controls.textLimitBytes !== null &&
+              view.textBytes >= view.controls.textLimitBytes)
+          }
+        />
+        <Usage view={view} />
+        <Features view={view} />
+      </Stack>
+    );
   }
   return (
-    <Stack gap={{ fine: 6, coarse: 4 }}>
-      <CurrentPlan
-        plan={view.plan}
-        full={
-          view.storage.usedBytes >= view.storage.limitBytes ||
-          (view.controls.textLimitBytes !== null &&
-            view.textBytes >= view.controls.textLimitBytes)
-        }
-      />
-      <Usage view={view} />
-      <Features view={view} />
-    </Stack>
+    <>
+      <p
+        role="status"
+        className={settingUp ? 'text-body text-strong' : 'sr-only'}
+      >
+        {settingUp ? 'Setting up your plan' : ''}
+      </p>
+      {content}
+    </>
   );
 }
