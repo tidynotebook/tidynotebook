@@ -616,11 +616,14 @@ the last hour, or at least three failed or uncertain attempts in 15 minutes.
 The route also returns 503 if its most recent sample is more than 90 seconds
 old. The response has no notification or account data.
 
-The health event counts all Web Push handoffs without a receipt. The alarm
-uses handoffs from subscriptions that previously returned a receipt. It
-returns 503 when at least three receipts are missing and at least half of
-those handoffs have no receipt. It checks handoffs from five minutes to one
-hour ago so a resend has time to finish.
+The health event counts all Web Push handoffs without a receipt. The probe
+returns 503 if a subscription that previously sent a receipt has a missing
+receipt for a handoff from five minutes to one hour ago. This check applies
+to current reminders and enabled channel revisions. The five-minute delay
+gives the resend time to finish. The probe also returns 503 for one
+hour after a receipt arrives more than five minutes after provider acceptance.
+A missing receipt from a subscription that has never sent one is logged as
+part of the aggregate count.
 
 The reminder planner removes attempt rows after seven days. Deleting a
 delivery also removes its attempt rows. If a diagnostics write fails, the

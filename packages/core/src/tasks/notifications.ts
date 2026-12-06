@@ -63,6 +63,7 @@ export interface NotificationHealth {
   readonly acceptedWithoutReceipt: number;
   readonly monitoredReceipts: number;
   readonly monitoredReceiptGaps: number;
+  readonly lateReceipts: number;
   readonly receiptResends: number;
   readonly maxDispatchLagSeconds: number;
 }

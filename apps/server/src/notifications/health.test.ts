@@ -13,6 +13,7 @@ const healthy = {
   acceptedWithoutReceipt: 0,
   monitoredReceipts: 0,
   monitoredReceiptGaps: 0,
+  lateReceipts: 0,
   receiptResends: 0,
   maxDispatchLagSeconds: 0,
 };
@@ -23,7 +24,7 @@ await test('the notice monitor answers with status only and reports metrics to t
     ...healthy,
     acceptedWithoutReceipt: 5,
     monitoredReceipts: 6,
-    monitoredReceiptGaps: 3,
+    monitoredReceiptGaps: 1,
   };
   const reported: unknown[] = [];
   const stop = startNotificationHealth(
@@ -49,18 +50,7 @@ await test('the notice monitor answers with status only and reports metrics to t
     reminderDeliveryHealthy({ ...healthy, acceptedWithoutReceipt: 100 }),
     true,
   );
-  assert.equal(
-    reminderDeliveryHealthy({ ...health, monitoredReceipts: 7 }),
-    true,
-  );
-  assert.equal(
-    reminderDeliveryHealthy({
-      ...health,
-      monitoredReceipts: 2,
-      monitoredReceiptGaps: 2,
-    }),
-    true,
-  );
+  assert.equal(reminderDeliveryHealthy({ ...healthy, lateReceipts: 1 }), false);
   assert.equal(reminderDeliveryHealthy({ ...healthy, deadLetters: 1 }), false);
   assert.equal(
     reminderDeliveryHealthy({ ...healthy, failedAttempts: 3 }),
