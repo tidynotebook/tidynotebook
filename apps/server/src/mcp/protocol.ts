@@ -312,9 +312,30 @@ export function createMcpServer(
   grant: OAuthTokenIdentity,
   tools: readonly McpTool[],
   call: ContractCall,
+  origin: string,
 ): Server {
   const server = new Server(
-    { name: 'tidy notebook', title: productName, version: '1' },
+    {
+      name: 'tidy notebook',
+      title: productName,
+      version: '1',
+      ...(origin.startsWith('https://')
+        ? {
+            icons: [
+              {
+                src: new URL('/apple-touch-icon.png', origin).href,
+                mimeType: 'image/png',
+                sizes: ['180x180'],
+              },
+              {
+                src: new URL('/favicon.svg', origin).href,
+                mimeType: 'image/svg+xml',
+                sizes: ['any'],
+              },
+            ],
+          }
+        : {}),
+    },
     { capabilities: { tools: {} } },
   );
   server.setRequestHandler('tools/list', () => ({
@@ -332,7 +353,7 @@ async function serve(
   call: ContractCall,
   bodyBytes: number,
 ): Promise<ProtocolResult> {
-  const factory = () => createMcpServer(grant, tools, call);
+  const factory = () => createMcpServer(grant, tools, call, origin);
   const headers = new Headers();
   for (const [name, value] of Object.entries(request.headers))
     if (typeof value === 'string') headers.set(name, value);

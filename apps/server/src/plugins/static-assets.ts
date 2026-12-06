@@ -498,6 +498,14 @@ export function sendStaticFile(
     adaptiveIconPath.test(target.relativePath)
   )
     reply.header('content-security-policy', iconContentPolicy);
+  // MCP clients can fetch or display these public icons from another origin.
+  if (
+    target.relativePath === 'apple-touch-icon.png' ||
+    target.relativePath === 'favicon.svg'
+  )
+    reply
+      .header('cross-origin-resource-policy', 'cross-origin')
+      .header('access-control-allow-origin', '*');
   if (basename(target.filePath) === 'service-worker.js')
     reply.header('content-security-policy', serviceWorkerContentPolicy);
   if (
