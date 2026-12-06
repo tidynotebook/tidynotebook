@@ -10,14 +10,13 @@
  * The export of a workspace plans its archive before its first byte: the
  * path and the size of the head of every live file (record 0170). A workspace
  * past a bound of the format is refused at once with an answer of its own.
- * Otherwise the server writes the archive to a scratch file, one note or one
- * image in memory at a time. It sends the exact length and streams the file
- * after all database reads succeed. `inspectWorkspaceExport`, the HEAD of the
- * same address, plans and sends no body (record 0178).
+ * Otherwise the answer states the exact length and streams the archive from
+ * the planned revisions, one note or one image in memory at a time.
+ * `inspectWorkspaceExport`, the HEAD of the same address, plans and sends no
+ * body (record 0178).
  */
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
-import { mkdir, statfs, type FileHandle } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { crc32 } from 'node:zlib';
 import type { FastifyRequest } from 'fastify';
@@ -45,7 +44,6 @@ import {
   ForbiddenError,
   NotFoundError,
   RequestContractError,
-  StorageFullError,
   unwrapDomain,
 } from '../plugins/problem.ts';
 import {
@@ -63,11 +61,6 @@ import {
   type ArchiveJobLease,
   type ArchiveJobs,
 } from './archive-jobs.ts';
-import {
-  archiveDiskReserveBytes,
-  openArchiveFile,
-  writeArchiveFile,
-} from './archive-file.ts';
 import { archiveLength, zipArchive, type ZipEntry } from './zip.ts';
 
 /** Media type of one exported note. */
@@ -84,22 +77,6 @@ const planPageSize = 1000;
 const maxExportPartBytes = 256 * 1024 * 1024;
 const exportPartHeader = 'notesapp-export-part';
 const nextExportPartHeader = 'notesapp-next-export-part';
-
-async function checkExportRoom(
-  scratch: string,
-  archiveBytes: number,
-  otherJobBytes: number,
-): Promise<void> {
-  await mkdir(scratch, { recursive: true });
-  const volume = await statfs(scratch);
-  if (
-    volume.bavail * volume.bsize <
-    archiveBytes + otherJobBytes + archiveDiskReserveBytes
-  )
-    throw new StorageFullError(
-      'The server has no room to prepare this zip file now. Try again later, or ask the administrator for more room.',
-    );
-}
 
 function readPart(part: string | null): {
   after: string | null;
@@ -245,7 +222,6 @@ export function createExportHandlers(
   store: WorkspaceStore,
   attachments: AttachmentStore,
   jobs: ArchiveJobs,
-  scratch: string,
 ): HandlerMap {
   /** Every live file of the workspace with the size of its head. */
   async function planArchive(
@@ -491,7 +467,6 @@ export function createExportHandlers(
       refuseCrossSite(request);
       const plan = await planRequest(request);
       await plan.close();
-      await checkExportRoom(scratch, plan.length, await jobs.readDiskBytes());
       return {
         ...noContent(200),
         headers: archiveHeaders(
@@ -506,50 +481,29 @@ export function createExportHandlers(
     exportWorkspace: async (request, reply): Promise<HandlerResult> => {
       refuseCrossSite(request);
       const plan = await planRequest(request);
-      const abort = new AbortController();
-      const cancel = () => abort.abort();
-      reply.raw.once('close', cancel);
-      let lease: ArchiveJobLease | undefined;
-      let file: FileHandle | undefined;
+      let lease: ArchiveJobLease;
       try {
         lease = await reserveArchiveJob(
           jobs,
           reply,
           requireActor(request).actor.accountId,
-          plan.length,
+          0,
         );
-        await checkExportRoom(scratch, plan.length, lease.otherDiskBytes);
-        file = await openArchiveFile(scratch, 'export');
-        if (reply.raw.destroyed) cancel();
-        abort.signal.throwIfAborted();
-        const written = await writeArchiveFile(
-          file,
-          zipArchive(plan.content()),
-          abort.signal,
-        );
-        abort.signal.throwIfAborted();
-        if (written !== plan.length)
-          throw new Error('Tidy Notebook: the prepared export changed size.');
-        const body = file.createReadStream({ start: 0 });
-        body.once('close', () => {
-          void lease?.release().catch(() => undefined);
-        });
-        return {
-          status: 200,
-          mediaType: archiveMediaType,
-          body,
-          headers: archiveHeaders(plan.length, plan.part, plan.next),
-        };
       } catch (error) {
-        await Promise.allSettled([
-          plan.close(),
-          file?.close(),
-          lease?.release(),
-        ]);
+        await plan.close()?.catch(() => undefined);
         throw error;
-      } finally {
-        reply.raw.off('close', cancel);
       }
+      // Fastify destroys the HTTP response if the archive stream fails after headers.
+      const body = zipArchive(plan.content());
+      body.once('close', () => {
+        void Promise.allSettled([plan.close(), lease.release()]);
+      });
+      return {
+        status: 200,
+        mediaType: archiveMediaType,
+        body,
+        headers: archiveHeaders(plan.length, plan.part, plan.next),
+      };
     },
   };
 }

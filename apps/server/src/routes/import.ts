@@ -101,11 +101,7 @@ import {
 } from '../plugins/problem.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import { mebibyte } from '../config.ts';
-import {
-  archiveDiskReserveBytes,
-  openArchiveFile,
-  writeArchiveFile,
-} from './archive-file.ts';
+import { openArchiveFile, writeArchiveFile } from './archive-file.ts';
 import { reserveArchiveJob, type ArchiveJobs } from './archive-jobs.ts';
 import {
   archiveLinks,
@@ -134,7 +130,13 @@ import {
  */
 const noteBatchBytes = 32 * mebibyte;
 
-export { archiveDiskReserveBytes } from './archive-file.ts';
+/**
+ * The free space that an import leaves on the storage volume.
+ *
+ * The volume also holds the attachments and, on a small installation, the
+ * database, so an import never fills it.
+ */
+export const archiveDiskReserveBytes = 512 * mebibyte;
 
 /** The sentence of a body past the bound of one archive. */
 function archiveTooLarge(): PayloadTooLargeError {

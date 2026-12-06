@@ -101,8 +101,6 @@ export type CoordinationHandle = MonthlyUsageStore & {
     limits: { readonly account: number; readonly installation: number },
     diskBytes: number,
   ): Promise<ArchiveJobReservation>;
-  /** Reads the disk reservations of active jobs, without taking a job slot. */
-  readArchiveDiskBytes(): Promise<number>;
   /** Moves the expiry of a job, and answers false when it expired. */
   renewArchiveJob(id: string, ttlMs: number): Promise<boolean>;
   /** Ends a job. Ending one that is gone does nothing. */
@@ -128,21 +126,17 @@ export function archiveReservation(row: {
 }): ArchiveJobReservation {
   const { state } = row;
   if (state === 'account' || state === 'installation') return { state };
-  if (state === 'reserved')
-    return { state, otherDiskBytes: archiveDiskBytes(row.other_disk_bytes) };
+  // PostgreSQL sends a bigint as a decimal string.
+  const bytes =
+    typeof row.other_disk_bytes === 'string' &&
+    /^\d+$/.test(row.other_disk_bytes)
+      ? Number(row.other_disk_bytes)
+      : Number.NaN;
+  if (state === 'reserved' && Number.isSafeInteger(bytes))
+    return { state, otherDiskBytes: bytes };
   throw new OperationalError(
     'unexpected',
     'Tidy Notebook: the archive job reservation answered an unknown state.',
-  );
-}
-
-function archiveDiskBytes(value: unknown): number {
-  const bytes =
-    typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN;
-  if (Number.isSafeInteger(bytes)) return bytes;
-  throw new OperationalError(
-    'unexpected',
-    'Tidy Notebook: the archive job disk usage is not a byte count.',
   );
 }
 
@@ -386,13 +380,6 @@ export function openCoordination(
         [id, Math.max(1, Math.round(ttlMs))],
       );
       return result.rows[0]?.renewed === true;
-    },
-
-    async readArchiveDiskBytes() {
-      const result = await query<{ reserved: string }>(
-        'select public.notesapp_archive_disk_bytes() as reserved',
-      );
-      return archiveDiskBytes(result.rows[0]?.reserved);
     },
 
     async releaseArchiveJob(id) {

@@ -8,10 +8,10 @@ get:
     and completion history of the workspace, including tasks in Trash. Content
     follows the areas granted to the caller. A deleted note or image is not in the
     archive. Nothing in the archive needs this application to be read
-    again, so it is also the cheapest disaster recovery. The server prepares
+    again, so it is also the cheapest disaster recovery. The server plans
     the archive from the live heads before its first byte, then streams it
-    with its exact length. Space for the archive is required on the server.
-    A workspace of more files
+    with its exact length. If a read fails during streaming, the server closes
+    the connection before the archive is complete. A workspace of more files
     or bytes than one zip archive holds without ZIP64 answers 422 with the
     code export_too_large. One import or export of an account runs at once
     (429 archive_job_running) and a few of the installation (503
@@ -53,17 +53,13 @@ get:
       $ref: '../components/responses/ServerError.yaml'
     '503':
       $ref: '../components/responses/ServiceBusy.yaml'
-    '507':
-      $ref: '../components/responses/InsufficientStorage.yaml'
 head:
   operationId: inspectWorkspaceExport
   summary: Check that the workspace can be exported now.
   description: >-
     Plans the archive of exportWorkspace and answers its headers with no
     body: the exact length and the download name. It runs no export job,
-    and includes the sizes of the manifest and task data in the plan. The
-    check counts disk space reserved by active jobs and returns 507 if the
-    remaining space cannot hold the archive. A client checks it before it
+    and includes the sizes of the manifest and task data in the plan. A client checks it before it
     hands the address of exportWorkspace to the browser, so a workspace
     that one archive cannot hold, a missing workspace and a missing
     session reach the person as a sentence (record 0178). A HEAD answer
@@ -95,5 +91,3 @@ head:
       $ref: '../components/responses/ServerError.yaml'
     '503':
       $ref: '../components/responses/StorageUnavailable.yaml'
-    '507':
-      $ref: '../components/responses/InsufficientStorage.yaml'

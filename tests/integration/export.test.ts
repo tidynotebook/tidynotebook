@@ -21,8 +21,7 @@ import {
 } from './support/documents.ts';
 import { Buffer } from 'node:buffer';
 import { randomBytes, randomUUID } from 'node:crypto';
-import fs, { mkdtemp, readdir, rm, statfs } from 'node:fs/promises';
-import { syncBuiltinESMExports } from 'node:module';
+import { mkdtemp, readdir, rm, statfs } from 'node:fs/promises';
 import { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -265,10 +264,12 @@ await test('workspace export reports a database failure after authorization', as
   }
 });
 
-await test('a disconnect during the second cursor read fails the export before the headers', async (t) => {
+await test('a database disconnect aborts a workspace export after it starts streaming', async (t) => {
   const query: unknown = Reflect.get(pg.Client.prototype, 'query');
   assert.ok(typeof query === 'function');
   let reads = 0;
+  let databaseSocket: Socket | undefined;
+  let receivedArchiveBytes = false;
   t.mock.method(
     pg.Client.prototype,
     'query',
@@ -276,86 +277,57 @@ await test('a disconnect during the second cursor read fails the export before t
       if (args[0] === 'move absolute 0 in export_tasks' && ++reads === 2) {
         const socket = readProperty(readProperty(this, 'connection'), 'stream');
         assert.ok(socket instanceof Socket);
-        const result: unknown = Reflect.apply(query, this, [
-          'select pg_sleep(1)',
+        databaseSocket = socket;
+        const pending: unknown = Reflect.apply(query, this, [
+          'select pg_sleep(10)',
           ...args.slice(1),
         ]);
-        socket.destroy();
-        return result;
+        if (receivedArchiveBytes) socket.destroy();
+        return pending;
       }
       return Reflect.apply(query, this, args);
     },
   );
-  const result = await exportWorkspace({
-    headers: browser(cookie),
-    path: { workspaceId },
-  });
-  assert.equal(reads, 2);
-  assert.equal(responseOf(result.response).status, 503);
-  assert.equal(readProperty(result.error, 'code'), 'storage_unavailable');
-});
-
-await test('export preflight refuses a ZIP that scratch space cannot hold', async (t) => {
-  const volume = await statfs(storageRoot);
-  volume.bavail = 0;
-  const mock = t.mock.method(fs, 'statfs', async () => volume);
-  syncBuiltinESMExports();
   try {
-    const request = { headers: browser(cookie), path: { workspaceId } };
-    const check = responseOf((await inspectWorkspaceExport(request)).response);
-    assert.equal(check.status, 507);
-    assert.equal(await check.text(), '');
-    const download = await exportWorkspace(request);
-    assert.equal(responseOf(download.response).status, 507);
-    assert.equal(readProperty(download.error, 'code'), 'storage_full');
-  } finally {
-    mock.mock.restore();
-    syncBuiltinESMExports();
-  }
-});
-
-await test('export preflight and download both count the disk reserved by other accounts', async (t) => {
-  const volume = await statfs(storageRoot);
-  const mib = 1024 * 1024;
-  volume.bavail = Math.floor((900 * mib) / volume.bsize);
-  const mock = t.mock.method(fs, 'statfs', async () => volume);
-  syncBuiltinESMExports();
-  const other = randomUUID();
-  const held = randomUUID();
-  const request = { headers: browser(cookie), path: { workspaceId } };
-  try {
-    const empty = await inspectWorkspaceExport(request);
-    assert.equal(responseOf(empty.response).status, 200);
-    await provisionAccounts(database.migrationUrl, [other]);
-    assert.equal(
-      (
-        await coordination.reserveArchiveJob(
-          held,
-          other,
-          60_000,
-          {
-            account: 1,
-            installation: archiveJobsPerInstallation,
-          },
-          400 * mib,
-        )
-      ).state,
-      'reserved',
+    const result = await exportWorkspace({
+      headers: browser(cookie),
+      path: { workspaceId },
+      parseAs: 'stream',
+      signal: AbortSignal.timeout(5000),
+    });
+    const response = responseOf(result.response);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'application/zip');
+    const expectedBytes = Number(response.headers.get('content-length'));
+    const reader = response.body?.getReader();
+    assert.ok(reader);
+    const first = await reader.read();
+    assert.ok(first.value?.length);
+    const chunks = [first.value];
+    receivedArchiveBytes = true;
+    databaseSocket?.destroy();
+    await assert.rejects(
+      async () => {
+        for (;;) {
+          const chunk = await reader.read();
+          if (chunk.done) return;
+          chunks.push(chunk.value);
+        }
+      },
+      (error) =>
+        error instanceof TypeError &&
+        readProperty(error.cause, 'code') === 'UND_ERR_SOCKET',
     );
-    const check = await inspectWorkspaceExport(request);
-    assert.equal(responseOf(check.response).status, 507);
-    const download = await exportWorkspace(request);
-    assert.equal(responseOf(download.response).status, 507);
-    assert.equal(readProperty(download.error, 'code'), 'storage_full');
-    await coordination.releaseArchiveJob(held);
-    assert.equal(
-      responseOf((await inspectWorkspaceExport(request)).response).status,
-      200,
+    const partial = Buffer.concat(chunks);
+    assert.equal(reads, 2);
+    assert.ok(partial.length < expectedBytes);
+    assert.equal(partial.readUInt32LE(0), 0x0403_4b50);
+    assert.throws(
+      () => readArchive(partial),
+      /the answer is not a zip archive/,
     );
   } finally {
-    await coordination.releaseArchiveJob(held);
-    mock.mock.restore();
-    syncBuiltinESMExports();
+    databaseSocket?.destroy();
   }
 });
 
