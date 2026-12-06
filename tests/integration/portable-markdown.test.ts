@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import {
   commitChangeset,
@@ -639,6 +640,137 @@ await test('a save can acquire the workspace lock during a slow migration batch'
     'Live edit\n\n[Target](target.md)\n',
   );
   assert.equal(last.ok && last.value.head?.parents[0], edit.id);
+});
+
+await test('reporting a thousand unresolved links allows a concurrent save', async (t) => {
+  await using cleanup = new AsyncDisposableStack();
+  const scanDatabase = await createDisposableDatabase();
+  cleanup.defer(() => scanDatabase.destroy());
+  const documents = createDocumentService();
+  const scanStore = openWorkspaceStore(scanDatabase.runtimeUrl, documents);
+  cleanup.defer(() => scanStore.close());
+  const workspaceId = randomUUID();
+  const accountId = randomUUID();
+  await seedWorkspace(scanDatabase, workspaceId, [
+    { accountId, role: 'owner' },
+  ]);
+  const actor = memberActor(accountId, workspaceId);
+  const references = Array.from(
+    { length: 1024 },
+    (_, index) =>
+      `/notes/00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+  );
+  const source = revision({
+    fileId: randomUUID(),
+    path: 'legacy-index.md',
+    text: [...references, references[0]]
+      .map((url) => `[Note](${url})`)
+      .join('\n\n'),
+  });
+  const draft = revision({ fileId: randomUUID(), path: 'draft.md' });
+  const seeded = await commitChangeset(
+    scanStore,
+    actor,
+    changeset(workspaceId, [source, draft]),
+    'report-seed',
+  );
+  assert.equal(seeded.ok, true, JSON.stringify(seeded));
+
+  const reporting = Promise.withResolvers<void>();
+  const saving = Promise.withResolvers<void>();
+  let writes = 0;
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = args[0];
+      if (
+        typeof sql === 'string' &&
+        sql.includes('insert into portable_markdown_migration_report')
+      ) {
+        writes += 1;
+        reporting.resolve();
+        const callback = args.at(-1);
+        assert.ok(typeof callback === 'function');
+        void saving.promise
+          .then(() => delay(6))
+          .then(() => {
+            Reflect.apply(query, this, args);
+          })
+          .catch((error: unknown) =>
+            Reflect.apply(callback, undefined, [error]),
+          );
+        return;
+      }
+      if (
+        writes > 0 &&
+        typeof sql === 'string' &&
+        sql.includes('pg_advisory_xact_lock(hashtext($3::text)::bigint)')
+      )
+        saving.resolve();
+      return Reflect.apply(query, this, args);
+    },
+  );
+
+  const migration = migratePortableMarkdown(
+    scanDatabase.migrationUrl,
+    documents,
+  );
+  try {
+    assert.equal(
+      await Promise.race([
+        reporting.promise.then(() => true),
+        migration.then(() => false),
+      ]),
+      true,
+    );
+    const edit = revision({
+      fileId: draft.fileId,
+      path: draft.path,
+      parents: [draft.id],
+      text: 'Saved during reporting.\n',
+    });
+    const saved = await commitChangeset(
+      scanStore,
+      actor,
+      changeset(workspaceId, [edit], {
+        expectedHeads: { [draft.fileId]: draft.id },
+      }),
+      'save-during-reporting',
+    );
+    assert.equal(saved.ok, true, JSON.stringify(saved));
+  } finally {
+    saving.resolve();
+    await migration;
+  }
+
+  assert.equal(writes, 1);
+  assert.deepEqual(await migration, {
+    revisedNotes: 0,
+    deadReferences: references.length + 1,
+  });
+  const observer = await openSession(scanDatabase.migrationUrl);
+  cleanup.defer(() => observer.close());
+  const reported = await observer.query<{ reference: string }>(
+    'select reference from portable_markdown_migration_report where workspace_id = $1 and source_path = $2 order by reference',
+    [workspaceId, source.path],
+  );
+  assert.deepEqual(
+    reported.map((row) => row.reference),
+    references,
+  );
+  const savedDraft = await readFile(
+    scanStore,
+    actor,
+    workspaceId,
+    draft.fileId,
+  );
+  assert.equal(
+    savedDraft.ok && savedDraft.value.head?.text,
+    'Saved during reporting.\n',
+  );
 });
 
 await store.close();

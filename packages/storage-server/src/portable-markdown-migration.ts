@@ -155,15 +155,16 @@ export async function migratePortableMarkdown(
               paths.set(target.id, target.path);
             }
             const migrated = prepared.rewrite({ notes, attachments });
-            for (const reference of migrated.deadReferences) {
+            if (migrated.deadReferences.length > 0) {
               await client.query(
                 `insert into portable_markdown_migration_report
                (workspace_id, source_path, reference)
-             values ($1, $2, $3)
+             select $1::uuid, $2::text, reference
+             from unnest($3::text[]) as unresolved(reference)
              on conflict do nothing`,
-                [workspaceId, row.path, reference],
+                [workspaceId, row.path, migrated.deadReferences],
               );
-              deadReferences += 1;
+              deadReferences += migrated.deadReferences.length;
             }
             if (migrated.count === 0) return;
             const epoch =
