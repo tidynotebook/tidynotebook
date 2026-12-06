@@ -34,6 +34,12 @@ type Fault = {
 
 const failure = new AsyncLocalStorage<Fault>();
 
+function raiseSqlState(
+  code: Exclude<Fault['mode'], 'disconnect' | 'observe'>,
+): string {
+  return `do $$ begin raise exception using errcode = '${code}'; end $$`;
+}
+
 function stopQueries(t: TestContext) {
   const poolQuery: unknown = Reflect.get(pg.Pool.prototype, 'query');
   assert.ok(typeof poolQuery === 'function');
@@ -45,12 +51,26 @@ function stopQueries(t: TestContext) {
       const input = args[0];
       const sql = typeof input === 'string' ? input : field(input, 'text');
       if (
-        active?.queue !== undefined &&
+        active?.mode === '57P01' &&
+        active.queue !== undefined &&
         !active.hit &&
         typeof sql === 'string' &&
         active.match?.(sql) === true
-      )
-        return active.queue(this, () => Reflect.apply(poolQuery, this, args));
+      ) {
+        // Bind the fault to the submitted query before checkout can change context.
+        active.hit = true;
+        const callback = args.at(-1);
+        const statement = raiseSqlState(active.mode);
+        return active.queue(this, () =>
+          Reflect.apply(
+            poolQuery,
+            this,
+            typeof callback === 'function'
+              ? [statement, callback]
+              : [statement],
+          ),
+        );
+      }
       return Reflect.apply(poolQuery, this, args);
     },
   );
@@ -85,8 +105,7 @@ function stopQueries(t: TestContext) {
         socket.destroy();
         return result;
       }
-      const raise = `do $$ begin raise exception using errcode = '${active.mode}'; end $$`;
-      return Reflect.apply(query, this, [raise, callback]);
+      return Reflect.apply(query, this, [raiseSqlState(active.mode), callback]);
     },
   );
 }
@@ -398,14 +417,13 @@ await test(
             );
             let pending: unknown;
             try {
+              const alreadyWaiting = pool.waitingCount;
               pending = submit();
-              waitedForCheckout = pool.waitingCount > 0;
+              waitedForCheckout = pool.waitingCount === alreadyWaiting + 1;
             } finally {
-              outsideRequest(() =>
-                failure.run(nextShutdown, () => {
-                  for (const client of held) client.release();
-                }),
-              );
+              outsideRequest(() => {
+                for (const client of held) client.release();
+              });
             }
             return await Promise.resolve(pending);
           },
