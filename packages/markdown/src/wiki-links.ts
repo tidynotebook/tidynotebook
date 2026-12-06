@@ -25,13 +25,18 @@ import type { Nodes } from 'mdast';
 import { visit } from 'unist-util-visit';
 import { headingSlug } from './heading-slug.ts';
 import { parseMarkdown } from './parse.ts';
-import { portableRelativePath } from './rewrite.ts';
+import { portableLinkDestination, unresolvedLink } from './rewrite.ts';
 
 /** Resolves the target of one wiki link from one note, or answers `null`. */
 export type WikiResolver = (
   target: string,
   sourcePath: string,
 ) => string | null;
+
+export type WikiConversionResolver = (
+  target: string,
+  sourcePath: string,
+) => ReturnType<WikiResolver> | typeof unresolvedLink;
 
 /** The text of a note after its conversion, and how many links it took. */
 export type WikiConversion = {
@@ -73,7 +78,7 @@ export function standardNoteLink(
   label: string,
   fragment = '',
 ): string {
-  return `[${noteLinkLabel(label)}](${portableRelativePath(sourcePath, targetPath)}${fragment})`;
+  return `[${noteLinkLabel(label)}](${portableLinkDestination(sourcePath, targetPath, fragment)})`;
 }
 
 /** The folder segments of a stored path. */
@@ -293,9 +298,9 @@ function converted(
   parts: WikiParts,
   embed: boolean,
   sourcePath: string,
-  resolve: WikiResolver,
+  resolve: WikiConversionResolver,
   linkMissingNotes: boolean,
-): string | null {
+): string | null | typeof unresolvedLink {
   const block = parts.heading.startsWith('^');
   const heading = block ? '' : parts.heading.trim();
   const slug = heading === '' ? '' : headingSlug(heading);
@@ -304,8 +309,10 @@ function converted(
     if (embed || fragment === '') return null;
     return `[${noteLinkLabel(parts.alias === '' ? heading : parts.alias)}](${fragment})`;
   }
+  const resolved = resolve(parts.target, sourcePath);
+  if (resolved === unresolvedLink) return unresolvedLink;
   const path =
-    resolve(parts.target, sourcePath) ??
+    resolved ??
     (linkMissingNotes && !embed
       ? wikiNotePath(parts.target, sourcePath)
       : null);
@@ -340,7 +347,7 @@ function converted(
 export function convertWikiLinks(
   source: string,
   sourcePath: string,
-  resolve: WikiResolver,
+  resolve: WikiConversionResolver,
   linkMissingNotes = false,
 ): WikiConversion {
   if (!source.includes('[[')) return { text: source, count: 0 };
@@ -384,6 +391,10 @@ export function convertWikiLinks(
       linkMissingNotes,
     );
     if (text === null) continue;
+    if (text === unresolvedLink) {
+      replacements.push({ range: { from, to: from + 2 }, text: '\\[\\[' });
+      continue;
+    }
     replacements.push({ range: { from: embed ? from - 1 : from, to }, text });
   }
   let text = source;

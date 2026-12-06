@@ -53,6 +53,7 @@ export {
   prepareLegacyReferenceMigration,
   portableRelativePath,
   rewriteRelativeReferences,
+  unresolvedLink,
 } from './rewrite.ts';
 export type { DisplayMathFence, InlineMathDelimiter } from './math-syntax.ts';
 export {
@@ -123,7 +124,11 @@ export {
 export { taskMarkClass, taskMarkPoints } from './task-mark.ts';
 export type { NoteTarget, RenderMarkdownOptions } from './render.ts';
 export { renderMarkdown } from './render.ts';
-export type { WikiConversion, WikiResolver } from './wiki-links.ts';
+export type {
+  WikiConversion,
+  WikiConversionResolver,
+  WikiResolver,
+} from './wiki-links.ts';
 export {
   convertWikiLinks,
   noteLinkLabel,

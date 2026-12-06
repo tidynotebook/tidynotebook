@@ -7,7 +7,11 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { extractLinks, markdownLimits } from '@notesapp/markdown';
+import {
+  extractLinks,
+  markdownLimits,
+  parseMarkdown,
+} from '@notesapp/markdown';
 import {
   archiveLinks,
   entryRole,
@@ -89,6 +93,30 @@ await test('the notes of an export keep every character', () => {
   assert.equal(links.moved.size, 0);
   const text = '# A\n\n[C](b/c.md) ![shot](attachments/shot.png) and [[x]].\n';
   assert.equal(importedNoteText(text, 'a.md', links), text);
+});
+
+await test('a normal import keeps a moved picture with a pipe inside its table cell', () => {
+  const path = 'Vault/Home.md';
+  const links = archiveLinks(
+    [path],
+    placedPictures(['Vault/map|shot.png'], [path]),
+  );
+  const imported = importedNoteText(
+    '| Picture | Note |\n| --- | --- |\n| ![Map](map%7Cshot.png) | Map |\n',
+    path,
+    links,
+  );
+  assert.match(
+    imported,
+    /!\[Map\]\(\.\.\/attachments\/Vault\/map%7Cshot\.png\)/,
+  );
+  const table = parseMarkdown(imported).children.find(
+    (node) => node.type === 'table',
+  );
+  assert.deepEqual(
+    table?.children.map((row) => row.children.length),
+    [2, 2],
+  );
 });
 
 await test('a vault note links its notes and its pictures', () => {

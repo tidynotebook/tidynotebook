@@ -25,9 +25,17 @@ import {
   type WorkspaceTransaction,
 } from '@notesapp/core';
 import {
+  convertWikiLinks,
+  extractLinks,
+  parseMarkdown,
+  wikiLinkResolver,
+} from '@notesapp/markdown';
+import {
   abortWorkspaceImport,
   completeWorkspaceImport,
   configureClient,
+  createFile,
+  deleteFile,
   getAccount,
   getFile,
   listFiles,
@@ -64,6 +72,11 @@ import {
   type ObjectStore,
 } from '@notesapp/storage-server';
 import { createDisposableDatabase, memberActor } from './support/database.ts';
+import {
+  deletionForHead,
+  firstSave,
+  useDocumentHeaders,
+} from './support/documents.ts';
 import { startTestServer } from './support/server.ts';
 import { storedArchive } from './support/zip.ts';
 
@@ -662,21 +675,48 @@ await test('a stopped import resumes after a moved note and saves the full resul
   }
 });
 
-await test('resumed notes link to the current path of an imported note', async (t) => {
-  const target = 'resume-links/target.md';
-  const moved = 'resume-links/moved/target.md';
-  const from = 'resume-links/follow-up.md';
-  const entries: [string, string][] = [[target, '# Target\n']];
+async function startLinkedNoteImport(folder: string, followUp: string) {
+  const target = `${folder}/target.md`;
+  const from = `${folder}/follow-up.md`;
+  const entries: [string, string][] = [[target, '# Target\n\n## Heading\n']];
   for (let index = 1; index < maxFilesPerChangeset; index += 1)
-    entries.push([`resume-links/other-${String(index)}.md`, '# Other\n']);
-  entries.push([
-    from,
-    '# Follow-up\n\n[Target](target.md)\n\n[[target|Wiki target]]\n',
-  ]);
+    entries.push([`${folder}/other-${String(index)}.md`, '# Other\n']);
+  entries.push([from, followUp]);
   const archive = storedArchive(entries);
   const importId = (await start(archive.length)).data?.importId ?? '';
-  const path = { workspaceId, importId };
   assert.equal((await part(importId, 1, archive)).error, undefined);
+  return { target, from, path: { workspaceId, importId } };
+}
+
+async function importedNoteTextAt(path: string): Promise<string> {
+  const listed = await listFiles({
+    headers,
+    path: { workspaceId },
+    query: { path, limit: 1 },
+  });
+  const followUp = listed.data?.files[0];
+  assert.equal(followUp?.path, path);
+  assert.ok(followUp);
+  const note = await getFile({
+    headers,
+    path: { workspaceId, fileId: followUp.fileId },
+  });
+  assert.ok(typeof note.data?.head?.text === 'string');
+  return note.data.head.text;
+}
+
+await test('resumed Markdown and wiki links keep their table cells and anchors when a note moves to a path with a pipe', async (t) => {
+  const { target, from, path } = await startLinkedNoteImport(
+    'resume-links',
+    [
+      '| Link | Note |',
+      '| --- | --- |',
+      '| [Target](target.md#heading) | Markdown |',
+      String.raw`| [[target#Heading\|Wiki target]] | Wiki |`,
+      '',
+    ].join('\n'),
+  );
+  const moved = 'resume-links/moved/renamed|target.md';
   const paused = pauseAfterFirstImportBatch(t);
   const first = completeWorkspaceImport({ headers, path });
   try {
@@ -686,27 +726,89 @@ await test('resumed notes link to the current path of an imported note', async (
     const resumed = await completeWorkspaceImport({ headers, path });
     assert.equal(responseOf(resumed.response).status, 200);
     assert.equal(resumed.data?.notes, maxFilesPerChangeset + 1);
-    const listed = await listFiles({
-      headers,
-      path: { workspaceId },
-      query: { path: from, limit: 1 },
-    });
-    const followUp = listed.data?.files[0];
-    assert.equal(followUp?.path, from);
-    assert.ok(followUp);
-    const note = await getFile({
-      headers,
-      path: { workspaceId, fileId: followUp.fileId },
-    });
-    assert.equal(
-      note.data?.head?.text,
-      '# Follow-up\n\n[Target](moved/target.md)\n\n[Wiki target](moved/target.md)\n',
+    const text = await importedNoteTextAt(from);
+    assert.match(text, /\[Target\]\(moved\/renamed%7Ctarget\.md#heading\)/);
+    assert.match(
+      text,
+      /\[Wiki target\]\(moved\/renamed%7Ctarget\.md#heading\)/,
+    );
+    const table = parseMarkdown(text).children.find(
+      (node) => node.type === 'table',
+    );
+    assert.deepEqual(
+      table?.children.map((row) => row.children.length),
+      [2, 2, 2],
+    );
+    assert.deepEqual(
+      extractLinks(text, from).map((link) => link.targetPath),
+      [moved, moved],
     );
     const savedTarget = await getFile({
       headers,
       path: { workspaceId, fileId: targetId },
     });
     assert.equal(savedTarget.data?.path, moved);
+  } finally {
+    paused.release();
+    await first;
+  }
+});
+
+await test('resumed links to a deleted imported note stay unresolved when another note takes its archive path', async (t) => {
+  const original =
+    '[Target](target.md#heading)\n\n[[target#Heading|Wiki target]]\n';
+  const { target, from, path } = await startLinkedNoteImport(
+    'resume-deleted',
+    original,
+  );
+  const paused = pauseAfterFirstImportBatch(t);
+  const first = completeWorkspaceImport({ headers, path });
+  try {
+    await paused.waitForCommit(first);
+    const fileId = await moveImportedNote(target, 'resume-deleted/moved.md');
+    const notePath = { workspaceId, fileId };
+    const note = await getFile({ headers, path: notePath });
+    const tag = responseOf(note.response).headers.get('etag');
+    const revision = note.data?.head?.revisionId;
+    assert.ok(tag && revision);
+    useDocumentHeaders(headers);
+    const removed = await deleteFile({
+      headers: { ...headers, 'if-match': tag },
+      path: notePath,
+      body: {
+        revisionId: randomUUID(),
+        mutationId: randomUUID(),
+        deviceId: 'integration-device',
+        document: await deletionForHead(workspaceId, revision),
+      },
+    });
+    assert.equal(responseOf(removed.response).status, 200);
+    const replacement = await createFile({
+      headers,
+      path: { workspaceId },
+      body: {
+        fileId: randomUUID(),
+        path: target,
+        revisionId: randomUUID(),
+        mutationId: randomUUID(),
+        deviceId: 'integration-device',
+        document: firstSave('# Replacement\n\n## Heading\n'),
+      },
+    });
+    assert.equal(responseOf(replacement.response).status, 201);
+    await paused.expire();
+    const resumed = await completeWorkspaceImport({ headers, path });
+    assert.equal(responseOf(resumed.response).status, 200);
+    const text = await importedNoteTextAt(from);
+    assert.equal(
+      text,
+      '\\[Target](target.md#heading)\n\n\\[\\[target#Heading|Wiki target]]\n',
+    );
+    assert.deepEqual(extractLinks(text, from), []);
+    assert.equal(
+      convertWikiLinks(text, from, wikiLinkResolver([target]), true).count,
+      0,
+    );
   } finally {
     paused.release();
     await first;

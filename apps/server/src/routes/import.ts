@@ -229,12 +229,14 @@ async function livePaths(
   actor: Actor,
   workspaceId: string,
   importedNoteIds: ArchiveImportProgress['noteIds'] | undefined,
-): Promise<{ paths: Set<string>; movedNotes: Map<string, string> }> {
-  const archivePathsById = new Map(
-    Object.entries(importedNoteIds ?? {}).map(([path, id]) => [id, path]),
-  );
+): Promise<{ paths: Set<string>; committedNotes: Map<string, string | null> }> {
+  const archivePathsById = new Map<string, string>();
+  const committedNotes = new Map<string, string | null>();
+  for (const [path, id] of Object.entries(importedNoteIds ?? {})) {
+    archivePathsById.set(id, path);
+    committedNotes.set(path, null);
+  }
   const paths = new Set<string>();
-  const movedNotes = new Map<string, string>();
   let cursor: string | null = null;
   for (;;) {
     const page = await listFiles(store, actor, workspaceId, {
@@ -246,10 +248,10 @@ async function livePaths(
     for (const file of page.value.files) {
       paths.add(file.path);
       const originalPath = archivePathsById.get(file.fileId);
-      if (originalPath !== undefined && originalPath !== file.path)
-        movedNotes.set(originalPath, file.path);
+      if (originalPath !== undefined)
+        committedNotes.set(originalPath, file.path);
     }
-    if (page.value.nextCursor === null) return { paths, movedNotes };
+    if (page.value.nextCursor === null) return { paths, committedNotes };
     cursor = page.value.nextCursor;
   }
 }
@@ -703,7 +705,7 @@ async function checkArchive(
     checkEntrySize(entry, attachmentBytes);
   for (const { checked } of remainingImages)
     checkEntrySize(checked.entry, attachmentBytes);
-  const { paths: taken, movedNotes } = await livePaths(
+  const { paths: taken, committedNotes } = await livePaths(
     context.store,
     context.actor,
     context.workspaceId,
@@ -717,19 +719,19 @@ async function checkArchive(
   const links = archiveLinks(
     noteEntries.map((note) => note.path),
     placed,
-    movedNotes,
+    committedNotes,
   );
   const notes: CheckedEntry[] = [];
   for (const note of remainingNotes) {
     // The text that the commit takes is the text that this check parses and
     // the room of the workspace counts.
-    const text = importedNoteText(
-      (await readArchiveEntry(source, note.entry)).toString('utf8'),
-      note.path,
-      links,
+    const original = (await readArchiveEntry(source, note.entry)).toString(
+      'utf8',
     );
     try {
+      const text = importedNoteText(original, note.path, links);
       parseMarkdown(text);
+      notes.push({ ...note, bytes: utf8Bytes(text) });
     } catch (error) {
       // Each limit of the grammar has its own code, so the person reads the
       // real cause of the refusal and the note that has it.
@@ -738,7 +740,6 @@ async function checkArchive(
         throw new ImportNoteRefusedError(refused, note.path);
       throw error;
     }
-    notes.push({ ...note, bytes: utf8Bytes(text) });
   }
   const images: CheckedImage[] = [];
   for (const { checked, type } of remainingImages)

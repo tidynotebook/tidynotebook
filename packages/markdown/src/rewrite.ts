@@ -8,6 +8,9 @@ export type ReferenceRewrite = {
   readonly count: number;
 };
 
+/** Keeps the written target visible as text when its identity is gone. */
+export const unresolvedLink = Symbol('unresolved link');
+
 export type LegacyReferenceMap = {
   readonly notes: ReadonlyMap<string, string>;
   readonly attachments: ReadonlyMap<string, string>;
@@ -35,8 +38,8 @@ function folder(path: string): readonly string[] {
  *
  * A space and a parenthesis would end a Markdown destination, `#` and `?`
  * would start a fragment and a query, `<` and `>` would start or end a
- * destination of their own, `&` can start a character reference, and `:`
- * would make the path read as an address with a scheme. `%` comes first so
+ * destination of their own, `&` can start a character reference, `|` can
+ * end a table cell, and `:` can start a URL scheme. `%` comes first so
  * the other escapes stay intact.
  */
 const pathEscapes: readonly (readonly [string, string])[] = [
@@ -50,6 +53,7 @@ const pathEscapes: readonly (readonly [string, string])[] = [
   ['<', '%3C'],
   ['>', '%3E'],
   [':', '%3A'],
+  ['|', '%7C'],
 ];
 
 /** Returns the portable path of `targetPath` seen from `sourcePath`. */
@@ -76,6 +80,14 @@ export function portableRelativePath(
   );
 }
 
+export function portableLinkDestination(
+  sourcePath: string,
+  targetPath: string,
+  fragment: string,
+): string {
+  return `${portableRelativePath(sourcePath, targetPath)}${fragment}`;
+}
+
 function rewrite(source: string, replacements: readonly Replacement[]): string {
   let result = source;
   for (const item of [...replacements].sort(
@@ -91,13 +103,15 @@ function rewrite(source: string, replacements: readonly Replacement[]): string {
  * `destination` receives the path that a relative reference resolves to from
  * `sourcePath`, and the fragment as the author wrote it, with its `#` or as an
  * empty text. It answers the new destination, or `null` to keep the reference
- * as written. Every other destination and every other character of the source
- * stays as it is.
+ * as written. `unresolvedLink` keeps the reference as literal text.
  */
 export function mapRelativeReferences(
   source: string,
   sourcePath: string,
-  destination: (path: string, fragment: string) => string | null,
+  destination: (
+    path: string,
+    fragment: string,
+  ) => string | null | typeof unresolvedLink,
 ): ReferenceRewrite {
   const replacements: Replacement[] = [];
   const shift = source.startsWith('\ufeff') ? 1 : 0;
@@ -114,6 +128,13 @@ export function mapRelativeReferences(
     const fragment = hash === -1 ? '' : node.url.slice(hash);
     const text = destination(target.path, fragment);
     if (text === null) return;
+    if (text === unresolvedLink) {
+      const start = node.position?.start.offset;
+      if (start === undefined) return;
+      const from = start + shift + (node.type === 'image' ? 1 : 0);
+      replacements.push({ from, to: from, text: '\\' });
+      return;
+    }
     const range = linkDestinationRange(node, shift);
     if (!range) return;
     replacements.push({ ...range, text });
@@ -126,12 +147,14 @@ export function rewriteRelativeReferences(
   source: string,
   sourcePath: string,
   movedPaths: ReadonlyMap<string, string>,
+  unresolvedPaths?: ReadonlySet<string>,
 ): ReferenceRewrite {
   const nextSourcePath = movedPaths.get(sourcePath) ?? sourcePath;
   return mapRelativeReferences(source, sourcePath, (path, fragment) => {
+    if (unresolvedPaths?.has(path)) return unresolvedLink;
     const nextTargetPath = movedPaths.get(path) ?? path;
     if (nextSourcePath === sourcePath && nextTargetPath === path) return null;
-    return `${portableRelativePath(nextSourcePath, nextTargetPath)}${fragment}`;
+    return portableLinkDestination(nextSourcePath, nextTargetPath, fragment);
   });
 }
 
@@ -196,7 +219,7 @@ export function prepareLegacyReferenceMigration(
         const fragment = hash === -1 ? '' : url.slice(hash);
         replacements.push({
           ...range,
-          text: `${portableRelativePath(sourcePath, targetPath)}${fragment}`,
+          text: portableLinkDestination(sourcePath, targetPath, fragment),
         });
       }
       return {
