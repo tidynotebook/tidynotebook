@@ -302,7 +302,7 @@ await test('workspace writes use the lock allowance even with a one-second clien
   } finally {
     await held.close();
     await Promise.all([store.close(), identity.close(), attachments.close()]);
-    await objects.close();
+    objects.close();
     await rm(directory, { recursive: true, force: true });
   }
 });

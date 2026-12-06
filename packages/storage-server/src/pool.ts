@@ -52,6 +52,12 @@ type DeadlineClientConfig = pg.ClientConfig & {
   readonly usePoolTimeouts?: boolean;
 };
 
+// pg-pool awaits this hook before it checks out the client.
+type DatabasePoolConfig = Omit<pg.PoolConfig, 'onConnect'> &
+  Pick<DeadlineClientConfig, 'usePoolTimeouts'> & {
+    readonly onConnect?: (client: pg.ClientBase) => void | Promise<void>;
+  };
+
 export async function withQueryAllowance<T>(
   client: pg.PoolClient,
   timeoutMs: number,
@@ -266,10 +272,8 @@ type ConnectCallback = Parameters<pg.Pool['connect']>[0];
 class ClosingPool extends pg.Pool {
   readonly #open = new Set<pg.PoolClient>();
 
-  constructor(
-    config: pg.PoolConfig & Pick<DeadlineClientConfig, 'usePoolTimeouts'>,
-  ) {
-    super({
+  constructor(config: DatabasePoolConfig) {
+    const options: DatabasePoolConfig = {
       keepAlive: true,
       keepAliveInitialDelayMillis: 5000,
       ...config,
@@ -289,7 +293,8 @@ class ClosingPool extends pg.Pool {
           await readSessionLimits(client);
         }
       },
-    });
+    };
+    super(options);
     // The pool has already dropped the client, and the next checkout opens a
     // new one. A query that needs the database reports its own failure, so
     // nothing is lost here.
@@ -382,8 +387,6 @@ export const processConnectionLimit = Object.values(poolSizes).reduce(
 );
 
 /** Opens one connection pool with the two rules of this module. */
-export function openPool(
-  config: pg.PoolConfig & Pick<DeadlineClientConfig, 'usePoolTimeouts'>,
-): pg.Pool {
+export function openPool(config: DatabasePoolConfig): pg.Pool {
   return new ClosingPool(config);
 }
