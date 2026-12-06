@@ -430,6 +430,15 @@ export class ArchiveJobRefusedError extends Error {
   }
 }
 
+export class ArchiveJobLeaseLostError extends Error {
+  constructor() {
+    super(
+      'The server could not keep the space reserved for the import. Try again.',
+    );
+    this.name = 'ArchiveJobLeaseLostError';
+  }
+}
+
 /** A file that the storage volume has no room for now (record 0170). */
 export class StorageFullError extends Error {
   constructor(detail: string) {
@@ -992,6 +1001,13 @@ export function classifyError(error: unknown): {
       status: 404,
       code: 'not_found',
       detail: titles.not_found,
+      issues: [],
+    };
+  if (error instanceof ArchiveJobLeaseLostError)
+    return {
+      status: 503,
+      code: 'storage_unavailable',
+      detail: error.message,
       issues: [],
     };
   if (isDatabaseUnavailable(error) || isDatabaseTimeout(error))

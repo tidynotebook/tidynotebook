@@ -105,6 +105,7 @@ import { openArchiveFile, writeArchiveFile } from './archive-file.ts';
 import {
   reserveArchiveJob,
   withArchiveJobRetryAfter,
+  type ArchiveJobLease,
   type ArchiveJobs,
 } from './archive-jobs.ts';
 import {
@@ -287,12 +288,14 @@ async function inspectEntry(
   checked: CheckedEntry,
   declaredType: string,
   scratch: string,
+  lease: ArchiveJobLease,
 ): Promise<CheckedImage> {
   const bytes = await readArchiveEntry(source, checked.entry);
   const path = join(scratch, `inspect-${randomUUID()}`);
   await mkdir(scratch, { recursive: true });
-  await writeFile(path, bytes);
+  lease.assertHeld();
   try {
+    await writeFile(path, bytes, { signal: lease.signal });
     const inspection = await inspectImage(path, declaredType);
     if (!inspection.ok) throw new InvalidContentError(inspection.reason);
     return {
@@ -302,6 +305,9 @@ async function inspectEntry(
       width: inspection.width,
       height: inspection.height,
     };
+  } catch (error) {
+    lease.assertHeld();
+    throw error;
   } finally {
     await unlink(path).catch(() => undefined);
   }
@@ -463,6 +469,7 @@ type ImportContext = {
   readonly workspaceId: string;
   readonly store: WorkspaceStore;
   readonly attachments: AttachmentStore;
+  readonly lease: ArchiveJobLease;
   /** The folder of the files of this request, from `scratch.ts`. */
   readonly scratch: string;
 };
@@ -576,7 +583,9 @@ async function checkArchive(
   }
   const images: CheckedImage[] = [];
   for (const { checked, type } of imageChecks)
-    images.push(await inspectEntry(source, checked, type, context.scratch));
+    images.push(
+      await inspectEntry(source, checked, type, context.scratch, context.lease),
+    );
   const contentBytes = [...notes, ...images].reduce(
     (total, item) => total + BigInt(item.bytes),
     0n,
@@ -916,30 +925,54 @@ export function createImportHandlers(
           maxArchiveBytes,
           lease.otherDiskBytes,
         );
+        lease.assertHeld();
         if (parts !== null) {
           // The store joins exactly the parts that passed the check above.
-          const joined = await attachments.objects.completeUpload(key, parts);
+          const joined = await attachments.objects.completeUpload(
+            key,
+            parts,
+            lease.signal,
+          );
+          lease.assertHeld();
           if (joined === 'missing') throw noImport();
           if (joined === 'changed') throw partsRefused();
         }
         const handle = await openArchiveFile(scratch, 'import');
         try {
-          const stream = await attachments.objects.read(key);
-          if (stream === null) throw noImport();
-          const written = await writeArchiveFile(handle, stream);
+          lease.assertHeld();
+          const stream = await attachments.objects
+            .read(key, lease.signal)
+            .catch((error: unknown) => {
+              lease.assertHeld();
+              throw error;
+            });
+          if (stream === null) {
+            lease.assertHeld();
+            throw noImport();
+          }
+          const written = await writeArchiveFile(handle, stream, lease);
           // The archive is in the file of this request now. The store keeps
           // it no longer, whatever the import answers.
           await attachments.objects.remove(key);
+          lease.assertHeld();
           if (written !== size) throw partsRefused();
           const source = fileSource(handle, size);
           const entries = await readDirectory(source);
-          const context = { actor, workspaceId, store, attachments, scratch };
+          const context = {
+            actor,
+            workspaceId,
+            store,
+            attachments,
+            scratch,
+            lease,
+          };
           const plan = await checkArchive(
             source,
             entries,
             context,
             limits.attachmentBytes,
           );
+          lease.assertHeld();
           await commitArchive(source, plan, context);
           return {
             status: 200,
@@ -954,7 +987,10 @@ export function createImportHandlers(
           await handle.close();
         }
       } finally {
-        await lease.release();
+        const released = lease.release();
+        // If PostgreSQL cannot answer, the reservation still expires on its own.
+        if (lease.signal.aborted) void released.catch(() => undefined);
+        else await released;
       }
     },
 

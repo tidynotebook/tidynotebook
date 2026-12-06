@@ -62,6 +62,7 @@ await test('each refusal of an import names its cause and the next step', () => 
     'archive_invalid',
     'unsupported_media_type',
     'quota_exceeded',
+    'storage_unavailable',
     'unrenderable_note',
     'request_timeout',
     'not_found',

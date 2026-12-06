@@ -97,6 +97,8 @@ const importRefusals: Readonly<Record<string, string>> = {
     'The zip file can hold only Markdown files and images. Remove the other files and import again.',
   storage_full:
     'The server has no room for this zip file now. Try again later, or ask the administrator for more room.',
+  storage_unavailable:
+    'The server storage is temporarily unavailable. Try the import again.',
   // Record 0193. The cap holds until the next month in UTC.
   storage_busy:
     'The file storage of this server is busy this month. Imports start again next month. You can still write and save notes.',

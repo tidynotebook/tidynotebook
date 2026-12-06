@@ -396,6 +396,36 @@ await test('a join that fails keeps the parts of the file store', async () => {
   }
 });
 
+await test('an aborted local join keeps the parts for the next attempt', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-abort-'));
+  const controller = new AbortController();
+  const stopped = new Error('The import lost its reservation.');
+  const store = openFileObjectStore(root, {
+    onPartsChecked: () => {
+      controller.abort(stopped);
+      return Promise.resolve();
+    },
+  });
+  try {
+    const key = importKey(randomUUID(), randomUUID(), randomUUID());
+    await store.startUpload(key, 3);
+    await store.writePart(key, 1, Readable.from([Buffer.from('one')]), 3);
+    const parts = await store.listParts(key);
+    assert.ok(parts);
+    await assert.rejects(
+      store.completeUpload(key, parts, controller.signal),
+      stopped,
+    );
+    assert.deepEqual(await store.listParts(key), parts);
+    assert.equal(await store.size(key), null);
+    assert.deepEqual(await readdir(join(root, 'tmp')), []);
+    assert.equal(await store.completeUpload(key, parts), 'completed');
+    assert.equal((await readFile(join(root, key))).toString(), 'one');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 await test('the S3 store keeps the contract of the port', async (t) => {
   const bucket = await createTestBucket();
   try {

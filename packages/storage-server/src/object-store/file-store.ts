@@ -252,7 +252,7 @@ export function openFileObjectStore(
 
     listParts: partsOf,
 
-    async completeUpload(key, parts) {
+    async completeUpload(key, parts, signal) {
       const folder = uploadFolder(key);
       if ((await statOf(join(folder, 'key'))) === null) return 'missing';
       // Each part opens first, and its tag is read from that open file, so
@@ -264,6 +264,7 @@ export function openFileObjectStore(
         for (const part of [...parts].sort(
           (a, b) => a.partNumber - b.partNumber,
         )) {
+          signal?.throwIfAborted();
           let handle: FileHandle;
           try {
             handle = await open(join(folder, partName(part.partNumber)), 'r');
@@ -276,23 +277,23 @@ export function openFileObjectStore(
         }
         await options.onPartsChecked?.(folder);
         await mkdir(scratch, { recursive: true });
-        const out = createWriteStream(temporary, { mode: 0o600 });
-        for (const handle of handles)
-          await pipeline(
-            handle.createReadStream({ start: 0, autoClose: false }),
-            out,
-            { end: false },
-          );
-        await new Promise<void>((resolve, reject) => {
-          out.once('error', reject);
-          out.end(resolve);
-        });
+        signal?.throwIfAborted();
+        await pipeline(
+          async function* () {
+            for (const handle of handles)
+              yield* handle.createReadStream({ start: 0, autoClose: false });
+          },
+          createWriteStream(temporary, { mode: 0o600 }),
+          { signal },
+        );
         const target = pathOf(key);
         await mkdir(dirname(target), { recursive: true });
+        signal?.throwIfAborted();
         await rename(temporary, target);
       } catch (error) {
         // The parts stay, so a later completion joins them again.
         await rm(temporary, { force: true });
+        signal?.throwIfAborted();
         throw error;
       } finally {
         for (const handle of handles) await handle.close();

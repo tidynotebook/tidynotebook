@@ -9,9 +9,10 @@
  */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 import test from 'node:test';
 import {
   abortWorkspaceImport,
@@ -269,6 +270,91 @@ await test('an import in parts still imports when the disk has room', async () =
   assert.equal(completed.error, undefined, JSON.stringify(completed.error));
   assert.equal(completed.data?.notes, 1);
 });
+
+for (const result of ['refused', 'rejected', 'pending'] as const) {
+  await test(
+    `the import stops when lease renewal is ${result}`,
+    { timeout: 5_000 },
+    async (t) => {
+      const archive = storedArchive([[`lease-${result}.md`, '# Lease\n']]);
+      const importId = (await start(archive.length)).data?.importId ?? '';
+      const key = importKey(workspaceId, accountId, importId);
+      assert.equal((await part(importId, 1, archive)).error, undefined);
+
+      const read = Promise.withResolvers<void>();
+      let sent = false;
+      const stream = new Readable({
+        read() {
+          if (sent) return;
+          sent = true;
+          this.push(archive.subarray(0, 1));
+          read.resolve();
+        },
+      });
+      const pendingRenewal = Promise.withResolvers<boolean>();
+      const allowRelease = Promise.withResolvers<void>();
+      const release = coordination.releaseArchiveJob.bind(coordination);
+      t.mock.method(objects, 'read', () => Promise.resolve(stream));
+      const renew = t.mock.method(coordination, 'renewArchiveJob', () => {
+        if (result === 'refused') return Promise.resolve(false);
+        if (result === 'rejected')
+          return Promise.reject(new Error('Database unavailable.'));
+        return pendingRenewal.promise;
+      });
+      const releaseJob = t.mock.method(
+        coordination,
+        'releaseArchiveJob',
+        async (id: string) => {
+          await allowRelease.promise;
+          await release(id);
+        },
+      );
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const completing = completeWorkspaceImport({
+        headers,
+        path: { workspaceId, importId },
+        signal: AbortSignal.timeout(4_000),
+      });
+      await Promise.race([read.promise, completing]);
+      t.mock.timers.tick(20_000);
+      assert.equal(renew.mock.callCount(), 1);
+      if (result === 'pending') {
+        t.mock.timers.tick(21_000);
+        assert.equal(stream.destroyed, true);
+      }
+
+      const failed = await completing;
+      if (result === 'pending') {
+        t.mock.timers.tick(20_000);
+        pendingRenewal.reject(new Error('Database unavailable.'));
+      }
+      assert.equal(responseOf(failed.response).status, 503);
+      assert.ok(failed.response?.headers.has('retry-after'));
+      assert.equal(readProperty(failed.error, 'code'), 'storage_unavailable');
+      assert.match(
+        String(readProperty(failed.error, 'detail')),
+        /reserved for the import\. Try again/,
+      );
+      assert.equal(stream.destroyed, true);
+      assert.deepEqual(await readdir(join(storageRoot, 'tmp')), []);
+      assert.equal(await objects.size(key), archive.length);
+      assert.equal(releaseJob.mock.callCount(), 1);
+      const releasing = releaseJob.mock.calls[0]?.result;
+
+      t.mock.timers.reset();
+      t.mock.restoreAll();
+      allowRelease.resolve();
+      await releasing;
+      const retried = await completeWorkspaceImport({
+        headers,
+        path: { workspaceId, importId },
+      });
+      assert.equal(retried.error, undefined, JSON.stringify(retried.error));
+      assert.equal(retried.data?.notes, 1);
+      assert.equal(await objects.size(key), null);
+    },
+  );
+}
 
 // Teardown
 await server.close();

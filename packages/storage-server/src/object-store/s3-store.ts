@@ -354,10 +354,11 @@ export function openS3ObjectStore(
       }
     },
 
-    async read(key) {
+    async read(key, signal) {
       try {
         const answer = await client.send(
           new GetObjectCommand({ Bucket, Key: checkedKey(key) }),
+          signal && { abortSignal: signal },
         );
         const body = answer.Body;
         if (body instanceof Readable) return body;
@@ -490,8 +491,9 @@ export function openS3ObjectStore(
       }
     },
 
-    async completeUpload(key, parts) {
+    async completeUpload(key, parts, signal) {
       const uploadId = await uploadIdOf(checkedKey(key));
+      signal?.throwIfAborted();
       if (uploadId === null) return 'missing';
       try {
         // The service joins exactly these writes of the parts. A part sent

@@ -62,7 +62,7 @@ export type ObjectStore = {
   write(key: string, body: Readable, size: number): Promise<void>;
 
   /** A stream of the object, or `null` when the store holds none. */
-  read(key: string): Promise<Readable | null>;
+  read(key: string, signal?: AbortSignal): Promise<Readable | null>;
 
   /** The bytes of the object, or `null` when the store holds none. */
   size(key: string): Promise<number | null>;
@@ -116,11 +116,13 @@ export type ObjectStore = {
    * Joins exactly `parts`, which the caller read with `listParts` and
    * checked, in the order of their numbers, into the object at `key`. A part
    * that another write replaced since then answers `changed` and joins
-   * nothing. The parts stay until the object is whole.
+   * nothing. The parts stay until the object is whole, including when the
+   * signal stops a join on the local disk.
    */
   completeUpload(
     key: string,
     parts: readonly StoredPart[],
+    signal?: AbortSignal,
   ): Promise<UploadCompletion>;
 
   /** Removes the open upload of `key` and its parts, when there is one. */
