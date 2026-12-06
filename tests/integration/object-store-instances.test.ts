@@ -13,7 +13,8 @@
  */
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import fs, { mkdtemp, rm } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -458,7 +459,23 @@ for (const pair of pairs) {
       );
   });
 
-  await test(`${pair.kind}: an import sends its parts to both instances`, async () => {
+  await test(`${pair.kind}: an import sends its parts to both instances`, async (t) => {
+    if (pair.kind === 'filesystem') {
+      const open = fs.open;
+      t.mock.method(fs, 'open', (...args: Parameters<typeof open>) => {
+        if (
+          typeof args[0] === 'string' &&
+          args[0].startsWith(join(sharedRoot, 'tmp', 'import-'))
+        )
+          throw new Error('A local import must use the archive handle.');
+        return open(...args);
+      });
+      syncBuiltinESMExports();
+      t.after(() => {
+        t.mock.restoreAll();
+        syncBuiltinESMExports();
+      });
+    }
     const workspaceId = await newWorkspace(
       pair.two.baseUrl,
       `Import ${pair.kind}`,
@@ -520,6 +537,14 @@ for (const pair of pairs) {
     );
     const { importId } = imported;
     assert.ok(importId);
+    const prefix = `${accountImportPrefix(ownerId)}${workspaceId}/`;
+    const staged: string[] = [];
+    for await (const object of pair.store.list(prefix)) staged.push(object.key);
+    assert.deepEqual(staged, []);
+    assert.equal(
+      await pair.store.declaredSize(importKey(workspaceId, ownerId, importId)),
+      null,
+    );
     // Both instances can repeat completion after the stored upload is removed.
     for (const target of [pair.one, pair.two]) {
       const repeated: Awaited<ReturnType<typeof completeWorkspaceImport>> =
@@ -531,14 +556,6 @@ for (const pair of pairs) {
       assert.equal(responseOf(repeated.response).status, 200);
       assert.deepEqual(repeated.data, imported.data);
     }
-    const prefix = `${accountImportPrefix(ownerId)}${workspaceId}/`;
-    const staged: string[] = [];
-    for await (const object of pair.store.list(prefix)) staged.push(object.key);
-    assert.deepEqual(staged, []);
-    assert.equal(
-      await pair.store.declaredSize(importKey(workspaceId, ownerId, importId)),
-      null,
-    );
   });
 
   await test(`${pair.kind}: starts at once on both instances leave one open import`, async () => {

@@ -13,6 +13,7 @@
  * uses, so an installation moves between the two adapters by copying files.
  */
 import type { Readable } from 'node:stream';
+import type { FileHandle } from 'node:fs/promises';
 
 /** One object of the store and when it was last written. */
 export type StoredObject = {
@@ -66,6 +67,12 @@ export type ObjectStore = {
 
   /** A stream of the object, or `null` when the store holds none. */
   read(key: string, signal?: AbortSignal): Promise<Readable | null>;
+
+  /** Opens an immutable local object for random reads. The caller closes it. */
+  readonly openLocalArchive?: (
+    key: string,
+    signal?: AbortSignal,
+  ) => Promise<FileHandle | null>;
 
   /** The bytes of the object, or `null` when the store holds none. */
   size(key: string, signal?: AbortSignal): Promise<number | null>;

@@ -106,12 +106,6 @@ export async function runTransaction<Built, T>(
     const db = drizzle({ client });
     try {
       await client.query('begin');
-      if (options.archiveFence)
-        await assertArchiveJobFence(
-          client,
-          actor.accountId,
-          options.archiveFence,
-        );
       // A snapshot capture reads the files and the high-water cursor from
       // one stable view, so concurrent commits land after its cursor.
       if (options.isolation === 'repeatable-read') {
@@ -120,6 +114,12 @@ export async function runTransaction<Built, T>(
       if (options.readOnly === true) {
         await client.query('set transaction read only');
       }
+      if (options.archiveFence)
+        await assertArchiveJobFence(
+          client,
+          actor.accountId,
+          options.archiveFence,
+        );
       if (options.workload !== undefined)
         await setQueryWorkload(client, options.workload);
       // The feed trigger marks the hints of this transaction, and the commit

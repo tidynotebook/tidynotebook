@@ -85,8 +85,9 @@ const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-import-parts-'));
 /** The room that the store states, which each test sets. */
 let statedRoom = Number.MAX_SAFE_INTEGER;
 const files = openFileObjectStore(storageRoot);
+const { openLocalArchive: _openLocalArchive, ...streamingFiles } = files;
 const objects: ObjectStore = {
-  ...files,
+  ...streamingFiles,
   room: () => Promise.resolve(statedRoom),
 };
 
@@ -328,6 +329,7 @@ for (const result of ['refused', 'pending'] as const) {
         },
       );
       t.mock.timers.enable({ apis: ['setTimeout'] });
+      t.mock.method(performance, 'now', () => 0);
       const completing = completeWorkspaceImport({
         headers,
         path: { workspaceId, importId },
@@ -1065,9 +1067,12 @@ await test(
     const admin = new pg.Pool({ connectionString: database.migrationUrl });
     const deletionStarted = Promise.withResolvers<string>();
     const finishDeletion = Promise.withResolvers<void>();
+    const successorReading = Promise.withResolvers<string>();
+    const finishSuccessorRead = Promise.withResolvers<void>();
     let cleanupPid: number | undefined;
     t.after(async () => {
       finishDeletion.resolve();
+      finishSuccessorRead.resolve();
       await admin.end();
     });
     const query: unknown = Reflect.get(pg.Client.prototype, 'query');
@@ -1095,9 +1100,12 @@ await test(
       if (objectKey === pendingKey) await finishDeletion.promise;
       await files.remove(objectKey);
     });
-    let recentRead: string | undefined;
-    t.mock.method(objects, 'read', (objectKey: string) => {
-      recentRead = objectKey;
+    let reads = 0;
+    t.mock.method(objects, 'read', async (objectKey: string) => {
+      if (++reads === 2) {
+        successorReading.resolve(objectKey);
+        await finishSuccessorRead.promise;
+      }
       throw Object.assign(new Error('Connection reset.'), {
         code: 'ECONNRESET',
       });
@@ -1108,6 +1116,7 @@ await test(
       path,
       signal: AbortSignal.timeout(8_000),
     });
+    let successor: Promise<unknown> | undefined;
     try {
       const staleKey = await deletionStarted.promise;
       assert.ok(cleanupPid !== undefined);
@@ -1121,21 +1130,25 @@ await test(
         [accountId],
       );
 
-      const retryable = await completeWorkspaceImport({ headers, path });
-      const successorKey = recentRead;
-      assert.equal(responseOf(retryable.response).status, 503);
-      assert.equal(
-        readProperty(retryable.error, 'code'),
-        'storage_unavailable',
-      );
-      assert.ok(successorKey);
+      const completing = completeWorkspaceImport({ headers, path });
+      successor = completing;
+      const successorKey = await successorReading.promise;
       assert.notEqual(successorKey, staleKey);
-      assert.equal(await files.size(successorKey), null);
+      assert.equal(await files.size(successorKey), archive.length);
 
       finishDeletion.resolve();
       const prior = await stale;
       assert.equal(responseOf(prior.response).status, 503);
       assert.equal(await files.size(staleKey), null);
+      assert.equal(await files.size(successorKey), archive.length);
+
+      finishSuccessorRead.resolve();
+      const retryable = await completing;
+      assert.equal(responseOf(retryable.response).status, 503);
+      assert.equal(
+        readProperty(retryable.error, 'code'),
+        'storage_unavailable',
+      );
       assert.equal(await files.size(successorKey), null);
       assert.equal(await files.size(key), archive.length);
       assert.equal(await files.declaredSize(key), archive.length);
@@ -1147,7 +1160,9 @@ await test(
       assert.equal(await files.size(successorKey), null);
     } finally {
       finishDeletion.resolve();
+      finishSuccessorRead.resolve();
       await stale.catch(() => undefined);
+      await successor?.catch(() => undefined);
     }
   },
 );
@@ -1181,6 +1196,34 @@ await test('a read-only transaction rejects an archive fence before querying Pos
   }, /An archive write fence requires a writable transaction/);
   assert.equal(query.mock.callCount(), 0);
   assert.equal(run.mock.callCount(), 0);
+});
+
+await test('a writable repeatable-read transaction can take the archive fence', async (t) => {
+  const id = randomUUID();
+  const result = await coordination.reserveArchiveJob(
+    id,
+    accountId,
+    60_000,
+    { account: 1, installation: 2 },
+    0,
+  );
+  assert.equal(result.state, 'reserved');
+  t.after(() => coordination.releaseArchiveJob(id));
+  const seen = await content.transact(
+    memberActor(accountId, workspaceId),
+    workspaceId,
+    (tx) => tx.role(accountId),
+    {
+      isolation: 'repeatable-read',
+      archiveFence: {
+        id,
+        lost: () => {
+          throw new Error('The archive lease is missing.');
+        },
+      },
+    },
+  );
+  assert.equal(seen, 'owner');
 });
 
 // Teardown

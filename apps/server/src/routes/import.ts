@@ -1094,6 +1094,12 @@ export function createImportHandlers(
           (tx) => tx.archiveImports().status(importId),
           { readOnly: true },
         );
+      async function savedOrNotFound(): Promise<HandlerResult> {
+        const { result } = await importStatus();
+        if (result)
+          return { status: 200, mediaType: 'application/json', body: result };
+        throw noImport();
+      }
       const initialStatus = await importStatus();
       if (initialStatus.result)
         return {
@@ -1101,7 +1107,7 @@ export function createImportHandlers(
           mediaType: 'application/json',
           body: initialStatus.result,
         };
-      if (initialStatus.upload?.closed) throw noImport();
+      if (initialStatus.upload?.closed) return savedOrNotFound();
       const key = importKey(workspaceId, actor.accountId, importId);
       // An open upload states its parts. An upload that a refusal below
       // stopped after the join is one object of the store already.
@@ -1111,12 +1117,7 @@ export function createImportHandlers(
           (await attachments.objects.declaredSize(key)) ??
           (await attachments.objects.size(key)),
       );
-      if (size === null) {
-        const { result } = await importStatus();
-        if (result)
-          return { status: 200, mediaType: 'application/json', body: result };
-        throw noImport();
-      }
+      if (size === null) return savedOrNotFound();
       const lease = await reserveArchiveJob(jobs, reply, actor.accountId, size);
       const attemptKey = importAttemptKey(
         workspaceId,
@@ -1172,42 +1173,48 @@ export function createImportHandlers(
             throw partsRefused();
           },
         );
-        const handle = await openArchiveFile(scratch, 'import');
-        try {
+        if (useIntake) {
+          await store.transact(
+            actor,
+            workspaceId,
+            (tx) => tx.archiveImports().queueAttemptDelete(importId, lease.id),
+            { archiveFence: lease },
+          );
           lease.assertHeld();
-          const written = await readImportStorage(async () => {
-            if (useIntake) {
-              await store.transact(
-                actor,
-                workspaceId,
-                (tx) =>
-                  tx.archiveImports().queueAttemptDelete(importId, lease.id),
-                { archiveFence: lease },
-              );
-              startedCopy = true;
-              copiedArchive = await attachments.objects.copy(
-                key,
-                attemptKey,
-                lease.signal,
-              );
-              copySettled = true;
-              if (!copiedArchive) throw noImport();
-              const generation = await store.transact(
-                actor,
-                workspaceId,
-                (tx) => tx.archiveImports().publish(importId, lease.id),
-                { archiveFence: lease },
-              );
-              if (generation !== lease.id) lease.lost();
-            }
-            lease.assertHeld();
-            const stream = await attachments.objects.read(
-              useIntake ? attemptKey : key,
-              lease.signal,
-            );
-            if (stream === null) throw noImport();
-            return writeArchiveFile(handle, stream, lease);
-          });
+          startedCopy = true;
+          copiedArchive = await readImportStorage(() =>
+            attachments.objects.copy(key, attemptKey, lease.signal),
+          );
+          copySettled = true;
+          if (!copiedArchive) throw noImport();
+          const generation = await store.transact(
+            actor,
+            workspaceId,
+            (tx) => tx.archiveImports().publish(importId, lease.id),
+            { archiveFence: lease },
+          );
+          if (generation !== lease.id) lease.lost();
+        }
+        lease.assertHeld();
+        const sourceKey = useIntake ? attemptKey : key;
+        const objects = attachments.objects;
+        const openLocalArchive = useIntake
+          ? objects.openLocalArchive
+          : undefined;
+        const handle = openLocalArchive
+          ? await readImportStorage(() =>
+              openLocalArchive(sourceKey, lease.signal),
+            )
+          : await openArchiveFile(scratch, 'import');
+        if (handle === null) throw noImport();
+        try {
+          const written = openLocalArchive
+            ? (await handle.stat()).size
+            : await readImportStorage(async () => {
+                const stream = await objects.read(sourceKey, lease.signal);
+                if (stream === null) throw noImport();
+                return writeArchiveFile(handle, stream, lease);
+              });
           if (!useIntake)
             await readImportStorage(() => attachments.objects.remove(key));
           lease.assertHeld();
@@ -1249,11 +1256,7 @@ export function createImportHandlers(
           });
         }
       } catch (error) {
-        if (error instanceof NotFoundError) {
-          const { result } = await importStatus();
-          if (result)
-            return { status: 200, mediaType: 'application/json', body: result };
-        }
+        if (error instanceof NotFoundError) return await savedOrNotFound();
         if (error instanceof ArchiveCommitUnknownError) throw error;
         if (!(error instanceof ImportIncompleteError)) lease.assertHeld();
         terminal ||=

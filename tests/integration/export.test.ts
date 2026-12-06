@@ -22,7 +22,7 @@ import {
 import { Buffer } from 'node:buffer';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, readdir, rm, statfs } from 'node:fs/promises';
-import { ServerResponse } from 'node:http';
+import { get, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -184,6 +184,7 @@ const adapter = createIdentityAdapter({
   identity,
   servedOrigins: config.servedOrigins,
 });
+const archiveJobs = coordinatedArchiveJobs(coordination);
 const server = await startTestServer({
   environment: environment(),
   handlers: (value) =>
@@ -191,7 +192,7 @@ const server = await startTestServer({
       store: identity,
       content,
       attachments,
-      archiveJobs: coordinatedArchiveJobs(coordination),
+      archiveJobs,
     }),
   identity: adapter.resolver,
   protocols: [createAuthProtocol(config, auth.auth)],
@@ -462,7 +463,19 @@ await test(
   'an export keeps its lease until the HTTP response closes',
   { timeout: 5_000 },
   async (t) => {
+    t.mock.method(attachments, 'taskArchive', () =>
+      Promise.resolve({
+        async *read() {
+          yield Buffer.from('{"tasks":[],"completions":[]}\n');
+        },
+        close: () => Promise.resolve(),
+      }),
+    );
     const pending = Promise.withResolvers<ServerResponse>();
+    const held: { response?: ServerResponse } = {};
+    t.after(() => {
+      held.response?.destroy();
+    });
     const end: unknown = Reflect.get(ServerResponse.prototype, 'end');
     assert.ok(typeof end === 'function');
     t.mock.method(
@@ -470,6 +483,8 @@ await test(
       'end',
       function (this: ServerResponse, ...args: unknown[]) {
         if (this.getHeader('content-type') === 'application/zip') {
+          held.response = this;
+          if (!this.headersSent) this.flushHeaders();
           pending.resolve(this);
           return this;
         }
@@ -480,15 +495,19 @@ await test(
       Promise.resolve(false),
     );
     t.mock.timers.enable({ apis: ['setTimeout'] });
-    const result = await exportWorkspace({
-      headers: browser(cookie),
-      path: { workspaceId },
-      parseAs: 'stream',
-      signal: AbortSignal.timeout(4_000),
-    });
-    assert.equal(responseOf(result.response).status, 200);
-    const raw = await pending.promise;
+    const request = get(
+      exportWorkspaceAddress({ workspaceId }),
+      {
+        headers: browser(cookie),
+        agent: false,
+        signal: AbortSignal.timeout(4_000),
+      },
+      (response) => response.resume(),
+    );
+    request.once('error', pending.reject);
     try {
+      const raw = await pending.promise;
+      assert.equal(raw.statusCode, 200);
       await new Promise<void>((resolve) => setImmediate(resolve));
       assert.equal(raw.destroyed, false);
       t.mock.timers.tick(20_000);
@@ -496,12 +515,43 @@ await test(
       assert.equal(renew.mock.callCount(), 1);
       assert.equal(raw.destroyed, true);
     } finally {
-      raw.destroy();
+      held.response?.destroy();
+      request.destroy();
       t.mock.timers.reset();
-      await result.response?.body?.cancel().catch(() => undefined);
     }
   },
 );
+
+await test('an export returns a retryable response when its reservation arrives expired', async (t) => {
+  const closeArchive = t.mock.fn(() => Promise.resolve());
+  t.mock.method(attachments, 'taskArchive', () =>
+    Promise.resolve({
+      async *read() {
+        yield Buffer.from('{"tasks":[],"completions":[]}\n');
+      },
+      close: closeArchive,
+    }),
+  );
+  const reserve = archiveJobs.reserve.bind(archiveJobs);
+  t.mock.method(
+    archiveJobs,
+    'reserve',
+    async (...args: Parameters<typeof reserve>) => {
+      const lease = await reserve(...args);
+      assert.throws(lease.lost, { name: 'ArchiveJobLeaseLostError' });
+      return lease;
+    },
+  );
+  const release = t.mock.method(coordination, 'releaseArchiveJob');
+  const result = await exportWorkspace({
+    headers: browser(cookie),
+    path: { workspaceId },
+  });
+  assert.equal(responseOf(result.response).status, 503);
+  assert.equal(readProperty(result.error, 'code'), 'storage_unavailable');
+  assert.equal(release.mock.callCount(), 1);
+  assert.equal(closeArchive.mock.callCount(), 1);
+});
 
 await test('an export cursor can take more than ten seconds to materialize', async (t) => {
   const query: unknown = Reflect.get(pg.Client.prototype, 'query');

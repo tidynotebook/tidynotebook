@@ -504,7 +504,7 @@ export function createExportHandlers(
       }
       // Fastify destroys the HTTP response if the archive stream fails after headers.
       const { signal, release } = lease;
-      const body = addAbortSignal(signal, new PassThrough());
+      const body = new PassThrough();
       const disconnected = addAbortListener(signal, () => {
         if (reply.raw.headersSent) reply.raw.destroy();
       });
@@ -525,6 +525,7 @@ export function createExportHandlers(
           await releaseExport();
           throw error;
         }
+        addAbortSignal(signal, body);
         void pipeline(zipArchive(plan.content(lease)), body, { signal }).catch(
           () => undefined,
         );

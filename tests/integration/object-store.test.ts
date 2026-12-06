@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import {
+import fs, {
   mkdir,
   mkdtemp,
   readdir,
@@ -17,6 +17,7 @@ import {
   rm,
   writeFile,
 } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import { createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -25,6 +26,7 @@ import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { CompleteMultipartUploadCommand, S3Client } from '@aws-sdk/client-s3';
 import {
+  accountImportPrefix,
   attachmentKey,
   BodyLengthError,
   importKey,
@@ -491,6 +493,98 @@ await test(
     }
   },
 );
+
+await test('prefix removal hides a completed filesystem archive while retaining metadata', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-prefix-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const store = openFileObjectStore(root);
+  const accountId = randomUUID();
+  const key = importKey(randomUUID(), accountId, randomUUID());
+  await store.startUpload(key, 3);
+  await store.writePart(key, 1, Readable.from([Buffer.from('zip')]), 3);
+  const parts = await store.listParts(key);
+  assert.ok(parts);
+  assert.equal(await store.completeUpload(key, parts), 'completed');
+  const open = await store.openLocalArchive?.(key);
+  assert.ok(open);
+  await open.close();
+  await store.removePrefix(accountImportPrefix(accountId));
+  assert.equal(await store.read(key), null);
+  assert.equal(await store.size(key), null);
+  assert.equal(await store.declaredSize(key), 3);
+});
+
+await test(
+  'a concurrent filesystem completion verifies the winner after the parts move',
+  { timeout: 5_000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-recheck-'));
+    const store = openFileObjectStore(root);
+    const key = importKey(randomUUID(), randomUUID(), randomUUID());
+    const paused = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    t.after(async () => {
+      resume.resolve();
+      t.mock.restoreAll();
+      syncBuiltinESMExports();
+      await rm(root, { recursive: true, force: true });
+    });
+    await store.startUpload(key, 3);
+    await store.writePart(key, 1, Readable.from([Buffer.from('zip')]), 3);
+    const parts = await store.listParts(key);
+    assert.ok(parts);
+    const open = fs.open;
+    let blocked = false;
+    t.mock.method(fs, 'open', async (...args: Parameters<typeof open>) => {
+      if (
+        !blocked &&
+        typeof args[0] === 'string' &&
+        args[0].endsWith('/part-00001')
+      ) {
+        blocked = true;
+        paused.resolve();
+        await resume.promise;
+      }
+      return open(...args);
+    });
+    syncBuiltinESMExports();
+    const waiting = store.completeUpload(key, parts);
+    try {
+      await paused.promise;
+      assert.equal(await store.completeUpload(key, parts), 'completed');
+      resume.resolve();
+      assert.equal(await waiting, 'completed');
+    } finally {
+      resume.resolve();
+      await waiting.catch(() => undefined);
+    }
+  },
+);
+
+await test('a cancelled filesystem join removes its staged candidate and keeps the parts', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-candidate-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const controller = new AbortController();
+  const cancelled = new Error('The archive lease was lost.');
+  const store = openFileObjectStore(root, {
+    onArchiveStaged: () => {
+      controller.abort(cancelled);
+      return Promise.resolve();
+    },
+  });
+  const key = importKey(randomUUID(), randomUUID(), randomUUID());
+  await store.startUpload(key, 3);
+  await store.writePart(key, 1, Readable.from([Buffer.from('zip')]), 3);
+  const parts = await store.listParts(key);
+  assert.ok(parts);
+  await assert.rejects(
+    store.completeUpload(key, parts, controller.signal),
+    cancelled,
+  );
+  assert.deepEqual(await store.listParts(key), parts);
+  const entries = await readdir(join(root, 'uploads'), { recursive: true });
+  assert.ok(entries.every((entry) => !entry.includes('archive-')));
+});
 
 await test('an aborted local join keeps the parts for the next attempt', async () => {
   const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-abort-'));

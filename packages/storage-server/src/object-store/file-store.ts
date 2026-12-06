@@ -127,15 +127,6 @@ export function openFileObjectStore(
     }
   }
 
-  async function storedPath(key: string): Promise<string> {
-    if (key.startsWith('staging/imports/') && key.split('/').length === 5) {
-      const folder = completedFolder(uploadFolder(key));
-      const winner = await selectedArchive(folder);
-      if (winner !== null) return join(folder, basename(winner));
-    }
-    return pathOf(key);
-  }
-
   async function retireParts(
     folder: string,
     completed: string,
@@ -161,7 +152,8 @@ export function openFileObjectStore(
     for (const name of await readdir(completed)) {
       if (
         partNumberOf(name) !== null ||
-        (name.startsWith('archive-') && name !== winner)
+        name.startsWith('archive-') ||
+        name === 'archive'
       )
         await rm(join(completed, name), { force: true });
     }
@@ -261,19 +253,29 @@ export function openFileObjectStore(
     },
 
     async read(key) {
-      const path = await storedPath(key);
+      const path = pathOf(key);
       const found = await statOf(path);
       if (found === null || !found.isFile()) return null;
       return createReadStream(path);
     },
 
+    async openLocalArchive(key, signal) {
+      signal?.throwIfAborted();
+      try {
+        return await open(pathOf(key), 'r');
+      } catch (error) {
+        if (isMissing(error)) return null;
+        throw error;
+      }
+    },
+
     async size(key) {
-      const found = await statOf(await storedPath(key));
+      const found = await statOf(pathOf(key));
       return found !== null && found.isFile() ? found.size : null;
     },
 
     async copy(from, to, signal) {
-      const source = await storedPath(from);
+      const source = pathOf(from);
       const target = pathOf(to);
       await mkdir(dirname(target), { recursive: true });
       signal?.throwIfAborted();
@@ -304,9 +306,7 @@ export function openFileObjectStore(
     },
 
     async remove(key) {
-      const stored = await storedPath(key);
-      await rm(stored, { force: true });
-      if (stored !== pathOf(key)) await rm(pathOf(key), { force: true });
+      await rm(pathOf(key), { force: true });
     },
 
     async removePrefix(prefix) {
@@ -390,16 +390,14 @@ export function openFileObjectStore(
       const target = pathOf(key);
       const ordered = [...parts].sort((a, b) => a.partNumber - b.partNumber);
       const existing = async () => {
-        const winner = await selectedArchive(completed);
         if (
-          winner === null &&
-          ((await statOf(join(folder, 'key'))) !== null ||
-            !(await statOf(target))?.isFile())
+          !(await statOf(target))?.isFile() ||
+          ((await statOf(completed)) === null &&
+            (await statOf(join(folder, 'key'))) !== null)
         )
           return null;
-        const source = winner === null ? target : join(completed, winner);
         for (const expected of [ordered, ...(completion?.previousParts ?? [])])
-          if (await matchesArchive(source, expected, signal))
+          if (await matchesArchive(target, expected, signal))
             return 'completed';
         return 'corrupt';
       };
@@ -412,13 +410,16 @@ export function openFileObjectStore(
         await retireParts(folder, completed, target);
         return (await existing()) ?? 'missing';
       }
-      if ((await statOf(join(folder, 'key'))) === null) return 'missing';
+      if ((await statOf(join(folder, 'key'))) === null)
+        return (await existing()) ?? 'missing';
       // Each part opens first, and its tag is read from that open file, so
       // a part sent again, which moves another file to the same name, cannot
       // put other bytes in the join than the bytes that the caller checked.
       const handles: FileHandle[] = [];
       const temporary = join(scratch, `object-${randomUUID()}`);
       const candidate = `archive-${randomUUID()}`;
+      let staged = false;
+      let selected = false;
       try {
         for (const part of ordered) {
           signal?.throwIfAborted();
@@ -426,7 +427,7 @@ export function openFileObjectStore(
           try {
             handle = await open(join(folder, partName(part.partNumber)), 'r');
           } catch (error) {
-            if (isMissing(error)) return 'changed';
+            if (isMissing(error)) return (await existing()) ?? 'changed';
             throw error;
           }
           handles.push(handle);
@@ -470,9 +471,9 @@ export function openFileObjectStore(
           return 'completed';
         }
         await rename(temporary, join(folder, candidate));
+        staged = true;
         await options.onArchiveStaged?.();
         signal?.throwIfAborted();
-        let selected = false;
         try {
           // Creating a link is exclusive. A late join cannot replace the winner.
           await symlink(candidate, join(folder, 'archive'));
@@ -502,6 +503,10 @@ export function openFileObjectStore(
         throw error;
       } finally {
         for (const handle of handles) await handle.close();
+        if (staged && !selected) {
+          await rm(join(folder, candidate), { force: true });
+          await rm(join(completed, candidate), { force: true });
+        }
       }
     },
 
