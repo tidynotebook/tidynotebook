@@ -130,7 +130,6 @@ import {
   skippedFiles,
   utf8Bytes,
   type ArchiveLinks,
-  type SkippedFiles,
 } from './import-layout.ts';
 import { readText } from './files.ts';
 import {
@@ -572,8 +571,8 @@ type ImportPlan = {
   readonly images: readonly CheckedImage[];
   /** The pictures that move and the wiki links of the archive (record 0172). */
   readonly links: ArchiveLinks;
-  /** The files of the archive that the import leaves out (record 0172). */
-  readonly skipped: SkippedFiles;
+  readonly committed: number;
+  readonly result: ArchiveImportResult;
 };
 
 /**
@@ -588,6 +587,7 @@ async function checkArchive(
   entries: readonly ArchiveEntry[],
   context: ImportContext,
   attachmentBytes: number,
+  progress: ArchiveImportProgress | null,
 ): Promise<ImportPlan> {
   const noteEntries: { entry: ArchiveEntry; path: string }[] = [];
   const imageEntries: { entry: ArchiveEntry; type: string }[] = [];
@@ -606,7 +606,6 @@ async function checkArchive(
       left.push(entry.path);
       continue;
     }
-    checkEntrySize(entry, attachmentBytes);
     // A note has no media type and a picture has one, as the role reads it.
     const type = mediaType(entry.path);
     if (type === null)
@@ -641,19 +640,39 @@ async function checkArchive(
       throw new InvalidContentError('The archive holds one path twice.');
     seen.add(path);
   }
+  const total = noteEntries.length + imageChecks.length;
+  if (progress && progress.total !== total)
+    throw new ArchiveRefusedError(
+      'archive_invalid',
+      'The archive no longer matches the import checkpoint.',
+    );
+  // The intake is immutable. Each commit consumes a prefix in archive order,
+  // with notes first. The workspace can change without changing that order.
+  const committed = progress?.files ?? 0;
+  const remainingNotes = noteEntries.slice(committed);
+  const remainingImages = imageChecks.slice(
+    Math.max(0, committed - noteEntries.length),
+  );
+  for (const { entry } of remainingNotes)
+    checkEntrySize(entry, attachmentBytes);
+  for (const { checked } of remainingImages)
+    checkEntrySize(checked.entry, attachmentBytes);
   const taken = await livePaths(
     context.store,
     context.actor,
     context.workspaceId,
   );
-  if ([...seen].some((path) => taken.has(path)))
+  if (
+    remainingNotes.some(({ path }) => taken.has(path)) ||
+    remainingImages.some(({ checked }) => taken.has(checked.path))
+  )
     throw new DomainProblemError({ code: 'path_conflict', fileIds: [] });
   const links = archiveLinks(
     noteEntries.map((note) => note.path),
     placed,
   );
   const notes: CheckedEntry[] = [];
-  for (const note of noteEntries) {
+  for (const note of remainingNotes) {
     // The text that the commit takes is the text that this check parses and
     // the room of the workspace counts.
     const text = importedNoteText(
@@ -674,7 +693,7 @@ async function checkArchive(
     notes.push({ ...note, bytes: utf8Bytes(text) });
   }
   const images: CheckedImage[] = [];
-  for (const { checked, type } of imageChecks)
+  for (const { checked, type } of remainingImages)
     images.push(
       await inspectEntry(source, checked, type, context.scratch, context.lease),
     );
@@ -693,7 +712,17 @@ async function checkArchive(
   );
   if (charge > room)
     throw new DomainProblemError({ code: 'quota', fileIds: [] });
-  return { notes, images, links, skipped: skippedFiles(left) };
+  return {
+    notes,
+    images,
+    links,
+    committed,
+    result: {
+      notes: noteEntries.length,
+      attachments: imageEntries.length,
+      skipped: skippedFiles(left),
+    },
+  };
 }
 
 /** The phrase of a count of files, for example `1 file` and `3 files`. */
@@ -720,13 +749,9 @@ async function commitArchive(
   context: ImportContext,
   importId?: string,
 ): Promise<ArchiveImportResult> {
-  const total = plan.notes.length + plan.images.length;
+  const { result } = plan;
+  const total = result.notes + result.attachments;
   const { store, lease, actor, workspaceId } = context;
-  const result = {
-    notes: plan.notes.length,
-    attachments: plan.images.length,
-    skipped: plan.skipped,
-  };
   if (total === 0) {
     if (importId === undefined) return result;
     try {
@@ -748,7 +773,7 @@ async function commitArchive(
     }
     return result;
   }
-  let done = 0;
+  let done = plan.committed;
   function checkpoint(batchSize: number): ImportCheckpoint | undefined {
     if (importId === undefined) return undefined;
     const files = done + batchSize;
@@ -774,7 +799,12 @@ async function commitArchive(
       done += 1;
     }
   } catch (error) {
-    if (done === 0 || error instanceof ArchiveCommitUnknownError) throw error;
+    if (
+      importId !== undefined ||
+      done === 0 ||
+      error instanceof ArchiveCommitUnknownError
+    )
+      throw error;
     throw incompleteImport({ files: done, total });
   }
   return result;
@@ -1121,10 +1151,9 @@ export function createImportHandlers(
           { readOnly: true },
         );
       async function savedOrNotFound(): Promise<HandlerResult> {
-        const { result, upload } = await importStatus();
+        const { result } = await importStatus();
         if (result)
           return { status: 200, mediaType: 'application/json', body: result };
-        if (upload?.progress) throw incompleteImport(upload.progress);
         throw noImport();
       }
       const initialStatus = await importStatus();
@@ -1139,16 +1168,12 @@ export function createImportHandlers(
       // An open upload states its parts. An upload that a refusal below
       // stopped after the join is one object of the store already.
       // The parts make the archive that the start declared, or nothing.
-      let size = 0;
-      if (!initialStatus.upload?.progress) {
-        const storedSize = await readImportStorage(
-          async () =>
-            (await attachments.objects.declaredSize(key)) ??
-            (await attachments.objects.size(key)),
-        );
-        if (storedSize === null) return savedOrNotFound();
-        size = storedSize;
-      }
+      const size = await readImportStorage(
+        async () =>
+          (await attachments.objects.declaredSize(key)) ??
+          (await attachments.objects.size(key)),
+      );
+      if (size === null) return savedOrNotFound();
       const lease = await reserveArchiveJob(jobs, reply, actor.accountId, size);
       const attemptKey = importAttemptKey(
         workspaceId,
@@ -1166,12 +1191,6 @@ export function createImportHandlers(
         const { result: saved, upload } = await importStatus();
         if (saved)
           return { status: 200, mediaType: 'application/json', body: saved };
-        if (upload?.progress) {
-          // A previous job wrote files. Its paths can now refer to other files.
-          sessionId = upload.sessionId;
-          terminal = !upload.closed;
-          throw incompleteImport(upload.progress);
-        }
         if (upload?.closed) throw noImport();
         lease.assertHeld();
         const useIntake = archiveIntakeV2 || upload !== null;
@@ -1272,6 +1291,7 @@ export function createImportHandlers(
             entries,
             context,
             limits.attachmentBytes,
+            upload?.progress ?? null,
           );
           lease.assertHeld();
           const result = await commitArchive(
@@ -1346,14 +1366,15 @@ export function createImportHandlers(
         const removeIntake = async () => {
           if (terminal) {
             try {
-              await store.transact(
+              const closed = await store.transact(
                 actor,
                 workspaceId,
-                (tx) => tx.archiveImports().close(importId),
+                (tx) => tx.archiveImports().closeUnstarted(importId),
                 {
                   archiveFence: lease,
                 },
               );
+              if (!closed) return;
             } catch {
               request.log.warn(
                 'The server could not queue removal of the import intake.',

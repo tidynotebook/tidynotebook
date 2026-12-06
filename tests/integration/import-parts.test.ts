@@ -504,7 +504,7 @@ await test('an expired import can commit while the row blocks takeover', async (
   await coordination.releaseArchiveJob(next);
 });
 
-await test('retry after a non-final import commit never replays a moved note', async (t) => {
+await test('a stopped import resumes after a moved note and saves the full result', async (t) => {
   const originalPath = 'stopped-import.md';
   const movedPath = 'moved-import.md';
   const imagePath = 'attachments/stopped-import.png';
@@ -516,9 +516,11 @@ await test('retry after a non-final import commit never replays a moved note', a
   const archive = storedArchive([
     [originalPath, '# Imported\n'],
     [imagePath, image],
+    ['skipped.csv', 'a,b\n'],
   ]);
   const importId = (await start(archive.length)).data?.importId ?? '';
   const path = { workspaceId, importId };
+  const intake = importKey(workspaceId, accountId, importId);
   assert.equal((await part(importId, 1, archive)).error, undefined);
   const admin = new pg.Pool({ connectionString: database.migrationUrl });
   t.after(() => admin.end());
@@ -584,35 +586,52 @@ await test('retry after a non-final import commit never replays a moved note', a
       'update archive_jobs set expires_at = clock_timestamp() where account_id = $1',
       [accountId],
     );
+    assert.equal(await objects.size(intake), archive.length);
+    const abandoned = await attemptObjects(importId);
+    assert.equal(abandoned.length, 1);
+    const room = attachments.workspaceRoom.bind(attachments);
+    let outOfRoom = true;
+    t.mock.method(
+      attachments,
+      'workspaceRoom',
+      (...args: Parameters<typeof room>) => {
+        if (!outOfRoom) return room(...args);
+        outOfRoom = false;
+        return Promise.resolve(0n);
+      },
+    );
+    const refused = await completeWorkspaceImport({ headers, path });
+    assert.equal(readProperty(refused.error, 'code'), 'quota_exceeded');
+    assert.equal(await objects.size(intake), archive.length);
+    assert.deepEqual(await attemptObjects(importId), abandoned);
     const retried = await completeWorkspaceImport({ headers, path });
-    assert.equal(responseOf(retried.response).status, 503);
-    assert.equal(readProperty(retried.error, 'code'), 'import_incomplete');
-    assert.match(
-      String(readProperty(retried.error, 'detail')),
-      /1 file of 2 came in/,
+    assert.equal(responseOf(retried.response).status, 200);
+    assert.deepEqual(retried.data, {
+      notes: 1,
+      attachments: 1,
+      skipped: { files: 1, kinds: ['csv'] },
+    });
+    assert.equal(await objects.size(intake), null);
+    // The interrupted request cannot clean up its own copy after a crash.
+    assert.deepEqual(await attemptObjects(importId), abandoned);
+    const cleanup = createObjectCleanup(
+      objects,
+      join(storageRoot, 'tmp'),
+      coordination,
     );
-    assert.equal(
-      await objects.size(importKey(workspaceId, accountId, importId)),
-      null,
-    );
+    await cleanup(new Date(Date.now() + 2 * 60 * 60 * 1_000));
+    assert.deepEqual(await attemptObjects(importId), []);
     const again = await completeWorkspaceImport({ headers, path });
-    assert.equal(responseOf(again.response).status, 503);
-    assert.equal(readProperty(again.error, 'code'), 'import_incomplete');
-    assert.equal(
-      readProperty(again.error, 'detail'),
-      readProperty(retried.error, 'detail'),
-    );
+    assert.equal(responseOf(again.response).status, 200);
+    assert.deepEqual(again.data, retried.data);
     const listed = (await filesInWorkspace()).data?.files;
     assert.ok(listed);
     assert.equal(
       listed.find((entry) => entry.path === movedPath)?.fileId,
       imported.fileId,
     );
-    assert.ok(
-      !listed.some(
-        (entry) => entry.path === originalPath || entry.path === imagePath,
-      ),
-    );
+    assert.ok(!listed.some((entry) => entry.path === originalPath));
+    assert.equal(listed.filter((entry) => entry.path === imagePath).length, 1);
   } finally {
     finishFirstRequest.resolve();
     await first;

@@ -11,23 +11,31 @@ export function archiveImportRepository({
   actor,
   workspaceId,
 }: RepositoryContext): ArchiveImportRepository {
-  async function close(importId: string): Promise<void> {
-    await client.query(
+  async function close(
+    importId: string,
+    unstartedOnly: boolean,
+  ): Promise<boolean> {
+    const { rows } = await client.query<{ closed: boolean }>(
       `with closed as (
          update public.archive_import_uploads set closed = true, parts = null, previous_parts = '[]', generation = null
-           where workspace_id = $1 and account_id = $2 and import_id = $3 returning session_id
+           where workspace_id = $1 and account_id = $2 and import_id = $3
+             and (not $5 or committed_files = 0) returning session_id
+       ), queued as (
+         insert into public.archive_import_deletes (workspace_id, account_id, object_key, action, session_id, due_at)
+         select $1, $2, $4, action, case when action = 'session' then session_id end,
+           clock_timestamp() + interval '1 hour' from closed, unnest(array['session','marker','object']) as action
+         on conflict do nothing
        )
-       insert into public.archive_import_deletes (workspace_id, account_id, object_key, action, session_id, due_at)
-       select $1, $2, $4, action, case when action = 'session' then session_id end,
-         clock_timestamp() + interval '1 hour' from closed, unnest(array['session','marker','object']) as action
-       on conflict do nothing`,
+       select exists (select 1 from closed) as closed`,
       [
         workspaceId,
         actor.accountId,
         importId,
         importKey(workspaceId, actor.accountId, importId),
+        unstartedOnly,
       ],
     );
+    return rows[0]?.closed ?? false;
   }
 
   return {
@@ -84,7 +92,7 @@ export function archiveImportRepository({
       );
       return rows[0]?.generation ?? null;
     },
-    close,
+    closeUnstarted: (importId) => close(importId, true),
     async result(importId) {
       const {
         rows: [row],
@@ -134,7 +142,7 @@ export function archiveImportRepository({
           result.skipped.kinds,
         ],
       );
-      await close(importId);
+      await close(importId, false);
     },
   };
 }
