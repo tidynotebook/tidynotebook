@@ -228,8 +228,13 @@ async function livePaths(
   store: WorkspaceStore,
   actor: Actor,
   workspaceId: string,
-): Promise<Set<string>> {
+  importedNoteIds: ArchiveImportProgress['noteIds'] | undefined,
+): Promise<{ paths: Set<string>; movedNotes: Map<string, string> }> {
+  const archivePathsById = new Map(
+    Object.entries(importedNoteIds ?? {}).map(([path, id]) => [id, path]),
+  );
   const paths = new Set<string>();
+  const movedNotes = new Map<string, string>();
   let cursor: string | null = null;
   for (;;) {
     const page = await listFiles(store, actor, workspaceId, {
@@ -238,8 +243,13 @@ async function livePaths(
       sort: 'path',
     });
     if (!page.ok) throw new DomainProblemError(page.error);
-    for (const file of page.value.files) paths.add(file.path);
-    if (page.value.nextCursor === null) return paths;
+    for (const file of page.value.files) {
+      paths.add(file.path);
+      const originalPath = archivePathsById.get(file.fileId);
+      if (originalPath !== undefined && originalPath !== file.path)
+        movedNotes.set(originalPath, file.path);
+    }
+    if (page.value.nextCursor === null) return { paths, movedNotes };
     cursor = page.value.nextCursor;
   }
 }
@@ -390,15 +400,18 @@ async function importAttachment(
 
 type ImportCheckpoint = {
   readonly id: string;
+  readonly previousFiles: number;
+  readonly archiveDigest: string;
 } & (
   | { readonly result: ArchiveImportResult }
-  | { readonly previousFiles: number; readonly progress: ArchiveImportProgress }
+  | { readonly progress: Omit<ArchiveImportProgress, 'noteIds'> }
 );
 
 async function commitImportChangeset(
   input: ChangesetInput,
   context: ImportContext,
   checkpoint?: ImportCheckpoint,
+  noteIds?: ArchiveImportProgress['noteIds'],
 ): Promise<void> {
   const { store, actor, workspaceId, lease } = context;
   const digest = `workspace-import-${input.mutationId}`;
@@ -413,6 +426,17 @@ async function commitImportChangeset(
         actor,
         workspaceId,
         async (tx) => {
+          const imports = tx.archiveImports();
+          if (
+            checkpoint &&
+            checkpoint.previousFiles > 0 &&
+            !(await imports.matchesProgress(
+              checkpoint.id,
+              checkpoint.previousFiles,
+              checkpoint.archiveDigest,
+            ))
+          )
+            throw changedArchive();
           const value = await run(tx);
           if (
             checkpoint &&
@@ -421,7 +445,6 @@ async function commitImportChangeset(
             'ok' in value &&
             value.ok === true
           ) {
-            const imports = tx.archiveImports();
             if ('result' in checkpoint)
               await imports.saveResult(checkpoint.id, checkpoint.result);
             else
@@ -429,6 +452,7 @@ async function commitImportChangeset(
                 checkpoint.id,
                 checkpoint.previousFiles,
                 checkpoint.progress,
+                noteIds,
               );
           }
           return value;
@@ -498,6 +522,7 @@ async function importNoteBatch(
   const { workspaceId } = context;
   const revisions: ChangesetInput['revisions'][number][] = [];
   const expectedHeads: Record<string, null> = {};
+  const noteIds: Record<string, string> = {};
   for (const note of notes) {
     const text = importedNoteText(
       (await readArchiveEntry(source, note.entry)).toString('utf8'),
@@ -505,6 +530,7 @@ async function importNoteBatch(
       links,
     );
     const fileId = randomUUID();
+    noteIds[note.path] = fileId;
     const built = createFileChangeset({
       workspaceId,
       fileId,
@@ -529,7 +555,7 @@ async function importNoteBatch(
     expectedHeads,
     revisions,
   };
-  await commitImportChangeset(input, context, checkpoint);
+  await commitImportChangeset(input, context, checkpoint, noteIds);
 }
 
 /** The files of an archive, checked, or the refusal that names the cause. */
@@ -552,6 +578,30 @@ async function readDirectory(
       'The file is not a zip archive that this server can read.',
     );
   }
+}
+
+function changedArchive(): ArchiveRefusedError {
+  return new ArchiveRefusedError(
+    'archive_invalid',
+    'The ZIP archive no longer matches the import checkpoint.',
+  );
+}
+
+/** Fingerprints the private attempt copy shared by every batch of this request. */
+async function archiveDigest(
+  source: ArchiveSource,
+  lease: ArchiveJobLease,
+): Promise<string> {
+  const hash = createHash('sha256');
+  for (let offset = 0; offset < source.size; offset += mebibyte) {
+    lease.assertHeld();
+    const length = Math.min(mebibyte, source.size - offset);
+    const bytes = await source.read(offset, length);
+    if (bytes.length !== length) throw changedArchive();
+    hash.update(bytes);
+  }
+  lease.assertHeld();
+  return hash.digest('hex');
 }
 
 /** What one import works on. */
@@ -641,11 +691,7 @@ async function checkArchive(
     seen.add(path);
   }
   const total = noteEntries.length + imageChecks.length;
-  if (progress && progress.total !== total)
-    throw new ArchiveRefusedError(
-      'archive_invalid',
-      'The archive no longer matches the import checkpoint.',
-    );
+  if (progress && progress.total !== total) throw changedArchive();
   // The intake is immutable. Each commit consumes a prefix in archive order,
   // with notes first. The workspace can change without changing that order.
   const committed = progress?.files ?? 0;
@@ -657,10 +703,11 @@ async function checkArchive(
     checkEntrySize(entry, attachmentBytes);
   for (const { checked } of remainingImages)
     checkEntrySize(checked.entry, attachmentBytes);
-  const taken = await livePaths(
+  const { paths: taken, movedNotes } = await livePaths(
     context.store,
     context.actor,
     context.workspaceId,
+    progress?.noteIds,
   );
   if (
     remainingNotes.some(({ path }) => taken.has(path)) ||
@@ -670,6 +717,7 @@ async function checkArchive(
   const links = archiveLinks(
     noteEntries.map((note) => note.path),
     placed,
+    movedNotes,
   );
   const notes: CheckedEntry[] = [];
   for (const note of remainingNotes) {
@@ -733,7 +781,7 @@ function filePhrase(count: number): string {
 function incompleteImport({
   files,
   total,
-}: ArchiveImportProgress): ImportIncompleteError {
+}: Pick<ArchiveImportProgress, 'files' | 'total'>): ImportIncompleteError {
   return new ImportIncompleteError(
     `${filePhrase(files)} of ${String(total)} came in before the import stopped, and they stay in the workspace. Import a zip file of the other files to finish.`,
   );
@@ -747,25 +795,25 @@ async function commitArchive(
   source: ArchiveSource,
   plan: ImportPlan,
   context: ImportContext,
-  importId?: string,
+  intake?: { readonly id: string; readonly digest: string },
 ): Promise<ArchiveImportResult> {
   const { result } = plan;
   const total = result.notes + result.attachments;
   const { store, lease, actor, workspaceId } = context;
   if (total === 0) {
-    if (importId === undefined) return result;
+    if (intake === undefined) return result;
     try {
       await store.transact(
         actor,
         workspaceId,
-        (tx) => tx.archiveImports().saveResult(importId, result),
+        (tx) => tx.archiveImports().saveResult(intake.id, result),
         { archiveFence: lease },
       );
     } catch (error) {
       if (!(error instanceof ArchiveCommitUnknownError)) throw error;
       const saved = await store
         .transact(actor, workspaceId, (tx) =>
-          tx.archiveImports().result(importId),
+          tx.archiveImports().result(intake.id),
         )
         .catch(() => null);
       if (saved === null) throw error;
@@ -775,11 +823,13 @@ async function commitArchive(
   }
   let done = plan.committed;
   function checkpoint(batchSize: number): ImportCheckpoint | undefined {
-    if (importId === undefined) return undefined;
+    if (intake === undefined) return undefined;
+    const { id, digest } = intake;
     const files = done + batchSize;
+    const base = { id, previousFiles: done, archiveDigest: digest };
     return files === total
-      ? { id: importId, result }
-      : { id: importId, previousFiles: done, progress: { files, total } };
+      ? { ...base, result }
+      : { ...base, progress: { files, total, digest } };
   }
   try {
     for (const batch of noteBatches(plan.notes)) {
@@ -800,7 +850,7 @@ async function commitArchive(
     }
   } catch (error) {
     if (
-      importId !== undefined ||
+      intake !== undefined ||
       done === 0 ||
       error instanceof ArchiveCommitUnknownError
     )
@@ -1278,6 +1328,11 @@ export function createImportHandlers(
           if (written !== size) throw partsRefused();
           const source = fileSource(handle, size);
           const entries = await readDirectory(source);
+          const digest = useIntake
+            ? await archiveDigest(source, lease)
+            : undefined;
+          const progress = upload?.progress ?? null;
+          if (progress && progress.digest !== digest) throw changedArchive();
           const context = {
             actor,
             workspaceId,
@@ -1291,14 +1346,14 @@ export function createImportHandlers(
             entries,
             context,
             limits.attachmentBytes,
-            upload?.progress ?? null,
+            progress,
           );
           lease.assertHeld();
           const result = await commitArchive(
             source,
             plan,
             context,
-            useIntake ? importId : undefined,
+            digest === undefined ? undefined : { id: importId, digest },
           );
           committed = useIntake;
           return {

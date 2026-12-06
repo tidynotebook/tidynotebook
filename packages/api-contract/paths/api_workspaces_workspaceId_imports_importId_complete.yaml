@@ -20,7 +20,9 @@ post:
     checked before the first commit. With resumable archive intake enabled,
     each batch saves a checkpoint with its workspace changes. Completing
     the same import again skips committed files and imports the remaining
-    files. Each completion uses its own ZIP copy. The server keeps the
+    files. A changed ZIP after a checkpoint returns 422 archive_invalid
+    before the server writes any more files. Each completion uses its own
+    ZIP copy. The server keeps the
     staged archive after temporary storage failures and after a partial
     commit, until the import succeeds, is cancelled or expires. If the
     server cannot confirm a commit, it answers 503 import_commit_unknown.

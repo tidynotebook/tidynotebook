@@ -144,7 +144,7 @@ export function placedPictures(
 
 /** What the notes of one archive need to rewrite their links. */
 export type ArchiveLinks = {
-  /** The pictures that moved, from the path of the archive to the new one. */
+  /** The files whose workspace paths differ from their archive paths. */
   readonly moved: ReadonlyMap<string, string>;
   /** The resolver of the wiki links of the archive. */
   readonly resolve: WikiResolver;
@@ -161,8 +161,9 @@ export type ArchiveLinks = {
 export function archiveLinks(
   notes: readonly string[],
   pictures: ReadonlyMap<string, string>,
+  movedNotes: ReadonlyMap<string, string> = new Map(),
 ): ArchiveLinks {
-  const moved = new Map<string, string>();
+  const moved = new Map(movedNotes);
   for (const [from, to] of pictures) if (from !== to) moved.set(from, to);
   const resolveInArchive = wikiLinkResolver([...notes, ...pictures.keys()]);
   return {

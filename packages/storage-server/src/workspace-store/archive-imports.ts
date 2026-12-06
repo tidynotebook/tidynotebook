@@ -17,7 +17,7 @@ export function archiveImportRepository({
   ): Promise<boolean> {
     const { rows } = await client.query<{ closed: boolean }>(
       `with closed as (
-         update public.archive_import_uploads set closed = true, parts = null, previous_parts = '[]', generation = null
+         update public.archive_import_uploads set closed = true, parts = null, previous_parts = '[]', generation = null, note_ids = '{}'
            where workspace_id = $1 and account_id = $2 and import_id = $3
              and (not $5 or committed_files = 0) returning session_id
        ), queued as (
@@ -49,7 +49,8 @@ export function archiveImportRepository({
             'skipped', jsonb_build_object('files', skipped_files, 'kinds', skipped_kinds))
            from public.archive_import_results where workspace_id = $1 and account_id = $2 and import_id = $3) as result,
           (select jsonb_build_object('parts', parts, 'previousParts', previous_parts, 'generation', generation, 'closed', closed, 'sessionId', session_id,
-            'progress', case when total_files is not null then jsonb_build_object('files', committed_files, 'total', total_files) end)
+            'progress', case when total_files is not null then jsonb_build_object('files', committed_files, 'total', total_files,
+              'digest', archive_digest, 'noteIds', note_ids) end)
            from public.archive_import_uploads where workspace_id = $1 and account_id = $2 and import_id = $3) as upload`,
         [workspaceId, actor.accountId, importId],
       );
@@ -112,9 +113,19 @@ export function archiveImportRepository({
         skipped: { files: row.skipped_files, kinds: row.skipped_kinds },
       };
     },
-    async recordProgress(importId, previousFiles, progress) {
+    async matchesProgress(importId, files, digest) {
       const { rowCount } = await client.query(
-        `update public.archive_import_uploads set committed_files = $5, total_files = $6
+        `select 1 from public.archive_import_uploads
+           where workspace_id = $1 and account_id = $2 and import_id = $3
+             and not closed and committed_files = $4 and archive_digest = $5`,
+        [workspaceId, actor.accountId, importId, files, digest],
+      );
+      return rowCount === 1;
+    },
+    async recordProgress(importId, previousFiles, progress, noteIds) {
+      const { rowCount } = await client.query(
+        `update public.archive_import_uploads set committed_files = $5, total_files = $6, archive_digest = $7,
+             note_ids = case when $8::jsonb is null then note_ids else note_ids || $8::jsonb end
            where workspace_id = $1 and account_id = $2 and import_id = $3
              and not closed and committed_files = $4 and (total_files is null or total_files = $6)`,
         [
@@ -124,6 +135,8 @@ export function archiveImportRepository({
           previousFiles,
           progress.files,
           progress.total,
+          progress.digest,
+          noteIds === undefined ? null : JSON.stringify(noteIds),
         ],
       );
       if (rowCount !== 1)

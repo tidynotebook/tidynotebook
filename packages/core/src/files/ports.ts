@@ -721,6 +721,8 @@ export type ArchiveImportPart = {
 export type ArchiveImportProgress = {
   readonly files: number;
   readonly total: number;
+  readonly digest: string;
+  readonly noteIds: Readonly<Record<string, string>>;
 };
 
 export type ArchiveImportUpload = {
@@ -755,10 +757,16 @@ export type ArchiveImportRepository = {
   queueAttemptDelete(importId: string, generation: string): Promise<void>;
   closeUnstarted(importId: string): Promise<boolean>;
   result(importId: string): Promise<ArchiveImportResult | null>;
+  matchesProgress(
+    importId: string,
+    files: number,
+    digest: string,
+  ): Promise<boolean>;
   recordProgress(
     importId: string,
     previousFiles: number,
-    progress: ArchiveImportProgress,
+    progress: Omit<ArchiveImportProgress, 'noteIds'>,
+    noteIds?: ArchiveImportProgress['noteIds'],
   ): Promise<void>;
   saveResult(importId: string, result: ArchiveImportResult): Promise<void>;
 };
