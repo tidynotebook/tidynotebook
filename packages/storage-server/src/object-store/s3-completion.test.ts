@@ -11,11 +11,15 @@ await test(
   { timeout: 5_000 },
   async (t) => {
     const key = importKey(randomUUID(), randomUUID(), randomUUID());
-    const parts = [{ partNumber: 1, size: 3, tag: 'etag' }];
+    const parts = [
+      { partNumber: 1, size: 3, tag: '"adcdbd79a8d84175c229b192aadc02f2"' },
+    ];
     const joined = Promise.withResolvers<void>();
     const disconnected = Promise.withResolvers<void>();
     let attempts = 0;
     let marker = true;
+    let intakeTag = '"7fc597a78db7a5e206de1a686677526c-1"';
+    const conditions: (string | undefined)[] = [];
     const server = createServer((request, response) => {
       switch (request.method) {
         case 'GET':
@@ -23,17 +27,23 @@ await test(
           else response.writeHead(404).end();
           break;
         case 'POST':
+          conditions.push(request.headers['if-none-match']);
           request.resume();
           if (++attempts === 1) {
             response.once('close', disconnected.resolve);
             request.once('end', joined.resolve);
-          } else {
+          } else if (attempts === 2) {
             response.writeHead(404, { 'content-type': 'application/xml' });
             response.end('<Error><Code>NoSuchUpload</Code></Error>');
+          } else {
+            response.writeHead(412, { 'content-type': 'application/xml' });
+            response.end('<Error><Code>PreconditionFailed</Code></Error>');
           }
           break;
         case 'HEAD':
-          response.writeHead(200, { 'content-length': '3' }).end();
+          response
+            .writeHead(200, { 'content-length': '3', etag: intakeTag })
+            .end();
           break;
         case 'DELETE':
           if (request.url?.includes('uploadId=')) {
@@ -77,6 +87,10 @@ await test(
     await disconnected.promise;
     assert.equal(marker, true);
     assert.equal(await store.completeUpload(key, parts), 'completed');
+    assert.equal(await store.completeUpload(key, parts), 'completed');
+    intakeTag = '"00000000000000000000000000000000-1"';
+    assert.equal(await store.completeUpload(key, parts), 'changed');
+    assert.deepEqual(conditions, ['*', '*', '*', '*']);
     assert.equal(marker, true);
     await store.abortUpload(key);
     assert.equal(marker, false);
