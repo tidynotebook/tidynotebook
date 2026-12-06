@@ -70,6 +70,7 @@ import {
   workspaceText,
   normalizePath,
   OperationalError,
+  readMutationReceipt,
   type Actor,
   type AttachmentMediaType,
   type ChangesetInput,
@@ -78,6 +79,7 @@ import {
 import { markdownLimits, parseMarkdown } from '@notesapp/markdown';
 import {
   accountImportPrefix,
+  ArchiveCommitUnknownError,
   BodyLengthError,
   importKey,
   isTemporaryObjectReadError,
@@ -322,7 +324,7 @@ async function importAttachment(
   image: CheckedImage,
   context: ImportContext,
 ): Promise<void> {
-  const { actor, workspaceId, store, attachments, lease } = context;
+  const { actor, workspaceId, attachments, lease } = context;
   const bytes = await readArchiveEntry(source, image.entry);
   const digest = createHash('sha256').update(bytes).digest('hex');
   if (digest !== image.digest)
@@ -373,13 +375,40 @@ async function importAttachment(
       clientTime: new Date().toISOString(),
     },
   });
-  const accepted = await commitChangeset(
-    store,
-    actor,
-    input,
-    `workspace-import-${input.mutationId}`,
-  );
-  if (!accepted.ok) throw new DomainProblemError(accepted.error);
+  await commitImportChangeset(input, context);
+}
+
+async function commitImportChangeset(
+  input: ChangesetInput,
+  context: ImportContext,
+): Promise<void> {
+  const { store, actor, workspaceId } = context;
+  const digest = `workspace-import-${input.mutationId}`;
+  try {
+    const accepted = await commitChangeset(store, actor, input, digest);
+    if (!accepted.ok) throw new DomainProblemError(accepted.error);
+  } catch (error) {
+    if (!(error instanceof ArchiveCommitUnknownError)) throw error;
+    // The fenced store takes the workspace lock again, so the receipt read
+    // runs after the original transaction has committed or rolled back.
+    const receipt = await readMutationReceipt(
+      store,
+      actor,
+      workspaceId,
+      input.mutationId,
+    ).catch(() => null);
+    if (receipt?.ok && receipt.value === null)
+      throw new OperationalError(
+        'unavailable',
+        'The import changeset was not saved.',
+      );
+    if (
+      !receipt?.ok ||
+      receipt.value?.digest !== digest ||
+      !receipt.value.outcome
+    )
+      throw error;
+  }
 }
 
 /** The batches of notes that the commits take, in archive order. */
@@ -412,7 +441,7 @@ async function importNoteBatch(
   links: ArchiveLinks,
   context: ImportContext,
 ): Promise<void> {
-  const { actor, workspaceId, store } = context;
+  const { workspaceId } = context;
   const revisions: ChangesetInput['revisions'][number][] = [];
   const expectedHeads: Record<string, null> = {};
   for (const note of notes) {
@@ -446,13 +475,7 @@ async function importNoteBatch(
     expectedHeads,
     revisions,
   };
-  const accepted = await commitChangeset(
-    store,
-    actor,
-    input,
-    `workspace-import-${input.mutationId}`,
-  );
-  if (!accepted.ok) throw new DomainProblemError(accepted.error);
+  await commitImportChangeset(input, context);
 }
 
 /** The files of an archive, checked, or the refusal that names the cause. */
@@ -633,6 +656,10 @@ async function commitArchive(
   const fencedStore: WorkspaceStore = {
     documents: store.documents,
     transact(actor, workspaceId, run, options) {
+      if (options?.readOnly)
+        throw new Error(
+          'An archive write fence requires a writable transaction.',
+        );
       return store.transact(actor, workspaceId, run, {
         ...options,
         archiveFence: lease,
@@ -653,7 +680,7 @@ async function commitArchive(
       done += 1;
     }
   } catch (error) {
-    if (done === 0) throw error;
+    if (done === 0 || error instanceof ArchiveCommitUnknownError) throw error;
     throw new ImportIncompleteError(
       `${filePhrase(done)} of ${String(total)} came in before the import stopped, and they stay in the workspace. Import a zip file of the other files to finish.`,
     );
@@ -1017,21 +1044,27 @@ export function createImportHandlers(
           });
         }
       } catch (error) {
+        if (error instanceof ArchiveCommitUnknownError) throw error;
         if (!(error instanceof ImportIncompleteError)) lease.assertHeld();
         removeArchive =
           joinedArchive && classifyError(error).code !== 'storage_unavailable';
         throw error;
       } finally {
         if (removeArchive) {
-          const removed = await Promise.allSettled([
-            attachments.objects.abortUpload(key),
-            attachments.objects.remove(key),
-          ]);
-          if (removed.some((result) => result.status === 'rejected')) {
-            request.log.warn(
-              'The server could not remove the imported archive.',
-            );
-          }
+          await lease
+            .clean(async () => {
+              const removed = await Promise.allSettled([
+                attachments.objects.abortUpload(key),
+                attachments.objects.remove(key),
+              ]);
+              if (removed.some((result) => result.status === 'rejected'))
+                throw new Error('The object store did not remove the archive.');
+            })
+            .catch(() => {
+              request.log.warn(
+                'The server could not remove the imported archive.',
+              );
+            });
         }
         const released = lease.release().catch(() => {
           request.log.warn(

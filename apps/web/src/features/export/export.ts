@@ -99,6 +99,8 @@ const importRefusals: Readonly<Record<string, string>> = {
     'The server has no room for this zip file now. Try again later, or ask the administrator for more room.',
   storage_unavailable:
     'The server storage is temporarily unavailable. Try the import again.',
+  import_commit_unknown:
+    'The server could not confirm which files were saved. Check the workspace before you import again.',
   // Record 0193. The cap holds until the next month in UTC.
   storage_busy:
     'The file storage of this server is busy this month. Imports start again next month. You can still write and save notes.',
@@ -120,7 +122,9 @@ export function importRefusalMessage(error: unknown): string {
   // The server states how many files came in, or which note it refused and
   // why, which only it knows.
   if (
-    (code === 'import_incomplete' || code === 'unrenderable_note') &&
+    (code === 'import_incomplete' ||
+      code === 'import_commit_unknown' ||
+      code === 'unrenderable_note') &&
     problemDetail(error) !== ''
   )
     return problemDetail(error);
@@ -397,6 +401,8 @@ export async function importAll(
     throw refuseImport(started.error);
   const { importId, partBytes } = started.data;
   const abandon = async (error: unknown): Promise<never> => {
+    if (problemCode(error) === 'import_commit_unknown')
+      throw refuseImport(error);
     // The removal is a courtesy: the daily cleanup of the server takes an
     // import that it leaves, so its own failure changes no answer.
     await abortWorkspaceImport({ path: { workspaceId, importId } }).catch(

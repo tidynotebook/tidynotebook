@@ -17,6 +17,7 @@ import {
   type UsageRefusal,
 } from '@notesapp/core';
 import {
+  ArchiveCommitUnknownError,
   writeRefusalCode,
   isDatabaseTimeout,
   isDatabaseUnavailable,
@@ -63,6 +64,7 @@ export type ProblemCode =
   | 'archive_jobs_busy'
   | 'storage_full'
   | 'import_incomplete'
+  | 'import_commit_unknown'
   | 'too_many_files'
   | 'unrenderable_note'
   | 'epoch_mismatch'
@@ -188,6 +190,7 @@ const titles: Readonly<Record<ProblemCode, string>> = {
     'The server runs as many imports and exports as it can now.',
   storage_full: 'The server has no room for this file now.',
   import_incomplete: 'The import stopped before every file came in.',
+  import_commit_unknown: 'The import result could not be confirmed.',
   too_many_files: 'The change rewrites more files than one request may hold.',
   unrenderable_note: 'The note cannot be read as Markdown.',
   quota_exceeded: 'The account has no room left for new content.',
@@ -1155,6 +1158,13 @@ export function classifyError(error: unknown): {
     return {
       status: 503,
       code: 'import_incomplete',
+      detail: error.message,
+      issues: [],
+    };
+  if (error instanceof ArchiveCommitUnknownError)
+    return {
+      status: 503,
+      code: 'import_commit_unknown',
       detail: error.message,
       issues: [],
     };

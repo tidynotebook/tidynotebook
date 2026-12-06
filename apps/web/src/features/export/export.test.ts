@@ -63,6 +63,7 @@ await test('each refusal of an import names its cause and the next step', () => 
     'unsupported_media_type',
     'quota_exceeded',
     'storage_unavailable',
+    'import_commit_unknown',
     'unrenderable_note',
     'request_timeout',
     'not_found',
@@ -243,6 +244,7 @@ await test('a completion stops trying after the last wait, and at a final refusa
     'archive_invalid',
     'path_conflict',
     'import_incomplete',
+    'import_commit_unknown',
   ]) {
     waits.length = 0;
     calls = 0;

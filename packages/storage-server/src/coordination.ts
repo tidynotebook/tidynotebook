@@ -17,6 +17,7 @@ import {
   type MonthlyUsageStore,
 } from '@notesapp/core';
 import pg from 'pg';
+import { holdArchiveJob } from './archive-job-fence.ts';
 import {
   databaseWorkloads,
   type ServerQueryLimits,
@@ -105,6 +106,12 @@ export type CoordinationHandle = MonthlyUsageStore & {
   renewArchiveJob(id: string, ttlMs: number): Promise<boolean>;
   /** Ends a job. Ending one that is gone does nothing. */
   releaseArchiveJob(id: string): Promise<void>;
+  /** Runs cleanup while the matching reservation still owns the archive. */
+  cleanArchiveJob(
+    id: string,
+    accountId: string,
+    run: () => Promise<void>,
+  ): Promise<void>;
   /** Closes every pooled connection. */
   close(): Promise<void>;
 };
@@ -390,6 +397,29 @@ export function openCoordination(
 
     async releaseArchiveJob(id) {
       await query('select notesapp_release_archive_job($1)', [id]);
+    },
+
+    async cleanArchiveJob(id, accountId, run) {
+      const client = await pool.connect().catch((error: unknown) => {
+        throw operational(error);
+      });
+      let discard = false;
+      try {
+        await client.query('begin');
+        const result = await client.query<{ held: boolean }>(holdArchiveJob, [
+          id,
+          accountId,
+        ]);
+        if (result.rows[0]?.held === true) await run();
+        await client.query('commit');
+      } catch (error) {
+        await client.query('rollback').catch(() => {
+          discard = true;
+        });
+        throw operational(error);
+      } finally {
+        client.release(discard);
+      }
     },
 
     async addUsage(entries) {

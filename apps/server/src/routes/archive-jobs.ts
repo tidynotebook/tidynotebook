@@ -54,6 +54,7 @@ export type ArchiveJobLease = ArchiveJobFence & {
   readonly otherDiskBytes: number;
   readonly signal: AbortSignal;
   readonly assertHeld: () => void;
+  readonly clean: (run: () => Promise<void>) => Promise<void>;
   readonly release: () => Promise<void>;
 };
 
@@ -86,6 +87,7 @@ export function coordinatedArchiveJobs(
     | 'reserveArchiveJob'
     | 'renewArchiveJob'
     | 'releaseArchiveJob'
+    | 'cleanArchiveJob'
     | 'runSerialized'
   >,
 ): ArchiveJobs {
@@ -207,6 +209,7 @@ export function coordinatedArchiveJobs(
         signal,
         assertHeld,
         lost,
+        clean: (run) => coordination.cleanArchiveJob(id, accountId, run),
         release: async () => {
           if (released) return;
           released = true;

@@ -721,6 +721,9 @@ export type TransactOptions = {
    * leaves this absent and keeps the default level.
    */
   readonly isolation?: 'repeatable-read';
+  /** A changeset updates many rows. A bulk read can return several documents. */
+  readonly workload?: 'changeset' | 'bulkRead';
+} &
   /**
    * True when the callback cannot change workspace state.
    *
@@ -728,11 +731,10 @@ export type TransactOptions = {
    * so independent readers can run together. PostgreSQL also rejects a write
    * if a caller marks a callback incorrectly.
    */
-  readonly readOnly?: true;
-  /** A changeset updates many rows. A bulk read can return several documents. */
-  readonly workload?: 'changeset' | 'bulkRead';
-  readonly archiveFence?: ArchiveJobFence;
-};
+  (
+    | { readonly readOnly: true; readonly archiveFence?: never }
+    | { readonly readOnly?: never; readonly archiveFence?: ArchiveJobFence }
+  );
 
 /** Opens one workspace transaction for a verified actor. */
 export type WorkspaceStore = {
