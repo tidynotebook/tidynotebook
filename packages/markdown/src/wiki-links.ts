@@ -25,7 +25,7 @@ import type { Nodes } from 'mdast';
 import { visit } from 'unist-util-visit';
 import { headingSlug } from './heading-slug.ts';
 import { parseMarkdown } from './parse.ts';
-import { portableLinkDestination } from './rewrite.ts';
+import { portableRelativePath } from './rewrite.ts';
 
 /** Resolves the target of one wiki link from one note, or answers `null`. */
 export type WikiResolver = (
@@ -72,9 +72,8 @@ export function standardNoteLink(
   targetPath: string,
   label: string,
   fragment = '',
-  insideTableCell = false,
 ): string {
-  return `[${noteLinkLabel(label)}](${portableLinkDestination(sourcePath, targetPath, fragment, insideTableCell)})`;
+  return `[${noteLinkLabel(label)}](${portableRelativePath(sourcePath, targetPath)}${fragment})`;
 }
 
 /** The folder segments of a stored path. */
@@ -296,7 +295,6 @@ function converted(
   sourcePath: string,
   resolve: WikiResolver,
   linkMissingNotes: boolean,
-  insideTableCell: boolean,
 ): string | null {
   const block = parts.heading.startsWith('^');
   const heading = block ? '' : parts.heading.trim();
@@ -319,7 +317,7 @@ function converted(
     const name = written.slice(written.lastIndexOf('/') + 1);
     const alt =
       parts.alias === '' || pictureSize.test(parts.alias) ? name : parts.alias;
-    return `!${standardNoteLink(sourcePath, path, alt, '', insideTableCell)}`;
+    return `!${standardNoteLink(sourcePath, path, alt)}`;
   }
   if (!path.endsWith('.md')) return null;
   const label =
@@ -328,7 +326,7 @@ function converted(
       : heading === ''
         ? written
         : `${written} > ${heading}`;
-  return standardNoteLink(sourcePath, path, label, fragment, insideTableCell);
+  return standardNoteLink(sourcePath, path, label, fragment);
 }
 
 /**
@@ -344,7 +342,6 @@ export function convertWikiLinks(
   sourcePath: string,
   resolve: WikiResolver,
   linkMissingNotes = false,
-  convertLocalHeadings = true,
 ): WikiConversion {
   if (!source.includes('[[')) return { text: source, count: 0 };
   // The parser removes a leading byte order mark before it counts offsets.
@@ -368,19 +365,23 @@ export function convertWikiLinks(
     if (escapedAt(source, from)) continue;
     if (literal.some((range) => range.from < to && from < range.to)) continue;
     // A link that runs over the edge of a cell would join two cells.
-    const cell = cells.find((cell) => cell.from < to && from < cell.to);
-    if (cell && (from < cell.from || to > cell.to)) continue;
+    if (
+      cells.some(
+        (cell) =>
+          cell.from < to &&
+          from < cell.to &&
+          (from < cell.from || to > cell.to),
+      )
+    )
+      continue;
     const embed =
       from > 0 && source[from - 1] === '!' && !escapedAt(source, from - 1);
-    const parts = wikiParts(match[1] ?? '');
-    if (!convertLocalHeadings && parts.target === '') continue;
     const text = converted(
-      parts,
+      wikiParts(match[1] ?? ''),
       embed,
       sourcePath,
       resolve,
       linkMissingNotes,
-      cell !== undefined,
     );
     if (text === null) continue;
     replacements.push({ range: { from: embed ? from - 1 : from, to }, text });

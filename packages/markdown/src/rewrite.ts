@@ -36,7 +36,7 @@ function folder(path: string): readonly string[] {
  * A space and a parenthesis would end a Markdown destination, `#` and `?`
  * would start a fragment and a query, `<` and `>` would start or end a
  * destination of their own, `&` can start a character reference, and `:`
- * can start a URL scheme. `%` comes first so
+ * would make the path read as an address with a scheme. `%` comes first so
  * the other escapes stay intact.
  */
 const pathEscapes: readonly (readonly [string, string])[] = [
@@ -76,16 +76,6 @@ export function portableRelativePath(
   );
 }
 
-export function portableLinkDestination(
-  sourcePath: string,
-  targetPath: string,
-  fragment: string,
-  insideTableCell = false,
-): string {
-  const path = portableRelativePath(sourcePath, targetPath);
-  return `${insideTableCell ? path.replaceAll('|', '%7C') : path}${fragment}`;
-}
-
 function rewrite(source: string, replacements: readonly Replacement[]): string {
   let result = source;
   for (const item of [...replacements].sort(
@@ -101,25 +91,17 @@ function rewrite(source: string, replacements: readonly Replacement[]): string {
  * `destination` receives the path that a relative reference resolves to from
  * `sourcePath`, and the fragment as the author wrote it, with its `#` or as an
  * empty text. It answers the new destination, or `null` to keep the reference
- * as written. The parser identifies whether the destination is in a table cell.
+ * as written. Every other destination and every other character of the source
+ * stays as it is.
  */
 export function mapRelativeReferences(
   source: string,
   sourcePath: string,
-  destination: (
-    path: string,
-    fragment: string,
-    insideTableCell: boolean,
-  ) => string | null,
+  destination: (path: string, fragment: string) => string | null,
 ): ReferenceRewrite {
   const replacements: Replacement[] = [];
   const shift = source.startsWith('\ufeff') ? 1 : 0;
-  let tableCellEnd = 0;
   visit(parseMarkdown(source, { trackDestinations: true }), (node) => {
-    if (node.type === 'tableCell') {
-      tableCellEnd = (node.position?.end.offset ?? 0) + shift;
-      return;
-    }
     if (
       node.type !== 'link' &&
       node.type !== 'image' &&
@@ -130,10 +112,10 @@ export function mapRelativeReferences(
     if (target.kind !== 'relative') return;
     const hash = node.url.indexOf('#');
     const fragment = hash === -1 ? '' : node.url.slice(hash);
+    const text = destination(target.path, fragment);
+    if (text === null) return;
     const range = linkDestinationRange(node, shift);
     if (!range) return;
-    const text = destination(target.path, fragment, range.from < tableCellEnd);
-    if (text === null) return;
     replacements.push({ ...range, text });
   });
   return { text: rewrite(source, replacements), count: replacements.length };
@@ -146,20 +128,11 @@ export function rewriteRelativeReferences(
   movedPaths: ReadonlyMap<string, string>,
 ): ReferenceRewrite {
   const nextSourcePath = movedPaths.get(sourcePath) ?? sourcePath;
-  return mapRelativeReferences(
-    source,
-    sourcePath,
-    (path, fragment, insideTableCell) => {
-      const nextTargetPath = movedPaths.get(path) ?? path;
-      if (nextSourcePath === sourcePath && nextTargetPath === path) return null;
-      return portableLinkDestination(
-        nextSourcePath,
-        nextTargetPath,
-        fragment,
-        insideTableCell,
-      );
-    },
-  );
+  return mapRelativeReferences(source, sourcePath, (path, fragment) => {
+    const nextTargetPath = movedPaths.get(path) ?? path;
+    if (nextSourcePath === sourcePath && nextTargetPath === path) return null;
+    return `${portableRelativePath(nextSourcePath, nextTargetPath)}${fragment}`;
+  });
 }
 
 /** Rewrites the identifier references stored by version 0.1.0. */
@@ -223,7 +196,7 @@ export function prepareLegacyReferenceMigration(
         const fragment = hash === -1 ? '' : url.slice(hash);
         replacements.push({
           ...range,
-          text: portableLinkDestination(sourcePath, targetPath, fragment),
+          text: `${portableRelativePath(sourcePath, targetPath)}${fragment}`,
         });
       }
       return {

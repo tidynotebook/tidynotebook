@@ -7,11 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  extractLinks,
-  markdownLimits,
-  parseMarkdown,
-} from '@notesapp/markdown';
+import { extractLinks, markdownLimits } from '@notesapp/markdown';
 import {
   archiveLinks,
   entryRole,
@@ -95,30 +91,6 @@ await test('the notes of an export keep every character', () => {
   assert.equal(importedNoteText(text, 'a.md', links), text);
 });
 
-await test('a normal import keeps a moved picture with a pipe inside its table cell', () => {
-  const path = 'Vault/Home.md';
-  const links = archiveLinks(
-    [path],
-    placedPictures(['Vault/map|shot.png'], [path]),
-  );
-  const imported = importedNoteText(
-    '| Picture | Note |\n| --- | --- |\n| ![Map](map%7Cshot.png) | Map |\n',
-    path,
-    links,
-  );
-  assert.match(
-    imported,
-    /!\[Map\]\(\.\.\/attachments\/Vault\/map%7Cshot\.png\)/,
-  );
-  const table = parseMarkdown(imported).children.find(
-    (node) => node.type === 'table',
-  );
-  assert.deepEqual(
-    table?.children.map((row) => row.children.length),
-    [2, 2],
-  );
-});
-
 await test('a vault note links its notes and its pictures', () => {
   const links = archiveLinks(
     ['Vault/Home.md', 'Vault/Projects/Plan.md'],
@@ -190,23 +162,6 @@ await test('a note that a conversion would grow past the limit keeps its text', 
     Math.floor(markdownLimits.maxInputBytes / unit.length),
   );
   assert.equal(importedNoteText(text, 'Vault/Home.md', links), text);
-});
-
-await test('a valid note at the size limit stays unchanged when only another note moved', () => {
-  const path = 'Vault/Home.md';
-  const links = archiveLinks(
-    [path, 'Vault/Plan.md', 'Vault/Other.md'],
-    new Map(),
-    new Map([['Vault/Other.md', 'Vault/Moved.md']]),
-  );
-  const start = '[[Plan]]\n\n```\n';
-  const end = '\n```\n';
-  const text =
-    start +
-    'x'.repeat(markdownLimits.maxInputBytes - start.length - end.length) +
-    end;
-  assert.doesNotThrow(() => parseMarkdown(text));
-  assert.equal(importedNoteText(text, path, links), text);
 });
 
 await test('a relocated picture outside a table still fits a note at the size limit', () => {

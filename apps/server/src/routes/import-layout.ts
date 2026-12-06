@@ -25,8 +25,8 @@
  *   paths of the archive, where the folder of a picture is the folder that
  *   the vault states, and only then takes the path the picture moves to.
  *
- * A resume only updates links to committed notes that moved. A note keeps
- * its original text if a rewrite would exceed the grammar limits.
+ * A note whose new text would grow past the limits of the grammar keeps the
+ * text of the archive, which the import already checked.
  */
 import { attachmentMediaTypeOf } from '@notesapp/core';
 import {
@@ -144,9 +144,8 @@ export function placedPictures(
 
 /** What the notes of one archive need to rewrite their links. */
 export type ArchiveLinks = {
-  /** The files whose workspace paths differ from their archive paths. */
+  /** The pictures that moved, from the path of the archive to the new one. */
   readonly moved: ReadonlyMap<string, string>;
-  readonly resumed: boolean;
   /** The resolver of the wiki links of the archive. */
   readonly resolve: WikiResolver;
 };
@@ -162,21 +161,15 @@ export type ArchiveLinks = {
 export function archiveLinks(
   notes: readonly string[],
   pictures: ReadonlyMap<string, string>,
-  committedNotes?: ReadonlyMap<string, string | null>,
 ): ArchiveLinks {
-  const resumed = committedNotes !== undefined;
   const moved = new Map<string, string>();
-  for (const [from, to] of committedNotes ?? pictures) {
-    if (to !== null && from !== to) moved.set(from, to);
-  }
+  for (const [from, to] of pictures) if (from !== to) moved.set(from, to);
   const resolveInArchive = wikiLinkResolver([...notes, ...pictures.keys()]);
   return {
     moved,
-    resumed,
     resolve: (target, sourcePath) => {
       const found = resolveInArchive(target, sourcePath);
-      if (found === null) return null;
-      return moved.get(found) ?? (resumed ? null : found);
+      return found === null ? null : (moved.get(found) ?? found);
     },
   };
 }
@@ -189,7 +182,7 @@ export function utf8Bytes(text: string): number {
 /**
  * The text that one note of an archive takes in the workspace.
  *
- * A standard link to a file that moved follows it, and each wiki link that
+ * A standard link to a picture that moved follows it, and each wiki link that
  * resolves becomes a standard link. Every other character stays as the
  * archive holds it.
  */
@@ -198,19 +191,12 @@ export function importedNoteText(
   path: string,
   links: ArchiveLinks,
 ): string {
-  if (links.resumed && links.moved.size === 0) return text;
   try {
     const followed =
       links.moved.size === 0
         ? text
         : rewriteRelativeReferences(text, path, links.moved).text;
-    const linked = convertWikiLinks(
-      followed,
-      path,
-      links.resolve,
-      false,
-      !links.resumed,
-    ).text;
+    const linked = convertWikiLinks(followed, path, links.resolve).text;
     return utf8Bytes(linked) <= markdownLimits.maxInputBytes ? linked : text;
   } catch {
     // A note that the grammar refuses keeps its text, and the commit states

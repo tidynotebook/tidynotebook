@@ -722,7 +722,6 @@ export type ArchiveImportProgress = {
   readonly files: number;
   readonly total: number;
   readonly digest: string;
-  readonly noteIds: Readonly<Record<string, string>>;
 };
 
 export type ArchiveImportUpload = {
@@ -765,8 +764,7 @@ export type ArchiveImportRepository = {
   recordProgress(
     importId: string,
     previousFiles: number,
-    progress: Omit<ArchiveImportProgress, 'noteIds'>,
-    noteIds?: ArchiveImportProgress['noteIds'],
+    progress: ArchiveImportProgress,
   ): Promise<void>;
   saveResult(importId: string, result: ArchiveImportResult): Promise<void>;
 };

@@ -24,14 +24,16 @@ import {
   type TransactOptions,
   type WorkspaceTransaction,
 } from '@notesapp/core';
-import { extractLinks, parseMarkdown } from '@notesapp/markdown';
+import { extractAttachmentRefs } from '@notesapp/markdown';
 import {
   abortWorkspaceImport,
   completeWorkspaceImport,
   configureClient,
   createFile,
-  deleteFile,
+  createWorkspace,
+  exportWorkspace,
   getAccount,
+  getAttachmentRevision,
   getFile,
   listFiles,
   listWorkspaces,
@@ -67,13 +69,9 @@ import {
   type ObjectStore,
 } from '@notesapp/storage-server';
 import { createDisposableDatabase, memberActor } from './support/database.ts';
-import {
-  deletionForHead,
-  firstSave,
-  useDocumentHeaders,
-} from './support/documents.ts';
+import { firstSave } from './support/documents.ts';
 import { startTestServer } from './support/server.ts';
-import { storedArchive } from './support/zip.ts';
+import { readArchive, storedArchive } from './support/zip.ts';
 
 function responseOf(response: Response | undefined): Response {
   if (response === undefined)
@@ -175,10 +173,10 @@ const workspaceId =
   (await listWorkspaces({ headers })).data?.workspaces[0]?.workspaceId ?? '';
 
 /** Starts an import of `size` bytes, and answers the generated answer. */
-function start(size: number) {
+function start(size: number, scope = workspaceId) {
   return startWorkspaceImport({
     headers,
-    path: { workspaceId },
+    path: { workspaceId: scope },
     body: { size },
   });
 }
@@ -188,10 +186,11 @@ function part(
   importId: string,
   partNumber: number,
   bytes: Uint8Array<ArrayBuffer>,
+  scope = workspaceId,
 ) {
   return sendWorkspaceImportPart({
     headers,
-    path: { workspaceId, importId, partNumber },
+    path: { workspaceId: scope, importId, partNumber },
     body: new Blob([bytes]),
   });
 }
@@ -670,23 +669,31 @@ await test('a stopped import resumes after a moved note and saves the full resul
   }
 });
 
-async function startLinkedNoteImport(folder: string, followUp: string) {
-  const target = `${folder}/target.md`;
-  const from = `${folder}/follow-up.md`;
-  const entries: [string, string][] = [[target, '# Target\n\n## Heading\n']];
-  for (let index = 1; index < maxFilesPerChangeset; index += 1)
-    entries.push([`${folder}/other-${String(index)}.md`, '# Other\n']);
-  entries.push([from, followUp]);
-  const archive = storedArchive(entries);
-  const importId = (await start(archive.length)).data?.importId ?? '';
-  assert.equal((await part(importId, 1, archive)).error, undefined);
-  return { target, from, path: { workspaceId, importId } };
+function firstNoteBatch(
+  folder: string,
+): readonly (readonly [string, string])[] {
+  return Array.from(
+    { length: maxFilesPerChangeset },
+    (_, index) =>
+      [`${folder}/note-${String(index)}.md`, '# Note\n\n## Heading\n'] as const,
+  );
 }
 
-async function importedNoteTextAt(path: string): Promise<string> {
+async function stageArchive(archive: Buffer<ArrayBuffer>, scope = workspaceId) {
+  const started = await start(archive.length, scope);
+  assert.ok(started.data);
+  const { importId } = started.data;
+  assert.equal((await part(importId, 1, archive, scope)).error, undefined);
+  return { workspaceId: scope, importId };
+}
+
+async function importedNoteTextAt(
+  path: string,
+  scope = workspaceId,
+): Promise<string> {
   const listed = await listFiles({
     headers,
-    path: { workspaceId },
+    path: { workspaceId: scope },
     query: { path, limit: 1 },
   });
   const followUp = listed.data?.files[0];
@@ -694,7 +701,7 @@ async function importedNoteTextAt(path: string): Promise<string> {
   assert.ok(followUp);
   const note = await getFile({
     headers,
-    path: { workspaceId, fileId: followUp.fileId },
+    path: { workspaceId: scope, fileId: followUp.fileId },
   });
   assert.ok(typeof note.data?.head?.text === 'string');
   return note.data.head.text;
@@ -771,118 +778,133 @@ await test('a mixed archive imports the same note bytes as main', async () => {
     );
 });
 
-await test('resumed Markdown and wiki links keep their table cells and anchors when a note moves to a path with a pipe', async (t) => {
-  const { target, from, path } = await startLinkedNoteImport(
-    'resume-links',
-    [
-      '[Outside](target.md#heading) and [[other-1]] and [[#Local heading]].',
-      '',
-      '| Link | Note |',
-      '| --- | --- |',
-      '| **[Target](target.md#heading)** | Markdown |',
-      String.raw`| [[target#Heading\|Wiki target]] | Wiki |`,
-      '',
-    ].join('\n'),
-  );
-  const moved = 'resume-links/moved/renamed|target.md';
+await test('resumed and uninterrupted imports produce the same paths and file bytes', async (t) => {
+  const folder = 'ResumeParity';
+  const later = `${folder}/follow-up.md`;
+  const imagePath = `attachments/${folder}/chart.png`;
+  const image = await sharp({
+    create: { width: 24, height: 24, channels: 3, background: 'green' },
+  })
+    .png()
+    .toBuffer();
+  const note =
+    '# Follow-up\n\n[[note-0#Heading|Earlier note]]\n\n![Chart](chart.png)\n\n![[chart.png]]\n';
+  const archive = storedArchive([
+    ...firstNoteBatch(folder),
+    [later, note],
+    [`${folder}/chart.png`, image],
+  ]);
+  const newWorkspace = async (name: string) => {
+    const workspace = await createWorkspace({ headers, body: { name } });
+    assert.ok(workspace.data);
+    return workspace.data.workspaceId;
+  };
+  const uninterruptedScope = await newWorkspace('Uninterrupted import');
+  const baseline = await completeWorkspaceImport({
+    headers,
+    path: await stageArchive(archive, uninterruptedScope),
+  });
+  assert.equal(responseOf(baseline.response).status, 200);
+
+  const resumedScope = await newWorkspace('Resumed import');
+  const path = await stageArchive(archive, resumedScope);
   const paused = pauseAfterFirstImportBatch(t);
   const first = completeWorkspaceImport({ headers, path });
   try {
     await paused.waitForCommit(first);
-    const targetId = await moveImportedNote(target, moved);
     await paused.expire();
     const resumed = await completeWorkspaceImport({ headers, path });
     assert.equal(responseOf(resumed.response).status, 200);
-    assert.equal(resumed.data?.notes, maxFilesPerChangeset + 1);
-    const text = await importedNoteTextAt(from);
-    assert.equal(
-      text,
-      [
-        '[Outside](moved/renamed|target.md#heading) and [[other-1]] and [[#Local heading]].',
-        '',
-        '| Link | Note |',
-        '| --- | --- |',
-        '| **[Target](moved/renamed%7Ctarget.md#heading)** | Markdown |',
-        '| [Wiki target](moved/renamed%7Ctarget.md#heading) | Wiki |',
-        '',
-      ].join('\n'),
-    );
-    const table = parseMarkdown(text).children.find(
-      (node) => node.type === 'table',
-    );
-    assert.deepEqual(
-      table?.children.map((row) => row.children.length),
-      [2, 2, 2],
-    );
-    assert.deepEqual(
-      extractLinks(text, from).map((link) => link.targetPath),
-      [moved, moved, moved],
-    );
-    const savedTarget = await getFile({
-      headers,
-      path: { workspaceId, fileId: targetId },
-    });
-    assert.equal(savedTarget.data?.path, moved);
+    assert.deepEqual(resumed.data, baseline.data);
   } finally {
     paused.release();
     await first;
   }
+
+  const exportedFiles = async (scope: string) => {
+    const exported = await exportWorkspace({
+      headers,
+      path: { workspaceId: scope },
+    });
+    assert.equal(responseOf(exported.response).status, 200);
+    assert.ok(exported.data);
+    return readArchive(Buffer.from(await exported.data.arrayBuffer()));
+  };
+  const baselineEntries = await exportedFiles(uninterruptedScope);
+  const resumedEntries = await exportedFiles(resumedScope);
+  assert.deepEqual(resumedEntries, baselineEntries);
+  assert.deepEqual(resumedEntries.get(imagePath), image);
+
+  const text = await importedNoteTextAt(later, resumedScope);
+  assert.deepEqual(
+    extractAttachmentRefs(text, later).map((ref) => ref.targetPath),
+    [imagePath, imagePath],
+  );
+  const listed = await listFiles({
+    headers,
+    path: { workspaceId: resumedScope },
+    query: { path: imagePath, limit: 1 },
+  });
+  const picture = listed.data?.files[0];
+  assert.equal(picture?.path, imagePath);
+  assert.ok(picture?.headRevisionId);
+  const downloaded = await getAttachmentRevision({
+    headers,
+    path: { workspaceId: resumedScope, revisionId: picture.headRevisionId },
+  });
+  assert.equal(responseOf(downloaded.response).status, 200);
+  assert.ok(downloaded.data);
+  assert.deepEqual(Buffer.from(await downloaded.data.arrayBuffer()), image);
 });
 
-await test('a resume leaves the links and definitions for a deleted import target unchanged', async (t) => {
-  const original = [
-    '[Target](target.md#heading) and [reference][shared].',
-    '',
-    '[[target#Heading|Wiki target]]',
-    '',
-    '[shared]: target.md#heading',
-    '[shared]: other-1.md#alternate',
-    '[next]: other-2.md',
-    '',
-  ].join('\n');
-  const { target, from, path } = await startLinkedNoteImport(
-    'resume-deleted',
-    original,
-  );
+await test('a resumed import refuses a path taken between batches', async (t) => {
+  const folder = 'ResumeConflict';
+  const next = `${folder}/next.md`;
+  const taken = `${folder}/taken.md`;
+  const archive = storedArchive([
+    ...firstNoteBatch(folder),
+    [next, '# Next batch\n'],
+    [taken, '# From the ZIP\n'],
+  ]);
+  const path = await stageArchive(archive);
   const paused = pauseAfterFirstImportBatch(t);
   const first = completeWorkspaceImport({ headers, path });
   try {
     await paused.waitForCommit(first);
-    const fileId = await moveImportedNote(target, 'resume-deleted/moved.md');
-    const notePath = { workspaceId, fileId };
-    const note = await getFile({ headers, path: notePath });
-    const tag = responseOf(note.response).headers.get('etag');
-    const revision = note.data?.head?.revisionId;
-    assert.ok(tag && revision);
-    useDocumentHeaders(headers);
-    const removed = await deleteFile({
-      headers: { ...headers, 'if-match': tag },
-      path: notePath,
-      body: {
-        revisionId: randomUUID(),
-        mutationId: randomUUID(),
-        deviceId: 'integration-device',
-        document: await deletionForHead(workspaceId, revision),
-      },
-    });
-    assert.equal(responseOf(removed.response).status, 200);
-    const replacement = await createFile({
+    const existingId = randomUUID();
+    const created = await createFile({
       headers,
       path: { workspaceId },
       body: {
-        fileId: randomUUID(),
-        path: target,
+        fileId: existingId,
+        path: taken,
         revisionId: randomUUID(),
         mutationId: randomUUID(),
         deviceId: 'integration-device',
-        document: firstSave('# Replacement\n\n## Heading\n'),
+        document: firstSave('# User edit\n'),
       },
     });
-    assert.equal(responseOf(replacement.response).status, 201);
+    assert.equal(responseOf(created.response).status, 201);
     await paused.expire();
+    const refused = await completeWorkspaceImport({ headers, path });
+    assert.equal(responseOf(refused.response).status, 409);
+    assert.equal(readProperty(refused.error, 'code'), 'path_conflict');
+    assert.equal(await importedNoteTextAt(taken), '# User edit\n');
+    const listed = await listFiles({
+      headers,
+      path: { workspaceId },
+      query: { path: next, limit: 1 },
+    });
+    assert.deepEqual(listed.data?.files, []);
+
+    const moved = `${folder}/user-note.md`;
+    assert.equal(await moveImportedNote(taken, moved), existingId);
     const resumed = await completeWorkspaceImport({ headers, path });
     assert.equal(responseOf(resumed.response).status, 200);
-    assert.equal(await importedNoteTextAt(from), original);
+    assert.equal(resumed.data?.notes, maxFilesPerChangeset + 2);
+    assert.equal(await importedNoteTextAt(taken), '# From the ZIP\n');
+    assert.equal(await importedNoteTextAt(next), '# Next batch\n');
+    assert.equal(await importedNoteTextAt(moved), '# User edit\n');
   } finally {
     paused.release();
     await first;

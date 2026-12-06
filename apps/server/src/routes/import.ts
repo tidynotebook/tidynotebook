@@ -228,14 +228,7 @@ async function livePaths(
   store: WorkspaceStore,
   actor: Actor,
   workspaceId: string,
-  importedNoteIds: ArchiveImportProgress['noteIds'] | undefined,
-): Promise<{ paths: Set<string>; committedNotes: Map<string, string | null> }> {
-  const archivePathsById = new Map<string, string>();
-  const committedNotes = new Map<string, string | null>();
-  for (const [path, id] of Object.entries(importedNoteIds ?? {})) {
-    archivePathsById.set(id, path);
-    committedNotes.set(path, null);
-  }
+): Promise<Set<string>> {
   const paths = new Set<string>();
   let cursor: string | null = null;
   for (;;) {
@@ -245,13 +238,8 @@ async function livePaths(
       sort: 'path',
     });
     if (!page.ok) throw new DomainProblemError(page.error);
-    for (const file of page.value.files) {
-      paths.add(file.path);
-      const originalPath = archivePathsById.get(file.fileId);
-      if (originalPath !== undefined)
-        committedNotes.set(originalPath, file.path);
-    }
-    if (page.value.nextCursor === null) return { paths, committedNotes };
+    for (const file of page.value.files) paths.add(file.path);
+    if (page.value.nextCursor === null) return paths;
     cursor = page.value.nextCursor;
   }
 }
@@ -406,14 +394,13 @@ type ImportCheckpoint = {
   readonly archiveDigest: string;
 } & (
   | { readonly result: ArchiveImportResult }
-  | { readonly progress: Omit<ArchiveImportProgress, 'noteIds'> }
+  | { readonly progress: ArchiveImportProgress }
 );
 
 async function commitImportChangeset(
   input: ChangesetInput,
   context: ImportContext,
   checkpoint?: ImportCheckpoint,
-  noteIds?: ArchiveImportProgress['noteIds'],
 ): Promise<void> {
   const { store, actor, workspaceId, lease } = context;
   const digest = `workspace-import-${input.mutationId}`;
@@ -454,7 +441,6 @@ async function commitImportChangeset(
                 checkpoint.id,
                 checkpoint.previousFiles,
                 checkpoint.progress,
-                noteIds,
               );
           }
           return value;
@@ -524,7 +510,6 @@ async function importNoteBatch(
   const { workspaceId } = context;
   const revisions: ChangesetInput['revisions'][number][] = [];
   const expectedHeads: Record<string, null> = {};
-  const noteIds: Record<string, string> = {};
   for (const note of notes) {
     const text = importedNoteText(
       (await readArchiveEntry(source, note.entry)).toString('utf8'),
@@ -532,7 +517,6 @@ async function importNoteBatch(
       links,
     );
     const fileId = randomUUID();
-    noteIds[note.path] = fileId;
     const built = createFileChangeset({
       workspaceId,
       fileId,
@@ -557,7 +541,7 @@ async function importNoteBatch(
     expectedHeads,
     revisions,
   };
-  await commitImportChangeset(input, context, checkpoint, noteIds);
+  await commitImportChangeset(input, context, checkpoint);
 }
 
 /** The files of an archive, checked, or the refusal that names the cause. */
@@ -694,8 +678,8 @@ async function checkArchive(
   }
   const total = noteEntries.length + imageChecks.length;
   if (progress && progress.total !== total) throw changedArchive();
-  // The intake is immutable. Each commit consumes a prefix in archive order,
-  // with notes first. The workspace can change without changing that order.
+  // Each checkpoint consumes a prefix of the immutable ZIP, with notes
+  // first. Layout and links still use every entry, including that prefix.
   const committed = progress?.files ?? 0;
   const remainingNotes = noteEntries.slice(committed);
   const remainingImages = imageChecks.slice(
@@ -705,11 +689,10 @@ async function checkArchive(
     checkEntrySize(entry, attachmentBytes);
   for (const { checked } of remainingImages)
     checkEntrySize(checked.entry, attachmentBytes);
-  const { paths: taken, committedNotes } = await livePaths(
+  const taken = await livePaths(
     context.store,
     context.actor,
     context.workspaceId,
-    progress?.noteIds,
   );
   if (
     remainingNotes.some(({ path }) => taken.has(path)) ||
@@ -719,7 +702,6 @@ async function checkArchive(
   const links = archiveLinks(
     noteEntries.map((note) => note.path),
     placed,
-    progress ? committedNotes : undefined,
   );
   const notes: CheckedEntry[] = [];
   for (const note of remainingNotes) {

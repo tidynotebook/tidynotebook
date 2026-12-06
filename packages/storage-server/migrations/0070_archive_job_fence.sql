@@ -99,7 +99,6 @@ CREATE TABLE public.archive_import_uploads (
   committed_files integer NOT NULL DEFAULT 0,
   total_files integer,
   archive_digest text CHECK (archive_digest ~ '^[0-9a-f]{64}$'),
-  note_ids jsonb NOT NULL DEFAULT '{}',
   CHECK ((total_files IS NULL AND archive_digest IS NULL AND committed_files = 0) OR
     (total_files IS NOT NULL AND archive_digest IS NOT NULL AND committed_files > 0 AND committed_files < total_files)),
   PRIMARY KEY (workspace_id, account_id, import_id)
