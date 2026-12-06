@@ -22,6 +22,7 @@ import { parseIntoClientConfig } from 'pg-connection-string';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 const connectionFailures = new WeakSet<Error>();
+const checkoutFailures = new WeakSet<Error>();
 const queryFailures = new WeakSet<Error>();
 const disconnectedClients = new WeakSet<pg.ClientBase>();
 const checkoutTimeouts = new WeakMap<pg.ClientBase, number>();
@@ -221,7 +222,13 @@ function hasMarkedFailure(value: unknown, failures: WeakSet<Error>): boolean {
 }
 
 export function isPoolConnectionFailure(value: unknown): boolean {
-  return hasMarkedFailure(value, connectionFailures);
+  return (
+    hasMarkedFailure(value, connectionFailures) || isPoolCheckoutFailure(value)
+  );
+}
+
+export function isPoolCheckoutFailure(value: unknown): boolean {
+  return hasMarkedFailure(value, checkoutFailures);
 }
 
 export function isPoolQueryFailure(value: unknown): boolean {
@@ -285,7 +292,7 @@ class ClosingPool extends pg.Pool {
 
   #recordConnectFailure(error: unknown): void {
     if (!(error instanceof Error)) return;
-    connectionFailures.add(error);
+    checkoutFailures.add(error);
     failureObserver.getStore()?.(error);
   }
 

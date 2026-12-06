@@ -13,7 +13,11 @@ import {
   type Result,
 } from '@notesapp/core';
 import { markdownLimitCode } from '../markdown-limits.ts';
-import { isPoolConnectionFailure, observeDatabaseFailures } from '../pool.ts';
+import {
+  isPoolCheckoutFailure,
+  isPoolConnectionFailure,
+  observeDatabaseFailures,
+} from '../pool.ts';
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -145,6 +149,7 @@ function failureName(value: unknown): string {
 
 /** PostgreSQL shutdown and startup failures outside the connection class. */
 const unavailableCodes = new Set(['57P01', '57P02', '57P03']);
+const startupRefusalCodes = new Set(['3D000', '28000', '28P01']);
 
 /** The infrastructure failure kind of one database failure code. */
 function failureKind(code: string): OperationalErrorKind {
@@ -161,6 +166,8 @@ function databaseFailureKind(
 ): OperationalErrorKind {
   const code = failure?.code ?? '';
   const kind = failureKind(code);
+  if (startupRefusalCodes.has(code) && isPoolCheckoutFailure(value))
+    return 'unavailable';
   if (kind !== 'unexpected' || (/^[0-9A-Z]{5}$/.test(code) && code !== 'EPIPE'))
     return kind;
   return isPoolConnectionFailure(value) ? 'unavailable' : 'unexpected';
