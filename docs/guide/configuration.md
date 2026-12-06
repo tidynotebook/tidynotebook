@@ -143,6 +143,11 @@ then set these values. See [Object storage](operations.md#object-storage).
 | `NOTESAPP_S3_ACCESS_KEY_ID_FILE`     | The file that holds the access key ID. Compose sets it.                                                                                   |
 | `NOTESAPP_S3_SECRET_ACCESS_KEY`      | The secret access key, on a platform that mounts no file. Compose reads it from the `s3_secret_access_key` file.                          |
 | `NOTESAPP_S3_SECRET_ACCESS_KEY_FILE` | The file that holds the secret access key. Compose sets it.                                                                               |
+| `NOTESAPP_ARCHIVE_INTAKE_V2`         | `on` enables the new import retry behavior and is the default. `off` keeps import completion compatible with older replicas.              |
+
+For a multi-replica rollout to schema 71, set `NOTESAPP_ARCHIVE_INTAKE_V2`
+to `off` on each new replica. Set it to `on` after all replicas run the new
+version. Single-replica installations can keep the default.
 
 ## Requests and limits
 
