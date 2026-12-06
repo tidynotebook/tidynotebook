@@ -135,7 +135,7 @@ await test('losing the migration lock stops data maintenance', async (t) => {
   const database = await createDisposableDatabase();
   const guard = await openSession(database.migrationUrl);
   await guard.query('begin');
-  await guard.query('lock table contents in access exclusive mode');
+  await guard.query('lock table files in access exclusive mode');
   const control = await openSession(database.migrationUrl);
   t.after(async () => {
     await control.close();

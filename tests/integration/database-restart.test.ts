@@ -123,11 +123,15 @@ await test(
       "create role export_test login password 'export_test_password'",
     );
     const runtime = withCredentials(url, 'export_test', 'export_test_password');
-    for (const escalate of [false, true]) {
+    for (const scenario of ['cancel', 'terminate', 'survives'] as const) {
+      const survives = scenario === 'survives';
       await t.test(
-        escalate
-          ? 'terminates a backend that ignores cancel'
-          : 'cancels the backend through a separate session',
+        {
+          cancel: 'cancels the backend through a separate session',
+          terminate: 'terminates a backend that ignores cancel',
+          survives:
+            'returns a retryable failure when cleanup times out and blocks overlap',
+        }[scenario],
         async (subtest) => {
           const workloads: Readonly<{ exportCursor: ServerQueryLimits }> =
             databaseWorkloads;
@@ -136,7 +140,11 @@ await test(
             statementTimeoutMs: 100,
           });
           const pool = openPool({ connectionString: runtime, max: 1 });
-          const control = openPool({ connectionString: runtime, max: 1 });
+          const control = openPool({
+            connectionString: runtime,
+            max: 1,
+            statement_timeout: 5000,
+          });
           subtest.after(async () => {
             await Promise.all([pool.end(), control.end()]);
           });
@@ -145,6 +153,7 @@ await test(
           let cursorPid: unknown;
           let controlPid: unknown;
           let terminated = false;
+          let slow = true;
           subtest.mock.method(
             pg.Client.prototype,
             'query',
@@ -155,7 +164,7 @@ await test(
                   cursorPid = Reflect.get(this, 'processID');
                   return Reflect.apply(query, this, [
                     `declare export_tasks scroll cursor with hold for
-               select 1 as section, '{}'::text as value from pg_sleep(5)
+               select 1 as section, '{}'::text as value from pg_sleep(${slow ? '8' : '0'})
                where $1::uuid is not null`,
                     ...args.slice(1),
                   ]);
@@ -169,40 +178,76 @@ await test(
                   ]);
                 if (sql.startsWith('select pg_cancel_backend(pid)')) {
                   controlPid = Reflect.get(this, 'processID');
-                  if (escalate)
+                  if (scenario !== 'cancel')
                     return Reflect.apply(query, this, [
                       sql.replace('pg_cancel_backend(pid)', 'false'),
                       ...args.slice(1),
                     ]);
                 }
-                if (sql.startsWith('select pg_terminate_backend(pid,'))
+                if (sql.startsWith('select pg_terminate_backend(pid,')) {
                   terminated = true;
+                  if (survives)
+                    return Reflect.apply(query, this, [
+                      sql.replace(
+                        'pg_terminate_backend(pid, 500)',
+                        '(select false from pg_sleep(3))',
+                      ),
+                      ...args.slice(1),
+                    ]);
+                }
               }
               return Reflect.apply(query, this, args);
             },
           );
           const workspaceId = randomUUID();
+          const actor = memberActor(randomUUID(), workspaceId);
+          const startedAt = performance.now();
           await assert.rejects(
-            openTaskArchive(
-              pool,
-              control,
-              memberActor(randomUUID(), workspaceId),
-              workspaceId,
-            ),
+            openTaskArchive(pool, control, actor, workspaceId),
             (error) =>
               error instanceof OperationalError && error.kind === 'unavailable',
           );
           assert.equal(typeof cursorPid, 'number');
           assert.equal(typeof controlPid, 'number');
           assert.notEqual(cursorPid, controlPid);
-          assert.equal(terminated, escalate);
-          assert.deepEqual(
-            await observer.query(
-              'select pid from pg_stat_activity where pid = $1',
-              [cursorPid],
-            ),
-            [],
-          );
+          assert.equal(terminated, scenario !== 'cancel');
+          if (survives) {
+            assert.ok(
+              performance.now() - startedAt < 3500,
+              'cleanup exceeded its deadline',
+            );
+            assert.deepEqual(
+              await observer.query(
+                "select pid from pg_stat_activity where pid = $1 and wait_event = 'PgSleep'",
+                [cursorPid],
+              ),
+              [{ pid: cursorPid }],
+            );
+            await assert.rejects(
+              openTaskArchive(pool, control, actor, workspaceId),
+              (error) =>
+                error instanceof OperationalError && error.kind === 'timeout',
+            );
+            await observer.query('select pg_terminate_backend($1, 2000)', [
+              cursorPid,
+            ]);
+            slow = false;
+            const archive = await openTaskArchive(
+              pool,
+              control,
+              actor,
+              workspaceId,
+            );
+            await archive.close();
+          } else {
+            assert.deepEqual(
+              await observer.query(
+                'select pid from pg_stat_activity where pid = $1',
+                [cursorPid],
+              ),
+              [],
+            );
+          }
         },
       );
     }

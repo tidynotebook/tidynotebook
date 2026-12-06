@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import pg from 'pg';
-import { commitChangeset, listBacklinks, readFile } from '@notesapp/core';
+import {
+  commitChangeset,
+  listBacklinks,
+  readFile,
+  restoreFile,
+} from '@notesapp/core';
 import { readDocumentText } from '@notesapp/note-document';
 import {
   createDocumentService,
@@ -344,10 +349,20 @@ for (const [kind, tail] of refusedTails) {
   });
 }
 
-await test('the migration reads bounded Markdown batches without a query deadline', async (t) => {
+await test('the migration keeps a restored note in its bounded snapshot scan', async (t) => {
+  await using cleanup = new AsyncDisposableStack();
+  const scanDatabase = await createDisposableDatabase();
+  cleanup.defer(() => scanDatabase.destroy());
+  const scanStore = openWorkspaceStore(
+    scanDatabase.runtimeUrl,
+    createDocumentService(),
+  );
+  cleanup.defer(() => scanStore.close());
   const workspaceId = randomUUID();
   const accountId = randomUUID();
-  await seedWorkspace(database, workspaceId, [{ accountId, role: 'owner' }]);
+  await seedWorkspace(scanDatabase, workspaceId, [
+    { accountId, role: 'owner' },
+  ]);
   const actor = memberActor(accountId, workspaceId);
   const id = (n: number) =>
     `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -364,14 +379,71 @@ await test('the migration reads bounded Markdown batches without a query deadlin
     }),
   );
   const seeded = await commitChangeset(
-    store,
+    scanStore,
     actor,
     changeset(workspaceId, notes),
     'bounded-markdown-scan',
   );
   assert.equal(seeded.ok, true, JSON.stringify(seeded));
-  const sql = await openSession(database.migrationUrl);
-  t.after(() => sql.close());
+  const source = notes.at(-1);
+  assert.ok(source);
+  const tombstone = revision({
+    fileId: source.fileId,
+    path: source.path,
+    parents: [source.id],
+    deleted: true,
+    text: '',
+  });
+  const restoreId = randomUUID();
+  const edited = revision({
+    fileId: source.fileId,
+    path: source.path,
+    parents: [restoreId],
+    text: `# Restored edit\n\n[First](/notes/${id(1)})\n`,
+  });
+  const remove = async () => {
+    const result = await commitChangeset(
+      scanStore,
+      actor,
+      changeset(workspaceId, [tombstone], {
+        expectedHeads: { [source.fileId]: source.id },
+      }),
+      'scan-delete',
+    );
+    assert.equal(result.ok, true, JSON.stringify(result));
+  };
+  const restore = async () => {
+    const restored = await restoreFile(
+      scanStore,
+      actor,
+      {
+        workspaceId,
+        fileId: source.fileId,
+        expectedHead: tombstone.id,
+        revisionId: restoreId,
+        ids: {
+          mutationId: randomUUID(),
+          deviceId: 'integration-test',
+          clientTime: new Date().toISOString(),
+        },
+      },
+      'scan-restore',
+    );
+    assert.equal(restored.ok, true, JSON.stringify(restored));
+  };
+  const edit = async () => {
+    const result = await commitChangeset(
+      scanStore,
+      actor,
+      changeset(workspaceId, [edited], {
+        expectedHeads: { [source.fileId]: restoreId },
+      }),
+      'scan-edit',
+    );
+    assert.equal(result.ok, true, JSON.stringify(result));
+  };
+  const sql = await openSession(scanDatabase.migrationUrl);
+  cleanup.defer(() => sql.close());
   await sql.query(`create function test_slow_markdown_scan() returns int language plpgsql as $$
     begin
       if current_setting('statement_timeout') <> '0' then
@@ -382,6 +454,25 @@ await test('the migration reads bounded Markdown batches without a query deadlin
     end $$`);
   const query: unknown = Reflect.get(pg.Client.prototype, 'query');
   assert.ok(typeof query === 'function');
+  const afterQuery = (
+    client: pg.Client,
+    args: unknown[],
+    action: () => Promise<void>,
+  ) => {
+    const next = args.at(-1);
+    assert.ok(typeof next === 'function');
+    return Reflect.apply(query, client, [
+      ...args.slice(0, -1),
+      (error: unknown, rows: unknown) => {
+        if (error) Reflect.apply(next, undefined, [error]);
+        else
+          void action().then(
+            () => Reflect.apply(next, undefined, [null, rows]),
+            (failure: unknown) => Reflect.apply(next, undefined, [failure]),
+          );
+      },
+    ]);
+  };
   let pages = 0;
   t.mock.method(
     pg.Client.prototype,
@@ -390,23 +481,52 @@ await test('the migration reads bounded Markdown batches without a query deadlin
       const text = args[0];
       if (
         typeof text === 'string' &&
-        text.includes('head_revision_id,') &&
-        text.includes("m.role = 'owner'")
+        text.includes('declare portable_markdown_candidates')
+      )
+        return Reflect.apply(query, this, [
+          text.replace(
+            'from files f',
+            'from files f cross join test_slow_markdown_scan()',
+          ),
+          ...args.slice(1),
+        ]);
+      if (
+        typeof text === 'string' &&
+        text.includes('from portable_markdown_candidates') &&
+        text.startsWith('fetch ')
       ) {
         pages += 1;
-        if (pages === 1)
-          return Reflect.apply(query, this, [
-            text.replace(
-              'from files f',
-              'from files f cross join test_slow_markdown_scan()',
-            ),
-            ...args.slice(1),
-          ]);
+        if (pages === 2) {
+          // The note is in Trash when PostgreSQL returns its candidate page.
+          const next = args.at(-1);
+          assert.ok(typeof next === 'function');
+          void remove()
+            .then(() => {
+              afterQuery(this, args, restore);
+            })
+            .catch((failure: unknown) =>
+              Reflect.apply(next, undefined, [failure]),
+            );
+          return;
+        }
+      }
+      const params = args[1];
+      const fileIds: unknown = Array.isArray(params) ? params[1] : null;
+      if (
+        typeof text === 'string' &&
+        text.includes('from unnest(') &&
+        Array.isArray(fileIds) &&
+        fileIds.length > 1 &&
+        fileIds.includes(source.fileId)
+      ) {
+        // The unlocked batch has read the restored head. Only the locked
+        // read sees this edit.
+        return afterQuery(this, args, edit);
       }
       return Reflect.apply(query, this, args);
     },
   );
-  const url = new URL(database.migrationUrl);
+  const url = new URL(scanDatabase.migrationUrl);
   url.searchParams.set('query_timeout', '50');
   url.searchParams.set('options', '-c statement_timeout=100');
   await runMigrations({
@@ -419,10 +539,14 @@ await test('the migration reads bounded Markdown batches without a query deadlin
     pages >= 3,
     `Expected multiple Markdown batches, observed ${String(pages)} queries.`,
   );
-  const first = await readFile(store, actor, workspaceId, id(1));
-  const last = await readFile(store, actor, workspaceId, id(18));
+  const first = await readFile(scanStore, actor, workspaceId, id(1));
+  const last = await readFile(scanStore, actor, workspaceId, id(18));
   assert.equal(first.ok && first.value.head?.text, '[Last](note-18.md)\n');
-  assert.equal(last.ok && last.value.head?.text, '[First](note-1.md)\n');
+  assert.equal(
+    last.ok && last.value.head?.text,
+    '# Restored edit\n\n[First](note-1.md)\n',
+  );
+  assert.equal(last.ok && last.value.head?.parents[0], edited.id);
 });
 
 await store.close();

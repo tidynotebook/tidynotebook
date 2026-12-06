@@ -1,6 +1,6 @@
 import type pg from 'pg';
-import { setTimeout } from 'node:timers/promises';
-import { OperationalError, type Actor } from '@notesapp/core';
+import { setTimeout as delay } from 'node:timers/promises';
+import type { Actor } from '@notesapp/core';
 import {
   databaseWorkloads,
   type ServerQueryLimits,
@@ -22,11 +22,13 @@ export type TaskArchive = {
 };
 
 type Backend = { readonly pid: number; readonly started: string };
+const cleanupTimeoutMs = 1000;
 
-async function stopCursor(
+async function cancelCursor(
   pool: pg.Pool,
   backend: Backend,
   disconnect: () => Promise<void>,
+  signal: AbortSignal,
 ): Promise<void> {
   const connection = await pool.connect();
   const target =
@@ -34,11 +36,17 @@ async function stopCursor(
   const values = [backend.pid, backend.started];
   const exists = async () =>
     (await connection.query(`select pid ${target}`, values)).rows.length > 0;
+  const stop = () => {
+    void connection.end().catch(() => undefined);
+  };
+  signal.addEventListener('abort', stop, { once: true });
   try {
+    signal.throwIfAborted();
     // An export and its cancellation use separate sessions of the same role.
     // The backend start time keeps a reused PID outside the cancellation.
     await connection.query(`select pg_cancel_backend(pid) ${target}`, values);
     await disconnect();
+    signal.throwIfAborted();
     const grace = performance.now() + 100;
     while (await exists()) {
       if (performance.now() >= grace) {
@@ -46,14 +54,40 @@ async function stopCursor(
           `select pg_terminate_backend(pid, 500) ${target}`,
           values,
         );
-        if (await exists())
-          throw new Error('The export backend is still running.');
         return;
       }
-      await setTimeout(20);
+      await delay(20, undefined, { signal });
     }
   } finally {
-    connection.release();
+    signal.removeEventListener('abort', stop);
+    connection.release(signal.aborted);
+  }
+}
+
+async function stopCursor(
+  pool: pg.Pool,
+  backend: Backend,
+  disconnect: () => Promise<void>,
+): Promise<void> {
+  const abort = new AbortController();
+  let timer: NodeJS.Timeout | undefined;
+  let closed: Promise<void> | undefined;
+  const close = () => (closed ??= disconnect());
+  try {
+    await Promise.race([
+      cancelCursor(pool, backend, close, abort.signal),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(() => {
+          abort.abort();
+          resolve();
+        }, cleanupTimeoutMs).unref();
+      }),
+    ]);
+  } catch {
+    // The old backend keeps the workspace lock until PostgreSQL stops it.
+  } finally {
+    clearTimeout(timer);
+    void close().catch(() => undefined);
   }
 }
 
@@ -71,6 +105,13 @@ export async function openTaskArchive(
   try {
     originalTimeout = await setQueryWorkload(client, 'bulkRead', false);
     await client.query('begin read only');
+    const readLimits = await setQueryWorkload(client, 'standard');
+    // COMMIT materializes the cursor before it releases the transaction lock.
+    await client.query(
+      "select pg_advisory_xact_lock(hashtextextended('notesapp:export:' || $1::uuid::text, 0))",
+      [workspaceId],
+    );
+    await restoreQueryWorkload(client, readLimits, true);
     await client.query("select set_config('notesapp.account_id', $1, true)", [
       actor.accountId,
     ]);
@@ -100,17 +141,9 @@ export async function openTaskArchive(
     );
     if (backend === undefined)
       throw new Error('The export backend has no activity row.');
-    await queryWithDeadlineCleanup(client, 'commit', async (disconnect) => {
-      try {
-        await stopCursor(controlPool, backend, disconnect);
-      } catch {
-        // A retry is safe only after PostgreSQL confirms the old session is gone.
-        throw new OperationalError(
-          'unexpected',
-          'The export backend could not be cleared.',
-        );
-      }
-    });
+    await queryWithDeadlineCleanup(client, 'commit', (disconnect) =>
+      stopCursor(controlPool, backend, disconnect),
+    );
     await restoreQueryWorkload(client, cursorReadLimits, false);
   } catch (error) {
     client.release(true);

@@ -35,7 +35,11 @@ import {
   operational,
   WorkspaceUnavailableError,
 } from './errors.ts';
-import { runTransaction, type TransactionBuilder } from './transaction.ts';
+import {
+  runTransaction,
+  workspaceStoreInTransaction,
+  type TransactionBuilder,
+} from './transaction.ts';
 import { membershipRepository } from './membership-repository.ts';
 import { dailyNoteSettingsRepository } from './daily-note-settings-repository.ts';
 import { templateSettingsRepository } from './template-settings-repository.ts';
@@ -379,16 +383,12 @@ export function openWorkspaceStore(
           documents,
           recordRevisionContributors,
         );
-        const content: WorkspaceStore = {
+        const content = workspaceStoreInTransaction(
           documents,
-          async transact(boundActor, boundWorkspace, callback) {
-            if (boundActor !== transactionActor || boundWorkspace !== scope)
-              throw new Error(
-                'Tidy Notebook: the welcome note left its transaction scope.',
-              );
-            return callback(tx);
-          },
-        };
+          transactionActor,
+          scope,
+          tx,
+        );
         return welcomeNoteRepository(
           {
             client,

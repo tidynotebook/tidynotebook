@@ -13,7 +13,14 @@
  */
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
-import type { Actor, Result, TransactOptions } from '@notesapp/core';
+import type {
+  Actor,
+  DocumentService,
+  Result,
+  TransactOptions,
+  WorkspaceStore,
+  WorkspaceTransaction,
+} from '@notesapp/core';
 import { commitWithHints, deferHintsSetting } from '../sync-hints.ts';
 import {
   isPoolQueryFailure,
@@ -39,6 +46,24 @@ export type TransactionBuilder<Built> = (
   actor: Actor,
   workspaceId: string,
 ) => Built;
+
+export function workspaceStoreInTransaction(
+  documents: DocumentService,
+  actor: Actor,
+  workspaceId: string,
+  transaction: WorkspaceTransaction,
+): WorkspaceStore {
+  return {
+    documents,
+    async transact(boundActor, boundWorkspace, run) {
+      if (boundActor !== actor || boundWorkspace !== workspaceId)
+        throw new Error(
+          'Tidy Notebook: the operation left its transaction scope.',
+        );
+      return run(transaction);
+    },
+  };
+}
 
 /**
  * Runs `run` inside one workspace transaction over a pooled connection.
