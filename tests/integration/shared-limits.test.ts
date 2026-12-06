@@ -11,6 +11,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import { getSetupStatus, signInWithPassword } from '@notesapp/api-client';
 import { OperationalError } from '@notesapp/core';
@@ -247,6 +248,31 @@ await test('serialized work reports a failed unlock and preserves earlier errors
   assert.equal(
     await coordination.runSerialized(name, () => Promise.resolve(true)),
     true,
+  );
+});
+
+await test('an import lock connection closes promptly when it becomes idle', async (t) => {
+  const coordination = openCoordination(database.runtimeUrl);
+  t.after(() => coordination.close());
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  const closed = Promise.withResolvers<boolean>();
+  t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      if (args[0] === 'select pg_advisory_lock(hashtext($1)::bigint)')
+        this.once('end', () => closed.resolve(true));
+      return Reflect.apply(query, this, args);
+    },
+  );
+  await coordination.runSerialized('import-start:idle-expiry', () =>
+    Promise.resolve(),
+  );
+  assert.equal(
+    await Promise.race([closed.promise, delay(3000, false, { ref: false })]),
+    true,
+    'the import lock connection stayed open after the start ended',
   );
 });
 

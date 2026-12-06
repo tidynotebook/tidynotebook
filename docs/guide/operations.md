@@ -395,6 +395,10 @@ container. A serving container that starts before the migrations are complete
 does not report ready, so the platform sends it no traffic. It reports ready
 when the migrations are complete, with no restart.
 
+Each serving replica can open up to 42 PostgreSQL connections. Four of
+these slots are for import locks. An import lock connection closes after
+one second idle.
+
 During the schema migration, each database lock has a timeout of 250
 milliseconds. Each schema statement has a default limit of 120 seconds. For
 a large upgrade, set a longer PostgreSQL `statement_timeout` in the migration

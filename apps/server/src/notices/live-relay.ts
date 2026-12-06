@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
-import { openPool } from '@notesapp/storage-server';
+import { openPool, poolSizes } from '@notesapp/storage-server';
 import type { Seal } from '../auth/seal.ts';
 import { readProperty } from '../values.ts';
 import { liveBounds } from './live-bounds.ts';
@@ -37,7 +37,7 @@ export function openLiveRelay(
 ): LiveRelay {
   const pool = openPool({
     connectionString: databaseUrl,
-    max: 1,
+    max: poolSizes.liveRelay,
     connectionTimeoutMillis: 5000,
     application_name: 'notesapp-live-relay',
   });

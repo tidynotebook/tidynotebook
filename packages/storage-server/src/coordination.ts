@@ -190,6 +190,7 @@ export function openCoordination(
     connectionString: databaseUrl,
     max: options.poolSize ?? poolSizes.importLocks,
     connectionTimeoutMillis: defaultConnectionTimeoutMs,
+    idleTimeoutMillis: 1000,
   });
 
   async function query<Row extends pg.QueryResultRow>(

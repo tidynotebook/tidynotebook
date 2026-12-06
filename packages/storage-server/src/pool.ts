@@ -479,11 +479,12 @@ export const poolSizes = {
   identity: 10,
   content: 10,
   readiness: 1,
-  attachments: 10,
+  attachments: 5,
   coordination: 4,
   importLocks: 4,
   auth: 5,
   listener: 1,
+  liveRelay: 1,
   notifications: 1,
 } as const;
 
