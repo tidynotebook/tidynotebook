@@ -41,7 +41,9 @@ import {
 } from '@notesapp/storage-server';
 import {
   createDisposableDatabase,
+  memberActor,
   openSession,
+  seedWorkspace,
   testServerUrl,
   type TestDatabase,
 } from './support/database.ts';
@@ -160,20 +162,14 @@ await test('a database that no pool can reach reports degraded', async () => {
   }
 });
 
-/**
- * Issue 24 and finding 11 of the architecture review of 2026-09-11.
- *
- * The readiness probes opened a throwaway connection on every call, and an
- * orchestrator repeats that call every few seconds forever. The database
- * itself proves the fix here: the test caps the database at the connections
- * that the pool already holds, so a probe that opened one of its own would be
- * refused and would report a degraded database.
- */
 /** How long the readiness connection test waits for one ended backend to exit. */
 const backendExitBoundMs = 5000;
 
-await test('a readiness probe opens no database connection of its own', async () => {
+await test('readiness reuses one connection while the workspace pool is busy', async () => {
   const database = await createDisposableDatabase();
+  const accountId = randomUUID();
+  const workspaceId = randomUUID();
+  await seedWorkspace(database, workspaceId, [{ accountId, role: 'owner' }]);
   // The administration session runs on the server database, so it takes none
   // of the connections that this test counts.
   const admin = await openSession(testServerUrl());
@@ -214,16 +210,23 @@ await test('a readiness probe opens no database connection of its own', async ()
     assert.ok(text !== undefined);
     await admin.query(text);
   };
+  const checkout = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const transaction = store.transact(
+    memberActor(accountId, workspaceId),
+    workspaceId,
+    async () => {
+      checkout.resolve();
+      await release.promise;
+    },
+    { readOnly: true },
+  );
   try {
+    await Promise.race([checkout.promise, transaction]);
     const probes = databaseProbes(() => store.probeDatabase());
-    // The first read opens the one pooled connection of this store.
     assert.equal((await evaluateReadiness(probes, 'full')).status, 'ok');
-    assert.equal(
-      await openCount(),
-      1,
-      'the read borrows the one pooled connection and opens no other',
-    );
-    await limit(1);
+    assert.equal(await openCount(), 2);
+    await limit(2);
 
     // Every later read must reuse that connection, because the database now
     // refuses a second one.
@@ -234,11 +237,39 @@ await test('a readiness probe opens no database connection of its own', async ()
       assert.equal(checkNamed(report.checks, 'migration').status, 'ok');
     }
   } finally {
-    // A failed check must not leave the limit behind, so the teardown can
-    // always reach the database.
-    await limit(-1);
-    await admin.close();
+    release.resolve();
+    try {
+      await transaction;
+    } finally {
+      await limit(-1);
+      await admin.close();
+      await store.close();
+      await database.destroy();
+    }
+  }
+});
+
+await test('PostgreSQL cancels a slow readiness statement', async () => {
+  const database = await createDisposableDatabase();
+  const session = await openSession(database.migrationUrl);
+  const store = openWorkspaceStore(
+    database.runtimeUrl,
+    createDocumentService(),
+  );
+  try {
+    await session.query(`
+      create or replace function public.notesapp_schema_version()
+      returns integer language sql as $$ select 0 from pg_sleep(3) $$
+    `);
+    // A server-side timeout returns a SQLSTATE. A client-side timeout cannot
+    // confirm whether PostgreSQL answered.
+    assert.deepEqual(await store.probeDatabase(), {
+      reachable: true,
+      schemaVersion: null,
+    });
+  } finally {
     await store.close();
+    await session.close();
     await database.destroy();
   }
 });

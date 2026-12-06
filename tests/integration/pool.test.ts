@@ -75,6 +75,24 @@ await test('a pool keeps working after the database ends an idle connection', as
   }
 });
 
+await test('a pool keeps working after the database ends a checked-out connection', async () => {
+  const pool = openPool({ connectionString: database.runtimeUrl, max: 1 });
+  try {
+    const client = await pool.connect();
+    try {
+      const gone = closeOf(client);
+      await endEverySession();
+      await gone;
+      await assert.rejects(client.query('select 1'));
+    } finally {
+      client.release();
+    }
+    assert.equal((await pool.query('select 1')).rowCount, 1);
+  } finally {
+    await pool.end();
+  }
+});
+
 await test('every pool of the server survives the end of its idle connections', async (context) => {
   const closed: Promise<void>[] = [];
   // Observe the real clients of all three stores without replacing a query.

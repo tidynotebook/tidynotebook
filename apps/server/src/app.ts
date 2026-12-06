@@ -893,9 +893,6 @@ async function composeApp(
     },
   );
   opened.push(() => Promise.resolve(objects.close()));
-  // The database probes read through the pool that serves the workspace
-  // traffic, so a probe that an orchestrator repeats forever opens no
-  // connection of its own and proves the path that a request takes.
   const probes = options?.probes ?? [
     configurationProbe(config),
     storageProbe(config.storageRoot, objects),

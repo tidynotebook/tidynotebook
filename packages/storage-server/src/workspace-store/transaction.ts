@@ -20,6 +20,7 @@ import {
   type TransactOptions,
 } from '@notesapp/core';
 import { commitWithHints, deferHintsSetting } from '../sync-hints.ts';
+import { isPoolConnectionFailure } from '../pool.ts';
 import {
   assertUuid,
   operational,
@@ -131,7 +132,8 @@ export async function runTransaction<Built, T>(
       // that the callback threw for its own reasons travels unchanged, so
       // a use case above this port keeps its own error type.
       if (error instanceof OperationalError) throw error;
-      if (postgresFailure(error) !== null) throw operational(error);
+      if (postgresFailure(error) !== null || isPoolConnectionFailure(error))
+        throw operational(error);
       throw error;
     }
   } finally {

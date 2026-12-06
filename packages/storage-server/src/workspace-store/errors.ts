@@ -13,6 +13,7 @@ import {
   type Result,
 } from '@notesapp/core';
 import { markdownLimitCode } from '../markdown-limits.ts';
+import { isPoolConnectionFailure } from '../pool.ts';
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -183,7 +184,11 @@ function failureKind(code: string): OperationalErrorKind {
 export function operational(value: unknown): OperationalError {
   if (value instanceof OperationalError) return value;
   const failure = postgresFailure(value);
-  const kind = failure === null ? 'unexpected' : failureKind(failure.code);
+  const kind = isPoolConnectionFailure(value)
+    ? 'unavailable'
+    : failure === null
+      ? 'unexpected'
+      : failureKind(failure.code);
   // The cause is rebuilt, never forwarded, so no statement text, no bound
   // parameter, and no PostgreSQL detail line can reach a log.
   return new OperationalError(

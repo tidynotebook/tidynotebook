@@ -7,6 +7,7 @@
  *   failover or an operator command, the pool drops that client and emits
  *   `error`. An emitter with no `error` listener throws, so the whole server
  *   stopped on an event that the next query recovers from by itself.
+ *   A checked-out client can also emit an error when its connection closes.
  * - `end()` resolves as soon as it asks each client to close, before any
  *   socket has closed. A caller that then removed the database ended those
  *   sessions itself, and each client still closing raised that error.
@@ -18,6 +19,17 @@
  */
 import pg from 'pg';
 
+const connectionFailures = new WeakSet<Error>();
+
+export function isPoolConnectionFailure(value: unknown): boolean {
+  let current = value;
+  for (let depth = 0; depth < 5 && current instanceof Error; depth += 1) {
+    if (connectionFailures.has(current)) return true;
+    current = current.cause;
+  }
+  return false;
+}
+
 /**
  * A pool whose `end()` waits for the close of every client.
  *
@@ -28,13 +40,17 @@ class ClosingPool extends pg.Pool {
   readonly #open = new Set<pg.PoolClient>();
 
   constructor(config: pg.PoolConfig) {
-    super(config);
+    super({ keepAlive: true, keepAliveInitialDelayMillis: 5000, ...config });
     // The pool has already dropped the client, and the next checkout opens a
     // new one. A query that needs the database reports its own failure, so
     // nothing is lost here.
     this.on('error', () => {});
     this.on('connect', (client) => {
       this.#open.add(client);
+      // The driver emits terminal socket failures without requiring a SQLSTATE.
+      client.on('error', (error: Error) => {
+        connectionFailures.add(error);
+      });
       client.once('end', () => {
         this.#open.delete(client);
       });
@@ -73,6 +89,7 @@ class ClosingPool extends pg.Pool {
 export const poolSizes = {
   identity: 10,
   content: 10,
+  readiness: 1,
   attachments: 10,
   coordination: 4,
   auth: 5,
