@@ -11,6 +11,7 @@
 import { openTaskArchive, type TaskArchive } from './task-archive.ts';
 import { addAbortSignal, type Readable } from 'node:stream';
 import { and, eq } from 'drizzle-orm';
+import { addAbortListener } from 'node:events';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import {
@@ -49,7 +50,11 @@ import {
 } from './workspace-store/index.ts';
 
 export type AttachmentStore = {
-  taskArchive(actor: Actor, workspaceId: string): Promise<TaskArchive>;
+  taskArchive(
+    actor: Actor,
+    workspaceId: string,
+    signal?: AbortSignal,
+  ): Promise<TaskArchive>;
   /** Saves metadata for an uploaded temporary attachment object. */
   saveTemporaryAttachment(
     actor: Actor,
@@ -76,6 +81,7 @@ export type AttachmentStore = {
     after: string | null,
     limit: number,
     order?: 'path' | 'id',
+    signal?: AbortSignal,
   ): Promise<readonly ArchivePlanRow[]>;
 
   /** Reads the Markdown of a batch of immutable revisions from an export plan. */
@@ -382,15 +388,24 @@ export function openAttachmentStore(
     options: {
       readonly readOnly?: true;
       readonly archiveFence?: ArchiveJobFence | undefined;
+      readonly signal?: AbortSignal | undefined;
     } = {},
   ): Promise<T> {
+    const { signal } = options;
+    signal?.throwIfAborted();
     let client: pg.PoolClient;
     try {
       client = await pool.connect();
     } catch (error) {
       throw operational(error);
     }
+    using _cancel =
+      signal &&
+      addAbortListener(signal, () => {
+        void client.end().catch(() => undefined);
+      });
     try {
+      signal?.throwIfAborted();
       await client.query(options.readOnly ? 'begin read only' : 'begin');
       if (options.archiveFence)
         await assertArchiveJobFence(
@@ -416,9 +431,11 @@ export function openAttachmentStore(
         throw new WorkspaceUnavailableError(workspaceId);
       }
       const result = await action(client);
+      signal?.throwIfAborted();
       await client.query('commit');
       return result;
     } catch (err: unknown) {
+      signal?.throwIfAborted();
       try {
         await client.query('rollback');
       } catch {
@@ -427,7 +444,7 @@ export function openAttachmentStore(
       const failure = operational(err);
       throw failure.kind === 'unavailable' ? failure : err;
     } finally {
-      client.release();
+      client.release(signal?.aborted);
     }
   }
 
@@ -608,21 +625,31 @@ export function openAttachmentStore(
       );
     },
 
-    taskArchive: (actor, workspaceId) =>
-      openTaskArchive(pool, archiveControl, actor, workspaceId),
+    taskArchive: (actor, workspaceId, signal) =>
+      openTaskArchive(pool, archiveControl, actor, workspaceId, signal),
 
-    async archivePlan(actor, workspaceId, after, limit, order = 'path') {
-      return withClient(actor, workspaceId, async (client) => {
-        await setQueryWorkload(client, 'bulkRead');
-        const rows = await client.query<{
-          id: string;
-          path: string;
-          kind: string;
-          head_revision_id: string;
-          size: string;
-          updated_at: Date;
-        }>(
-          `SELECT f.id, f.path, f.kind, f.head_revision_id, c.size, f.updated_at
+    async archivePlan(
+      actor,
+      workspaceId,
+      after,
+      limit,
+      order = 'path',
+      signal,
+    ) {
+      return withClient(
+        actor,
+        workspaceId,
+        async (client) => {
+          await setQueryWorkload(client, 'bulkRead');
+          const rows = await client.query<{
+            id: string;
+            path: string;
+            kind: string;
+            head_revision_id: string;
+            size: string;
+            updated_at: Date;
+          }>(
+            `SELECT f.id, f.path, f.kind, f.head_revision_id, c.size, f.updated_at
            FROM files f
            JOIN revisions r
              ON r.workspace_id = f.workspace_id AND r.id = f.head_revision_id
@@ -632,17 +659,24 @@ export function openAttachmentStore(
              AND ($2::text IS NULL OR (CASE WHEN $4::boolean THEN f.id::text ELSE f.path END) > $2::text)
            ORDER BY CASE WHEN $4::boolean THEN f.id::text ELSE f.path END
            LIMIT $3`,
-          [workspaceId, after, Math.max(1, Math.trunc(limit)), order === 'id'],
-        );
-        return rows.rows.map((row) => ({
-          fileId: row.id,
-          path: row.path,
-          kind: row.kind === 'attachment' ? 'attachment' : 'note',
-          headRevisionId: row.head_revision_id,
-          size: Number(row.size),
-          updatedAt: row.updated_at,
-        }));
-      });
+            [
+              workspaceId,
+              after,
+              Math.max(1, Math.trunc(limit)),
+              order === 'id',
+            ],
+          );
+          return rows.rows.map((row) => ({
+            fileId: row.id,
+            path: row.path,
+            kind: row.kind === 'attachment' ? 'attachment' : 'note',
+            headRevisionId: row.head_revision_id,
+            size: Number(row.size),
+            updatedAt: row.updated_at,
+          }));
+        },
+        { signal },
+      );
     },
 
     async readArchiveNotes(actor, workspaceId, revisionIds) {

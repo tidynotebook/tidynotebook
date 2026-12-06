@@ -112,7 +112,11 @@ export type CoordinationHandle = MonthlyUsageStore & {
   withArchiveJobFence(
     fence: ArchiveJobFence,
     accountId: string,
-    run: (signal: AbortSignal) => Promise<void>,
+    run: (connection: {
+      readonly signal: AbortSignal;
+      readonly renew: (ttlMs: number) => Promise<boolean>;
+      readonly finishDelete: (entry: ArchiveDelete) => Promise<void>;
+    }) => Promise<void>,
   ): Promise<void>;
   dueArchiveDeletes(now: Date): Promise<readonly ArchiveDelete[]>;
   finishArchiveDelete(entry: ArchiveDelete): Promise<void>;
@@ -163,6 +167,28 @@ function jobLockName(job: string): string {
 /** The lock key of one serialized work, apart from every other lock. */
 function serialLockName(key: string): string {
   return `notesapp:serial:${key}`;
+}
+
+async function renewArchiveReservation(
+  client: pg.Pool | pg.PoolClient,
+  id: string,
+  ttlMs: number,
+): Promise<boolean> {
+  const result = await client.query<{ renewed: boolean }>(
+    'select notesapp_renew_archive_job($1, $2) as renewed',
+    [id, Math.max(1, Math.round(ttlMs))],
+  );
+  return result.rows[0]?.renewed === true;
+}
+
+async function finishArchiveDeleteOn(
+  client: pg.Pool | pg.PoolClient,
+  { key, action }: ArchiveDelete,
+): Promise<void> {
+  await client.query('select notesapp_finish_archive_import_delete($1, $2)', [
+    key,
+    action,
+  ]);
 }
 
 /** How long a serialized work waits for the work before it. */
@@ -393,11 +419,11 @@ export function openCoordination(
     },
 
     async renewArchiveJob(id, ttlMs) {
-      const result = await query<{ renewed: boolean }>(
-        'select notesapp_renew_archive_job($1, $2) as renewed',
-        [id, Math.max(1, Math.round(ttlMs))],
+      return renewArchiveReservation(pool, id, ttlMs).catch(
+        (error: unknown) => {
+          throw operational(error);
+        },
       );
-      return result.rows[0]?.renewed === true;
     },
 
     async releaseArchiveJob(id) {
@@ -419,7 +445,11 @@ export function openCoordination(
       try {
         await client.query('begin');
         await assertArchiveJobFence(client, accountId, fence);
-        await run(connection.signal);
+        await run({
+          signal: connection.signal,
+          renew: (ttlMs) => renewArchiveReservation(client, fence.id, ttlMs),
+          finishDelete: (entry) => finishArchiveDeleteOn(client, entry),
+        });
         await client.query('commit');
       } catch (error) {
         await client.query('rollback').catch(() => {
@@ -441,11 +471,10 @@ export function openCoordination(
       return result.rows;
     },
 
-    async finishArchiveDelete({ key, action }) {
-      await query('select notesapp_finish_archive_import_delete($1, $2)', [
-        key,
-        action,
-      ]);
+    finishArchiveDelete(entry) {
+      return finishArchiveDeleteOn(pool, entry).catch((error: unknown) => {
+        throw operational(error);
+      });
     },
 
     async retryArchiveDelete({ key, action }, now) {

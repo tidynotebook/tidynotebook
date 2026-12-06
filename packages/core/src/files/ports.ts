@@ -758,6 +758,7 @@ export type ArchiveImportRepository = {
     generation: string,
     attachmentId?: string,
   ): Promise<void>;
+  queueUploadDelete(importId: string, generation: string): Promise<void>;
   closeUnstarted(importId: string): Promise<boolean>;
   result(importId: string): Promise<ArchiveImportResult | null>;
   matchesProgress(

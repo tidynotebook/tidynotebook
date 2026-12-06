@@ -1143,11 +1143,11 @@ export function createImportHandlers(
     request: FastifyRequest,
     reply: FastifyReply,
     accountId: string,
-    run: (assertHeld: () => void) => Promise<void>,
+    run: (lease: ArchiveJobLease) => Promise<void>,
   ): Promise<void> {
     const lease = await reserveArchiveJob(jobs, reply, accountId, 0);
     try {
-      await withImportStorage(() => lease.withFence(run));
+      await withImportStorage(() => run(lease));
     } finally {
       await lease.release().catch(() => {
         request.log.warn(
@@ -1164,22 +1164,44 @@ export function createImportHandlers(
       if (size > maxArchiveBytes) throw archiveTooLarge();
       const importId = randomUUID();
       const { objects } = attachments;
+      const key = importKey(workspaceId, actor.accountId, importId);
+      const entry = { key, action: 'session' } as const;
       await withArchiveJobRetryAfter(reply, () =>
         jobs.serializeImportStart(actor.accountId, () =>
-          changeImportUpload(
-            request,
-            reply,
-            actor.accountId,
-            async (assertHeld) => {
-              await removeAccountImports(objects, actor.accountId, assertHeld);
-              await checkStoreRoom(attachments, size);
-              assertHeld();
-              await objects.startUpload(
-                importKey(workspaceId, actor.accountId, importId),
-                size,
-              );
-            },
-          ),
+          changeImportUpload(request, reply, actor.accountId, async (lease) => {
+            await store.transact(
+              actor,
+              workspaceId,
+              (tx) => tx.archiveImports().queueUploadDelete(importId, lease.id),
+              { archiveFence: lease },
+            );
+            let starting = false;
+            try {
+              await lease.withFence(async (assertHeld, finishDelete) => {
+                await removeAccountImports(
+                  objects,
+                  actor.accountId,
+                  assertHeld,
+                );
+                await checkStoreRoom(attachments, size);
+                assertHeld();
+                starting = true;
+                await objects.startUpload(key, size);
+                assertHeld();
+                await finishDelete(entry);
+              });
+            } catch (error) {
+              if (starting) {
+                await deleteArchiveObject(objects, entry).catch(() => {
+                  request.log.warn(
+                    'The server could not remove the unconfirmed import upload.',
+                  );
+                });
+              } else
+                await jobs.finishArchiveDelete(entry).catch(() => undefined);
+              throw error;
+            }
+          }),
         ),
       );
       return {
@@ -1534,11 +1556,8 @@ export function createImportHandlers(
       const importId = readText(request.params, 'importId');
       const key = importKey(workspaceId, actor.accountId, importId);
       const { objects } = attachments;
-      await changeImportUpload(
-        request,
-        reply,
-        actor.accountId,
-        async (assertHeld) => {
+      await changeImportUpload(request, reply, actor.accountId, (lease) =>
+        lease.withFence(async (assertHeld) => {
           await objects.abortUpload(key);
           assertHeld();
           await objects.remove(key);
@@ -1547,7 +1566,7 @@ export function createImportHandlers(
             importAttemptPrefix(workspaceId, actor.accountId, importId),
             assertHeld,
           );
-        },
+        }),
       );
       return {
         status: 200,

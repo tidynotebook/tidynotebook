@@ -15,6 +15,20 @@ export function archiveImportRepository({
   actor,
   workspaceId,
 }: RepositoryContext): ArchiveImportRepository {
+  async function queueDelete(
+    key: string,
+    generation: string,
+    action: 'object' | 'session',
+  ): Promise<void> {
+    // A provider can finish a write after the request and its immediate
+    // delete end. Keep the queued delete for the scheduled recheck.
+    await client.query(
+      `insert into public.archive_import_deletes (workspace_id, account_id, object_key, action, generation, due_at)
+       values ($1, $2, $3, $4, $5, clock_timestamp() + interval '1 hour') on conflict do nothing`,
+      [workspaceId, actor.accountId, key, action, generation],
+    );
+  }
+
   async function close(
     importId: string,
     unstartedOnly: boolean,
@@ -77,8 +91,6 @@ export function archiveImportRepository({
       );
     },
     async queueAttemptDelete(importId, generation, attachmentId) {
-      // A provider can finish a write after the request and its immediate
-      // delete end. Keep the queued delete for the scheduled recheck.
       const key =
         attachmentId === undefined
           ? importAttemptKey(workspaceId, actor.accountId, importId, generation)
@@ -89,10 +101,13 @@ export function archiveImportRepository({
               generation,
               attachmentId,
             );
-      await client.query(
-        `insert into public.archive_import_deletes (workspace_id, account_id, object_key, action, generation, due_at)
-         values ($1, $2, $3, 'object', $4, clock_timestamp() + interval '1 hour') on conflict do nothing`,
-        [workspaceId, actor.accountId, key, generation],
+      await queueDelete(key, generation, 'object');
+    },
+    queueUploadDelete(importId, generation) {
+      return queueDelete(
+        importKey(workspaceId, actor.accountId, importId),
+        generation,
+        'session',
       );
     },
     async publish(importId, generation) {

@@ -56,7 +56,10 @@ export type ArchiveJobLease = ArchiveJobFence & {
   readonly signal: AbortSignal;
   readonly assertHeld: () => void;
   readonly withFence: (
-    run: (assertHeld: () => void) => Promise<void>,
+    run: (
+      assertHeld: () => void,
+      finishDelete: (entry: ArchiveDelete) => Promise<void>,
+    ) => Promise<void>,
   ) => Promise<void>;
   readonly release: () => Promise<void>;
 };
@@ -136,9 +139,13 @@ export function coordinatedArchiveJobs(
       const { signal } = controller;
       let confirmedUntil = requestedAt + reservationTtlMs;
       let renewal: NodeJS.Timeout | undefined;
+      let renewing: Promise<void> | undefined;
       let expiry: NodeJS.Timeout | undefined;
       let released = false;
       let retryMs = renewalRetryMs;
+      const renewReservation = () =>
+        coordination.renewArchiveJob(id, reservationTtlMs);
+      let renewCurrent = renewReservation;
 
       function stopTimers(): void {
         clearTimeout(renewal);
@@ -166,10 +173,7 @@ export function coordinatedArchiveJobs(
         const startedAt = performance.now();
         try {
           assertHeld();
-          const renewed = await coordination.renewArchiveJob(
-            id,
-            reservationTtlMs,
-          );
+          const renewed = await renewCurrent();
           if (released || signal.aborted) return;
           assertHeld();
           if (!renewed) {
@@ -180,9 +184,33 @@ export function coordinatedArchiveJobs(
           schedule(startedAt);
         } catch {
           if (released || signal.aborted) return;
-          renewal = setTimeout(() => void renew(), retryMs).unref();
+          scheduleRenewal(retryMs);
           retryMs = Math.min(retryMs * 2, 5_000);
         }
+      }
+
+      function scheduleRenewal(delay: number): void {
+        renewal = setTimeout(
+          () => {
+            renewing = renew().finally(() => {
+              renewing = undefined;
+            });
+          },
+          Math.max(0, delay),
+        ).unref();
+      }
+
+      async function pauseRenewal(): Promise<void> {
+        clearTimeout(renewal);
+        await renewing;
+        clearTimeout(renewal);
+      }
+
+      function resumeRenewal(): void {
+        if (!released && !signal.aborted)
+          scheduleRenewal(
+            confirmedUntil - reservationTtlMs + renewalMs - performance.now(),
+          );
       }
 
       function schedule(startedAt: number): void {
@@ -198,10 +226,7 @@ export function coordinatedArchiveJobs(
           abortLease,
           Math.ceil(reservationTtlMs - elapsed),
         ).unref();
-        renewal = setTimeout(
-          () => void renew(),
-          Math.max(0, renewalMs - elapsed),
-        ).unref();
+        scheduleRenewal(renewalMs - elapsed);
       }
 
       schedule(requestedAt);
@@ -211,20 +236,36 @@ export function coordinatedArchiveJobs(
         signal,
         assertHeld,
         lost,
-        withFence: (run) =>
-          coordination.withArchiveJobFence(
-            { id, lost },
-            accountId,
-            async (connection) => {
-              const assertFenced = () => {
-                if (connection.aborted) lost();
-                assertHeld();
-              };
-              assertFenced();
-              await run(assertFenced);
-              assertFenced();
-            },
-          ),
+        async withFence(run) {
+          assertHeld();
+          // A renewal from another session waits for this transaction's lock.
+          await pauseRenewal();
+          try {
+            assertHeld();
+            await coordination.withArchiveJobFence(
+              { id, lost },
+              accountId,
+              async (connection) => {
+                const assertFenced = () => {
+                  if (connection.signal.aborted) lost();
+                  assertHeld();
+                };
+                assertFenced();
+                renewCurrent = () => connection.renew(reservationTtlMs);
+                resumeRenewal();
+                try {
+                  await run(assertFenced, connection.finishDelete);
+                } finally {
+                  await pauseRenewal();
+                  renewCurrent = renewReservation;
+                }
+                assertFenced();
+              },
+            );
+          } finally {
+            resumeRenewal();
+          }
+        },
         release: async () => {
           if (released) return;
           released = true;

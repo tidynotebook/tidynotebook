@@ -346,6 +346,21 @@ async function portContract(
   });
 
   await t.test(
+    'a queued session delete can find the upload without a session ID',
+    async () => {
+      const key = importKey(workspaceId, randomUUID(), randomUUID());
+      await store.startUpload(key, 1);
+      assert.equal(
+        await store.writePart(key, 1, Readable.from([Buffer.from('p')]), 1),
+        true,
+      );
+      await store.abortUploadSession(key, null);
+      assert.equal(await store.declaredSize(key), null);
+      assert.equal(await store.listParts(key), null);
+    },
+  );
+
+  await t.test(
     'the cleanup takes what nobody finished after a day, and nothing else',
     async () => {
       const staged = stagingKey(randomUUID());

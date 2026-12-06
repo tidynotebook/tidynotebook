@@ -151,6 +151,7 @@ export type ObjectStore = {
   /** Removes the open upload of `key` and its parts, when there is one. */
   abortUpload(key: string): Promise<void>;
   uploadSession(key: string, signal?: AbortSignal): Promise<string | null>;
+  /** When the ID is unknown, aborts the pending session and removes its marker. */
   abortUploadSession(key: string, sessionId: string | null): Promise<void>;
   removeUploadMarker(key: string): Promise<void>;
 

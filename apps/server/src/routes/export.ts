@@ -46,6 +46,7 @@ import {
   ForbiddenError,
   NotFoundError,
   RequestContractError,
+  RequestTimeoutError,
   unwrapDomain,
 } from '../plugins/problem.ts';
 import {
@@ -229,17 +230,19 @@ export function createExportHandlers(
   async function planArchive(
     actor: Actor,
     workspaceId: string,
-    lease: ArchiveJobLease,
+    signal: AbortSignal,
   ): Promise<readonly ArchivePlanRow[]> {
     const rows: ArchivePlanRow[] = [];
     let after: string | null = null;
     for (;;) {
-      lease.assertHeld();
+      signal.throwIfAborted();
       const page = await attachments.archivePlan(
         actor,
         workspaceId,
         after,
         planPageSize,
+        'path',
+        signal,
       );
       rows.push(...page);
       // One more file than the format holds is enough to refuse the export.
@@ -253,6 +256,7 @@ export function createExportHandlers(
     actor: Actor,
     workspaceId: string,
     part: NonNullable<ReturnType<typeof readPart>>,
+    signal: AbortSignal,
   ) {
     const page = await attachments.archivePlan(
       actor,
@@ -260,6 +264,7 @@ export function createExportHandlers(
       part.after,
       planPageSize + 1,
       'id',
+      signal,
     );
     let bytes = 0;
     const files: ArchivePlanRow[] = [];
@@ -339,8 +344,10 @@ export function createExportHandlers(
     request: FastifyRequest,
     actor: Actor,
     lease: ArchiveJobLease,
+    signal: AbortSignal,
   ) {
     const workspaceId = readText(request.params, 'workspaceId');
+    signal.throwIfAborted();
     lease.assertHeld();
     unwrapDomain(
       await store.transact(actor, workspaceId, (tx) =>
@@ -350,13 +357,14 @@ export function createExportHandlers(
     const areas = readableAreas(request);
     const part = readPart(readOptionalText(request.query, 'part'));
     const includeTasks = areas.tasks && (part === null || part.after === null);
+    signal.throwIfAborted();
     lease.assertHeld();
     const { files, next } =
       areas.notes && part !== null
-        ? await planPart(actor, workspaceId, part)
+        ? await planPart(actor, workspaceId, part, signal)
         : {
             files: areas.notes
-              ? await planArchive(actor, workspaceId, lease)
+              ? await planArchive(actor, workspaceId, signal)
               : [],
             next: null,
           };
@@ -404,16 +412,17 @@ export function createExportHandlers(
     if (includeTasks) entries.push({ path: tasksPath, size: 0 });
     const refusal = exportRefusal(entries);
     if (refusal) throw refusal;
+    signal.throwIfAborted();
     lease.assertHeld();
     const taskArchive = includeTasks
-      ? await attachments.taskArchive(actor, workspaceId)
+      ? await attachments.taskArchive(actor, workspaceId, signal)
       : null;
     try {
       let size = 0;
       let checksum = 0;
       const room = maxArchiveBytes - archiveLength(entries);
       if (taskArchive) {
-        for await (const chunk of taskArchive.read(lease.signal)) {
+        for await (const chunk of taskArchive.read(signal)) {
           size += chunk.length;
           if (size > room)
             throw new ExportTooLargeError(
@@ -422,6 +431,7 @@ export function createExportHandlers(
           checksum = crc32(chunk, checksum);
         }
       }
+      signal.throwIfAborted();
       lease.assertHeld();
       const modified = new Date();
       async function* content(): AsyncGenerator<ZipEntry> {
@@ -456,13 +466,27 @@ export function createExportHandlers(
   async function reserveExport(request: FastifyRequest, reply: FastifyReply) {
     refuseCrossSite(request);
     const actor = requireActor(request).actor;
-    const lease = await reserveArchiveJob(jobs, reply, actor.accountId, 0);
+    const client = new AbortController();
+    const disconnect = () =>
+      client.abort(new RequestTimeoutError('The export connection closed.'));
+    reply.raw.once('close', disconnect);
+    if (reply.raw.destroyed || reply.raw.closed) disconnect();
     try {
-      const plan = await planRequest(request, actor, lease);
-      return { lease, plan };
-    } catch (error) {
-      await lease.release().catch(() => undefined);
-      throw error;
+      const lease = await reserveArchiveJob(jobs, reply, actor.accountId, 0);
+      let releasing: Promise<void> | undefined;
+      const release = () =>
+        (releasing ??= lease.release().catch(() => undefined));
+      using _cancel = addAbortListener(client.signal, () => void release());
+      try {
+        const signal = AbortSignal.any([client.signal, lease.signal]);
+        const plan = await planRequest(request, actor, lease, signal);
+        return { lease, plan };
+      } catch (error) {
+        await release();
+        throw error;
+      }
+    } finally {
+      reply.raw.off('close', disconnect);
     }
   }
 

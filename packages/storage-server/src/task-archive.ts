@@ -1,3 +1,4 @@
+import { addAbortListener } from 'node:events';
 import type pg from 'pg';
 import { setTimeout as delay } from 'node:timers/promises';
 import { OperationalError, type Actor } from '@notesapp/core';
@@ -97,13 +98,25 @@ export async function openTaskArchive(
   controlPool: pg.Pool,
   actor: Actor,
   workspaceId: string,
+  signal?: AbortSignal,
 ): Promise<TaskArchive> {
+  signal?.throwIfAborted();
   const client = await pool.connect().catch((error: unknown) => {
     throw operational(error);
   });
   let originalTimeout: ServerQueryLimits | undefined;
   let rolledBack = false;
+  let backend: Backend | undefined;
+  let stopping: Promise<void> | undefined;
+  const stop = (disconnect: () => Promise<void>) =>
+    (stopping ??=
+      backend === undefined
+        ? disconnect().catch(() => undefined)
+        : stopCursor(controlPool, backend, disconnect));
+  const cancel =
+    signal && addAbortListener(signal, () => void stop(() => client.end()));
   try {
+    signal?.throwIfAborted();
     await client.query('begin read only');
     // COMMIT materializes the cursor before it releases the transaction lock.
     const {
@@ -137,9 +150,7 @@ export async function openTaskArchive(
     );
     const cursorReadLimits = await setQueryWorkload(client, 'exportCursor');
     // PostgreSQL disables statement_timeout before persisting a held cursor at COMMIT.
-    const {
-      rows: [backend],
-    } = await client.query<Backend>(
+    const activity = await client.query<Backend>(
       `select pid, backend_start::text as started,
               case when current_setting('transaction_timeout', true) is not null
                    then set_config('transaction_timeout', $1, true)
@@ -148,14 +159,17 @@ export async function openTaskArchive(
        from pg_stat_activity where pid = pg_backend_pid()`,
       [`${String(databaseWorkloads.exportCursor.statementTimeoutMs)}ms`],
     );
+    backend = activity.rows[0];
     if (backend === undefined)
       throw new Error('The export backend has no activity row.');
-    await queryWithDeadlineCleanup(client, 'commit', (disconnect) =>
-      stopCursor(controlPool, backend, disconnect),
-    );
+    await queryWithDeadlineCleanup(client, 'commit', stop);
     await restoreQueryWorkload(client, cursorReadLimits, false);
+    signal?.throwIfAborted();
   } catch (error) {
+    cancel?.[Symbol.dispose]();
+    await stopping;
     client.release(!rolledBack);
+    signal?.throwIfAborted();
     throw operational(error);
   }
   let closed = false;
@@ -201,11 +215,18 @@ export async function openTaskArchive(
       if (closed) return;
       closed = true;
       try {
+        if (signal?.aborted) {
+          await stop(() => client.end());
+          client.release(true);
+          return;
+        }
         await client.query('close export_tasks');
         await restoreQueryWorkload(client, originalTimeout, false);
       } catch (error) {
         client.release(true);
         throw operational(error);
+      } finally {
+        cancel?.[Symbol.dispose]();
       }
       client.release();
     },

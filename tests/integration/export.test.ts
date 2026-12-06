@@ -408,6 +408,64 @@ await test(
 );
 
 await test(
+  'disconnecting during task planning cancels the database read and releases the export slot',
+  { timeout: 8_000 },
+  async (t) => {
+    const reading = Promise.withResolvers<void>();
+    const stopped = Promise.withResolvers<unknown>();
+    const released = Promise.withResolvers<void>();
+    const release = coordination.releaseArchiveJob.bind(coordination);
+    t.mock.method(coordination, 'releaseArchiveJob', async (id: string) => {
+      await release(id);
+      released.resolve();
+    });
+    const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+    assert.ok(typeof query === 'function');
+    let blocked = false;
+    t.mock.method(
+      pg.Client.prototype,
+      'query',
+      function (this: pg.Client, ...args: unknown[]) {
+        if (blocked || args[0] !== 'fetch forward 64 from export_tasks')
+          return Reflect.apply(query, this, args);
+        blocked = true;
+        const callback = args.at(-1);
+        assert.ok(typeof callback === 'function');
+        const pending: unknown = Reflect.apply(query, this, [
+          'select pg_sleep(30)',
+          (error: unknown, result: unknown) => {
+            stopped.resolve(error);
+            return Reflect.apply(callback, undefined, [error, result]);
+          },
+        ]);
+        reading.resolve();
+        return pending;
+      },
+    );
+    const client = new AbortController();
+    t.after(() => client.abort());
+    const first = exportWorkspace({
+      headers: browser(cookie),
+      path: { workspaceId },
+      signal: client.signal,
+    });
+    await Promise.race([
+      reading.promise,
+      first.then(() => assert.fail('The export ended before the task read.')),
+    ]);
+    client.abort();
+    assert.equal((await first).response, undefined);
+    await released.promise;
+    assert.ok((await stopped.promise) instanceof Error);
+    const next = await inspectWorkspaceExport({
+      headers: browser(cookie),
+      path: { workspaceId },
+    });
+    assert.equal(responseOf(next.response).status, 200);
+  },
+);
+
+await test(
   'an export retries a failed renewal and cuts off the download when it loses the lease',
   { timeout: 5_000 },
   async (t) => {

@@ -687,7 +687,10 @@ export function openS3ObjectStore(
     uploadSession: (key, signal) => uploadIdOf(checkedKey(key), signal),
 
     async abortUploadSession(key, sessionId) {
-      if (sessionId !== null) await abortSession(checkedKey(key), sessionId);
+      checkedKey(key);
+      const uploadId = sessionId ?? (await uploadIdOf(key));
+      if (uploadId !== null) await abortSession(key, uploadId);
+      if (sessionId === null) await removeUploadMarker(key);
     },
 
     removeUploadMarker,
