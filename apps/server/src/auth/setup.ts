@@ -277,6 +277,7 @@ export function createSetupHandlers(
           createServerLogger(request.log)
             .bind({ requestId: request.id })
             .emit('auth.failed', { source: 'better-auth' }),
+        'required',
       );
       if (continuation !== null && continuation.cookies.length > 0)
         reply.header('set-cookie', continuation.cookies);

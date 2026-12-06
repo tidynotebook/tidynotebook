@@ -45,6 +45,44 @@ await test('notesapp_schema_version returns the required version', async () => {
   assert.equal(rows[0]?.version, requiredSchemaVersion);
 });
 
+await test('schema statements retain a longer configured server deadline', async (t) => {
+  const upgrade = await createDisposableDatabase();
+  t.after(() => upgrade.destroy());
+  const folder = await mkdtemp(
+    join(tmpdir(), 'notesapp-test-migration-limit-'),
+  );
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  await mkdir(join(folder, 'meta'));
+  await writeFile(
+    join(folder, 'meta', '_journal.json'),
+    JSON.stringify({
+      entries: [{ tag: 'test_limit', when: Number.MAX_SAFE_INTEGER }],
+    }),
+  );
+  await writeFile(
+    join(folder, 'test_limit.sql'),
+    `do $$
+    begin
+      if current_setting('statement_timeout') <> '3min'
+        or current_setting('lock_timeout') <> '250ms' then
+        raise exception 'the migration has incorrect query limits';
+      end if;
+      perform pg_sleep(1.1);
+    end
+    $$;`,
+  );
+  const address = new URL(upgrade.migrationUrl);
+  address.searchParams.set('options', '-c statement_timeout=3min');
+  address.searchParams.set('query_timeout', '1000');
+  await runMigrations({
+    databaseUrl: address.href,
+    documents: createDocumentService(),
+    runtimePassword: testRuntimePassword,
+    authPassword: testAuthPassword,
+    migrationsFolder: folder,
+  });
+});
+
 await test('schema migration retries lock conflicts during a live upgrade', async (t) => {
   const earlier = await migrationsBefore('0066_durable_reminder_delivery');
   t.after(() => earlier.remove());

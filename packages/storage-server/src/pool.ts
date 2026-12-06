@@ -41,6 +41,7 @@ const defaultQueryTimeoutMs = clientQueryDeadline(
 );
 const maxTimerMs = 2_147_483_647;
 const checkoutLimits = new WeakMap<pg.ClientBase, ServerQueryLimits>();
+const transactionLimits = new WeakMap<pg.ClientBase, ServerQueryLimits>();
 const sessionLimits = new WeakMap<
   pg.ClientBase,
   ServerQueryLimits & {
@@ -66,7 +67,11 @@ export async function setQueryWorkload(
   local = true,
 ): Promise<ServerQueryLimits | undefined> {
   const session = sessionLimits.get(client);
-  const previous = { ...session, ...checkoutLimits.get(client) };
+  const previous = {
+    ...session,
+    ...checkoutLimits.get(client),
+    ...(local ? transactionLimits.get(client) : undefined),
+  };
   const limits = databaseWorkloads[workload];
   if ('fallbackOnly' in limits) {
     const currentStatement = previous.statementTimeoutMs ?? 0;
@@ -96,7 +101,19 @@ export async function setQueryWorkload(
       local,
     );
   } else {
-    await applyQueryLimits(client, limits, local);
+    await applyQueryLimits(
+      client,
+      'minimumStatement' in limits
+        ? {
+            lockTimeoutMs: limits.lockTimeoutMs,
+            statementTimeoutMs: Math.max(
+              session?.statementTimeoutMs ?? 0,
+              limits.statementTimeoutMs,
+            ),
+          }
+        : limits,
+      local,
+    );
   }
   return previous;
 }
@@ -125,7 +142,20 @@ async function applyQueryLimits(
   local: boolean,
 ): Promise<void> {
   await writeDatabaseTimeouts(client, limits, local);
-  checkoutLimits.set(client, { ...checkoutLimits.get(client), ...limits });
+  const scopedLimits = local ? transactionLimits : checkoutLimits;
+  scopedLimits.set(client, { ...scopedLimits.get(client), ...limits });
+}
+
+const batchSizes = new WeakMap<object, number>();
+
+/** Sends a trusted SQL batch in one round trip, with one budget per statement. */
+export function queryBatch(
+  client: pg.PoolClient,
+  statements: readonly string[],
+): Promise<unknown> {
+  const query = { text: statements.join('; ') };
+  batchSizes.set(query, statements.length);
+  return client.query(query);
 }
 
 function startQueryTimer(timeoutMs: number, expire: () => void): () => void {
@@ -234,10 +264,20 @@ class DeadlineClient extends pg.Client {
       const input = args[0];
       if (input !== null && typeof input === 'object' && 'submit' in input)
         return Reflect.apply(super.query.bind(this), undefined, args);
-      const timeoutMs = clientQueryDeadline(
-        this.#configuredTimeoutMs ?? defaultQueryTimeoutMs,
-        { ...sessionLimits.get(this), ...checkoutLimits.get(this) },
-      );
+      if (this.getTransactionStatus() === 'I') transactionLimits.delete(this);
+      const statementCount =
+        input !== null && typeof input === 'object'
+          ? (batchSizes.get(input) ?? 1)
+          : 1;
+      const timeoutMs =
+        clientQueryDeadline(
+          this.#configuredTimeoutMs ?? defaultQueryTimeoutMs,
+          {
+            ...sessionLimits.get(this),
+            ...checkoutLimits.get(this),
+            ...transactionLimits.get(this),
+          },
+        ) * statementCount;
       const callback = args.at(-1);
       if (typeof callback === 'function') {
         this.#queryBeforeDeadline(
@@ -376,6 +416,7 @@ class ClosingPool extends pg.Pool {
     this.on('error', () => {});
     this.on('release', (_error: Error | undefined, client: pg.PoolClient) => {
       checkoutLimits.delete(client);
+      transactionLimits.delete(client);
     });
     this.on('connect', (client) => {
       this.#open.add(client);

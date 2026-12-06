@@ -16,6 +16,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
   createDocumentService,
   createTestDatabase,
@@ -25,7 +26,11 @@ import {
   testAuthPassword,
   testRuntimePassword,
 } from '@notesapp/storage-server';
-import { openSession, testServerUrl } from './support/database.ts';
+import {
+  createDisposableDatabase,
+  openSession,
+  testServerUrl,
+} from './support/database.ts';
 
 const serverUrl = testServerUrl();
 const names = [0, 1].map(
@@ -66,4 +71,46 @@ await test('two databases of one cluster migrate together', async () => {
       await session.close();
     }
   }
+});
+
+await test('the migration lock can wait longer than a statement deadline', async (t) => {
+  const database = await createDisposableDatabase();
+  t.after(() => database.destroy());
+  const url = database.migrationUrl;
+  const held = await openSession(url);
+  const key = '6178626538595505297';
+  await held.query('select pg_advisory_lock($1::bigint)', [key]);
+  const address = new URL(url);
+  address.searchParams.set('statement_timeout', '1000');
+  address.searchParams.set('query_timeout', '1000');
+  const run = runMigrations({
+    documents: createDocumentService(),
+    databaseUrl: address.href,
+    runtimePassword: testRuntimePassword,
+    authPassword: testAuthPassword,
+  }).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  try {
+    const deadline = performance.now() + 5000;
+    for (;;) {
+      const [row] = await held.query<{ waiting: boolean }>(`select exists (
+        select 1 from pg_stat_activity where datname = current_database()
+          and wait_event = 'advisory' and pg_backend_pid() = any(pg_blocking_pids(pid))
+      ) as waiting`);
+      if (row?.waiting === true) break;
+      assert.ok(
+        performance.now() < deadline,
+        'migration did not wait for the lock',
+      );
+      await delay(10);
+    }
+    await delay(1150);
+  } finally {
+    await held.close();
+    await run;
+  }
+  const failure = await run;
+  assert.equal(failure, null, String(failure));
 });

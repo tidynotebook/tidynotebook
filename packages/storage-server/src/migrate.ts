@@ -16,14 +16,9 @@ import { fileURLToPath } from 'node:url';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type { DocumentService } from '@notesapp/core';
 import { createDocumentService } from './document-service.ts';
-import {
-  clientQueryDeadline,
-  databaseWorkloads,
-  readDatabaseTimeouts,
-  writeDatabaseTimeouts,
-} from './database-workloads.ts';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import pg from 'pg';
+import type pg from 'pg';
+import { openPool, restoreQueryWorkload, setQueryWorkload } from './pool.ts';
 import { migrateTaskTimeZones } from './task-time-zones.ts';
 import {
   assertProfileDatabase,
@@ -133,30 +128,29 @@ async function setRolePassword(
   }
 }
 
-async function migrateSchema(client: pg.Client, folder: string): Promise<void> {
-  const previous = await readDatabaseTimeouts(client);
-  await writeDatabaseTimeouts(client, databaseWorkloads.migration, false);
-  try {
-    const database = drizzle(client);
-    for (let attempt = 1; ; attempt += 1) {
-      try {
-        await migrate(database, { migrationsFolder: folder });
-        return;
-      } catch (error: unknown) {
-        const code = postgresFailure(error)?.code;
-        if (code !== '55P03' && code !== '40P01') throw error;
-        if (attempt === schemaMigrationAttempts)
-          throw new Error(
-            `Tidy Notebook: schema migrations could not acquire database locks after ${String(attempt)} attempts (PostgreSQL ${code}). Let active transactions finish, then run the migration again.`,
-            { cause: error },
-          );
-        // Drizzle rolls back all pending migrations before it returns the error.
-        await setTimeout(schemaRetryDelayMs * 2 ** (attempt - 1));
-      }
+async function migrateSchema(
+  client: pg.PoolClient,
+  folder: string,
+): Promise<void> {
+  const previous = await setQueryWorkload(client, 'migration', false);
+  const database = drizzle(client);
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await migrate(database, { migrationsFolder: folder });
+      break;
+    } catch (error: unknown) {
+      const code = postgresFailure(error)?.code;
+      if (code !== '55P03' && code !== '40P01') throw error;
+      if (attempt === schemaMigrationAttempts)
+        throw new Error(
+          `Tidy Notebook: schema migrations could not acquire database locks after ${String(attempt)} attempts (PostgreSQL ${code}). Let active transactions finish, then run the migration again.`,
+          { cause: error },
+        );
+      // Drizzle rolls back all pending migrations before it returns the error.
+      await setTimeout(schemaRetryDelayMs * 2 ** (attempt - 1));
     }
-  } finally {
-    await writeDatabaseTimeouts(client, previous, false);
   }
+  await restoreQueryWorkload(client, previous, false);
 }
 
 /** What one migration run needs. */
@@ -203,16 +197,19 @@ export async function runMigrations(run: MigrationRun): Promise<void> {
       'Tidy Notebook: the runtime role and the identity role need different passwords.',
     );
   }
-  const client = new pg.Client({
+  const pool = openPool({
     connectionString: run.databaseUrl,
-    query_timeout: clientQueryDeadline(0, databaseWorkloads.migration),
+    max: 1,
+    connectionTimeoutMillis: 10_000,
   });
-  await client.connect();
   try {
-    await client.query('select pg_advisory_lock($1::bigint)', [
-      migrationLockKey,
-    ]);
+    const client = await pool.connect();
     try {
+      await setQueryWorkload(client, 'migrationLock', false);
+      await client.query('select pg_advisory_lock($1::bigint)', [
+        migrationLockKey,
+      ]);
+      await setQueryWorkload(client, 'migrationMaintenance', false);
       await migrateSchema(client, run.migrationsFolder ?? migrationsFolder());
       for (const [role, password] of [
         [runtimeRole, run.runtimePassword],
@@ -235,12 +232,11 @@ export async function runMigrations(run: MigrationRun): Promise<void> {
       await migrateSearchIndex(run.databaseUrl);
       if (worker.rows[0]?.installed) await migrateTaskTimeZones(client);
     } finally {
-      await client.query('select pg_advisory_unlock($1::bigint)', [
-        migrationLockKey,
-      ]);
+      // The lock covers every migration step and ends with this session.
+      client.release(true);
     }
   } finally {
-    await client.end();
+    await pool.end();
   }
 }
 

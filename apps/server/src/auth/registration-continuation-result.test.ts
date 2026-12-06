@@ -4,7 +4,7 @@ import { OperationalError } from '@notesapp/core';
 import { tryRegistrationContinuation } from './registration-continuation-result.ts';
 
 await test('continuation failures discard cookies and preserve the sign-in fallback', async () => {
-  for (const status of [403, 500]) {
+  for (const status of [403, 500, 503]) {
     let failures = 0;
     const result = await tryRegistrationContinuation(
       async () =>
@@ -30,6 +30,7 @@ await test('continuation propagates a storage outage before publishing cookies',
           headers: { 'set-cookie': 'proof=not-published' },
         }),
       () => assert.fail('a storage outage must reach the caller'),
+      'required',
     ),
     (error) =>
       error instanceof OperationalError && error.kind === 'unavailable',

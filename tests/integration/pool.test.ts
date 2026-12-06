@@ -117,6 +117,88 @@ await test('a pool honors the read deadline configured in the database URL', asy
   }
 });
 
+await test('the commit batch has a per-statement budget and clears local limits before hints', async (t) => {
+  const accountId = randomUUID();
+  const workspaceId = randomUUID();
+  await seedWorkspace(database, workspaceId, [{ accountId, role: 'owner' }]);
+  const actor = memberActor(accountId, workspaceId);
+  const store = openWorkspaceStore(
+    database.runtimeUrl,
+    createDocumentService(),
+  );
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let slowCommit = false;
+  let stallHint = false;
+  let stalledAt: number | undefined;
+  let delayed = false;
+  t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const input = args[0];
+      const sql =
+        input !== null && typeof input === 'object' && 'text' in input
+          ? input.text
+          : input;
+      if (
+        typeof sql === 'string' &&
+        sql.includes("current_setting('notesapp.sync_hints'")
+      ) {
+        const replacement = slowCommit
+          ? `select pg_sleep(0.58), '' as mark; select pg_sleep(0.58); commit`
+          : `select '${workspaceId}' as mark; commit`;
+        if (slowCommit) delayed = true;
+        if (input !== null && typeof input === 'object')
+          Reflect.set(input, 'text', replacement);
+        else args[0] = replacement;
+      }
+      if (
+        stallHint &&
+        typeof sql === 'string' &&
+        sql.includes("pg_notify('notesapp_sync', hint)")
+      ) {
+        stalledAt = performance.now();
+        this.connection.stream.pause();
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  try {
+    await t.test(
+      'two statements can each use their budget in one round trip',
+      async () => {
+        slowCommit = true;
+        try {
+          assert.equal(
+            await store.transact(actor, workspaceId, async () => true),
+            true,
+          );
+          assert.equal(delayed, true);
+        } finally {
+          slowCommit = false;
+        }
+      },
+    );
+    await t.test(
+      'a stalled hint uses the session limit after commit',
+      async () => {
+        stallHint = true;
+        assert.equal(
+          await store.transact(actor, workspaceId, async () => true, {
+            workload: 'changeset',
+          }),
+          true,
+        );
+        assert.ok(stalledAt !== undefined);
+        assert.ok(performance.now() - stalledAt < 3000);
+      },
+    );
+  } finally {
+    await store.close();
+  }
+});
+
 await test('the client waits for a configured server statement timeout', async () => {
   const address = new URL(database.runtimeUrl);
   address.searchParams.set('statement_timeout', '1600');

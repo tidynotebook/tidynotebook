@@ -6,14 +6,17 @@ import { authStorageFailure } from './better-auth.ts';
 export async function tryRegistrationContinuation(
   run: () => Promise<Response>,
   failed: () => void,
+  storagePolicy: 'required' | 'optional' = 'optional',
 ): Promise<{
   readonly cookies: readonly string[];
   readonly signedIn: boolean;
 } | null> {
   try {
     const response = await run();
-    const storage = authStorageFailure(response);
-    if (storage !== undefined) throw storage;
+    if (storagePolicy === 'required') {
+      const storage = authStorageFailure(response);
+      if (storage !== undefined) throw storage;
+    }
     if (!response.ok) {
       failed();
       return null;
@@ -24,8 +27,10 @@ export async function tryRegistrationContinuation(
       signedIn: readProperty(answer, 'signedIn') === true,
     };
   } catch (error) {
-    const storage = authStorageFailure(error);
-    if (storage !== undefined) throw storage;
+    if (storagePolicy === 'required') {
+      const storage = authStorageFailure(error);
+      if (storage !== undefined) throw storage;
+    }
     // Do not pass error objects, proof values or response bodies to the logger.
     failed();
     return null;

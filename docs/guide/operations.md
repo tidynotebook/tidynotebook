@@ -396,8 +396,12 @@ does not report ready, so the platform sends it no traffic. It reports ready
 when the migrations are complete, with no restart.
 
 During the schema migration, each database lock has a timeout of 250
-milliseconds. A second migration run can wait longer for the session lock
-that the first run holds. On a schema lock timeout or a deadlock, Core rolls
+milliseconds. Each schema statement has a default limit of 120 seconds. For
+a large upgrade, set a longer PostgreSQL `statement_timeout` in the migration
+connection options, for example `options=-c%20statement_timeout%3D10min`.
+Core gives the client the same limit plus time for the reply. A second
+migration run can wait up to 15 minutes for the session lock that the first
+run holds. On a schema lock timeout or a deadlock, Core rolls
 back the pending schema changes and retries them together. It makes up to
 five attempts with a longer pause after each failed attempt. If the last
 attempt fails, let active transactions finish, then run the migration again.

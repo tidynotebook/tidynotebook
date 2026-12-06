@@ -997,7 +997,8 @@ async function failContinuationStorage(operation: 'INSERT' | 'DELETE') {
       create function refuse_registration_continuation() returns trigger
       language plpgsql as $$
       begin
-        raise exception 'test continuation storage failure';
+        raise exception 'test continuation storage failure'
+          using errcode = '${operation === 'INSERT' ? 'P0001' : '57P01'}';
       end;
       $$;
     `);
@@ -1055,14 +1056,18 @@ await test('email verification succeeds without a session when optional proof co
   };
   const restore = await failContinuationStorage('DELETE');
   try {
+    const token = lastToken(email);
     const verified = await verifyAddress({
       headers: browser,
-      body: { token: lastToken(email) },
+      body: { token },
     });
     assert.equal(verified.response?.status, 200);
     assert.deepEqual(verified.data, { email });
     assert.deepEqual(responseOf(verified.response).headers.getSetCookie(), []);
     assert.equal(await sessionCount(email), 0);
+    const repeated = await verifyAddress({ headers: browser, body: { token } });
+    assert.equal(repeated.response?.status, 200);
+    assert.deepEqual(repeated.data, { email });
   } finally {
     await restore();
   }

@@ -27,7 +27,8 @@ await test('a value that is not an identifier never reaches the hint text', () =
 
 await test('the hints go in one transaction that does not wait for its flush', () => {
   const statement = hintStatement([first, second]);
-  assert.match(statement, /^begin; set local synchronous_commit to off; /);
+  assert.match(statement, /set_config\('synchronous_commit', 'off', true\)/);
   assert.match(statement, /pg_notify\('notesapp_sync', hint\)/);
-  assert.match(statement, /; commit$/);
+  assert.match(statement, /from durability cross join/);
+  assert.ok(!statement.includes(';'));
 });
