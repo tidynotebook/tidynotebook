@@ -96,6 +96,10 @@ CREATE TABLE public.archive_import_uploads (
   session_id text,
   generation uuid,
   closed boolean NOT NULL DEFAULT false,
+  committed_files integer NOT NULL DEFAULT 0,
+  total_files integer,
+  CHECK ((total_files IS NULL AND committed_files = 0) OR
+    (total_files IS NOT NULL AND committed_files > 0 AND committed_files < total_files)),
   PRIMARY KEY (workspace_id, account_id, import_id)
 );
 --> statement-breakpoint

@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import test from 'node:test';
 import pg from 'pg';
+import sharp from 'sharp';
 import { S3ServiceException } from '@aws-sdk/client-s3';
 import type {
   Actor,
@@ -27,10 +28,13 @@ import {
   completeWorkspaceImport,
   configureClient,
   getAccount,
+  getFile,
+  listFiles,
   listWorkspaces,
   sendWorkspaceImportPart,
   signInWithPassword,
   startWorkspaceImport,
+  updateFile,
 } from '@notesapp/api-client';
 import {
   archiveDiskReserveBytes,
@@ -46,6 +50,7 @@ import {
   sessionAllowedBy,
 } from '@notesapp/server';
 import {
+  ArchiveCommitUnknownError,
   createDocumentService,
   importKey,
   importAttemptPrefix,
@@ -497,6 +502,121 @@ await test('an expired import can commit while the row blocks takeover', async (
   const next = randomUUID();
   assert.equal((await reserve(next, accountId))?.state, 'reserved');
   await coordination.releaseArchiveJob(next);
+});
+
+await test('retry after a non-final import commit never replays a moved note', async (t) => {
+  const originalPath = 'stopped-import.md';
+  const movedPath = 'moved-import.md';
+  const imagePath = 'attachments/stopped-import.png';
+  const image = await sharp({
+    create: { width: 24, height: 24, channels: 3, background: 'green' },
+  })
+    .png()
+    .toBuffer();
+  const archive = storedArchive([
+    [originalPath, '# Imported\n'],
+    [imagePath, image],
+  ]);
+  const importId = (await start(archive.length)).data?.importId ?? '';
+  const path = { workspaceId, importId };
+  assert.equal((await part(importId, 1, archive)).error, undefined);
+  const admin = new pg.Pool({ connectionString: database.migrationUrl });
+  t.after(() => admin.end());
+  const noteCommitted = Promise.withResolvers<void>();
+  const finishFirstRequest = Promise.withResolvers<void>();
+  const transact = content.transact.bind(content);
+  let interrupted = false;
+  t.mock.method(content, 'transact', async function <
+    T,
+  >(actor: Actor, scope: string, run: (tx: WorkspaceTransaction) => Promise<T>, options?: TransactOptions): Promise<T> {
+    const value = await transact(actor, scope, run, options);
+    if (
+      !interrupted &&
+      options?.archiveFence &&
+      options.workload === 'changeset'
+    ) {
+      interrupted = true;
+      noteCommitted.resolve();
+      await finishFirstRequest.promise;
+      throw new ArchiveCommitUnknownError();
+    }
+    return value;
+  });
+  const first = completeWorkspaceImport({ headers, path });
+  const filesInWorkspace = () =>
+    listFiles({
+      headers,
+      path: { workspaceId },
+      query: { limit: 500, sort: 'path' },
+    });
+  try {
+    await Promise.race([
+      noteCommitted.promise,
+      first.then((answer) => {
+        throw new Error(
+          `The import stopped before its first commit: ${JSON.stringify(answer.error)}`,
+        );
+      }),
+    ]);
+    const imported = (await filesInWorkspace()).data?.files.find(
+      (entry) => entry.path === originalPath,
+    );
+    assert.ok(imported);
+    const notePath = { workspaceId, fileId: imported.fileId };
+    const note = await getFile({ headers, path: notePath });
+    const tag = responseOf(note.response).headers.get('etag');
+    assert.ok(tag);
+    const moved = await updateFile({
+      headers: { ...headers, 'if-match': tag },
+      path: notePath,
+      body: {
+        path: movedPath,
+        revisionId: randomUUID(),
+        mutationId: randomUUID(),
+        deviceId: 'integration-device',
+      },
+    });
+    assert.equal(responseOf(moved.response).status, 200);
+    const busy = await completeWorkspaceImport({ headers, path });
+    assert.equal(responseOf(busy.response).status, 429);
+    assert.equal(readProperty(busy.error, 'code'), 'archive_job_running');
+    await admin.query(
+      'update archive_jobs set expires_at = clock_timestamp() where account_id = $1',
+      [accountId],
+    );
+    const retried = await completeWorkspaceImport({ headers, path });
+    assert.equal(responseOf(retried.response).status, 503);
+    assert.equal(readProperty(retried.error, 'code'), 'import_incomplete');
+    assert.match(
+      String(readProperty(retried.error, 'detail')),
+      /1 file of 2 came in/,
+    );
+    assert.equal(
+      await objects.size(importKey(workspaceId, accountId, importId)),
+      null,
+    );
+    const again = await completeWorkspaceImport({ headers, path });
+    assert.equal(responseOf(again.response).status, 503);
+    assert.equal(readProperty(again.error, 'code'), 'import_incomplete');
+    assert.equal(
+      readProperty(again.error, 'detail'),
+      readProperty(retried.error, 'detail'),
+    );
+    const listed = (await filesInWorkspace()).data?.files;
+    assert.ok(listed);
+    assert.equal(
+      listed.find((entry) => entry.path === movedPath)?.fileId,
+      imported.fileId,
+    );
+    assert.ok(
+      !listed.some(
+        (entry) => entry.path === originalPath || entry.path === imagePath,
+      ),
+    );
+  } finally {
+    finishFirstRequest.resolve();
+    await first;
+  }
 });
 
 await test('lease loss during cleanup keeps the committed import successful', async (t) => {

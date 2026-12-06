@@ -244,11 +244,16 @@ for (const pair of pairs) {
   });
 
   if (pair.kind === 'filesystem') {
-    for (const phase of ['directory', 'entry']) {
-      await test(`a local ZIP ${phase} read timeout keeps the upload available for retry`, async (t) => {
+    for (const [phase, code] of [
+      ['directory', 'ETIMEDOUT'],
+      ['entry', 'ETIMEDOUT'],
+      ['directory', 'ESTALE'],
+      ['entry', 'ESTALE'],
+    ] as const) {
+      await test(`a local ZIP ${phase} read failure (${code}) keeps the upload available for retry`, async (t) => {
         const workspaceId = await newWorkspace(
           pair.one.baseUrl,
-          `ZIP ${phase} timeout`,
+          `ZIP ${phase} ${code}`,
         );
         const archive = storedArchive([[`${phase}.md`, '# Retry\n']]);
         const started = await startWorkspaceImport({
@@ -274,7 +279,7 @@ for (const pair of pairs) {
             ? 0
             : 30 + archive.readUInt16LE(26) + archive.readUInt16LE(28);
         const open = fs.open;
-        let timedOut = false;
+        let readFailed = false;
         t.mock.method(fs, 'open', async (...args: Parameters<typeof open>) => {
           const handle = await open(...args);
           if (typeof args[0] !== 'string' || !args[0].includes(`/${importId}/`))
@@ -282,12 +287,10 @@ for (const pair of pairs) {
           const read: unknown = Reflect.get(handle, 'read');
           assert.ok(typeof read === 'function');
           t.mock.method(handle, 'read', (...params: unknown[]) => {
-            if (!timedOut && params[3] === failAt) {
-              timedOut = true;
+            if (!readFailed && params[3] === failAt) {
+              readFailed = true;
               return Promise.reject(
-                Object.assign(new Error('The archive read timed out.'), {
-                  code: 'ETIMEDOUT',
-                }),
+                Object.assign(new Error('The archive read failed.'), { code }),
               );
             }
             return Reflect.apply(read, handle, params);
@@ -307,7 +310,7 @@ for (const pair of pairs) {
         });
         assert.equal(responseOf(unavailable.response).status, 503);
         assert.ok(unavailable.response?.headers.has('retry-after'));
-        assert.equal(timedOut, true);
+        assert.equal(readFailed, true);
         assert.equal(await pair.store.size(key), archive.length);
         const retried = await completeWorkspaceImport({
           baseUrl: pair.two.baseUrl,

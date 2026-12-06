@@ -272,6 +272,7 @@ export type {
   TransactOptions,
   ArchiveJobFence,
   ArchiveImportPart,
+  ArchiveImportProgress,
   ArchiveImportUpload,
   ArchiveImportResult,
   ArchiveImportRepository,

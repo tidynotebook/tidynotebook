@@ -40,7 +40,8 @@ export function archiveImportRepository({
           (select jsonb_build_object('notes', notes, 'attachments', attachments,
             'skipped', jsonb_build_object('files', skipped_files, 'kinds', skipped_kinds))
            from public.archive_import_results where workspace_id = $1 and account_id = $2 and import_id = $3) as result,
-          (select jsonb_build_object('parts', parts, 'previousParts', previous_parts, 'generation', generation, 'closed', closed, 'sessionId', session_id)
+          (select jsonb_build_object('parts', parts, 'previousParts', previous_parts, 'generation', generation, 'closed', closed, 'sessionId', session_id,
+            'progress', case when total_files is not null then jsonb_build_object('files', committed_files, 'total', total_files) end)
            from public.archive_import_uploads where workspace_id = $1 and account_id = $2 and import_id = $3) as upload`,
         [workspaceId, actor.accountId, importId],
       );
@@ -102,6 +103,23 @@ export function archiveImportRepository({
         attachments: row.attachments,
         skipped: { files: row.skipped_files, kinds: row.skipped_kinds },
       };
+    },
+    async recordProgress(importId, previousFiles, progress) {
+      const { rowCount } = await client.query(
+        `update public.archive_import_uploads set committed_files = $5, total_files = $6
+           where workspace_id = $1 and account_id = $2 and import_id = $3
+             and not closed and committed_files = $4 and (total_files is null or total_files = $6)`,
+        [
+          workspaceId,
+          actor.accountId,
+          importId,
+          previousFiles,
+          progress.files,
+          progress.total,
+        ],
+      );
+      if (rowCount !== 1)
+        throw new Error('The import has unexpected committed progress.');
     },
     async saveResult(importId, result) {
       await client.query(

@@ -154,12 +154,16 @@ function isMissing(error: unknown): boolean {
 }
 
 const temporaryReadCodes = new Set([
+  'EAGAIN',
+  'EBUSY',
   'ECONNABORTED',
   'ECONNREFUSED',
   'ECONNRESET',
   'EHOSTUNREACH',
+  'EINTR',
   'ENETUNREACH',
   'EPIPE',
+  'ESTALE',
   'ETIMEDOUT',
   'EAI_AGAIN',
   'ERR_STREAM_PREMATURE_CLOSE',
