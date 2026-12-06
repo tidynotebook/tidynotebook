@@ -99,3 +99,50 @@ await test(
     assert.deepEqual(conditions, ['*', '*', '*', '*']);
   },
 );
+
+await test(
+  'a missing source on retry does not settle the first S3 copy',
+  { timeout: 5_000 },
+  async (t) => {
+    const source = importKey(randomUUID(), randomUUID(), randomUUID());
+    const target = importKey(randomUUID(), randomUUID(), randomUUID());
+    let attempts = 0;
+    const server = createServer((request, response) => {
+      if (
+        request.method !== 'PUT' ||
+        request.headers['x-amz-copy-source'] !== `test/${source}`
+      ) {
+        response.writeHead(405).end();
+        return;
+      }
+      if (++attempts === 1) return;
+      response.writeHead(404, { 'content-type': 'application/xml' });
+      response.end('<Error><Code>NoSuchKey</Code></Error>');
+    });
+    t.after(() => {
+      server.close();
+      server.closeAllConnections();
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    const store = openS3ObjectStore(
+      {
+        bucket: 'test',
+        region: 'us-east-1',
+        endpoint: `http://127.0.0.1:${String(address.port)}`,
+        accessKeyId: 'test',
+        secretAccessKey: 'test',
+      },
+      { connectionMs: 500, idleMs: 150 },
+    );
+    t.after(() => store.close());
+
+    assert.deepEqual(await store.copy(source, target), {
+      copied: false,
+      settled: false,
+    });
+    assert.equal(attempts, 2);
+  },
+);

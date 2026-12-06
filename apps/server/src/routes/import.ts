@@ -1182,10 +1182,11 @@ export function createImportHandlers(
           );
           lease.assertHeld();
           startedCopy = true;
-          copiedArchive = await readImportStorage(() =>
+          const copy = await readImportStorage(() =>
             attachments.objects.copy(key, attemptKey, lease.signal),
           );
-          copySettled = true;
+          copiedArchive = copy.copied;
+          copySettled = copy.settled;
           if (!copiedArchive) throw noImport();
           const generation = await store.transact(
             actor,

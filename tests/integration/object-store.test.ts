@@ -170,13 +170,22 @@ async function portContract(
         randomUUID(),
       );
       await store.write(source, Readable.from([Buffer.from('zip')]), 3);
-      assert.equal(await store.copy(source, first), true);
-      assert.equal(await store.copy(source, second), true);
+      assert.deepEqual(await store.copy(source, first), {
+        copied: true,
+        settled: true,
+      });
+      assert.deepEqual(await store.copy(source, second), {
+        copied: true,
+        settled: true,
+      });
       await store.remove(first);
       assert.equal((await bytesOf(await store.read(second))).toString(), 'zip');
       assert.equal((await bytesOf(await store.read(source))).toString(), 'zip');
       await store.remove(source);
-      assert.equal(await store.copy(source, first), false);
+      assert.deepEqual(await store.copy(source, first), {
+        copied: false,
+        settled: true,
+      });
       await store.remove(second);
     },
   );

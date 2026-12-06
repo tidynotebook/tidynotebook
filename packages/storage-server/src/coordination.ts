@@ -115,6 +115,7 @@ export type CoordinationHandle = MonthlyUsageStore & {
   ): Promise<void>;
   dueArchiveDeletes(now: Date): Promise<readonly ArchiveDelete[]>;
   finishArchiveDelete(entry: ArchiveDelete): Promise<void>;
+  retryArchiveDelete(entry: ArchiveDelete, now: Date): Promise<void>;
   /** Closes every pooled connection. */
   close(): Promise<void>;
 };
@@ -443,6 +444,14 @@ export function openCoordination(
       await query('select notesapp_finish_archive_import_delete($1, $2)', [
         key,
         action,
+      ]);
+    },
+
+    async retryArchiveDelete({ key, action }, now) {
+      await query('select notesapp_retry_archive_import_delete($1, $2, $3)', [
+        key,
+        action,
+        now,
       ]);
     },
 

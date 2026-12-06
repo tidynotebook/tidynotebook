@@ -74,7 +74,7 @@ export function createObjectCleanup(
   scratch: string,
   pending?: Pick<
     CoordinationHandle,
-    'dueArchiveDeletes' | 'finishArchiveDelete'
+    'dueArchiveDeletes' | 'finishArchiveDelete' | 'retryArchiveDelete'
   >,
   reportFailure?: () => void,
 ): (now?: Date) => Promise<ObjectCleanupRun | null> {
@@ -92,6 +92,7 @@ export function createObjectCleanup(
             await pending.finishArchiveDelete(entry);
           } catch {
             reportFailure?.();
+            await pending.retryArchiveDelete(entry, now);
           }
         }
       }

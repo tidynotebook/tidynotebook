@@ -282,10 +282,10 @@ export function openFileObjectStore(
       try {
         await link(source, target);
       } catch (error) {
-        if (isMissing(error)) return false;
+        if (isMissing(error)) return { copied: false, settled: true };
         throw error;
       }
-      return true;
+      return { copied: true, settled: true };
     },
 
     async promote(from, to) {

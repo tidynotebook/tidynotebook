@@ -662,6 +662,56 @@ await test('the scheduled archive cleanup drains more than one batch per run', a
   assert.deepEqual(rows, []);
 });
 
+await test('a cleanup run backs off only the delete it attempted before the deadline', async (t) => {
+  const admin = new pg.Pool({ connectionString: database.migrationUrl });
+  t.after(() => admin.end());
+  const prefix = importAttemptPrefix(workspaceId, accountId, randomUUID());
+  const now = new Date();
+  const dueAt = new Date(now.getTime() - 60_000);
+  const hour = 60 * 60 * 1000;
+  await admin.query(
+    `insert into archive_import_deletes (workspace_id, account_id, object_key, action, due_at)
+     select $1, $2, $3 || i || '.zip', 'object', $4 from generate_series(1, 3) i`,
+    [workspaceId, accountId, prefix, dueAt],
+  );
+  let elapsed = 0;
+  t.mock.method(performance, 'now', () => elapsed);
+  const attempted: string[] = [];
+  const first = `${prefix}1.zip`;
+  t.mock.method(objects, 'remove', (key: string) => {
+    attempted.push(key);
+    if (key === first) {
+      elapsed = 60_000;
+      throw new Error('The object store timed out.');
+    }
+    return files.remove(key);
+  });
+  const cleanup = createObjectCleanup(
+    objects,
+    join(storageRoot, 'tmp'),
+    coordination,
+  );
+  const queued = () =>
+    admin.query<{ key: string; due: Date }>(
+      'select object_key as key, due_at as due from archive_import_deletes where starts_with(object_key, $1) order by object_key',
+      [prefix],
+    );
+  await cleanup(now);
+  assert.deepEqual(attempted, [first]);
+  assert.deepEqual((await queued()).rows, [
+    { key: first, due: new Date(now.getTime() + hour) },
+    { key: `${prefix}2.zip`, due: dueAt },
+    { key: `${prefix}3.zip`, due: dueAt },
+  ]);
+
+  elapsed = 0;
+  await cleanup(now);
+  assert.deepEqual(attempted, [first, `${prefix}2.zip`, `${prefix}3.zip`]);
+  assert.deepEqual((await queued()).rows, [
+    { key: first, due: new Date(now.getTime() + hour) },
+  ]);
+});
+
 await test('the scheduled cleanup checks again after an unconfirmed copy', async (t) => {
   const archive = storedArchive([['unconfirmed-copy.md', '# Retry\n']]);
   const importId = (await start(archive.length)).data?.importId ?? '';
@@ -686,6 +736,33 @@ await test('the scheduled cleanup checks again after an unconfirmed copy', async
     await files.size(importKey(workspaceId, accountId, importId)),
     archive.length,
   );
+
+  await files.write(attemptKey, Readable.from([archive]), archive.length);
+  const cleanup = createObjectCleanup(
+    objects,
+    join(storageRoot, 'tmp'),
+    coordination,
+  );
+  await cleanup(new Date(Date.now() + 2 * 60 * 60 * 1000));
+  assert.equal(await files.size(attemptKey), null);
+});
+
+await test('a cancelled copy with a missing source still queues cleanup of a late ZIP', async (t) => {
+  const archive = storedArchive([['cancelled-copy.md', '# Retry\n']]);
+  const importId = (await start(archive.length)).data?.importId ?? '';
+  const path = { workspaceId, importId };
+  assert.equal((await part(importId, 1, archive)).error, undefined);
+  let attemptKey: string | undefined;
+  t.mock.method(objects, 'copy', async (_from: string, to: string) => {
+    attemptKey = to;
+    const cancelled = await abortWorkspaceImport({ headers, path });
+    assert.deepEqual(cancelled.data, { removed: true });
+    return { copied: false, settled: false };
+  });
+  const answer = await completeWorkspaceImport({ headers, path });
+  assert.equal(responseOf(answer.response).status, 404);
+  assert.ok(attemptKey);
+  assert.equal(await files.size(attemptKey), null);
 
   await files.write(attemptKey, Readable.from([archive]), archive.length);
   const cleanup = createObjectCleanup(

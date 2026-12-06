@@ -435,9 +435,9 @@ export function openS3ObjectStore(
     from: string,
     to: string,
     signal?: AbortSignal,
-  ): Promise<boolean> {
+  ): ReturnType<ObjectStore['copy']> {
     try {
-      await client.send(
+      const result = await client.send(
         new CopyObjectCommand({
           Bucket,
           Key: checkedKey(to),
@@ -445,9 +445,10 @@ export function openS3ObjectStore(
         }),
         signal && { abortSignal: signal },
       );
-      return true;
+      return { copied: true, settled: result.$metadata.attempts === 1 };
     } catch (error) {
-      if (isMissing(error)) return false;
+      if (error instanceof S3ServiceException && isMissing(error))
+        return { copied: false, settled: error.$metadata.attempts === 1 };
       throw error;
     }
   }
@@ -493,7 +494,8 @@ export function openS3ObjectStore(
 
     async promote(from, to) {
       checkedKey(from);
-      if ((await sizeOf(to)) === null && !(await copy(from, to))) return false;
+      if ((await sizeOf(to)) === null && !(await copy(from, to)).copied)
+        return false;
       await client.send(new DeleteObjectCommand({ Bucket, Key: from }));
       return true;
     },

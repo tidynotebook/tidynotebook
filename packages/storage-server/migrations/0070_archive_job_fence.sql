@@ -149,18 +149,13 @@ BEGIN
       WHERE expires_at <= clock_timestamp() FOR UPDATE SKIP LOCKED
   ) AS expired WHERE jobs.id = expired.id;
   RETURN QUERY
-    WITH due AS (
-      SELECT d.object_key, d.action FROM public.archive_import_deletes d
-        WHERE d.due_at <= p_now
-          AND NOT EXISTS (SELECT 1 FROM public.archive_jobs j WHERE j.id = d.generation)
-          AND (d.action <> 'object' OR NOT EXISTS (
-            SELECT 1 FROM public.archive_import_deletes s WHERE s.object_key = d.object_key AND s.action = 'session'
-          ))
-        ORDER BY d.due_at LIMIT 100 FOR UPDATE SKIP LOCKED
-    )
-    UPDATE public.archive_import_deletes d SET due_at = p_now + interval '1 hour'
-      FROM due WHERE d.object_key = due.object_key AND d.action = due.action
-      RETURNING d.object_key, d.action, d.session_id;
+    SELECT d.object_key, d.action, d.session_id FROM public.archive_import_deletes d
+      WHERE d.due_at <= p_now
+        AND NOT EXISTS (SELECT 1 FROM public.archive_jobs j WHERE j.id = d.generation)
+        AND (d.action <> 'object' OR NOT EXISTS (
+          SELECT 1 FROM public.archive_import_deletes s WHERE s.object_key = d.object_key AND s.action = 'session'
+        ))
+      ORDER BY d.due_at, d.object_key, d.action LIMIT 100;
 END
 $$;
 --> statement-breakpoint
@@ -169,11 +164,19 @@ RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
   DELETE FROM public.archive_import_deletes WHERE object_key = p_key AND action = p_action
 $$;
 --> statement-breakpoint
+CREATE FUNCTION public.notesapp_retry_archive_import_delete(p_key text, p_action text, p_now timestamptz)
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  UPDATE public.archive_import_deletes SET due_at = p_now + interval '1 hour'
+    WHERE object_key = p_key AND action = p_action
+$$;
+--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.notesapp_due_archive_import_deletes(timestamptz),
-  public.notesapp_finish_archive_import_delete(text, text) FROM PUBLIC;
+  public.notesapp_finish_archive_import_delete(text, text),
+  public.notesapp_retry_archive_import_delete(text, text, timestamptz) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.notesapp_due_archive_import_deletes(timestamptz),
-  public.notesapp_finish_archive_import_delete(text, text) TO notesapp_app;
+  public.notesapp_finish_archive_import_delete(text, text),
+  public.notesapp_retry_archive_import_delete(text, text, timestamptz) TO notesapp_app;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_schema_version() RETURNS integer
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$ SELECT 71; $$;
