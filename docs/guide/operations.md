@@ -577,9 +577,10 @@ minimum delay. Provider retries stop after 12 attempts or when the next attempt
 would fall outside the 12-hour window. Permanent delivery failures stop at
 once. The delivery keeps its final state and reason for diagnosis.
 
-Retries use the same delivery key. A Web Push service can replace a queued
-copy with the same key. The browser uses the key to replace a matching alert
-that is visible. A webhook receiver can use the `webhook-id` header to detect
+Retries use the same delivery key. Each Web Push occurrence on a
+subscription uses a stable Web Push `Topic` so the push service can replace
+an earlier queued copy. The browser uses a stable tag to replace a matching
+alert that is visible. A webhook receiver can use the `webhook-id` header to detect
 retries. A provider that cannot detect duplicates can deliver twice after an
 uncertain send.
 
@@ -622,8 +623,8 @@ receipt for a handoff from five minutes to one hour ago. This check applies
 to current reminders and enabled channel revisions. The five-minute delay
 gives the resend time to finish. The probe also returns 503 for one
 hour after a receipt arrives more than five minutes after provider acceptance.
-A missing receipt from a subscription that has never sent one is logged as
-part of the aggregate count.
+The `unknownReceiptGaps` count covers handoffs that lack a receipt and had
+no proven receipt support at the time of the handoff.
 
 The reminder planner removes attempt rows after seven days. Deleting a
 delivery also removes its attempt rows. If a diagnostics write fails, the

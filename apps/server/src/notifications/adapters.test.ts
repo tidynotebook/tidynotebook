@@ -3,6 +3,9 @@ import test from 'node:test';
 import { createECDH, randomBytes } from 'node:crypto';
 import { createServer, request as httpRequest } from 'node:http';
 import { once } from 'node:events';
+import type { Dispatch, NotificationWork, SendResult } from '@notesapp/core';
+import { createNotificationChannelSeal } from '../auth/seal.ts';
+import { createNotificationJobs } from '../jobs/notifications.ts';
 import {
   channelAddressAllowed,
   channelLookup,
@@ -243,16 +246,26 @@ await test('Web Push encrypts the payload and signs the request before it reache
   assert.equal(calls, 1);
 });
 
-await test('Web Push groups retries for one delivery without grouping separate reminders', async () => {
+await test('a receipt resend replaces a queued Web Push copy for the same occurrence', async (t) => {
+  const now = Date.parse('2026-12-05T17:00:00Z');
+  t.mock.timers.enable({ apis: ['Date'], now });
   const vapid = { ...pair(), subject: 'mailto:admin@example.com' };
-  const topics: unknown[] = [];
-  let started = 0;
+  const seal = createNotificationChannelSeal('test only');
+  const queued = new Map<string, Buffer>();
+  const ttls: unknown[] = [];
+  let resendStarts = 0;
   const adapter = createWebPushAdapter(
     vapid,
-    async ({ headers }, _signal, beforeRequest) => {
+    async ({ headers, body }, _signal, beforeRequest) => {
       await beforeRequest?.();
-      topics.push(headers['Topic']);
-      return { kind: 'accepted' };
+      const topic = headers['Topic'];
+      assert.ok(
+        typeof topic === 'string' && /^[A-Za-z0-9_-]{32}$/.test(topic),
+        'Each reminder push has a valid replacement topic.',
+      );
+      queued.set(topic, body);
+      ttls.push(headers['TTL']);
+      return { kind: 'accepted', statusCode: 201 };
     },
   );
   const config = adapter.validate({
@@ -263,23 +276,74 @@ await test('Web Push groups retries for one delivery without grouping separate r
       p256dh: pair().publicKey,
     },
   });
-  const message = {
-    title: 'Reminder',
-    body: 'Due 09:00',
-    url: '/',
-    tag: 'task',
-    priority: 4,
-  } as const;
-  const signal = new AbortController().signal;
-  for (const delivery of ['first', 'first', 'second']) {
-    await adapter.send(message, config, signal, delivery, async () => {
-      started += 1;
-    });
-  }
-  assert.equal(started, 3);
-  assert.match(String(topics[0]), /^[A-Za-z0-9_-]{32}$/);
-  assert.equal(topics[0], topics[1]);
-  assert.notEqual(topics[0], topics[2]);
+  const first: Dispatch = {
+    kind: adapter.kind,
+    deliveryId: 'schedule_1_channel',
+    receiptId: 'first-receipt',
+    publicConfig: config.public,
+    sealedConfig: seal.seal(JSON.stringify(config.secret)),
+    message: {
+      title: 'Reminder',
+      body: 'Due 22:30',
+      url: '/',
+      tag: 'task',
+      priority: 4,
+      timestamp: now,
+    },
+  };
+  const dispatches = [
+    first,
+    { ...first, receiptResend: true },
+    { ...first, deliveryId: 'schedule_2_channel', receiptId: 'next-receipt' },
+  ];
+  const results: SendResult[] = [];
+  const issuedReceipts: string[] = [];
+  const store: NotificationWork = {
+    computeSchedules: async () => 0,
+    planDueSchedules: async () => 0,
+    async claimDelivery(allowReceiptResends) {
+      assert.equal(allowReceiptResends, true);
+      return dispatches.length === 0 ? null : 'claim';
+    },
+    beginDispatch: async () => dispatches.shift() ?? null,
+    async startReceiptResend() {
+      resendStarts++;
+      return true;
+    },
+    cancelReceiptResend: async () =>
+      assert.fail('Unexpected resend cancellation.'),
+    async recordDeliveryResult(_token, result) {
+      results.push(result);
+    },
+  };
+  const jobs = createNotificationJobs(store, [adapter], seal, (receipt) => {
+    issuedReceipts.push(receipt);
+    return 'test-receipt';
+  });
+
+  assert.equal(await jobs.send(), true);
+  assert.equal(queued.size, 1);
+  assert.equal(resendStarts, 0);
+
+  t.mock.timers.tick(120_000);
+  assert.equal(await jobs.send(), true);
+  assert.equal(queued.size, 1);
+  assert.equal(resendStarts, 1);
+  assert.deepEqual(ttls, [43_200, 43_080]);
+
+  assert.equal(await jobs.send(), true);
+  assert.equal(queued.size, 2);
+  assert.equal(resendStarts, 1);
+  assert.deepEqual(issuedReceipts, [
+    'first-receipt',
+    'first-receipt',
+    'next-receipt',
+  ]);
+  assert.deepEqual(results, [
+    { kind: 'accepted', statusCode: 201, receiptExpected: true },
+    { kind: 'accepted', statusCode: 201, receiptExpected: true },
+    { kind: 'accepted', statusCode: 201, receiptExpected: true },
+  ]);
 });
 
 await test('Web Push requests immediate delivery at every task priority and keeps the reminder expiry', async (t) => {

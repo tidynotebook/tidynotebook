@@ -126,6 +126,16 @@ await test('a resend recovers a dropped push on a subscription with an earlier r
   await queue();
   const first = await claim();
   await accept(first.token);
+  assert.deepEqual(
+    await sql.query(
+      `select receipt_retry_at between provider_accepted_at+interval '119 seconds'
+        and provider_accepted_at+interval '120 seconds' as due_in_two_minutes
+      from notification_deliveries where receipt_id=$1`,
+      [first.receipt],
+    ),
+    [{ due_in_two_minutes: true }],
+  );
+  assert.equal(await work.claimDelivery(), null);
   await ageAcceptance(first.receipt);
   assert.equal((await work.health())?.monitoredReceiptGaps, 1);
   assert.equal((await work.health())?.lateReceipts, 0);
@@ -154,6 +164,7 @@ await test('a resend recovers a dropped push on a subscription with an earlier r
   await work.recordReceipt(resend.receipt);
   const health = await work.health();
   assert.equal(health?.acceptedWithoutReceipt, 0);
+  assert.equal(health?.unknownReceiptGaps, 0);
   assert.equal(health?.monitoredReceipts, 1);
   assert.equal(health?.monitoredReceiptGaps, 0);
   assert.equal(health?.lateReceipts, 1);
@@ -207,8 +218,10 @@ await test('superseded reminders and disabled channels do not count as missing r
     [task],
   );
   await work.recordReceipt(superseded.receipt);
-  assert.equal((await work.health())?.acceptedWithoutReceipt, 1);
-  assert.equal((await work.health())?.monitoredReceiptGaps, 0);
+  const supersededHealth = await work.health();
+  assert.equal(supersededHealth?.acceptedWithoutReceipt, 1);
+  assert.equal(supersededHealth?.unknownReceiptGaps, 0);
+  assert.equal(supersededHealth?.monitoredReceiptGaps, 0);
 
   const anotherTask = await queue();
   const active = await claim();
@@ -391,6 +404,7 @@ await test('legacy handoffs, a receipt before resend, and the catch-up limit pre
   assert.equal(await work.claimDelivery(), null);
   const health = await work.health();
   assert.equal(health?.acceptedWithoutReceipt, 1);
+  assert.equal(health?.unknownReceiptGaps, 1);
   assert.equal(health?.monitoredReceipts, 0);
   assert.equal(health?.monitoredReceiptGaps, 0);
   assert.equal(health?.lateReceipts, 0);

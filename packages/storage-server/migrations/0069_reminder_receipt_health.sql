@@ -4,6 +4,7 @@ CREATE OR REPLACE FUNCTION public.notification_delivery_health() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
   WITH receipts AS (
     SELECT count(*) FILTER (WHERE d.received_at IS NULL) AS unconfirmed,
+      count(*) FILTER (WHERE NOT d.receipt_monitored AND d.received_at IS NULL) AS unknown_gaps,
       count(*) FILTER (WHERE d.receipt_monitored) AS monitored,
       count(*) FILTER (
         WHERE d.receipt_monitored AND d.received_at IS NULL
@@ -33,6 +34,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     'deadLetters', (SELECT count(*) FROM public.notification_deliveries d
       WHERE d.finished_at>=now()-interval '1 hour' AND d.state='dead_letter' AND d.received_at IS NULL),
     'acceptedWithoutReceipt', receipts.unconfirmed,
+    'unknownReceiptGaps', receipts.unknown_gaps,
     'monitoredReceipts', receipts.monitored,
     'monitoredReceiptGaps', receipts.gaps,
     'lateReceipts', (SELECT count(*) FROM public.notification_deliveries d

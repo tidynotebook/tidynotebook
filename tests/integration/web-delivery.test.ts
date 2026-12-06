@@ -587,6 +587,7 @@ await test('health paths are reserved for server probes', async (t) => {
             failedAttempts: 0,
             deadLetters: 0,
             acceptedWithoutReceipt: 0,
+            unknownReceiptGaps: 0,
             monitoredReceipts: 0,
             monitoredReceiptGaps: 0,
             lateReceipts: 0,

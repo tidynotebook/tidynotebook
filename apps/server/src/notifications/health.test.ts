@@ -11,6 +11,7 @@ const healthy = {
   failedAttempts: 0,
   deadLetters: 0,
   acceptedWithoutReceipt: 0,
+  unknownReceiptGaps: 0,
   monitoredReceipts: 0,
   monitoredReceiptGaps: 0,
   lateReceipts: 0,
@@ -47,7 +48,11 @@ await test('the notice monitor answers with status only and reports metrics to t
   assert.deepEqual(reported, [health]);
   assert.equal(reminderDeliveryHealthy(healthy), true);
   assert.equal(
-    reminderDeliveryHealthy({ ...healthy, acceptedWithoutReceipt: 100 }),
+    reminderDeliveryHealthy({
+      ...healthy,
+      acceptedWithoutReceipt: 100,
+      unknownReceiptGaps: 100,
+    }),
     true,
   );
   assert.equal(reminderDeliveryHealthy({ ...healthy, lateReceipts: 1 }), false);
