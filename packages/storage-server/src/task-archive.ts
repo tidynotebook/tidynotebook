@@ -1,6 +1,9 @@
 import type pg from 'pg';
 import type { Actor } from '@notesapp/core';
-import type { ServerQueryLimits } from './database-workloads.ts';
+import {
+  databaseWorkloads,
+  type ServerQueryLimits,
+} from './database-workloads.ts';
 import { restoreQueryWorkload, setQueryWorkload } from './pool.ts';
 import { operational } from './workspace-store/errors.ts';
 import {
@@ -41,6 +44,15 @@ export async function openTaskArchive(
       [workspaceId],
     );
     const cursorReadLimits = await setQueryWorkload(client, 'exportCursor');
+    // PostgreSQL disables statement_timeout before persisting a held cursor
+    // at COMMIT. Older servers can detect a socket closed by our deadline.
+    await client.query(
+      `select case when current_setting('transaction_timeout', true) is not null
+                   then set_config('transaction_timeout', $1, true)
+                   when current_setting('client_connection_check_interval', true) is not null
+                   then set_config('client_connection_check_interval', '100ms', true) end`,
+      [`${String(databaseWorkloads.exportCursor.statementTimeoutMs)}ms`],
+    );
     await client.query('commit');
     await restoreQueryWorkload(client, cursorReadLimits, false);
   } catch (error) {

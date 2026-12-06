@@ -12,8 +12,9 @@ import {
   type LegacyReferenceMap,
   type PortableMigration,
 } from '@notesapp/markdown';
-import pg from 'pg';
-import { openWorkspaceStore } from './workspace-store/index.ts';
+import type pg from 'pg';
+import { withMigrationSession } from './migration-session.ts';
+import { workspaceTransactions } from './workspace-store/index.ts';
 
 export type PortableMarkdownMigrationResult = {
   readonly revisedNotes: number;
@@ -60,15 +61,13 @@ function portableNote(
 
 /** Rewrites every live legacy reference and records each unresolved target. */
 export async function migratePortableMarkdown(
-  databaseUrl: string,
+  database: string | pg.PoolClient,
   documents: DocumentService,
 ): Promise<PortableMarkdownMigrationResult> {
-  const client = new pg.Client({ connectionString: databaseUrl });
-  const store = openWorkspaceStore(databaseUrl, documents, { poolSize: 1 });
-  await client.connect();
-  let revisedNotes = 0;
-  let deadReferences = 0;
-  try {
+  return withMigrationSession(database, async (client) => {
+    const store = workspaceTransactions(client, documents);
+    let revisedNotes = 0;
+    let deadReferences = 0;
     const live = await client.query<LiveRow>(`
       select f.workspace_id, m.account_id, f.id as file_id, f.path, f.kind,
              f.head_revision_id, c.markdown
@@ -163,8 +162,5 @@ export async function migratePortableMarkdown(
       }
     }
     return { revisedNotes, deadReferences };
-  } finally {
-    await store.close();
-    await client.end();
-  }
+  });
 }

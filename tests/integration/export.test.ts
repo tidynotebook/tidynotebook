@@ -334,19 +334,18 @@ await test('a database disconnect aborts a workspace export after it starts stre
 await test('an export cursor can take more than ten seconds to materialize', async (t) => {
   const query: unknown = Reflect.get(pg.Client.prototype, 'query');
   assert.ok(typeof query === 'function');
-  const cursorClients = new WeakSet<pg.Client>();
-  let materialized = false;
+  let delayed = false;
   t.mock.method(
     pg.Client.prototype,
     'query',
     function (this: pg.Client, ...args: unknown[]) {
       const sql = args[0];
-      if (typeof sql === 'string' && sql.startsWith('declare export_tasks'))
-        cursorClients.add(this);
-      if (sql === 'commit' && cursorClients.delete(this)) {
-        materialized = true;
+      if (typeof sql === 'string' && sql.startsWith('declare export_tasks')) {
+        delayed = true;
         return Reflect.apply(query, this, [
-          'select pg_sleep(10.2); commit',
+          `declare export_tasks scroll cursor with hold for
+           select 1 as section, '{}'::text as value from pg_sleep(10.2)
+           where $1::uuid is not null`,
           ...args.slice(1),
         ]);
       }
@@ -358,13 +357,63 @@ await test('an export cursor can take more than ten seconds to materialize', asy
     path: { workspaceId },
     signal: AbortSignal.timeout(20_000),
   });
-  assert.equal(materialized, true);
+  assert.equal(delayed, true);
   assert.equal(
     responseOf(result.response).status,
     200,
     JSON.stringify(result.error),
   );
   assert.ok(result.data);
+});
+
+await test('PostgreSQL stops an export that exceeds the held cursor budget', async (t) => {
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let backendPid: unknown;
+  t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = args[0];
+      if (typeof sql === 'string' && sql.startsWith('declare export_tasks')) {
+        backendPid = Reflect.get(this, 'processID');
+        return Reflect.apply(query, this, [
+          `declare export_tasks scroll cursor with hold for
+           select 1 as section, '{}'::text as value from pg_sleep(2)
+           where $1::uuid is not null`,
+          ...args.slice(1),
+        ]);
+      }
+      if (
+        typeof sql === 'string' &&
+        sql.includes("set_config('transaction_timeout'")
+      )
+        return Reflect.apply(query, this, [sql, ['250ms'], ...args.slice(2)]);
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const result = await exportWorkspace({
+    headers: browser(cookie),
+    path: { workspaceId },
+    signal: AbortSignal.timeout(8000),
+  });
+  const response = responseOf(result.response);
+  assert.equal(response.status, 503, JSON.stringify(result.error ?? null));
+  assert.match(JSON.stringify(result.error), /storage_unavailable/);
+  assert.ok(response.headers.has('retry-after'));
+  assert.equal(typeof backendPid, 'number');
+  const observer = await openSession(database.migrationUrl);
+  try {
+    assert.deepEqual(
+      await observer.query(
+        "select pid from pg_stat_activity where pid = $1 and wait_event = 'PgSleep'",
+        [backendPid],
+      ),
+      [],
+    );
+  } finally {
+    await observer.close();
+  }
 });
 
 /** The identifiers that every write of this test carries. */

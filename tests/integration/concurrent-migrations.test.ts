@@ -130,3 +130,73 @@ await test('a competing migration retries PostgreSQL timeouts while the lock is 
   const failure = await run;
   assert.equal(failure, null, String(failure));
 });
+
+await test('losing the migration lock stops data maintenance', async (t) => {
+  const database = await createDisposableDatabase();
+  const guard = await openSession(database.migrationUrl);
+  await guard.query('begin');
+  await guard.query('lock table contents in access exclusive mode');
+  const control = await openSession(database.migrationUrl);
+  t.after(async () => {
+    await control.close();
+    await database.destroy();
+  });
+  const portableStarted = Promise.withResolvers<void>();
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let lockPid: unknown;
+  let documentReads = 0;
+  t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = args[0];
+      if (sql === 'select pg_advisory_lock($1::bigint)')
+        lockPid = Reflect.get(this, 'processID');
+      if (typeof sql === 'string') {
+        if (
+          sql.includes(
+            "join memberships m on m.workspace_id = f.workspace_id and m.role = 'owner'",
+          )
+        )
+          portableStarted.resolve();
+        if (sql.includes('select 1 from note_documents d')) documentReads += 1;
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const options = {
+    documents: createDocumentService(),
+    databaseUrl: database.migrationUrl,
+    runtimePassword: testRuntimePassword,
+    authPassword: testAuthPassword,
+  };
+  const run = runMigrations(options).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  try {
+    assert.equal(
+      await Promise.race([
+        portableStarted.promise.then(() => true),
+        run.then(() => false),
+        delay(5000, false, { ref: false }),
+      ]),
+      true,
+      'portable Markdown migration did not start',
+    );
+    assert.equal(typeof lockPid, 'number');
+    const terminated = await control.query<{ stopped: boolean }>(
+      'select pg_terminate_backend($1, 2000) as stopped',
+      [lockPid],
+    );
+    assert.equal(terminated[0]?.stopped, true);
+  } finally {
+    await guard.close();
+    await run;
+  }
+  assert.match(String(await run), /terminat|connection/i);
+  assert.equal(documentReads, 0);
+  await runMigrations(options);
+  assert.equal(documentReads, 1);
+});

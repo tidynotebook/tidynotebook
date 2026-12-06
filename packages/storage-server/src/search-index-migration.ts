@@ -18,7 +18,7 @@
  * next start.
  */
 import { MarkdownLimitError } from '@notesapp/markdown';
-import pg from 'pg';
+import type pg from 'pg';
 import { noteTitle, searchableNote, searchTextRule } from './search-text.ts';
 
 /** What one run of the migration did. */
@@ -49,83 +49,77 @@ function bodyOf(markdown: string, path: string): string | null {
 
 /** Writes the row of every live note that has none or an older one. */
 export async function migrateSearchIndex(
-  databaseUrl: string,
+  client: pg.PoolClient,
 ): Promise<SearchIndexMigrationResult> {
-  const client = new pg.Client({ connectionString: databaseUrl });
-  await client.connect();
   let writtenRows = 0;
-  try {
-    // A run that stops before the migration of the rule, as an upgrade test
-    // does, has a table with no rule to read. The run after it writes it.
-    const ruled = await client.query(
-      `select 1 from information_schema.columns
-       where table_schema = 'public' and table_name = 'search_index'
-         and column_name = 'text_rule'`,
+  // A run that stops before the migration of the rule, as an upgrade test
+  // does, has a table with no rule to read. The run after it writes it.
+  const ruled = await client.query(
+    `select 1 from information_schema.columns
+     where table_schema = 'public' and table_name = 'search_index'
+       and column_name = 'text_rule'`,
+  );
+  if (ruled.rows.length === 0) return { writtenRows };
+  let after: readonly [string, string] = [
+    '00000000-0000-0000-0000-000000000000',
+    '00000000-0000-0000-0000-000000000000',
+  ];
+  for (;;) {
+    const keys = await client.query<NoteKey>(
+      `select f.workspace_id, f.id as file_id,
+              f.head_revision_id as revision_id, f.path
+       from files f
+       left join search_index s
+         on s.workspace_id = f.workspace_id and s.file_id = f.id
+       where f.kind = 'note' and not f.deleted
+         and f.head_revision_id is not null
+         and (f.workspace_id, f.id) > ($2::uuid, $3::uuid)
+         and (s.file_id is null or s.text_rule < $1
+              or s.revision_id <> f.head_revision_id)
+       order by f.workspace_id, f.id
+       limit $4`,
+      [searchTextRule, after[0], after[1], batchSize],
     );
-    if (ruled.rows.length === 0) return { writtenRows };
-    let after: readonly [string, string] = [
-      '00000000-0000-0000-0000-000000000000',
-      '00000000-0000-0000-0000-000000000000',
-    ];
-    for (;;) {
-      const keys = await client.query<NoteKey>(
-        `select f.workspace_id, f.id as file_id,
-                f.head_revision_id as revision_id, f.path
-         from files f
-         left join search_index s
-           on s.workspace_id = f.workspace_id and s.file_id = f.id
-         where f.kind = 'note' and not f.deleted
-           and f.head_revision_id is not null
-           and (f.workspace_id, f.id) > ($2::uuid, $3::uuid)
-           and (s.file_id is null or s.text_rule < $1
-                or s.revision_id <> f.head_revision_id)
-         order by f.workspace_id, f.id
-         limit $4`,
-        [searchTextRule, after[0], after[1], batchSize],
+    const last = keys.rows.at(-1);
+    if (last === undefined) break;
+    after = [last.workspace_id, last.file_id];
+    for (const key of keys.rows) {
+      const content = await client.query<{ markdown: string | null }>(
+        `select c.markdown
+         from revisions r
+         join contents c
+           on c.workspace_id = r.workspace_id and c.digest = r.content_digest
+         where r.workspace_id = $1 and r.id = $2`,
+        [key.workspace_id, key.revision_id],
       );
-      const last = keys.rows.at(-1);
-      if (last === undefined) break;
-      after = [last.workspace_id, last.file_id];
-      for (const key of keys.rows) {
-        const content = await client.query<{ markdown: string | null }>(
-          `select c.markdown
-           from revisions r
-           join contents c
-             on c.workspace_id = r.workspace_id and c.digest = r.content_digest
-           where r.workspace_id = $1 and r.id = $2`,
-          [key.workspace_id, key.revision_id],
+      const body = bodyOf(content.rows[0]?.markdown ?? '', key.path);
+      if (body === null) {
+        await client.query(
+          'delete from search_index where workspace_id = $1 and file_id = $2',
+          [key.workspace_id, key.file_id],
         );
-        const body = bodyOf(content.rows[0]?.markdown ?? '', key.path);
-        if (body === null) {
-          await client.query(
-            'delete from search_index where workspace_id = $1 and file_id = $2',
-            [key.workspace_id, key.file_id],
-          );
-          continue;
-        }
-        const written = await client.query(
-          `insert into search_index
-             (workspace_id, file_id, revision_id, path, title, body, text_rule)
-           values ($1, $2, $3, $4, $5, $6, $7)
-           on conflict (workspace_id, file_id) do update
-             set revision_id = excluded.revision_id, path = excluded.path,
-                 title = excluded.title, body = excluded.body,
-                 text_rule = excluded.text_rule`,
-          [
-            key.workspace_id,
-            key.file_id,
-            key.revision_id,
-            key.path,
-            noteTitle(key.path),
-            body,
-            searchTextRule,
-          ],
-        );
-        writtenRows += written.rowCount ?? 0;
+        continue;
       }
+      const written = await client.query(
+        `insert into search_index
+           (workspace_id, file_id, revision_id, path, title, body, text_rule)
+         values ($1, $2, $3, $4, $5, $6, $7)
+         on conflict (workspace_id, file_id) do update
+           set revision_id = excluded.revision_id, path = excluded.path,
+               title = excluded.title, body = excluded.body,
+               text_rule = excluded.text_rule`,
+        [
+          key.workspace_id,
+          key.file_id,
+          key.revision_id,
+          key.path,
+          noteTitle(key.path),
+          body,
+          searchTextRule,
+        ],
+      );
+      writtenRows += written.rowCount ?? 0;
     }
-  } finally {
-    await client.end();
   }
   return { writtenRows };
 }

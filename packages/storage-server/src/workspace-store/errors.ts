@@ -153,7 +153,8 @@ const unavailableCodes = new Set(['57P01', '57P02', '57P03']);
 /** The infrastructure failure kind of one database failure code. */
 function failureKind(code: string): OperationalErrorKind {
   if (code === '40001' || code === '40P01') return 'serialization';
-  if (code === '55P03' || code === '57014') return 'timeout';
+  if (code === '55P03' || code === '57014' || code === '25P04')
+    return 'timeout';
   if (code.startsWith('53')) return 'capacity';
   if (unavailableCodes.has(code) || code.startsWith('08')) return 'unavailable';
   return 'unexpected';

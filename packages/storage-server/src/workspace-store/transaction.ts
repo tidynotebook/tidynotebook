@@ -43,14 +43,13 @@ export type TransactionBuilder<Built> = (
 /**
  * Runs `run` inside one workspace transaction over a pooled connection.
  *
- * The connection is taken from the pool, the isolation and read-only modes are
- * set, the actor identity is set for this transaction only, the workspace lock
- * is taken for a write, and the workspace row is confirmed visible before the
- * callback runs. The transaction commits when the callback returns and rolls
- * back when it throws.
+ * Uses a pool connection or borrows the caller's connection. Before running
+ * the callback, it sets the transaction modes and actor identity, takes the
+ * workspace lock for writes, and confirms the workspace row is visible.
+ * The transaction commits when the callback returns and rolls back on error.
  */
 export async function runTransaction<Built, T>(
-  pool: pg.Pool,
+  connection: pg.Pool | pg.PoolClient,
   actor: Actor,
   workspaceId: string,
   run: (tx: Built) => Promise<T>,
@@ -63,9 +62,10 @@ export async function runTransaction<Built, T>(
   // repeats the host, the port, and the role of the connection URL. It is
   // also not an unexpected fault: the pool is full or the database is not
   // there, and both say that the store cannot be reached right now.
+  const borrowed = 'release' in connection;
   let client: pg.PoolClient;
   try {
-    client = await pool.connect();
+    client = borrowed ? connection : await connection.connect();
   } catch (error) {
     throw operational(error);
   }
@@ -140,7 +140,7 @@ export async function runTransaction<Built, T>(
   try {
     return await execute();
   } finally {
-    client.release(discard);
+    if (!borrowed) client.release(discard);
   }
 }
 

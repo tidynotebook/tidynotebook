@@ -24,7 +24,6 @@ import type {
   PublicationReader,
   PublicationStore,
   Result,
-  TransactOptions,
   WorkspaceStore,
   WorkspaceTransaction,
   WelcomeNoteStore,
@@ -268,6 +267,34 @@ function createTransaction(
   };
 }
 
+export function workspaceTransactions(
+  connection: pg.Pool | pg.PoolClient,
+  documents: DocumentService,
+  recordRevisionContributors = true,
+): WorkspaceStore {
+  return {
+    documents,
+    transact(actor, workspaceId, run, options = {}) {
+      return runTransaction(
+        connection,
+        actor,
+        workspaceId,
+        run,
+        options,
+        (client, db, transactionActor, scope) =>
+          createTransaction(
+            client,
+            db,
+            transactionActor,
+            scope,
+            documents,
+            recordRevisionContributors,
+          ),
+      );
+    },
+  };
+}
+
 /** Opens a workspace store over one PostgreSQL connection pool. */
 export function openWorkspaceStore(
   databaseUrl: string,
@@ -315,7 +342,7 @@ export function openWorkspaceStore(
   };
 
   return {
-    documents,
+    ...workspaceTransactions(pool, documents, recordRevisionContributors),
     async pendingWelcomeNote(actor, workspaceId) {
       try {
         return await runTransaction(
@@ -394,30 +421,6 @@ export function openWorkspaceStore(
         throw error;
       }
     },
-    async transact<T>(
-      actor: Actor,
-      workspaceId: string,
-      run: (tx: WorkspaceTransaction) => Promise<T>,
-      options: TransactOptions = {},
-    ): Promise<T> {
-      return runTransaction(
-        pool,
-        actor,
-        workspaceId,
-        run,
-        options,
-        (client, db, transactionActor, scope) =>
-          createTransaction(
-            client,
-            db,
-            transactionActor,
-            scope,
-            documents,
-            recordRevisionContributors,
-          ),
-      );
-    },
-
     publications: {
       read<T>(run: (reader: PublicationReader) => Promise<T>): Promise<T> {
         return runPublicationRead(pool, run, publicationsRepository);

@@ -235,9 +235,9 @@ export async function runMigrations(run: MigrationRun): Promise<void> {
           notificationWorkerPassword(run.runtimePassword),
         );
 
-      await migratePortableMarkdown(run.databaseUrl, run.documents);
-      await migrateNoteDocuments(run.databaseUrl, run.documents);
-      await migrateSearchIndex(run.databaseUrl);
+      await migratePortableMarkdown(client, run.documents);
+      await migrateNoteDocuments(client, run.documents);
+      await migrateSearchIndex(client);
       if (worker.rows[0]?.installed) await migrateTaskTimeZones(client);
     } finally {
       // The lock covers every migration step and ends with this session.
