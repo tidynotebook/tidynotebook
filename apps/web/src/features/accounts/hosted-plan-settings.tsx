@@ -302,9 +302,20 @@ function Features({ view }: { readonly view: HostedPlanView }): ReactNode {
 export function HostedPlanSettings(): ReactNode {
   const canOpenBilling = useSession().account?.installationRole === 'member';
   const { view, settingUp, retry } = useHostedPlan({ waitForSetup: true });
-  if (view === undefined)
-    return <LoadingState label="Loading plan and billing" />;
-  if (settingUp) return <Notice message="Setting up your plan" />;
+  if (view === undefined || settingUp)
+    return (
+      <Stack>
+        <p
+          role="status"
+          className={settingUp ? 'text-body text-strong' : 'sr-only'}
+        >
+          {settingUp ? 'Setting up your plan' : ''}
+        </p>
+        {view === undefined ? (
+          <LoadingState label="Loading plan and billing" />
+        ) : null}
+      </Stack>
+    );
   if (view?.plan == null) {
     return (
       <Notice message="Plan details are unavailable.">
