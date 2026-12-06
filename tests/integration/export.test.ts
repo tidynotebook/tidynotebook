@@ -259,7 +259,10 @@ await test('workspace export reports a database failure after authorization', as
         path: { workspaceId },
       });
       assert.equal(failed, true);
-      assert.equal(cleanupFailed, statement !== 'declare export_tasks');
+      assert.equal(
+        cleanupFailed,
+        statement === 'move absolute 0 in export_tasks',
+      );
       assert.equal(responseOf(result.response).status, 503);
       assert.equal(readProperty(result.error, 'code'), 'storage_unavailable');
     });
@@ -272,6 +275,12 @@ await test('a database disconnect aborts a workspace export after it starts stre
   let reads = 0;
   let databaseSocket: Socket | undefined;
   let receivedArchiveBytes = false;
+  const released = Promise.withResolvers<void>();
+  const release = coordination.releaseArchiveJob.bind(coordination);
+  t.mock.method(coordination, 'releaseArchiveJob', async (id: string) => {
+    await release(id);
+    released.resolve();
+  });
   t.mock.method(
     pg.Client.prototype,
     'query',
@@ -328,6 +337,7 @@ await test('a database disconnect aborts a workspace export after it starts stre
       () => readArchive(partial),
       /the answer is not a zip archive/,
     );
+    await released.promise;
   } finally {
     databaseSocket?.destroy();
   }
@@ -389,7 +399,7 @@ await test(
     await released.promise;
     assert.equal(releaseJob.mock.callCount(), 1);
     t.mock.restoreAll();
-    const next = await exportWorkspace({
+    const next = await inspectWorkspaceExport({
       headers: browser(cookie),
       path: { workspaceId },
     });
@@ -404,6 +414,12 @@ await test(
     const reading = Promise.withResolvers<void>();
     const finishRead = Promise.withResolvers<void>();
     const closed = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<void>();
+    const release = coordination.releaseArchiveJob.bind(coordination);
+    t.mock.method(coordination, 'releaseArchiveJob', async (id: string) => {
+      await release(id);
+      released.resolve();
+    });
     let reads = 0;
     t.mock.method(attachments, 'taskArchive', () =>
       Promise.resolve({
@@ -452,6 +468,7 @@ await test(
       );
       assert.equal(renewals, 2);
       await closed.promise;
+      await released.promise;
     } finally {
       finishRead.resolve();
       t.mock.timers.reset();
@@ -494,6 +511,12 @@ await test(
     const renew = t.mock.method(coordination, 'renewArchiveJob', () =>
       Promise.resolve(false),
     );
+    const released = Promise.withResolvers<void>();
+    const release = coordination.releaseArchiveJob.bind(coordination);
+    t.mock.method(coordination, 'releaseArchiveJob', async (id: string) => {
+      await release(id);
+      released.resolve();
+    });
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const request = get(
       exportWorkspaceAddress({ workspaceId }),
@@ -514,6 +537,7 @@ await test(
       await new Promise<void>((resolve) => setImmediate(resolve));
       assert.equal(renew.mock.callCount(), 1);
       assert.equal(raw.destroyed, true);
+      await released.promise;
     } finally {
       held.response?.destroy();
       request.destroy();

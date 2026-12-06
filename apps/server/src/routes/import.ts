@@ -119,6 +119,7 @@ import { mebibyte } from '../config.ts';
 import { openArchiveFile, writeArchiveFile } from './archive-file.ts';
 import {
   reserveArchiveJob,
+  withArchiveJobRetryAfter,
   type ArchiveJobLease,
   type ArchiveJobs,
 } from './archive-jobs.ts';
@@ -1163,19 +1164,23 @@ export function createImportHandlers(
       if (size > maxArchiveBytes) throw archiveTooLarge();
       const importId = randomUUID();
       const { objects } = attachments;
-      await changeImportUpload(
-        request,
-        reply,
-        actor.accountId,
-        async (assertHeld) => {
-          await removeAccountImports(objects, actor.accountId, assertHeld);
-          await checkStoreRoom(attachments, size);
-          assertHeld();
-          await objects.startUpload(
-            importKey(workspaceId, actor.accountId, importId),
-            size,
-          );
-        },
+      await withArchiveJobRetryAfter(reply, () =>
+        jobs.serializeImportStart(actor.accountId, () =>
+          changeImportUpload(
+            request,
+            reply,
+            actor.accountId,
+            async (assertHeld) => {
+              await removeAccountImports(objects, actor.accountId, assertHeld);
+              await checkStoreRoom(attachments, size);
+              assertHeld();
+              await objects.startUpload(
+                importKey(workspaceId, actor.accountId, importId),
+                size,
+              );
+            },
+          ),
+        ),
       );
       return {
         status: 201,

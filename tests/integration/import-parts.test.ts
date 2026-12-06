@@ -123,6 +123,7 @@ const environment: Record<string, string> = {
   NOTESAPP_MAX_BODY_BYTES: '1048576',
   NOTESAPP_MAX_HEADER_BYTES: '16384',
   NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
+  NOTESAPP_RATE_LIMIT_MAX: '250',
 };
 const config = loadServerConfig(environment);
 const authPool = createAuthPool(config);
@@ -1621,6 +1622,12 @@ for (const verification of ['available', 'unavailable', 'after takeover']) {
       assert.equal(await files.size(key), archive.length);
     }
     t.mock.restoreAll();
+    if (takeover) {
+      const refused = await abortWorkspaceImport({ headers, path });
+      assert.equal(responseOf(refused.response).status, 429);
+      assert.equal(readProperty(refused.error, 'code'), 'archive_job_running');
+      await coordination.releaseArchiveJob(successor);
+    }
     const removed = await abortWorkspaceImport({ headers, path });
     assert.deepEqual(removed.data, { removed: true });
     const repeated = await completeWorkspaceImport({ headers, path });
