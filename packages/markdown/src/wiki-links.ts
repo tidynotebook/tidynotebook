@@ -25,18 +25,13 @@ import type { Nodes } from 'mdast';
 import { visit } from 'unist-util-visit';
 import { headingSlug } from './heading-slug.ts';
 import { parseMarkdown } from './parse.ts';
-import { portableLinkDestination, unresolvedLink } from './rewrite.ts';
+import { portableLinkDestination } from './rewrite.ts';
 
 /** Resolves the target of one wiki link from one note, or answers `null`. */
 export type WikiResolver = (
   target: string,
   sourcePath: string,
 ) => string | null;
-
-export type WikiConversionResolver = (
-  target: string,
-  sourcePath: string,
-) => ReturnType<WikiResolver> | typeof unresolvedLink;
 
 /** The text of a note after its conversion, and how many links it took. */
 export type WikiConversion = {
@@ -77,8 +72,9 @@ export function standardNoteLink(
   targetPath: string,
   label: string,
   fragment = '',
+  insideTableCell = false,
 ): string {
-  return `[${noteLinkLabel(label)}](${portableLinkDestination(sourcePath, targetPath, fragment)})`;
+  return `[${noteLinkLabel(label)}](${portableLinkDestination(sourcePath, targetPath, fragment, insideTableCell)})`;
 }
 
 /** The folder segments of a stored path. */
@@ -298,9 +294,10 @@ function converted(
   parts: WikiParts,
   embed: boolean,
   sourcePath: string,
-  resolve: WikiConversionResolver,
+  resolve: WikiResolver,
   linkMissingNotes: boolean,
-): string | null | typeof unresolvedLink {
+  insideTableCell: boolean,
+): string | null {
   const block = parts.heading.startsWith('^');
   const heading = block ? '' : parts.heading.trim();
   const slug = heading === '' ? '' : headingSlug(heading);
@@ -309,10 +306,8 @@ function converted(
     if (embed || fragment === '') return null;
     return `[${noteLinkLabel(parts.alias === '' ? heading : parts.alias)}](${fragment})`;
   }
-  const resolved = resolve(parts.target, sourcePath);
-  if (resolved === unresolvedLink) return unresolvedLink;
   const path =
-    resolved ??
+    resolve(parts.target, sourcePath) ??
     (linkMissingNotes && !embed
       ? wikiNotePath(parts.target, sourcePath)
       : null);
@@ -324,7 +319,7 @@ function converted(
     const name = written.slice(written.lastIndexOf('/') + 1);
     const alt =
       parts.alias === '' || pictureSize.test(parts.alias) ? name : parts.alias;
-    return `!${standardNoteLink(sourcePath, path, alt)}`;
+    return `!${standardNoteLink(sourcePath, path, alt, '', insideTableCell)}`;
   }
   if (!path.endsWith('.md')) return null;
   const label =
@@ -333,7 +328,7 @@ function converted(
       : heading === ''
         ? written
         : `${written} > ${heading}`;
-  return standardNoteLink(sourcePath, path, label, fragment);
+  return standardNoteLink(sourcePath, path, label, fragment, insideTableCell);
 }
 
 /**
@@ -347,8 +342,9 @@ function converted(
 export function convertWikiLinks(
   source: string,
   sourcePath: string,
-  resolve: WikiConversionResolver,
+  resolve: WikiResolver,
   linkMissingNotes = false,
+  convertLocalHeadings = true,
 ): WikiConversion {
   if (!source.includes('[[')) return { text: source, count: 0 };
   // The parser removes a leading byte order mark before it counts offsets.
@@ -372,29 +368,21 @@ export function convertWikiLinks(
     if (escapedAt(source, from)) continue;
     if (literal.some((range) => range.from < to && from < range.to)) continue;
     // A link that runs over the edge of a cell would join two cells.
-    if (
-      cells.some(
-        (cell) =>
-          cell.from < to &&
-          from < cell.to &&
-          (from < cell.from || to > cell.to),
-      )
-    )
-      continue;
+    const cell = cells.find((cell) => cell.from < to && from < cell.to);
+    if (cell && (from < cell.from || to > cell.to)) continue;
     const embed =
       from > 0 && source[from - 1] === '!' && !escapedAt(source, from - 1);
+    const parts = wikiParts(match[1] ?? '');
+    if (!convertLocalHeadings && parts.target === '') continue;
     const text = converted(
-      wikiParts(match[1] ?? ''),
+      parts,
       embed,
       sourcePath,
       resolve,
       linkMissingNotes,
+      cell !== undefined,
     );
     if (text === null) continue;
-    if (text === unresolvedLink) {
-      replacements.push({ range: { from, to: from + 2 }, text: '\\[\\[' });
-      continue;
-    }
     replacements.push({ range: { from: embed ? from - 1 : from, to }, text });
   }
   let text = source;

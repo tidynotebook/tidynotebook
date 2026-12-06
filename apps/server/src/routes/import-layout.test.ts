@@ -192,6 +192,34 @@ await test('a note that a conversion would grow past the limit keeps its text', 
   assert.equal(importedNoteText(text, 'Vault/Home.md', links), text);
 });
 
+await test('a valid note at the size limit stays unchanged when only another note moved', () => {
+  const path = 'Vault/Home.md';
+  const links = archiveLinks(
+    [path, 'Vault/Plan.md', 'Vault/Other.md'],
+    new Map(),
+    new Map([['Vault/Other.md', 'Vault/Moved.md']]),
+  );
+  const start = '[[Plan]]\n\n```\n';
+  const end = '\n```\n';
+  const text =
+    start +
+    'x'.repeat(markdownLimits.maxInputBytes - start.length - end.length) +
+    end;
+  assert.doesNotThrow(() => parseMarkdown(text));
+  assert.equal(importedNoteText(text, path, links), text);
+});
+
+await test('a relocated picture outside a table still fits a note at the size limit', () => {
+  const path = 'Vault/Home.md';
+  const links = archiveLinks([path], placedPictures(['Vault/a|b.png'], [path]));
+  const before = '![Map](a%7Cb.png)\n\n```\n';
+  const after = '![Map](../attachments/Vault/a|b.png)\n\n```\n';
+  const end = '\n```\n';
+  const tail =
+    'x'.repeat(markdownLimits.maxInputBytes - after.length - end.length) + end;
+  assert.equal(importedNoteText(before + tail, path, links), after + tail);
+});
+
 await test('a vault note with a colon in its name links to it and never away', () => {
   const links = archiveLinks(
     ['Vault/Home.md', 'Vault/Meeting: Q3.md'],

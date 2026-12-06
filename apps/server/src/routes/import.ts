@@ -719,7 +719,7 @@ async function checkArchive(
   const links = archiveLinks(
     noteEntries.map((note) => note.path),
     placed,
-    committedNotes,
+    progress ? committedNotes : undefined,
   );
   const notes: CheckedEntry[] = [];
   for (const note of remainingNotes) {

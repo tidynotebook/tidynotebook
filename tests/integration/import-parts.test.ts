@@ -24,12 +24,7 @@ import {
   type TransactOptions,
   type WorkspaceTransaction,
 } from '@notesapp/core';
-import {
-  convertWikiLinks,
-  extractLinks,
-  parseMarkdown,
-  wikiLinkResolver,
-} from '@notesapp/markdown';
+import { extractLinks, parseMarkdown } from '@notesapp/markdown';
 import {
   abortWorkspaceImport,
   completeWorkspaceImport,
@@ -705,13 +700,86 @@ async function importedNoteTextAt(path: string): Promise<string> {
   return note.data.head.text;
 }
 
+await test('a mixed archive imports the same note bytes as main', async () => {
+  const notes = [
+    'GoldenVault/Home.md',
+    'GoldenVault/Notes/Plain.md',
+    'GoldenVault/Notes/With space.md',
+    'GoldenVault/Notes/Café.md',
+  ];
+  const pictures = [
+    'GoldenVault/map|sheet.png',
+    'GoldenVault/Pasted image.png',
+    'attachments/GoldenVault/kept.png',
+  ];
+  const source = [
+    '# Golden vault',
+    '',
+    '[Plain](Notes/Plain.md#heading) and [[With space#Next steps|Space]].',
+    '[Coffee](Notes/Café.md#coffee) and [[Café]].',
+    '',
+    '![Map](map%7Csheet.png) and ![[Pasted image.png]]',
+    '![Kept](../attachments/GoldenVault/kept.png)',
+    '',
+    '| Link | Text |',
+    '| --- | --- |',
+    String.raw`| [[Plain#Heading\|Table link]] | untouched |`,
+    '',
+    '`[[Plain]]` and [remote](https://example.com/a#remote).',
+    '',
+  ].join('\n');
+  // Captured from origin/main at 7be06d9aa.
+  const golden = [
+    '# Golden vault',
+    '',
+    '[Plain](Notes/Plain.md#heading) and [Space](Notes/With%20space.md#next-steps).',
+    '[Coffee](Notes/Café.md#coffee) and [Café](Notes/Café.md).',
+    '',
+    '![Map](../attachments/GoldenVault/map|sheet.png) and ![Pasted image.png](../attachments/GoldenVault/Pasted%20image.png)',
+    '![Kept](../attachments/GoldenVault/kept.png)',
+    '',
+    '| Link | Text |',
+    '| --- | --- |',
+    '| [Table link](Notes/Plain.md#heading) | untouched |',
+    '',
+    '`[[Plain]]` and [remote](https://example.com/a#remote).',
+    '',
+  ].join('\n');
+  const image = await sharp({
+    create: { width: 24, height: 24, channels: 3, background: 'green' },
+  })
+    .png()
+    .toBuffer();
+  const archive = storedArchive([
+    ...notes.map(
+      (path, index) => [path, index === 0 ? source : '# Target\n'] as const,
+    ),
+    ...pictures.map((path) => [path, image] as const),
+  ]);
+  const importId = (await start(archive.length)).data?.importId ?? '';
+  assert.equal((await part(importId, 1, archive)).error, undefined);
+  const result = await completeWorkspaceImport({
+    headers,
+    path: { workspaceId, importId },
+  });
+  assert.equal(responseOf(result.response).status, 200);
+  assert.equal(result.data?.attachments, pictures.length);
+  for (const [index, path] of notes.entries())
+    assert.equal(
+      await importedNoteTextAt(path),
+      index === 0 ? golden : '# Target\n',
+    );
+});
+
 await test('resumed Markdown and wiki links keep their table cells and anchors when a note moves to a path with a pipe', async (t) => {
   const { target, from, path } = await startLinkedNoteImport(
     'resume-links',
     [
+      '[Outside](target.md#heading) and [[other-1]] and [[#Local heading]].',
+      '',
       '| Link | Note |',
       '| --- | --- |',
-      '| [Target](target.md#heading) | Markdown |',
+      '| **[Target](target.md#heading)** | Markdown |',
       String.raw`| [[target#Heading\|Wiki target]] | Wiki |`,
       '',
     ].join('\n'),
@@ -727,10 +795,17 @@ await test('resumed Markdown and wiki links keep their table cells and anchors w
     assert.equal(responseOf(resumed.response).status, 200);
     assert.equal(resumed.data?.notes, maxFilesPerChangeset + 1);
     const text = await importedNoteTextAt(from);
-    assert.match(text, /\[Target\]\(moved\/renamed%7Ctarget\.md#heading\)/);
-    assert.match(
+    assert.equal(
       text,
-      /\[Wiki target\]\(moved\/renamed%7Ctarget\.md#heading\)/,
+      [
+        '[Outside](moved/renamed|target.md#heading) and [[other-1]] and [[#Local heading]].',
+        '',
+        '| Link | Note |',
+        '| --- | --- |',
+        '| **[Target](moved/renamed%7Ctarget.md#heading)** | Markdown |',
+        '| [Wiki target](moved/renamed%7Ctarget.md#heading) | Wiki |',
+        '',
+      ].join('\n'),
     );
     const table = parseMarkdown(text).children.find(
       (node) => node.type === 'table',
@@ -741,7 +816,7 @@ await test('resumed Markdown and wiki links keep their table cells and anchors w
     );
     assert.deepEqual(
       extractLinks(text, from).map((link) => link.targetPath),
-      [moved, moved],
+      [moved, moved, moved],
     );
     const savedTarget = await getFile({
       headers,
@@ -754,9 +829,17 @@ await test('resumed Markdown and wiki links keep their table cells and anchors w
   }
 });
 
-await test('resumed links to a deleted imported note stay unresolved when another note takes its archive path', async (t) => {
-  const original =
-    '[Target](target.md#heading)\n\n[[target#Heading|Wiki target]]\n';
+await test('a resume leaves the links and definitions for a deleted import target unchanged', async (t) => {
+  const original = [
+    '[Target](target.md#heading) and [reference][shared].',
+    '',
+    '[[target#Heading|Wiki target]]',
+    '',
+    '[shared]: target.md#heading',
+    '[shared]: other-1.md#alternate',
+    '[next]: other-2.md',
+    '',
+  ].join('\n');
   const { target, from, path } = await startLinkedNoteImport(
     'resume-deleted',
     original,
@@ -799,16 +882,7 @@ await test('resumed links to a deleted imported note stay unresolved when anothe
     await paused.expire();
     const resumed = await completeWorkspaceImport({ headers, path });
     assert.equal(responseOf(resumed.response).status, 200);
-    const text = await importedNoteTextAt(from);
-    assert.equal(
-      text,
-      '\\[Target](target.md#heading)\n\n\\[\\[target#Heading|Wiki target]]\n',
-    );
-    assert.deepEqual(extractLinks(text, from), []);
-    assert.equal(
-      convertWikiLinks(text, from, wikiLinkResolver([target]), true).count,
-      0,
-    );
+    assert.equal(await importedNoteTextAt(from), original);
   } finally {
     paused.release();
     await first;

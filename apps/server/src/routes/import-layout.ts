@@ -25,17 +25,16 @@
  *   paths of the archive, where the folder of a picture is the folder that
  *   the vault states, and only then takes the path the picture moves to.
  *
- * If a resume must update a link to a committed note, an invalid rewrite
- * stops that batch. Keeping the old link could point to a different note.
+ * A resume only updates links to committed notes that moved. A note keeps
+ * its original text if a rewrite would exceed the grammar limits.
  */
 import { attachmentMediaTypeOf } from '@notesapp/core';
 import {
   convertWikiLinks,
   markdownLimits,
   rewriteRelativeReferences,
-  unresolvedLink,
   wikiLinkResolver,
-  type WikiConversionResolver,
+  type WikiResolver,
 } from '@notesapp/markdown';
 
 /** The folder that holds every picture of a workspace. */
@@ -147,10 +146,9 @@ export function placedPictures(
 export type ArchiveLinks = {
   /** The files whose workspace paths differ from their archive paths. */
   readonly moved: ReadonlyMap<string, string>;
-  readonly unresolved: ReadonlySet<string>;
-  readonly hasChangedNoteTargets: boolean;
+  readonly resumed: boolean;
   /** The resolver of the wiki links of the archive. */
-  readonly resolve: WikiConversionResolver;
+  readonly resolve: WikiResolver;
 };
 
 /**
@@ -164,26 +162,21 @@ export type ArchiveLinks = {
 export function archiveLinks(
   notes: readonly string[],
   pictures: ReadonlyMap<string, string>,
-  committedNotes: ReadonlyMap<string, string | null> = new Map(),
+  committedNotes?: ReadonlyMap<string, string | null>,
 ): ArchiveLinks {
+  const resumed = committedNotes !== undefined;
   const moved = new Map<string, string>();
-  const unresolved = new Set<string>();
-  for (const [from, to] of committedNotes) {
-    if (to === null) unresolved.add(from);
-    else if (from !== to) moved.set(from, to);
+  for (const [from, to] of committedNotes ?? pictures) {
+    if (to !== null && from !== to) moved.set(from, to);
   }
-  const hasChangedNoteTargets = moved.size > 0 || unresolved.size > 0;
-  for (const [from, to] of pictures) if (from !== to) moved.set(from, to);
   const resolveInArchive = wikiLinkResolver([...notes, ...pictures.keys()]);
   return {
     moved,
-    unresolved,
-    hasChangedNoteTargets,
+    resumed,
     resolve: (target, sourcePath) => {
       const found = resolveInArchive(target, sourcePath);
       if (found === null) return null;
-      if (unresolved.has(found)) return unresolvedLink;
-      return moved.get(found) ?? found;
+      return moved.get(found) ?? (resumed ? null : found);
     },
   };
 }
@@ -205,19 +198,21 @@ export function importedNoteText(
   path: string,
   links: ArchiveLinks,
 ): string {
+  if (links.resumed && links.moved.size === 0) return text;
   try {
     const followed =
-      links.moved.size === 0 && links.unresolved.size === 0
+      links.moved.size === 0
         ? text
-        : rewriteRelativeReferences(text, path, links.moved, links.unresolved)
-            .text;
-    const linked = convertWikiLinks(followed, path, links.resolve).text;
-    return links.hasChangedNoteTargets ||
-      utf8Bytes(linked) <= markdownLimits.maxInputBytes
-      ? linked
-      : text;
-  } catch (error) {
-    if (links.hasChangedNoteTargets) throw error;
+        : rewriteRelativeReferences(text, path, links.moved).text;
+    const linked = convertWikiLinks(
+      followed,
+      path,
+      links.resolve,
+      false,
+      !links.resumed,
+    ).text;
+    return utf8Bytes(linked) <= markdownLimits.maxInputBytes ? linked : text;
+  } catch {
     // A note that the grammar refuses keeps its text, and the commit states
     // the refusal for it, as it does for a note of an export.
     return text;

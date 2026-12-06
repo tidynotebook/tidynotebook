@@ -8,9 +8,6 @@ export type ReferenceRewrite = {
   readonly count: number;
 };
 
-/** Keeps the written target visible as text when its identity is gone. */
-export const unresolvedLink = Symbol('unresolved link');
-
 export type LegacyReferenceMap = {
   readonly notes: ReadonlyMap<string, string>;
   readonly attachments: ReadonlyMap<string, string>;
@@ -38,8 +35,8 @@ function folder(path: string): readonly string[] {
  *
  * A space and a parenthesis would end a Markdown destination, `#` and `?`
  * would start a fragment and a query, `<` and `>` would start or end a
- * destination of their own, `&` can start a character reference, `|` can
- * end a table cell, and `:` can start a URL scheme. `%` comes first so
+ * destination of their own, `&` can start a character reference, and `:`
+ * can start a URL scheme. `%` comes first so
  * the other escapes stay intact.
  */
 const pathEscapes: readonly (readonly [string, string])[] = [
@@ -53,7 +50,6 @@ const pathEscapes: readonly (readonly [string, string])[] = [
   ['<', '%3C'],
   ['>', '%3E'],
   [':', '%3A'],
-  ['|', '%7C'],
 ];
 
 /** Returns the portable path of `targetPath` seen from `sourcePath`. */
@@ -84,8 +80,10 @@ export function portableLinkDestination(
   sourcePath: string,
   targetPath: string,
   fragment: string,
+  insideTableCell = false,
 ): string {
-  return `${portableRelativePath(sourcePath, targetPath)}${fragment}`;
+  const path = portableRelativePath(sourcePath, targetPath);
+  return `${insideTableCell ? path.replaceAll('|', '%7C') : path}${fragment}`;
 }
 
 function rewrite(source: string, replacements: readonly Replacement[]): string {
@@ -103,7 +101,7 @@ function rewrite(source: string, replacements: readonly Replacement[]): string {
  * `destination` receives the path that a relative reference resolves to from
  * `sourcePath`, and the fragment as the author wrote it, with its `#` or as an
  * empty text. It answers the new destination, or `null` to keep the reference
- * as written. `unresolvedLink` keeps the reference as literal text.
+ * as written. The parser identifies whether the destination is in a table cell.
  */
 export function mapRelativeReferences(
   source: string,
@@ -111,11 +109,17 @@ export function mapRelativeReferences(
   destination: (
     path: string,
     fragment: string,
-  ) => string | null | typeof unresolvedLink,
+    insideTableCell: boolean,
+  ) => string | null,
 ): ReferenceRewrite {
   const replacements: Replacement[] = [];
   const shift = source.startsWith('\ufeff') ? 1 : 0;
+  let tableCellEnd = 0;
   visit(parseMarkdown(source, { trackDestinations: true }), (node) => {
+    if (node.type === 'tableCell') {
+      tableCellEnd = (node.position?.end.offset ?? 0) + shift;
+      return;
+    }
     if (
       node.type !== 'link' &&
       node.type !== 'image' &&
@@ -126,17 +130,10 @@ export function mapRelativeReferences(
     if (target.kind !== 'relative') return;
     const hash = node.url.indexOf('#');
     const fragment = hash === -1 ? '' : node.url.slice(hash);
-    const text = destination(target.path, fragment);
-    if (text === null) return;
-    if (text === unresolvedLink) {
-      const start = node.position?.start.offset;
-      if (start === undefined) return;
-      const from = start + shift + (node.type === 'image' ? 1 : 0);
-      replacements.push({ from, to: from, text: '\\' });
-      return;
-    }
     const range = linkDestinationRange(node, shift);
     if (!range) return;
+    const text = destination(target.path, fragment, range.from < tableCellEnd);
+    if (text === null) return;
     replacements.push({ ...range, text });
   });
   return { text: rewrite(source, replacements), count: replacements.length };
@@ -147,15 +144,22 @@ export function rewriteRelativeReferences(
   source: string,
   sourcePath: string,
   movedPaths: ReadonlyMap<string, string>,
-  unresolvedPaths?: ReadonlySet<string>,
 ): ReferenceRewrite {
   const nextSourcePath = movedPaths.get(sourcePath) ?? sourcePath;
-  return mapRelativeReferences(source, sourcePath, (path, fragment) => {
-    if (unresolvedPaths?.has(path)) return unresolvedLink;
-    const nextTargetPath = movedPaths.get(path) ?? path;
-    if (nextSourcePath === sourcePath && nextTargetPath === path) return null;
-    return portableLinkDestination(nextSourcePath, nextTargetPath, fragment);
-  });
+  return mapRelativeReferences(
+    source,
+    sourcePath,
+    (path, fragment, insideTableCell) => {
+      const nextTargetPath = movedPaths.get(path) ?? path;
+      if (nextSourcePath === sourcePath && nextTargetPath === path) return null;
+      return portableLinkDestination(
+        nextSourcePath,
+        nextTargetPath,
+        fragment,
+        insideTableCell,
+      );
+    },
+  );
 }
 
 /** Rewrites the identifier references stored by version 0.1.0. */
