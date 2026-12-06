@@ -12,8 +12,10 @@
  * cannot, so one run happens once.
  */
 import {
+  actionsForRole,
   monthFirstDay,
   OperationalError,
+  workspaceRoles,
   type ArchiveJobFence,
   type MonthlyUsageStore,
 } from '@notesapp/core';
@@ -36,6 +38,10 @@ import {
 import { storedUsageOf, usageArrays, usageSubjectOf } from './usage-rows.ts';
 import { operational } from './workspace-store/errors.ts';
 import { defaultConnectionTimeoutMs } from './workspace-store/index.ts';
+
+const archiveWriteRoles = workspaceRoles.filter((role) =>
+  actionsForRole(role).includes('write'),
+);
 
 /** The count of one key and the milliseconds left in its window. */
 export type AttemptCount = {
@@ -500,8 +506,8 @@ export function openCoordination(
     async queueExpiredArchiveIntakes(intakes, now, inactiveBefore) {
       if (intakes.length === 0) return;
       await query(
-        'select public.notesapp_queue_expired_archive_intakes($1, $2, $3)',
-        [JSON.stringify(intakes), now, inactiveBefore],
+        'select public.notesapp_queue_expired_archive_intakes($1, $2, $3, $4)',
+        [JSON.stringify(intakes), now, inactiveBefore, archiveWriteRoles],
       );
     },
 

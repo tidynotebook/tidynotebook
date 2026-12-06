@@ -25,7 +25,7 @@ import {
 export const objectCleanupIntervalMs = 24 * 60 * 60 * 1000;
 const archiveDeleteBudgetMs = 60_000;
 const archiveScanBudgetMs = 2_000;
-const archiveActivityBudgetMs = 10_000;
+const archiveActivityWaitMs = 10_000;
 const archiveScanEntries = 100;
 // Older replicas publish activity when a part finishes. Leave an hour for an
 // in-flight part before treating storage that has reached its expiry as idle.
@@ -95,10 +95,24 @@ async function* listArchiveIntakes(
 function createArchiveIntakeSweep(
   objects: ObjectStore,
   queue: CoordinationHandle['queueExpiredArchiveIntakes'],
+  reportFailure?: () => void,
 ) {
   let scan = listArchiveIntakes(objects);
   let reading: ReturnType<typeof scan.next> | undefined;
+  let checking: Promise<true> | undefined;
+
+  async function finishCheck(): Promise<boolean> {
+    if (checking === undefined) return true;
+    if (
+      !(await beforeAbort(AbortSignal.timeout(archiveActivityWaitMs), checking))
+    )
+      return false;
+    checking = undefined;
+    return true;
+  }
+
   return async (now: Date): Promise<void> => {
+    if (!(await finishCheck())) return;
     const signal = AbortSignal.timeout(archiveScanBudgetMs);
     const inactiveBefore = new Date(now.getTime() - archiveInactivityMs);
     const batch: ArchiveIntakeCandidate[] = [];
@@ -126,18 +140,24 @@ function createArchiveIntakeSweep(
           intake.accountId,
           intake.importId,
         );
-        // Give a read that already started time to finish after the scan deadline.
-        const activitySignal = AbortSignal.timeout(archiveActivityBudgetMs);
-        const found = await beforeAbort(
-          activitySignal,
-          objects.lastUploadActivity(key, activitySignal).catch(() => now),
-        );
-        const activity = found === undefined ? now : found;
-        batch.push(
-          activity !== null && activity > intake.observedAt
-            ? { ...intake, observedAt: activity }
-            : intake,
-        );
+        // Persist the observation even if another replica runs the next cleanup.
+        checking = objects
+          .lastUploadActivity(key)
+          .catch(() => now)
+          .then((activity) =>
+            queue(
+              [
+                activity !== null && activity > intake.observedAt
+                  ? { ...intake, observedAt: activity }
+                  : intake,
+              ],
+              now,
+              inactiveBefore,
+            ),
+          )
+          .catch(() => reportFailure?.())
+          .then(() => true as const);
+        if (!(await finishCheck())) break;
       }
     } catch (error) {
       reading = undefined;
@@ -200,8 +220,11 @@ export function createObjectCleanup(
   let lastRun: number | null = null;
   const sweep =
     pending &&
-    createArchiveIntakeSweep(objects, (intakes, now, inactiveBefore) =>
-      pending.queueExpiredArchiveIntakes(intakes, now, inactiveBefore),
+    createArchiveIntakeSweep(
+      objects,
+      (intakes, now, inactiveBefore) =>
+        pending.queueExpiredArchiveIntakes(intakes, now, inactiveBefore),
+      reportFailure,
     );
   return async (now = new Date()) => {
     if (pending) {

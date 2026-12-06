@@ -162,10 +162,8 @@ RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_t
           intake_confirmed = true
       WHERE d.object_key = 'staging/imports/' || public.notesapp_current_account() || '/' || p_workspace || '/' || p_import || '.zip'
         AND d.action = 'session' AND d.generation = p_generation
-        -- An upgrade can add the editor enum value in the same transaction.
         AND EXISTS (SELECT 1 FROM public.memberships m
-                    WHERE m.workspace_id = p_workspace AND m.account_id = d.account_id
-                      AND m.role::text IN ('owner', 'editor'))
+                    WHERE m.workspace_id = p_workspace AND m.account_id = d.account_id)
       RETURNING 1
   )
   SELECT EXISTS (SELECT 1 FROM confirmed)
@@ -211,7 +209,7 @@ END
 $$;
 --> statement-breakpoint
 CREATE FUNCTION public.notesapp_queue_expired_archive_intakes(
-  p_intakes jsonb, p_now timestamptz, p_inactive_before timestamptz)
+  p_intakes jsonb, p_now timestamptz, p_inactive_before timestamptz, p_write_roles text[])
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
   intake record;
@@ -239,7 +237,7 @@ BEGIN
       -- Old metadata alone cannot extend the storage lifetime of an upload.
       IF EXISTS (SELECT 1 FROM public.memberships m
                  WHERE m.workspace_id = intake."workspaceId" AND m.account_id = intake."accountId"
-                   AND m.role::text IN ('owner', 'editor')) AND
+                   AND m.role::text = ANY (p_write_roles)) AND
          (intake."observedAt" > p_inactive_before OR
          EXISTS (SELECT 1 FROM public.archive_import_deletes d
                  WHERE d.object_key = intake_key AND d.action = 'session' AND d.due_at > p_now)) THEN
@@ -283,9 +281,9 @@ CREATE TRIGGER archive_marker_after_session_delete AFTER DELETE ON public.archiv
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.notesapp_queue_archive_marker_after_session() FROM PUBLIC;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION public.notesapp_queue_expired_archive_intakes(jsonb, timestamptz, timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.notesapp_queue_expired_archive_intakes(jsonb, timestamptz, timestamptz, text[]) FROM PUBLIC;
 --> statement-breakpoint
-GRANT EXECUTE ON FUNCTION public.notesapp_queue_expired_archive_intakes(jsonb, timestamptz, timestamptz) TO notesapp_app;
+GRANT EXECUTE ON FUNCTION public.notesapp_queue_expired_archive_intakes(jsonb, timestamptz, timestamptz, text[]) TO notesapp_app;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_due_archive_import_deletes(p_now timestamptz)
 RETURNS TABLE (object_key text, action text, session_id text)

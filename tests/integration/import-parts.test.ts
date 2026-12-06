@@ -263,6 +263,66 @@ await test('the parts keep to the size that the start declared', async () => {
   assert.equal(readProperty(empty.error, 'code'), 'archive_invalid');
 });
 
+for (const [role, writes] of [
+  ['owner', true],
+  ['admin', true],
+  ['editor', true],
+  ['viewer', false],
+] as const)
+  await test(`archive import and cleanup honor the ${role} role`, async () => {
+    const scope = randomUUID();
+    const owner = role === 'owner' ? accountId : randomUUID();
+    if (owner !== accountId)
+      await provisionAccounts(database.migrationUrl, [owner]);
+    await provisionWorkspace(database.migrationUrl, {
+      workspaceId: scope,
+      name: `Archive import as ${role}`,
+      members:
+        owner === accountId
+          ? [{ accountId, role }]
+          : [
+              { accountId: owner, role: 'owner' },
+              { accountId, role },
+            ],
+    });
+    const started = await start(1, scope);
+    assert.equal(
+      responseOf(started.response).status,
+      writes ? 201 : 403,
+      JSON.stringify(started.error),
+    );
+    const importId = started.data?.importId ?? randomUUID();
+    const key = importKey(scope, accountId, importId);
+    if (writes) {
+      assert.ok(started.data);
+      assert.equal(
+        responseOf((await part(importId, 1, new Uint8Array(1), scope)).response)
+          .status,
+        200,
+      );
+    } else {
+      await files.startUpload(key, 1);
+      assert.equal(
+        await files.writePart(key, 1, Readable.from(['x']), 1),
+        true,
+      );
+    }
+    const cleanup = createObjectCleanup(
+      objects,
+      join(storageRoot, 'tmp'),
+      coordination,
+    );
+    await cleanup();
+    assert.equal((await files.listParts(key))?.length ?? 0, writes ? 1 : 0);
+    if (writes) {
+      const aborted = await abortWorkspaceImport({
+        headers,
+        path: { workspaceId: scope, importId },
+      });
+      assert.equal(responseOf(aborted.response).status, 200);
+    }
+  });
+
 await test('an account holds one open import', async () => {
   // Review of record 0192. Each failed try of a client left up to 4 GiB of
   // parts for a day, and nothing bounded how many an account held.
@@ -705,6 +765,78 @@ await test(
     assert.ok(
       activity.mock.calls.some(({ arguments: [entry] }) => entry === key),
     );
+    assert.equal(await files.listParts(key), null);
+  },
+);
+
+await test(
+  'a delayed activity result reaches the outbox after the scan returns',
+  { timeout: 8_000 },
+  async (t) => {
+    const importId = randomUUID();
+    const key = importKey(workspaceId, accountId, importId);
+    await files.startUpload(key, 1);
+    assert.equal(await files.writePart(key, 1, Readable.from(['x']), 1), true);
+    const marker = join(
+      storageRoot,
+      'uploads',
+      createHash('sha256').update(key).digest('hex'),
+      'key',
+    );
+    const now = new Date();
+    const old = new Date(now.getTime() - 26 * 60 * 60_000);
+    await fs.utimes(marker, old, old);
+    await fs.utimes(dirname(marker), old, old);
+    const checking = Promise.withResolvers<void>();
+    const finished = Promise.withResolvers<Date>();
+    const queued = Promise.withResolvers<void>();
+    const elapsed = new AbortController();
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    t.mock.method(AbortSignal, 'timeout', (ms: number) =>
+      ms === 10_000 ? elapsed.signal : timeout(ms),
+    );
+    t.mock.method(objects, 'lastUploadActivity', async (entry: string) => {
+      if (entry !== key) return files.lastUploadActivity(entry);
+      checking.resolve();
+      return finished.promise;
+    });
+    const queue = coordination.queueExpiredArchiveIntakes.bind(coordination);
+    t.mock.method(
+      coordination,
+      'queueExpiredArchiveIntakes',
+      async (...args: Parameters<typeof queue>) => {
+        await queue(...args);
+        if (args[0].some((intake) => intake.importId === importId))
+          queued.resolve();
+      },
+    );
+    const cleanup = createObjectCleanup(
+      objects,
+      join(storageRoot, 'tmp'),
+      coordination,
+    );
+    const first = cleanup(now);
+    try {
+      await checking.promise;
+      elapsed.abort();
+      await first;
+      assert.equal((await files.listParts(key))?.length, 1);
+    } finally {
+      finished.resolve(old);
+    }
+    await queued.promise;
+    const later = new Date(now.getTime() + 60 * 60_000);
+    assert.ok(
+      (await coordination.dueArchiveDeletes(later)).some(
+        (entry) => entry.key === key,
+      ),
+    );
+    const nextReplica = createObjectCleanup(
+      files,
+      join(storageRoot, 'tmp'),
+      coordination,
+    );
+    await nextReplica(later);
     assert.equal(await files.listParts(key), null);
   },
 );

@@ -57,6 +57,7 @@ import { addAbortSignal, finished, PassThrough, Readable } from 'node:stream';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
   attachmentMediaTypeOf,
+  authorize,
   commitChangeset,
   createAttachmentChangeset,
   createFileChangeset,
@@ -1289,10 +1290,14 @@ export function createImportHandlers(
               const confirmed = await store.transact(
                 actor,
                 workspaceId,
-                (tx) =>
-                  tx
+                async (tx) => {
+                  const role = await tx.role(actor.accountId);
+                  if (!role || !authorize(actor, workspaceId, role, 'write').ok)
+                    throw new ForbiddenError();
+                  return tx
                     .archiveImports()
-                    .confirmUpload(importId, lease.id, sessionId),
+                    .confirmUpload(importId, lease.id, sessionId);
+                },
                 { archiveFence: lease },
               );
               if (!confirmed) lease.lost();
