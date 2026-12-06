@@ -304,7 +304,7 @@ export function HostedPlanSettings(): ReactNode {
   const { view, settingUp, retry } = useHostedPlan({ waitForSetup: true });
   if (view === undefined)
     return <LoadingState label="Loading plan and billing" />;
-  if (settingUp) return <LoadingState label="Setting up your plan" />;
+  if (settingUp) return <Notice message="Setting up your plan" />;
   if (view?.plan == null) {
     return (
       <Notice message="Plan details are unavailable.">

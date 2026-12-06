@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { setImmediate } from 'node:timers/promises';
 import type { HostedPlanView } from '@notesapp/api-client';
 import { observeHostedPlan, priceUsd, storagePressure } from './hosted-plan.ts';
 
@@ -46,13 +45,13 @@ await test('a missing plan appears automatically when Billing delivers it', asyn
   const read = t.mock.fn(() => Promise.resolve(answer));
   const stop = observeHostedPlan(read, receive, true);
   try {
-    await setImmediate();
+    await new Promise((settled) => setImmediate(settled));
     assert.deepEqual(receive.mock.calls[0]?.arguments, [
       { view: pending, settingUp: true },
     ]);
     answer = free;
     t.mock.timers.tick(1000);
-    await setImmediate();
+    await new Promise((settled) => setImmediate(settled));
     assert.deepEqual(receive.mock.calls[1]?.arguments, [
       { view: free, settingUp: false },
     ]);
@@ -78,12 +77,12 @@ await test('plan setup stops after six seconds even when a request stalls', asyn
   });
   const stop = observeHostedPlan(read, receive, true);
   try {
-    await setImmediate();
+    await new Promise((settled) => setImmediate(settled));
     t.mock.timers.tick(1000);
     t.mock.timers.tick(4999);
     assert.equal(receive.mock.callCount(), 1);
     t.mock.timers.tick(1);
-    await setImmediate();
+    await new Promise((settled) => setImmediate(settled));
     assert.equal(active?.aborted, true);
     assert.equal(read.mock.callCount(), 2);
     assert.deepEqual(receive.mock.calls[1]?.arguments, [
@@ -101,7 +100,7 @@ await test('a failed plan request uses the error state without polling', async (
   const receive = t.mock.fn();
   const stop = observeHostedPlan(read, receive, true);
   try {
-    await setImmediate();
+    await new Promise((settled) => setImmediate(settled));
     t.mock.timers.tick(6000);
     assert.equal(read.mock.callCount(), 1);
     assert.deepEqual(receive.mock.calls[0]?.arguments, [
