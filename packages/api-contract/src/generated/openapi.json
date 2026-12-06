@@ -1866,6 +1866,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
           }
         }
       }
@@ -2693,6 +2696,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
           }
         }
       }
@@ -2808,6 +2814,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
           }
         }
       }
@@ -2923,6 +2932,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
           }
         }
       }
@@ -3038,6 +3050,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
           }
         }
       }
@@ -5776,7 +5791,7 @@
       "get": {
         "operationId": "exportWorkspace",
         "summary": "Download the notes, images and tasks of a workspace as a zip archive.",
-        "description": "Answers a zip archive that holds every live note of the workspace as a Markdown file at its stored path, plus every live image at its stored path. The archive also includes a versioned manifest and the tasks, reminders and completion history of the workspace, including tasks in Trash. Content follows the areas granted to the caller. A deleted note or image is not in the archive. Nothing in the archive needs this application to be read again, so it is also the cheapest disaster recovery. The server plans the archive from the live heads before its first byte, so the answer states its exact length and streams at once. A workspace of more files or bytes than one zip archive holds without ZIP64 answers 422 with the code export_too_large. One import or export of an account runs at once (429 archive_job_running) and a few of the installation (503 archive_jobs_busy, with Retry-After). A request that states Sec-Fetch-Site cross-site is refused, so a page of another site cannot start an export of the account. A browser reads this address itself to save a large archive to its disk, so it holds no required query or header parameter (record 0178). Every archive that this operation answers is an archive that importWorkspace takes. Set part to start for a bounded archive. The notesapp-next-export-part header names the next part when there are more files. Use the cursor from notesapp-export-part in a HEAD response to download the checked part. If that part changed, the download answers 409. Check and download the same part again.",
+        "description": "Answers a zip archive that holds every live note of the workspace as a Markdown file at its stored path, plus every live image at its stored path. The archive also includes a versioned manifest and the tasks, reminders and completion history of the workspace, including tasks in Trash. Content follows the areas granted to the caller. A deleted note or image is not in the archive. Nothing in the archive needs this application to be read again, so it is also the cheapest disaster recovery. The server plans the archive from the live heads before its first byte, then streams it with its exact length. If a read fails during streaming, the server closes the connection before the archive is complete. A workspace of more files or bytes than one zip archive holds without ZIP64 answers 422 with the code export_too_large. One import or export of an account runs at once (429 archive_job_running) and a few of the installation (503 archive_jobs_busy, with Retry-After). A request that states Sec-Fetch-Site cross-site is refused, so a page of another site cannot start an export of the account. A browser reads this address itself to save a large archive to its disk, so it holds no required query or header parameter (record 0178). Every archive that this operation answers is an archive that importWorkspace takes. Set part to start for a bounded archive. The notesapp-next-export-part header names the next part when there are more files. Use the cursor from notesapp-export-part in a HEAD response to download the checked part. If that part changed, the download answers 409. Check and download the same part again.",
         "x-notesapp-browser-address": true,
         "tags": [
           "files"
@@ -11283,6 +11298,15 @@
       },
       "StorageUnavailable": {
         "description": "A storage dependency is temporarily unavailable. The problem code is storage_unavailable.",
+        "headers": {
+          "retry-after": {
+            "description": "The seconds after which the caller may try again.",
+            "schema": {
+              "type": "string",
+              "maxLength": 16
+            }
+          }
+        },
         "content": {
           "application/problem+json": {
             "schema": {

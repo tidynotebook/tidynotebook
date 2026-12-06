@@ -16,7 +16,10 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { FastifyReply } from 'fastify';
-import type { CoordinationHandle } from '@notesapp/storage-server';
+import {
+  CoordinationLockTimeoutError,
+  type CoordinationHandle,
+} from '@notesapp/storage-server';
 import { ArchiveJobRefusedError } from '../plugins/problem.ts';
 
 /** How many archive jobs one account runs at once. */
@@ -77,8 +80,21 @@ export function coordinatedArchiveJobs(
   >,
 ): ArchiveJobs {
   return {
-    serializeImportStart: (accountId, run) =>
-      coordination.runSerialized(`import-start:${accountId}`, run),
+    async serializeImportStart(accountId, run) {
+      try {
+        return await coordination.runSerialized(
+          `import-start:${accountId}`,
+          run,
+        );
+      } catch (error) {
+        if (error instanceof CoordinationLockTimeoutError)
+          throw new ArchiveJobRefusedError(
+            'archive_job_running',
+            'Another import is starting for this account. Try again after it starts.',
+          );
+        throw error;
+      }
+    },
     reserve: async (accountId, diskBytes) => {
       const id = randomUUID();
       const reservation = await coordination.reserveArchiveJob(
@@ -125,14 +141,23 @@ export function coordinatedArchiveJobs(
  * Reserves the job of one account for one answer, and writes `Retry-After`
  * on the answer when the job is refused.
  */
-export async function reserveArchiveJob(
+export function reserveArchiveJob(
   jobs: ArchiveJobs,
   reply: FastifyReply,
   accountId: string,
   diskBytes: number,
 ): Promise<ArchiveJobLease> {
+  return withArchiveJobRetryAfter(reply, () =>
+    jobs.reserve(accountId, diskBytes),
+  );
+}
+
+export async function withArchiveJobRetryAfter<T>(
+  reply: FastifyReply,
+  run: () => Promise<T>,
+): Promise<T> {
   try {
-    return await jobs.reserve(accountId, diskBytes);
+    return await run();
   } catch (error) {
     if (error instanceof ArchiveJobRefusedError)
       reply.header('retry-after', String(archiveJobRetryAfterSeconds));

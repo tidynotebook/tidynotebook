@@ -11,7 +11,7 @@
 import type pg from 'pg';
 import type { ReportReason } from '@notesapp/core';
 import { isSecretDigest } from './publication-row.ts';
-import { operational, postgresFailure, unreachable } from './errors.ts';
+import { operational } from './errors.ts';
 
 /** What one report carries. */
 export type PublicationReport = {
@@ -38,7 +38,6 @@ export async function reportPublication(
       [report.tokenDigest, report.reason, report.note, report.sealedAddress],
     );
   } catch (error) {
-    if (postgresFailure(error) !== null) throw operational(error);
-    throw unreachable(error);
+    throw operational(error);
   }
 }

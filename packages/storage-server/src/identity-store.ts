@@ -103,7 +103,12 @@ import {
   storedStanding,
   type AccountControlsRow,
 } from './account-controls-row.ts';
-import { openPool, poolSizes } from './pool.ts';
+import {
+  openPool,
+  poolSizes,
+  setQueryWorkload,
+  withWorkspaceLockAllowance,
+} from './pool.ts';
 import {
   defaultConnectionTimeoutMs,
   WorkspaceUnavailableError,
@@ -515,13 +520,8 @@ export function openIdentityStore(
     let client: pg.PoolClient;
     try {
       client = await pool.connect();
-    } catch {
-      // The driver's own message repeats the host, the port, and the role of
-      // the connection URL, so it is replaced rather than wrapped.
-      throw new OperationalError(
-        'unavailable',
-        'Tidy Notebook: the identity store is not reachable.',
-      );
+    } catch (error) {
+      throw operational(error);
     }
     try {
       await client.query(
@@ -538,10 +538,7 @@ export function openIdentityStore(
           );
         }
         if (workspaceId !== null) {
-          await client.query(
-            'select pg_advisory_xact_lock(hashtext($1::text)::bigint)',
-            [workspaceId],
-          );
+          await lockWorkspace(client, workspaceId);
         }
         const value = await run(client);
         await client.query('commit');
@@ -582,9 +579,10 @@ export function openIdentityStore(
     workspaceId: string,
   ): Promise<void> {
     assertUuid(workspaceId, 'the workspace');
-    await client.query(
-      'select pg_advisory_xact_lock(hashtext($1::text)::bigint)',
-      [workspaceId],
+    await withWorkspaceLockAllowance(client, () =>
+      client.query('select pg_advisory_xact_lock(hashtext($1::text)::bigint)', [
+        workspaceId,
+      ]),
     );
   }
 
@@ -650,6 +648,8 @@ export function openIdentityStore(
         return rows.rows.map(connectedAppOf);
       },
       async revokeConnectedApp(grantId) {
+        // Apply the function's limits before its statement starts, and keep them through commit.
+        await setQueryWorkload(client, 'oauth');
         const rows = await client.query<{ revoked: boolean }>(
           'select notesapp_revoke_connected_app($1) as revoked',
           [grantId],

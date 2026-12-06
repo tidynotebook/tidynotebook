@@ -7569,6 +7569,10 @@ export type GetAuthSessionErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type GetAuthSessionError = GetAuthSessionErrors[keyof GetAuthSessionErrors];
@@ -7985,6 +7989,10 @@ export type RequestPasswordResetErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type RequestPasswordResetError = RequestPasswordResetErrors[keyof RequestPasswordResetErrors];
@@ -8041,6 +8049,10 @@ export type ResetPasswordErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type ResetPasswordError = ResetPasswordErrors[keyof ResetPasswordErrors];
@@ -8097,6 +8109,10 @@ export type SignInWithPasswordErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type SignInWithPasswordError = SignInWithPasswordErrors[keyof SignInWithPasswordErrors];
@@ -8153,6 +8169,10 @@ export type SignOutErrors = {
      * The service failed to complete the request.
      */
     500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
 };
 
 export type SignOutError = SignOutErrors[keyof SignOutErrors];

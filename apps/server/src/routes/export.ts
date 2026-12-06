@@ -10,19 +10,16 @@
  * The export of a workspace plans its archive before its first byte: the
  * path and the size of the head of every live file (record 0170). A workspace
  * past a bound of the format is refused at once with an answer of its own.
- * Otherwise the answer states the exact length of the archive and streams it
- * while it is written, one note or one image in memory at a time, from the
- * planned revisions, which never change. No file of the server holds it, and
- * the first byte leaves at once, so a proxy that waits for it does not give
- * up. `inspectWorkspaceExport`, the HEAD of the same address, plans and sends
- * no body, so a client checks it before the browser reads the address
- * itself (record 0178).
+ * Otherwise the answer states the exact length and streams the archive from
+ * the planned revisions, one note or one image in memory at a time.
+ * `inspectWorkspaceExport`, the HEAD of the same address, plans and sends no
+ * body (record 0178).
  */
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { crc32 } from 'node:zlib';
-import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyRequest } from 'fastify';
 import type { Actor, WorkspaceStore } from '@notesapp/core';
 import {
   archiveBytesAllowed,
@@ -59,7 +56,11 @@ import {
   type HandlerMap,
   type HandlerResult,
 } from '../plugins/register.ts';
-import { reserveArchiveJob, type ArchiveJobs } from './archive-jobs.ts';
+import {
+  reserveArchiveJob,
+  type ArchiveJobLease,
+  type ArchiveJobs,
+} from './archive-jobs.ts';
 import { archiveLength, zipArchive, type ZipEntry } from './zip.ts';
 
 /** Media type of one exported note. */
@@ -222,13 +223,6 @@ export function createExportHandlers(
   attachments: AttachmentStore,
   jobs: ArchiveJobs,
 ): HandlerMap {
-  /**
-   * Reserves the archive job of one account, or refuses it. An export
-   * streams from the database and writes nothing to the storage volume.
-   */
-  const reserveJob = (reply: FastifyReply, accountId: string) =>
-    reserveArchiveJob(jobs, reply, accountId, 0);
-
   /** Every live file of the workspace with the size of its head. */
   async function planArchive(
     actor: Actor,
@@ -436,7 +430,7 @@ export function createExportHandlers(
         close: () => taskArchive?.close(),
       };
     } catch (error) {
-      await taskArchive?.close();
+      await taskArchive?.close().catch(() => undefined);
       throw error;
     }
   }
@@ -487,25 +481,29 @@ export function createExportHandlers(
     exportWorkspace: async (request, reply): Promise<HandlerResult> => {
       refuseCrossSite(request);
       const plan = await planRequest(request);
+      let lease: ArchiveJobLease;
       try {
-        const lease = await reserveJob(
+        lease = await reserveArchiveJob(
+          jobs,
           reply,
           requireActor(request).actor.accountId,
+          0,
         );
-        const body = zipArchive(plan.content());
-        body.once('close', () => {
-          void Promise.allSettled([plan.close(), lease.release()]);
-        });
-        return {
-          status: 200,
-          mediaType: archiveMediaType,
-          body,
-          headers: archiveHeaders(plan.length, plan.part, plan.next),
-        };
       } catch (error) {
-        await plan.close();
+        await plan.close()?.catch(() => undefined);
         throw error;
       }
+      // Fastify destroys the HTTP response if the archive stream fails after headers.
+      const body = zipArchive(plan.content());
+      body.once('close', () => {
+        void Promise.allSettled([plan.close(), lease.release()]);
+      });
+      return {
+        status: 200,
+        mediaType: archiveMediaType,
+        body,
+        headers: archiveHeaders(plan.length, plan.part, plan.next),
+      };
     },
   };
 }

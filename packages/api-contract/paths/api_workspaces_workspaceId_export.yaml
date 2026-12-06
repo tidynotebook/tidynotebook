@@ -9,8 +9,9 @@ get:
     follows the areas granted to the caller. A deleted note or image is not in the
     archive. Nothing in the archive needs this application to be read
     again, so it is also the cheapest disaster recovery. The server plans
-    the archive from the live heads before its first byte, so the answer
-    states its exact length and streams at once. A workspace of more files
+    the archive from the live heads before its first byte, then streams it
+    with its exact length. If a read fails during streaming, the server closes
+    the connection before the archive is complete. A workspace of more files
     or bytes than one zip archive holds without ZIP64 answers 422 with the
     code export_too_large. One import or export of an account runs at once
     (429 archive_job_running) and a few of the installation (503
@@ -88,3 +89,5 @@ head:
       $ref: '../components/responses/RateLimited.yaml'
     '500':
       $ref: '../components/responses/ServerError.yaml'
+    '503':
+      $ref: '../components/responses/StorageUnavailable.yaml'

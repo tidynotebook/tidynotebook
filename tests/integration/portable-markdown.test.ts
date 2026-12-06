@@ -2,13 +2,23 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { commitChangeset, listBacklinks, readFile } from '@notesapp/core';
+import { setTimeout as delay } from 'node:timers/promises';
+import pg from 'pg';
+import {
+  commitChangeset,
+  listBacklinks,
+  readFile,
+  restoreFile,
+} from '@notesapp/core';
 import { readDocumentText } from '@notesapp/note-document';
 import {
   createDocumentService,
   migrateNoteDocuments,
   migratePortableMarkdown,
   openWorkspaceStore,
+  runMigrations,
+  testAuthPassword,
+  testRuntimePassword,
 } from '@notesapp/storage-server';
 import {
   changeset,
@@ -339,6 +349,429 @@ for (const [kind, tail] of refusedTails) {
     if (kept.ok) assert.equal(kept.value.head?.revisionId, refused.id);
   });
 }
+
+await test('the migration keeps a restored note in its bounded snapshot scan', async (t) => {
+  await using cleanup = new AsyncDisposableStack();
+  const scanDatabase = await createDisposableDatabase();
+  cleanup.defer(() => scanDatabase.destroy());
+  const scanStore = openWorkspaceStore(
+    scanDatabase.runtimeUrl,
+    createDocumentService(),
+  );
+  cleanup.defer(() => scanStore.close());
+  const workspaceId = randomUUID();
+  const accountId = randomUUID();
+  await seedWorkspace(scanDatabase, workspaceId, [
+    { accountId, role: 'owner' },
+  ]);
+  const actor = memberActor(accountId, workspaceId);
+  const id = (n: number) =>
+    `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const notes = Array.from({ length: 18 }, (_, n) =>
+    revision({
+      fileId: id(n + 1),
+      path: `note-${String(n + 1)}.md`,
+      text:
+        n === 0
+          ? `[Last](/notes/${id(18)})\n`
+          : n === 17
+            ? `[First](/notes/${id(1)})\n`
+            : '# Note\n',
+    }),
+  );
+  const seeded = await commitChangeset(
+    scanStore,
+    actor,
+    changeset(workspaceId, notes),
+    'bounded-markdown-scan',
+  );
+  assert.equal(seeded.ok, true, JSON.stringify(seeded));
+  const source = notes.at(-1);
+  assert.ok(source);
+  const tombstone = revision({
+    fileId: source.fileId,
+    path: source.path,
+    parents: [source.id],
+    deleted: true,
+    text: '',
+  });
+  const restoreId = randomUUID();
+  const edited = revision({
+    fileId: source.fileId,
+    path: source.path,
+    parents: [restoreId],
+    text: `# Restored edit\n\n[First](/notes/${id(1)})\n`,
+  });
+  const remove = async () => {
+    const result = await commitChangeset(
+      scanStore,
+      actor,
+      changeset(workspaceId, [tombstone], {
+        expectedHeads: { [source.fileId]: source.id },
+      }),
+      'scan-delete',
+    );
+    assert.equal(result.ok, true, JSON.stringify(result));
+  };
+  const restore = async () => {
+    const restored = await restoreFile(
+      scanStore,
+      actor,
+      {
+        workspaceId,
+        fileId: source.fileId,
+        expectedHead: tombstone.id,
+        revisionId: restoreId,
+        ids: {
+          mutationId: randomUUID(),
+          deviceId: 'integration-test',
+          clientTime: new Date().toISOString(),
+        },
+      },
+      'scan-restore',
+    );
+    assert.equal(restored.ok, true, JSON.stringify(restored));
+  };
+  const edit = async () => {
+    const result = await commitChangeset(
+      scanStore,
+      actor,
+      changeset(workspaceId, [edited], {
+        expectedHeads: { [source.fileId]: restoreId },
+      }),
+      'scan-edit',
+    );
+    assert.equal(result.ok, true, JSON.stringify(result));
+  };
+  const sql = await openSession(scanDatabase.migrationUrl);
+  cleanup.defer(() => sql.close());
+  await sql.query(`create function test_slow_markdown_scan() returns int language plpgsql as $$
+    begin
+      if current_setting('statement_timeout') <> '0' then
+        raise exception 'Markdown scan has a statement deadline';
+      end if;
+      perform pg_sleep(1.1);
+      return 1;
+    end $$`);
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let pages = 0;
+  let restoreBeforeLock = false;
+  let restoredBeforeRead = false;
+  t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const text = args[0];
+      if (
+        typeof text === 'string' &&
+        text.includes('declare portable_markdown_candidates')
+      )
+        return Reflect.apply(query, this, [
+          text.replace(
+            'from files f',
+            'from files f cross join test_slow_markdown_scan()',
+          ),
+          ...args.slice(1),
+        ]);
+      if (
+        typeof text === 'string' &&
+        text.includes('from portable_markdown_candidates') &&
+        text.startsWith('fetch ')
+      ) {
+        pages += 1;
+        if (pages === 2) {
+          // The note is in Trash when PostgreSQL returns its candidate page.
+          const next = args.at(-1);
+          assert.ok(typeof next === 'function');
+          void remove()
+            .then(() => {
+              restoreBeforeLock = true;
+              Reflect.apply(query, this, args);
+            })
+            .catch((failure: unknown) =>
+              Reflect.apply(next, undefined, [failure]),
+            );
+          return;
+        }
+      }
+      if (
+        restoreBeforeLock &&
+        typeof text === 'string' &&
+        text.includes('pg_advisory_xact_lock(hashtext($3::text)::bigint)')
+      ) {
+        // The old unlocked body read would miss the note. Restore it before
+        // the lock is taken, so the locked read sees the new head.
+        restoreBeforeLock = false;
+        const next = args.at(-1);
+        assert.ok(typeof next === 'function');
+        void restore()
+          .then(edit)
+          .then(() => {
+            restoredBeforeRead = true;
+            Reflect.apply(query, this, args);
+          })
+          .catch((failure: unknown) =>
+            Reflect.apply(next, undefined, [failure]),
+          );
+        return;
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const url = new URL(scanDatabase.migrationUrl);
+  url.searchParams.set('query_timeout', '50');
+  url.searchParams.set('options', '-c statement_timeout=100');
+  await runMigrations({
+    databaseUrl: url.href,
+    documents: createDocumentService(),
+    runtimePassword: testRuntimePassword,
+    authPassword: testAuthPassword,
+  });
+  assert.ok(
+    pages >= 3,
+    `Expected multiple Markdown batches, observed ${String(pages)} queries.`,
+  );
+  assert.equal(restoredBeforeRead, true);
+  const first = await readFile(scanStore, actor, workspaceId, id(1));
+  const last = await readFile(scanStore, actor, workspaceId, id(18));
+  assert.equal(first.ok && first.value.head?.text, '[Last](note-18.md)\n');
+  assert.equal(
+    last.ok && last.value.head?.text,
+    '# Restored edit\n\n[First](note-1.md)\n',
+  );
+  assert.equal(last.ok && last.value.head?.parents[0], edited.id);
+});
+
+await test('a save can acquire the workspace lock during a slow migration batch', async (t) => {
+  await using cleanup = new AsyncDisposableStack();
+  const scanDatabase = await createDisposableDatabase();
+  cleanup.defer(() => scanDatabase.destroy());
+  const documents = createDocumentService();
+  const scanStore = openWorkspaceStore(scanDatabase.runtimeUrl, documents);
+  cleanup.defer(() => scanStore.close());
+  const workspaceId = randomUUID();
+  const accountId = randomUUID();
+  await seedWorkspace(scanDatabase, workspaceId, [
+    { accountId, role: 'owner' },
+  ]);
+  const actor = memberActor(accountId, workspaceId);
+  const fileId = (index: number) =>
+    `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
+  const target = revision({ fileId: fileId(17), path: 'target.md' });
+  const text = `[Target](/notes/${target.fileId})\n`;
+  const notes = Array.from({ length: 16 }, (_, index) =>
+    revision({
+      fileId: fileId(index + 1),
+      path: `slow-${String(index + 1)}.md`,
+      text,
+    }),
+  );
+  const seeded = await commitChangeset(
+    scanStore,
+    actor,
+    changeset(workspaceId, [...notes, target]),
+    'slow-migration-seed',
+  );
+  assert.equal(seeded.ok, true, JSON.stringify(seeded));
+  const source = notes.at(-1);
+  assert.ok(source);
+  const edit = revision({
+    fileId: source.fileId,
+    path: source.path,
+    parents: [source.id],
+    text: `Live edit\n\n${text}`,
+  });
+
+  const converting = Promise.withResolvers<void>();
+  let lookups = 0;
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = args[0];
+      if (
+        typeof sql === 'string' &&
+        sql.includes("select 'note' as kind, f.id, f.path")
+      ) {
+        lookups += 1;
+        converting.resolve();
+        return Reflect.apply(query, this, [
+          sql.replace('from files f', 'from files f cross join pg_sleep(0.4)'),
+          ...args.slice(1),
+        ]);
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+
+  const migration = migratePortableMarkdown(
+    scanDatabase.migrationUrl,
+    documents,
+  );
+  try {
+    assert.equal(
+      await Promise.race([
+        converting.promise.then(() => true),
+        migration.then(() => false),
+      ]),
+      true,
+      'The migration did not start converting notes.',
+    );
+    const saved = await commitChangeset(
+      scanStore,
+      actor,
+      changeset(workspaceId, [edit], {
+        expectedHeads: { [source.fileId]: source.id },
+      }),
+      'save-during-migration',
+    );
+    assert.equal(saved.ok, true, JSON.stringify(saved));
+    assert.ok(lookups < notes.length, 'The save finished after the batch.');
+  } finally {
+    await migration;
+  }
+  assert.equal((await migration).revisedNotes, notes.length);
+  const last = await readFile(scanStore, actor, workspaceId, source.fileId);
+  assert.equal(
+    last.ok && last.value.head?.text,
+    'Live edit\n\n[Target](target.md)\n',
+  );
+  assert.equal(last.ok && last.value.head?.parents[0], edit.id);
+});
+
+await test('reporting a thousand unresolved links allows a concurrent save', async (t) => {
+  await using cleanup = new AsyncDisposableStack();
+  const scanDatabase = await createDisposableDatabase();
+  cleanup.defer(() => scanDatabase.destroy());
+  const documents = createDocumentService();
+  const scanStore = openWorkspaceStore(scanDatabase.runtimeUrl, documents);
+  cleanup.defer(() => scanStore.close());
+  const workspaceId = randomUUID();
+  const accountId = randomUUID();
+  await seedWorkspace(scanDatabase, workspaceId, [
+    { accountId, role: 'owner' },
+  ]);
+  const actor = memberActor(accountId, workspaceId);
+  const references = Array.from(
+    { length: 1024 },
+    (_, index) =>
+      `/notes/00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+  );
+  const source = revision({
+    fileId: randomUUID(),
+    path: 'legacy-index.md',
+    text: [...references, references[0]]
+      .map((url) => `[Note](${url})`)
+      .join('\n\n'),
+  });
+  const draft = revision({ fileId: randomUUID(), path: 'draft.md' });
+  const seeded = await commitChangeset(
+    scanStore,
+    actor,
+    changeset(workspaceId, [source, draft]),
+    'report-seed',
+  );
+  assert.equal(seeded.ok, true, JSON.stringify(seeded));
+
+  const reporting = Promise.withResolvers<void>();
+  const saving = Promise.withResolvers<void>();
+  let writes = 0;
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = args[0];
+      if (
+        typeof sql === 'string' &&
+        sql.includes('insert into portable_markdown_migration_report')
+      ) {
+        writes += 1;
+        reporting.resolve();
+        const callback = args.at(-1);
+        assert.ok(typeof callback === 'function');
+        void saving.promise
+          .then(() => delay(6))
+          .then(() => {
+            Reflect.apply(query, this, args);
+          })
+          .catch((error: unknown) =>
+            Reflect.apply(callback, undefined, [error]),
+          );
+        return;
+      }
+      if (
+        writes > 0 &&
+        typeof sql === 'string' &&
+        sql.includes('pg_advisory_xact_lock(hashtext($3::text)::bigint)')
+      )
+        saving.resolve();
+      return Reflect.apply(query, this, args);
+    },
+  );
+
+  const migration = migratePortableMarkdown(
+    scanDatabase.migrationUrl,
+    documents,
+  );
+  try {
+    assert.equal(
+      await Promise.race([
+        reporting.promise.then(() => true),
+        migration.then(() => false),
+      ]),
+      true,
+    );
+    const edit = revision({
+      fileId: draft.fileId,
+      path: draft.path,
+      parents: [draft.id],
+      text: 'Saved during reporting.\n',
+    });
+    const saved = await commitChangeset(
+      scanStore,
+      actor,
+      changeset(workspaceId, [edit], {
+        expectedHeads: { [draft.fileId]: draft.id },
+      }),
+      'save-during-reporting',
+    );
+    assert.equal(saved.ok, true, JSON.stringify(saved));
+  } finally {
+    saving.resolve();
+    await migration;
+  }
+
+  assert.equal(writes, 1);
+  assert.deepEqual(await migration, {
+    revisedNotes: 0,
+    deadReferences: references.length + 1,
+  });
+  const observer = await openSession(scanDatabase.migrationUrl);
+  cleanup.defer(() => observer.close());
+  const reported = await observer.query<{ reference: string }>(
+    'select reference from portable_markdown_migration_report where workspace_id = $1 and source_path = $2 order by reference',
+    [workspaceId, source.path],
+  );
+  assert.deepEqual(
+    reported.map((row) => row.reference),
+    references,
+  );
+  const savedDraft = await readFile(
+    scanStore,
+    actor,
+    workspaceId,
+    draft.fileId,
+  );
+  assert.equal(
+    savedDraft.ok && savedDraft.value.head?.text,
+    'Saved during reporting.\n',
+  );
+});
 
 await store.close();
 await database.destroy();

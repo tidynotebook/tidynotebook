@@ -11,7 +11,10 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+import pg from 'pg';
 import { getSetupStatus, signInWithPassword } from '@notesapp/api-client';
+import { OperationalError } from '@notesapp/core';
 import { createApp, loadServerConfig } from '@notesapp/server';
 import { openCoordination } from '@notesapp/storage-server';
 import { createDisposableDatabase, openSession } from './support/database.ts';
@@ -212,6 +215,65 @@ await test('serialized work of one key waits for the work before it in another p
     await left.close();
     await right.close();
   }
+});
+
+await test('serialized work reports a failed unlock and preserves earlier errors', async (t) => {
+  const coordination = openCoordination(database.runtimeUrl, { poolSize: 1 });
+  t.after(() => coordination.close());
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  const stopped = t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      if (typeof args[0] === 'string' && args[0].includes('pg_advisory_unlock'))
+        throw Object.assign(new Error('Test connection stopped.'), {
+          code: '57P01',
+        });
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const first = new Error('The import failed.');
+  const name = 'import-start:unlock-failure';
+  await assert.rejects(
+    coordination.runSerialized(name, () => Promise.reject(first)),
+    (error) => error === first,
+  );
+  await assert.rejects(
+    coordination.runSerialized(name, () => Promise.resolve(true)),
+    (error) =>
+      error instanceof OperationalError && error.kind === 'unavailable',
+  );
+  stopped.mock.restore();
+  assert.equal(
+    await coordination.runSerialized(name, () => Promise.resolve(true)),
+    true,
+  );
+});
+
+await test('an import lock connection closes promptly when it becomes idle', async (t) => {
+  const coordination = openCoordination(database.runtimeUrl);
+  t.after(() => coordination.close());
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  const closed = Promise.withResolvers<boolean>();
+  t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      if (args[0] === 'select pg_advisory_lock(hashtext($1)::bigint)')
+        this.once('end', () => closed.resolve(true));
+      return Reflect.apply(query, this, args);
+    },
+  );
+  await coordination.runSerialized('import-start:idle-expiry', () =>
+    Promise.resolve(),
+  );
+  assert.equal(
+    await Promise.race([closed.promise, delay(3000, false, { ref: false })]),
+    true,
+    'the import lock connection stayed open after the start ended',
+  );
 });
 
 await one.app.close();

@@ -1,0 +1,29 @@
+diff --git a/dist/authorize-BNRNu0Vn.mjs b/dist/authorize-BNRNu0Vn.mjs
+--- a/dist/authorize-BNRNu0Vn.mjs
++++ b/dist/authorize-BNRNu0Vn.mjs
+@@ -1212,0 +1213 @@
++			if (isAPIError(err) && err.statusCode === 503) throw err;
+@@ -1216 +1217,4 @@
+-			}).catch(() => null)) throw err;
++			}).catch((error) => {
++				if (isAPIError(error) && error.statusCode === 503) throw error;
++				return null;
++			})) throw err;
+@@ -1744,0 +1749 @@
++		if (isAPIError(error) && error.statusCode === 503) throw error;
+@@ -1837,0 +1843 @@
++			if (isAPIError(error) && error.statusCode === 503) throw error;
+@@ -7248,0 +7255 @@
++		if (isAPIError(err) && err.statusCode === 503) throw err;
+@@ -7275,0 +7283 @@
++			if (isAPIError(error) && error.statusCode === 503) throw error;
+@@ -7283,0 +7292 @@
++			if (isAPIError(error) && error.statusCode === 503) throw error;
+@@ -7579 +7588,4 @@
+-			await seedResourcesOnce(ctx, opts).catch((error) => logStartupSeedFailure(ctx, error));
++			await seedResourcesOnce(ctx, opts).catch((error) => {
++				if (isAPIError(error) && error.statusCode === 503) throw error;
++				logStartupSeedFailure(ctx, error);
++			});
+@@ -8817,0 +8830 @@
++		if (isAPIError(err) && err.statusCode === 503) throw err;

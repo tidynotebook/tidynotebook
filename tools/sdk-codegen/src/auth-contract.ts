@@ -60,6 +60,7 @@ const protocolFailures: Json = {
   '404': problem('The named record does not exist.'),
   '429': problem('Too many attempts. Try again later.'),
   '500': problem('The service failed to complete the request.'),
+  '503': { $ref: '#/components/responses/StorageUnavailable' },
 };
 
 /** The failures of an endpoint that also accepts a request body. */

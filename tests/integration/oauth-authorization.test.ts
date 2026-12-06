@@ -6,6 +6,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import pg from 'pg';
 import { compileSchema } from '@notesapp/api-contract';
 import {
   configureClient,
@@ -13,6 +15,7 @@ import {
   registerOAuthClient,
   exchangeOAuthToken,
   giveOAuthConsent,
+  revokeConnectedApp,
   signInWithPassword,
 } from '@notesapp/api-client';
 import {
@@ -667,6 +670,174 @@ try {
     assert.equal(refused.response?.status, 400);
     assert.equal(refused.error?.error, 'invalid_grant');
     assert.equal(body(refused.error).code, undefined);
+  });
+  await test('OAuth token exchange reports a database checkout failure', async (t) => {
+    const checkout = t.mock.method(
+      pg.Pool.prototype,
+      'connect',
+      (callback?: unknown) => {
+        const error = Object.assign(new Error('Test connection refused.'), {
+          code: 'ECONNREFUSED',
+        });
+        if (typeof callback === 'function') {
+          Reflect.apply(callback, undefined, [error]);
+          return;
+        }
+        return Promise.reject(error);
+      },
+    );
+    const result = await exchangeOAuthToken({
+      body: {
+        grant_type: 'refresh_token',
+        client_id: clientId,
+        refresh_token: 'unknown-refresh',
+        resource,
+      },
+    });
+    assert.ok(checkout.mock.callCount() > 0);
+    assert.equal(result.response?.status, 503);
+    assert.deepEqual(result.error, { error: 'temporarily_unavailable' });
+  });
+  await test('the mounted OAuth provider preserves storage failures inside its catch paths', async (t) => {
+    const id = await register();
+    const granted = await tokens(id);
+    const consentStart = await app.inject({
+      url: authorization(id, { prompt: 'consent' }),
+      headers: { cookie },
+    });
+    assert.equal(consentStart.statusCode, 302, consentStart.body);
+    const consentQuery = new URL(
+      String(consentStart.headers.location),
+      config.origin,
+    ).search.slice(1);
+    const request = (path: string, fields: Record<string, string>) =>
+      app.inject({
+        method: 'POST',
+        url: `/api/auth/oauth2/${path}`,
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          accept: 'application/json',
+        },
+        payload: new URLSearchParams(fields).toString(),
+      });
+    const codeFields = {
+      grant_type: 'authorization_code',
+      client_id: id,
+      code: granted.code,
+      code_verifier: verifier,
+      redirect_uri: callback,
+      resource,
+    };
+    const revoke = () =>
+      request('revoke', { client_id: id, token: granted.access });
+    const cases = [
+      [
+        'consent resource policy',
+        '"auth_oauth_client_resource"',
+        () =>
+          app.inject({
+            method: 'POST',
+            url: '/api/auth/oauth2/consent',
+            headers: {
+              cookie,
+              origin: config.origin,
+              accept: 'application/json',
+              'content-type': 'application/json',
+            },
+            payload: {
+              oauth_query: consentQuery,
+              accept: true,
+              scope: 'notes:read offline_access',
+            },
+          }),
+      ],
+      [
+        'CIMD database admission',
+        'notesapp_count_attempt',
+        () =>
+          app.inject({
+            url: authorization('https://storage-lookup.example/client.json'),
+            headers: { cookie, accept: 'application/json' },
+          }),
+      ],
+      [
+        'scoped provider resource initialization',
+        'from "auth_oauth_resource"',
+        () => refresh(id, granted.refresh),
+      ],
+      [
+        'opaque access token issuance',
+        'insert into "auth_oauth_access_token"',
+        () => refresh(id, granted.refresh),
+      ],
+      [
+        'authorization code replay cleanup',
+        'delete from "auth_oauth_access_token"',
+        () => request('token', codeFields),
+      ],
+      [
+        'opaque access token revocation fallback',
+        'from "auth_oauth_access_token"',
+        revoke,
+      ],
+      [
+        'refresh token revocation fallback',
+        'from "auth_oauth_refresh_token"',
+        revoke,
+      ],
+    ] as const;
+    for (const [name, match, run] of cases) {
+      await t.test(name, async (context) => {
+        const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+        assert.ok(typeof query === 'function');
+        let hit = false;
+        context.mock.method(
+          pg.Client.prototype,
+          'query',
+          function (this: pg.Client, ...args: unknown[]) {
+            const input = args[0];
+            const sql: unknown =
+              input !== null && typeof input === 'object'
+                ? Reflect.get(input, 'text')
+                : input;
+            const callback = args.at(-1);
+            if (
+              !hit &&
+              typeof sql === 'string' &&
+              sql.toLowerCase().includes(match) &&
+              typeof callback === 'function'
+            ) {
+              hit = true;
+              return Reflect.apply(query, this, [
+                "do $$ begin raise exception using errcode = '57P01'; end $$",
+                callback,
+              ]);
+            }
+            return Reflect.apply(query, this, args);
+          },
+        );
+        const answer = await run();
+        assert.ok(
+          hit,
+          `the provider must execute ${match}: ${answer.statusCode} ${answer.body}`,
+        );
+        assert.equal(answer.statusCode, 503, answer.body);
+        assert.deepEqual(answer.json(), { error: 'temporarily_unavailable' });
+      });
+    }
+  });
+  await test('OAuth catch audit accounts for paths outside the mounted storage calls', (t) => {
+    const exclusions = [
+      'Better Auth session endpoint already rethrows typed API errors. Its session middleware fallback is tested by the warmed and queued public-client requests.',
+      'Provider authorize redirect URL validation is disabled. The resource-policy catch is tested in the route audit. Consent and continue share the authorize endpoint and storage adapter.',
+      'JWT access validation, revocation and JWKS lookup are disabled. Resource, client and token administration, introspection, UserInfo and provider logout are not mounted.',
+      'The MCP profile rejects private_key_jwt in both dynamic registration and CIMD. The assertion replay insert and lookup catches are unreachable in this profile.',
+      'Refresh rotation replay storage is disabled by the zero reuse interval. Its decoder only decrypts stored data and does not query storage.',
+      'Provider resource seed insertion retries only if the row is absent. Core provisions its configured resource before constructing the provider, and mounts no route that deletes it. The scoped initialization read is tested above.',
+      'CIMD fetch catches handle URL parsing, HTTP, response streaming and transport fallback. Its database-backed admission callback rejects directly; stale fallback only accepts transport failures. The persistence catch rethrows, as do the provider registration collision branches for errors other than uniqueness.',
+      'The remaining mounted token catches are local decoding, JWT signature parsing or DPoP validation; they rethrow errors outside their own invalid-proof types. The configured profile does not supply callbacks for an initial registration token, redirect validation, or cross-origin JWKS.',
+    ];
+    for (const reason of exclusions) t.diagnostic(reason);
   });
   await test('form errors keep OAuth format while identity errors keep problem details', async () => {
     for (const payload of [
@@ -1772,6 +1943,61 @@ try {
       await second.close();
     }
   });
+  await test('connected-app revocation waits for a lock within the server limit', async (t) => {
+    const id = await register();
+    const granted = await tokens(id);
+    const resolved = await resolveOAuthToken(
+      runtime,
+      digest(granted.access),
+      resource,
+    );
+    assert.ok(resolved);
+    const held = await authPool.connect();
+    try {
+      await held.query('begin');
+      await held.query('select notesapp_oauth_lock_pair($1,$2)', [id, userId]);
+      const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+      assert.ok(typeof query === 'function');
+      const started = Promise.withResolvers<void>();
+      t.mock.method(
+        pg.Client.prototype,
+        'query',
+        function (this: pg.Client, ...args: unknown[]) {
+          const input = args[0];
+          const sql: unknown =
+            input !== null && typeof input === 'object'
+              ? Reflect.get(input, 'text')
+              : input;
+          if (
+            typeof sql === 'string' &&
+            sql.startsWith('select notesapp_revoke_connected_app')
+          )
+            started.resolve();
+          return Reflect.apply(query, this, args);
+        },
+      );
+      const revoking = revokeConnectedApp({
+        headers: { cookie, origin: config.origin },
+        path: { grantId: resolved.grantId },
+      });
+      const waiting = await Promise.race([
+        started.promise.then(() => true),
+        revoking.then(() => false),
+      ]);
+      if (!waiting) assert.fail(JSON.stringify((await revoking).error));
+      await delay(1150);
+      await held.query('rollback');
+      const answer = await revoking;
+      assert.equal(answer.response?.status, 200, JSON.stringify(answer.error));
+      assert.equal(
+        await resolveOAuthToken(runtime, digest(granted.access), resource),
+        null,
+      );
+    } finally {
+      if (held.getTransactionStatus() !== 'I') await held.query('rollback');
+      held.release();
+    }
+  });
   await test('token requests bound lock waits and write nothing on timeout', async () => {
     const id = await register();
     const granted = await tokens(id);
@@ -1968,12 +2194,13 @@ try {
       await second.close();
     }
   });
-  await test('the daily sweep removes unused clients on one replica only', async () => {
+  await test('the daily sweep waits for a lock and removes unused clients on one replica only', async (t) => {
     const unused = await register();
     const stale = await register();
     const boundary = await register();
     const createdBoundary = await register();
     const renewed = await register();
+    await tokens(stale);
     const granted = await tokens(renewed);
     const at = new Date();
     await identity.query(
@@ -1995,10 +2222,45 @@ try {
     assert.ok(
       await resolveOAuthToken(runtime, digest(granted.access), resource),
     );
-    const swept = await Promise.all([
-      expireOAuthClients(authPool, at),
-      expireOAuthClients(authPool, at),
-    ]);
+    const held = await authPool.connect();
+    const swept = await (async () => {
+      try {
+        await held.query('begin');
+        await held.query('select notesapp_oauth_lock_pair($1,$2)', [
+          stale,
+          userId,
+        ]);
+        const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+        assert.ok(typeof query === 'function');
+        const started = Promise.withResolvers<void>();
+        t.mock.method(
+          pg.Client.prototype,
+          'query',
+          function (this: pg.Client, ...args: unknown[]) {
+            if (args[0] === 'select notesapp_lock_account($1::uuid)')
+              started.resolve();
+            return Reflect.apply(query, this, args);
+          },
+        );
+        const running = Promise.all([
+          expireOAuthClients(authPool, at),
+          expireOAuthClients(authPool, at),
+        ]);
+        assert.equal(
+          await Promise.race([
+            started.promise.then(() => true),
+            running.then(() => false),
+          ]),
+          true,
+        );
+        await delay(1150);
+        await held.query('rollback');
+        return await running;
+      } finally {
+        if (held.getTransactionStatus() !== 'I') await held.query('rollback');
+        held.release();
+      }
+    })();
     assert.equal(
       swept.reduce((sum, count) => sum + count, 0),
       2,

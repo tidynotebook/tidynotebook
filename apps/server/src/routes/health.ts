@@ -11,9 +11,7 @@
  * resource that its own stop is closing. Liveness stays at 200 through the
  * stop, because the process still runs and nothing should replace it.
  *
- * The database probes read through the pool that already serves the workspace
- * traffic. A probe that opened its own connection would be a load source of
- * its own, because an orchestrator repeats it every few seconds forever.
+ * The database probes share one read through a pool reserved for readiness.
  */
 import { access, constants } from 'node:fs/promises';
 import type { OperationId } from '@notesapp/api-contract';
@@ -57,7 +55,7 @@ export type ReadinessProbe = () => Promise<ReadinessCheck>;
 export type DatabaseRead = () => Promise<DatabaseProbeResult>;
 
 /** How long one readiness read of the database may take. */
-export const databaseReadTimeoutMs = 3000;
+export const databaseReadTimeoutMs = 1000;
 
 /** How long one readiness read of the object store may take. */
 export const storeReadTimeoutMs = 3000;
@@ -141,7 +139,7 @@ export function storageProbe(
  * every packet answers never. The probe must still report, so a read that
  * passes its deadline gives the late answer instead. The answer always
  * arrives, and the timer is cleared as soon as the read wins, so the deadline
- * bounds the probe and leaves nothing behind.
+ * bounds the answer. The read must set its own I/O deadlines.
  */
 export function withDeadline<T>(
   read: () => Promise<T>,
@@ -231,8 +229,7 @@ export function migrationProbe(read: DatabaseRead): ReadinessProbe {
 /**
  * The database probe and the migration probe over one shared bounded read.
  *
- * Both answers come from the state that one pooled read returns, so a
- * readiness request costs one round trip and no new connection.
+ * Both answers come from one pooled read.
  */
 export function databaseProbes(
   read: DatabaseRead,

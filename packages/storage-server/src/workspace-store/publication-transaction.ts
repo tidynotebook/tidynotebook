@@ -19,12 +19,8 @@
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
 import { OperationalError } from '@notesapp/core';
-import {
-  assertUuid,
-  operational,
-  postgresFailure,
-  unreachable,
-} from './errors.ts';
+import { isPoolQueryFailure } from '../pool.ts';
+import { assertUuid, operational, postgresFailure } from './errors.ts';
 
 /** The SQLSTATE that PostgreSQL answers for a write in a read-only transaction. */
 export const readOnlyTransactionCode = '25006';
@@ -89,11 +85,11 @@ export async function runPublicationRead<Built, T>(
   try {
     client = await pool.connect();
   } catch (error) {
-    throw unreachable(error);
+    throw operational(error);
   }
   try {
-    await client.query('begin');
     try {
+      await client.query('begin');
       await client.query('set transaction read only');
       const value = await run(build(openSession(client)));
       await client.query('commit');
@@ -104,8 +100,7 @@ export async function runPublicationRead<Built, T>(
       } catch {
         // The connection is already unusable; report the first failure.
       }
-      if (error instanceof OperationalError) throw error;
-      if (postgresFailure(error) !== null) throw operational(error);
+      if (isPoolQueryFailure(error)) throw operational(error);
       throw error;
     }
   } finally {

@@ -1,5 +1,16 @@
 import type pg from 'pg';
-import type { Actor } from '@notesapp/core';
+import { setTimeout as delay } from 'node:timers/promises';
+import { OperationalError, type Actor } from '@notesapp/core';
+import {
+  databaseWorkloads,
+  type ServerQueryLimits,
+} from './database-workloads.ts';
+import {
+  queryWithDeadlineCleanup,
+  restoreQueryWorkload,
+  setQueryWorkload,
+} from './pool.ts';
+import { operational } from './workspace-store/errors.ts';
 import {
   taskProjection,
   completionProjection,
@@ -10,15 +21,106 @@ export type TaskArchive = {
   close(): Promise<void>;
 };
 
+type Backend = { readonly pid: number; readonly started: string };
+const cleanupTimeoutMs = 1000;
+
+async function cancelCursor(
+  pool: pg.Pool,
+  backend: Backend,
+  disconnect: () => Promise<void>,
+  signal: AbortSignal,
+): Promise<void> {
+  const connection = await pool.connect();
+  const target =
+    'from pg_stat_activity where pid = $1 and backend_start = $2::timestamptz';
+  const values = [backend.pid, backend.started];
+  const exists = async () =>
+    (await connection.query(`select pid ${target}`, values)).rows.length > 0;
+  const stop = () => {
+    void connection.end().catch(() => undefined);
+  };
+  signal.addEventListener('abort', stop, { once: true });
+  try {
+    signal.throwIfAborted();
+    // An export and its cancellation use separate sessions of the same role.
+    // The backend start time keeps a reused PID outside the cancellation.
+    await connection.query(`select pg_cancel_backend(pid) ${target}`, values);
+    await disconnect();
+    signal.throwIfAborted();
+    const grace = performance.now() + 100;
+    while (await exists()) {
+      if (performance.now() >= grace) {
+        await connection.query(
+          `select pg_terminate_backend(pid, 500) ${target}`,
+          values,
+        );
+        return;
+      }
+      await delay(20, undefined, { signal });
+    }
+  } finally {
+    signal.removeEventListener('abort', stop);
+    connection.release(signal.aborted);
+  }
+}
+
+async function stopCursor(
+  pool: pg.Pool,
+  backend: Backend,
+  disconnect: () => Promise<void>,
+): Promise<void> {
+  const abort = new AbortController();
+  let timer: NodeJS.Timeout | undefined;
+  let closed: Promise<void> | undefined;
+  const close = () => (closed ??= disconnect());
+  try {
+    await Promise.race([
+      cancelCursor(pool, backend, close, abort.signal),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(() => {
+          abort.abort();
+          resolve();
+        }, cleanupTimeoutMs).unref();
+      }),
+    ]);
+  } catch {
+    // The old backend keeps the workspace lock until PostgreSQL stops it.
+  } finally {
+    clearTimeout(timer);
+    void close().catch(() => undefined);
+  }
+}
+
 /** Commit freezes the cursor rows and releases their database snapshot before a download waits on its reader. */
 export async function openTaskArchive(
   pool: pg.Pool,
+  controlPool: pg.Pool,
   actor: Actor,
   workspaceId: string,
 ): Promise<TaskArchive> {
-  const client = await pool.connect();
+  const client = await pool.connect().catch((error: unknown) => {
+    throw operational(error);
+  });
+  let originalTimeout: ServerQueryLimits | undefined;
+  let rolledBack = false;
   try {
     await client.query('begin read only');
+    // COMMIT materializes the cursor before it releases the transaction lock.
+    const {
+      rows: [lock],
+    } = await client.query<{ acquired: boolean }>(
+      "select pg_try_advisory_xact_lock(hashtextextended('notesapp:export:' || $1::uuid::text, 0)) as acquired",
+      [workspaceId],
+    );
+    if (lock?.acquired !== true) {
+      await client.query('rollback');
+      rolledBack = true;
+      throw new OperationalError(
+        'unavailable',
+        'A task export is already running for this workspace.',
+      );
+    }
+    originalTimeout = await setQueryWorkload(client, 'bulkRead', false);
     await client.query("select set_config('notesapp.account_id', $1, true)", [
       actor.accountId,
     ]);
@@ -33,22 +135,48 @@ export async function openTaskArchive(
       ) records order by section,id`,
       [workspaceId],
     );
-    await client.query('commit');
+    const cursorReadLimits = await setQueryWorkload(client, 'exportCursor');
+    // PostgreSQL disables statement_timeout before persisting a held cursor at COMMIT.
+    const {
+      rows: [backend],
+    } = await client.query<Backend>(
+      `select pid, backend_start::text as started,
+              case when current_setting('transaction_timeout', true) is not null
+                   then set_config('transaction_timeout', $1, true)
+                   when current_setting('client_connection_check_interval', true) is not null
+                   then set_config('client_connection_check_interval', '100ms', true) end
+       from pg_stat_activity where pid = pg_backend_pid()`,
+      [`${String(databaseWorkloads.exportCursor.statementTimeoutMs)}ms`],
+    );
+    if (backend === undefined)
+      throw new Error('The export backend has no activity row.');
+    await queryWithDeadlineCleanup(client, 'commit', (disconnect) =>
+      stopCursor(controlPool, backend, disconnect),
+    );
+    await restoreQueryWorkload(client, cursorReadLimits, false);
   } catch (error) {
-    client.release(true);
-    throw error;
+    client.release(!rolledBack);
+    throw operational(error);
   }
   let closed = false;
   return {
     async *read() {
-      await client.query('move absolute 0 in export_tasks');
+      await client
+        .query('move absolute 0 in export_tasks')
+        .catch((error: unknown) => {
+          throw operational(error);
+        });
       let section = 1;
       let first = true;
       yield Buffer.from('{"tasks":[');
       for (;;) {
-        const page = await client.query<{ section: number; value: string }>(
-          'fetch forward 64 from export_tasks',
-        );
+        const page = await client
+          .query<{ section: number; value: string }>(
+            'fetch forward 64 from export_tasks',
+          )
+          .catch((error: unknown) => {
+            throw operational(error);
+          });
         const pieces: string[] = [];
         for (const row of page.rows) {
           if (row.section !== section) {
@@ -70,9 +198,10 @@ export async function openTaskArchive(
       closed = true;
       try {
         await client.query('close export_tasks');
+        await restoreQueryWorkload(client, originalTimeout, false);
       } catch (error) {
         client.release(true);
-        throw error;
+        throw operational(error);
       }
       client.release();
     },

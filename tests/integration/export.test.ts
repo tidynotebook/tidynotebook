@@ -22,11 +22,13 @@ import {
 import { Buffer } from 'node:buffer';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, readdir, rm, statfs } from 'node:fs/promises';
+import { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { PassThrough } from 'node:stream';
 import { crc32 } from 'node:zlib';
+import pg from 'pg';
 import {
   configureClient,
   createFile,
@@ -218,6 +220,216 @@ assert.match(account.data?.accountId ?? '', /^[0-9a-f-]{36}$/);
 const listed = await listWorkspaces({ headers: browser(cookie) });
 const workspaceId = listed.data?.workspaces[0]?.workspaceId ?? '';
 assert.match(workspaceId, /^[0-9a-f-]{36}$/);
+
+await test('workspace export reports a database failure after authorization', async (t) => {
+  for (const statement of [
+    'declare export_tasks',
+    'move absolute 0 in export_tasks',
+    'notesapp_reserve_archive_job',
+  ]) {
+    await t.test(statement, async (context) => {
+      const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+      assert.ok(typeof query === 'function');
+      let failed = false;
+      let cleanupFailed = false;
+      context.mock.method(
+        pg.Client.prototype,
+        'query',
+        function (this: pg.Client, ...args: unknown[]) {
+          const input = args[0];
+          const sql =
+            typeof input === 'string' ? input : readProperty(input, 'text');
+          if (typeof sql === 'string' && sql.includes(statement)) {
+            failed = true;
+            throw Object.assign(new Error('Test connection stopped.'), {
+              code: '57P01',
+            });
+          }
+          if (failed && sql === 'close export_tasks') {
+            cleanupFailed = true;
+            throw new Error('Test cleanup failed.');
+          }
+          return Reflect.apply(query, this, args);
+        },
+      );
+      const result = await exportWorkspace({
+        headers: browser(cookie),
+        path: { workspaceId },
+      });
+      assert.equal(failed, true);
+      assert.equal(cleanupFailed, statement !== 'declare export_tasks');
+      assert.equal(responseOf(result.response).status, 503);
+      assert.equal(readProperty(result.error, 'code'), 'storage_unavailable');
+    });
+  }
+});
+
+await test('a database disconnect aborts a workspace export after it starts streaming', async (t) => {
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let reads = 0;
+  let databaseSocket: Socket | undefined;
+  let receivedArchiveBytes = false;
+  t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      if (args[0] === 'move absolute 0 in export_tasks' && ++reads === 2) {
+        const socket = readProperty(readProperty(this, 'connection'), 'stream');
+        assert.ok(socket instanceof Socket);
+        databaseSocket = socket;
+        const pending: unknown = Reflect.apply(query, this, [
+          'select pg_sleep(10)',
+          ...args.slice(1),
+        ]);
+        if (receivedArchiveBytes) socket.destroy();
+        return pending;
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  try {
+    const result = await exportWorkspace({
+      headers: browser(cookie),
+      path: { workspaceId },
+      parseAs: 'stream',
+      signal: AbortSignal.timeout(5000),
+    });
+    const response = responseOf(result.response);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'application/zip');
+    const expectedBytes = Number(response.headers.get('content-length'));
+    const reader = response.body?.getReader();
+    assert.ok(reader);
+    const first = await reader.read();
+    assert.ok(first.value?.length);
+    const chunks = [first.value];
+    receivedArchiveBytes = true;
+    databaseSocket?.destroy();
+    await assert.rejects(
+      async () => {
+        for (;;) {
+          const chunk = await reader.read();
+          if (chunk.done) return;
+          chunks.push(chunk.value);
+        }
+      },
+      (error) =>
+        error instanceof TypeError &&
+        readProperty(error.cause, 'code') === 'UND_ERR_SOCKET',
+    );
+    const partial = Buffer.concat(chunks);
+    assert.equal(reads, 2);
+    assert.ok(partial.length < expectedBytes);
+    assert.equal(partial.readUInt32LE(0), 0x0403_4b50);
+    assert.throws(
+      () => readArchive(partial),
+      /the answer is not a zip archive/,
+    );
+  } finally {
+    databaseSocket?.destroy();
+  }
+});
+
+await test('an export cursor can take more than ten seconds to materialize', async (t) => {
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let delayed = false;
+  t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = args[0];
+      if (typeof sql === 'string' && sql.startsWith('declare export_tasks')) {
+        delayed = true;
+        return Reflect.apply(query, this, [
+          `declare export_tasks scroll cursor with hold for
+           select 1 as section, '{}'::text as value from pg_sleep(10.2)
+           where $1::uuid is not null`,
+          ...args.slice(1),
+        ]);
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const result = await exportWorkspace({
+    headers: browser(cookie),
+    path: { workspaceId },
+    signal: AbortSignal.timeout(20_000),
+  });
+  assert.equal(delayed, true);
+  assert.equal(
+    responseOf(result.response).status,
+    200,
+    JSON.stringify(result.error),
+  );
+  assert.ok(result.data);
+});
+
+await test('PostgreSQL stops an export that exceeds the held cursor budget', async (t) => {
+  const observer = await openSession(database.migrationUrl);
+  t.after(() => observer.close());
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let backendPid: unknown;
+  t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = args[0];
+      if (typeof sql === 'string' && sql.startsWith('declare export_tasks')) {
+        backendPid = Reflect.get(this, 'processID');
+        return Reflect.apply(query, this, [
+          `declare export_tasks scroll cursor with hold for
+           select 1 as section, '{}'::text as value from pg_sleep(2)
+           where $1::uuid is not null`,
+          ...args.slice(1),
+        ]);
+      }
+      if (
+        typeof sql === 'string' &&
+        sql.includes("set_config('transaction_timeout'")
+      )
+        return Reflect.apply(query, this, [sql, ['250ms'], ...args.slice(2)]);
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const result = await exportWorkspace({
+    headers: browser(cookie),
+    path: { workspaceId },
+    signal: AbortSignal.timeout(8000),
+  });
+  const response = responseOf(result.response);
+  assert.equal(response.status, 503, JSON.stringify(result.error ?? null));
+  assert.match(JSON.stringify(result.error), /storage_unavailable/);
+  assert.ok(response.headers.has('retry-after'));
+  assert.equal(typeof backendPid, 'number');
+  assert.deepEqual(
+    await observer.query('select pid from pg_stat_activity where pid = $1', [
+      backendPid,
+    ]),
+    [],
+  );
+});
+
+await test('a held workspace export lock returns a retryable storage response', async (t) => {
+  const holder = await openSession(database.runtimeUrl);
+  t.after(() => holder.close());
+  await holder.query('begin');
+  await holder.query(
+    "select pg_advisory_xact_lock(hashtextextended('notesapp:export:' || $1::uuid::text, 0))",
+    [workspaceId],
+  );
+  const result = await exportWorkspace({
+    headers: browser(cookie),
+    path: { workspaceId },
+    signal: AbortSignal.timeout(5000),
+  });
+  const response = responseOf(result.response);
+  assert.equal(response.status, 503);
+  assert.equal(readProperty(result.error, 'code'), 'storage_unavailable');
+  assert.ok(response.headers.has('retry-after'));
+});
 
 /** The identifiers that every write of this test carries. */
 function ids(): { revisionId: string; mutationId: string; deviceId: string } {
@@ -1861,6 +2073,57 @@ await test('a note that a late batch refuses stops the import before any commit'
     ),
   );
   assert.deepEqual([...exported.keys()], metadataPaths);
+});
+
+await test('a workspace export can read a note batch for more than one second', async (t) => {
+  const workspace = await createWorkspace({
+    headers: browser(cookie),
+    body: { name: 'Bulk read limit' },
+  });
+  assert.ok(workspace.data);
+  const path = { workspaceId: workspace.data.workspaceId };
+  const note = await createFile({
+    headers: browser(cookie),
+    path,
+    body: {
+      fileId: randomUUID(),
+      path: 'bulk.md',
+      document: firstSave('# Bulk\n'),
+      ...ids(),
+    },
+  });
+  assert.equal(note.error, undefined);
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let waited = false;
+  t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = args[0];
+      if (typeof sql === 'string' && sql.includes('SELECT r.id, c.markdown')) {
+        waited = true;
+        args[0] = sql.replace(
+          'FROM revisions r',
+          'FROM revisions r CROSS JOIN pg_sleep(1.15)',
+        );
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const result = await exportWorkspace({ headers: browser(cookie), path });
+  assert.equal(waited, true);
+  assert.equal(
+    responseOf(result.response).status,
+    200,
+    JSON.stringify(result.error),
+  );
+  assert.equal(
+    readArchive(await archiveBytes(result.data))
+      .get('bulk.md')
+      ?.toString(),
+    '# Bulk\n',
+  );
 });
 
 // Teardown

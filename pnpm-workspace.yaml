@@ -33,6 +33,7 @@ catalog:
   fastify: 5.12.8
   katex: 0.19.1
   pg: 8.23.1
+  pg-connection-string: 2.14.1
   react: 19.3.1
   react-dom: 19.3.1
   react-router: 8.5.3
@@ -47,6 +48,8 @@ catalogs:
   codegen:
     typescript: 6.0.3
 patchedDependencies:
+  '@better-auth/oauth-provider@1.7.29': patches/@better-auth__oauth-provider@1.7.29.patch
+  better-auth@1.7.29: patches/better-auth@1.7.29.patch
   mermaid@12.4.1: patches/mermaid@12.4.1.patch
   '@lezer/markdown@1.8.3': patches/@lezer__markdown@1.8.3.patch
   mdast-util-from-markdown@2.0.3: patches/mdast-util-from-markdown@2.0.3.patch

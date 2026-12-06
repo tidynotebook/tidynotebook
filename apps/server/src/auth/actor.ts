@@ -37,7 +37,11 @@ import {
   attemptAddress,
   type AttemptCounter,
 } from '../plugins/attempt-store.ts';
-import { toRequestHeaders, type NotesappAuth } from './better-auth.ts';
+import {
+  rethrowAuthError,
+  toRequestHeaders,
+  type NotesappAuth,
+} from './better-auth.ts';
 import { isApiKeySecret } from './api-key-secrets.ts';
 import { secretDigest } from './publication-secrets.ts';
 import { applicationOrigins, type ServedOrigin } from '../served-origins.ts';
@@ -396,9 +400,9 @@ export function createIdentityAdapter(
   async function fromSession(
     request: FastifyRequest,
   ): Promise<ResolvedActor | null> {
-    const session: unknown = await dependencies.auth.api.getSession({
-      headers: toRequestHeaders(request),
-    });
+    const session: unknown = await dependencies.auth.api
+      .getSession({ headers: toRequestHeaders(request) })
+      .catch(rethrowAuthError);
     const user = readSessionUser(session);
     if (user === null) return null;
     // A session resolves to its enabled account and never makes one.

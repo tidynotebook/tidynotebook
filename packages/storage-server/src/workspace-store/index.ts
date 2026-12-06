@@ -17,13 +17,13 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { openPool, poolSizes } from '../pool.ts';
+import { databaseWorkloads } from '../database-workloads.ts';
 import type {
   Actor,
   DocumentService,
   PublicationReader,
   PublicationStore,
   Result,
-  TransactOptions,
   WorkspaceStore,
   WorkspaceTransaction,
   WelcomeNoteStore,
@@ -31,11 +31,15 @@ import type {
 } from '@notesapp/core';
 import { runSyncCleanup } from '../snapshots.ts';
 import {
+  isDatabaseUnavailable,
   operational,
-  unreachable,
   WorkspaceUnavailableError,
 } from './errors.ts';
-import { runTransaction, type TransactionBuilder } from './transaction.ts';
+import {
+  runTransaction,
+  workspaceStoreInTransaction,
+  type TransactionBuilder,
+} from './transaction.ts';
 import { membershipRepository } from './membership-repository.ts';
 import { dailyNoteSettingsRepository } from './daily-note-settings-repository.ts';
 import { templateSettingsRepository } from './template-settings-repository.ts';
@@ -123,23 +127,8 @@ export type WorkspaceStoreOptions = {
   readonly recordRevisionContributors?: boolean;
 };
 
-/**
- * How long a caller waits for a connection of the pool.
- *
- * The pool used to wait without bound, both for a free slot and for the
- * connection itself. A request behind a full pool, or behind a host that
- * accepts nothing, therefore held its slot until the whole request bound
- * fired, which is ten seconds by default and longer for an upload. Every
- * request behind it waited as well, so one unreachable database turned into a
- * queue that the deployment could not drain.
- *
- * Five seconds is longer than any healthy wait. A connection to a database on
- * the same host opens in single milliseconds, and a pool that is busy hands
- * over a slot as soon as one transaction ends, which is bounded by the
- * statement timeout. A wait longer than this means the database is not there
- * or the pool is full, and both of those are answered and not waited out.
- */
-export const defaultConnectionTimeoutMs = 5000;
+/** The pool bounds both checkout and connection startup. */
+export const defaultConnectionTimeoutMs = 1000;
 
 /**
  * The links of one workspace, as their owner reads and changes them.
@@ -241,15 +230,7 @@ export type WorkspaceStoreHandle = WorkspaceStore & {
    * earlier transaction used.
    */
   readPooledIdentity(): Promise<string | null>;
-  /**
-   * Reads the state of the database through one pooled connection.
-   *
-   * The readiness probe of the server calls it on every probe request, so it
-   * borrows a connection from the pool that already serves the workspace
-   * traffic and opens none of its own. It runs a trivial statement, so a pool
-   * that hands over a connection cannot report a database that answers
-   * nothing.
-   */
+  /** Reads the database and schema state without waiting behind workspace traffic. */
   probeDatabase(): Promise<DatabaseProbeResult>;
   /** Closes every pooled connection. */
   close(): Promise<void>;
@@ -290,6 +271,34 @@ function createTransaction(
   };
 }
 
+export function workspaceTransactions(
+  connection: pg.Pool | pg.PoolClient,
+  documents: DocumentService,
+  recordRevisionContributors = true,
+): WorkspaceStore {
+  return {
+    documents,
+    transact(actor, workspaceId, run, options = {}) {
+      return runTransaction(
+        connection,
+        actor,
+        workspaceId,
+        run,
+        options,
+        (client, db, transactionActor, scope) =>
+          createTransaction(
+            client,
+            db,
+            transactionActor,
+            scope,
+            documents,
+            recordRevisionContributors,
+          ),
+      );
+    },
+  };
+}
+
 /** Opens a workspace store over one PostgreSQL connection pool. */
 export function openWorkspaceStore(
   databaseUrl: string,
@@ -307,6 +316,15 @@ export function openWorkspaceStore(
       ? {}
       : { statement_timeout: options.statementTimeoutMs }),
   });
+  const readinessPool = openPool({
+    connectionString: databaseUrl,
+    usePoolTimeouts: true,
+    max: poolSizes.readiness,
+    connectionTimeoutMillis: 400,
+    statement_timeout: databaseWorkloads.readiness.statementTimeoutMs,
+    lock_timeout: databaseWorkloads.readiness.lockTimeoutMs,
+    query_timeout: 400,
+  });
 
   /** Opens one connection of the pool for a call that is not a transaction. */
   const withClient = async <T>(
@@ -316,7 +334,7 @@ export function openWorkspaceStore(
     try {
       client = await pool.connect();
     } catch (error) {
-      throw unreachable(error);
+      throw operational(error);
     }
     try {
       return await run(client);
@@ -328,7 +346,7 @@ export function openWorkspaceStore(
   };
 
   return {
-    documents,
+    ...workspaceTransactions(pool, documents, recordRevisionContributors),
     async pendingWelcomeNote(actor, workspaceId) {
       try {
         return await runTransaction(
@@ -365,16 +383,12 @@ export function openWorkspaceStore(
           documents,
           recordRevisionContributors,
         );
-        const content: WorkspaceStore = {
+        const content = workspaceStoreInTransaction(
           documents,
-          async transact(boundActor, boundWorkspace, callback) {
-            if (boundActor !== transactionActor || boundWorkspace !== scope)
-              throw new Error(
-                'Tidy Notebook: the welcome note left its transaction scope.',
-              );
-            return callback(tx);
-          },
-        };
+          transactionActor,
+          scope,
+          tx,
+        );
         return welcomeNoteRepository(
           {
             client,
@@ -407,30 +421,6 @@ export function openWorkspaceStore(
         throw error;
       }
     },
-    async transact<T>(
-      actor: Actor,
-      workspaceId: string,
-      run: (tx: WorkspaceTransaction) => Promise<T>,
-      options: TransactOptions = {},
-    ): Promise<T> {
-      return runTransaction(
-        pool,
-        actor,
-        workspaceId,
-        run,
-        options,
-        (client, db, transactionActor, scope) =>
-          createTransaction(
-            client,
-            db,
-            transactionActor,
-            scope,
-            documents,
-            recordRevisionContributors,
-          ),
-      );
-    },
-
     publications: {
       read<T>(run: (reader: PublicationReader) => Promise<T>): Promise<T> {
         return runPublicationRead(pool, run, publicationsRepository);
@@ -513,36 +503,23 @@ export function openWorkspaceStore(
     },
 
     async probeDatabase(): Promise<DatabaseProbeResult> {
-      let client: pg.PoolClient;
       try {
-        client = await pool.connect();
-      } catch {
-        return unreachableDatabase;
-      }
-      try {
-        await client.query('select 1');
-      } catch {
-        // A connection that cannot answer this must not go back to the pool,
-        // so the probe destroys it and the next caller gets a new one.
-        client.release(true);
-        return unreachableDatabase;
-      }
-      try {
-        const result = await client.query<{ version: number }>(
+        // Pool.query discards the client on a read timeout, so the next probe can reconnect.
+        const result = await readinessPool.query<{ version: number }>(
           'select public.notesapp_schema_version() as version',
         );
         return { reachable: true, schemaVersion: result.rows[0]?.version ?? 0 };
-      } catch {
-        // The database answers, so it is reachable. It reports no version,
-        // which the migration check reads as an unmigrated schema.
-        return { reachable: true, schemaVersion: null };
-      } finally {
-        client.release();
+      } catch (error) {
+        return error instanceof pg.DatabaseError &&
+          error.severity === 'ERROR' &&
+          !isDatabaseUnavailable(error)
+          ? { reachable: true, schemaVersion: null }
+          : unreachableDatabase;
       }
     },
 
     async close(): Promise<void> {
-      await pool.end();
+      await Promise.all([pool.end(), readinessPool.end()]);
     },
   };
 }

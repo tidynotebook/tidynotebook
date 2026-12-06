@@ -14,14 +14,18 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+import pg from 'pg';
 import {
   configureClient,
   createOwner,
   getAccount,
   getSetupStatus,
   getSignUpChallenge,
+  listWorkspaces,
   signInWithPassword,
   signUpAccount,
+  startWorkspaceImport,
   updateInstallation,
   updateLegalDocument,
   verifyAddress,
@@ -232,6 +236,178 @@ await test('a sign-up is refused while the policy is not open', async () => {
   assert.equal(mailsTo('early@notes.invalid').length, 0);
   await setPolicy('open');
   assert.equal((await getSetupStatus()).data?.openRegistration, true);
+});
+
+await test('address verification can finish after an auth database write fails', async (t) => {
+  const email = `verify-db-outage-${randomUUID()}@notes.invalid`;
+  const password = 'verify-db-outage-password-123456';
+  assert.equal(
+    responseOf((await signUp(email, password)).response).status,
+    202,
+  );
+  const token = lastToken(email);
+  const query: unknown = Reflect.get(pg.Pool.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let failed = false;
+  const stopped = t.mock.method(
+    pg.Pool.prototype,
+    'query',
+    function (this: pg.Pool, ...args: unknown[]) {
+      const sql = memberOf(args[0], 'text');
+      if (typeof sql === 'string' && sql.startsWith('update "auth_user"')) {
+        failed = true;
+        throw Object.assign(new Error('Test connection stopped.'), {
+          code: '57P01',
+        });
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const result = await verifyAddress({ headers: origin, body: { token } });
+  assert.equal(failed, true);
+  assert.equal(responseOf(result.response).status, 503);
+  assert.equal(problemCode(result.error), 'storage_unavailable');
+  stopped.mock.restore();
+  assert.deepEqual(
+    (await verifyAddress({ headers: origin, body: { token } })).data,
+    { email },
+  );
+  assert.equal(await signsIn(email, password), true);
+});
+
+await test('sign-up keeps the first verification link if the continuation proof write fails', async (t) => {
+  const email = `proof-db-outage-${randomUUID()}@notes.invalid`;
+  const password = 'proof-db-outage-password-123456';
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let failed = false;
+  const stopped = t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = memberOf(args[0], 'text');
+      const values = args[1];
+      if (
+        typeof sql === 'string' &&
+        sql.startsWith('insert into "auth_verification"') &&
+        Array.isArray(values) &&
+        values.some(
+          (value: unknown) =>
+            typeof value === 'string' &&
+            value.startsWith('notesapp-registration:'),
+        )
+      ) {
+        failed = true;
+        throw Object.assign(new Error('Test connection stopped.'), {
+          code: '57P01',
+        });
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const first = await signUp(email, password);
+  assert.equal(failed, true);
+  assert.equal(responseOf(first.response).status, 202);
+  assert.deepEqual(first.data, { accepted: true });
+  assert.deepEqual(responseOf(first.response).headers.getSetCookie(), []);
+  assert.equal(mailsTo(email).length, 1);
+  stopped.mock.restore();
+  const verified = await verifyAddress({
+    headers: origin,
+    body: { token: lastToken(email) },
+  });
+  assert.deepEqual(verified.data, { email });
+  assert.equal(await signsIn(email, password), true);
+});
+
+await test('sign-up returns 503 if storage fails before creating the pending identity', async (t) => {
+  const email = `pending-db-outage-${randomUUID()}@notes.invalid`;
+  const password = 'pending-db-outage-password-123456';
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let failed = false;
+  const stopped = t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = memberOf(args[0], 'text');
+      if (
+        typeof sql === 'string' &&
+        sql.startsWith('insert into "auth_user"')
+      ) {
+        failed = true;
+        throw Object.assign(new Error('Test connection stopped.'), {
+          code: '57P01',
+        });
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const refused = await signUp(email, password);
+  assert.equal(failed, true);
+  assert.equal(responseOf(refused.response).status, 503);
+  assert.equal(problemCode(refused.error), 'storage_unavailable');
+  assert.equal(mailsTo(email).length, 0);
+  stopped.mock.restore();
+  const retried = await signUp(email, password);
+  assert.equal(responseOf(retried.response).status, 202);
+  assert.equal(mailsTo(email).length, 1);
+});
+
+await test('four waiting import starts leave a connection for a sign-up challenge', async () => {
+  const account = (await getAccount({ headers: owner })).data;
+  const workspace = (await listWorkspaces({ headers: owner })).data
+    ?.workspaces[0];
+  assert.ok(account);
+  assert.ok(workspace);
+  const held = await openSession(database.migrationUrl);
+  let imports: Promise<PromiseSettledResult<number>[]> | undefined;
+  try {
+    await held.query('select pg_advisory_lock(hashtext($1)::bigint)', [
+      `notesapp:serial:import-start:${account.accountId}`,
+    ]);
+    imports = Promise.allSettled(
+      Array.from(
+        { length: 4 },
+        async () =>
+          responseOf(
+            (
+              await startWorkspaceImport({
+                headers: owner,
+                path: { workspaceId: workspace.workspaceId },
+                body: { size: 100 },
+                signal: AbortSignal.timeout(12_000),
+              })
+            ).response,
+          ).status,
+      ),
+    );
+    const deadline = performance.now() + 5000;
+    for (;;) {
+      const [row] = await held.query<{
+        waiting: number;
+      }>(`select count(*)::int as waiting
+        from pg_locks where locktype = 'advisory' and not granted
+          and database = (select oid from pg_database where datname = current_database())
+          and pg_backend_pid() = any(pg_blocking_pids(pid))`);
+      if (row?.waiting === 4) break;
+      assert.ok(
+        performance.now() < deadline,
+        'four imports did not wait for the lock',
+      );
+      await delay(10);
+    }
+    const challenge = await getSignUpChallenge({ headers: origin });
+    assert.equal(responseOf(challenge.response).status, 200);
+    assert.ok(challenge.data?.challenge);
+  } finally {
+    await held.close();
+    await imports;
+  }
+  for (const result of (await imports) ?? []) {
+    if (result.status === 'rejected') throw result.reason;
+    assert.equal(result.value, 201);
+  }
 });
 
 await test('a known and a new address get the same status and body', async () => {
@@ -910,7 +1086,8 @@ async function failContinuationStorage(operation: 'INSERT' | 'DELETE') {
       create function refuse_registration_continuation() returns trigger
       language plpgsql as $$
       begin
-        raise exception 'test continuation storage failure';
+        raise exception 'test continuation storage failure'
+          using errcode = '${operation === 'INSERT' ? 'P0001' : '57P01'}';
       end;
       $$;
     `);
@@ -968,14 +1145,18 @@ await test('email verification succeeds without a session when optional proof co
   };
   const restore = await failContinuationStorage('DELETE');
   try {
+    const token = lastToken(email);
     const verified = await verifyAddress({
       headers: browser,
-      body: { token: lastToken(email) },
+      body: { token },
     });
     assert.equal(verified.response?.status, 200);
     assert.deepEqual(verified.data, { email });
     assert.deepEqual(responseOf(verified.response).headers.getSetCookie(), []);
     assert.equal(await sessionCount(email), 0);
+    const repeated = await verifyAddress({ headers: browser, body: { token } });
+    assert.equal(repeated.response?.status, 200);
+    assert.deepEqual(repeated.data, { email });
   } finally {
     await restore();
   }

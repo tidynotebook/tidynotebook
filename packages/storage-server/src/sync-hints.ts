@@ -13,6 +13,7 @@
  * between the two costs a later read and never a save.
  */
 import type pg from 'pg';
+import { queryBatch } from './pool.ts';
 
 /** The PostgreSQL channel of every sync hint. */
 export const syncHintChannel = 'notesapp_sync';
@@ -41,21 +42,18 @@ export function markedWorkspaces(mark: unknown): readonly string[] {
 /**
  * The one statement text that sends the hints of some workspaces.
  *
- * Each identifier passed `markedWorkspaces`, so it is written as a literal. A
- * text with no parameters runs as one simple query, and so the begin, the
- * setting, the notifications and the commit take one round trip.
+ * Each identifier passed `markedWorkspaces`, so it is written as a literal.
+ * Set synchronous_commit in the implicit transaction before emitting hints.
  */
 export function hintStatement(workspaceIds: readonly string[]): string {
   const hints = workspaceIds
     .filter((id) => uuidPattern.test(id))
     .map((id) => `('w:${id}')`)
     .join(', ');
-  return [
-    'begin',
-    'set local synchronous_commit to off',
-    `select pg_notify('${syncHintChannel}', hint) from (values ${hints}) as hints (hint)`,
-    'commit',
-  ].join('; ');
+  return `with durability as materialized (
+    select set_config('synchronous_commit', 'off', true)
+  ) select pg_notify('${syncHintChannel}', hint)
+    from durability cross join (values ${hints}) as hints (hint)`;
 }
 
 /** The mark of a result of the commit statement, read without trusting it. */
@@ -77,9 +75,10 @@ function markOf(answer: unknown): unknown {
  * durable, and the reconcile and the poll read the feed without the hint.
  */
 export async function commitWithHints(client: pg.PoolClient): Promise<void> {
-  const answer: unknown = await client.query(
-    `select current_setting('${syncHintsSetting}', true) as mark; commit`,
-  );
+  const answer = await queryBatch(client, [
+    `select current_setting('${syncHintsSetting}', true) as mark`,
+    'commit',
+  ]);
   const workspaceIds = markedWorkspaces(markOf(answer));
   if (workspaceIds.length === 0) return;
   try {

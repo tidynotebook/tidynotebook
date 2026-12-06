@@ -20,6 +20,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import pg from 'pg';
 import { IDBFactory, IDBKeyRange as FakeKeyRange } from 'fake-indexeddb';
 import {
   commitChangeset,
@@ -864,7 +865,7 @@ await test('a later offline save joins the work it never saw', async () => {
   }
 });
 
-await test('an accepted mutation replays exactly after later heads', async () => {
+await test('a sync write can wait for the workspace lock and replay after later heads', async (t) => {
   const fileId = randomUUID();
   const firstRevision = randomUUID();
   const mutationId = randomUUID();
@@ -889,11 +890,31 @@ await test('an accepted mutation replays exactly after later heads', async () =>
       },
     ],
   };
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let waited = false;
+  const slowLock = t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = args[0];
+      if (typeof sql === 'string' && sql.includes('from transaction_context')) {
+        waited = true;
+        args[0] = sql.replace(
+          'from transaction_context',
+          'from transaction_context, pg_sleep(1.1)',
+        );
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
   const first = await commitChangeset({
     headers: browser(ownerCookie),
     path: { workspaceId },
     body,
   });
+  slowLock.mock.restore();
+  assert.equal(waited, true);
   assert.equal(first.error, undefined, JSON.stringify(first.error));
   assert.deepEqual(first.data?.revisionIds, [firstRevision]);
 

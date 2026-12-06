@@ -41,7 +41,11 @@ export {
 } from './workspace-store/index.ts';
 export { readOnlyTransactionCode } from './workspace-store/publication-transaction.ts';
 export { markdownLimitCode } from './markdown-limits.ts';
-export { isLockedRefusal } from './workspace-store/errors.ts';
+export {
+  isDatabaseTimeout,
+  isDatabaseUnavailable,
+  isLockedRefusal,
+} from './workspace-store/errors.ts';
 export {
   openAttachmentStore,
   type AttachmentBytes,
@@ -133,6 +137,7 @@ export {
 export {
   maxAttemptKeyLength,
   openCoordination,
+  CoordinationLockTimeoutError,
   type ArchiveJobReservation,
   type AttemptCount,
   type CoordinationHandle,

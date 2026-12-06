@@ -13,6 +13,11 @@ import {
   type Result,
 } from '@notesapp/core';
 import { markdownLimitCode } from '../markdown-limits.ts';
+import {
+  isPoolConnectionFailure,
+  isPoolConnectionLost,
+  isPoolStartupFailure,
+} from '../pool.ts';
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -142,48 +147,52 @@ function failureName(value: unknown): string {
   return typeof value;
 }
 
-/**
- * Failure codes that mean the database cannot be reached or cannot be used.
- *
- * The first four are Node socket codes that the driver reports in the same
- * `code` field as a SQLSTATE. `3D000` is a missing database, `28000` and
- * `28P01` are a refused login, `08*` is a broken connection, and `57P03` is a
- * server that is still starting. `57P01` and `57P02` report shutdown.
- * Class `53` means the database has too few
- * resources, including a full connection limit, to serve the request now.
- */
-const unavailableCodes = new Set([
-  'ECONNREFUSED',
-  'ECONNRESET',
-  'ENOTFOUND',
-  'ETIMEDOUT',
-  'EHOSTUNREACH',
-  '3D000',
-  '28000',
-  '28P01',
-  '57P01',
-  '57P02',
-  '57P03',
-]);
+/** PostgreSQL shutdown and startup failures outside the connection class. */
+const unavailableCodes = new Set(['57P01', '57P02', '57P03']);
 
 /** The infrastructure failure kind of one database failure code. */
 function failureKind(code: string): OperationalErrorKind {
   if (code === '40001' || code === '40P01') return 'serialization';
-  if (code === '57014') return 'timeout';
-  if (
-    unavailableCodes.has(code) ||
-    code.startsWith('08') ||
-    code.startsWith('53')
-  )
-    return 'unavailable';
+  if (code === '55P03' || code === '57014' || code === '25P04')
+    return 'timeout';
+  if (code.startsWith('53')) return 'capacity';
+  if (unavailableCodes.has(code) || code.startsWith('08')) return 'unavailable';
   return 'unexpected';
+}
+
+function databaseFailureKind(
+  value: unknown,
+  failure: PostgresFailure | null,
+): OperationalErrorKind {
+  const code = failure?.code ?? '';
+  if (code === '08P01')
+    return isPoolConnectionLost(value) ? 'unavailable' : 'unexpected';
+  const kind = failureKind(code);
+  if (kind === 'unexpected' && isPoolStartupFailure(value))
+    return 'unavailable';
+  if (kind !== 'unexpected' || (/^[0-9A-Z]{5}$/.test(code) && code !== 'EPIPE'))
+    return kind;
+  return isPoolConnectionFailure(value) ? 'unavailable' : 'unexpected';
+}
+
+/** Whether a database operation failed because the connection is unavailable. */
+export function isDatabaseUnavailable(value: unknown): boolean {
+  const kind =
+    value instanceof OperationalError
+      ? value.kind
+      : databaseFailureKind(value, postgresFailure(value));
+  return kind === 'unavailable' || kind === 'capacity';
+}
+
+export function isDatabaseTimeout(value: unknown): boolean {
+  return failureKind(writeRefusalCode(value) ?? '') === 'timeout';
 }
 
 /** Wraps an unexpected failure as an infrastructure failure. */
 export function operational(value: unknown): OperationalError {
   if (value instanceof OperationalError) return value;
   const failure = postgresFailure(value);
-  const kind = failure === null ? 'unexpected' : failureKind(failure.code);
+  const kind = databaseFailureKind(value, failure);
   // The cause is rebuilt, never forwarded, so no statement text, no bound
   // parameter, and no PostgreSQL detail line can reach a log.
   return new OperationalError(
@@ -264,28 +273,4 @@ export function assertUuid(value: string, what: string): void {
       `Tidy Notebook: ${what} is not a UUID; the transport must validate it.`,
     );
   }
-}
-
-/**
- * Wraps a failure to take a connection of the pool.
- *
- * A connection that never opened has no SQLSTATE: the pool answers a plain
- * timeout when it waited out `connectionTimeoutMillis`, and a socket failure
- * carries a Node code and not a PostgreSQL one. Both mean the same thing to a
- * caller, which is that the database cannot be reached right now, so both
- * report `unavailable` and never `unexpected`. A caller can act on that: the
- * request can be sent again, and an operator can look at the database and at
- * the size of the pool.
- */
-export function unreachable(value: unknown): OperationalError {
-  if (value instanceof OperationalError) return value;
-  const failure = postgresFailure(value);
-  const kind = failure === null ? 'unavailable' : failureKind(failure.code);
-  return new OperationalError(
-    kind === 'unexpected' ? 'unavailable' : kind,
-    'Tidy Notebook: the workspace store could not take a connection.',
-    {
-      cause: new DatabaseFailure(failure, `a ${failureName(value)} was thrown`),
-    },
-  );
 }

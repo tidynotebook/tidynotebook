@@ -13,13 +13,22 @@ import type { Readable } from 'node:stream';
 import { and, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import { openPool, poolSizes } from './pool.ts';
+import {
+  openPool,
+  poolSizes,
+  setQueryWorkload,
+  withWorkspaceLockAllowance,
+} from './pool.ts';
 import type {
   Actor,
   AttachmentMediaType,
   AttachmentObjectRecord,
 } from '@notesapp/core';
 import { OperationalError } from '@notesapp/core';
+import {
+  clientQueryDeadline,
+  databaseWorkloads,
+} from './database-workloads.ts';
 import { storedAttachmentState, storedMediaType } from './attachment-row.ts';
 import { attachmentObjects } from './schema.ts';
 import {
@@ -30,6 +39,7 @@ import {
   type ObjectStore,
 } from './object-store/index.ts';
 import { contentWriteReserveBytes } from './workspace-store/sync-quota.ts';
+import { operational } from './workspace-store/errors.ts';
 import {
   defaultConnectionTimeoutMs,
   WorkspaceUnavailableError,
@@ -170,6 +180,10 @@ export type AttachmentBytes = {
   readonly path: string;
 };
 
+type AttachmentRevision = Omit<AttachmentBytes, 'stream'> & {
+  readonly objectId: string;
+};
+
 /** One live file of a workspace with the size of its head (record 0170). */
 export type ArchivePlanRow = {
   readonly fileId: string;
@@ -230,19 +244,29 @@ export function openAttachmentStore(
       ? {}
       : { statement_timeout: options.statementTimeoutMs }),
   });
+  const archiveControl = openPool({
+    connectionString: databaseUrl,
+    max: poolSizes.archiveControl,
+    idleTimeoutMillis: 1000,
+    connectionTimeoutMillis: defaultConnectionTimeoutMs,
+    usePoolTimeouts: true,
+    statement_timeout: databaseWorkloads.standard.statementTimeoutMs,
+    lock_timeout: databaseWorkloads.standard.lockTimeoutMs,
+    query_timeout: clientQueryDeadline(0, databaseWorkloads.standard),
+  });
 
   /**
-   * The bytes of one accepted revision, inside an open transaction.
+   * The metadata of one accepted revision, inside an open transaction.
    *
    * The account path and the reader path of a published link both read the
-   * same row and the same file, so one statement serves both. The caller sets
+   * same row, so one statement serves both. The caller sets
    * the identity that the row policies read before it calls.
    */
-  async function revisionBytes(
+  async function revisionMetadata(
     client: pg.PoolClient,
     workspaceId: string,
     revisionId: string,
-  ): Promise<AttachmentBytes | null> {
+  ): Promise<AttachmentRevision | null> {
     const query = `
       SELECT r.id AS revision_id, r.deleted, r.content_digest AS digest,
              r.path,
@@ -269,19 +293,26 @@ export function openAttachmentStore(
     const row = result.rows[0];
     if (!row || row.deleted || row.state === 'unavailable') return null;
 
-    const stream =
-      (await objects.read(attachmentKey(workspaceId, row.digest))) ??
-      (await objects.read(stagingKey(row.object_id)));
-    if (stream === null) return null;
-
     return {
-      stream,
+      objectId: row.object_id,
       size: BigInt(row.size),
       mediaType: storedMediaType(row.media_type),
       digest: row.digest,
       revisionId: row.revision_id,
       path: row.path,
     };
+  }
+
+  async function openRevisionBytes(
+    workspaceId: string,
+    revision: AttachmentRevision | null,
+  ): Promise<AttachmentBytes | null> {
+    if (revision === null) return null;
+    const { objectId, ...metadata } = revision;
+    const stream =
+      (await objects.read(attachmentKey(workspaceId, metadata.digest))) ??
+      (await objects.read(stagingKey(objectId)));
+    return stream === null ? null : { ...metadata, stream };
   }
 
   /**
@@ -339,25 +370,26 @@ export function openAttachmentStore(
     actor: Actor,
     workspaceId: string,
     action: (client: pg.PoolClient) => Promise<T>,
+    options: { readonly readOnly?: true } = {},
   ): Promise<T> {
     let client: pg.PoolClient;
     try {
       client = await pool.connect();
-    } catch {
-      throw new OperationalError(
-        'unavailable',
-        'Tidy Notebook: database connection refused.',
-      );
+    } catch (error) {
+      throw operational(error);
     }
     try {
-      await client.query('begin');
+      await client.query(options.readOnly ? 'begin read only' : 'begin');
       await client.query("select set_config('notesapp.account_id', $1, true)", [
         actor.accountId,
       ]);
-      await client.query(
-        'select pg_advisory_xact_lock(hashtext($1::text)::bigint)',
-        [workspaceId],
-      );
+      if (!options.readOnly)
+        await withWorkspaceLockAllowance(client, () =>
+          client.query(
+            'select pg_advisory_xact_lock(hashtext($1::text)::bigint)',
+            [workspaceId],
+          ),
+        );
       const seen = await client.query<{ id: string }>(
         'select id from workspaces where id = $1',
         [workspaceId],
@@ -374,7 +406,8 @@ export function openAttachmentStore(
       } catch {
         // Rollback failure is ignored after an error.
       }
-      throw err;
+      const failure = operational(err);
+      throw failure.kind === 'unavailable' ? failure : err;
     } finally {
       client.release();
     }
@@ -531,10 +564,11 @@ export function openAttachmentStore(
     },
 
     taskArchive: (actor, workspaceId) =>
-      openTaskArchive(pool, actor, workspaceId),
+      openTaskArchive(pool, archiveControl, actor, workspaceId),
 
     async archivePlan(actor, workspaceId, after, limit, order = 'path') {
       return withClient(actor, workspaceId, async (client) => {
+        await setQueryWorkload(client, 'bulkRead');
         const rows = await client.query<{
           id: string;
           path: string;
@@ -569,6 +603,7 @@ export function openAttachmentStore(
     async readArchiveNotes(actor, workspaceId, revisionIds) {
       if (revisionIds.length === 0) return new Map();
       return withClient(actor, workspaceId, async (client) => {
+        await setQueryWorkload(client, 'bulkRead');
         const result = await client.query<{ id: string; markdown: string }>(
           `SELECT r.id, c.markdown
            FROM revisions r
@@ -609,9 +644,37 @@ export function openAttachmentStore(
       workspaceId,
       revisionId,
     ): Promise<AttachmentBytes | null> {
-      return withClient(actor, workspaceId, (client) =>
-        revisionBytes(client, workspaceId, revisionId),
+      const revision = await withClient(actor, workspaceId, (client) =>
+        revisionMetadata(client, workspaceId, revisionId),
       );
+      const bytes = await openRevisionBytes(workspaceId, revision);
+      if (bytes === null) return null;
+
+      let streamFailure: Error | undefined;
+      const rememberFailure = (error: Error) => {
+        streamFailure = error;
+      };
+      bytes.stream.on('error', rememberFailure);
+      let deliver = false;
+      try {
+        // The member's access can change while the object store opens the stream.
+        const current = await withClient(
+          actor,
+          workspaceId,
+          (client) => revisionMetadata(client, workspaceId, revisionId),
+          { readOnly: true },
+        );
+        if (current?.digest !== bytes.digest) return null;
+        if (streamFailure !== undefined) throw streamFailure;
+        deliver = true;
+        return bytes;
+      } catch (error) {
+        if (error instanceof WorkspaceUnavailableError) return null;
+        throw error;
+      } finally {
+        if (deliver) bytes.stream.off('error', rememberFailure);
+        else bytes.stream.destroy();
+      }
     },
 
     async readPublishedAttachmentRevision(
@@ -624,12 +687,10 @@ export function openAttachmentStore(
       let client: pg.PoolClient;
       try {
         client = await pool.connect();
-      } catch {
-        throw new OperationalError(
-          'unavailable',
-          'Tidy Notebook: database connection refused.',
-        );
+      } catch (error) {
+        throw operational(error);
       }
+      let revision: AttachmentRevision | null;
       try {
         await client.query('begin');
         // The reader writes nothing, and the database holds that here as it
@@ -655,19 +716,20 @@ export function openAttachmentStore(
           "select set_config('notesapp.account_id', $1, true)",
           [row.owner_account_id],
         );
-        const bytes = await revisionBytes(client, workspaceId, revisionId);
+        revision = await revisionMetadata(client, workspaceId, revisionId);
         await client.query('commit');
-        return bytes;
       } catch (error) {
         try {
           await client.query('rollback');
         } catch {
           // The connection is already unusable; report the first failure.
         }
-        throw error;
+        const failure = operational(error);
+        throw failure.kind === 'unavailable' ? failure : error;
       } finally {
         client.release();
       }
+      return openRevisionBytes(workspaceId, revision);
     },
 
     async reclaimAttachments(now: Date): Promise<number> {
@@ -694,9 +756,11 @@ export function openAttachmentStore(
         for (const candidate of candidatesResult.rows) {
           try {
             await client.query('begin');
-            await client.query(
-              'select pg_advisory_xact_lock(hashtext($1::text)::bigint)',
-              [candidate.workspace_id],
+            await withWorkspaceLockAllowance(client, () =>
+              client.query(
+                'select pg_advisory_xact_lock(hashtext($1::text)::bigint)',
+                [candidate.workspace_id],
+              ),
             );
 
             // A reference may have appeared after the candidate was listed.
@@ -762,7 +826,7 @@ export function openAttachmentStore(
     },
 
     async close(): Promise<void> {
-      await pool.end();
+      await Promise.all([pool.end(), archiveControl.end()]);
     },
   };
 }

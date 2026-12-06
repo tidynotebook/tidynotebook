@@ -13,18 +13,23 @@
  */
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
-import {
-  OperationalError,
-  type Actor,
-  type Result,
-  type TransactOptions,
+import type {
+  Actor,
+  DocumentService,
+  Result,
+  TransactOptions,
+  WorkspaceStore,
+  WorkspaceTransaction,
 } from '@notesapp/core';
 import { commitWithHints, deferHintsSetting } from '../sync-hints.ts';
 import {
+  isPoolQueryFailure,
+  setQueryWorkload,
+  withWorkspaceLockAllowance,
+} from '../pool.ts';
+import {
   assertUuid,
   operational,
-  postgresFailure,
-  unreachable,
   WorkspaceUnavailableError,
 } from './errors.ts';
 
@@ -42,17 +47,34 @@ export type TransactionBuilder<Built> = (
   workspaceId: string,
 ) => Built;
 
+export function workspaceStoreInTransaction(
+  documents: DocumentService,
+  actor: Actor,
+  workspaceId: string,
+  transaction: WorkspaceTransaction,
+): WorkspaceStore {
+  return {
+    documents,
+    async transact(boundActor, boundWorkspace, run) {
+      if (boundActor !== actor || boundWorkspace !== workspaceId)
+        throw new Error(
+          'Tidy Notebook: the operation left its transaction scope.',
+        );
+      return run(transaction);
+    },
+  };
+}
+
 /**
  * Runs `run` inside one workspace transaction over a pooled connection.
  *
- * The connection is taken from the pool, the isolation and read-only modes are
- * set, the actor identity is set for this transaction only, the workspace lock
- * is taken for a write, and the workspace row is confirmed visible before the
- * callback runs. The transaction commits when the callback returns and rolls
- * back when it throws.
+ * Uses a pool connection or borrows the caller's connection. Before running
+ * the callback, it sets the transaction modes and actor identity, takes the
+ * workspace lock for writes, and confirms the workspace row is visible.
+ * The transaction commits when the callback returns and rolls back on error.
  */
 export async function runTransaction<Built, T>(
-  pool: pg.Pool,
+  connection: pg.Pool | pg.PoolClient,
   actor: Actor,
   workspaceId: string,
   run: (tx: Built) => Promise<T>,
@@ -65,13 +87,15 @@ export async function runTransaction<Built, T>(
   // repeats the host, the port, and the role of the connection URL. It is
   // also not an unexpected fault: the pool is full or the database is not
   // there, and both say that the store cannot be reached right now.
+  const borrowed = 'release' in connection;
   let client: pg.PoolClient;
   try {
-    client = await pool.connect();
+    client = borrowed ? connection : await connection.connect();
   } catch (error) {
-    throw unreachable(error);
+    throw operational(error);
   }
-  try {
+  let discard = false;
+  const execute = async (): Promise<T> => {
     const db = drizzle({ client });
     try {
       await client.query('begin');
@@ -83,6 +107,8 @@ export async function runTransaction<Built, T>(
       if (options.readOnly === true) {
         await client.query('set transaction read only');
       }
+      if (options.workload !== undefined)
+        await setQueryWorkload(client, options.workload);
       // The feed trigger marks the hints of this transaction, and the commit
       // below sends them after it, so saves of different workspaces do not
       // wait for each other at commit (record 0144).
@@ -98,17 +124,19 @@ export async function runTransaction<Built, T>(
       // viewer holds no UPDATE right on the workspace row. A hash
       // collision between two workspaces costs extra serialization only.
       if (options.readOnly !== true) {
-        await client.query(
-          // The one-row materialized context runs before the lock reads its
-          // row. Both settings stay transaction local, in the same order as
-          // before. The visibility read below still starts after the lock.
-          `with transaction_context as materialized (
+        await withWorkspaceLockAllowance(client, () =>
+          client.query(
+            // The one-row materialized context runs before the lock reads its
+            // row. Both settings stay transaction local, in the same order as
+            // before. The visibility read below still starts after the lock.
+            `with transaction_context as materialized (
              select set_config('notesapp.account_id', $1, true),
                     set_config($2, 'on', true)
            )
            select pg_advisory_xact_lock(hashtext($3::text)::bigint)
            from transaction_context`,
-          [actor.accountId, deferHintsSetting, workspaceId],
+            [actor.accountId, deferHintsSetting, workspaceId],
+          ),
         );
       }
       const seen = await client.query<{ id: string }>(
@@ -122,20 +150,22 @@ export async function runTransaction<Built, T>(
       await commitWithHints(client);
       return value;
     } catch (error) {
-      try {
-        await client.query('rollback');
-      } catch {
-        // The connection is already unusable; report the first failure.
-      }
       // Only a database failure becomes an infrastructure failure. A value
       // that the callback threw for its own reasons travels unchanged, so
       // a use case above this port keeps its own error type.
-      if (error instanceof OperationalError) throw error;
-      if (postgresFailure(error) !== null) throw operational(error);
-      throw error;
+      const failure = isPoolQueryFailure(error) ? operational(error) : error;
+      try {
+        await client.query('rollback');
+      } catch {
+        discard = true;
+      }
+      throw failure;
     }
+  };
+  try {
+    return await execute();
   } finally {
-    client.release();
+    if (!borrowed) client.release(discard);
   }
 }
 
@@ -163,9 +193,14 @@ export async function withAcceptSavepoint<T>(
     await client.query('release savepoint notesapp_accept');
     return outcome;
   } catch (error) {
-    await client.query('rollback to savepoint notesapp_accept');
+    const failure = operational(error);
+    try {
+      await client.query('rollback to savepoint notesapp_accept');
+    } catch {
+      throw failure;
+    }
     const mapped = onError(error);
     if (mapped !== null) return mapped;
-    throw operational(error);
+    throw failure;
   }
 }

@@ -26,7 +26,12 @@ import {
   personalWorkspaceName,
   registerAccount,
 } from '@notesapp/core';
-import { breachedPasswordCode, type NotesappAuth } from './better-auth.ts';
+import {
+  authStorageFailure,
+  breachedPasswordCode,
+  rethrowAuthError,
+  type NotesappAuth,
+} from './better-auth.ts';
 import { readProperty } from '../values.ts';
 
 /** What the identity side must answer besides the registration store. */
@@ -64,8 +69,13 @@ async function deleteIdentityUser(
   authUserId: string,
 ): Promise<void> {
   const context = await auth.$context;
-  const found = await context.internalAdapter.findUserById(authUserId);
-  if (found !== null) await context.internalAdapter.deleteUser(authUserId);
+  const found = await context.internalAdapter
+    .findUserById(authUserId)
+    .catch(rethrowAuthError);
+  if (found !== null)
+    await context.internalAdapter
+      .deleteUser(authUserId)
+      .catch(rethrowAuthError);
 }
 
 /** The refusal of a ground, with the one code of that ground. */
@@ -91,7 +101,9 @@ export async function registerIdentity(
   const email = normalizeEmail(input.email);
   if (email === null) return refusal(input.ground);
   const context = await auth.$context;
-  const existing = await context.internalAdapter.findUserByEmail(email);
+  const existing = await context.internalAdapter
+    .findUserByEmail(email)
+    .catch(rethrowAuthError);
   if (existing !== null) {
     if ((await identity.accountOf(existing.user.id)) !== null)
       return refusal(input.ground);
@@ -106,6 +118,8 @@ export async function registerIdentity(
     if (typeof id !== 'string' || id === '') return refusal(input.ground);
     authUserId = id;
   } catch (error: unknown) {
+    const storage = authStorageFailure(error);
+    if (storage !== undefined) throw storage;
     // A leaked password has its own answer, because the person can act on
     // it (record 0116).
     if (libraryCodeOf(error) === breachedPasswordCode)
@@ -116,6 +130,11 @@ export async function registerIdentity(
   }
   let made: Result<string>;
   try {
+    // The operator or the invitation already proved the address. Set it before
+    // registration can consume the invitation or finish the first-run setup.
+    await context.internalAdapter
+      .updateUser(authUserId, { emailVerified: true })
+      .catch(rethrowAuthError);
     made = await registerAccount(identity, {
       authUserId,
       ground: input.ground,
@@ -125,16 +144,13 @@ export async function registerIdentity(
       newAccount: input.newAccount,
     });
   } catch (error) {
-    await deleteIdentityUser(auth, authUserId);
+    await deleteIdentityUser(auth, authUserId).catch(() => undefined);
     throw error;
   }
   if (!made.ok) {
     await deleteIdentityUser(auth, authUserId);
     return made;
   }
-  // The address of this account is proved: the operator typed it at the first
-  // run, or the invitation bound it (record 0114).
-  await context.internalAdapter.updateUser(authUserId, { emailVerified: true });
   return { ok: true, value: { accountId: made.value, authUserId, email } };
 }
 
@@ -161,10 +177,14 @@ export async function startSession(
   email: string,
   password: string,
 ): Promise<readonly string[]> {
-  const response: unknown = await auth.api.signInEmail({
-    body: { email, password },
-    asResponse: true,
-  });
+  const response: unknown = await auth.api
+    .signInEmail({
+      body: { email, password },
+      asResponse: true,
+    })
+    .catch(rethrowAuthError);
+  const storage = authStorageFailure(response);
+  if (storage !== undefined) throw storage;
   if (!(response instanceof Response) || !response.ok) return [];
   return response.headers.getSetCookie();
 }
@@ -176,8 +196,9 @@ export async function passwordMatches(
   password: string,
 ): Promise<boolean> {
   const context = await auth.$context;
-  const credential =
-    await context.internalAdapter.findCredentialAccount(authUserId);
+  const credential = await context.internalAdapter
+    .findCredentialAccount(authUserId)
+    .catch(rethrowAuthError);
   const hash = credential?.password;
   if (typeof hash !== 'string' || hash === '') return false;
   return context.password.verify({ hash, password });

@@ -16,7 +16,8 @@
  * nothing to do, so an interrupted run completes on the next start.
  */
 import type { DocumentService } from '@notesapp/core';
-import pg from 'pg';
+import type pg from 'pg';
+import { withMigrationSession } from './migration-session.ts';
 
 /** What one run of the migration did. */
 export type NoteDocumentMigrationResult = {
@@ -32,13 +33,11 @@ type NoteRow = {
 
 /** Starts the document of each note that has none, from its last live text. */
 export async function migrateNoteDocuments(
-  databaseUrl: string,
+  database: string | pg.PoolClient,
   documents: DocumentService,
 ): Promise<NoteDocumentMigrationResult> {
-  const client = new pg.Client({ connectionString: databaseUrl });
-  await client.connect();
-  let startedNotes = 0;
-  try {
+  return withMigrationSession(database, async (client) => {
+    let startedNotes = 0;
     const notes = await client.query<NoteRow>(`
       select f.workspace_id, f.id as file_id, f.head_revision_id
       from files f
@@ -95,8 +94,6 @@ export async function migrateNoteDocuments(
       );
       startedNotes += written.rowCount ?? 0;
     }
-  } finally {
-    await client.end();
-  }
-  return { startedNotes };
+    return { startedNotes };
+  });
 }

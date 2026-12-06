@@ -723,6 +723,8 @@ export type TransactOptions = {
    * if a caller marks a callback incorrectly.
    */
   readonly readOnly?: true;
+  /** A changeset updates many rows. A bulk read can return several documents. */
+  readonly workload?: 'changeset' | 'bulkRead';
 };
 
 /** Opens one workspace transaction for a verified actor. */
@@ -749,7 +751,7 @@ export type WorkspaceStore = {
 
 /** The kind of infrastructure failure that an adapter reports. */
 export type OperationalErrorKind =
-  'unavailable' | 'timeout' | 'serialization' | 'unexpected';
+  'unavailable' | 'capacity' | 'timeout' | 'serialization' | 'unexpected';
 
 /**
  * An infrastructure failure, such as an unreachable database or a lock

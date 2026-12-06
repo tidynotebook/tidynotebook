@@ -21,8 +21,10 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
   configureClient,
   createFile,
@@ -59,6 +61,7 @@ import {
   sessionAllowedBy,
 } from '@notesapp/server';
 import {
+  attachmentKey,
   createDocumentService,
   openAttachmentStore,
   openFileObjectStore,
@@ -68,6 +71,7 @@ import {
 import { isSafeMathStyle, renderMarkdown } from '@notesapp/markdown';
 import sharp from 'sharp';
 import { createDisposableDatabase } from './support/database.ts';
+import { createTestBucket } from './support/object-store.ts';
 import { LogRecorder, startTestServer } from './support/server.ts';
 
 const root = resolve(fileURLToPath(import.meta.url), '../../..');
@@ -121,9 +125,6 @@ const content = openWorkspaceStore(
 const attachments = openAttachmentStore(
   database.runtimeUrl,
   openFileObjectStore(storageRoot),
-  {
-    poolSize: 4,
-  },
 );
 
 /** The environment of this test deployment. */
@@ -235,7 +236,7 @@ const workspaceId = listed.data?.workspaces[0]?.workspaceId ?? '';
 assert.match(workspaceId, /^[0-9a-f-]{36}$/);
 
 /** Uploads one picture and gives it a stored path and a revision. */
-async function publishPicture(path: string): Promise<string> {
+async function publishPicture(path: string) {
   const bytes = await sharp({
     create: {
       width: 8,
@@ -266,7 +267,7 @@ async function publishPicture(path: string): Promise<string> {
     },
   });
   assert.equal(responseOf(finalized.response).status, 200);
-  return revisionId;
+  return { revisionId, digest: object.digest, bytes };
 }
 
 /** Writes one note and answers its identifier. */
@@ -287,7 +288,8 @@ async function writeNote(path: string, text: string): Promise<string> {
   return fileId;
 }
 
-const pictureRevision = await publishPicture('attachments/photo.png');
+const picture = await publishPicture('attachments/photo.png');
+const pictureRevision = picture.revisionId;
 
 const secretNoteId = await writeNote(
   'notes/salary/2026.md',
@@ -802,6 +804,92 @@ await test('a picture of a note in scope travels to a reader', async () => {
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('content-type'), 'image/png');
   assert.equal(response.headers.get('cache-control'), 'private, no-store');
+});
+
+await test('five slow S3 image reads leave a connection for an upload metadata save', async (t) => {
+  const bucket = await createTestBucket();
+  t.after(() => bucket.destroy());
+  const key = attachmentKey(workspaceId, picture.digest);
+  await bucket.store.write(
+    key,
+    Readable.from([picture.bytes]),
+    picture.bytes.length,
+  );
+  const entered = Promise.withResolvers<boolean>();
+  const release = Promise.withResolvers<void>();
+  let waiting = 0;
+  let deleteBeforeRead = false;
+  const read = attachments.objects.read.bind(attachments.objects);
+  t.mock.method(attachments.objects, 'read', async (name: string) => {
+    if (name !== key) return read(name);
+    if (deleteBeforeRead) await bucket.store.remove(name);
+    const stream = await bucket.store.read(name);
+    if (++waiting === 5) entered.resolve(true);
+    await release.promise;
+    return stream;
+  });
+  const requests = Promise.allSettled(
+    Array.from({ length: 5 }, () =>
+      getPublishedAttachment({
+        path: {
+          token: folder.token,
+          fileId: dayOneId,
+          revisionId: pictureRevision,
+        },
+        signal: AbortSignal.timeout(10_000),
+      }),
+    ),
+  );
+  try {
+    assert.equal(
+      await Promise.race([entered.promise, delay(5000, false, { ref: false })]),
+      true,
+      'five published image reads did not reach S3',
+    );
+    const upload = await uploadAttachment({
+      headers: owner(),
+      path: { workspaceId },
+      body: {
+        file: new File([picture.bytes], 'overlapping.png', {
+          type: 'image/png',
+        }),
+      },
+      signal: AbortSignal.timeout(5000),
+    });
+    assert.equal(
+      responseOf(upload.response).status,
+      201,
+      JSON.stringify(upload.error),
+    );
+    assert.ok(upload.data?.objectId);
+  } finally {
+    release.resolve();
+    await requests;
+  }
+  for (const result of await requests) {
+    if (result.status === 'rejected') throw result.reason;
+    assert.equal(responseOf(result.value.response).status, 200);
+    assert.ok(result.value.data instanceof Blob);
+    assert.deepEqual(
+      Buffer.from(await result.value.data.arrayBuffer()),
+      picture.bytes,
+    );
+  }
+  await t.test(
+    'an image deleted after metadata lookup returns 404',
+    async () => {
+      deleteBeforeRead = true;
+      const missing = await getPublishedAttachment({
+        path: {
+          token: folder.token,
+          fileId: dayOneId,
+          revisionId: pictureRevision,
+        },
+      });
+      assert.equal(responseOf(missing.response).status, 404);
+      assert.equal(problemCode(missing.error), 'published_link_unavailable');
+    },
+  );
 });
 
 await test('a picture named through a note outside the scope is refused', async () => {

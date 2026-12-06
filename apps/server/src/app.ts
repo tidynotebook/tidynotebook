@@ -105,6 +105,7 @@ import {
   classifyError,
   createProblem,
   problemMediaType,
+  storageRetryAfterSeconds,
   AttemptsExceededError,
 } from './plugins/problem.ts';
 import {
@@ -655,6 +656,8 @@ export async function createAppWithHandlers(
         operationId: id ?? null,
         errorName: errorName(error),
       });
+    if (code === 'storage_unavailable')
+      reply.header('retry-after', storageRetryAfterSeconds);
     if (await answerProtocolError(request, reply, status)) return;
     await reply
       .status(status)
@@ -893,9 +896,6 @@ async function composeApp(
     },
   );
   opened.push(() => Promise.resolve(objects.close()));
-  // The database probes read through the pool that serves the workspace
-  // traffic, so a probe that an orchestrator repeats forever opens no
-  // connection of its own and proves the path that a request takes.
   const probes = options?.probes ?? [
     configurationProbe(config),
     storageProbe(config.storageRoot, objects),
