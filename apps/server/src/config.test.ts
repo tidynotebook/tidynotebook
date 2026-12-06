@@ -803,6 +803,19 @@ await test('the list of every variable names each one once', () => {
   );
 });
 
+await test('archive intake is enabled by default and can be disabled for rollout', () => {
+  assert.equal(loadServerConfig(valid).archiveIntakeV2, true);
+  assert.equal(
+    loadServerConfig(environment({ NOTESAPP_ARCHIVE_INTAKE_V2: 'off' }))
+      .archiveIntakeV2,
+    false,
+  );
+  assert.throws(
+    () => loadServerConfig(environment({ NOTESAPP_ARCHIVE_INTAKE_V2: 'auto' })),
+    /NOTESAPP_ARCHIVE_INTAKE_V2/,
+  );
+});
+
 /** The settings of an S3 compatible store, with its key pair. */
 const s3: Record<string, string> = {
   NOTESAPP_OBJECT_STORE: 's3',

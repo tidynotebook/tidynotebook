@@ -17,7 +17,7 @@ import {
 } from './workspace-store/task-projections.ts';
 
 export type TaskArchive = {
-  read(): AsyncGenerator<Buffer>;
+  read(signal?: AbortSignal): AsyncGenerator<Buffer>;
   close(): Promise<void>;
 };
 
@@ -160,7 +160,8 @@ export async function openTaskArchive(
   }
   let closed = false;
   return {
-    async *read() {
+    async *read(signal) {
+      signal?.throwIfAborted();
       await client
         .query('move absolute 0 in export_tasks')
         .catch((error: unknown) => {
@@ -168,8 +169,10 @@ export async function openTaskArchive(
         });
       let section = 1;
       let first = true;
+      signal?.throwIfAborted();
       yield Buffer.from('{"tasks":[');
       for (;;) {
+        signal?.throwIfAborted();
         const page = await client
           .query<{ section: number; value: string }>(
             'fetch forward 64 from export_tasks',
@@ -188,6 +191,7 @@ export async function openTaskArchive(
           pieces.push(row.value);
           first = false;
         }
+        signal?.throwIfAborted();
         if (pieces.length) yield Buffer.from(pieces.join(''));
         if (page.rows.length < 64) break;
       }

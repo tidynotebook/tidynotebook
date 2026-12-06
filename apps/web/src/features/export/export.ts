@@ -97,6 +97,10 @@ const importRefusals: Readonly<Record<string, string>> = {
     'The zip file can hold only Markdown files and images. Remove the other files and import again.',
   storage_full:
     'The server has no room for this zip file now. Try again later, or ask the administrator for more room.',
+  storage_unavailable:
+    'The server storage is temporarily unavailable. Try the import again.',
+  import_commit_unknown:
+    'The server could not confirm which files were saved. Check the workspace before you import again.',
   // Record 0193. The cap holds until the next month in UTC.
   storage_busy:
     'The file storage of this server is busy this month. Imports start again next month. You can still write and save notes.',
@@ -118,7 +122,9 @@ export function importRefusalMessage(error: unknown): string {
   // The server states how many files came in, or which note it refused and
   // why, which only it knows.
   if (
-    (code === 'import_incomplete' || code === 'unrenderable_note') &&
+    (code === 'import_incomplete' ||
+      code === 'import_commit_unknown' ||
+      code === 'unrenderable_note') &&
     problemDetail(error) !== ''
   )
     return problemDetail(error);
@@ -323,8 +329,8 @@ async function downloadsPaused(): Promise<boolean> {
 /**
  * The waits before each new try of a completion that a busy server refused.
  *
- * The server keeps the parts when it refuses a completion because another
- * import or export runs (record 0170), so the import tries again a few times
+ * The server keeps the upload when it is busy or storage is temporarily
+ * unavailable before the first write, so the import tries again a few times
  * before it gives up, and a short wait never costs the person the upload of
  * a large zip file.
  */
@@ -332,15 +338,14 @@ export const completionRetryDelaysMs: readonly number[] = [
   5_000, 10_000, 20_000,
 ];
 
-/**
- * Whether a refusal of the completion passes when another archive job ends.
- *
- * A server with no room (`storage_full`) does not gain room in seconds, and
- * every other refusal names the zip file, so only these two wait.
- */
+/** Whether the server keeps the upload for another completion. */
 export function completionRefusalPasses(error: unknown): boolean {
   const code = problemCode(error);
-  return code === 'archive_job_running' || code === 'archive_jobs_busy';
+  return (
+    code === 'archive_job_running' ||
+    code === 'archive_jobs_busy' ||
+    code === 'storage_unavailable'
+  );
 }
 
 /**
@@ -380,9 +385,8 @@ function waitFor(milliseconds: number): Promise<void> {
  * a proxy in front of the server refuses a large body (record 0192). Each
  * part is a slice of the file, so the browser never holds the whole archive
  * in memory, and the completion reads it on the server. A completion that a
- * busy server refused tries again, by `completeWithRetries`. When a part or
- * the completion fails for good, the import is removed at once, so its parts
- * do not hold the storage of the server.
+ * busy server refused tries again, by `completeWithRetries`. A failed part
+ * abandons the upload. The server keeps the staged ZIP for retries after join.
  */
 export async function importAll(
   workspaceId: string,
@@ -415,6 +419,6 @@ export async function importAll(
     waitFor,
   );
   if (answer.error !== undefined || answer.data === undefined)
-    return abandon(answer.error);
+    throw refuseImport(answer.error);
   return answer.data;
 }

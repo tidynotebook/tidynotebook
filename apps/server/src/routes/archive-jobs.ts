@@ -15,12 +15,17 @@
  * together never both count the same room.
  */
 import { randomUUID } from 'node:crypto';
+import type { ArchiveJobFence } from '@notesapp/core';
 import type { FastifyReply } from 'fastify';
 import {
   CoordinationLockTimeoutError,
+  type ArchiveDelete,
   type CoordinationHandle,
 } from '@notesapp/storage-server';
-import { ArchiveJobRefusedError } from '../plugins/problem.ts';
+import {
+  ArchiveJobLeaseLostError,
+  ArchiveJobRefusedError,
+} from '../plugins/problem.ts';
 
 /** How many archive jobs one account runs at once. */
 export const archiveJobsPerAccount = 1;
@@ -37,13 +42,20 @@ const reservationTtlMs = 60_000;
 /** How often a running job renews its reservation. */
 const renewalMs = 20_000;
 
-/** One running job. Its release is safe to call more than once. */
-export type ArchiveJobLease = {
+const renewalRetryMs = 1_000;
+
+// PostgreSQL owns the lease for as long as the job's generation exists.
+// Expiry permits takeover, but a workspace transaction holds the row until it
+// ends. The local deadline stops I/O that runs outside that transaction.
+export type ArchiveJobLease = ArchiveJobFence & {
   /**
    * The most bytes that the other running jobs may write to the storage
    * volume, at the time of the reservation.
    */
   readonly otherDiskBytes: number;
+  readonly signal: AbortSignal;
+  readonly assertHeld: () => void;
+  readonly clean: (run: () => Promise<void>) => Promise<void>;
   readonly release: () => Promise<void>;
 };
 
@@ -54,6 +66,7 @@ export type ArchiveJobLease = {
  * body of an import, and nothing for an export.
  */
 export type ArchiveJobs = {
+  readonly finishArchiveDelete: (entry: ArchiveDelete) => Promise<void>;
   readonly reserve: (
     accountId: string,
     diskBytes: number,
@@ -76,10 +89,13 @@ export function coordinatedArchiveJobs(
     | 'reserveArchiveJob'
     | 'renewArchiveJob'
     | 'releaseArchiveJob'
+    | 'cleanArchiveJob'
+    | 'finishArchiveDelete'
     | 'runSerialized'
   >,
 ): ArchiveJobs {
   return {
+    finishArchiveDelete: (entry) => coordination.finishArchiveDelete(entry),
     async serializeImportStart(accountId, run) {
       try {
         return await coordination.runSerialized(
@@ -97,6 +113,7 @@ export function coordinatedArchiveJobs(
     },
     reserve: async (accountId, diskBytes) => {
       const id = randomUUID();
+      const requestedAt = performance.now();
       const reservation = await coordination.reserveArchiveJob(
         id,
         accountId,
@@ -117,19 +134,90 @@ export function coordinatedArchiveJobs(
           'archive_jobs_busy',
           'The server runs as many imports and exports as it can now. Try again in a minute.',
         );
-      const renewal = setInterval(() => {
-        void coordination.renewArchiveJob(id, reservationTtlMs).catch(() => {
-          // A renewal that fails lets the reservation expire, which frees it.
-        });
-      }, renewalMs);
-      renewal.unref();
+      const controller = new AbortController();
+      const { signal } = controller;
+      let confirmedUntil = requestedAt + reservationTtlMs;
+      let renewal: NodeJS.Timeout | undefined;
+      let expiry: NodeJS.Timeout | undefined;
       let released = false;
+      let retryMs = renewalRetryMs;
+
+      function stopTimers(): void {
+        clearTimeout(renewal);
+        clearTimeout(expiry);
+      }
+
+      function abortLease(): ArchiveJobLeaseLostError {
+        stopTimers();
+        const error = new ArchiveJobLeaseLostError();
+        controller.abort(error);
+        return error;
+      }
+
+      function lost(): never {
+        throw abortLease();
+      }
+
+      function assertHeld(): void {
+        if (!signal.aborted && performance.now() >= confirmedUntil)
+          abortLease();
+        signal.throwIfAborted();
+      }
+
+      async function renew(): Promise<void> {
+        const startedAt = performance.now();
+        try {
+          assertHeld();
+          const renewed = await coordination.renewArchiveJob(
+            id,
+            reservationTtlMs,
+          );
+          if (released || signal.aborted) return;
+          assertHeld();
+          if (!renewed) {
+            abortLease();
+            return;
+          }
+          retryMs = renewalRetryMs;
+          schedule(startedAt);
+        } catch {
+          if (released || signal.aborted) return;
+          renewal = setTimeout(() => void renew(), retryMs).unref();
+          retryMs = Math.min(retryMs * 2, 5_000);
+        }
+      }
+
+      function schedule(startedAt: number): void {
+        // PostgreSQL can start the lease before its answer reaches this server.
+        confirmedUntil = startedAt + reservationTtlMs;
+        const elapsed = performance.now() - startedAt;
+        if (elapsed >= reservationTtlMs) {
+          abortLease();
+          return;
+        }
+        clearTimeout(expiry);
+        expiry = setTimeout(
+          abortLease,
+          Math.ceil(reservationTtlMs - elapsed),
+        ).unref();
+        renewal = setTimeout(
+          () => void renew(),
+          Math.max(0, renewalMs - elapsed),
+        ).unref();
+      }
+
+      schedule(requestedAt);
       return {
+        id,
         otherDiskBytes: reservation.otherDiskBytes,
+        signal,
+        assertHeld,
+        lost,
+        clean: (run) => coordination.cleanArchiveJob(id, accountId, run),
         release: async () => {
           if (released) return;
           released = true;
-          clearInterval(renewal);
+          stopTimers();
           await coordination.releaseArchiveJob(id);
         },
       };

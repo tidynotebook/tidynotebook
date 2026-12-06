@@ -13,12 +13,20 @@
  */
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import fs, { mkdtemp, rm } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 import test from 'node:test';
 import {
+  CompleteMultipartUploadCommand,
+  S3Client,
+  S3ServiceException,
+} from '@aws-sdk/client-s3';
+import {
+  completeWorkspaceImport,
   createWorkspace,
   finalizeAttachment,
   getAccount,
@@ -34,11 +42,18 @@ import { bootstrapOwner, createApp, loadServerConfig } from '@notesapp/server';
 import {
   accountImportPrefix,
   attachmentKey,
+  createDocumentService,
+  importKey,
   openFileObjectStore,
+  provisionWorkspace,
+  runMigrations,
+  testAuthPassword,
+  testRuntimePassword,
   type ObjectStore,
 } from '@notesapp/storage-server';
 import sharp from 'sharp';
-import { createDisposableDatabase } from './support/database.ts';
+import { createDisposableDatabase, openSession } from './support/database.ts';
+import { migrationsBefore } from './support/earlier-schema.ts';
 import { importArchive } from './support/import.ts';
 import { createTestBucket, type TestBucket } from './support/object-store.ts';
 import { storedArchive } from './support/zip.ts';
@@ -57,7 +72,11 @@ function cookieHeader(values: readonly string[]): string {
     .join('; ');
 }
 
-const database = await createDisposableDatabase();
+const earlier = await migrationsBefore('0070_archive_job_fence');
+const database = await createDisposableDatabase({
+  migrationsFolder: earlier.folder,
+});
+await earlier.remove();
 const folders: string[] = [];
 
 /** A folder that the end of the file removes. */
@@ -103,7 +122,7 @@ async function instance(env: Record<string, string>): Promise<{
 // every instance of the installation.
 const ownerEmail = 'instances-owner@notes.invalid';
 const ownerPassword = 'a-strong-instances-password';
-await bootstrapOwner({
+const { accountId: ownerId } = await bootstrapOwner({
   config: loadServerConfig(environment(await folder('owner'), {})),
   email: ownerEmail,
   name: 'InstancesOwner',
@@ -112,6 +131,42 @@ await bootstrapOwner({
 
 const bucket: TestBucket = await createTestBucket();
 const sharedRoot = await folder('shared-store');
+const fileStore = openFileObjectStore(sharedRoot);
+const legacyWorkspaceId = randomUUID();
+const legacyRevision = await openSession(database.runtimeUrl);
+try {
+  assert.deepEqual(
+    await legacyRevision.query('select notesapp_schema_version() as version'),
+    [{ version: 70 }],
+  );
+} finally {
+  await legacyRevision.close();
+}
+await provisionWorkspace(database.migrationUrl, {
+  workspaceId: legacyWorkspaceId,
+  name: 'Legacy imports',
+  members: [{ accountId: ownerId, role: 'owner' }],
+});
+const legacyImports = { filesystem: randomUUID(), s3: randomUUID() };
+for (const [store, kind] of [
+  [fileStore, 'filesystem'],
+  [bucket.store, 's3'],
+] as const) {
+  // A schema 70 replica creates only the storage record and upload parts.
+  const key = importKey(legacyWorkspaceId, ownerId, legacyImports[kind]);
+  const archive = storedArchive([[`${kind}-legacy.md`, '# Legacy\n']]);
+  await store.startUpload(key, archive.length);
+  assert.equal(
+    await store.writePart(key, 1, Readable.from([archive]), archive.length),
+    true,
+  );
+}
+await runMigrations({
+  databaseUrl: database.migrationUrl,
+  documents: createDocumentService(),
+  runtimePassword: testRuntimePassword,
+  authPassword: testAuthPassword,
+});
 
 /** The two pairs: one on a shared directory, one on an S3 bucket. */
 const pairs = [
@@ -119,7 +174,7 @@ const pairs = [
     kind: 'filesystem',
     one: await instance(environment(sharedRoot, {})),
     two: await instance(environment(sharedRoot, {})),
-    store: openFileObjectStore(sharedRoot),
+    store: fileStore,
   },
   {
     kind: 's3',
@@ -177,6 +232,252 @@ async function holds(store: ObjectStore, key: string): Promise<boolean> {
 }
 
 for (const pair of pairs) {
+  await test(`${pair.kind}: a new replica completes an upload staged on schema 70`, async () => {
+    const importId = legacyImports[pair.kind];
+    const answer = await completeWorkspaceImport({
+      baseUrl: pair.two.baseUrl,
+      headers,
+      path: { workspaceId: legacyWorkspaceId, importId },
+    });
+    assert.equal(responseOf(answer.response).status, 200);
+    assert.equal(answer.data?.notes, 1);
+  });
+
+  if (pair.kind === 'filesystem') {
+    for (const [phase, code] of [
+      ['directory', 'ETIMEDOUT'],
+      ['entry', 'ETIMEDOUT'],
+      ['directory', 'ESTALE'],
+      ['entry', 'ESTALE'],
+    ] as const) {
+      await test(`a local ZIP ${phase} read failure (${code}) keeps the upload available for retry`, async (t) => {
+        const workspaceId = await newWorkspace(
+          pair.one.baseUrl,
+          `ZIP ${phase} ${code}`,
+        );
+        const archive = storedArchive([[`${phase}.md`, '# Retry\n']]);
+        const started = await startWorkspaceImport({
+          baseUrl: pair.one.baseUrl,
+          headers,
+          path: { workspaceId },
+          body: { size: archive.length },
+        });
+        assert.ok(started.data);
+        const { importId } = started.data;
+        const key = importKey(workspaceId, ownerId, importId);
+        assert.equal(
+          await pair.store.writePart(
+            key,
+            1,
+            Readable.from([archive]),
+            archive.length,
+          ),
+          true,
+        );
+        const failAt =
+          phase === 'directory'
+            ? 0
+            : 30 + archive.readUInt16LE(26) + archive.readUInt16LE(28);
+        const open = fs.open;
+        let readFailed = false;
+        t.mock.method(fs, 'open', async (...args: Parameters<typeof open>) => {
+          const handle = await open(...args);
+          if (typeof args[0] !== 'string' || !args[0].includes(`/${importId}/`))
+            return handle;
+          const read: unknown = Reflect.get(handle, 'read');
+          assert.ok(typeof read === 'function');
+          t.mock.method(handle, 'read', (...params: unknown[]) => {
+            if (!readFailed && params[3] === failAt) {
+              readFailed = true;
+              return Promise.reject(
+                Object.assign(new Error('The archive read failed.'), { code }),
+              );
+            }
+            return Reflect.apply(read, handle, params);
+          });
+          return handle;
+        });
+        syncBuiltinESMExports();
+        t.after(() => {
+          t.mock.restoreAll();
+          syncBuiltinESMExports();
+        });
+        const path = { workspaceId, importId };
+        const unavailable = await completeWorkspaceImport({
+          baseUrl: pair.one.baseUrl,
+          headers,
+          path,
+        });
+        assert.equal(responseOf(unavailable.response).status, 503);
+        assert.ok(unavailable.response?.headers.has('retry-after'));
+        assert.equal(readFailed, true);
+        assert.equal(await pair.store.size(key), archive.length);
+        const retried = await completeWorkspaceImport({
+          baseUrl: pair.two.baseUrl,
+          headers,
+          path,
+        });
+        assert.equal(responseOf(retried.response).status, 200);
+        assert.equal(retried.data?.notes, 1);
+      });
+    }
+  }
+  if (pair.kind === 's3') {
+    await test('S3 multipart completion refreshes a replaced part after timing out', async (t) => {
+      const workspaceId = await newWorkspace(
+        pair.one.baseUrl,
+        'S3 replacement',
+      );
+      const original = storedArchive([['part-old.md', '# Archive\n']]);
+      const replacement = storedArchive([['part-new.md', '# Archive\n']]);
+      assert.equal(replacement.length, original.length);
+      const started = await startWorkspaceImport({
+        baseUrl: pair.one.baseUrl,
+        headers,
+        path: { workspaceId },
+        body: { size: original.length },
+      });
+      assert.ok(started.data);
+      const { importId } = started.data;
+      const key = importKey(workspaceId, ownerId, importId);
+      assert.equal(
+        await pair.store.writePart(
+          key,
+          1,
+          Readable.from([original]),
+          original.length,
+        ),
+        true,
+      );
+      const send: unknown = Reflect.get(S3Client.prototype, 'send');
+      assert.ok(typeof send === 'function');
+      let timedOut = false;
+      t.mock.method(
+        S3Client.prototype,
+        'send',
+        function (this: S3Client, ...args: unknown[]) {
+          if (
+            !timedOut &&
+            args[0] instanceof CompleteMultipartUploadCommand &&
+            args[0].input.Key === key
+          ) {
+            timedOut = true;
+            throw new S3ServiceException({
+              name: 'RequestTimeout',
+              $fault: 'client',
+              $metadata: { httpStatusCode: 400 },
+            });
+          }
+          return Reflect.apply(send, this, args);
+        },
+      );
+      const path = { workspaceId, importId };
+      const unavailable = await completeWorkspaceImport({
+        baseUrl: pair.one.baseUrl,
+        headers,
+        path,
+      });
+      assert.equal(responseOf(unavailable.response).status, 503);
+      assert.equal(timedOut, true);
+      assert.equal(
+        await pair.store.writePart(
+          key,
+          1,
+          Readable.from([replacement]),
+          replacement.length,
+        ),
+        true,
+      );
+      const retried = await completeWorkspaceImport({
+        baseUrl: pair.two.baseUrl,
+        headers,
+        path,
+      });
+      assert.equal(responseOf(retried.response).status, 200);
+      const files = await listFiles({
+        baseUrl: pair.one.baseUrl,
+        headers,
+        path: { workspaceId },
+      });
+      assert.ok(files.data?.files.some((file) => file.path === 'part-new.md'));
+      assert.ok(!files.data?.files.some((file) => file.path === 'part-old.md'));
+    });
+  }
+
+  await test(`${pair.kind}: rollout mode completes a legacy upload and honors new state`, async (t) => {
+    const root =
+      pair.kind === 'filesystem' ? sharedRoot : await folder('rollout');
+    const storeEnv = pair.kind === 's3' ? bucket.environment : {};
+    const legacy = await instance(
+      environment(root, { ...storeEnv, NOTESAPP_ARCHIVE_INTAKE_V2: 'off' }),
+    );
+    t.after(() => legacy.app.close());
+    const workspaceId = await newWorkspace(
+      legacy.baseUrl,
+      `Rollout ${pair.kind}`,
+    );
+    const archive = storedArchive([['legacy-rollout.md', '# Rollout\n']]);
+    const started = await startWorkspaceImport({
+      baseUrl: legacy.baseUrl,
+      headers,
+      path: { workspaceId },
+      body: { size: archive.length },
+    });
+    assert.ok(started.data);
+    const { importId } = started.data;
+    const key = importKey(workspaceId, ownerId, importId);
+    // Schema 70 sends a part using the original storage upload record.
+    assert.equal(
+      await pair.store.writePart(
+        key,
+        1,
+        Readable.from([archive]),
+        archive.length,
+      ),
+      true,
+    );
+    const path = { workspaceId, importId };
+    const completed = await completeWorkspaceImport({
+      baseUrl: legacy.baseUrl,
+      headers,
+      path,
+    });
+    assert.equal(responseOf(completed.response).status, 200);
+    assert.equal(completed.data?.notes, 1);
+    assert.equal(await pair.store.declaredSize(key), null);
+    assert.equal(await pair.store.size(key), null);
+    const repeated = await completeWorkspaceImport({
+      baseUrl: pair.one.baseUrl,
+      headers,
+      path,
+    });
+    assert.equal(responseOf(repeated.response).status, 404);
+
+    const current = await importArchive({
+      headers,
+      path: { workspaceId },
+      body: {
+        file: new Blob([
+          storedArchive([['current-rollout.md', '# Current\n']]),
+        ]),
+      },
+      route: {
+        start: pair.one.baseUrl,
+        part: () => legacy.baseUrl,
+        complete: pair.two.baseUrl,
+      },
+    });
+    assert.equal(responseOf(current.response).status, 200);
+    assert.ok(current.importId);
+    const saved = await completeWorkspaceImport({
+      baseUrl: legacy.baseUrl,
+      headers,
+      path: { workspaceId, importId: current.importId },
+    });
+    assert.equal(responseOf(saved.response).status, 200);
+    assert.deepEqual(saved.data, current.data);
+  });
+
   await test(`${pair.kind}: readiness reads the object store`, async () => {
     for (const target of [pair.one, pair.two]) {
       const ready = await getReadiness({ baseUrl: target.baseUrl });
@@ -237,7 +538,23 @@ for (const pair of pairs) {
       );
   });
 
-  await test(`${pair.kind}: an import sends its parts to both instances`, async () => {
+  await test(`${pair.kind}: an import sends its parts to both instances`, async (t) => {
+    if (pair.kind === 'filesystem') {
+      const open = fs.open;
+      t.mock.method(fs, 'open', (...args: Parameters<typeof open>) => {
+        if (
+          typeof args[0] === 'string' &&
+          args[0].startsWith(join(sharedRoot, 'tmp', 'import-'))
+        )
+          throw new Error('A local import must use the archive handle.');
+        return open(...args);
+      });
+      syncBuiltinESMExports();
+      t.after(() => {
+        t.mock.restoreAll();
+        syncBuiltinESMExports();
+      });
+    }
     const workspaceId = await newWorkspace(
       pair.two.baseUrl,
       `Import ${pair.kind}`,
@@ -297,13 +614,27 @@ for (const pair of pairs) {
         )
       ).equals(picture),
     );
-    // The import leaves nothing under staging once it ends.
+    const { importId } = imported;
+    assert.ok(importId);
+    const prefix = `${accountImportPrefix(ownerId)}${workspaceId}/`;
     const staged: string[] = [];
-    for await (const item of pair.store.list('staging/')) staged.push(item.key);
-    assert.deepEqual(
-      staged.filter((key) => key.includes(workspaceId)),
-      [],
+    for await (const object of pair.store.list(prefix)) staged.push(object.key);
+    assert.deepEqual(staged, []);
+    assert.equal(
+      await pair.store.declaredSize(importKey(workspaceId, ownerId, importId)),
+      null,
     );
+    // Both instances can repeat completion after the stored upload is removed.
+    for (const target of [pair.one, pair.two]) {
+      const repeated: Awaited<ReturnType<typeof completeWorkspaceImport>> =
+        await completeWorkspaceImport({
+          baseUrl: target.baseUrl,
+          headers,
+          path: { workspaceId, importId },
+        });
+      assert.equal(responseOf(repeated.response).status, 200);
+      assert.deepEqual(repeated.data, imported.data);
+    }
   });
 
   await test(`${pair.kind}: starts at once on both instances leave one open import`, async () => {

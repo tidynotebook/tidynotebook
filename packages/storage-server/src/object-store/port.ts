@@ -13,6 +13,7 @@
  * uses, so an installation moves between the two adapters by copying files.
  */
 import type { Readable } from 'node:stream';
+import type { FileHandle } from 'node:fs/promises';
 
 /** One object of the store and when it was last written. */
 export type StoredObject = {
@@ -30,11 +31,7 @@ export type PendingUpload = {
 export type StoredPart = {
   readonly partNumber: number;
   readonly size: number;
-  /**
-   * What names this one write of the part: the entity tag of an S3 store,
-   * the size and the time of the file of a file store. A part sent again
-   * has another tag.
-   */
+  /** The S3 entity tag or file-store digest that identifies the part bytes. */
   readonly tag: string;
 };
 
@@ -45,7 +42,14 @@ export type UploadCompletion =
   /** No upload of the key is open. */
   | 'missing'
   /** A part is not the part that the caller checked: it was sent again. */
-  | 'changed';
+  | 'changed'
+  /** The joined object does not match any recorded part list. */
+  | 'corrupt';
+
+export type UploadCompletionOptions = {
+  readonly legacy?: boolean;
+  readonly previousParts?: readonly (readonly StoredPart[])[];
+};
 
 /** Which adapter answers. */
 export type ObjectStoreKind = 'filesystem' | 's3';
@@ -62,10 +66,26 @@ export type ObjectStore = {
   write(key: string, body: Readable, size: number): Promise<void>;
 
   /** A stream of the object, or `null` when the store holds none. */
-  read(key: string): Promise<Readable | null>;
+  read(key: string, signal?: AbortSignal): Promise<Readable | null>;
+
+  /** Opens an immutable local object for random reads. The caller closes it. */
+  readonly openLocalArchive?: (
+    key: string,
+    signal?: AbortSignal,
+  ) => Promise<FileHandle | null>;
 
   /** The bytes of the object, or `null` when the store holds none. */
-  size(key: string): Promise<number | null>;
+  size(key: string, signal?: AbortSignal): Promise<number | null>;
+
+  /** Copies an immutable source to a new key. A retry can leave an earlier copy in flight. */
+  copy(
+    from: string,
+    to: string,
+    signal?: AbortSignal,
+  ): Promise<{
+    readonly copied: boolean;
+    readonly settled: boolean;
+  }>;
 
   /**
    * Moves the object at `from` to `to`.
@@ -92,8 +112,7 @@ export type ObjectStore = {
   startUpload(key: string, size: number): Promise<void>;
 
   /**
-   * The size that the open upload of `key` declared at its start, or `null`
-   * when no upload of `key` is open.
+   * The declared size while the upload record exists, including after a join.
    */
   declaredSize(key: string): Promise<number | null>;
 
@@ -110,21 +129,30 @@ export type ObjectStore = {
   ): Promise<boolean>;
 
   /** The parts of the open upload of `key`, or `null` when none is open. */
-  listParts(key: string): Promise<readonly StoredPart[] | null>;
+  listParts(
+    key: string,
+    signal?: AbortSignal,
+  ): Promise<readonly StoredPart[] | null>;
 
   /**
-   * Joins exactly `parts`, which the caller read with `listParts` and
-   * checked, in the order of their numbers, into the object at `key`. A part
-   * that another write replaced since then answers `changed` and joins
-   * nothing. The parts stay until the object is whole.
+   * Creates the immutable intake object at `key` from the recorded `parts`,
+   * in part-number order. An existing object must match those parts before
+   * it can be reused. The intake and upload marker keep their original keys
+   * so older replicas can find them. The caller publishes and cleans up its
+   * lease-generation copy separately from the shared intake.
    */
   completeUpload(
     key: string,
     parts: readonly StoredPart[],
+    signal?: AbortSignal,
+    options?: UploadCompletionOptions,
   ): Promise<UploadCompletion>;
 
   /** Removes the open upload of `key` and its parts, when there is one. */
   abortUpload(key: string): Promise<void>;
+  uploadSession(key: string, signal?: AbortSignal): Promise<string | null>;
+  abortUploadSession(key: string, sessionId: string | null): Promise<void>;
+  removeUploadMarker(key: string): Promise<void>;
 
   /** Every open upload whose key starts with `prefix`. */
   listUploads(prefix: string): AsyncIterable<PendingUpload>;

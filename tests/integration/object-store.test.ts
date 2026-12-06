@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import {
+import fs, {
   mkdir,
   mkdtemp,
   readdir,
@@ -17,15 +17,20 @@ import {
   rm,
   writeFile,
 } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import { createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+import { CompleteMultipartUploadCommand, S3Client } from '@aws-sdk/client-s3';
 import {
+  accountImportPrefix,
   attachmentKey,
   BodyLengthError,
   importKey,
+  importAttemptKey,
   openFileObjectStore,
   openS3ObjectStore,
   probePrefix,
@@ -147,6 +152,45 @@ async function portContract(
   );
 
   await t.test(
+    'archive generation copies survive deletion of another generation',
+    async () => {
+      const account = randomUUID();
+      const upload = randomUUID();
+      const source = importKey(workspaceId, account, upload);
+      const first = importAttemptKey(
+        workspaceId,
+        account,
+        upload,
+        randomUUID(),
+      );
+      const second = importAttemptKey(
+        workspaceId,
+        account,
+        upload,
+        randomUUID(),
+      );
+      await store.write(source, Readable.from([Buffer.from('zip')]), 3);
+      assert.deepEqual(await store.copy(source, first), {
+        copied: true,
+        settled: true,
+      });
+      assert.deepEqual(await store.copy(source, second), {
+        copied: true,
+        settled: true,
+      });
+      await store.remove(first);
+      assert.equal((await bytesOf(await store.read(second))).toString(), 'zip');
+      assert.equal((await bytesOf(await store.read(source))).toString(), 'zip');
+      await store.remove(source);
+      assert.deepEqual(await store.copy(source, first), {
+        copied: false,
+        settled: true,
+      });
+      await store.remove(second);
+    },
+  );
+
+  await t.test(
     'a listing and a removal by prefix stay inside the prefix',
     async () => {
       const other = randomUUID();
@@ -216,16 +260,29 @@ async function portContract(
       );
       const open = await keysOf(store.listUploads('staging/'));
       assert.ok(open.includes(key));
-      assert.equal(await store.completeUpload(key, parts), 'completed');
+      const lease = new AbortController();
+      assert.equal(
+        await store.completeUpload(key, parts, lease.signal),
+        'completed',
+      );
+      lease.abort();
       assert.equal(await store.listParts(key), null);
-      assert.equal(await store.declaredSize(key), null);
-      assert.ok(!(await keysOf(store.listUploads('staging/'))).includes(key));
+      assert.equal(await store.declaredSize(key), first.length + last.length);
+      assert.ok((await keysOf(store.listUploads('staging/'))).includes(key));
+      assert.equal(
+        await store.writePart(key, 1, Readable.from([Buffer.from('late')]), 4),
+        false,
+      );
+      assert.equal(await store.completeUpload(key, parts), 'completed');
       const joined = await bytesOf(await store.read(key));
       assert.equal(joined.length, first.length + last.length);
       assert.ok(joined.subarray(0, first.length).equals(first));
       assert.equal(joined.subarray(first.length).toString(), 'the last part');
-      assert.equal(await store.completeUpload(key, parts), 'missing');
+      await store.abortUpload(key);
+      assert.equal(await store.declaredSize(key), null);
+      assert.equal(await store.completeUpload(key, parts), 'completed');
       await store.remove(key);
+      assert.equal(await store.completeUpload(key, parts), 'missing');
     },
   );
 
@@ -364,33 +421,248 @@ await test('a part sent again after the check cannot change the join', async () 
     await store.writePart(key, 2, Readable.from([Buffer.from('two')]), 3);
     const parts = (await store.listParts(key)) ?? [];
     assert.equal(await store.completeUpload(key, parts), 'completed');
-    assert.equal((await readFile(join(root, key))).toString(), 'onetwo');
+    assert.equal((await bytesOf(await store.read(key))).toString(), 'onetwo');
   } finally {
     await rm(root, { recursive: true, force: true });
   }
 });
 
-await test('a join that fails keeps the parts of the file store', async () => {
-  // Review of record 0192. The join removed each part as it went, so a join
-  // that failed, for example on a full disk, lost the first parts, and the
-  // next completion refused the archive.
-  const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-join-'));
+await test(
+  'a replacement part that finishes after the join is refused',
+  { timeout: 5_000 },
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-replace-'));
+    const store = openFileObjectStore(root);
+    const key = importKey(randomUUID(), randomUUID(), randomUUID());
+    const late = new PassThrough();
+    try {
+      await store.startUpload(key, 3);
+      await store.writePart(key, 1, Readable.from([Buffer.from('old')]), 3);
+      const parts = await store.listParts(key);
+      assert.ok(parts);
+      const writing = store.writePart(key, 1, late, 3);
+      try {
+        const signal = AbortSignal.timeout(2_000);
+        while ((await readdir(join(root, 'tmp'))).length === 0)
+          await delay(5, undefined, { signal });
+        assert.equal(await store.completeUpload(key, parts), 'completed');
+      } finally {
+        late.end('new');
+      }
+      assert.equal(await writing, false);
+      assert.equal(await store.listParts(key), null);
+      assert.equal(await store.declaredSize(key), 3);
+      assert.equal((await bytesOf(await store.read(key))).toString(), 'old');
+      assert.deepEqual(await readdir(join(root, 'tmp')), []);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
+await test(
+  'a staged file-store join cannot overwrite a newer winning archive',
+  { timeout: 5_000 },
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-join-'));
+    const paused = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    let attempts = 0;
+    const store = openFileObjectStore(root, {
+      async onArchiveStaged() {
+        if (++attempts === 1) {
+          paused.resolve();
+          await resume.promise;
+        }
+      },
+    });
+    try {
+      const key = importKey(randomUUID(), randomUUID(), randomUUID());
+      await store.startUpload(key, 3);
+      await store.writePart(key, 1, Readable.from([Buffer.from('old')]), 3);
+      const first = await store.listParts(key);
+      assert.ok(first);
+      const stale = store.completeUpload(key, first);
+      try {
+        await paused.promise;
+        await store.writePart(key, 1, Readable.from([Buffer.from('new')]), 3);
+        const second = await store.listParts(key);
+        assert.ok(second);
+        assert.equal(await store.completeUpload(key, second), 'completed');
+        assert.equal((await bytesOf(await store.read(key))).toString(), 'new');
+        assert.equal(await readFile(join(root, key), 'utf8'), 'new');
+      } finally {
+        resume.resolve();
+        assert.equal(await stale, 'corrupt');
+      }
+      assert.equal((await bytesOf(await store.read(key))).toString(), 'new');
+      assert.equal(await store.listParts(key), null);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
+await test('prefix removal hides a completed filesystem archive while retaining metadata', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-prefix-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
   const store = openFileObjectStore(root);
+  const accountId = randomUUID();
+  const key = importKey(randomUUID(), accountId, randomUUID());
+  await store.startUpload(key, 3);
+  await store.writePart(key, 1, Readable.from([Buffer.from('zip')]), 3);
+  const parts = await store.listParts(key);
+  assert.ok(parts);
+  assert.equal(await store.completeUpload(key, parts), 'completed');
+  const open = await store.openLocalArchive?.(key);
+  assert.ok(open);
+  await open.close();
+  await store.removePrefix(accountImportPrefix(accountId));
+  assert.equal(await store.read(key), null);
+  assert.equal(await store.size(key), null);
+  assert.equal(await store.declaredSize(key), 3);
+});
+
+await test(
+  'a delayed legacy join cannot overwrite the new filesystem intake',
+  { timeout: 5_000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-legacy-race-'));
+    const paused = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    t.after(async () => {
+      resume.resolve();
+      await rm(root, { recursive: true, force: true });
+    });
+    let joins = 0;
+    const store = openFileObjectStore(root, {
+      async onPartsChecked() {
+        if (++joins !== 1) return;
+        paused.resolve();
+        await resume.promise;
+      },
+    });
+    const key = importKey(randomUUID(), randomUUID(), randomUUID());
+    await store.startUpload(key, 3);
+    await store.writePart(key, 1, Readable.from([Buffer.from('old')]), 3);
+    const previous = await store.listParts(key);
+    assert.ok(previous);
+    const stale = store.completeUpload(key, previous, undefined, {
+      legacy: true,
+    });
+    try {
+      await paused.promise;
+      await store.writePart(key, 1, Readable.from([Buffer.from('new')]), 3);
+      const replacement = await store.listParts(key);
+      assert.ok(replacement);
+      assert.equal(await store.completeUpload(key, replacement), 'completed');
+      resume.resolve();
+      assert.equal(await stale, 'corrupt');
+      assert.equal((await bytesOf(await store.read(key))).toString(), 'new');
+    } finally {
+      resume.resolve();
+      await stale.catch(() => undefined);
+    }
+  },
+);
+
+await test(
+  'a concurrent filesystem completion verifies the winner after the parts move',
+  { timeout: 5_000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-recheck-'));
+    const store = openFileObjectStore(root);
+    const key = importKey(randomUUID(), randomUUID(), randomUUID());
+    const paused = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    t.after(async () => {
+      resume.resolve();
+      t.mock.restoreAll();
+      syncBuiltinESMExports();
+      await rm(root, { recursive: true, force: true });
+    });
+    await store.startUpload(key, 3);
+    await store.writePart(key, 1, Readable.from([Buffer.from('zip')]), 3);
+    const parts = await store.listParts(key);
+    assert.ok(parts);
+    const open = fs.open;
+    let blocked = false;
+    t.mock.method(fs, 'open', async (...args: Parameters<typeof open>) => {
+      if (
+        !blocked &&
+        typeof args[0] === 'string' &&
+        args[0].endsWith('/part-00001')
+      ) {
+        blocked = true;
+        paused.resolve();
+        await resume.promise;
+      }
+      return open(...args);
+    });
+    syncBuiltinESMExports();
+    const waiting = store.completeUpload(key, parts);
+    try {
+      await paused.promise;
+      assert.equal(await store.completeUpload(key, parts), 'completed');
+      resume.resolve();
+      assert.equal(await waiting, 'completed');
+    } finally {
+      resume.resolve();
+      await waiting.catch(() => undefined);
+    }
+  },
+);
+
+await test('a cancelled filesystem join removes its staged candidate and keeps the parts', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-candidate-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const controller = new AbortController();
+  const cancelled = new Error('The archive lease was lost.');
+  const store = openFileObjectStore(root, {
+    onArchiveStaged: () => {
+      controller.abort(cancelled);
+      return Promise.resolve();
+    },
+  });
+  const key = importKey(randomUUID(), randomUUID(), randomUUID());
+  await store.startUpload(key, 3);
+  await store.writePart(key, 1, Readable.from([Buffer.from('zip')]), 3);
+  const parts = await store.listParts(key);
+  assert.ok(parts);
+  await assert.rejects(
+    store.completeUpload(key, parts, controller.signal),
+    cancelled,
+  );
+  assert.deepEqual(await store.listParts(key), parts);
+  const entries = await readdir(join(root, 'uploads'), { recursive: true });
+  assert.ok(entries.every((entry) => !entry.includes('archive-')));
+});
+
+await test('an aborted local join keeps the parts for the next attempt', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-abort-'));
+  const controller = new AbortController();
+  const stopped = new Error('The import lost its reservation.');
+  const store = openFileObjectStore(root, {
+    onPartsChecked: () => {
+      controller.abort(stopped);
+      return Promise.resolve();
+    },
+  });
   try {
     const key = importKey(randomUUID(), randomUUID(), randomUUID());
-    await store.startUpload(key, 1);
+    await store.startUpload(key, 3);
     await store.writePart(key, 1, Readable.from([Buffer.from('one')]), 3);
-    await store.writePart(key, 2, Readable.from([Buffer.from('two')]), 3);
-    const parts = (await store.listParts(key)) ?? [];
-    // A folder at the key makes the last move of the join fail.
-    await mkdir(join(root, key), { recursive: true });
-    await assert.rejects(store.completeUpload(key, parts));
+    const parts = await store.listParts(key);
+    assert.ok(parts);
+    await assert.rejects(
+      store.completeUpload(key, parts, controller.signal),
+      stopped,
+    );
     assert.deepEqual(await store.listParts(key), parts);
-    // No file of the join stays behind.
+    assert.equal(await store.size(key), null);
     assert.deepEqual(await readdir(join(root, 'tmp')), []);
-    await rm(join(root, key), { recursive: true });
     assert.equal(await store.completeUpload(key, parts), 'completed');
-    assert.equal((await readFile(join(root, key))).toString(), 'onetwo');
+    assert.equal((await bytesOf(await store.read(key))).toString(), 'one');
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -400,6 +672,54 @@ await test('the S3 store keeps the contract of the port', async (t) => {
   const bucket = await createTestBucket();
   try {
     await portContract(t, bucket.store);
+    await t.test(
+      'a stale S3 join cannot publish or accept another part list',
+      async (t) => {
+        const store = bucket.store;
+        const key = importKey(randomUUID(), randomUUID(), randomUUID());
+        const paused = Promise.withResolvers<void>();
+        const resume = Promise.withResolvers<void>();
+        const send: unknown = Reflect.get(S3Client.prototype, 'send');
+        assert.ok(typeof send === 'function');
+        let calls = 0;
+        t.mock.method(
+          S3Client.prototype,
+          'send',
+          async function (this: S3Client, ...args: unknown[]) {
+            if (
+              args[0] instanceof CompleteMultipartUploadCommand &&
+              ++calls === 1
+            ) {
+              paused.resolve();
+              await resume.promise;
+            }
+            return Reflect.apply(send, this, args);
+          },
+        );
+        await store.startUpload(key, 3);
+        await store.writePart(key, 1, Readable.from([Buffer.from('old')]), 3);
+        const first = await store.listParts(key);
+        assert.ok(first);
+        const stale = store.completeUpload(key, first);
+        try {
+          await paused.promise;
+          await store.writePart(key, 1, Readable.from([Buffer.from('new')]), 3);
+          const second = await store.listParts(key);
+          assert.ok(second);
+          assert.equal(await store.completeUpload(key, second), 'completed');
+          assert.equal(await store.completeUpload(key, second), 'completed');
+          assert.equal(
+            (await bytesOf(await store.read(key))).toString(),
+            'new',
+          );
+        } finally {
+          resume.resolve();
+          assert.equal(await stale, 'corrupt');
+          await store.abortUpload(key);
+          await store.remove(key);
+        }
+      },
+    );
     await t.test(
       'an upload that the service ended answers as no upload',
       async () => {

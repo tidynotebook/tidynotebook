@@ -17,6 +17,8 @@ import {
   type MonthlyUsageStore,
 } from '@notesapp/core';
 import pg from 'pg';
+import { holdArchiveJob } from './archive-job-fence.ts';
+import type { ArchiveDelete } from './object-store/cleanup.ts';
 import {
   databaseWorkloads,
   type ServerQueryLimits,
@@ -101,10 +103,19 @@ export type CoordinationHandle = MonthlyUsageStore & {
     limits: { readonly account: number; readonly installation: number },
     diskBytes: number,
   ): Promise<ArchiveJobReservation>;
-  /** Moves the expiry of a job, and answers false when it expired. */
+  /** Moves the expiry of a job, and answers false if the generation is gone. */
   renewArchiveJob(id: string, ttlMs: number): Promise<boolean>;
   /** Ends a job. Ending one that is gone does nothing. */
   releaseArchiveJob(id: string): Promise<void>;
+  /** Runs cleanup while the matching reservation still owns the archive. */
+  cleanArchiveJob(
+    id: string,
+    accountId: string,
+    run: () => Promise<void>,
+  ): Promise<void>;
+  dueArchiveDeletes(now: Date): Promise<readonly ArchiveDelete[]>;
+  finishArchiveDelete(entry: ArchiveDelete): Promise<void>;
+  retryArchiveDelete(entry: ArchiveDelete, now: Date): Promise<void>;
   /** Closes every pooled connection. */
   close(): Promise<void>;
 };
@@ -390,6 +401,58 @@ export function openCoordination(
 
     async releaseArchiveJob(id) {
       await query('select notesapp_release_archive_job($1)', [id]);
+    },
+
+    async cleanArchiveJob(id, accountId, run) {
+      const client = await pool.connect().catch((error: unknown) => {
+        throw operational(error);
+      });
+      let discard = false;
+      // Deletion waits on the object store while the database client is idle.
+      const disconnected = () => {
+        discard = true;
+      };
+      client.on('error', disconnected);
+      try {
+        await client.query('begin');
+        const result = await client.query<{ held: boolean }>(holdArchiveJob, [
+          id,
+          accountId,
+        ]);
+        if (result.rows[0]?.held === true) await run();
+        await client.query('commit');
+      } catch (error) {
+        await client.query('rollback').catch(() => {
+          discard = true;
+        });
+        throw operational(error);
+      } finally {
+        client.off('error', disconnected);
+        client.release(discard);
+      }
+    },
+
+    async dueArchiveDeletes(now) {
+      const result = await query<ArchiveDelete>(
+        'select object_key as key, action, session_id as "sessionId" from notesapp_due_archive_import_deletes($1)',
+        [now],
+      );
+      return result.rows;
+    },
+
+    async finishArchiveDelete({ key, action }) {
+      await query('select notesapp_finish_archive_import_delete($1, $2)', [
+        key,
+        action,
+      ]);
+    },
+
+    async retryArchiveDelete({ key, action }, now) {
+      await query('select notesapp_retry_archive_import_delete($1, $2, $3)', [
+        key,
+        action,
+        now,
+      ]);
     },
 
     async addUsage(entries) {

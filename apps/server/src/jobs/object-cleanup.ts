@@ -17,13 +17,16 @@ import { readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   removeStaleObjects,
+  deleteArchiveObject,
   stagingLifetimeMs,
+  type CoordinationHandle,
   type ObjectStore,
   type StaleObjectsRemoved,
 } from '@notesapp/storage-server';
 
 /** How often one process lists the store. */
 export const objectCleanupIntervalMs = 24 * 60 * 60 * 1000;
+const archiveDeleteBudgetMs = 60_000;
 
 /** What one run removed. */
 export type ObjectCleanupRun = StaleObjectsRemoved & {
@@ -69,9 +72,31 @@ export async function removeStaleFiles(
 export function createObjectCleanup(
   objects: ObjectStore,
   scratch: string,
+  pending?: Pick<
+    CoordinationHandle,
+    'dueArchiveDeletes' | 'finishArchiveDelete' | 'retryArchiveDelete'
+  >,
+  reportFailure?: () => void,
 ): (now?: Date) => Promise<ObjectCleanupRun | null> {
   let lastRun: number | null = null;
   return async (now = new Date()) => {
+    if (pending) {
+      const deadline = performance.now() + archiveDeleteBudgetMs;
+      drain: while (performance.now() < deadline) {
+        const due = await pending.dueArchiveDeletes(now);
+        if (due.length === 0) break;
+        for (const entry of due) {
+          if (performance.now() >= deadline) break drain;
+          try {
+            await deleteArchiveObject(objects, entry);
+            await pending.finishArchiveDelete(entry);
+          } catch {
+            reportFailure?.();
+            await pending.retryArchiveDelete(entry, now);
+          }
+        }
+      }
+    }
     if (lastRun !== null && now.getTime() - lastRun < objectCleanupIntervalMs)
       return null;
     const removed = await removeStaleObjects(objects, now);

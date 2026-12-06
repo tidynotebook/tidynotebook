@@ -8,6 +8,7 @@
  */
 export { createDocumentService } from './document-service.ts';
 export { openPool, poolSizes, processConnectionLimit } from './pool.ts';
+export { ArchiveCommitUnknownError } from './archive-job-fence.ts';
 export {
   listenerRetryMs,
   listenerTimerSchedule,
@@ -59,6 +60,8 @@ export {
   attachmentKey,
   BodyLengthError,
   importKey,
+  importAttemptKey,
+  importAttemptPrefix,
   legacyStagingKey,
   probePrefix,
   isObjectKey,
@@ -66,11 +69,14 @@ export {
   type FileStoreOptions,
   openObjectStore,
   openS3ObjectStore,
+  isTemporaryObjectReadError,
   defaultS3Timeouts,
   s3CallKind,
   type ObjectCallCounter,
   type ObjectCallKind,
   removeStaleObjects,
+  deleteArchiveObject,
+  type ArchiveDelete,
   stagingKey,
   stagingLifetimeMs,
   stagingPrefix,

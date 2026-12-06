@@ -18,6 +18,7 @@ import {
   createDocumentService,
   createTestDatabase,
   dropTestDatabase,
+  provisionAccounts,
   requiredSchemaVersion,
   runMigrations,
   testAuthPassword,
@@ -43,6 +44,96 @@ await test('notesapp_schema_version returns the required version', async () => {
     'select public.notesapp_schema_version() as version',
   );
   assert.equal(rows[0]?.version, requiredSchemaVersion);
+});
+
+await test('archive reservations keep the same interface across the schema 71 upgrade', async (t) => {
+  const earlier = await migrationsBefore('0070_archive_job_fence');
+  t.after(() => earlier.remove());
+  const rolling = await createDisposableDatabase({
+    migrationsFolder: earlier.folder,
+  });
+  const admin = await openSession(rolling.migrationUrl);
+  const legacy = await openSession(rolling.runtimeUrl);
+  const current = await openSession(rolling.runtimeUrl);
+  const owner = randomUUID();
+  const other = randomUUID();
+  const held = randomUUID();
+  const reserve = async (id: string, account: string, bytes: number) =>
+    (
+      await legacy.query<{ state: string; other_disk_bytes: string }>(
+        'select * from notesapp_reserve_archive_job($1, $2, 60000, 1, 2, $3)',
+        [id, account, bytes],
+      )
+    )[0];
+  try {
+    await provisionAccounts(rolling.migrationUrl, [owner, other]);
+    await legacy.query("set statement_timeout = '1s'");
+    assert.deepEqual(
+      await legacy.query('select notesapp_schema_version() as version'),
+      [{ version: 70 }],
+    );
+    assert.equal((await reserve(held, owner, 37))?.state, 'reserved');
+    await admin.query('begin');
+    try {
+      await admin.query('select id from archive_jobs where id = $1 for share', [
+        held,
+      ]);
+      const id = randomUUID();
+      assert.deepEqual(await reserve(id, other, 0), {
+        state: 'reserved',
+        other_disk_bytes: '37',
+      });
+      await legacy.query('select notesapp_release_archive_job($1)', [id]);
+    } finally {
+      await admin.query('rollback');
+    }
+
+    await runMigrations({
+      databaseUrl: rolling.migrationUrl,
+      documents: createDocumentService(),
+      runtimePassword: testRuntimePassword,
+      authPassword: testAuthPassword,
+    });
+    assert.deepEqual(
+      await legacy.query('select notesapp_schema_version() as version'),
+      [{ version: 71 }],
+    );
+    await admin.query(
+      'update archive_jobs set expires_at = clock_timestamp() where id = $1',
+      [held],
+    );
+    await current.query('begin');
+    try {
+      assert.deepEqual(
+        await current.query(
+          'select notesapp_hold_archive_job($1, $2) as held',
+          [held, owner],
+        ),
+        [{ held: true }],
+      );
+      assert.equal((await reserve(randomUUID(), owner, 0))?.state, 'account');
+      const id = randomUUID();
+      assert.deepEqual(await reserve(id, other, 0), {
+        state: 'reserved',
+        other_disk_bytes: '37',
+      });
+      await legacy.query('select notesapp_release_archive_job($1)', [id]);
+    } finally {
+      await current.query('commit');
+    }
+    const next = randomUUID();
+    assert.equal((await reserve(next, owner, 0))?.state, 'reserved');
+    assert.deepEqual(
+      await legacy.query(
+        'select notesapp_renew_archive_job($1, 60000) as renewed',
+        [held],
+      ),
+      [{ renewed: false }],
+    );
+  } finally {
+    await Promise.all([admin.close(), legacy.close(), current.close()]);
+    await rolling.destroy();
+  }
 });
 
 await test('schema statements retain a longer configured server deadline', async (t) => {

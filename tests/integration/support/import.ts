@@ -14,6 +14,7 @@ import { importPartRanges } from '@notesapp/core';
 
 /** What the import of one archive answered. */
 export type ImportAnswer = {
+  readonly importId?: string;
   readonly data:
     Awaited<ReturnType<typeof completeWorkspaceImport>>['data'] | undefined;
   readonly error: unknown;
@@ -67,6 +68,7 @@ export async function importArchive(options: {
     ...(route?.complete === undefined ? {} : { baseUrl: route.complete }),
   });
   return {
+    importId,
     data: completed.data,
     error: completed.error,
     response: completed.response,

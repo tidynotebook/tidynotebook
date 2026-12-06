@@ -127,6 +127,10 @@ function missingAttachmentStore(): AttachmentStore {
 
 function missingArchiveJobs(): ArchiveJobs {
   return {
+    finishArchiveDelete: () =>
+      Promise.reject(
+        new Error('Tidy Notebook: the server was built without archive jobs.'),
+      ),
     reserve: () =>
       Promise.reject(
         new Error('Tidy Notebook: the server was built without archive jobs.'),
@@ -344,6 +348,7 @@ export function createHandlers(
       dependencies.archiveJobs ?? missingArchiveJobs(),
       config.limits,
       scratchFolder(config.storageRoot),
+      config.archiveIntakeV2,
     ),
     ...createWorkspaceHandlers(store),
     ...createAdministrationHandlers({

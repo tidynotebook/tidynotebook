@@ -288,6 +288,7 @@ export type SnapshotRevisionRecord = Pick<
 /** Reads and the one write of an open workspace transaction. */
 export type WorkspaceTransaction = {
   tasks(): TaskRepository;
+  archiveImports(): ArchiveImportRepository;
   /** The account's current role in this workspace, or `null` for a stranger. */
   role(accountId: string): Promise<Role | null>;
   /**
@@ -705,6 +706,69 @@ export type SyncPage = {
   readonly nextCursor: string;
 };
 
+/** The unique reservation that authorizes the writes of one archive job. */
+export type ArchiveJobFence = {
+  readonly id: string;
+  readonly lost: () => never;
+};
+
+export type ArchiveImportPart = {
+  readonly partNumber: number;
+  readonly size: number;
+  readonly tag: string;
+};
+
+export type ArchiveImportProgress = {
+  readonly files: number;
+  readonly total: number;
+  readonly digest: string;
+};
+
+export type ArchiveImportUpload = {
+  readonly parts: readonly ArchiveImportPart[] | null;
+  readonly previousParts: readonly (readonly ArchiveImportPart[])[];
+  readonly sessionId: string | null;
+  readonly generation: string | null;
+  readonly closed: boolean;
+  readonly progress: ArchiveImportProgress | null;
+};
+
+export type ArchiveImportResult = {
+  readonly notes: number;
+  readonly attachments: number;
+  readonly skipped: {
+    readonly files: number;
+    readonly kinds: readonly string[];
+  };
+};
+
+export type ArchiveImportRepository = {
+  status(importId: string): Promise<{
+    readonly result: ArchiveImportResult | null;
+    readonly upload: ArchiveImportUpload | null;
+  }>;
+  recordParts(
+    importId: string,
+    parts: readonly ArchiveImportPart[] | null,
+    sessionId: string | null,
+  ): Promise<void>;
+  publish(importId: string, generation: string): Promise<string | null>;
+  queueAttemptDelete(importId: string, generation: string): Promise<void>;
+  closeUnstarted(importId: string): Promise<boolean>;
+  result(importId: string): Promise<ArchiveImportResult | null>;
+  matchesProgress(
+    importId: string,
+    files: number,
+    digest: string,
+  ): Promise<boolean>;
+  recordProgress(
+    importId: string,
+    previousFiles: number,
+    progress: ArchiveImportProgress,
+  ): Promise<void>;
+  saveResult(importId: string, result: ArchiveImportResult): Promise<void>;
+};
+
 /** Options of one open workspace transaction. */
 export type TransactOptions = {
   /**
@@ -715,6 +779,9 @@ export type TransactOptions = {
    * leaves this absent and keeps the default level.
    */
   readonly isolation?: 'repeatable-read';
+  /** A changeset updates many rows. A bulk read can return several documents. */
+  readonly workload?: 'changeset' | 'bulkRead';
+} &
   /**
    * True when the callback cannot change workspace state.
    *
@@ -722,10 +789,10 @@ export type TransactOptions = {
    * so independent readers can run together. PostgreSQL also rejects a write
    * if a caller marks a callback incorrectly.
    */
-  readonly readOnly?: true;
-  /** A changeset updates many rows. A bulk read can return several documents. */
-  readonly workload?: 'changeset' | 'bulkRead';
-};
+  (
+    | { readonly readOnly: true; readonly archiveFence?: never }
+    | { readonly readOnly?: never; readonly archiveFence?: ArchiveJobFence }
+  );
 
 /** Opens one workspace transaction for a verified actor. */
 export type WorkspaceStore = {

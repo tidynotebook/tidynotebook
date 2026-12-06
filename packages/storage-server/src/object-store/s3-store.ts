@@ -24,7 +24,7 @@
  * (`calls.ts`), so no call of this file can go uncounted.
  */
 import { Buffer } from 'node:buffer';
-import { Readable } from 'node:stream';
+import { addAbortSignal, Readable } from 'node:stream';
 import {
   AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
@@ -42,7 +42,7 @@ import {
   S3ServiceException,
   UploadPartCommand,
 } from '@aws-sdk/client-s3';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { s3CallKind, type ObjectCallCounter } from './calls.ts';
 import { exactLength } from './exact-length.ts';
 import { isObjectKey, isObjectPrefix, probeKey } from './keys.ts';
@@ -108,6 +108,16 @@ const silentLogger = {
 /** The suffix of the marker of an open upload. */
 const uploadMarker = '.upload';
 
+function multipartTag(parts: readonly StoredPart[]): string | null {
+  const digest = createHash('md5');
+  for (const part of parts) {
+    const tag = part.tag.replace(/^"|"$/g, '');
+    if (!/^[a-f\d]{32}$/i.test(tag)) return null;
+    digest.update(Buffer.from(tag, 'hex'));
+  }
+  return `"${digest.digest('hex')}-${String(parts.length)}"`;
+}
+
 /**
  * A body checked against its stated length, and the signal that stops the
  * call that sends it.
@@ -140,6 +150,57 @@ function isMissing(error: unknown): boolean {
   return (
     error instanceof S3ServiceException &&
     error.$metadata.httpStatusCode === 404
+  );
+}
+
+const temporaryReadCodes = new Set([
+  'EAGAIN',
+  'EBUSY',
+  'ECONNABORTED',
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'EHOSTUNREACH',
+  'EINTR',
+  'ENETUNREACH',
+  'EPIPE',
+  'ESTALE',
+  'ETIMEDOUT',
+  'EAI_AGAIN',
+  'ERR_STREAM_PREMATURE_CLOSE',
+]);
+
+const temporaryS3Names = new Set([
+  'RequestTimeout',
+  'RequestTimeoutException',
+  'SlowDown',
+  'Throttling',
+  'ThrottlingException',
+  'TooManyRequestsException',
+  'RequestLimitExceeded',
+  'BandwidthLimitExceeded',
+  'InternalError',
+  'InternalFailure',
+  'ServiceUnavailable',
+  'ServiceUnavailableException',
+]);
+
+export function isTemporaryObjectReadError(error: unknown): boolean {
+  if (error instanceof S3ServiceException) {
+    const status = error.$metadata.httpStatusCode ?? 0;
+    return (
+      error.$retryable !== undefined ||
+      temporaryS3Names.has(error.name) ||
+      status === 408 ||
+      status === 429 ||
+      status >= 500
+    );
+  }
+  return (
+    error instanceof Error &&
+    (error.name === 'TimeoutError' ||
+      ('code' in error &&
+        typeof error.code === 'string' &&
+        temporaryReadCodes.has(error.code)))
   );
 }
 
@@ -238,12 +299,16 @@ export function openS3ObjectStore(
   /** The marker of the open upload of `key`, or `null`. */
   async function markerOf(
     key: string,
+    signal?: AbortSignal,
   ): Promise<{ readonly uploadId: string; readonly size: number } | null> {
     let text: string;
     try {
       const answer = await client.send(
         new GetObjectCommand({ Bucket, Key: `${key}${uploadMarker}` }),
+        signal && { abortSignal: signal },
       );
+      if (signal && answer.Body instanceof Readable)
+        addAbortSignal(signal, answer.Body);
       text = (await answer.Body?.transformToString()) ?? '';
     } catch (error) {
       if (isMissing(error)) return null;
@@ -256,14 +321,45 @@ export function openS3ObjectStore(
   }
 
   /** The identifier of the open upload of `key`, from its marker, or `null`. */
-  async function uploadIdOf(key: string): Promise<string | null> {
-    return (await markerOf(key))?.uploadId ?? null;
+  async function uploadIdOf(
+    key: string,
+    signal?: AbortSignal,
+  ): Promise<string | null> {
+    return (await markerOf(key, signal))?.uploadId ?? null;
+  }
+
+  async function abortSession(key: string, uploadId: string): Promise<void> {
+    try {
+      await client.send(
+        new AbortMultipartUploadCommand({
+          Bucket,
+          Key: key,
+          UploadId: uploadId,
+        }),
+      );
+    } catch (error) {
+      if (!isMissing(error)) throw error;
+    }
+  }
+
+  async function removeUploadMarker(
+    key: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    await client.send(
+      new DeleteObjectCommand({
+        Bucket,
+        Key: `${checkedKey(key)}${uploadMarker}`,
+      }),
+      signal && { abortSignal: signal },
+    );
   }
 
   /** Every part of one open upload, with the tag that completes it. */
   async function partsOf(
     key: string,
     uploadId: string,
+    signal?: AbortSignal,
   ): Promise<readonly StoredPart[]> {
     const parts: StoredPart[] = [];
     let marker: string | undefined;
@@ -275,6 +371,7 @@ export function openS3ObjectStore(
           UploadId: uploadId,
           PartNumberMarker: marker,
         }),
+        signal && { abortSignal: signal },
       );
       for (const part of page.Parts ?? [])
         if (part.PartNumber !== undefined && part.ETag !== undefined)
@@ -322,14 +419,40 @@ export function openS3ObjectStore(
       );
   }
 
-  async function sizeOf(key: string): Promise<number | null> {
+  async function sizeOf(
+    key: string,
+    signal?: AbortSignal,
+  ): Promise<number | null> {
     try {
       const head = await client.send(
         new HeadObjectCommand({ Bucket, Key: checkedKey(key) }),
+        signal && { abortSignal: signal },
       );
       return head.ContentLength ?? 0;
     } catch (error) {
       if (isMissing(error)) return null;
+      throw error;
+    }
+  }
+
+  async function copy(
+    from: string,
+    to: string,
+    signal?: AbortSignal,
+  ): ReturnType<ObjectStore['copy']> {
+    try {
+      const result = await client.send(
+        new CopyObjectCommand({
+          Bucket,
+          Key: checkedKey(to),
+          CopySource: `${Bucket}/${checkedKey(from)}`,
+        }),
+        signal && { abortSignal: signal },
+      );
+      return { copied: true, settled: result.$metadata.attempts === 1 };
+    } catch (error) {
+      if (error instanceof S3ServiceException && isMissing(error))
+        return { copied: false, settled: error.$metadata.attempts === 1 };
       throw error;
     }
   }
@@ -354,10 +477,11 @@ export function openS3ObjectStore(
       }
     },
 
-    async read(key) {
+    async read(key, signal) {
       try {
         const answer = await client.send(
           new GetObjectCommand({ Bucket, Key: checkedKey(key) }),
+          signal && { abortSignal: signal },
         );
         const body = answer.Body;
         if (body instanceof Readable) return body;
@@ -370,22 +494,12 @@ export function openS3ObjectStore(
 
     size: sizeOf,
 
+    copy,
+
     async promote(from, to) {
       checkedKey(from);
-      if ((await sizeOf(to)) === null) {
-        try {
-          await client.send(
-            new CopyObjectCommand({
-              Bucket,
-              Key: to,
-              CopySource: `${Bucket}/${from}`,
-            }),
-          );
-        } catch (error) {
-          if (isMissing(error)) return false;
-          throw error;
-        }
-      }
+      if ((await sizeOf(to)) === null && !(await copy(from, to)).copied)
+        return false;
       await client.send(new DeleteObjectCommand({ Bucket, Key: from }));
       return true;
     },
@@ -479,20 +593,47 @@ export function openS3ObjectStore(
       }
     },
 
-    async listParts(key) {
-      const uploadId = await uploadIdOf(checkedKey(key));
+    async listParts(key, signal) {
+      const uploadId = await uploadIdOf(checkedKey(key), signal);
       if (uploadId === null) return null;
       try {
-        return await partsOf(key, uploadId);
+        return await partsOf(key, uploadId, signal);
       } catch (error) {
         if (isMissing(error)) return null;
         throw error;
       }
     },
 
-    async completeUpload(key, parts) {
-      const uploadId = await uploadIdOf(checkedKey(key));
-      if (uploadId === null) return 'missing';
+    async completeUpload(key, parts, signal, completion) {
+      const marker = await markerOf(checkedKey(key), signal);
+      signal?.throwIfAborted();
+      const ordered = [...parts].sort((a, b) => a.partNumber - b.partNumber);
+      const verifyExisting = async () => {
+        // A request can finish at S3 after its client loses the response.
+        try {
+          const object = await client.send(
+            new HeadObjectCommand({ Bucket, Key: key }),
+            signal && { abortSignal: signal },
+          );
+          const matches = [ordered, ...(completion?.previousParts ?? [])].some(
+            (expected) => {
+              const tag = multipartTag(expected);
+              return (
+                tag !== null &&
+                object.ETag === tag &&
+                object.ContentLength ===
+                  expected.reduce((sum, part) => sum + part.size, 0)
+              );
+            },
+          );
+          return matches ? ('completed' as const) : ('corrupt' as const);
+        } catch (error) {
+          if (isMissing(error)) return 'missing' as const;
+          throw error;
+        }
+      };
+      if (marker === null)
+        return completion?.legacy ? 'missing' : verifyExisting();
       try {
         // The service joins exactly these writes of the parts. A part sent
         // again has another tag, which the service refuses.
@@ -500,48 +641,56 @@ export function openS3ObjectStore(
           new CompleteMultipartUploadCommand({
             Bucket,
             Key: key,
-            UploadId: uploadId,
+            UploadId: marker.uploadId,
+            ...(completion?.legacy ? {} : { IfNoneMatch: '*' }),
             MultipartUpload: {
-              Parts: [...parts]
-                .sort((a, b) => a.partNumber - b.partNumber)
-                .map((part) => ({
-                  PartNumber: part.partNumber,
-                  ETag: part.tag,
-                })),
+              Parts: ordered.map((part) => ({
+                PartNumber: part.partNumber,
+                ETag: part.tag,
+              })),
             },
           }),
+          signal && { abortSignal: signal },
         );
       } catch (error) {
-        if (isMissing(error)) return 'missing';
-        if (error instanceof S3ServiceException && error.name === 'InvalidPart')
-          return 'changed';
-        throw error;
+        signal?.throwIfAborted();
+        const replaced =
+          error instanceof S3ServiceException && error.name === 'InvalidPart';
+        if (completion?.legacy) {
+          if (replaced) return 'changed';
+          if (isMissing(error)) return 'missing';
+          throw error;
+        }
+        if (
+          !replaced &&
+          !isMissing(error) &&
+          !(
+            error instanceof S3ServiceException &&
+            error.name === 'PreconditionFailed'
+          )
+        )
+          throw error;
+        const existing = await verifyExisting();
+        return replaced && existing === 'missing' ? 'changed' : existing;
       }
-      await client.send(
-        new DeleteObjectCommand({ Bucket, Key: `${key}${uploadMarker}` }),
-      );
+      signal?.throwIfAborted();
+      if (completion?.legacy) await removeUploadMarker(key, signal);
       return 'completed';
     },
 
     async abortUpload(key) {
       const uploadId = await uploadIdOf(checkedKey(key));
-      if (uploadId !== null) {
-        try {
-          await client.send(
-            new AbortMultipartUploadCommand({
-              Bucket,
-              Key: key,
-              UploadId: uploadId,
-            }),
-          );
-        } catch (error) {
-          if (!isMissing(error)) throw error;
-        }
-      }
-      await client.send(
-        new DeleteObjectCommand({ Bucket, Key: `${key}${uploadMarker}` }),
-      );
+      if (uploadId !== null) await abortSession(key, uploadId);
+      await removeUploadMarker(key);
     },
+
+    uploadSession: (key, signal) => uploadIdOf(checkedKey(key), signal),
+
+    async abortUploadSession(key, sessionId) {
+      if (sessionId !== null) await abortSession(checkedKey(key), sessionId);
+    },
+
+    removeUploadMarker,
 
     async *listUploads(prefix): AsyncGenerator<PendingUpload> {
       for await (const item of objectsUnder(checkedPrefix(prefix)))

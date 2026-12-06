@@ -270,6 +270,12 @@ export type {
   SyncEntityKind,
   SyncPage,
   TransactOptions,
+  ArchiveJobFence,
+  ArchiveImportPart,
+  ArchiveImportProgress,
+  ArchiveImportUpload,
+  ArchiveImportResult,
+  ArchiveImportRepository,
   WorkspaceStore,
   WorkspaceTransaction,
 } from './files/ports.ts';

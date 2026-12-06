@@ -66,6 +66,23 @@ export function importKey(
   return `${accountImportPrefix(accountId)}${uuid(workspaceId)}/${uuid(importId)}.zip`;
 }
 
+export function importAttemptPrefix(
+  workspaceId: string,
+  accountId: string,
+  importId: string,
+): string {
+  return `${accountImportPrefix(accountId)}${uuid(workspaceId)}/${uuid(importId)}/`;
+}
+
+export function importAttemptKey(
+  workspaceId: string,
+  accountId: string,
+  importId: string,
+  generation: string,
+): string {
+  return `${importAttemptPrefix(workspaceId, accountId, importId)}${uuid(generation)}.zip`;
+}
+
 /**
  * Whether a key has the shape that this module writes: segments of lower
  * case letters, digits, dots, dashes and underscores, with no empty, `.` or
