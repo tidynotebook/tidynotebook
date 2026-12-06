@@ -46,8 +46,8 @@ with the plain-text body `ok`.
 1. Fetch the new tag and check it out:
 
    ```bash
-   git fetch --depth 1 origin tag v0.35.7
-   git checkout v0.35.7
+   git fetch --depth 1 origin tag v0.35.8
+   git checkout v0.35.8
    ```
 
    The checkout supplies the Compose files, operator scripts, and migrations
