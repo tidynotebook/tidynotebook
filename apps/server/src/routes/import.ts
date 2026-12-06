@@ -926,6 +926,7 @@ async function checkStoreRoom(
 async function retireAccountImports(
   store: WorkspaceStore,
   objects: ObjectStore,
+  jobs: ArchiveJobs,
   actor: Actor,
   lease: ArchiveJobLease,
 ): Promise<readonly { key: string; attemptPrefix: string }[]> {
@@ -946,27 +947,39 @@ async function retireAccountImports(
     const intake = importIntakeFromKey(accountId, key);
     if (intake === null) continue;
     const { workspaceId, importId } = intake;
+    lease.assertHeld();
+    const sessionId = await objects.uploadSession(key, lease.signal);
+    let closed = false;
     if (
-      !actor.grants.some(
+      actor.grants.some(
         (grant) =>
           grant.workspaceId === workspaceId && grant.actions.includes('write'),
       )
+    ) {
+      try {
+        await store.transact(
+          actor,
+          workspaceId,
+          (tx) => tx.archiveImports().retire(importId, sessionId),
+          { archiveFence: lease },
+        );
+        closed = true;
+      } catch (error) {
+        const { status } = classifyError(error);
+        if (status !== 403 && status !== 404 && status !== 423) throw error;
+      }
+    }
+    if (
+      !closed &&
+      !(await jobs.queueOrphanedArchiveIntake(
+        accountId,
+        workspaceId,
+        importId,
+        lease.id,
+        sessionId,
+      ))
     )
       continue;
-    lease.assertHeld();
-    const sessionId = await objects.uploadSession(key, lease.signal);
-    try {
-      await store.transact(
-        actor,
-        workspaceId,
-        (tx) => tx.archiveImports().retire(importId, sessionId),
-        { archiveFence: lease },
-      );
-    } catch (error) {
-      const { status } = classifyError(error);
-      if (status === 403 || status === 404 || status === 423) continue;
-      throw error;
-    }
     retired.push({
       key,
       attemptPrefix: importAttemptPrefix(workspaceId, accountId, importId),
@@ -1219,6 +1232,7 @@ export function createImportHandlers(
             const retired = await retireAccountImports(
               store,
               objects,
+              jobs,
               actor,
               lease,
             );
@@ -1230,6 +1244,7 @@ export function createImportHandlers(
             );
             let starting = false;
             try {
+              let sessionId: string | null = null;
               await lease.withFence(async (assertHeld, finishDelete) => {
                 for (const { key: prior, attemptPrefix } of retired) {
                   await removeRetiredIntake(
@@ -1244,9 +1259,21 @@ export function createImportHandlers(
                 assertHeld();
                 starting = true;
                 await objects.startUpload(key, size);
-                assertHeld();
-                await finishDelete(entry);
+                sessionId = await objects.uploadSession(key, lease.signal);
               });
+              lease.assertHeld();
+              // Workspace deletion and this confirmation use the same write lock.
+              // A delete that wins leaves the queued cleanup due.
+              const confirmed = await store.transact(
+                actor,
+                workspaceId,
+                (tx) =>
+                  tx
+                    .archiveImports()
+                    .confirmUpload(importId, lease.id, sessionId),
+                { archiveFence: lease },
+              );
+              if (!confirmed) lease.lost();
             } catch (error) {
               if (starting) {
                 await deleteArchiveObject(objects, entry).catch(() => {
@@ -1292,6 +1319,14 @@ export function createImportHandlers(
           },
         ]);
       const key = importKey(workspaceId, actor.accountId, importId);
+      // Order the check with retirement and workspace deletion. The sender's
+      // stream stays outside the workspace write lock.
+      const assertOpen = () =>
+        store.transact(actor, workspaceId, async (tx) => {
+          const { upload, result } = await tx.archiveImports().status(importId);
+          if (upload?.closed || result) throw noImport();
+        });
+      await assertOpen();
       // A part holds the bytes of its place in the archive that the start
       // declared, and no part lies past that archive.
       const declared = await attachments.objects.declaredSize(key);
@@ -1325,6 +1360,8 @@ export function createImportHandlers(
         limits.uploadIdleTimeoutMs,
       );
       if (!stored) throw noImport();
+      // Retirement can happen while the sender streams the body.
+      await assertOpen();
       return {
         status: 200,
         mediaType: 'application/json',

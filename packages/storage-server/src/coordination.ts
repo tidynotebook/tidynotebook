@@ -119,6 +119,13 @@ export type CoordinationHandle = MonthlyUsageStore & {
     }) => Promise<void>,
   ): Promise<void>;
   dueArchiveDeletes(now: Date): Promise<readonly ArchiveDelete[]>;
+  queueOrphanedArchiveIntake(
+    accountId: string,
+    workspaceId: string,
+    importId: string,
+    generation: string,
+    sessionId: string | null,
+  ): Promise<boolean>;
   finishArchiveDelete(entry: ArchiveDelete): Promise<void>;
   retryArchiveDelete(entry: ArchiveDelete, now: Date): Promise<void>;
   /** Closes every pooled connection. */
@@ -480,6 +487,20 @@ export function openCoordination(
         [now],
       );
       return result.rows;
+    },
+
+    async queueOrphanedArchiveIntake(
+      accountId,
+      workspaceId,
+      importId,
+      generation,
+      sessionId,
+    ) {
+      const result = await query<{ queued: boolean }>(
+        'select public.notesapp_queue_orphaned_archive_intake($1, $2, $3, $4, $5) as queued',
+        [accountId, workspaceId, importId, generation, sessionId],
+      );
+      return result.rows[0]?.queued === true;
     },
 
     finishArchiveDelete(entry) {

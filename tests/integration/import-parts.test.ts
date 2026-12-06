@@ -31,6 +31,7 @@ import {
   configureClient,
   createFile,
   createWorkspace,
+  deleteWorkspace,
   exportWorkspace,
   getAccount,
   getAttachmentRevision,
@@ -270,6 +271,106 @@ await test('an account holds one open import', async () => {
   assert.deepEqual(await partsOf(second), []);
 });
 
+await test('starting an import clears parts from a deleted workspace before checking disk space', async (t) => {
+  const created = await createWorkspace({
+    headers,
+    body: { name: 'Deleted import workspace' },
+  });
+  assert.ok(created.data);
+  const scope = created.data.workspaceId;
+  const archive = storedArchive([['removed.md', '# Import\n']]);
+  const path = await stageArchive(archive, scope);
+  const key = importKey(scope, accountId, path.importId);
+  const deleted = await deleteWorkspace({
+    headers,
+    path: { workspaceId: scope },
+  });
+  assert.equal(responseOf(deleted.response).status, 200);
+  const due = new Date(Date.now() + 1_000);
+  assert.ok(
+    (await coordination.dueArchiveDeletes(due)).some(
+      (entry) => entry.key === key && entry.action === 'session',
+    ),
+  );
+  assert.equal((await files.listParts(key))?.length, 1);
+  t.mock.method(
+    objects,
+    'room',
+    async () =>
+      archiveDiskReserveBytes +
+      ((await files.listParts(key)) === null ? archive.length : 0),
+  );
+  const next = await start(archive.length);
+  assert.equal(
+    responseOf(next.response).status,
+    201,
+    JSON.stringify(next.error),
+  );
+  assert.equal(await files.listParts(key), null);
+  assert.equal(
+    (await coordination.dueArchiveDeletes(due)).some(
+      (entry) => entry.key === key,
+    ),
+    false,
+  );
+});
+
+await test('a start also clears an unregistered upload from a workspace erased outside the route', async (t) => {
+  const created = await createWorkspace({
+    headers,
+    body: { name: 'Legacy import workspace' },
+  });
+  assert.ok(created.data);
+  const scope = created.data.workspaceId;
+  const key = importKey(scope, accountId, randomUUID());
+  const bytes = Buffer.from('legacy part');
+  await files.startUpload(key, bytes.length);
+  assert.equal(
+    await files.writePart(key, 1, Readable.from([bytes]), bytes.length),
+    true,
+  );
+  const admin = new pg.Pool({ connectionString: database.migrationUrl });
+  t.after(() => admin.end());
+  await admin.query('select public.notesapp_erase_workspace($1)', [scope]);
+  t.mock.method(
+    objects,
+    'room',
+    async () =>
+      archiveDiskReserveBytes +
+      ((await files.listParts(key)) === null ? bytes.length : 0),
+  );
+  const opened = await start(bytes.length);
+  assert.equal(
+    responseOf(opened.response).status,
+    201,
+    JSON.stringify(opened.error),
+  );
+  assert.equal(await files.listParts(key), null);
+});
+
+await test('a closed upload refuses parts even when its storage cleanup failed', async (t) => {
+  const archive = storedArchive([['closed-upload.md', '# Import\n']]);
+  const path = await stageArchive(archive);
+  const key = importKey(path.workspaceId, accountId, path.importId);
+  t.mock.method(objects, 'abortUpload', () => {
+    throw new S3ServiceException({
+      name: 'SlowDown',
+      $fault: 'server',
+      $metadata: { httpStatusCode: 503 },
+    });
+  });
+  const aborted = await abortWorkspaceImport({ headers, path });
+  assert.equal(responseOf(aborted.response).status, 503);
+  assert.equal((await files.listParts(key))?.length, 1);
+  t.mock.restoreAll();
+  const write = t.mock.method(objects, 'writePart');
+  const refused = await part(path.importId, 1, archive);
+  assert.equal(responseOf(refused.response).status, 404);
+  assert.equal(write.mock.callCount(), 0);
+  const completion = await completeWorkspaceImport({ headers, path });
+  assert.equal(responseOf(completion.response).status, 404);
+});
+
 await test('starting an import preserves the ZIP of a completion in progress', async (t) => {
   const archive = storedArchive([['start-while-completing.md', '# Import\n']]);
   const path = await stageArchive(archive);
@@ -476,49 +577,26 @@ for (const renewal of ['fails', 'appears to succeed'] as const) {
     `start keeps its cleanup entry when the transaction rolls back and renewal ${renewal}`,
     { timeout: 8_000 },
     async (t) => {
-      const cleared = Promise.withResolvers<string>();
-      const finishDelete = Promise.withResolvers<void>();
+      const opened = Promise.withResolvers<string>();
+      const finishStart = Promise.withResolvers<void>();
       const failedRenewal = Promise.withResolvers<void>();
       const query: unknown = Reflect.get(pg.Client.prototype, 'query');
       assert.ok(typeof query === 'function');
-      let openingKey: string | undefined;
       t.mock.method(
         objects,
         'startUpload',
         async (key: string, size: number) => {
-          openingKey = key;
           await files.startUpload(key, size);
+          opened.resolve(key);
+          await finishStart.promise;
         },
       );
       t.mock.method(
         pg.Client.prototype,
         'query',
         function (this: pg.Client, ...args: unknown[]) {
-          const [sql, values] = args;
+          const [sql] = args;
           if (typeof sql !== 'string') return Reflect.apply(query, this, args);
-          if (
-            sql.includes('notesapp_finish_archive_import_delete') &&
-            Array.isArray(values) &&
-            values[0] === openingKey
-          ) {
-            const key: unknown = values[0];
-            const callback = args.at(-1);
-            assert.ok(
-              typeof key === 'string' && typeof callback === 'function',
-            );
-            return Reflect.apply(query, this, [
-              sql,
-              values,
-              (error: unknown, result: unknown) => {
-                if (error)
-                  return Reflect.apply(callback, undefined, [error, result]);
-                cleared.resolve(key);
-                void finishDelete.promise.then(() =>
-                  Reflect.apply(callback, undefined, [error, result]),
-                );
-              },
-            ]);
-          }
           if (sql.includes('notesapp_renew_archive_job')) {
             const callback = args.at(-1);
             assert.ok(typeof callback === 'function');
@@ -547,15 +625,15 @@ for (const renewal of ['fails', 'appears to succeed'] as const) {
       let key: string;
       try {
         key = await Promise.race([
-          cleared.promise,
+          opened.promise,
           pending.then(() =>
-            assert.fail('The import start ended before clearing the outbox.'),
+            assert.fail('The import start ended before opening the upload.'),
           ),
         ]);
         t.mock.timers.tick(20_000);
         await failedRenewal.promise;
       } finally {
-        finishDelete.resolve();
+        finishStart.resolve();
         await pending.catch(() => undefined);
         t.mock.timers.reset();
       }

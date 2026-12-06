@@ -110,6 +110,13 @@ export function archiveImportRepository({
         'session',
       );
     },
+    async confirmUpload(importId, generation, sessionId) {
+      const { rows } = await client.query<{ confirmed: boolean }>(
+        'select public.notesapp_confirm_archive_upload($1, $2, $3, $4) as confirmed',
+        [workspaceId, importId, generation, sessionId],
+      );
+      return rows[0]?.confirmed === true;
+    },
     async retire(importId, sessionId) {
       await client.query(
         `insert into public.archive_import_uploads as existing (workspace_id, account_id, import_id, session_id, closed)

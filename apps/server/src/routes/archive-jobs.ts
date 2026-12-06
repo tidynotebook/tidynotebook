@@ -72,6 +72,7 @@ export type ArchiveJobLease = ArchiveJobFence & {
  */
 export type ArchiveJobs = {
   readonly finishArchiveDelete: (entry: ArchiveDelete) => Promise<void>;
+  readonly queueOrphanedArchiveIntake: CoordinationHandle['queueOrphanedArchiveIntake'];
   readonly reserve: (
     accountId: string,
     diskBytes: number,
@@ -92,11 +93,14 @@ export function coordinatedArchiveJobs(
     | 'releaseArchiveJob'
     | 'withArchiveJobFence'
     | 'finishArchiveDelete'
+    | 'queueOrphanedArchiveIntake'
     | 'runSerialized'
   >,
 ): ArchiveJobs {
   return {
     finishArchiveDelete: (entry) => coordination.finishArchiveDelete(entry),
+    queueOrphanedArchiveIntake: (...args) =>
+      coordination.queueOrphanedArchiveIntake(...args),
     async serializeImportStart(accountId, run) {
       try {
         return await coordination.runSerialized(

@@ -131,6 +131,10 @@ function missingArchiveJobs(): ArchiveJobs {
       Promise.reject(
         new Error('Tidy Notebook: the server was built without archive jobs.'),
       ),
+    queueOrphanedArchiveIntake: () =>
+      Promise.reject(
+        new Error('Tidy Notebook: the server was built without archive jobs.'),
+      ),
     reserve: () =>
       Promise.reject(
         new Error('Tidy Notebook: the server was built without archive jobs.'),
