@@ -7,9 +7,19 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.35.7 - 2026-12-06
+
 ### Fixed
 
-- Return HTTP 404 for unknown paths under `/health/`.
+- Keep long words, math, and code inside the reading area of published notes on small screens. ([PR 832](https://github.com/tidynotebook/tidynotebook/pull/832))
+- Return HTTP 404 for unknown paths under `/health/`. ([PR 834](https://github.com/tidynotebook/tidynotebook/pull/834))
+- Keep the plan setup status visible while setup runs or the user retries. ([PR 835](https://github.com/tidynotebook/tidynotebook/pull/835))
+- Advertise the Tidy Notebook icon in MCP server metadata. ([PR 836](https://github.com/tidynotebook/tidynotebook/pull/836))
+- Report a single missing receipt for a current reminder on a subscription with proven receipt support. Keep late receipts in the health report for one hour after arrival. ([PR 837](https://github.com/tidynotebook/tidynotebook/pull/837))
+
+### Operator changes
+
+- Apply migration `0069` before switching traffic. Check `/health/reminders` and confirm that a due reminder returns a browser receipt on staging. ([PR 837](https://github.com/tidynotebook/tidynotebook/pull/837))
 
 ## 0.35.6 - 2026-12-06
 
