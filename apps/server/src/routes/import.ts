@@ -69,6 +69,7 @@ import {
   maxPageSize,
   workspaceText,
   normalizePath,
+  OperationalError,
   type Actor,
   type AttachmentMediaType,
   type ChangesetInput,
@@ -79,6 +80,7 @@ import {
   accountImportPrefix,
   BodyLengthError,
   importKey,
+  isTemporaryObjectReadError,
   markdownLimitCode,
   writeChargeBytes,
   type AttachmentStore,
@@ -964,9 +966,19 @@ export function createImportHandlers(
         const handle = await openArchiveFile(scratch, 'import');
         try {
           lease.assertHeld();
-          const stream = await attachments.objects.read(key, lease.signal);
-          if (stream === null) throw noImport();
-          const written = await writeArchiveFile(handle, stream, lease);
+          let written: number;
+          try {
+            const stream = await attachments.objects.read(key, lease.signal);
+            if (stream === null) throw noImport();
+            written = await writeArchiveFile(handle, stream, lease);
+          } catch (error) {
+            if (isTemporaryObjectReadError(error))
+              throw new OperationalError(
+                'unavailable',
+                'The archive object is temporarily unavailable.',
+              );
+            throw error;
+          }
           lease.assertHeld();
           if (written !== size) throw partsRefused();
           const source = fileSource(handle, size);

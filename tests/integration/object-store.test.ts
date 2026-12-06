@@ -22,6 +22,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
   attachmentKey,
   BodyLengthError,
@@ -382,7 +383,40 @@ await test('a part sent again after the check cannot change the join', async () 
   }
 });
 
-await test('a join that fails keeps the parts of the file store', async () => {
+await test(
+  'a replacement part that finishes after the join is refused',
+  { timeout: 5_000 },
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), 'notesapp-objects-replace-'));
+    const store = openFileObjectStore(root);
+    const key = importKey(randomUUID(), randomUUID(), randomUUID());
+    const late = new PassThrough();
+    try {
+      await store.startUpload(key, 3);
+      await store.writePart(key, 1, Readable.from([Buffer.from('old')]), 3);
+      const parts = await store.listParts(key);
+      assert.ok(parts);
+      const writing = store.writePart(key, 1, late, 3);
+      try {
+        const signal = AbortSignal.timeout(2_000);
+        while ((await readdir(join(root, 'tmp'))).length === 0)
+          await delay(5, undefined, { signal });
+        assert.equal(await store.completeUpload(key, parts), 'completed');
+      } finally {
+        late.end('new');
+      }
+      assert.equal(await writing, false);
+      assert.equal(await store.listParts(key), null);
+      assert.equal(await store.declaredSize(key), 3);
+      assert.equal((await bytesOf(await store.read(key))).toString(), 'old');
+      assert.deepEqual(await readdir(join(root, 'tmp')), []);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
+await test('a failed publication keeps the joined archive in the file store', async () => {
   // Review of record 0192. The join removed each part as it went, so a join
   // that failed, for example on a full disk, lost the first parts, and the
   // next completion refused the archive.
@@ -390,18 +424,18 @@ await test('a join that fails keeps the parts of the file store', async () => {
   const store = openFileObjectStore(root);
   try {
     const key = importKey(randomUUID(), randomUUID(), randomUUID());
-    await store.startUpload(key, 1);
+    await store.startUpload(key, 6);
     await store.writePart(key, 1, Readable.from([Buffer.from('one')]), 3);
     await store.writePart(key, 2, Readable.from([Buffer.from('two')]), 3);
     const parts = (await store.listParts(key)) ?? [];
     // A folder at the key makes the last move of the join fail.
     await mkdir(join(root, key), { recursive: true });
     await assert.rejects(store.completeUpload(key, parts));
-    assert.deepEqual(await store.listParts(key), parts);
+    assert.equal(await store.declaredSize(key), 6);
     // No file of the join stays behind.
     assert.deepEqual(await readdir(join(root, 'tmp')), []);
     await rm(join(root, key), { recursive: true });
-    assert.equal(await store.completeUpload(key, parts), 'completed');
+    assert.equal(await store.listParts(key), null);
     assert.equal((await readFile(join(root, key))).toString(), 'onetwo');
   } finally {
     await rm(root, { recursive: true, force: true });

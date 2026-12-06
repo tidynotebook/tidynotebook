@@ -143,6 +143,37 @@ function isMissing(error: unknown): boolean {
   );
 }
 
+const temporaryReadCodes = new Set([
+  'ECONNABORTED',
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'EPIPE',
+  'ETIMEDOUT',
+  'EAI_AGAIN',
+  'ERR_STREAM_PREMATURE_CLOSE',
+]);
+
+export function isTemporaryObjectReadError(error: unknown): boolean {
+  if (error instanceof S3ServiceException) {
+    const status = error.$metadata.httpStatusCode ?? 0;
+    return (
+      error.$retryable !== undefined ||
+      status === 408 ||
+      status === 429 ||
+      status >= 500
+    );
+  }
+  return (
+    error instanceof Error &&
+    (error.name === 'TimeoutError' ||
+      ('code' in error &&
+        typeof error.code === 'string' &&
+        temporaryReadCodes.has(error.code)))
+  );
+}
+
 function checkedKey(key: string): string {
   if (!isObjectKey(key))
     throw new Error(

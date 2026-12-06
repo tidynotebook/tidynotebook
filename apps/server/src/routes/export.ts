@@ -490,7 +490,7 @@ export function createExportHandlers(
     exportWorkspace: async (request, reply): Promise<HandlerResult> => {
       refuseCrossSite(request);
       const plan = await planRequest(request);
-      let lease: ArchiveJobLease | undefined;
+      let lease: ArchiveJobLease;
       try {
         lease = await reserveArchiveJob(
           jobs,
@@ -498,9 +498,7 @@ export function createExportHandlers(
           requireActor(request).actor.accountId,
           0,
         );
-        lease.assertHeld();
       } catch (error) {
-        if (lease) void lease.release().catch(() => undefined);
         await plan.close()?.catch(() => undefined);
         throw error;
       }
@@ -510,14 +508,27 @@ export function createExportHandlers(
       const disconnected = addAbortListener(signal, () => {
         if (reply.raw.headersSent) reply.raw.destroy();
       });
-      reply.raw.once('close', () => {
+      let cleanup: Promise<unknown> | undefined;
+      function releaseExport(): Promise<unknown> {
+        if (cleanup) return cleanup;
         disconnected[Symbol.dispose]();
         body.destroy();
-        void Promise.allSettled([plan.close(), release()]);
-      });
-      void pipeline(zipArchive(plan.content(lease)), body, { signal }).catch(
-        () => undefined,
-      );
+        cleanup = Promise.allSettled([plan.close(), release()]);
+        return cleanup;
+      }
+      reply.raw.once('close', () => void releaseExport());
+      if (reply.raw.destroyed || reply.raw.closed) await releaseExport();
+      else {
+        try {
+          lease.assertHeld();
+        } catch (error) {
+          await releaseExport();
+          throw error;
+        }
+        void pipeline(zipArchive(plan.content(lease)), body, { signal }).catch(
+          () => undefined,
+        );
+      }
       return {
         status: 200,
         mediaType: archiveMediaType,

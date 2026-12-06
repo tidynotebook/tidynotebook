@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import test from 'node:test';
 import pg from 'pg';
+import { S3ServiceException } from '@aws-sdk/client-s3';
 import type {
   Actor,
   TransactOptions,
@@ -507,6 +508,45 @@ await test('lease loss during cleanup keeps the committed import successful', as
   assert.equal(await objects.size(key), null);
   assert.equal(await objects.declaredSize(key), null);
 });
+
+for (const failure of ['S3 503', 'stream reset']) {
+  await test(`the same import can retry after a ${failure}`, async (t) => {
+    const archive = storedArchive([[`${failure}.md`, '# Retry\n']]);
+    const importId = (await start(archive.length)).data?.importId ?? '';
+    const path = { workspaceId, importId };
+    const key = importKey(workspaceId, accountId, importId);
+    assert.equal((await part(importId, 1, archive)).error, undefined);
+    t.mock.method(objects, 'read', async () => {
+      if (failure === 'S3 503')
+        throw new S3ServiceException({
+          name: 'SlowDown',
+          $fault: 'server',
+          $metadata: { httpStatusCode: 503 },
+        });
+      return Readable.from(
+        (async function* () {
+          yield archive.subarray(0, 1);
+          throw Object.assign(new Error('Connection reset.'), {
+            code: 'ECONNRESET',
+          });
+        })(),
+      );
+    });
+    const unavailable = await completeWorkspaceImport({ headers, path });
+    assert.equal(responseOf(unavailable.response).status, 503);
+    assert.equal(
+      readProperty(unavailable.error, 'code'),
+      'storage_unavailable',
+    );
+    assert.ok(unavailable.response?.headers.has('retry-after'));
+    assert.equal(await files.size(key), archive.length);
+    assert.equal(await files.declaredSize(key), archive.length);
+    t.mock.restoreAll();
+    const retried = await completeWorkspaceImport({ headers, path });
+    assert.equal(retried.data?.notes, 1);
+    assert.equal(await files.size(key), null);
+  });
+}
 
 // Teardown
 await server.close();

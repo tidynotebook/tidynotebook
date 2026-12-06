@@ -28,7 +28,7 @@ import {
   writeFile,
   type FileHandle,
 } from 'node:fs/promises';
-import { dirname, join, relative, sep } from 'node:path';
+import { basename, dirname, join, relative, sep } from 'node:path';
 import type { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { exactLength } from './exact-length.ts';
@@ -90,6 +90,7 @@ export function openFileObjectStore(
 ): ObjectStore {
   const scratch = join(root, 'tmp');
   const uploads = join(root, 'uploads');
+  const completedUploads = join(root, 'completed-uploads');
 
   function pathOf(key: string): string {
     if (!isObjectKey(key))
@@ -105,6 +106,30 @@ export function openFileObjectStore(
         'Tidy Notebook: the object key has a shape that no key has.',
       );
     return join(uploads, createHash('sha256').update(key).digest('hex'));
+  }
+
+  function completedFolder(folder: string): string {
+    return join(completedUploads, basename(folder));
+  }
+
+  async function publishJoined(
+    folder: string,
+    target: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const archive = join(folder, 'archive');
+    if ((await statOf(archive)) === null) return;
+    for (const name of await readdir(folder)) {
+      if (partNumberOf(name) !== null)
+        await rm(join(folder, name), { force: true });
+    }
+    await mkdir(dirname(target), { recursive: true });
+    signal?.throwIfAborted();
+    try {
+      await rename(archive, target);
+    } catch (error) {
+      if (!isMissing(error) || !(await statOf(target))?.isFile()) throw error;
+    }
   }
 
   /**
@@ -136,8 +161,16 @@ export function openFileObjectStore(
     }
   }
 
-  async function partsOf(key: string): Promise<readonly StoredPart[] | null> {
+  async function partsOf(
+    key: string,
+    signal?: AbortSignal,
+  ): Promise<readonly StoredPart[] | null> {
     const folder = uploadFolder(key);
+    const completed = completedFolder(folder);
+    if ((await statOf(completed)) !== null) {
+      await publishJoined(completed, pathOf(key), signal);
+      return null;
+    }
     if ((await statOf(join(folder, 'key'))) === null) return null;
     if ((await statOf(pathOf(key)))?.isFile()) return null;
     const parts: StoredPart[] = [];
@@ -234,12 +267,17 @@ export function openFileObjectStore(
 
     async declaredSize(key) {
       const folder = uploadFolder(key);
-      if (
-        (await statOf(join(folder, 'key'))) === null &&
-        (await statOf(join(folder, 'completed'))) === null
-      )
+      const active = (await statOf(join(folder, 'key'))) !== null;
+      let text: string;
+      try {
+        text = await readFile(
+          join(active ? folder : completedFolder(folder), 'size'),
+          'utf8',
+        );
+      } catch (error) {
+        if (!isMissing(error)) throw error;
         return null;
-      const text = await readFile(join(folder, 'size'), 'utf8');
+      }
       if (!/^[0-9]{1,16}$/.test(text))
         throw new Error('Tidy Notebook: the size of an upload has no shape.');
       return Number(text);
@@ -250,6 +288,7 @@ export function openFileObjectStore(
       const folder = uploadFolder(key);
       if (
         (await statOf(join(folder, 'key'))) === null ||
+        (await statOf(completedFolder(folder))) !== null ||
         (await statOf(pathOf(key)))?.isFile()
       ) {
         checked.destroy();
@@ -262,14 +301,13 @@ export function openFileObjectStore(
 
     async completeUpload(key, parts, signal) {
       const folder = uploadFolder(key);
+      const completed = completedFolder(folder);
       const target = pathOf(key);
       signal?.throwIfAborted();
-      if (
-        (await statOf(target))?.isFile() &&
-        ((await statOf(join(folder, 'key'))) !== null ||
-          (await statOf(join(folder, 'completed'))) !== null)
-      )
-        return 'completed';
+      if ((await statOf(completed)) !== null) {
+        await publishJoined(completed, target, signal);
+        return (await statOf(target))?.isFile() ? 'completed' : 'missing';
+      }
       if ((await statOf(join(folder, 'key'))) === null) return 'missing';
       // Each part opens first, and its tag is read from that open file, so
       // a part sent again, which moves another file to the same name, cannot
@@ -302,9 +340,12 @@ export function openFileObjectStore(
           createWriteStream(temporary, { mode: 0o600 }),
           { signal },
         );
-        await mkdir(dirname(target), { recursive: true });
+        await mkdir(completedUploads, { recursive: true });
         signal?.throwIfAborted();
-        await rename(temporary, target);
+        await rename(temporary, join(folder, 'archive'));
+        // Moving the directory retires every writable part path at once.
+        // The joined ZIP moves with its record, so publication can be retried.
+        await rename(folder, completed);
       } catch (error) {
         // The parts stay, so a later completion joins them again.
         await rm(temporary, { force: true });
@@ -313,38 +354,33 @@ export function openFileObjectStore(
       } finally {
         for (const handle of handles) await handle.close();
       }
-      // Old replicas use the open marker to choose between the parts and
-      // the joined object. Move it before removing any part.
-      await rename(join(folder, 'key'), join(folder, 'completed'));
-      for (const name of await readdir(folder)) {
-        if (partNumberOf(name) !== null)
-          await rm(join(folder, name), { force: true });
-      }
+      await publishJoined(completed, target, signal);
       signal?.throwIfAborted();
       return 'completed';
     },
 
     async abortUpload(key) {
-      await rm(uploadFolder(key), { recursive: true, force: true });
+      const folder = uploadFolder(key);
+      await rm(folder, { recursive: true, force: true });
+      await rm(completedFolder(folder), { recursive: true, force: true });
     },
 
     async *listUploads(prefix): AsyncGenerator<PendingUpload> {
-      if ((await statOf(uploads)) === null) return;
-      for (const name of await readdir(uploads)) {
-        const folder = join(uploads, name);
-        const open = join(folder, 'key');
-        const marker =
-          (await statOf(open)) === null ? join(folder, 'completed') : open;
-        let key: string;
-        try {
-          key = await readFile(marker, 'utf8');
-        } catch (error) {
-          if (isMissing(error)) continue;
-          throw error;
+      for (const directory of [uploads, completedUploads]) {
+        if ((await statOf(directory)) === null) continue;
+        for (const name of await readdir(directory)) {
+          const marker = join(directory, name, 'key');
+          let key: string;
+          try {
+            key = await readFile(marker, 'utf8');
+          } catch (error) {
+            if (isMissing(error)) continue;
+            throw error;
+          }
+          const found = await statOf(marker);
+          if (found === null || !key.startsWith(prefix)) continue;
+          yield { key, startedAt: found.mtime };
         }
-        const found = await statOf(marker);
-        if (found === null || !key.startsWith(prefix)) continue;
-        yield { key, startedAt: found.mtime };
       }
     },
 

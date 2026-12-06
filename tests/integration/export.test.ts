@@ -333,6 +333,70 @@ await test('a database disconnect aborts a workspace export after it starts stre
 });
 
 await test(
+  'an export releases the slot if the client closes while it waits to reserve it',
+  { timeout: 5_000 },
+  async (t) => {
+    const waiting = Promise.withResolvers<void>();
+    const proceed = Promise.withResolvers<void>();
+    const disconnected = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<void>();
+    const close = new AbortController();
+    t.after(() => {
+      close.abort();
+      proceed.resolve();
+    });
+    const emit: unknown = Reflect.get(ServerResponse.prototype, 'emit');
+    assert.ok(typeof emit === 'function');
+    t.mock.method(
+      ServerResponse.prototype,
+      'emit',
+      function (this: ServerResponse, ...args: unknown[]) {
+        if (args[0] === 'close' && this.req.url?.endsWith('/export'))
+          disconnected.resolve();
+        return Reflect.apply(emit, this, args);
+      },
+    );
+    const reserve = coordination.reserveArchiveJob.bind(coordination);
+    t.mock.method(
+      coordination,
+      'reserveArchiveJob',
+      async (...args: Parameters<typeof reserve>) => {
+        waiting.resolve();
+        await proceed.promise;
+        return reserve(...args);
+      },
+    );
+    const release = coordination.releaseArchiveJob.bind(coordination);
+    const releaseJob = t.mock.method(
+      coordination,
+      'releaseArchiveJob',
+      async (id: string) => {
+        await release(id);
+        released.resolve();
+      },
+    );
+    const first = exportWorkspace({
+      headers: browser(cookie),
+      path: { workspaceId },
+      signal: close.signal,
+    }).catch(() => undefined);
+    await waiting.promise;
+    close.abort();
+    await disconnected.promise;
+    proceed.resolve();
+    await first;
+    await released.promise;
+    assert.equal(releaseJob.mock.callCount(), 1);
+    t.mock.restoreAll();
+    const next = await exportWorkspace({
+      headers: browser(cookie),
+      path: { workspaceId },
+    });
+    assert.equal(responseOf(next.response).status, 200);
+  },
+);
+
+await test(
   'an export retries a failed renewal and cuts off the download when it loses the lease',
   { timeout: 5_000 },
   async (t) => {

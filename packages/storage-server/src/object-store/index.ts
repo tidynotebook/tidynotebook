@@ -14,6 +14,7 @@ import {
 export { openFileObjectStore, type FileStoreOptions } from './file-store.ts';
 export {
   defaultS3Timeouts,
+  isTemporaryObjectReadError,
   openS3ObjectStore,
   type S3StoreSettings,
   type S3Timeouts,

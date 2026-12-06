@@ -66,6 +66,7 @@ export {
   type FileStoreOptions,
   openObjectStore,
   openS3ObjectStore,
+  isTemporaryObjectReadError,
   defaultS3Timeouts,
   s3CallKind,
   type ObjectCallCounter,
