@@ -25,6 +25,7 @@ import {
 export const objectCleanupIntervalMs = 24 * 60 * 60 * 1000;
 const archiveDeleteBudgetMs = 60_000;
 const archiveScanBudgetMs = 2_000;
+const archiveActivityBudgetMs = 10_000;
 const archiveScanEntries = 100;
 // Older replicas publish activity when a part finishes. Leave an hour for an
 // in-flight part before treating storage that has reached its expiry as idle.
@@ -125,11 +126,13 @@ function createArchiveIntakeSweep(
           intake.accountId,
           intake.importId,
         );
-        const activity = await beforeAbort(
-          signal,
-          objects.lastUploadActivity(key, signal).catch(() => now),
+        // Give a read that already started time to finish after the scan deadline.
+        const activitySignal = AbortSignal.timeout(archiveActivityBudgetMs);
+        const found = await beforeAbort(
+          activitySignal,
+          objects.lastUploadActivity(key, activitySignal).catch(() => now),
         );
-        if (activity === undefined) break;
+        const activity = found === undefined ? now : found;
         batch.push(
           activity !== null && activity > intake.observedAt
             ? { ...intake, observedAt: activity }

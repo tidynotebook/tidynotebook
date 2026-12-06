@@ -107,7 +107,6 @@ import {
   classifyError,
   DomainProblemError,
   ForbiddenError,
-  ImportIncompleteError,
   ImportNoteRefusedError,
   InvalidContentError,
   NotFoundError,
@@ -428,6 +427,7 @@ type ImportCheckpoint = {
   readonly previousFiles: number;
   readonly archiveDigest: string;
 } & (
+  | { readonly closeLegacy: true }
   | { readonly result: ArchiveImportResult }
   | { readonly progress: ArchiveImportProgress }
 );
@@ -469,7 +469,9 @@ async function commitImportChangeset(
             'ok' in value &&
             value.ok === true
           ) {
-            if ('result' in checkpoint)
+            if ('closeLegacy' in checkpoint)
+              await imports.retire(checkpoint.id, null);
+            else if ('result' in checkpoint)
               await imports.saveResult(checkpoint.id, checkpoint.result);
             else
               await imports.recordProgress(
@@ -794,40 +796,29 @@ async function checkArchive(
   };
 }
 
-/** The phrase of a count of files, for example `1 file` and `3 files`. */
-function filePhrase(count: number): string {
-  return count === 1 ? '1 file' : `${String(count)} files`;
-}
-
-function incompleteImport({
-  files,
-  total,
-}: Pick<ArchiveImportProgress, 'files' | 'total'>): ImportIncompleteError {
-  return new ImportIncompleteError(
-    `${filePhrase(files)} of ${String(total)} came in before the import stopped, and they stay in the workspace. Import a zip file of the other files to finish.`,
-  );
-}
-
-/**
- * Commits a checked archive, and names what came in when the service stops
- * it on the way.
- */
+/** Commits a checked archive with a checkpoint in each changeset. */
 async function commitArchive(
   source: ArchiveSource,
   plan: ImportPlan,
   context: ImportContext,
-  intake?: { readonly id: string; readonly digest: string },
+  intake: {
+    readonly id: string;
+    readonly digest: string;
+    readonly legacy: boolean;
+  },
 ): Promise<ArchiveImportResult> {
   const { result } = plan;
   const total = result.notes + result.attachments;
   const { store, lease, actor, workspaceId } = context;
   if (total === 0) {
-    if (intake === undefined) return result;
     try {
       await store.transact(
         actor,
         workspaceId,
-        (tx) => tx.archiveImports().saveResult(intake.id, result),
+        (tx) =>
+          intake.legacy
+            ? tx.archiveImports().retire(intake.id, null)
+            : tx.archiveImports().saveResult(intake.id, result),
         { archiveFence: lease },
       );
     } catch (error) {
@@ -843,40 +834,28 @@ async function commitArchive(
     return result;
   }
   let done = plan.committed;
-  function checkpoint(batchSize: number): ImportCheckpoint | undefined {
-    if (intake === undefined) return undefined;
+  function checkpoint(batchSize: number): ImportCheckpoint {
     const { id, digest } = intake;
     const files = done + batchSize;
     const base = { id, previousFiles: done, archiveDigest: digest };
-    return files === total
-      ? { ...base, result }
-      : { ...base, progress: { files, total, digest } };
+    if (files < total) return { ...base, progress: { files, total, digest } };
+    return intake.legacy ? { ...base, closeLegacy: true } : { ...base, result };
   }
-  try {
-    for (const batch of noteBatches(plan.notes)) {
-      lease.assertHeld();
-      await importNoteBatch(
-        source,
-        batch,
-        plan.links,
-        context,
-        checkpoint(batch.length),
-      );
-      done += batch.length;
-    }
-    for (const image of plan.images) {
-      lease.assertHeld();
-      await importAttachment(source, image, context, checkpoint(1));
-      done += 1;
-    }
-  } catch (error) {
-    if (
-      intake !== undefined ||
-      done === 0 ||
-      error instanceof ArchiveCommitUnknownError
-    )
-      throw error;
-    throw incompleteImport({ files: done, total });
+  for (const batch of noteBatches(plan.notes)) {
+    lease.assertHeld();
+    await importNoteBatch(
+      source,
+      batch,
+      plan.links,
+      context,
+      checkpoint(batch.length),
+    );
+    done += batch.length;
+  }
+  for (const image of plan.images) {
+    lease.assertHeld();
+    await importAttachment(source, image, context, checkpoint(1));
+    done += 1;
   }
   return result;
 }
@@ -1539,6 +1518,15 @@ export function createImportHandlers(
             { archiveFence: lease },
           );
           if (generation !== lease.id) lease.lost();
+        } else {
+          // Keep the existing join format during rollout and track the joined
+          // ZIP so a later request can resume after a committed changeset.
+          await store.transact(
+            actor,
+            workspaceId,
+            (tx) => tx.archiveImports().recordParts(importId, null, null),
+            { archiveFence: lease },
+          );
         }
         lease.assertHeld();
         legacyArchive = !useIntake;
@@ -1565,9 +1553,7 @@ export function createImportHandlers(
           if (written !== size) throw partsRefused();
           const source = fileSource(handle, size);
           const entries = await readDirectory(source);
-          const digest = useIntake
-            ? await archiveDigest(source, lease)
-            : undefined;
+          const digest = await archiveDigest(source, lease);
           const progress = upload?.progress ?? null;
           if (progress && progress.digest !== digest) throw changedArchive();
           const context = {
@@ -1589,12 +1575,11 @@ export function createImportHandlers(
             progress,
           );
           lease.assertHeld();
-          const result = await commitArchive(
-            source,
-            plan,
-            context,
-            digest === undefined ? undefined : { id: importId, digest },
-          );
+          const result = await commitArchive(source, plan, context, {
+            id: importId,
+            digest,
+            legacy: legacyArchive,
+          });
           committed = true;
           return {
             status: 200,
@@ -1611,15 +1596,14 @@ export function createImportHandlers(
       } catch (error) {
         if (error instanceof NotFoundError) return await savedOrNotFound();
         if (error instanceof ArchiveCommitUnknownError) throw error;
-        if (!(error instanceof ImportIncompleteError)) lease.assertHeld();
+        lease.assertHeld();
         const failure =
           error instanceof ArchiveSourceReadError
             ? importStorageFailure(error.cause)
             : error;
         terminal ||=
           (copiedArchive || legacyArchive) &&
-          (failure instanceof ImportIncompleteError ||
-            classifyError(failure).status < 500);
+          classifyError(failure).status < 500;
         throw failure;
       } finally {
         const removeAttempt = async () => {
@@ -1642,17 +1626,12 @@ export function createImportHandlers(
           if (copySettled && removed) await acknowledge(entry);
         };
         const removeIntake = async () => {
-          if (terminal || (committed && legacyArchive)) {
+          if (terminal) {
             try {
               const closed = await store.transact(
                 actor,
                 workspaceId,
-                async (tx) => {
-                  const imports = tx.archiveImports();
-                  if (!legacyArchive) return imports.closeUnstarted(importId);
-                  await imports.retire(importId, sessionId);
-                  return true;
-                },
+                (tx) => tx.archiveImports().closeUnstarted(importId),
                 {
                   archiveFence: lease,
                 },

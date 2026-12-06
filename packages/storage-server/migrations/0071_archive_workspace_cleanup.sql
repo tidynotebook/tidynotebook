@@ -57,6 +57,43 @@ $$;
 CREATE TRIGGER workspace_archive_deletes BEFORE DELETE ON public.workspaces
   FOR EACH ROW EXECUTE FUNCTION public.notesapp_queue_workspace_archive_deletes();
 --> statement-breakpoint
+CREATE FUNCTION public.notesapp_queue_removed_member_archive_deletes()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+  intake record;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.workspaces WHERE id = OLD.workspace_id) THEN
+    RETURN OLD;
+  END IF;
+  FOR intake IN
+    SELECT DISTINCT ON (candidates.import_id) candidates.import_id, candidates.session_id FROM (
+      SELECT substring(d.object_key FROM
+        '^staging/imports/[^/]+/[^/]+/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})[.]zip$')::uuid AS import_id,
+        d.session_id, 1 AS priority
+        FROM public.archive_import_deletes d
+        WHERE d.workspace_id = OLD.workspace_id AND d.account_id = OLD.account_id AND d.action = 'session'
+      UNION ALL
+      SELECT u.import_id, u.session_id, 0 FROM public.archive_import_uploads u
+        WHERE u.workspace_id = OLD.workspace_id AND u.account_id = OLD.account_id AND NOT u.closed
+    ) AS candidates WHERE candidates.import_id IS NOT NULL
+    ORDER BY candidates.import_id, candidates.session_id IS NULL, candidates.priority
+  LOOP
+    INSERT INTO public.archive_import_uploads (workspace_id, account_id, import_id, closed)
+      VALUES (OLD.workspace_id, OLD.account_id, intake.import_id, true)
+      ON CONFLICT (workspace_id, account_id, import_id) DO UPDATE
+        SET closed = true, parts = NULL, previous_parts = '[]', generation = NULL;
+    PERFORM public.notesapp_queue_archive_intake_removal(
+      OLD.workspace_id, OLD.account_id,
+      'staging/imports/' || OLD.account_id || '/' || OLD.workspace_id || '/' || intake.import_id || '.zip',
+      intake.session_id, NULL);
+  END LOOP;
+  RETURN OLD;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER removed_member_archive_deletes AFTER DELETE ON public.memberships
+  FOR EACH ROW EXECUTE FUNCTION public.notesapp_queue_removed_member_archive_deletes();
+--> statement-breakpoint
 CREATE FUNCTION public.notesapp_queue_removed_account_archive_deletes()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -125,7 +162,10 @@ RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_t
           intake_confirmed = true
       WHERE d.object_key = 'staging/imports/' || public.notesapp_current_account() || '/' || p_workspace || '/' || p_import || '.zip'
         AND d.action = 'session' AND d.generation = p_generation
-        AND EXISTS (SELECT 1 FROM public.workspaces WHERE id = p_workspace)
+        -- An upgrade can add the editor enum value in the same transaction.
+        AND EXISTS (SELECT 1 FROM public.memberships m
+                    WHERE m.workspace_id = p_workspace AND m.account_id = d.account_id
+                      AND m.role::text IN ('owner', 'editor'))
       RETURNING 1
   )
   SELECT EXISTS (SELECT 1 FROM confirmed)
@@ -148,6 +188,7 @@ $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.notesapp_queue_archive_intake_removal(uuid, uuid, text, text, uuid),
   public.notesapp_queue_workspace_archive_deletes(), public.notesapp_queue_removed_account_archive_deletes(),
+  public.notesapp_queue_removed_member_archive_deletes(),
   public.notesapp_queue_erased_archive_marker(),
   public.notesapp_accelerate_closed_archive_upload(),
   public.notesapp_confirm_archive_upload(uuid, uuid, uuid, text),
@@ -196,9 +237,12 @@ BEGIN
 
     IF scope_exists THEN
       -- Old metadata alone cannot extend the storage lifetime of an upload.
-      IF intake."observedAt" > p_inactive_before OR
+      IF EXISTS (SELECT 1 FROM public.memberships m
+                 WHERE m.workspace_id = intake."workspaceId" AND m.account_id = intake."accountId"
+                   AND m.role::text IN ('owner', 'editor')) AND
+         (intake."observedAt" > p_inactive_before OR
          EXISTS (SELECT 1 FROM public.archive_import_deletes d
-                 WHERE d.object_key = intake_key AND d.action = 'session' AND d.due_at > p_now) THEN
+                 WHERE d.object_key = intake_key AND d.action = 'session' AND d.due_at > p_now)) THEN
         CONTINUE;
       END IF;
       INSERT INTO public.archive_import_uploads AS upload (workspace_id, account_id, import_id, closed)

@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Operator changes
+
+- During a rolling upgrade from v0.35.9, an old replica can remove an unfinished archive upload when its upload record in storage is 24 hours old, even if it received a part recently. Finish replacing v0.35.9 replicas promptly. ([PR 846](https://github.com/tidynotebook/tidynotebook/pull/846))
+
 ## 0.35.9 - 2026-12-07
 
 ### Fixed

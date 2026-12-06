@@ -506,8 +506,9 @@ await test(
     const release = coordination.releaseArchiveJob.bind(coordination);
     let readStopped = false;
     t.mock.method(coordination, 'releaseArchiveJob', async (id: string) => {
+      const stoppedBeforeRelease = readStopped;
       await release(id);
-      released.resolve(readStopped);
+      released.resolve(stoppedBeforeRelease);
     });
     const query: unknown = Reflect.get(pg.Client.prototype, 'query');
     assert.ok(typeof query === 'function');
