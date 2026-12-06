@@ -83,6 +83,17 @@ export function importAttemptKey(
   return `${importAttemptPrefix(workspaceId, accountId, importId)}${uuid(generation)}.zip`;
 }
 
+export function importAttachmentKey(
+  workspaceId: string,
+  accountId: string,
+  importId: string,
+  generation: string,
+  objectId: string,
+): string {
+  const prefix = importAttemptPrefix(workspaceId, accountId, importId);
+  return `${prefix}${uuid(generation)}-attachment-${uuid(objectId)}`;
+}
+
 /**
  * Whether a key has the shape that this module writes: segments of lower
  * case letters, digits, dots, dashes and underscores, with no empty, `.` or

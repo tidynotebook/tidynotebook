@@ -257,8 +257,8 @@ export async function downloadOwnedWorkspaces(): Promise<void> {
  * The browser reads the export address itself, so it saves the archive to
  * the disk of the device as it arrives, in every browser and at any size
  * (record 0178). The address comes from the generated builder, so no code
- * here writes it. The check before it plans the archive and runs no job, so
- * a refusal reaches the person as a sentence instead of a failed download.
+ * here writes it. The check plans the archive without streaming it, so a
+ * refusal reaches the person as a sentence instead of a failed download.
  */
 export async function downloadAll(
   workspaceId: string,

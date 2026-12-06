@@ -135,10 +135,6 @@ function missingArchiveJobs(): ArchiveJobs {
       Promise.reject(
         new Error('Tidy Notebook: the server was built without archive jobs.'),
       ),
-    serializeImportStart: () =>
-      Promise.reject(
-        new Error('Tidy Notebook: the server was built without archive jobs.'),
-      ),
   };
 }
 

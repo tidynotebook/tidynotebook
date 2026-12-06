@@ -14,10 +14,11 @@
 import {
   monthFirstDay,
   OperationalError,
+  type ArchiveJobFence,
   type MonthlyUsageStore,
 } from '@notesapp/core';
 import pg from 'pg';
-import { holdArchiveJob } from './archive-job-fence.ts';
+import { assertArchiveJobFence } from './archive-job-fence.ts';
 import type { ArchiveDelete } from './object-store/cleanup.ts';
 import {
   databaseWorkloads,
@@ -107,11 +108,11 @@ export type CoordinationHandle = MonthlyUsageStore & {
   renewArchiveJob(id: string, ttlMs: number): Promise<boolean>;
   /** Ends a job. Ending one that is gone does nothing. */
   releaseArchiveJob(id: string): Promise<void>;
-  /** Runs cleanup while the matching reservation still owns the archive. */
-  cleanArchiveJob(
-    id: string,
+  /** Holds the matching reservation while the caller changes archive storage. */
+  withArchiveJobFence(
+    fence: ArchiveJobFence,
     accountId: string,
-    run: () => Promise<void>,
+    run: (signal: AbortSignal) => Promise<void>,
   ): Promise<void>;
   dueArchiveDeletes(now: Date): Promise<readonly ArchiveDelete[]>;
   finishArchiveDelete(entry: ArchiveDelete): Promise<void>;
@@ -403,29 +404,29 @@ export function openCoordination(
       await query('select notesapp_release_archive_job($1)', [id]);
     },
 
-    async cleanArchiveJob(id, accountId, run) {
+    async withArchiveJobFence(fence, accountId, run) {
       const client = await pool.connect().catch((error: unknown) => {
         throw operational(error);
       });
       let discard = false;
-      // Deletion waits on the object store while the database client is idle.
+      const connection = new AbortController();
+      // Object storage calls can run while the database client is idle.
       const disconnected = () => {
         discard = true;
+        connection.abort();
       };
       client.on('error', disconnected);
       try {
         await client.query('begin');
-        const result = await client.query<{ held: boolean }>(holdArchiveJob, [
-          id,
-          accountId,
-        ]);
-        if (result.rows[0]?.held === true) await run();
+        await assertArchiveJobFence(client, accountId, fence);
+        await run(connection.signal);
         await client.query('commit');
       } catch (error) {
         await client.query('rollback').catch(() => {
           discard = true;
         });
-        throw operational(error);
+        const failure = operational(error);
+        throw failure.kind === 'unavailable' ? failure : error;
       } finally {
         client.off('error', disconnected);
         client.release(discard);

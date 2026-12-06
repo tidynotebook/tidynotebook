@@ -35,6 +35,7 @@ import { storedAttachmentState, storedMediaType } from './attachment-row.ts';
 import { attachmentObjects } from './schema.ts';
 import {
   attachmentKey,
+  importAttachmentKey,
   legacyStagingKey,
   stagingKey,
   workspacePrefix,
@@ -106,7 +107,7 @@ export type AttachmentStore = {
     workspaceId: string,
     objectId: string,
     expectedDigest: string,
-    fence?: ArchiveJobFence,
+    archive?: { readonly importId: string; readonly fence: ArchiveJobFence },
   ): Promise<
     | { readonly ok: true; readonly object: AttachmentObjectRecord }
     | {
@@ -501,7 +502,7 @@ export function openAttachmentStore(
       workspaceId,
       objectId,
       expectedDigest,
-      archiveFence,
+      archive,
     ): Promise<
       | { readonly ok: true; readonly object: AttachmentObjectRecord }
       | {
@@ -549,9 +550,19 @@ export function openAttachmentStore(
             // bytes at the older path of the file store. An object whose bytes
             // are in no place has nothing to finalize.
             const target = attachmentKey(workspaceId, row.digest);
-            const present =
-              (await objects.promote(stagingKey(objectId), target)) ||
-              (await objects.promote(legacyStagingKey(objectId), target));
+            const present = archive
+              ? await objects.promote(
+                  importAttachmentKey(
+                    workspaceId,
+                    actor.accountId,
+                    archive.importId,
+                    archive.fence.id,
+                    objectId,
+                  ),
+                  target,
+                )
+              : (await objects.promote(stagingKey(objectId), target)) ||
+                (await objects.promote(legacyStagingKey(objectId), target));
             if (!present) return { ok: false, error: 'not_found' };
             const updateResult = await client.query<{ finalized_at: Date }>(
               "UPDATE attachment_objects SET state = 'finalized', finalized_at = clock_timestamp() WHERE workspace_id = $1 AND id = $2 RETURNING finalized_at",
@@ -593,7 +604,7 @@ export function openAttachmentStore(
             },
           };
         },
-        { archiveFence },
+        { archiveFence: archive?.fence },
       );
     },
 

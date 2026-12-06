@@ -58,8 +58,8 @@ head:
   summary: Check that the workspace can be exported now.
   description: >-
     Plans the archive of exportWorkspace and answers its headers with no
-    body: the exact length and the download name. It runs no export job,
-    and includes the sizes of the manifest and task data in the plan. A client checks it before it
+    body: the exact length and the download name. It holds an archive job
+    slot while planning, including the sizes of the manifest and task data. A client checks it before it
     hands the address of exportWorkspace to the browser, so a workspace
     that one archive cannot hold, a missing workspace and a missing
     session reach the person as a sentence (record 0178). A HEAD answer
@@ -90,4 +90,4 @@ head:
     '500':
       $ref: '../components/responses/ServerError.yaml'
     '503':
-      $ref: '../components/responses/StorageUnavailable.yaml'
+      $ref: '../components/responses/ServiceBusy.yaml'

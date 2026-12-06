@@ -523,15 +523,7 @@ await test(
 );
 
 await test('an export returns a retryable response when its reservation arrives expired', async (t) => {
-  const closeArchive = t.mock.fn(() => Promise.resolve());
-  t.mock.method(attachments, 'taskArchive', () =>
-    Promise.resolve({
-      async *read() {
-        yield Buffer.from('{"tasks":[],"completions":[]}\n');
-      },
-      close: closeArchive,
-    }),
-  );
+  const openArchive = t.mock.method(attachments, 'taskArchive');
   const reserve = archiveJobs.reserve.bind(archiveJobs);
   t.mock.method(
     archiveJobs,
@@ -550,7 +542,7 @@ await test('an export returns a retryable response when its reservation arrives 
   assert.equal(responseOf(result.response).status, 503);
   assert.equal(readProperty(result.error, 'code'), 'storage_unavailable');
   assert.equal(release.mock.callCount(), 1);
-  assert.equal(closeArchive.mock.callCount(), 1);
+  assert.equal(openArchive.mock.callCount(), 0);
 });
 
 await test('an export cursor can take more than ten seconds to materialize', async (t) => {
@@ -1891,7 +1883,7 @@ await test(
   },
 );
 
-await test('an account runs one archive job, and the installation a few', async () => {
+await test('archive job limits refuse exports before any planning reads', async (t) => {
   // Review of issue 243, record 0170. Nothing bounded how many imports and
   // exports ran at once, so their disk and their database work had no bound.
   const held = randomUUID();
@@ -1911,14 +1903,20 @@ await test('an account runs one archive job, and the installation a few', async 
       ).state === 'reserved',
     'every earlier archive job of the owner ends',
   );
+  const plan = t.mock.method(attachments, 'archivePlan');
+  const tasks = t.mock.method(attachments, 'taskArchive');
   try {
-    const refused = await exportWorkspace({
-      headers: browser(cookie),
-      path: { workspaceId },
-    });
-    assert.equal(responseOf(refused.response).status, 429);
-    assert.equal(readProperty(refused.error, 'code'), 'archive_job_running');
-    assert.equal(responseOf(refused.response).headers.get('retry-after'), '30');
+    for (const exportRequest of [exportWorkspace, inspectWorkspaceExport]) {
+      const refused = await exportRequest({
+        headers: browser(cookie),
+        path: { workspaceId },
+      });
+      assert.equal(responseOf(refused.response).status, 429);
+      assert.equal(
+        responseOf(refused.response).headers.get('retry-after'),
+        '30',
+      );
+    }
   } finally {
     await coordination.releaseArchiveJob(held);
   }
@@ -1946,6 +1944,8 @@ await test('an account runs one archive job, and the installation a few', async 
   } finally {
     for (const job of jobs) await coordination.releaseArchiveJob(job);
   }
+  assert.equal(plan.mock.callCount(), 0);
+  assert.equal(tasks.mock.callCount(), 0);
   // A job that ended frees its place.
   const free = await exportWorkspace({
     headers: browser(cookie),
@@ -2039,7 +2039,7 @@ await test('an import counts the room that the other running imports may take', 
   assert.equal(imported.data?.notes, 1);
 });
 
-await test('the check of an export plans it, runs no job and sends no body', async () => {
+await test('the check of an export sends the exact archive headers and no body', async () => {
   // Review of issue 243, record 0178. A HEAD ran the whole export, and the
   // browser that reads the export address itself needs a check before it.
   // The job of the test before ends as its answer ends, so this waits for it.
@@ -2064,38 +2064,25 @@ await test('the check of an export plans it, runs no job and sends no body', asy
   );
   assert.equal(Number(sent.headers.get('content-length')), length);
   assert.equal(sent.headers.get('x-content-type-options'), 'nosniff');
-  const held = randomUUID();
-  const ownerId = account.data?.accountId ?? '';
-  await until(
-    async () =>
-      (
-        await coordination.reserveArchiveJob(
-          held,
-          ownerId,
-          60_000,
-          { account: 1, installation: archiveJobsPerInstallation },
-          0,
-        )
-      ).state === 'reserved',
-    'every earlier archive job of the owner ends',
-  );
-  try {
-    // The account runs a job now, and the check still answers: it runs none.
-    const checked = await inspectWorkspaceExport({
+  let checked = await inspectWorkspaceExport({
+    headers: browser(cookie),
+    path: { workspaceId },
+  });
+  await until(async () => {
+    if (responseOf(checked.response).status === 200) return true;
+    checked = await inspectWorkspaceExport({
       headers: browser(cookie),
       path: { workspaceId },
     });
-    const answer = responseOf(checked.response);
-    assert.equal(answer.status, 200);
-    assert.equal(Number(answer.headers.get('content-length')), length);
-    assert.match(
-      answer.headers.get('content-disposition') ?? '',
-      /^attachment; filename="notes\.zip"/,
-    );
-    assert.equal(await answer.text(), '');
-  } finally {
-    await coordination.releaseArchiveJob(held);
-  }
+    return false;
+  }, 'the check of the export answers');
+  const answer = responseOf(checked.response);
+  assert.equal(Number(answer.headers.get('content-length')), length);
+  assert.match(
+    answer.headers.get('content-disposition') ?? '',
+    /^attachment; filename="notes\.zip"/,
+  );
+  assert.equal(await answer.text(), '');
 });
 
 await test('an export that a page of another site asks for is refused', async () => {

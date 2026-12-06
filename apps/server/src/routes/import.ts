@@ -54,7 +54,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, statfs, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { addAbortSignal, finished, PassThrough, Readable } from 'node:stream';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
   attachmentMediaTypeOf,
   commitChangeset,
@@ -86,10 +86,11 @@ import {
   ArchiveCommitUnknownError,
   BodyLengthError,
   deleteArchiveObject,
+  importAttachmentKey,
   importKey,
   importAttemptKey,
   importAttemptPrefix,
-  isTemporaryObjectReadError,
+  isTemporaryObjectError,
   markdownLimitCode,
   writeChargeBytes,
   type AttachmentStore,
@@ -118,7 +119,6 @@ import { mebibyte } from '../config.ts';
 import { openArchiveFile, writeArchiveFile } from './archive-file.ts';
 import {
   reserveArchiveJob,
-  withArchiveJobRetryAfter,
   type ArchiveJobLease,
   type ArchiveJobs,
 } from './archive-jobs.ts';
@@ -334,7 +334,7 @@ async function importAttachment(
   context: ImportContext,
   checkpoint?: ImportCheckpoint,
 ): Promise<void> {
-  const { actor, workspaceId, attachments, lease } = context;
+  const { actor, workspaceId, attachments, lease, store, importId } = context;
   const bytes = await readArchiveEntry(source, image.entry);
   const digest = createHash('sha256').update(bytes).digest('hex');
   if (digest !== image.digest)
@@ -342,34 +342,66 @@ async function importAttachment(
       'Tidy Notebook: an image of the import changed in its file.',
     );
   const objectId = randomUUID();
-  lease.assertHeld();
-  await attachments.stageAttachmentBytes(
+  const key = importAttachmentKey(
+    workspaceId,
+    actor.accountId,
+    importId,
+    lease.id,
     objectId,
-    addAbortSignal(lease.signal, Readable.from([bytes])),
-    bytes.length,
   );
-  await attachments.saveTemporaryAttachment(
+  const entry = { key, action: 'object' } as const;
+  await store.transact(
     actor,
     workspaceId,
-    {
-      id: objectId,
-      digest,
-      size: BigInt(bytes.length),
-      mediaType: image.mediaType,
-      width: image.width,
-      height: image.height,
-    },
-    lease,
+    (tx) =>
+      tx.archiveImports().queueAttemptDelete(importId, lease.id, objectId),
+    { archiveFence: lease },
   );
-  const finalized = await attachments.finalizeAttachmentObject(
-    actor,
-    workspaceId,
-    objectId,
-    digest,
-    lease,
-  );
-  if (!finalized.ok)
-    throw new InvalidContentError('The imported image did not finalize.');
+  let written = false;
+  try {
+    lease.assertHeld();
+    await withImportStorage(() =>
+      attachments.objects.write(
+        key,
+        addAbortSignal(lease.signal, Readable.from([bytes])),
+        bytes.length,
+      ),
+    );
+    written = true;
+    await attachments.saveTemporaryAttachment(
+      actor,
+      workspaceId,
+      {
+        id: objectId,
+        digest,
+        size: BigInt(bytes.length),
+        mediaType: image.mediaType,
+        width: image.width,
+        height: image.height,
+      },
+      lease,
+    );
+    const finalized = await withImportStorage(() =>
+      attachments.finalizeAttachmentObject(
+        actor,
+        workspaceId,
+        objectId,
+        digest,
+        {
+          importId,
+          fence: lease,
+        },
+      ),
+    );
+    if (!finalized.ok)
+      throw new InvalidContentError('The imported image did not finalize.');
+  } catch (error) {
+    const removed = await context.runDelete(entry);
+    // An unconfirmed write can appear after immediate cleanup.
+    if (written && removed) await context.acknowledge(entry);
+    throw error;
+  }
+  await context.acknowledge(entry);
   const input = createAttachmentChangeset({
     workspaceId,
     fileId: randomUUID(),
@@ -597,6 +629,9 @@ type ImportContext = {
   readonly store: WorkspaceStore;
   readonly attachments: AttachmentStore;
   readonly lease: ArchiveJobLease;
+  readonly importId: string;
+  readonly runDelete: (entry: ArchiveDelete) => Promise<boolean>;
+  readonly acknowledge: (entry: ArchiveDelete) => Promise<void>;
   /** The folder of the files of this request, from `scratch.ts`. */
   readonly scratch: string;
 };
@@ -892,18 +927,38 @@ async function checkStoreRoom(
  * one import at most.
  */
 async function removeAccountImports(
-  attachments: AttachmentStore,
+  objects: ObjectStore,
   accountId: string,
+  assertHeld: () => void,
 ): Promise<void> {
   const prefix = accountImportPrefix(accountId);
   const uploads: string[] = [];
-  for await (const upload of attachments.objects.listUploads(prefix))
+  for await (const upload of objects.listUploads(prefix)) {
+    assertHeld();
     uploads.push(upload.key);
-  for (const key of uploads) await attachments.objects.abortUpload(key);
+  }
+  for (const key of uploads) {
+    assertHeld();
+    await objects.abortUpload(key);
+  }
+  await removeImportObjects(objects, prefix, assertHeld);
+}
+
+async function removeImportObjects(
+  objects: ObjectStore,
+  prefix: string,
+  assertHeld: () => void,
+): Promise<void> {
+  assertHeld();
   const joined: string[] = [];
-  for await (const item of attachments.objects.list(prefix))
+  for await (const item of objects.list(prefix)) {
+    assertHeld();
     joined.push(item.key);
-  for (const key of joined) await attachments.objects.remove(key);
+  }
+  for (const key of joined) {
+    assertHeld();
+    await objects.remove(key);
+  }
 }
 
 /** The answer to a part or a completion of an import that is not there. */
@@ -921,7 +976,7 @@ function partsRefused(): ArchiveRefusedError {
   );
 }
 
-async function readImportStorage<T>(run: () => Promise<T>): Promise<T> {
+async function withImportStorage<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
@@ -930,10 +985,10 @@ async function readImportStorage<T>(run: () => Promise<T>): Promise<T> {
 }
 
 function importStorageFailure(error: unknown): unknown {
-  return isTemporaryObjectReadError(error)
+  return isTemporaryObjectError(error)
     ? new OperationalError(
         'unavailable',
-        'The archive object is temporarily unavailable.',
+        'The object store is temporarily unavailable.',
       )
     : error;
 }
@@ -952,10 +1007,10 @@ async function joinImportUpload(
   const previousParts = [...(upload?.previousParts ?? [])];
   let parts =
     upload === null
-      ? await readImportStorage(() => objects.listParts(key, signal))
+      ? await withImportStorage(() => objects.listParts(key, signal))
       : upload.parts;
   if (parts === null) {
-    const joined = await readImportStorage(() => objects.size(key, signal));
+    const joined = await withImportStorage(() => objects.size(key, signal));
     if (joined === null) throw noImport();
     if (joined !== size) throw partsRefused();
     if (upload === null) await record?.(null);
@@ -968,7 +1023,7 @@ async function joinImportUpload(
     const expected = parts;
     await record?.(expected);
     lease.assertHeld();
-    const joined = await readImportStorage(() =>
+    const joined = await withImportStorage(() =>
       objects.completeUpload(key, expected, signal, {
         legacy: record === undefined,
         previousParts,
@@ -980,7 +1035,7 @@ async function joinImportUpload(
     if (record === undefined) throw partsRefused();
     // A previous request can still publish the intake after its response
     // timed out. Retain its manifest while retrying with replacement parts.
-    const refreshed = await readImportStorage(() =>
+    const refreshed = await withImportStorage(() =>
       objects.listParts(key, signal),
     );
     if (refreshed !== null) {
@@ -1083,24 +1138,44 @@ export function createImportHandlers(
   scratch: string,
   archiveIntakeV2: boolean,
 ): HandlerMap {
+  async function changeImportUpload(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    accountId: string,
+    run: (assertHeld: () => void) => Promise<void>,
+  ): Promise<void> {
+    const lease = await reserveArchiveJob(jobs, reply, accountId, 0);
+    try {
+      await withImportStorage(() => lease.withFence(run));
+    } finally {
+      await lease.release().catch(() => {
+        request.log.warn(
+          'The server could not release the import reservation.',
+        );
+      });
+    }
+  }
+
   return {
     startWorkspaceImport: async (request, reply): Promise<HandlerResult> => {
       const { actor, workspaceId } = writer(request);
       const size = readCount(request.body, 'size');
       if (size > maxArchiveBytes) throw archiveTooLarge();
       const importId = randomUUID();
-      // The earlier imports of the account go first, so their room counts
-      // for this one. Two starts of one account on two processes run one
-      // after the other, so neither keeps an import that the other opened.
-      await withArchiveJobRetryAfter(reply, () =>
-        jobs.serializeImportStart(actor.accountId, async () => {
-          await removeAccountImports(attachments, actor.accountId);
+      const { objects } = attachments;
+      await changeImportUpload(
+        request,
+        reply,
+        actor.accountId,
+        async (assertHeld) => {
+          await removeAccountImports(objects, actor.accountId, assertHeld);
           await checkStoreRoom(attachments, size);
-          await attachments.objects.startUpload(
+          assertHeld();
+          await objects.startUpload(
             importKey(workspaceId, actor.accountId, importId),
             size,
           );
-        }),
+        },
       );
       return {
         status: 201,
@@ -1201,7 +1276,7 @@ export function createImportHandlers(
       // An open upload states its parts. An upload that a refusal below
       // stopped after the join is one object of the store already.
       // The parts make the archive that the start declared, or nothing.
-      const size = await readImportStorage(
+      const size = await withImportStorage(
         async () =>
           (await attachments.objects.declaredSize(key)) ??
           (await attachments.objects.size(key)),
@@ -1214,6 +1289,21 @@ export function createImportHandlers(
         importId,
         lease.id,
       );
+      const runDelete = async (entry: ArchiveDelete): Promise<boolean> => {
+        try {
+          await deleteArchiveObject(attachments.objects, entry);
+          return true;
+        } catch {
+          request.log.warn('The server could not remove an import object.');
+          return false;
+        }
+      };
+      const acknowledge = (entry: ArchiveDelete) =>
+        jobs.finishArchiveDelete(entry).catch(() => {
+          request.log.warn(
+            'The server could not confirm removal of an import object.',
+          );
+        });
       let copiedArchive = false;
       let startedCopy = false;
       let copySettled = false;
@@ -1230,7 +1320,7 @@ export function createImportHandlers(
         if (useIntake)
           sessionId =
             upload === null
-              ? await readImportStorage(() =>
+              ? await withImportStorage(() =>
                   attachments.objects.uploadSession(key, lease.signal),
                 )
               : upload.sessionId;
@@ -1271,7 +1361,7 @@ export function createImportHandlers(
           );
           lease.assertHeld();
           startedCopy = true;
-          const copy = await readImportStorage(() =>
+          const copy = await withImportStorage(() =>
             attachments.objects.copy(key, attemptKey, lease.signal),
           );
           copiedArchive = copy.copied;
@@ -1292,21 +1382,21 @@ export function createImportHandlers(
           ? objects.openLocalArchive
           : undefined;
         const handle = openLocalArchive
-          ? await readImportStorage(() =>
+          ? await withImportStorage(() =>
               openLocalArchive(sourceKey, lease.signal),
             )
           : await openArchiveFile(scratch, 'import');
         if (handle === null) throw noImport();
         try {
           const written = openLocalArchive
-            ? (await readImportStorage(() => handle.stat())).size
-            : await readImportStorage(async () => {
+            ? (await withImportStorage(() => handle.stat())).size
+            : await withImportStorage(async () => {
                 const stream = await objects.read(sourceKey, lease.signal);
                 if (stream === null) throw noImport();
                 return writeArchiveFile(handle, stream, lease);
               });
           if (!useIntake)
-            await readImportStorage(() => attachments.objects.remove(key));
+            await withImportStorage(() => attachments.objects.remove(key));
           lease.assertHeld();
           if (written !== size) throw partsRefused();
           const source = fileSource(handle, size);
@@ -1323,6 +1413,9 @@ export function createImportHandlers(
             attachments,
             scratch,
             lease,
+            importId,
+            runDelete,
+            acknowledge,
           };
           const plan = await checkArchive(
             source,
@@ -1365,30 +1458,13 @@ export function createImportHandlers(
             classifyError(failure).status < 500);
         throw failure;
       } finally {
-        const runDelete = async (entry: ArchiveDelete): Promise<boolean> => {
-          try {
-            await deleteArchiveObject(attachments.objects, entry);
-            return true;
-          } catch {
-            request.log.warn(
-              'The server could not remove the imported archive.',
-            );
-            return false;
-          }
-        };
-        const acknowledge = (entry: ArchiveDelete) =>
-          jobs.finishArchiveDelete(entry).catch(() => {
-            request.log.warn(
-              'The server could not confirm removal of the imported archive.',
-            );
-          });
         const removeAttempt = async () => {
           if (!startedCopy) return;
           const entry = { key: attemptKey, action: 'object' } as const;
           let removed: boolean | undefined;
           if (!committed) {
             await lease
-              .clean(async () => {
+              .withFence(async () => {
                 removed = await runDelete(entry);
               })
               .catch(() => {
@@ -1448,14 +1524,25 @@ export function createImportHandlers(
       }
     },
 
-    abortWorkspaceImport: async (request): Promise<HandlerResult> => {
+    abortWorkspaceImport: async (request, reply): Promise<HandlerResult> => {
       const { actor, workspaceId } = writer(request);
       const importId = readText(request.params, 'importId');
       const key = importKey(workspaceId, actor.accountId, importId);
-      await attachments.objects.abortUpload(key);
-      await attachments.objects.remove(key);
-      await attachments.objects.removePrefix(
-        importAttemptPrefix(workspaceId, actor.accountId, importId),
+      const { objects } = attachments;
+      await changeImportUpload(
+        request,
+        reply,
+        actor.accountId,
+        async (assertHeld) => {
+          await objects.abortUpload(key);
+          assertHeld();
+          await objects.remove(key);
+          await removeImportObjects(
+            objects,
+            importAttemptPrefix(workspaceId, actor.accountId, importId),
+            assertHeld,
+          );
+        },
       );
       return {
         status: 200,

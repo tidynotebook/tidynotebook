@@ -153,7 +153,7 @@ function isMissing(error: unknown): boolean {
   );
 }
 
-const temporaryReadCodes = new Set([
+const temporaryObjectCodes = new Set([
   'EAGAIN',
   'EBUSY',
   'ECONNABORTED',
@@ -184,7 +184,7 @@ const temporaryS3Names = new Set([
   'ServiceUnavailableException',
 ]);
 
-export function isTemporaryObjectReadError(error: unknown): boolean {
+export function isTemporaryObjectError(error: unknown): boolean {
   if (error instanceof S3ServiceException) {
     const status = error.$metadata.httpStatusCode ?? 0;
     return (
@@ -200,7 +200,7 @@ export function isTemporaryObjectReadError(error: unknown): boolean {
     (error.name === 'TimeoutError' ||
       ('code' in error &&
         typeof error.code === 'string' &&
-        temporaryReadCodes.has(error.code)))
+        temporaryObjectCodes.has(error.code)))
   );
 }
 

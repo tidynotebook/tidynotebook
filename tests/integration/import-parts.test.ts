@@ -269,6 +269,48 @@ await test('an account holds one open import', async () => {
   assert.deepEqual(await partsOf(second), []);
 });
 
+await test('starting an import preserves the ZIP of a completion in progress', async (t) => {
+  const archive = storedArchive([['start-while-completing.md', '# Import\n']]);
+  const path = await stageArchive(archive);
+  const reading = Promise.withResolvers<string>();
+  const proceed = Promise.withResolvers<void>();
+  const read = objects.read.bind(objects);
+  t.mock.method(objects, 'read', async (key: string, signal?: AbortSignal) => {
+    reading.resolve(key);
+    await proceed.promise;
+    return read(key, signal);
+  });
+  const completing = completeWorkspaceImport({
+    headers,
+    path,
+    signal: AbortSignal.timeout(5_000),
+  });
+  try {
+    const attempt = await Promise.race([
+      reading.promise,
+      completing.then(() => {
+        throw new Error('The import ended before it read the ZIP.');
+      }),
+    ]);
+    const refused = await start(100);
+    assert.equal(responseOf(refused.response).status, 429);
+    assert.equal(readProperty(refused.error, 'code'), 'archive_job_running');
+    assert.ok(refused.response?.headers.has('retry-after'));
+    assert.equal(await files.size(attempt), archive.length);
+    assert.equal(
+      await files.declaredSize(
+        importKey(workspaceId, accountId, path.importId),
+      ),
+      archive.length,
+    );
+  } finally {
+    proceed.resolve();
+    await completing.catch(() => undefined);
+  }
+  assert.equal(responseOf((await completing).response).status, 200);
+  assert.equal(responseOf((await start(100)).response).status, 201);
+});
+
 await test('a client that fails removes its import', async () => {
   // Review of record 0192. The client had no way to give back the room of
   // an import that failed, so the parts waited for the daily cleanup.
@@ -291,6 +333,32 @@ await test('a client that fails removes its import', async () => {
     path: { workspaceId, importId },
   });
   assert.equal(responseOf(completed.response).status, 404);
+});
+
+await test('an abort must hold the database fence before deleting the upload', async (t) => {
+  const archive = storedArchive([['fenced-abort.md', '# Import\n']]);
+  const path = await stageArchive(archive);
+  const reserve = coordination.reserveArchiveJob.bind(coordination);
+  t.mock.method(
+    coordination,
+    'reserveArchiveJob',
+    async (...args: Parameters<typeof reserve>) => {
+      const reserved = await reserve(...args);
+      await coordination.releaseArchiveJob(args[0]);
+      return reserved;
+    },
+  );
+  const refused = await abortWorkspaceImport({ headers, path });
+  assert.equal(responseOf(refused.response).status, 503);
+  assert.equal(readProperty(refused.error, 'code'), 'storage_unavailable');
+  assert.ok(refused.response?.headers.has('retry-after'));
+  assert.equal((await partsOf(path.importId))?.length, 1);
+  t.mock.restoreAll();
+  assert.equal(
+    responseOf((await completeWorkspaceImport({ headers, path })).response)
+      .status,
+    200,
+  );
 });
 
 await test('an import in parts still imports when the disk has room', async () => {
@@ -1019,6 +1087,81 @@ await test('a multipart completion timeout permits retry with the same upload', 
   assert.equal(retried.data?.notes, 1);
 });
 
+for (const failure of ['metadata', 'delete'] as const) {
+  await test(`the archive outbox cleans up staged image bytes after a ${failure} failure`, async (t) => {
+    const image = await sharp({
+      create: { width: 2, height: 2, channels: 3, background: 'red' },
+    })
+      .png()
+      .toBuffer();
+    const path = await stageArchive(
+      storedArchive([['attachments/cleanup.png', image]]),
+    );
+    const write = t.mock.method(objects, 'write');
+    t.mock.method(attachments, 'saveTemporaryAttachment', () => {
+      throw new Error('The metadata write failed.');
+    });
+    if (failure === 'delete') {
+      t.mock.method(objects, 'remove', (key: string) => {
+        if (key.includes('-attachment-')) throw new Error('The delete failed.');
+        return files.remove(key);
+      });
+    }
+    const failed = await completeWorkspaceImport({ headers, path });
+    assert.equal(responseOf(failed.response).status, 500);
+    const staged = write.mock.calls[0]?.arguments[0];
+    assert.ok(staged);
+    assert.equal(
+      await files.size(staged),
+      failure === 'delete' ? image.length : null,
+    );
+
+    const due = new Date(Date.now() + 2 * 60 * 60 * 1_000);
+    const pending = await coordination.dueArchiveDeletes(due);
+    assert.equal(
+      pending.some((entry) => entry.key === staged),
+      failure === 'delete',
+    );
+    t.mock.restoreAll();
+    const cleanup = createObjectCleanup(
+      objects,
+      join(storageRoot, 'tmp'),
+      coordination,
+    );
+    await cleanup(due);
+    assert.equal(await files.size(staged), null);
+  });
+}
+
+for (const operation of ['write', 'promote'] as const) {
+  await test(`temporary storage failure during image ${operation} can retry the import`, async (t) => {
+    const image = await sharp({
+      create: { width: 2, height: 2, channels: 3, background: 'blue' },
+    })
+      .png()
+      .toBuffer();
+    const path = await stageArchive(
+      storedArchive([[`attachments/retry-${operation}.png`, image]]),
+    );
+    const storage = t.mock.method(objects, operation, () => {
+      throw new S3ServiceException({
+        name: 'SlowDown',
+        $fault: 'server',
+        $metadata: { httpStatusCode: 503 },
+      });
+    });
+    const failed = await completeWorkspaceImport({ headers, path });
+    assert.equal(responseOf(failed.response).status, 503);
+    assert.equal(readProperty(failed.error, 'code'), 'storage_unavailable');
+    assert.ok(failed.response?.headers.has('retry-after'));
+    assert.equal(storage.mock.callCount(), 1);
+    t.mock.restoreAll();
+    const retried = await completeWorkspaceImport({ headers, path });
+    assert.equal(responseOf(retried.response).status, 200);
+    assert.equal(retried.data?.attachments, 1);
+  });
+}
+
 await test('a timed-out join can retry with a replacement part', async (t) => {
   const original = storedArchive([['old.md', '# Archive\n']]);
   const replacement = storedArchive([['new.md', '# Archive\n']]);
@@ -1242,7 +1385,7 @@ await test('the scheduled cleanup checks again after an unconfirmed copy', async
   assert.equal(await files.size(attemptKey), null);
 });
 
-await test('a cancelled copy with a missing source still queues cleanup of a late ZIP', async (t) => {
+await test('abort preserves a copy in progress and the outbox removes a late copy', async (t) => {
   const archive = storedArchive([['cancelled-copy.md', '# Retry\n']]);
   const importId = (await start(archive.length)).data?.importId ?? '';
   const path = { workspaceId, importId };
@@ -1251,13 +1394,19 @@ await test('a cancelled copy with a missing source still queues cleanup of a lat
   t.mock.method(objects, 'copy', async (_from: string, to: string) => {
     attemptKey = to;
     const cancelled = await abortWorkspaceImport({ headers, path });
-    assert.deepEqual(cancelled.data, { removed: true });
+    assert.equal(responseOf(cancelled.response).status, 429);
+    assert.equal(readProperty(cancelled.error, 'code'), 'archive_job_running');
+    assert.ok(cancelled.response?.headers.has('retry-after'));
+    assert.equal(await files.size(_from), archive.length);
     return { copied: false, settled: false };
   });
   const answer = await completeWorkspaceImport({ headers, path });
   assert.equal(responseOf(answer.response).status, 404);
   assert.ok(attemptKey);
   assert.equal(await files.size(attemptKey), null);
+  assert.deepEqual((await abortWorkspaceImport({ headers, path })).data, {
+    removed: true,
+  });
 
   await files.write(attemptKey, Readable.from([archive]), archive.length);
   const cleanup = createObjectCleanup(

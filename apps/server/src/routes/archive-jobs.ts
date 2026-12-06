@@ -17,10 +17,9 @@
 import { randomUUID } from 'node:crypto';
 import type { ArchiveJobFence } from '@notesapp/core';
 import type { FastifyReply } from 'fastify';
-import {
-  CoordinationLockTimeoutError,
-  type ArchiveDelete,
-  type CoordinationHandle,
+import type {
+  ArchiveDelete,
+  CoordinationHandle,
 } from '@notesapp/storage-server';
 import {
   ArchiveJobLeaseLostError,
@@ -55,7 +54,9 @@ export type ArchiveJobLease = ArchiveJobFence & {
   readonly otherDiskBytes: number;
   readonly signal: AbortSignal;
   readonly assertHeld: () => void;
-  readonly clean: (run: () => Promise<void>) => Promise<void>;
+  readonly withFence: (
+    run: (assertHeld: () => void) => Promise<void>,
+  ) => Promise<void>;
   readonly release: () => Promise<void>;
 };
 
@@ -71,15 +72,6 @@ export type ArchiveJobs = {
     accountId: string,
     diskBytes: number,
   ) => Promise<ArchiveJobLease>;
-  /**
-   * Runs `run` while no other process starts an import of the same account,
-   * so the removal of the earlier imports and the start of the new one are
-   * one step for every process (record 0192).
-   */
-  readonly serializeImportStart: <T>(
-    accountId: string,
-    run: () => Promise<T>,
-  ) => Promise<T>;
 };
 
 /** The archive jobs of one installation, held in PostgreSQL. */
@@ -89,28 +81,12 @@ export function coordinatedArchiveJobs(
     | 'reserveArchiveJob'
     | 'renewArchiveJob'
     | 'releaseArchiveJob'
-    | 'cleanArchiveJob'
+    | 'withArchiveJobFence'
     | 'finishArchiveDelete'
-    | 'runSerialized'
   >,
 ): ArchiveJobs {
   return {
     finishArchiveDelete: (entry) => coordination.finishArchiveDelete(entry),
-    async serializeImportStart(accountId, run) {
-      try {
-        return await coordination.runSerialized(
-          `import-start:${accountId}`,
-          run,
-        );
-      } catch (error) {
-        if (error instanceof CoordinationLockTimeoutError)
-          throw new ArchiveJobRefusedError(
-            'archive_job_running',
-            'Another import is starting for this account. Try again after it starts.',
-          );
-        throw error;
-      }
-    },
     reserve: async (accountId, diskBytes) => {
       const id = randomUUID();
       const requestedAt = performance.now();
@@ -213,7 +189,20 @@ export function coordinatedArchiveJobs(
         signal,
         assertHeld,
         lost,
-        clean: (run) => coordination.cleanArchiveJob(id, accountId, run),
+        withFence: (run) =>
+          coordination.withArchiveJobFence(
+            { id, lost },
+            accountId,
+            async (connection) => {
+              const assertFenced = () => {
+                if (connection.aborted) lost();
+                assertHeld();
+              };
+              assertFenced();
+              await run(assertFenced);
+              assertFenced();
+            },
+          ),
         release: async () => {
           if (released) return;
           released = true;
@@ -229,23 +218,14 @@ export function coordinatedArchiveJobs(
  * Reserves the job of one account for one answer, and writes `Retry-After`
  * on the answer when the job is refused.
  */
-export function reserveArchiveJob(
+export async function reserveArchiveJob(
   jobs: ArchiveJobs,
   reply: FastifyReply,
   accountId: string,
   diskBytes: number,
 ): Promise<ArchiveJobLease> {
-  return withArchiveJobRetryAfter(reply, () =>
-    jobs.reserve(accountId, diskBytes),
-  );
-}
-
-export async function withArchiveJobRetryAfter<T>(
-  reply: FastifyReply,
-  run: () => Promise<T>,
-): Promise<T> {
   try {
-    return await run();
+    return await jobs.reserve(accountId, diskBytes);
   } catch (error) {
     if (error instanceof ArchiveJobRefusedError)
       reply.header('retry-after', String(archiveJobRetryAfterSeconds));

@@ -11432,7 +11432,7 @@ export type InspectWorkspaceExportErrors = {
      */
     500: ProblemDetails;
     /**
-     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
      */
     503: ProblemDetails;
 };
@@ -12325,11 +12325,15 @@ export type AbortWorkspaceImportErrors = {
      */
     423: ProblemDetails;
     /**
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193). The code names the cause: rate_limited, archive_job_running or download_limit. Nothing changed.
+     */
+    429: ProblemDetails;
+    /**
      * The service failed to complete the request.
      */
     500: ProblemDetails;
     /**
-     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
      */
     503: ProblemDetails;
 };

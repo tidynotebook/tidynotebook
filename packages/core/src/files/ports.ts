@@ -753,7 +753,11 @@ export type ArchiveImportRepository = {
     sessionId: string | null,
   ): Promise<void>;
   publish(importId: string, generation: string): Promise<string | null>;
-  queueAttemptDelete(importId: string, generation: string): Promise<void>;
+  queueAttemptDelete(
+    importId: string,
+    generation: string,
+    attachmentId?: string,
+  ): Promise<void>;
   closeUnstarted(importId: string): Promise<boolean>;
   result(importId: string): Promise<ArchiveImportResult | null>;
   matchesProgress(

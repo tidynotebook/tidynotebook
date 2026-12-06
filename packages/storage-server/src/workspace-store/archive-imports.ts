@@ -3,7 +3,11 @@ import type {
   ArchiveImportResult,
   ArchiveImportUpload,
 } from '@notesapp/core';
-import { importAttemptKey, importKey } from '../object-store/keys.ts';
+import {
+  importAttachmentKey,
+  importAttemptKey,
+  importKey,
+} from '../object-store/keys.ts';
 import type { RepositoryContext } from './context.ts';
 
 export function archiveImportRepository({
@@ -72,18 +76,23 @@ export function archiveImportRepository({
         ],
       );
     },
-    async queueAttemptDelete(importId, generation) {
-      // A provider can finish a copy after its request and immediate delete
-      // have ended. Keep the queued delete for the scheduled recheck.
+    async queueAttemptDelete(importId, generation, attachmentId) {
+      // A provider can finish a write after the request and its immediate
+      // delete end. Keep the queued delete for the scheduled recheck.
+      const key =
+        attachmentId === undefined
+          ? importAttemptKey(workspaceId, actor.accountId, importId, generation)
+          : importAttachmentKey(
+              workspaceId,
+              actor.accountId,
+              importId,
+              generation,
+              attachmentId,
+            );
       await client.query(
         `insert into public.archive_import_deletes (workspace_id, account_id, object_key, action, generation, due_at)
          values ($1, $2, $3, 'object', $4, clock_timestamp() + interval '1 hour') on conflict do nothing`,
-        [
-          workspaceId,
-          actor.accountId,
-          importAttemptKey(workspaceId, actor.accountId, importId, generation),
-          generation,
-        ],
+        [workspaceId, actor.accountId, key, generation],
       );
     },
     async publish(importId, generation) {
