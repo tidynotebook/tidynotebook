@@ -68,9 +68,7 @@ export function importKey(
   return `${accountImportPrefix(accountId)}${uuid(workspaceId)}/${uuid(importId)}.zip`;
 }
 
-export function importIntakeFromKey(
-  key: string,
-): {
+export function importIntakeFromKey(key: string): {
   readonly accountId: string;
   readonly workspaceId: string;
   readonly importId: string;
