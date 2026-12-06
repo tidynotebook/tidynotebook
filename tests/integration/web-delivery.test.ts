@@ -936,10 +936,11 @@ await test('MCP icon files allow cross-origin loading', async () => {
       );
       assert.equal(response.headers['access-control-allow-origin'], '*');
     }
-    const shell = await server.app.inject('/');
-    assert.equal(shell.statusCode, 200);
-    assert.equal(shell.headers['cross-origin-resource-policy'], 'same-origin');
-    assert.equal(shell.headers['access-control-allow-origin'], undefined);
+    await writeFile(join(directory, 'favicon.ico'), 'test');
+    const other = await server.app.inject('/favicon.ico');
+    assert.equal(other.statusCode, 200);
+    assert.equal(other.headers['cross-origin-resource-policy'], 'same-origin');
+    assert.equal(other.headers['access-control-allow-origin'], undefined);
   } finally {
     await server.close();
     await rm(directory, { recursive: true, force: true });
