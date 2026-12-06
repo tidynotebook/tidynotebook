@@ -54,16 +54,26 @@ export async function drainArchiveDeletes(
     readonly now: Date;
     readonly budgetMs: number;
     readonly signal?: AbortSignal;
+    readonly shutdown?: AbortSignal;
     readonly maxEntries?: number;
     readonly reportFailure?: (() => void) | undefined;
   },
 ): Promise<void> {
-  const { now, budgetMs, maxEntries = Infinity, reportFailure } = options;
+  const {
+    now,
+    budgetMs,
+    maxEntries = Infinity,
+    reportFailure,
+    shutdown,
+  } = options;
   const signal = options.signal ?? AbortSignal.timeout(budgetMs);
   const deadline = performance.now() + budgetMs;
   let remaining = maxEntries;
   const canRun = () =>
-    !signal.aborted && remaining > 0 && performance.now() < deadline;
+    !signal.aborted &&
+    !shutdown?.aborted &&
+    remaining > 0 &&
+    performance.now() < deadline;
   while (canRun()) {
     const due = await pending.dueArchiveDeletes(now);
     if (due.length === 0) return;
@@ -71,9 +81,13 @@ export async function drainArchiveDeletes(
       if (!canRun()) return;
       remaining -= 1;
       try {
-        await deleteArchiveObject(objects, entry);
+        const deletion = deleteArchiveObject(objects, entry, shutdown);
+        if (shutdown) await beforeAbort(shutdown, deletion);
+        else await deletion;
+        if (shutdown?.aborted) return;
         await pending.finishArchiveDelete(entry);
       } catch {
+        if (shutdown?.aborted) return;
         reportFailure?.();
         await pending.retryArchiveDelete(entry, now);
       }
@@ -83,12 +97,16 @@ export async function drainArchiveDeletes(
 
 async function* listArchiveIntakes(
   objects: ObjectStore,
+  shutdown: AbortSignal,
 ): AsyncGenerator<ArchiveIntakeCandidate | null> {
-  for await (const upload of objects.listUploads(archiveImportPrefix)) {
+  for await (const upload of objects.listUploads(
+    archiveImportPrefix,
+    shutdown,
+  )) {
     const intake = importIntakeFromKey(upload.key);
     yield intake && { ...intake, observedAt: upload.startedAt };
   }
-  for await (const item of objects.list(archiveImportPrefix)) {
+  for await (const item of objects.list(archiveImportPrefix, shutdown)) {
     const intake = importIntakeFromKey(item.key);
     yield intake && { ...intake, observedAt: item.modifiedAt };
   }
@@ -100,36 +118,49 @@ function createArchiveIntakeSweep(
   shutdown: AbortSignal,
   reportFailure?: () => void,
 ) {
-  let scan = listArchiveIntakes(objects);
+  let scan = listArchiveIntakes(objects, shutdown);
   let reading: ReturnType<typeof scan.next> | undefined;
-  const checking = new Map<string, Promise<void>>();
+  const checking = new Map<
+    string,
+    { readonly write: Promise<void>; readonly settled: Promise<void> }
+  >();
 
-  async function checkActivity(
+  function checkActivity(
     key: string,
     intake: ArchiveIntakeCandidate,
     now: Date,
     inactiveBefore: Date,
-  ): Promise<void> {
+  ): void {
     const signal = AbortSignal.any([
       shutdown,
       AbortSignal.timeout(archiveActivityReadMs),
     ]);
-    const activity = await beforeAbort(
-      signal,
-      objects.lastUploadActivity(key, signal),
-    ).catch(() => undefined);
-    if (shutdown.aborted) return;
-    const candidate: ArchiveIntakeCandidate =
-      activity === undefined
-        ? { ...intake, activityReadFailed: true }
-        : {
-            ...intake,
-            observedAt:
-              activity !== null && activity > intake.observedAt
-                ? activity
-                : intake.observedAt,
-          };
-    await queue([candidate], now, inactiveBefore);
+    const read = Promise.resolve().then(() => {
+      signal.throwIfAborted();
+      return objects.lastUploadActivity(key, signal);
+    });
+    const write = beforeAbort(signal, read)
+      .catch(() => undefined)
+      .then(async (activity) => {
+        if (shutdown.aborted) return;
+        const candidate: ArchiveIntakeCandidate =
+          activity === undefined
+            ? { ...intake, activityReadFailed: true }
+            : {
+                ...intake,
+                observedAt:
+                  activity !== null && activity > intake.observedAt
+                    ? activity
+                    : intake.observedAt,
+              };
+        await queue([candidate], now, inactiveBefore);
+      })
+      .catch(() => reportFailure?.());
+    // An adapter that has not yet returned still owns its slot after timeout.
+    const settled = Promise.allSettled([read, write]).then(() => {
+      checking.delete(key);
+    });
+    checking.set(key, { write, settled });
   }
 
   async function run(now: Date): Promise<void> {
@@ -146,14 +177,17 @@ function createArchiveIntakeSweep(
         index += 1
       ) {
         if (checking.size >= archiveActivityConcurrency) {
-          await beforeAbort(signal, Promise.race(checking.values()));
+          await beforeAbort(
+            signal,
+            Promise.race([...checking.values()].map((check) => check.settled)),
+          );
           if (signal.aborted) break;
         }
         const next = await beforeAbort(signal, (reading ??= scan.next()));
         if (next === undefined || shutdown.aborted) break;
         reading = undefined;
         if (next.done) {
-          scan = listArchiveIntakes(objects);
+          scan = listArchiveIntakes(objects, shutdown);
           break;
         }
         const intake = next.value;
@@ -168,16 +202,11 @@ function createArchiveIntakeSweep(
           intake.importId,
         );
         if (checking.has(key)) continue;
-        checking.set(
-          key,
-          checkActivity(key, intake, now, inactiveBefore)
-            .catch(() => reportFailure?.())
-            .finally(() => checking.delete(key)),
-        );
+        checkActivity(key, intake, now, inactiveBefore);
       }
     } catch (error) {
       reading = undefined;
-      scan = listArchiveIntakes(objects);
+      scan = listArchiveIntakes(objects, shutdown);
       if (!shutdown.aborted) await queue(batch, now, inactiveBefore);
       throw error;
     }
@@ -186,11 +215,15 @@ function createArchiveIntakeSweep(
     if (checking.size > 0)
       await beforeAbort(
         AbortSignal.any([shutdown, AbortSignal.timeout(archiveActivityWaitMs)]),
-        Promise.all(checking.values()),
+        Promise.all([...checking.values()].map((check) => check.write)),
       );
   }
 
-  return { run, close: () => Promise.allSettled(checking.values()) };
+  return {
+    run,
+    close: () =>
+      Promise.allSettled([...checking.values()].map((check) => check.write)),
+  };
 }
 
 /** What one run removed. */
@@ -265,17 +298,20 @@ export function createObjectCleanup(
       await drainArchiveDeletes(objects, pending, {
         now,
         budgetMs: archiveDeleteBudgetMs,
-        signal: AbortSignal.any([
-          signal,
-          AbortSignal.timeout(archiveDeleteBudgetMs),
-        ]),
+        shutdown: signal,
         reportFailure,
       });
     }
     if (signal.aborted) return null;
     if (lastRun !== null && now.getTime() - lastRun < objectCleanupIntervalMs)
       return null;
-    const removed = await removeStaleObjects(objects, now, sweep !== undefined);
+    const removed = await beforeAbort(
+      signal,
+      removeStaleObjects(objects, now, sweep !== undefined, signal),
+    ).catch((error: unknown) => {
+      if (!signal.aborted) throw error;
+    });
+    if (removed === undefined || signal.aborted) return null;
     const files = await removeStaleFiles(
       scratch,
       new Date(now.getTime() - stagingLifetimeMs),

@@ -519,8 +519,15 @@ export function openCoordination(
       sessionId,
     ) {
       const result = await query<{ queued: boolean }>(
-        'select public.notesapp_queue_orphaned_archive_intake($1, $2, $3, $4, $5) as queued',
-        [accountId, workspaceId, importId, generation, sessionId],
+        'select public.notesapp_queue_orphaned_archive_intake($1, $2, $3, $4, $5, $6) as queued',
+        [
+          accountId,
+          workspaceId,
+          importId,
+          generation,
+          sessionId,
+          archiveWriteRoles,
+        ],
       );
       return result.rows[0]?.queued === true;
     },

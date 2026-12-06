@@ -31,6 +31,7 @@ import {
   readFile,
 } from '@notesapp/core';
 import type { ArchivePlanRow, AttachmentStore } from '@notesapp/storage-server';
+import { ArchiveBackendUnconfirmedError } from '@notesapp/storage-server';
 import {
   manifestPath,
   tasksPath,
@@ -455,8 +456,35 @@ export function createExportHandlers(
         close: () => taskArchive?.close(),
       };
     } catch (error) {
-      await taskArchive?.close().catch(() => undefined);
+      await taskArchive?.close().catch((failure: unknown) => {
+        if (failure instanceof ArchiveBackendUnconfirmedError) throw failure;
+      });
       throw error;
+    }
+  }
+
+  function release(lease: ArchiveJobLease, failure?: unknown) {
+    return lease
+      .release(
+        failure instanceof ArchiveBackendUnconfirmedError
+          ? failure.reservationMs
+          : undefined,
+      )
+      .catch(() => undefined);
+  }
+
+  async function closeAndRelease(
+    close: () => Promise<void> | undefined,
+    lease: ArchiveJobLease,
+  ) {
+    let failure: unknown;
+    try {
+      await close();
+    } catch (error) {
+      failure = error;
+      throw error;
+    } finally {
+      await release(lease, failure);
     }
   }
 
@@ -475,7 +503,7 @@ export function createExportHandlers(
         const plan = await planRequest(request, actor, lease, signal);
         return { lease, plan };
       } catch (error) {
-        await lease.release().catch(() => undefined);
+        await release(lease, error);
         throw error;
       }
     } finally {
@@ -513,11 +541,7 @@ export function createExportHandlers(
 
     inspectWorkspaceExport: async (request, reply): Promise<HandlerResult> => {
       const { lease, plan } = await reserveExport(request, reply);
-      try {
-        await plan.close();
-      } finally {
-        await lease.release().catch(() => undefined);
-      }
+      await closeAndRelease(plan.close, lease);
       return {
         ...noContent(200),
         headers: archiveHeaders(
@@ -532,7 +556,7 @@ export function createExportHandlers(
     exportWorkspace: async (request, reply): Promise<HandlerResult> => {
       const { lease, plan } = await reserveExport(request, reply);
       // Fastify destroys the HTTP response if the archive stream fails after headers.
-      const { signal, release } = lease;
+      const { signal } = lease;
       const body = new PassThrough();
       const disconnected = addAbortListener(signal, () => {
         if (reply.raw.headersSent) reply.raw.destroy();
@@ -542,7 +566,7 @@ export function createExportHandlers(
         if (cleanup) return cleanup;
         disconnected[Symbol.dispose]();
         body.destroy();
-        cleanup = Promise.allSettled([plan.close(), release()]);
+        cleanup = closeAndRelease(plan.close, lease).catch(() => undefined);
         return cleanup;
       }
       reply.raw.once('close', () => void releaseExport());

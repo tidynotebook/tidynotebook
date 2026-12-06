@@ -23,6 +23,16 @@ export type TaskArchive = {
 };
 
 export type ArchiveBackend = { readonly pid: number; readonly started: string };
+export class ArchiveBackendUnconfirmedError extends OperationalError {
+  readonly reservationMs = databaseWorkloads.exportCursor.statementTimeoutMs;
+
+  constructor() {
+    super(
+      'unavailable',
+      'The server could not confirm that the archive query stopped.',
+    );
+  }
+}
 const cleanupTimeoutMs = 1000;
 const targetBackend =
   'from pg_stat_activity where pid = $1 and backend_start = $2::timestamptz';
@@ -58,17 +68,20 @@ async function cancelCursor(
     signal.throwIfAborted();
     await cancelArchiveQuery(connection, backend);
     // Give the active query time to receive PostgreSQL's cancellation response.
-    await pending;
+    if (pending) {
+      const cancelled = Promise.withResolvers<never>();
+      using _cancel = addAbortListener(signal, () =>
+        cancelled.reject(signal.reason),
+      );
+      await Promise.race([pending, cancelled.promise]);
+    }
     signal.throwIfAborted();
     await disconnect();
     signal.throwIfAborted();
     const grace = performance.now() + 100;
     while (await exists()) {
       if (performance.now() >= grace) {
-        await connection.query(
-          `select pg_terminate_backend(pid, 500) ${targetBackend}`,
-          values,
-        );
+        await terminateCursor(connection, backend);
         return;
       }
       await delay(20, undefined, { signal });
@@ -77,6 +90,17 @@ async function cancelCursor(
     signal.removeEventListener('abort', stop);
     connection.release(signal.aborted);
   }
+}
+
+async function terminateCursor(
+  connection: pg.Pool | pg.PoolClient,
+  backend: ArchiveBackend,
+): Promise<void> {
+  const { rows } = await connection.query<{ stopped: boolean }>(
+    `select pg_terminate_backend(pid, 500) as stopped ${targetBackend}`,
+    [backend.pid, backend.started],
+  );
+  if (rows[0]?.stopped === false) throw new ArchiveBackendUnconfirmedError();
 }
 
 async function stopCursor(
@@ -90,17 +114,20 @@ async function stopCursor(
   let closed: Promise<void> | undefined;
   const close = () => (closed ??= disconnect());
   try {
-    await Promise.race([
-      cancelCursor(pool, backend, close, abort.signal, pending),
-      new Promise<void>((resolve) => {
+    const stopped = await Promise.race([
+      cancelCursor(pool, backend, close, abort.signal, pending).then(
+        () => true,
+      ),
+      new Promise<false>((resolve) => {
         timer = setTimeout(() => {
           abort.abort();
-          resolve();
+          resolve(false);
         }, cleanupTimeoutMs).unref();
       }),
     ]);
+    if (!stopped) await terminateCursor(pool, backend);
   } catch {
-    // The old backend keeps the workspace lock until PostgreSQL stops it.
+    throw new ArchiveBackendUnconfirmedError();
   } finally {
     clearTimeout(timer);
     void close().catch(() => undefined);
@@ -140,7 +167,10 @@ export async function openTaskArchive(
         ? disconnect().catch(() => undefined)
         : stopCursor(controlPool, backend, disconnect, pending));
   const cancel =
-    signal && addAbortListener(signal, () => void stop(() => client.end()));
+    signal &&
+    addAbortListener(signal, () => {
+      void stop(() => client.end()).catch(() => undefined);
+    });
   try {
     signal?.throwIfAborted();
     await client.query('begin read only');
@@ -193,12 +223,36 @@ export async function openTaskArchive(
     signal?.throwIfAborted();
   } catch (error) {
     cancel?.[Symbol.dispose]();
-    await stopping;
-    client.release(!rolledBack);
+    try {
+      await stopping;
+    } finally {
+      client.release(!rolledBack);
+    }
     signal?.throwIfAborted();
     throw operational(error);
   }
-  let closed = false;
+  let closing: Promise<void> | undefined;
+  async function close(): Promise<void> {
+    let failed = false;
+    try {
+      if (signal?.aborted) {
+        await stop(() => client.end());
+        return;
+      }
+      await query('close export_tasks');
+      await restoreQueryWorkload(client, originalTimeout, false);
+    } catch (error) {
+      failed = true;
+      throw operational(error);
+    } finally {
+      cancel?.[Symbol.dispose]();
+      try {
+        await stopping;
+      } finally {
+        client.release(failed || stopping !== undefined);
+      }
+    }
+  }
   return {
     async *read(signal) {
       signal?.throwIfAborted();
@@ -233,25 +287,8 @@ export async function openTaskArchive(
       }
       yield Buffer.from(section === 1 ? '],"completions":[]}\n' : ']}\n');
     },
-    async close() {
-      if (closed) return;
-      closed = true;
-      let failed = false;
-      try {
-        if (signal?.aborted) {
-          await stop(() => client.end());
-          return;
-        }
-        await query('close export_tasks');
-        await restoreQueryWorkload(client, originalTimeout, false);
-      } catch (error) {
-        failed = true;
-        throw operational(error);
-      } finally {
-        cancel?.[Symbol.dispose]();
-        await stopping;
-        client.release(failed || stopping !== undefined);
-      }
+    close() {
+      return (closing ??= close());
     },
   };
 }

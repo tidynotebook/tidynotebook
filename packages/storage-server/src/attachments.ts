@@ -431,16 +431,20 @@ export function openAttachmentStore(
           );
         });
       }
+      signal?.throwIfAborted();
       await client.query(options.readOnly ? 'begin read only' : 'begin');
+      signal?.throwIfAborted();
       if (options.archiveFence)
         await assertArchiveJobFence(
           client,
           actor.accountId,
           options.archiveFence,
         );
+      signal?.throwIfAborted();
       await client.query("select set_config('notesapp.account_id', $1, true)", [
         actor.accountId,
       ]);
+      signal?.throwIfAborted();
       if (!options.readOnly)
         await withWorkspaceLockAllowance(client, () =>
           client.query(
@@ -448,6 +452,7 @@ export function openAttachmentStore(
             [workspaceId],
           ),
         );
+      signal?.throwIfAborted();
       const seen = await client.query<{ id: string }>(
         'select id from workspaces where id = $1',
         [workspaceId],

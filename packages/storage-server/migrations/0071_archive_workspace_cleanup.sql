@@ -170,12 +170,22 @@ RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_t
 $$;
 --> statement-breakpoint
 CREATE FUNCTION public.notesapp_queue_orphaned_archive_intake(
-  p_account uuid, p_workspace uuid, p_import uuid, p_generation uuid, p_session text)
+  p_account uuid, p_workspace uuid, p_import uuid, p_generation uuid, p_session text, p_write_roles text[])
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-  IF NOT public.notesapp_hold_archive_job(p_generation, p_account) OR
-     EXISTS (SELECT 1 FROM public.workspaces WHERE id = p_workspace) THEN
+  IF NOT public.notesapp_hold_archive_job(p_generation, p_account) THEN
     RETURN false;
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtext(p_workspace::text)::bigint);
+  IF EXISTS (SELECT 1 FROM public.workspaces WHERE id = p_workspace) THEN
+    IF EXISTS (SELECT 1 FROM public.memberships m WHERE m.workspace_id = p_workspace AND m.account_id = p_account
+               AND m.role::text = ANY (p_write_roles)) THEN
+      RETURN false;
+    END IF;
+    INSERT INTO public.archive_import_uploads (workspace_id, account_id, import_id, closed)
+      VALUES (p_workspace, p_account, p_import, true)
+      ON CONFLICT (workspace_id, account_id, import_id) DO UPDATE
+        SET closed = true, parts = NULL, previous_parts = '[]', generation = NULL;
   END IF;
   PERFORM public.notesapp_queue_archive_intake_removal(
     p_workspace, p_account, 'staging/imports/' || p_account || '/' || p_workspace || '/' || p_import || '.zip',
@@ -190,10 +200,10 @@ REVOKE ALL ON FUNCTION public.notesapp_queue_archive_intake_removal(uuid, uuid, 
   public.notesapp_queue_erased_archive_marker(),
   public.notesapp_accelerate_closed_archive_upload(),
   public.notesapp_confirm_archive_upload(uuid, uuid, uuid, text),
-  public.notesapp_queue_orphaned_archive_intake(uuid, uuid, uuid, uuid, text) FROM PUBLIC;
+  public.notesapp_queue_orphaned_archive_intake(uuid, uuid, uuid, uuid, text, text[]) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.notesapp_confirm_archive_upload(uuid, uuid, uuid, text),
-  public.notesapp_queue_orphaned_archive_intake(uuid, uuid, uuid, uuid, text) TO notesapp_app;
+  public.notesapp_queue_orphaned_archive_intake(uuid, uuid, uuid, uuid, text, text[]) TO notesapp_app;
 --> statement-breakpoint
 DO $$
 BEGIN
@@ -211,10 +221,26 @@ $$;
 CREATE TABLE public.archive_import_activity_retries (
   object_key text PRIMARY KEY,
   attempts smallint NOT NULL,
-  attempted_at timestamptz NOT NULL
+  attempted_at timestamptz NOT NULL,
+  last_part_at timestamptz
 );
 --> statement-breakpoint
 CREATE INDEX archive_import_activity_retries_age ON public.archive_import_activity_retries (attempted_at);
+--> statement-breakpoint
+CREATE FUNCTION public.notesapp_record_archive_part_activity(p_workspace uuid, p_import uuid)
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  INSERT INTO public.archive_import_activity_retries AS activity (object_key, attempts, attempted_at, last_part_at)
+    VALUES ('staging/imports/' || public.notesapp_current_account() || '/' || p_workspace || '/' || p_import || '.zip',
+            0, clock_timestamp(), clock_timestamp())
+    ON CONFLICT (object_key) DO UPDATE SET
+      attempts = 0,
+      attempted_at = greatest(activity.attempted_at, excluded.attempted_at),
+      last_part_at = greatest(activity.last_part_at, excluded.last_part_at)
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_record_archive_part_activity(uuid, uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.notesapp_record_archive_part_activity(uuid, uuid) TO notesapp_app;
 --> statement-breakpoint
 CREATE FUNCTION public.notesapp_queue_expired_archive_intakes(
   p_intakes jsonb, p_now timestamptz, p_inactive_before timestamptz, p_write_roles text[])
@@ -225,7 +251,7 @@ DECLARE
   session_id text;
   scope_exists boolean;
   can_write boolean;
-  activity_attempts smallint;
+  activity public.archive_import_activity_retries%ROWTYPE;
 BEGIN
   -- An intake cannot be retired between the reservation and the start of a job.
   PERFORM pg_advisory_xact_lock(hashtext('notesapp:archive-jobs')::bigint);
@@ -246,27 +272,33 @@ BEGIN
       AND EXISTS (SELECT 1 FROM public.accounts a WHERE a.id = intake."accountId" AND a.removed_at IS NULL);
 
     IF scope_exists THEN
+      IF NOT pg_try_advisory_xact_lock(hashtext(intake."workspaceId"::text)::bigint) THEN
+        CONTINUE;
+      END IF;
       can_write := EXISTS (SELECT 1 FROM public.memberships m
                            WHERE m.workspace_id = intake."workspaceId" AND m.account_id = intake."accountId"
                              AND m.role::text = ANY (p_write_roles));
-      IF intake."activityReadFailed" IS NOT TRUE THEN
-        DELETE FROM public.archive_import_activity_retries WHERE object_key = intake_key;
-      END IF;
-      -- Old metadata alone cannot extend the storage lifetime of an upload.
-      IF can_write AND
-         (intake."observedAt" > p_inactive_before OR
-         EXISTS (SELECT 1 FROM public.archive_import_deletes d
-                 WHERE d.object_key = intake_key AND d.action = 'session' AND d.due_at > p_now)) THEN
-        CONTINUE;
-      END IF;
-      IF can_write AND intake."activityReadFailed" IS TRUE THEN
-        INSERT INTO public.archive_import_activity_retries AS retry (object_key, attempts, attempted_at)
-          VALUES (intake_key, 1, p_now)
-          ON CONFLICT (object_key) DO UPDATE SET
-            attempts = retry.attempts + (excluded.attempted_at > retry.attempted_at)::integer,
-            attempted_at = greatest(retry.attempted_at, excluded.attempted_at)
-          RETURNING attempts INTO activity_attempts;
-        IF activity_attempts < 3 THEN CONTINUE; END IF;
+      IF can_write THEN
+        SELECT * INTO activity FROM public.archive_import_activity_retries WHERE object_key = intake_key;
+        IF activity.attempted_at > p_now THEN CONTINUE; END IF;
+        IF intake."activityReadFailed" IS TRUE THEN
+          INSERT INTO public.archive_import_activity_retries AS retry (object_key, attempts, attempted_at)
+            VALUES (intake_key, 1, p_now)
+            ON CONFLICT (object_key) DO UPDATE SET
+              attempts = least(3, retry.attempts + 1), attempted_at = excluded.attempted_at
+              WHERE excluded.attempted_at > retry.attempted_at;
+          CONTINUE;
+        END IF;
+        IF intake."observedAt" > p_inactive_before OR activity.last_part_at > p_inactive_before OR
+           EXISTS (SELECT 1 FROM public.archive_import_deletes d
+                   WHERE d.object_key = intake_key AND d.action = 'session' AND d.due_at > p_now) THEN
+          INSERT INTO public.archive_import_activity_retries (object_key, attempts, attempted_at, last_part_at)
+            VALUES (intake_key, 0, p_now, intake."observedAt")
+            ON CONFLICT (object_key) DO UPDATE SET
+              attempts = 0, attempted_at = excluded.attempted_at,
+              last_part_at = greatest(archive_import_activity_retries.last_part_at, excluded.last_part_at);
+          CONTINUE;
+        END IF;
       END IF;
       INSERT INTO public.archive_import_uploads AS upload (workspace_id, account_id, import_id, closed)
         VALUES (intake."workspaceId", intake."accountId", intake."importId", true)

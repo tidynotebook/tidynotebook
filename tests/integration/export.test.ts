@@ -494,75 +494,122 @@ for (const phase of ['permission check', 'note planning'] as const)
     },
   );
 
-await test(
-  'disconnecting during task planning cancels the database read and releases the export slot',
-  { timeout: 8_000 },
-  async (t) => {
-    const reading = Promise.withResolvers<void>();
-    const stopped = Promise.withResolvers<unknown>();
-    const observer = new pg.Pool({ connectionString: database.runtimeUrl });
-    t.after(() => observer.end());
-    const released = Promise.withResolvers<boolean>();
-    const release = coordination.releaseArchiveJob.bind(coordination);
-    let readStopped = false;
-    t.mock.method(coordination, 'releaseArchiveJob', async (id: string) => {
-      const stoppedBeforeRelease = readStopped;
-      await release(id);
-      released.resolve(stoppedBeforeRelease);
-    });
-    const query: unknown = Reflect.get(pg.Client.prototype, 'query');
-    assert.ok(typeof query === 'function');
-    let blocked = false;
-    t.mock.method(
-      pg.Client.prototype,
-      'query',
-      function (this: pg.Client, ...args: unknown[]) {
-        if (blocked || args[0] !== 'fetch forward 64 from export_tasks')
-          return Reflect.apply(query, this, args);
-        blocked = true;
-        const callback = args.at(-1);
-        assert.ok(typeof callback === 'function');
-        const pending: unknown = Reflect.apply(query, this, [
-          'select pg_sleep(30)',
-          (error: unknown, result: unknown) => {
-            readStopped = true;
-            stopped.resolve(error);
-            return Reflect.apply(callback, undefined, [error, result]);
-          },
-        ]);
-        reading.resolve();
-        return pending;
-      },
-    );
-    const client = new AbortController();
-    t.after(() => client.abort());
-    const first = exportWorkspace({
-      headers: browser(cookie),
-      path: { workspaceId },
-      signal: client.signal,
-    });
-    await Promise.race([
-      reading.promise,
-      first.then(() => assert.fail('The export ended before the task read.')),
-    ]);
-    await until(async () => {
-      const activity = await observer.query(
-        `select 1 from pg_stat_activity where datname = current_database()
-         and state = 'active' and query = 'select pg_sleep(30)'`,
+for (const confirmed of [true, false])
+  await test(
+    confirmed
+      ? 'disconnecting during task planning cancels the database read and releases the export slot'
+      : 'an unconfirmed task cancellation keeps its archive reservation until expiry',
+    { timeout: 8_000 },
+    async (t) => {
+      const reading = Promise.withResolvers<void>();
+      const stopped = Promise.withResolvers<unknown>();
+      const observer = new pg.Pool({ connectionString: database.runtimeUrl });
+      t.after(() => observer.end());
+      const released = Promise.withResolvers<boolean>();
+      const retained = Promise.withResolvers<string>();
+      const renew = coordination.renewArchiveJob.bind(coordination);
+      t.mock.method(
+        coordination,
+        'renewArchiveJob',
+        async (id: string, ttl: number) => {
+          const result = await renew(id, ttl);
+          if (ttl > 60_000) retained.resolve(id);
+          return result;
+        },
       );
-      return activity.rowCount === 1;
-    }, 'the task read is active');
-    client.abort();
-    assert.equal((await first).response, undefined);
-    assert.equal(await released.promise, true);
-    assert.equal(readProperty(await stopped.promise, 'code'), '57014');
-    const next = await inspectWorkspaceExport({
-      headers: browser(cookie),
-      path: { workspaceId },
-    });
-    assert.equal(responseOf(next.response).status, 200);
-  },
-);
+      const release = coordination.releaseArchiveJob.bind(coordination);
+      let readStopped = false;
+      const releaseJob = t.mock.method(
+        coordination,
+        'releaseArchiveJob',
+        async (id: string) => {
+          const stoppedBeforeRelease = readStopped;
+          await release(id);
+          released.resolve(stoppedBeforeRelease);
+        },
+      );
+      const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+      assert.ok(typeof query === 'function');
+      let blocked = false;
+      t.mock.method(
+        pg.Client.prototype,
+        'query',
+        function (this: pg.Client, ...args: unknown[]) {
+          const sql = args[0];
+          if (
+            !confirmed &&
+            typeof sql === 'string' &&
+            (sql.includes('pg_cancel_backend(pid)') ||
+              sql.includes('pg_terminate_backend(pid, 500)'))
+          ) {
+            return Reflect.apply(query, this, [
+              'select false as stopped',
+              args.at(-1),
+            ]);
+          }
+          if (blocked || args[0] !== 'fetch forward 64 from export_tasks')
+            return Reflect.apply(query, this, args);
+          blocked = true;
+          const callback = args.at(-1);
+          assert.ok(typeof callback === 'function');
+          const pending: unknown = Reflect.apply(query, this, [
+            'select pg_sleep(30)',
+            (error: unknown, result: unknown) => {
+              readStopped = true;
+              stopped.resolve(error);
+              return Reflect.apply(callback, undefined, [error, result]);
+            },
+          ]);
+          reading.resolve();
+          return pending;
+        },
+      );
+      const client = new AbortController();
+      t.after(() => client.abort());
+      const first = exportWorkspace({
+        headers: browser(cookie),
+        path: { workspaceId },
+        signal: client.signal,
+      });
+      await Promise.race([
+        reading.promise,
+        first.then(() => assert.fail('The export ended before the task read.')),
+      ]);
+      await until(async () => {
+        const activity = await observer.query(
+          `select 1 from pg_stat_activity where datname = current_database()
+         and state = 'active' and query = 'select pg_sleep(30)'`,
+        );
+        return activity.rowCount === 1;
+      }, 'the task read is active');
+      client.abort();
+      assert.equal((await first).response, undefined);
+      if (!confirmed) {
+        const id = await retained.promise;
+        try {
+          assert.equal(releaseJob.mock.callCount(), 0);
+          const refused = await inspectWorkspaceExport({
+            headers: browser(cookie),
+            path: { workspaceId },
+          });
+          assert.equal(responseOf(refused.response).status, 429);
+        } finally {
+          await observer.query(
+            `select pg_terminate_backend(pid) from pg_stat_activity where datname = current_database() and query = 'select pg_sleep(30)'`,
+          );
+          await release(id);
+        }
+        return;
+      }
+      assert.equal(await released.promise, true);
+      assert.equal(readProperty(await stopped.promise, 'code'), '57014');
+      const next = await inspectWorkspaceExport({
+        headers: browser(cookie),
+        path: { workspaceId },
+      });
+      assert.equal(responseOf(next.response).status, 200);
+    },
+  );
 
 await test(
   'an export retries a failed renewal and cuts off the download when it loses the lease',

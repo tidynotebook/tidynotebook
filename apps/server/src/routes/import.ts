@@ -108,6 +108,7 @@ import {
   classifyError,
   DomainProblemError,
   ForbiddenError,
+  ImportIncompleteError,
   ImportNoteRefusedError,
   InvalidContentError,
   NotFoundError,
@@ -428,7 +429,6 @@ type ImportCheckpoint = {
   readonly previousFiles: number;
   readonly archiveDigest: string;
 } & (
-  | { readonly closeLegacy: true }
   | { readonly result: ArchiveImportResult }
   | { readonly progress: ArchiveImportProgress }
 );
@@ -470,9 +470,7 @@ async function commitImportChangeset(
             'ok' in value &&
             value.ok === true
           ) {
-            if ('closeLegacy' in checkpoint)
-              await imports.retire(checkpoint.id, null);
-            else if ('result' in checkpoint)
+            if ('result' in checkpoint)
               await imports.saveResult(checkpoint.id, checkpoint.result);
             else
               await imports.recordProgress(
@@ -816,10 +814,7 @@ async function commitArchive(
       await store.transact(
         actor,
         workspaceId,
-        (tx) =>
-          intake.legacy
-            ? tx.archiveImports().retire(intake.id, null)
-            : tx.archiveImports().saveResult(intake.id, result),
+        (tx) => tx.archiveImports().saveResult(intake.id, result),
         { archiveFence: lease },
       );
     } catch (error) {
@@ -840,23 +835,32 @@ async function commitArchive(
     const files = done + batchSize;
     const base = { id, previousFiles: done, archiveDigest: digest };
     if (files < total) return { ...base, progress: { files, total, digest } };
-    return intake.legacy ? { ...base, closeLegacy: true } : { ...base, result };
+    return { ...base, result };
   }
-  for (const batch of noteBatches(plan.notes)) {
-    lease.assertHeld();
-    await importNoteBatch(
-      source,
-      batch,
-      plan.links,
-      context,
-      checkpoint(batch.length),
-    );
-    done += batch.length;
-  }
-  for (const image of plan.images) {
-    lease.assertHeld();
-    await importAttachment(source, image, context, checkpoint(1));
-    done += 1;
+  try {
+    for (const batch of noteBatches(plan.notes)) {
+      lease.assertHeld();
+      await importNoteBatch(
+        source,
+        batch,
+        plan.links,
+        context,
+        checkpoint(batch.length),
+      );
+      done += batch.length;
+    }
+    for (const image of plan.images) {
+      lease.assertHeld();
+      await importAttachment(source, image, context, checkpoint(1));
+      done += 1;
+    }
+  } catch (error) {
+    const refusal = classifyError(error);
+    if (intake.legacy && done > 0 && refusal.status < 500)
+      throw new ImportIncompleteError(
+        `${String(done)} of ${String(total)} files were saved. ${refusal.detail} Retry this import to continue from the saved files.`,
+      );
+    throw error;
   }
   return result;
 }
@@ -1348,10 +1352,15 @@ export function createImportHandlers(
       const key = importKey(workspaceId, actor.accountId, importId);
       // Order the check with retirement and workspace deletion. The sender's
       // stream stays outside the workspace write lock.
-      const assertOpen = () =>
+      const assertOpen = (recordActivity = false) =>
         store.transact(actor, workspaceId, async (tx) => {
-          const { upload, result } = await tx.archiveImports().status(importId);
+          const imports = tx.archiveImports();
+          const { upload, result } = await imports.status(importId);
           if (upload?.closed || result) throw noImport();
+          const role = await tx.role(actor.accountId);
+          if (!role || !authorize(actor, workspaceId, role, 'write').ok)
+            throw new ForbiddenError();
+          if (recordActivity) await imports.recordPartActivity(importId);
         });
       await assertOpen();
       // A part holds the bytes of its place in the archive that the start
@@ -1378,6 +1387,7 @@ export function createImportHandlers(
           },
         ]);
       await checkStoreRoom(attachments, stated);
+      await assertOpen(true);
       const stored = await receivePart(
         request,
         attachments,
@@ -1388,7 +1398,7 @@ export function createImportHandlers(
       );
       if (!stored) throw noImport();
       // Retirement can happen while the sender streams the body.
-      await assertOpen();
+      await assertOpen(true);
       return {
         status: 200,
         mediaType: 'application/json',

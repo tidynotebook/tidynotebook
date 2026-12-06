@@ -97,13 +97,13 @@ export type ObjectStore = {
   promote(from: string, to: string): Promise<boolean>;
 
   /** Removes one object. An object that is not there needs no removal. */
-  remove(key: string): Promise<void>;
+  remove(key: string, signal?: AbortSignal): Promise<void>;
 
   /** Removes every object whose key starts with `prefix`. */
   removePrefix(prefix: string): Promise<void>;
 
   /** Every object whose key starts with `prefix`, in no stated order. */
-  list(prefix: string): AsyncIterable<StoredObject>;
+  list(prefix: string, signal?: AbortSignal): AsyncIterable<StoredObject>;
 
   /**
    * Starts an upload in parts that completes into the object at `key`, and
@@ -149,14 +149,21 @@ export type ObjectStore = {
   ): Promise<UploadCompletion>;
 
   /** Removes the open upload of `key` and its parts, when there is one. */
-  abortUpload(key: string): Promise<void>;
+  abortUpload(key: string, signal?: AbortSignal): Promise<void>;
   uploadSession(key: string, signal?: AbortSignal): Promise<string | null>;
   /** When the ID is unknown, aborts the pending session and removes its marker. */
-  abortUploadSession(key: string, sessionId: string | null): Promise<void>;
-  removeUploadMarker(key: string): Promise<void>;
+  abortUploadSession(
+    key: string,
+    sessionId: string | null,
+    signal?: AbortSignal,
+  ): Promise<void>;
+  removeUploadMarker(key: string, signal?: AbortSignal): Promise<void>;
 
   /** Every open upload whose key starts with `prefix`. */
-  listUploads(prefix: string): AsyncIterable<PendingUpload>;
+  listUploads(
+    prefix: string,
+    signal?: AbortSignal,
+  ): AsyncIterable<PendingUpload>;
 
   /** The latest stored part activity, including parts sent by older replicas. */
   lastUploadActivity(key: string, signal?: AbortSignal): Promise<Date | null>;

@@ -35,6 +35,7 @@ import { basename, dirname, join, relative, sep } from 'node:path';
 import type { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { exactLength } from './exact-length.ts';
+import { readActivityInWorker } from './file-activity.ts';
 import { isObjectKey, isObjectPrefix } from './keys.ts';
 import type {
   ObjectStore,
@@ -311,7 +312,8 @@ export function openFileObjectStore(
       }
     },
 
-    async remove(key) {
+    async remove(key, signal) {
+      signal?.throwIfAborted();
       await rm(pathOf(key), { force: true });
     },
 
@@ -326,7 +328,8 @@ export function openFileObjectStore(
       });
     },
 
-    async *list(prefix): AsyncGenerator<StoredObject> {
+    async *list(prefix, signal): AsyncGenerator<StoredObject> {
+      signal?.throwIfAborted();
       if (!isObjectPrefix(prefix))
         throw new Error(
           'Tidy Notebook: the object prefix has no shape of a key.',
@@ -337,6 +340,7 @@ export function openFileObjectStore(
         recursive: true,
         withFileTypes: true,
       })) {
+        signal?.throwIfAborted();
         if (!entry.isFile()) continue;
         const path = join(entry.parentPath, entry.name);
         const found = await statOf(path);
@@ -517,33 +521,39 @@ export function openFileObjectStore(
       }
     },
 
-    async abortUpload(key) {
+    async abortUpload(key, signal) {
+      signal?.throwIfAborted();
       const folder = uploadFolder(key);
       await rm(folder, { recursive: true, force: true });
+      signal?.throwIfAborted();
       await rm(completedFolder(folder), { recursive: true, force: true });
     },
 
-    async abortUploadSession(key) {
+    async abortUploadSession(key, _sessionId, signal) {
+      signal?.throwIfAborted();
       await rm(uploadFolder(key), { recursive: true, force: true });
     },
 
     uploadSession: () => Promise.resolve(null),
 
-    async removeUploadMarker(key) {
+    async removeUploadMarker(key, signal) {
+      signal?.throwIfAborted();
       await rm(completedFolder(uploadFolder(key)), {
         recursive: true,
         force: true,
       });
     },
 
-    async *listUploads(prefix): AsyncGenerator<PendingUpload> {
+    async *listUploads(prefix, signal): AsyncGenerator<PendingUpload> {
       for (const directory of [uploads, completedUploads]) {
+        signal?.throwIfAborted();
         if ((await statOf(directory)) === null) continue;
         for (const name of await readdir(directory)) {
+          signal?.throwIfAborted();
           const marker = join(directory, name, 'key');
           let key: string;
           try {
-            key = await readFile(marker, 'utf8');
+            key = await readFile(marker, { encoding: 'utf8', signal });
           } catch (error) {
             if (isMissing(error)) continue;
             throw error;
@@ -557,14 +567,12 @@ export function openFileObjectStore(
 
     async lastUploadActivity(key, signal) {
       const folder = uploadFolder(key);
-      signal?.throwIfAborted();
       // Publishing or replacing a part renames it into the upload directory.
-      const active = await statOf(folder);
-      signal?.throwIfAborted();
-      if (active) return active.mtime;
-      const completed = await statOf(completedFolder(folder));
-      signal?.throwIfAborted();
-      return completed?.mtime ?? null;
+      const completed = completedFolder(folder);
+      if (signal) return readActivityInWorker([folder, completed], signal);
+      return (
+        ((await statOf(folder)) ?? (await statOf(completed)))?.mtime ?? null
+      );
     },
 
     async probe() {

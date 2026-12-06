@@ -20,8 +20,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
   CompleteMultipartUploadCommand,
+  DeleteObjectCommand,
   S3Client,
   S3ServiceException,
 } from '@aws-sdk/client-s3';
@@ -44,6 +46,7 @@ import {
   attachmentKey,
   createDocumentService,
   importKey,
+  openCoordination,
   openFileObjectStore,
   provisionWorkspace,
   runMigrations,
@@ -451,7 +454,8 @@ for (const pair of pairs) {
       headers,
       path,
     });
-    assert.equal(responseOf(repeated.response).status, 404);
+    assert.equal(responseOf(repeated.response).status, 200);
+    assert.deepEqual(repeated.data, completed.data);
 
     const current = await importArchive({
       headers,
@@ -668,6 +672,92 @@ for (const pair of pairs) {
     assert.equal(open.length, 1, open.join(', '));
   });
 }
+
+await test(
+  'server shutdown cancels a stalled S3 delete and leaves it in the outbox',
+  { timeout: 8_000 },
+  async (t) => {
+    const coordination = openCoordination(database.runtimeUrl);
+    t.after(() => coordination.close());
+    const importId = randomUUID();
+    const key = importKey(legacyWorkspaceId, ownerId, importId);
+    const now = new Date();
+    await coordination.queueExpiredArchiveIntakes(
+      [
+        {
+          workspaceId: legacyWorkspaceId,
+          accountId: ownerId,
+          importId,
+          observedAt: new Date(now.getTime() - 26 * 60 * 60_000),
+        },
+      ],
+      now,
+      new Date(now.getTime() - 25 * 60 * 60_000),
+    );
+    let tick: (() => void) | undefined;
+    const interval = globalThis.setInterval;
+    const intervalMock = t.mock.method(
+      globalThis,
+      'setInterval',
+      (...[callback, ms, ...args]: Parameters<typeof interval>) => {
+        if (ms === 60 * 60_000) tick = () => callback(...args);
+        return interval(callback, ms, ...args);
+      },
+    );
+    const target = await instance(
+      environment(await folder('s3-shutdown'), bucket.environment),
+    );
+    intervalMock.mock.restore();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const send: unknown = Reflect.get(S3Client.prototype, 'send');
+    assert.ok(typeof send === 'function');
+    let abortSignal: AbortSignal | undefined;
+    t.mock.method(
+      S3Client.prototype,
+      'send',
+      function (this: S3Client, ...args: unknown[]) {
+        const [command, options] = args;
+        if (
+          !(command instanceof DeleteObjectCommand) ||
+          !command.input.Key?.startsWith(key)
+        )
+          return Reflect.apply(send, this, args);
+        if (
+          options &&
+          typeof options === 'object' &&
+          'abortSignal' in options &&
+          options.abortSignal instanceof AbortSignal
+        )
+          abortSignal = options.abortSignal;
+        entered.resolve();
+        return release.promise;
+      },
+    );
+    let closing: Promise<void> | undefined;
+    try {
+      assert.ok(tick);
+      tick();
+      await entered.promise;
+      closing = target.app.close();
+      await Promise.race([
+        closing,
+        delay(500).then(() =>
+          assert.fail('Shutdown waited for the stalled S3 delete.'),
+        ),
+      ]);
+      assert.equal(abortSignal?.aborted, true);
+      assert.ok(
+        (await coordination.dueArchiveDeletes(new Date())).some(
+          (entry) => entry.key === key,
+        ),
+      );
+    } finally {
+      release.resolve();
+      await (closing ?? target.app.close());
+    }
+  },
+);
 
 // Teardown
 for (const pair of pairs) {

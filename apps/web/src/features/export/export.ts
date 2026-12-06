@@ -376,6 +376,47 @@ function waitFor(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
+export class ResumableImportError extends Error {
+  readonly importId: string;
+
+  constructor(importId: string, message: string) {
+    super(message);
+    this.name = 'ResumableImportError';
+    this.importId = importId;
+  }
+}
+
+/** Retries completion with the upload that already holds the ZIP. */
+export async function resumeImport(
+  workspaceId: string,
+  importId: string,
+): Promise<ImportResult> {
+  const complete = () =>
+    completeWorkspaceImport({ path: { workspaceId, importId } });
+  const answer = await completeWithRetries(complete, waitFor).catch(
+    (failure: unknown) => {
+      throw new ResumableImportError(importId, importRefusalMessage(failure));
+    },
+  );
+  if (answer.error !== undefined || answer.data === undefined) {
+    const code = problemCode(answer.error);
+    if (
+      completionRefusalPasses(answer.error) ||
+      code === 'import_incomplete' ||
+      code === 'import_commit_unknown' ||
+      code === 'transport_failed' ||
+      code === 'path_conflict' ||
+      code === 'quota_exceeded'
+    )
+      throw new ResumableImportError(
+        importId,
+        importRefusalMessage(answer.error),
+      );
+    throw refuseImport(answer.error);
+  }
+  return answer.data;
+}
+
 /**
  * Imports one portable workspace archive. The server moves a picture into
  * the attachments folder and turns a wiki link into a standard link, and
@@ -414,11 +455,5 @@ export async function importAll(
     }).catch((failure: unknown) => ({ error: failure }));
     if (sent.error !== undefined) return abandon(sent.error);
   }
-  const answer = await completeWithRetries(
-    () => completeWorkspaceImport({ path: { workspaceId, importId } }),
-    waitFor,
-  );
-  if (answer.error !== undefined || answer.data === undefined)
-    throw refuseImport(answer.error);
-  return answer.data;
+  return resumeImport(workspaceId, importId);
 }

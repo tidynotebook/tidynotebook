@@ -743,6 +743,7 @@ export type ArchiveImportResult = {
 };
 
 export type ArchiveImportRepository = {
+  recordPartActivity(importId: string): Promise<void>;
   status(importId: string): Promise<{
     readonly result: ArchiveImportResult | null;
     readonly upload: ArchiveImportUpload | null;

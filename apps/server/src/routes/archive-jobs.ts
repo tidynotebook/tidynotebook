@@ -61,7 +61,7 @@ export type ArchiveJobLease = ArchiveJobFence & {
       finishDelete: (entry: ArchiveDelete) => Promise<void>,
     ) => Promise<void>,
   ) => Promise<void>;
-  readonly release: () => Promise<void>;
+  readonly release: (keepForMs?: number) => Promise<void>;
 };
 
 /**
@@ -290,11 +290,12 @@ export function coordinatedArchiveJobs(
             resumeRenewal();
           }
         },
-        release: async () => {
+        release: async (keepForMs) => {
           if (released) return;
           released = true;
           stopTimers();
-          await coordination.releaseArchiveJob(id);
+          if (keepForMs === undefined) await coordination.releaseArchiveJob(id);
+          else await coordination.renewArchiveJob(id, keepForMs);
         },
       };
     },

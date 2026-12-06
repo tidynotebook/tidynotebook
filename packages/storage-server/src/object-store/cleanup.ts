@@ -31,14 +31,20 @@ export type ArchiveIntakeCandidate = {
 export async function deleteArchiveObject(
   store: ObjectStore,
   { key, action, sessionId }: ArchiveDelete,
+  signal?: AbortSignal,
 ): Promise<void> {
+  signal?.throwIfAborted();
   switch (action) {
     case 'object':
-      return store.remove(key);
+      return signal ? store.remove(key, signal) : store.remove(key);
     case 'session':
-      return store.abortUploadSession(key, sessionId ?? null);
+      return signal
+        ? store.abortUploadSession(key, sessionId ?? null, signal)
+        : store.abortUploadSession(key, sessionId ?? null);
     case 'marker':
-      return store.removeUploadMarker(key);
+      return signal
+        ? store.removeUploadMarker(key, signal)
+        : store.removeUploadMarker(key);
   }
 }
 
@@ -56,20 +62,27 @@ export async function removeStaleObjects(
   store: ObjectStore,
   now: Date,
   deferArchiveIntakes = false,
+  signal?: AbortSignal,
 ): Promise<StaleObjectsRemoved> {
   const cutoff = now.getTime() - stagingLifetimeMs;
   // Each list is read whole before the first removal, so a store that pages
   // its list never skips an entry that a removal moved.
   const uploads: string[] = [];
-  for await (const upload of store.listUploads(stagingPrefix))
+  for await (const upload of store.listUploads(stagingPrefix, signal)) {
+    signal?.throwIfAborted();
     if (
       upload.startedAt.getTime() < cutoff &&
       (!deferArchiveIntakes || importIntakeFromKey(upload.key) === null)
     )
       uploads.push(upload.key);
-  for (const key of uploads) await store.abortUpload(key);
+  }
+  for (const key of uploads) {
+    signal?.throwIfAborted();
+    await store.abortUpload(key, signal);
+  }
   const objects: string[] = [];
-  for await (const item of store.list(stagingPrefix)) {
+  for await (const item of store.list(stagingPrefix, signal)) {
+    signal?.throwIfAborted();
     const key = item.key.endsWith(uploadMarkerSuffix)
       ? item.key.slice(0, -uploadMarkerSuffix.length)
       : item.key;
@@ -79,6 +92,9 @@ export async function removeStaleObjects(
     )
       objects.push(item.key);
   }
-  for (const key of objects) await store.remove(key);
+  for (const key of objects) {
+    signal?.throwIfAborted();
+    await store.remove(key, signal);
+  }
   return { objects: objects.length, uploads: uploads.length };
 }

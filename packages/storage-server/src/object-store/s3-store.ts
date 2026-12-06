@@ -333,7 +333,12 @@ export function openS3ObjectStore(
     return (await markerOf(key, signal))?.uploadId ?? null;
   }
 
-  async function abortSession(key: string, uploadId: string): Promise<void> {
+  async function abortSession(
+    key: string,
+    uploadId: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    signal?.throwIfAborted();
     try {
       await client.send(
         new AbortMultipartUploadCommand({
@@ -341,6 +346,7 @@ export function openS3ObjectStore(
           Key: key,
           UploadId: uploadId,
         }),
+        signal && { abortSignal: signal },
       );
     } catch (error) {
       if (!isMissing(error)) throw error;
@@ -351,6 +357,7 @@ export function openS3ObjectStore(
     key: string,
     signal?: AbortSignal,
   ): Promise<void> {
+    signal?.throwIfAborted();
     await client.send(
       new DeleteObjectCommand({
         Bucket,
@@ -399,15 +406,20 @@ export function openS3ObjectStore(
     return parts.sort((a, b) => a.partNumber - b.partNumber);
   }
 
-  async function* objectsUnder(prefix: string): AsyncGenerator<StoredObject> {
+  async function* objectsUnder(
+    prefix: string,
+    signal?: AbortSignal,
+  ): AsyncGenerator<StoredObject> {
     let token: string | undefined;
     for (;;) {
+      signal?.throwIfAborted();
       const page = await client.send(
         new ListObjectsV2Command({
           Bucket,
           Prefix: prefix,
           ContinuationToken: token,
         }),
+        signal && { abortSignal: signal },
       );
       for (const item of page.Contents ?? [])
         if (item.Key !== undefined)
@@ -517,9 +529,11 @@ export function openS3ObjectStore(
       return true;
     },
 
-    async remove(key) {
+    async remove(key, signal) {
+      signal?.throwIfAborted();
       await client.send(
         new DeleteObjectCommand({ Bucket, Key: checkedKey(key) }),
+        signal && { abortSignal: signal },
       );
     },
 
@@ -535,8 +549,8 @@ export function openS3ObjectStore(
       await removeKeys(batch);
     },
 
-    list(prefix) {
-      return objectsUnder(checkedPrefix(prefix));
+    list(prefix, signal) {
+      return objectsUnder(checkedPrefix(prefix), signal);
     },
 
     async declaredSize(key) {
@@ -691,25 +705,27 @@ export function openS3ObjectStore(
       return 'completed';
     },
 
-    async abortUpload(key) {
-      const uploadId = await uploadIdOf(checkedKey(key));
-      if (uploadId !== null) await abortSession(key, uploadId);
-      await removeUploadMarker(key);
+    async abortUpload(key, signal) {
+      signal?.throwIfAborted();
+      const uploadId = await uploadIdOf(checkedKey(key), signal);
+      if (uploadId !== null) await abortSession(key, uploadId, signal);
+      await removeUploadMarker(key, signal);
     },
 
     uploadSession: (key, signal) => uploadIdOf(checkedKey(key), signal),
 
-    async abortUploadSession(key, sessionId) {
+    async abortUploadSession(key, sessionId, signal) {
       checkedKey(key);
-      const uploadId = sessionId ?? (await uploadIdOf(key));
-      if (uploadId !== null) await abortSession(key, uploadId);
-      if (sessionId === null) await removeUploadMarker(key);
+      signal?.throwIfAborted();
+      const uploadId = sessionId ?? (await uploadIdOf(key, signal));
+      if (uploadId !== null) await abortSession(key, uploadId, signal);
+      if (sessionId === null) await removeUploadMarker(key, signal);
     },
 
     removeUploadMarker,
 
-    async *listUploads(prefix): AsyncGenerator<PendingUpload> {
-      for await (const item of objectsUnder(checkedPrefix(prefix)))
+    async *listUploads(prefix, signal): AsyncGenerator<PendingUpload> {
+      for await (const item of objectsUnder(checkedPrefix(prefix), signal))
         if (item.key.endsWith(uploadMarkerSuffix))
           yield {
             key: item.key.slice(0, -uploadMarkerSuffix.length),

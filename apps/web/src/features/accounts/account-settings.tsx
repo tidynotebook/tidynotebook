@@ -123,6 +123,8 @@ import {
 import {
   downloadAll,
   importAll,
+  ResumableImportError,
+  resumeImport,
   transferFailureMessage,
 } from '../export/export.ts';
 import { DailyNoteSettingsFields } from '../daily-notes/daily-note-settings.tsx';
@@ -748,6 +750,12 @@ export function SettingsModal({
   const nextExportPart = workspaceExport?.next ?? null;
   const [importing, setImporting] = useState(false);
   const [importNotice, setImportNotice] = useState('');
+  const [importRetry, setImportRetry] = useState<{
+    workspaceId: string;
+    importId: string;
+  } | null>(null);
+  const retryImportId =
+    importRetry?.workspaceId === workspaceId ? importRetry.importId : null;
   // A refused import is a problem, not news, so it has its own notice.
   const [importError, setImportError] = useState('');
   const [removing, setRemoving] = useState(false);
@@ -765,6 +773,26 @@ export function SettingsModal({
   );
   const importInput = useRef<HTMLInputElement | null>(null);
   const requestSync = useRequestSync();
+  function runImport(run: () => ReturnType<typeof importAll>): void {
+    setImporting(true);
+    setImportNotice('');
+    setImportError('');
+    void run()
+      .then((result) => {
+        setImportRetry(null);
+        setImportNotice(importResultSentence(result));
+        requestSync();
+      })
+      .catch((failure: unknown) => {
+        setImportRetry(
+          failure instanceof ResumableImportError
+            ? { workspaceId, importId: failure.importId }
+            : null,
+        );
+        setImportError(transferFailureMessage(failure));
+      })
+      .finally(() => setImporting(false));
+  }
   const titleId = useId();
   const pageTitleId = useId();
   const sectionTitle = useRef<HTMLHeadingElement | null>(null);
@@ -1032,29 +1060,24 @@ export function SettingsModal({
           onChange={(event): void => {
             const file = event.target.files?.[0];
             if (file === undefined) return;
-            setImporting(true);
-            setImportNotice('');
-            setImportError('');
-            void importAll(workspaceId, file)
-              .then((result) => {
-                setImportNotice(importResultSentence(result));
-                requestSync();
-              })
-              .catch((failure: unknown) => {
-                setImportError(transferFailureMessage(failure));
-              })
-              .finally(() => {
-                setImporting(false);
-                event.target.value = '';
-              });
+            event.target.value = '';
+            runImport(() => importAll(workspaceId, file));
           }}
         />
         <SettingActionRow
           label="Import workspace…"
-          actionLabel="Import"
-          help="A zip of Markdown files and images. Paths and links are kept."
+          actionLabel={retryImportId ? 'Retry import' : 'Import'}
+          help={
+            retryImportId
+              ? 'Continue the ZIP already uploaded.'
+              : 'A zip of Markdown files and images. Paths and links are kept.'
+          }
           disabled={importing}
-          onClick={() => importInput.current?.click()}
+          onClick={() => {
+            if (retryImportId)
+              runImport(() => resumeImport(workspaceId, retryImportId));
+            else importInput.current?.click();
+          }}
         />
         {importNotice === '' ? null : (
           <Notice tone="info" message={importNotice} />

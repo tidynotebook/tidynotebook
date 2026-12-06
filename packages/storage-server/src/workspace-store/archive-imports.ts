@@ -57,6 +57,12 @@ export function archiveImportRepository({
   }
 
   return {
+    async recordPartActivity(importId) {
+      await client.query(
+        'select public.notesapp_record_archive_part_activity($1, $2)',
+        [workspaceId, importId],
+      );
+    },
     async status(importId) {
       const { rows } = await client.query<{
         result: ArchiveImportResult | null;

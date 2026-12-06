@@ -685,6 +685,29 @@ await test('an aborted local join keeps the parts for the next attempt', async (
   }
 });
 
+await test(
+  'a filesystem activity check stops its worker when aborted',
+  { timeout: 5_000 },
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), 'notesapp-activity-'));
+    try {
+      const store = openFileObjectStore(root);
+      const key = importKey(randomUUID(), randomUUID(), randomUUID());
+      await store.startUpload(key, 1);
+      assert.ok(
+        await store.lastUploadActivity(key, new AbortController().signal),
+      );
+      const controller = new AbortController();
+      const reason = new Error('The activity check was cancelled.');
+      const pending = store.lastUploadActivity(key, controller.signal);
+      controller.abort(reason);
+      await assert.rejects(pending, (error) => error === reason);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
 await test('the S3 store keeps the contract of the port', async (t) => {
   const bucket = await createTestBucket();
   try {

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { configureClient } from '@notesapp/api-client';
 import {
   completeWithRetries,
   completionRefusalPasses,
@@ -9,8 +10,43 @@ import {
   exportCheckCause,
   exportCheckMessage,
   importRefusalMessage,
+  ResumableImportError,
+  resumeImport,
   transferFailureMessage,
 } from './export.ts';
+
+await test('retrying a partial import completes the same upload', async (t) => {
+  const workspaceId = '10000000-0000-4000-8000-000000000000';
+  const importId = '20000000-0000-4000-8000-000000000000';
+  const result = { notes: 1, attachments: 1, skipped: { files: 0, kinds: [] } };
+  configureClient('https://notes.invalid', undefined);
+  const requests: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    requests.push(request.url);
+    return requests.length === 1
+      ? Response.json(
+          {
+            type: 'about:blank',
+            title: 'Import incomplete',
+            status: 503,
+            code: 'import_incomplete',
+            requestId: 'test',
+            detail: '1 of 2 files were saved.',
+          },
+          { status: 503 },
+        )
+      : Response.json(result);
+  });
+  await assert.rejects(
+    resumeImport(workspaceId, importId),
+    (error) =>
+      error instanceof ResumableImportError && error.importId === importId,
+  );
+  assert.deepEqual(await resumeImport(workspaceId, importId), result);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0], requests[1]);
+  assert.ok(requests[0]?.includes(`/imports/${importId}/complete`));
+});
 
 await test('the download name comes from the encoded form of the header', () => {
   assert.equal(

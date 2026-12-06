@@ -222,6 +222,65 @@ await test(
   },
 );
 
+await test(
+  'a timed-out activity read keeps its upload slot until the read settles',
+  { timeout: 5_000 },
+  async (t) => {
+    const now = new Date();
+    const old = new Date(now.getTime() - 2 * day);
+    const key = importKey(randomUUID(), randomUUID(), randomUUID());
+    const { store } = memoryStore([], [{ key, startedAt: old }]);
+    const result = Promise.withResolvers<Date>();
+    const recorded = Promise.withResolvers<void>();
+    const deadline = new AbortController();
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    let first = true;
+    t.mock.method(AbortSignal, 'timeout', (ms: number) => {
+      if (ms === 30_000 && first) {
+        first = false;
+        return deadline.signal;
+      }
+      if (ms !== 10_000) return timeout(ms);
+      const elapsed = new AbortController();
+      setImmediate(() => elapsed.abort());
+      return elapsed.signal;
+    });
+    const activity = t.mock.method(
+      store,
+      'lastUploadActivity',
+      () => result.promise,
+    );
+    const run = createObjectCleanup(
+      store,
+      join(tmpdir(), 'notesapp-no-folder'),
+      {
+        async queueExpiredArchiveIntakes(entries) {
+          if (entries.some((entry) => entry.activityReadFailed))
+            recorded.resolve();
+        },
+        dueArchiveDeletes: async () => [],
+        finishArchiveDelete: async () => undefined,
+        retryArchiveDelete: async () => undefined,
+      },
+    );
+    try {
+      await run(now);
+      assert.equal(activity.mock.callCount(), 1);
+      deadline.abort();
+      await recorded.promise;
+      await run(new Date(now.getTime() + 60 * 60_000));
+      assert.equal(activity.mock.callCount(), 1);
+      result.resolve(old);
+      await nextTurn();
+      await run(new Date(now.getTime() + 2 * 60 * 60_000));
+      assert.equal(activity.mock.callCount(), 2);
+    } finally {
+      result.resolve(old);
+      await run.close();
+    }
+  },
+);
+
 await test('the cleanup removes the files that a stopped request left behind', async () => {
   // Review of record 0192. The file store writes a file of tmp/ before it
   // moves it into place, a request inspects an upload there, and the file
