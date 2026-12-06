@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Fixed
+
+- Keep uploads in progress readable during the upgrade to schema 71. A new replica can finish an archive whose parts came from an older replica. Completed imports return their saved result when retried.
+
 ## 0.35.7 - 2026-12-06
 
 ### Fixed

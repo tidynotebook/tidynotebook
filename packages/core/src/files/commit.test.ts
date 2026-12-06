@@ -81,9 +81,9 @@ function fakeStore(state: FakeWorkspace): WorkspaceStore {
     backlinks: () => Promise.resolve([]),
     isAcceptedRevision: () => Promise.resolve(false),
     role: (id: string) => Promise.resolve(state.roles.get(id) ?? null),
-    archiveImportResult: () => Promise.resolve(null),
-    saveArchiveImportResult: () =>
-      Promise.reject(new Error('No archive import is expected.')),
+    archiveImports: () => {
+      throw new Error('No archive import is expected.');
+    },
     receipt: (mutationId: string, id: string) =>
       Promise.resolve(state.receipts.get(`${id}:${mutationId}`) ?? null),
     documents: (fileIds: readonly string[]) =>

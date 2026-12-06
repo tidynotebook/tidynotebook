@@ -42,7 +42,7 @@ import {
   S3ServiceException,
   UploadPartCommand,
 } from '@aws-sdk/client-s3';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { s3CallKind, type ObjectCallCounter } from './calls.ts';
 import { exactLength } from './exact-length.ts';
 import { isObjectKey, isObjectPrefix, probeKey } from './keys.ts';
@@ -107,6 +107,16 @@ const silentLogger = {
 
 /** The suffix of the marker of an open upload. */
 const uploadMarker = '.upload';
+
+function multipartTag(parts: readonly StoredPart[]): string | null {
+  const digest = createHash('md5');
+  for (const part of parts) {
+    const tag = part.tag.replace(/^"|"$/g, '');
+    if (!/^[a-f\d]{32}$/i.test(tag)) return null;
+    digest.update(Buffer.from(tag, 'hex'));
+  }
+  return `"${digest.digest('hex')}-${String(parts.length)}"`;
+}
 
 /**
  * A body checked against its stated length, and the signal that stops the
@@ -565,6 +575,7 @@ export function openS3ObjectStore(
       const marker = await markerOf(checkedKey(key), signal);
       signal?.throwIfAborted();
       if (marker === null) return 'missing';
+      const ordered = [...parts].sort((a, b) => a.partNumber - b.partNumber);
       try {
         // The service joins exactly these writes of the parts. A part sent
         // again has another tag, which the service refuses.
@@ -573,13 +584,12 @@ export function openS3ObjectStore(
             Bucket,
             Key: key,
             UploadId: marker.uploadId,
+            IfNoneMatch: '*',
             MultipartUpload: {
-              Parts: [...parts]
-                .sort((a, b) => a.partNumber - b.partNumber)
-                .map((part) => ({
-                  PartNumber: part.partNumber,
-                  ETag: part.tag,
-                })),
+              Parts: ordered.map((part) => ({
+                PartNumber: part.partNumber,
+                ETag: part.tag,
+              })),
             },
           }),
           signal && { abortSignal: signal },
@@ -588,9 +598,33 @@ export function openS3ObjectStore(
         signal?.throwIfAborted();
         if (error instanceof S3ServiceException && error.name === 'InvalidPart')
           return 'changed';
-        if (!isMissing(error)) throw error;
-        // The prior request may have finished at S3 after its client stopped.
-        if ((await sizeOf(key, signal)) !== marker.size) return 'missing';
+        if (
+          !isMissing(error) &&
+          !(
+            error instanceof S3ServiceException &&
+            error.name === 'PreconditionFailed'
+          )
+        )
+          throw error;
+        // S3 can finish after the client loses its response. Its multipart
+        // tag verifies the exact ordered part tags in that request.
+        try {
+          const object = await client.send(
+            new HeadObjectCommand({ Bucket, Key: key }),
+            signal && { abortSignal: signal },
+          );
+          const expected = multipartTag(ordered);
+          if (
+            expected === null ||
+            object.ETag !== expected ||
+            object.ContentLength !==
+              ordered.reduce((sum, part) => sum + part.size, 0)
+          )
+            return 'changed';
+        } catch (readError) {
+          if (isMissing(readError)) return 'missing';
+          throw readError;
+        }
       }
       signal?.throwIfAborted();
       return 'completed';

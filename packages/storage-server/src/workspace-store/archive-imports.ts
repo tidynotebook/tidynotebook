@@ -1,16 +1,44 @@
-import type { WorkspaceTransaction } from '@notesapp/core';
+import type {
+  ArchiveImportRepository,
+  ArchiveImportUpload,
+} from '@notesapp/core';
 import type { RepositoryContext } from './context.ts';
 
 export function archiveImportRepository({
   client,
   actor,
   workspaceId,
-}: RepositoryContext): Pick<
-  WorkspaceTransaction,
-  'archiveImportResult' | 'saveArchiveImportResult'
-> {
+}: RepositoryContext): ArchiveImportRepository {
+  async function close(importId: string): Promise<void> {
+    await client.query(
+      'update public.archive_import_uploads set closed = true, parts = null, generation = null where workspace_id = $1 and account_id = $2 and import_id = $3',
+      [workspaceId, actor.accountId, importId],
+    );
+  }
+
   return {
-    async archiveImportResult(importId) {
+    async upload(importId) {
+      const { rows } = await client.query<ArchiveImportUpload>(
+        'select parts, generation, closed from public.archive_import_uploads where workspace_id = $1 and account_id = $2 and import_id = $3',
+        [workspaceId, actor.accountId, importId],
+      );
+      return rows[0] ?? null;
+    },
+    async recordParts(importId, parts) {
+      await client.query(
+        'insert into public.archive_import_uploads (workspace_id, account_id, import_id, parts) values ($1, $2, $3, $4) on conflict do nothing',
+        [workspaceId, actor.accountId, importId, JSON.stringify(parts)],
+      );
+    },
+    async publish(importId, generation) {
+      const { rows } = await client.query<{ generation: string }>(
+        'update public.archive_import_uploads set generation = $4 where workspace_id = $1 and account_id = $2 and import_id = $3 and not closed returning generation',
+        [workspaceId, actor.accountId, importId, generation],
+      );
+      return rows[0]?.generation ?? null;
+    },
+    close,
+    async result(importId) {
       const {
         rows: [row],
       } = await client.query<{
@@ -29,7 +57,7 @@ export function archiveImportRepository({
         skipped: { files: row.skipped_files, kinds: row.skipped_kinds },
       };
     },
-    async saveArchiveImportResult(importId, result) {
+    async saveResult(importId, result) {
       await client.query(
         'insert into public.archive_import_results (workspace_id, account_id, import_id, notes, attachments, skipped_files, skipped_kinds) values ($1, $2, $3, $4, $5, $6, $7)',
         [
@@ -42,6 +70,7 @@ export function archiveImportRepository({
           result.skipped.kinds,
         ],
       );
+      await close(importId);
     },
   };
 }

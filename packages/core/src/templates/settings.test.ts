@@ -58,9 +58,9 @@ function fakeStore(): WorkspaceStore & {
     file: unused,
     dailyNoteSettings: unused,
     saveDailyNoteSettings: unused,
-    archiveImportResult: () => Promise.resolve(null),
-    saveArchiveImportResult: () =>
-      Promise.reject(new Error('No archive import is expected.')),
+    archiveImports: () => {
+      throw new Error('No archive import is expected.');
+    },
     receipt: unused,
     documents: unused,
     heads: unused,

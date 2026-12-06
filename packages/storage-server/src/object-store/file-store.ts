@@ -43,9 +43,10 @@ import type {
   StoredPart,
 } from './port.ts';
 
-/** The tag of one write of a part file: its size and its time. */
-function tagOf(found: Stats): string {
-  return `${String(found.size)}:${String(found.mtimeMs)}`;
+async function digestOf(body: Readable, signal?: AbortSignal): Promise<string> {
+  const hash = createHash('sha256');
+  await pipeline(body, hash, { signal });
+  return hash.digest('hex');
 }
 
 /** The stat of a path, or `null` when nothing is there. */
@@ -138,23 +139,54 @@ export function openFileObjectStore(
   async function retireParts(
     folder: string,
     completed: string,
+    target: string,
   ): Promise<boolean> {
+    const winner =
+      (await selectedArchive(folder)) ?? (await selectedArchive(completed));
+    if (winner === null) return false;
+    // Older replicas read the ZIP at its original path. Publish that path
+    // before moving the writable directory out of their view.
+    await mkdir(dirname(target), { recursive: true });
+    try {
+      await link(join(folder, winner), target);
+    } catch (error) {
+      if (!(await statOf(target))?.isFile()) throw error;
+    }
     await mkdir(completedUploads, { recursive: true });
     try {
-      // Moving the directory retires the writable part paths and publishes
-      // the selected generation in the same step.
       await rename(folder, completed);
     } catch (error) {
       if (!isMissing(error)) throw error;
     }
-    const winner = await selectedArchive(completed);
-    if (winner === null) return false;
     for (const name of await readdir(completed)) {
       if (
         partNumberOf(name) !== null ||
         (name.startsWith('archive-') && name !== winner)
       )
         await rm(join(completed, name), { force: true });
+    }
+    return true;
+  }
+
+  async function matchesArchive(
+    path: string,
+    parts: readonly StoredPart[],
+    signal?: AbortSignal,
+  ): Promise<boolean> {
+    const size = parts.reduce((sum, part) => sum + part.size, 0);
+    if ((await statOf(path))?.size !== size) return false;
+    let start = 0;
+    for (const part of parts) {
+      const end = start + part.size;
+      if (
+        part.size === 0 ||
+        (await digestOf(
+          createReadStream(path, { start, end: end - 1 }),
+          signal,
+        )) !== part.tag
+      )
+        return false;
+      start = end;
     }
     return true;
   }
@@ -198,7 +230,7 @@ export function openFileObjectStore(
     signal?.throwIfAborted();
     if (
       (await selectedArchive(folder)) !== null &&
-      (await retireParts(folder, completed))
+      (await retireParts(folder, completed, pathOf(key)))
     )
       return null;
     if ((await statOf(join(folder, 'key'))) === null) return null;
@@ -207,9 +239,16 @@ export function openFileObjectStore(
     for (const name of await readdir(folder)) {
       const partNumber = partNumberOf(name);
       if (partNumber === null) continue;
-      const found = await statOf(join(folder, name));
-      if (found !== null)
-        parts.push({ partNumber, size: found.size, tag: tagOf(found) });
+      const part = join(folder, name);
+      const found = await statOf(part);
+      if (found !== null) {
+        try {
+          const tag = await digestOf(createReadStream(part), signal);
+          parts.push({ partNumber, size: found.size, tag });
+        } catch (error) {
+          if (!isMissing(error)) throw error;
+        }
+      }
     }
     return parts.sort((a, b) => a.partNumber - b.partNumber);
   }
@@ -265,7 +304,9 @@ export function openFileObjectStore(
     },
 
     async remove(key) {
-      await rm(await storedPath(key), { force: true });
+      const stored = await storedPath(key);
+      await rm(stored, { force: true });
+      if (stored !== pathOf(key)) await rm(pathOf(key), { force: true });
     },
 
     async removePrefix(prefix) {
@@ -346,10 +387,24 @@ export function openFileObjectStore(
     async completeUpload(key, parts, signal) {
       const folder = uploadFolder(key);
       const completed = completedFolder(folder);
+      const target = pathOf(key);
+      const ordered = [...parts].sort((a, b) => a.partNumber - b.partNumber);
+      const existing = async () => {
+        const winner = await selectedArchive(completed);
+        if (winner === null) return null;
+        return (await matchesArchive(join(completed, winner), ordered, signal))
+          ? 'completed'
+          : 'changed';
+      };
       signal?.throwIfAborted();
-      if ((await selectedArchive(completed)) !== null) return 'completed';
-      if ((await selectedArchive(folder)) !== null)
-        return (await retireParts(folder, completed)) ? 'completed' : 'missing';
+      const prior = await existing();
+      if (prior !== null) {
+        return prior;
+      }
+      if ((await selectedArchive(folder)) !== null) {
+        await retireParts(folder, completed, target);
+        return (await existing()) ?? 'missing';
+      }
       if ((await statOf(join(folder, 'key'))) === null) return 'missing';
       // Each part opens first, and its tag is read from that open file, so
       // a part sent again, which moves another file to the same name, cannot
@@ -358,9 +413,7 @@ export function openFileObjectStore(
       const temporary = join(scratch, `object-${randomUUID()}`);
       const candidate = `archive-${randomUUID()}`;
       try {
-        for (const part of [...parts].sort(
-          (a, b) => a.partNumber - b.partNumber,
-        )) {
+        for (const part of ordered) {
           signal?.throwIfAborted();
           let handle: FileHandle;
           try {
@@ -370,26 +423,47 @@ export function openFileObjectStore(
             throw error;
           }
           handles.push(handle);
-          if (tagOf(await handle.stat()) !== part.tag) return 'changed';
+          if ((await handle.stat()).size !== part.size) return 'changed';
         }
         await options.onPartsChecked?.(folder);
         await mkdir(scratch, { recursive: true });
         signal?.throwIfAborted();
+        let matched = true;
         await pipeline(
           async function* () {
-            for (const handle of handles)
-              yield* handle.createReadStream({ start: 0, autoClose: false });
+            for (const [index, handle] of handles.entries()) {
+              const hash = createHash('sha256');
+              for await (const chunk of handle.createReadStream({
+                start: 0,
+                autoClose: false,
+              })) {
+                if (!Buffer.isBuffer(chunk))
+                  throw new Error('An archive part must contain bytes.');
+                hash.update(chunk);
+                yield chunk;
+              }
+              if (hash.digest('hex') !== ordered[index]?.tag) {
+                matched = false;
+                return;
+              }
+            }
           },
           createWriteStream(temporary, { mode: 0o600 }),
           { signal },
         );
+        if (!matched) {
+          await rm(temporary, { force: true });
+          return 'changed';
+        }
         signal?.throwIfAborted();
         await rename(temporary, join(folder, candidate));
         await options.onArchiveStaged?.();
         signal?.throwIfAborted();
+        let selected = false;
         try {
           // Creating a link is exclusive. A late join cannot replace the winner.
           await symlink(candidate, join(folder, 'archive'));
+          selected = true;
         } catch (error) {
           if (
             !isMissing(error) &&
@@ -401,14 +475,17 @@ export function openFileObjectStore(
           )
             throw error;
         }
-        if (await retireParts(folder, completed)) return 'completed';
-        return 'missing';
+        if ((await retireParts(folder, completed, target)) && selected)
+          return 'completed';
+        return (await existing()) ?? 'missing';
       } catch (error) {
         // The parts stay, so a later completion joins them again.
         await rm(temporary, { force: true });
         signal?.throwIfAborted();
-        if (isMissing(error) && (await selectedArchive(completed)) !== null)
-          return 'completed';
+        if (isMissing(error)) {
+          const joined = await existing();
+          if (joined !== null) return joined;
+        }
         throw error;
       } finally {
         for (const handle of handles) await handle.close();

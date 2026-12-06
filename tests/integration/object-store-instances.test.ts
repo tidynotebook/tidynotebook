@@ -17,7 +17,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buffer } from 'node:stream/consumers';
+import { Readable } from 'node:stream';
 import test from 'node:test';
 import {
   completeWorkspaceImport,
@@ -36,12 +36,18 @@ import { bootstrapOwner, createApp, loadServerConfig } from '@notesapp/server';
 import {
   accountImportPrefix,
   attachmentKey,
+  createDocumentService,
   importKey,
   openFileObjectStore,
+  provisionWorkspace,
+  runMigrations,
+  testAuthPassword,
+  testRuntimePassword,
   type ObjectStore,
 } from '@notesapp/storage-server';
 import sharp from 'sharp';
-import { createDisposableDatabase } from './support/database.ts';
+import { createDisposableDatabase, openSession } from './support/database.ts';
+import { migrationsBefore } from './support/earlier-schema.ts';
 import { importArchive } from './support/import.ts';
 import { createTestBucket, type TestBucket } from './support/object-store.ts';
 import { storedArchive } from './support/zip.ts';
@@ -60,7 +66,11 @@ function cookieHeader(values: readonly string[]): string {
     .join('; ');
 }
 
-const database = await createDisposableDatabase();
+const earlier = await migrationsBefore('0070_archive_job_fence');
+const database = await createDisposableDatabase({
+  migrationsFolder: earlier.folder,
+});
+await earlier.remove();
 const folders: string[] = [];
 
 /** A folder that the end of the file removes. */
@@ -106,7 +116,7 @@ async function instance(env: Record<string, string>): Promise<{
 // every instance of the installation.
 const ownerEmail = 'instances-owner@notes.invalid';
 const ownerPassword = 'a-strong-instances-password';
-await bootstrapOwner({
+const { accountId: ownerId } = await bootstrapOwner({
   config: loadServerConfig(environment(await folder('owner'), {})),
   email: ownerEmail,
   name: 'InstancesOwner',
@@ -115,6 +125,42 @@ await bootstrapOwner({
 
 const bucket: TestBucket = await createTestBucket();
 const sharedRoot = await folder('shared-store');
+const fileStore = openFileObjectStore(sharedRoot);
+const legacyWorkspaceId = randomUUID();
+const legacyRevision = await openSession(database.runtimeUrl);
+try {
+  assert.deepEqual(
+    await legacyRevision.query('select notesapp_schema_version() as version'),
+    [{ version: 70 }],
+  );
+} finally {
+  await legacyRevision.close();
+}
+await provisionWorkspace(database.migrationUrl, {
+  workspaceId: legacyWorkspaceId,
+  name: 'Legacy imports',
+  members: [{ accountId: ownerId, role: 'owner' }],
+});
+const legacyImports = { filesystem: randomUUID(), s3: randomUUID() };
+for (const [store, kind] of [
+  [fileStore, 'filesystem'],
+  [bucket.store, 's3'],
+] as const) {
+  // A schema 70 replica creates only the storage record and upload parts.
+  const key = importKey(legacyWorkspaceId, ownerId, legacyImports[kind]);
+  const archive = storedArchive([[`${kind}-legacy.md`, '# Legacy\n']]);
+  await store.startUpload(key, archive.length);
+  assert.equal(
+    await store.writePart(key, 1, Readable.from([archive]), archive.length),
+    true,
+  );
+}
+await runMigrations({
+  databaseUrl: database.migrationUrl,
+  documents: createDocumentService(),
+  runtimePassword: testRuntimePassword,
+  authPassword: testAuthPassword,
+});
 
 /** The two pairs: one on a shared directory, one on an S3 bucket. */
 const pairs = [
@@ -122,7 +168,7 @@ const pairs = [
     kind: 'filesystem',
     one: await instance(environment(sharedRoot, {})),
     two: await instance(environment(sharedRoot, {})),
-    store: openFileObjectStore(sharedRoot),
+    store: fileStore,
   },
   {
     kind: 's3',
@@ -180,6 +226,17 @@ async function holds(store: ObjectStore, key: string): Promise<boolean> {
 }
 
 for (const pair of pairs) {
+  await test(`${pair.kind}: a new replica completes an upload staged on schema 70`, async () => {
+    const importId = legacyImports[pair.kind];
+    const answer = await completeWorkspaceImport({
+      baseUrl: pair.two.baseUrl,
+      headers,
+      path: { workspaceId: legacyWorkspaceId, importId },
+    });
+    assert.equal(responseOf(answer.response).status, 200);
+    assert.equal(answer.data?.notes, 1);
+  });
+
   await test(`${pair.kind}: readiness reads the object store`, async () => {
     for (const target of [pair.one, pair.two]) {
       const ready = await getReadiness({ baseUrl: target.baseUrl });
@@ -300,38 +357,26 @@ for (const pair of pairs) {
         )
       ).equals(picture),
     );
-    const account = await getAccount({ baseUrl: pair.one.baseUrl, headers });
-    assert.ok(account.data);
-    const { accountId } = account.data;
-    const prefix = `${accountImportPrefix(accountId)}${workspaceId}/`;
-    const uploads: string[] = [];
-    for await (const upload of pair.store.listUploads(prefix))
-      uploads.push(upload.key);
-    assert.equal(uploads.length, 1);
-    const [uploadKey] = uploads;
-    assert.ok(uploadKey);
-    const importId = uploadKey.slice(prefix.length, -'.zip'.length);
-    const key = importKey(workspaceId, accountId, importId);
-    assert.equal(uploadKey, key);
-    const joined = await pair.store.read(key);
-    assert.ok(joined);
-    assert.ok((await buffer(joined)).equals(archive));
-
-    // Both instances can repeat completion. Only the retry source remains.
+    const { importId } = imported;
+    assert.ok(importId);
+    // Both instances can repeat completion after the stored upload is removed.
     for (const target of [pair.one, pair.two]) {
-      const repeated = await completeWorkspaceImport({
-        baseUrl: target.baseUrl,
-        headers,
-        path: { workspaceId, importId },
-      });
+      const repeated: Awaited<ReturnType<typeof completeWorkspaceImport>> =
+        await completeWorkspaceImport({
+          baseUrl: target.baseUrl,
+          headers,
+          path: { workspaceId, importId },
+        });
       assert.equal(responseOf(repeated.response).status, 200);
       assert.deepEqual(repeated.data, imported.data);
     }
+    const prefix = `${accountImportPrefix(ownerId)}${workspaceId}/`;
     const staged: string[] = [];
     for await (const object of pair.store.list(prefix)) staged.push(object.key);
-    assert.deepEqual(
-      staged.toSorted(),
-      pair.kind === 's3' ? [key, `${key}.upload`] : [],
+    assert.deepEqual(staged, []);
+    assert.equal(
+      await pair.store.declaredSize(importKey(workspaceId, ownerId, importId)),
+      null,
     );
   });
 

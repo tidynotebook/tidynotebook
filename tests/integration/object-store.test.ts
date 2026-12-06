@@ -23,6 +23,7 @@ import { join } from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import { CompleteMultipartUploadCommand, S3Client } from '@aws-sdk/client-s3';
 import {
   attachmentKey,
   BodyLengthError,
@@ -477,9 +478,10 @@ await test(
         assert.ok(second);
         assert.equal(await store.completeUpload(key, second), 'completed');
         assert.equal((await bytesOf(await store.read(key))).toString(), 'new');
+        assert.equal(await readFile(join(root, key), 'utf8'), 'new');
       } finally {
         resume.resolve();
-        await stale;
+        assert.equal(await stale, 'changed');
       }
       assert.equal((await bytesOf(await store.read(key))).toString(), 'new');
       assert.equal(await store.listParts(key), null);
@@ -523,6 +525,54 @@ await test('the S3 store keeps the contract of the port', async (t) => {
   const bucket = await createTestBucket();
   try {
     await portContract(t, bucket.store);
+    await t.test(
+      'a stale S3 join cannot publish or accept another part list',
+      async (t) => {
+        const store = bucket.store;
+        const key = importKey(randomUUID(), randomUUID(), randomUUID());
+        const paused = Promise.withResolvers<void>();
+        const resume = Promise.withResolvers<void>();
+        const send: unknown = Reflect.get(S3Client.prototype, 'send');
+        assert.ok(typeof send === 'function');
+        let calls = 0;
+        t.mock.method(
+          S3Client.prototype,
+          'send',
+          async function (this: S3Client, ...args: unknown[]) {
+            if (
+              args[0] instanceof CompleteMultipartUploadCommand &&
+              ++calls === 1
+            ) {
+              paused.resolve();
+              await resume.promise;
+            }
+            return Reflect.apply(send, this, args);
+          },
+        );
+        await store.startUpload(key, 3);
+        await store.writePart(key, 1, Readable.from([Buffer.from('old')]), 3);
+        const first = await store.listParts(key);
+        assert.ok(first);
+        const stale = store.completeUpload(key, first);
+        try {
+          await paused.promise;
+          await store.writePart(key, 1, Readable.from([Buffer.from('new')]), 3);
+          const second = await store.listParts(key);
+          assert.ok(second);
+          assert.equal(await store.completeUpload(key, second), 'completed');
+          assert.equal(await store.completeUpload(key, second), 'completed');
+          assert.equal(
+            (await bytesOf(await store.read(key))).toString(),
+            'new',
+          );
+        } finally {
+          resume.resolve();
+          assert.equal(await stale, 'changed');
+          await store.abortUpload(key);
+          await store.remove(key);
+        }
+      },
+    );
     await t.test(
       'an upload that the service ended answers as no upload',
       async () => {

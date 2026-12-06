@@ -87,5 +87,29 @@ CREATE TRIGGER archive_import_results_locked_guard
   BEFORE INSERT ON public.archive_import_results FOR EACH ROW
   EXECUTE FUNCTION public.notesapp_guard_locked_write('workspace_id', 'workspace');
 --> statement-breakpoint
+CREATE TABLE public.archive_import_uploads (
+  workspace_id uuid NOT NULL REFERENCES public.workspaces(id) ON DELETE CASCADE,
+  account_id uuid NOT NULL REFERENCES public.accounts(id) ON DELETE CASCADE,
+  import_id uuid NOT NULL,
+  parts jsonb,
+  generation uuid,
+  closed boolean NOT NULL DEFAULT false,
+  PRIMARY KEY (workspace_id, account_id, import_id)
+);
+--> statement-breakpoint
+ALTER TABLE public.archive_import_uploads ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.archive_import_uploads FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE POLICY archive_import_upload_actor ON public.archive_import_uploads TO notesapp_app
+  USING (account_id::text = current_setting('notesapp.account_id', true)
+    AND EXISTS (SELECT 1 FROM public.workspaces WHERE id = archive_import_uploads.workspace_id));
+--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE ON public.archive_import_uploads TO notesapp_app;
+--> statement-breakpoint
+CREATE TRIGGER archive_import_uploads_locked_guard
+  BEFORE INSERT OR UPDATE ON public.archive_import_uploads FOR EACH ROW
+  EXECUTE FUNCTION public.notesapp_guard_locked_write('workspace_id', 'workspace');
+--> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_schema_version() RETURNS integer
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$ SELECT 71; $$;

@@ -81,9 +81,9 @@ function fakeStore(
     isAcceptedRevision: () => Promise.resolve(false),
     documents: () => Promise.resolve(new Map()),
     role: (id: string) => Promise.resolve(roles.get(id) ?? null),
-    archiveImportResult: () => Promise.resolve(null),
-    saveArchiveImportResult: () =>
-      Promise.reject(new Error('No archive import is expected.')),
+    archiveImports: () => {
+      throw new Error('No archive import is expected.');
+    },
     receipt: () => Promise.resolve(null),
     heads: () => Promise.resolve(new Map()),
     headStates: () => Promise.resolve(new Map()),

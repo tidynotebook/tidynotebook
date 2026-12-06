@@ -268,7 +268,7 @@ function createTransaction(
     ...trashRepository(context),
     ...searchRepository(context),
     ...syncRepository(context, recordRevisionContributors),
-    ...archiveImportRepository(context),
+    archiveImports: () => archiveImportRepository(context),
     changeSummaries: (query) => readChangeSummaries(context, query),
   };
 }

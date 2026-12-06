@@ -288,11 +288,7 @@ export type SnapshotRevisionRecord = Pick<
 /** Reads and the one write of an open workspace transaction. */
 export type WorkspaceTransaction = {
   tasks(): TaskRepository;
-  archiveImportResult(importId: string): Promise<ArchiveImportResult | null>;
-  saveArchiveImportResult(
-    importId: string,
-    result: ArchiveImportResult,
-  ): Promise<void>;
+  archiveImports(): ArchiveImportRepository;
   /** The account's current role in this workspace, or `null` for a stranger. */
   role(accountId: string): Promise<Role | null>;
   /**
@@ -716,6 +712,18 @@ export type ArchiveJobFence = {
   readonly lost: () => never;
 };
 
+export type ArchiveImportPart = {
+  readonly partNumber: number;
+  readonly size: number;
+  readonly tag: string;
+};
+
+export type ArchiveImportUpload = {
+  readonly parts: readonly ArchiveImportPart[] | null;
+  readonly generation: string | null;
+  readonly closed: boolean;
+};
+
 export type ArchiveImportResult = {
   readonly notes: number;
   readonly attachments: number;
@@ -723,6 +731,18 @@ export type ArchiveImportResult = {
     readonly files: number;
     readonly kinds: readonly string[];
   };
+};
+
+export type ArchiveImportRepository = {
+  upload(importId: string): Promise<ArchiveImportUpload | null>;
+  recordParts(
+    importId: string,
+    parts: readonly ArchiveImportPart[] | null,
+  ): Promise<void>;
+  publish(importId: string, generation: string): Promise<string | null>;
+  close(importId: string): Promise<void>;
+  result(importId: string): Promise<ArchiveImportResult | null>;
+  saveResult(importId: string, result: ArchiveImportResult): Promise<void>;
 };
 
 /** Options of one open workspace transaction. */
