@@ -208,6 +208,14 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
+CREATE TABLE public.archive_import_activity_retries (
+  object_key text PRIMARY KEY,
+  attempts smallint NOT NULL,
+  attempted_at timestamptz NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX archive_import_activity_retries_age ON public.archive_import_activity_retries (attempted_at);
+--> statement-breakpoint
 CREATE FUNCTION public.notesapp_queue_expired_archive_intakes(
   p_intakes jsonb, p_now timestamptz, p_inactive_before timestamptz, p_write_roles text[])
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -216,12 +224,16 @@ DECLARE
   intake_key text;
   session_id text;
   scope_exists boolean;
+  can_write boolean;
+  activity_attempts smallint;
 BEGIN
   -- An intake cannot be retired between the reservation and the start of a job.
   PERFORM pg_advisory_xact_lock(hashtext('notesapp:archive-jobs')::bigint);
+  DELETE FROM public.archive_import_activity_retries WHERE attempted_at < p_now - interval '7 days';
   FOR intake IN
     SELECT * FROM jsonb_to_recordset(p_intakes) AS candidate(
-      "accountId" uuid, "workspaceId" uuid, "importId" uuid, "observedAt" timestamptz
+      "accountId" uuid, "workspaceId" uuid, "importId" uuid, "observedAt" timestamptz,
+      "activityReadFailed" boolean
     ) LIMIT 100
   LOOP
     intake_key := 'staging/imports/' || intake."accountId" || '/' || intake."workspaceId" || '/' || intake."importId" || '.zip';
@@ -234,14 +246,27 @@ BEGIN
       AND EXISTS (SELECT 1 FROM public.accounts a WHERE a.id = intake."accountId" AND a.removed_at IS NULL);
 
     IF scope_exists THEN
+      can_write := EXISTS (SELECT 1 FROM public.memberships m
+                           WHERE m.workspace_id = intake."workspaceId" AND m.account_id = intake."accountId"
+                             AND m.role::text = ANY (p_write_roles));
+      IF intake."activityReadFailed" IS NOT TRUE THEN
+        DELETE FROM public.archive_import_activity_retries WHERE object_key = intake_key;
+      END IF;
       -- Old metadata alone cannot extend the storage lifetime of an upload.
-      IF EXISTS (SELECT 1 FROM public.memberships m
-                 WHERE m.workspace_id = intake."workspaceId" AND m.account_id = intake."accountId"
-                   AND m.role::text = ANY (p_write_roles)) AND
+      IF can_write AND
          (intake."observedAt" > p_inactive_before OR
          EXISTS (SELECT 1 FROM public.archive_import_deletes d
                  WHERE d.object_key = intake_key AND d.action = 'session' AND d.due_at > p_now)) THEN
         CONTINUE;
+      END IF;
+      IF can_write AND intake."activityReadFailed" IS TRUE THEN
+        INSERT INTO public.archive_import_activity_retries AS retry (object_key, attempts, attempted_at)
+          VALUES (intake_key, 1, p_now)
+          ON CONFLICT (object_key) DO UPDATE SET
+            attempts = retry.attempts + (excluded.attempted_at > retry.attempted_at)::integer,
+            attempted_at = greatest(retry.attempted_at, excluded.attempted_at)
+          RETURNING attempts INTO activity_attempts;
+        IF activity_attempts < 3 THEN CONTINUE; END IF;
       END IF;
       INSERT INTO public.archive_import_uploads AS upload (workspace_id, account_id, import_id, closed)
         VALUES (intake."workspaceId", intake."accountId", intake."importId", true)
@@ -255,6 +280,7 @@ BEGIN
     END IF;
     PERFORM public.notesapp_queue_archive_intake_removal(
       intake."workspaceId", intake."accountId", intake_key, session_id, NULL);
+    DELETE FROM public.archive_import_activity_retries WHERE object_key = intake_key;
     UPDATE public.archive_import_deletes d SET due_at = least(d.due_at, p_now)
       WHERE d.object_key = intake_key AND d.action IN ('session', 'object');
   END LOOP;

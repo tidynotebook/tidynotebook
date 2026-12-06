@@ -841,6 +841,72 @@ await test(
   },
 );
 
+await test(
+  'a stalled activity read leaves other uploads free to progress and falls back after three scans',
+  { timeout: 8_000 },
+  async (t) => {
+    const now = new Date();
+    const old = new Date(now.getTime() - 26 * 60 * 60_000);
+    const stalled = importKey(workspaceId, accountId, randomUUID());
+    const healthy = importKey(workspaceId, accountId, randomUUID());
+    for (const key of [stalled, healthy]) {
+      await files.startUpload(key, 1);
+      assert.equal(
+        await files.writePart(key, 1, Readable.from(['x']), 1),
+        true,
+      );
+    }
+    t.mock.method(objects, 'listUploads', async function* (prefix: string) {
+      for (const key of [stalled, healthy]) {
+        if (key.startsWith(prefix) && (await files.declaredSize(key)) !== null)
+          yield { key, startedAt: old };
+      }
+    });
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    t.mock.method(AbortSignal, 'timeout', (ms: number) =>
+      timeout(ms === 30_000 ? 50 : ms),
+    );
+    let active: AbortSignal | undefined;
+    let progressWhileStalled = false;
+    const activity = t.mock.method(
+      objects,
+      'lastUploadActivity',
+      async (key: string, signal?: AbortSignal) => {
+        if (key === healthy) {
+          progressWhileStalled = active !== undefined && !active.aborted;
+          return old;
+        }
+        assert.ok(signal);
+        active = signal;
+        return delay(60_000, old, { signal });
+      },
+    );
+    for (let hour = 0; hour < 3; hour += 1) {
+      const replica = createObjectCleanup(
+        objects,
+        join(storageRoot, 'tmp'),
+        coordination,
+      );
+      try {
+        await replica(new Date(now.getTime() + hour * 60 * 60_000));
+        assert.equal(await files.listParts(healthy), null);
+        assert.equal(
+          (await files.listParts(stalled))?.length ?? 0,
+          hour < 2 ? 1 : 0,
+        );
+      } finally {
+        await replica.close();
+      }
+    }
+    assert.equal(progressWhileStalled, true);
+    assert.equal(
+      activity.mock.calls.filter(({ arguments: [key] }) => key === stalled)
+        .length,
+      3,
+    );
+  },
+);
+
 await test('a closed upload refuses parts even when its storage cleanup failed', async (t) => {
   const archive = storedArchive([['closed-upload.md', '# Import\n']]);
   const path = await stageArchive(archive);

@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import {
   createObjectCleanup,
   objectCleanupIntervalMs,
@@ -150,6 +151,76 @@ await test('the intake sweep queues entries read before a listing failure', asyn
     { workspaceId, accountId, importId, observedAt: now },
   ]);
 });
+
+await test(
+  'cleanup shutdown aborts a stalled read and waits for an outbox write',
+  { timeout: 5_000 },
+  async (t) => {
+    const now = new Date();
+    const old = new Date(now.getTime() - 2 * day);
+    const [slow, fast] = [randomUUID(), randomUUID()];
+    const scope = { workspaceId: randomUUID(), accountId: randomUUID() };
+    const key = (id: string) =>
+      importKey(scope.workspaceId, scope.accountId, id);
+    const { store } = memoryStore(
+      [],
+      [slow, fast].map((id) => ({ key: key(id), startedAt: old })),
+    );
+    const started = Promise.withResolvers<AbortSignal>();
+    const reading = Promise.withResolvers<Date>();
+    const writing = Promise.withResolvers<void>();
+    const written = Promise.withResolvers<void>();
+    t.mock.method(
+      store,
+      'lastUploadActivity',
+      async (objectKey: string, signal?: AbortSignal) => {
+        if (objectKey !== key(slow)) return old;
+        assert.ok(signal);
+        started.resolve(signal);
+        return reading.promise;
+      },
+    );
+    const queued: string[] = [];
+    const run = createObjectCleanup(
+      store,
+      join(tmpdir(), 'notesapp-no-folder'),
+      {
+        async queueExpiredArchiveIntakes(entries) {
+          queued.push(...entries.map((entry) => entry.importId));
+          if (entries.some((entry) => entry.importId === fast)) {
+            writing.resolve();
+            await written.promise;
+          }
+        },
+        dueArchiveDeletes: async () => [],
+        finishArchiveDelete: async () => undefined,
+        retryArchiveDelete: async () => undefined,
+      },
+    );
+    const sweep = run(now);
+    try {
+      const signal = await started.promise;
+      await writing.promise;
+      let closed = false;
+      const closing = run.close().then(() => {
+        closed = true;
+      });
+      await nextTurn();
+      assert.equal(signal.aborted, true);
+      assert.equal(closed, false);
+      written.resolve();
+      await closing;
+      await sweep;
+      reading.resolve(old);
+      await nextTurn();
+      assert.deepEqual(queued, [fast]);
+    } finally {
+      written.resolve();
+      reading.resolve(old);
+      await run.close();
+    }
+  },
+);
 
 await test('the cleanup removes the files that a stopped request left behind', async () => {
   // Review of record 0192. The file store writes a file of tmp/ before it

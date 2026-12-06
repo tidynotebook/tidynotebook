@@ -26,6 +26,8 @@ export const objectCleanupIntervalMs = 24 * 60 * 60 * 1000;
 const archiveDeleteBudgetMs = 60_000;
 const archiveScanBudgetMs = 2_000;
 const archiveActivityWaitMs = 10_000;
+const archiveActivityReadMs = 30_000;
+const archiveActivityConcurrency = 4;
 const archiveScanEntries = 100;
 // Older replicas publish activity when a part finishes. Leave an hour for an
 // in-flight part before treating storage that has reached its expiry as idle.
@@ -95,25 +97,46 @@ async function* listArchiveIntakes(
 function createArchiveIntakeSweep(
   objects: ObjectStore,
   queue: CoordinationHandle['queueExpiredArchiveIntakes'],
+  shutdown: AbortSignal,
   reportFailure?: () => void,
 ) {
   let scan = listArchiveIntakes(objects);
   let reading: ReturnType<typeof scan.next> | undefined;
-  let checking: Promise<true> | undefined;
+  const checking = new Map<string, Promise<void>>();
 
-  async function finishCheck(): Promise<boolean> {
-    if (checking === undefined) return true;
-    if (
-      !(await beforeAbort(AbortSignal.timeout(archiveActivityWaitMs), checking))
-    )
-      return false;
-    checking = undefined;
-    return true;
+  async function checkActivity(
+    key: string,
+    intake: ArchiveIntakeCandidate,
+    now: Date,
+    inactiveBefore: Date,
+  ): Promise<void> {
+    const signal = AbortSignal.any([
+      shutdown,
+      AbortSignal.timeout(archiveActivityReadMs),
+    ]);
+    const activity = await beforeAbort(
+      signal,
+      objects.lastUploadActivity(key, signal),
+    ).catch(() => undefined);
+    if (shutdown.aborted) return;
+    const candidate: ArchiveIntakeCandidate =
+      activity === undefined
+        ? { ...intake, activityReadFailed: true }
+        : {
+            ...intake,
+            observedAt:
+              activity !== null && activity > intake.observedAt
+                ? activity
+                : intake.observedAt,
+          };
+    await queue([candidate], now, inactiveBefore);
   }
 
-  return async (now: Date): Promise<void> => {
-    if (!(await finishCheck())) return;
-    const signal = AbortSignal.timeout(archiveScanBudgetMs);
+  async function run(now: Date): Promise<void> {
+    const signal = AbortSignal.any([
+      shutdown,
+      AbortSignal.timeout(archiveScanBudgetMs),
+    ]);
     const inactiveBefore = new Date(now.getTime() - archiveInactivityMs);
     const batch: ArchiveIntakeCandidate[] = [];
     try {
@@ -122,8 +145,12 @@ function createArchiveIntakeSweep(
         index < archiveScanEntries && !signal.aborted;
         index += 1
       ) {
+        if (checking.size >= archiveActivityConcurrency) {
+          await beforeAbort(signal, Promise.race(checking.values()));
+          if (signal.aborted) break;
+        }
         const next = await beforeAbort(signal, (reading ??= scan.next()));
-        if (next === undefined) break;
+        if (next === undefined || shutdown.aborted) break;
         reading = undefined;
         if (next.done) {
           scan = listArchiveIntakes(objects);
@@ -140,39 +167,40 @@ function createArchiveIntakeSweep(
           intake.accountId,
           intake.importId,
         );
-        // Persist the observation even if another replica runs the next cleanup.
-        checking = objects
-          .lastUploadActivity(key)
-          .catch(() => now)
-          .then((activity) =>
-            queue(
-              [
-                activity !== null && activity > intake.observedAt
-                  ? { ...intake, observedAt: activity }
-                  : intake,
-              ],
-              now,
-              inactiveBefore,
-            ),
-          )
-          .catch(() => reportFailure?.())
-          .then(() => true as const);
-        if (!(await finishCheck())) break;
+        if (checking.has(key)) continue;
+        checking.set(
+          key,
+          checkActivity(key, intake, now, inactiveBefore)
+            .catch(() => reportFailure?.())
+            .finally(() => checking.delete(key)),
+        );
       }
     } catch (error) {
       reading = undefined;
       scan = listArchiveIntakes(objects);
-      await queue(batch, now, inactiveBefore);
+      if (!shutdown.aborted) await queue(batch, now, inactiveBefore);
       throw error;
     }
+    if (shutdown.aborted) return;
     await queue(batch, now, inactiveBefore);
-  };
+    if (checking.size > 0)
+      await beforeAbort(
+        AbortSignal.any([shutdown, AbortSignal.timeout(archiveActivityWaitMs)]),
+        Promise.all(checking.values()),
+      );
+  }
+
+  return { run, close: () => Promise.allSettled(checking.values()) };
 }
 
 /** What one run removed. */
 export type ObjectCleanupRun = StaleObjectsRemoved & {
   /** The files of the scratch folder that it removed. */
   readonly files: number;
+};
+
+type ObjectCleanup = ((now?: Date) => Promise<ObjectCleanupRun | null>) & {
+  close(): Promise<void>;
 };
 
 /** Removes each file of `folder` that was last written before `cutoff`. */
@@ -216,25 +244,35 @@ export function createObjectCleanup(
   pending?: ArchiveDeleteQueue &
     Pick<CoordinationHandle, 'queueExpiredArchiveIntakes'>,
   reportFailure?: () => void,
-): (now?: Date) => Promise<ObjectCleanupRun | null> {
+): ObjectCleanup {
   let lastRun: number | null = null;
+  let running: Promise<ObjectCleanupRun | null> | undefined;
+  const controller = new AbortController();
+  const { signal } = controller;
   const sweep =
     pending &&
     createArchiveIntakeSweep(
       objects,
       (intakes, now, inactiveBefore) =>
         pending.queueExpiredArchiveIntakes(intakes, now, inactiveBefore),
+      signal,
       reportFailure,
     );
-  return async (now = new Date()) => {
+  async function run(now: Date): Promise<ObjectCleanupRun | null> {
     if (pending) {
-      await sweep?.(now).catch(() => reportFailure?.());
+      await sweep?.run(now).catch(() => reportFailure?.());
+      if (signal.aborted) return null;
       await drainArchiveDeletes(objects, pending, {
         now,
         budgetMs: archiveDeleteBudgetMs,
+        signal: AbortSignal.any([
+          signal,
+          AbortSignal.timeout(archiveDeleteBudgetMs),
+        ]),
         reportFailure,
       });
     }
+    if (signal.aborted) return null;
     if (lastRun !== null && now.getTime() - lastRun < objectCleanupIntervalMs)
       return null;
     const removed = await removeStaleObjects(objects, now, sweep !== undefined);
@@ -244,5 +282,20 @@ export function createObjectCleanup(
     );
     lastRun = now.getTime();
     return { ...removed, files };
-  };
+  }
+
+  return Object.assign(
+    (now = new Date()) =>
+      signal.aborted
+        ? Promise.resolve(null)
+        : (running ??= run(now).finally(() => {
+            running = undefined;
+          })),
+    {
+      async close() {
+        controller.abort();
+        await Promise.allSettled([running, sweep?.close()]);
+      },
+    },
+  );
 }

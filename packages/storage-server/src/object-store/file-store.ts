@@ -559,9 +559,12 @@ export function openFileObjectStore(
       const folder = uploadFolder(key);
       signal?.throwIfAborted();
       // Publishing or replacing a part renames it into the upload directory.
-      const found =
-        (await statOf(folder)) ?? (await statOf(completedFolder(folder)));
-      return found?.mtime ?? null;
+      const active = await statOf(folder);
+      signal?.throwIfAborted();
+      if (active) return active.mtime;
+      const completed = await statOf(completedFolder(folder));
+      signal?.throwIfAborted();
+      return completed?.mtime ?? null;
     },
 
     async probe() {

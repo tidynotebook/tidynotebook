@@ -1271,7 +1271,8 @@ async function composeApp(
     // The run is daily (record 0201): one process claims each day in UTC.
     claimDay: (day) => coordination.claimDailyRun('removals', day),
   });
-  let cleanupRunning = false;
+  let cleanupRunning: Promise<void> | undefined;
+  let cleanupStopped = false;
   // Each job runs under a lock that one process takes, so two processes of
   // one installation never run one job at once (record 0121). A process that
   // finds a job running skips that run and tries again next hour.
@@ -1328,23 +1329,26 @@ async function composeApp(
       run: () => expireOAuthClients(authPool),
     });
   const runCleanup = async (): Promise<void> => {
-    if (cleanupRunning) return;
-    cleanupRunning = true;
-    try {
-      for (const job of jobs) {
-        try {
-          await coordination.runExclusive(job.name, async () => {
-            await job.run();
-          });
-        } catch {
-          logger.emit('maintenance.failed', { job: job.name });
-        }
+    for (const job of jobs) {
+      if (cleanupStopped) return;
+      try {
+        await coordination.runExclusive(job.name, async () => {
+          if (!cleanupStopped) await job.run();
+        });
+      } catch {
+        logger.emit('maintenance.failed', { job: job.name });
       }
-    } finally {
-      cleanupRunning = false;
     }
   };
-  const cleanupTimer = setInterval(() => void runCleanup(), 60 * 60 * 1000);
+  const cleanupTimer = setInterval(
+    () => {
+      if (cleanupStopped || cleanupRunning) return;
+      cleanupRunning = runCleanup().finally(() => {
+        cleanupRunning = undefined;
+      });
+    },
+    60 * 60 * 1000,
+  );
   cleanupTimer.unref();
   sink.breachUnavailable = (): void => {
     logger.emit('auth.breach_check_unavailable', {});
@@ -1389,11 +1393,13 @@ async function composeApp(
     // of the counts closes, even when an earlier step fails.
     await closeWithLastWrite(
       async () => {
-        // The streams stop first, while the stores that they release still
-        // run.
+        cleanupStopped = true;
+        clearInterval(cleanupTimer);
+        await cleanupObjects.close();
+        await cleanupRunning;
+        // Stop the streams while the stores that they release still run.
         await gateway.close();
         await liveCluster.close();
-        clearInterval(cleanupTimer);
         await stopNotifications();
         await stopNotificationHealth();
         await notificationWork.close();
