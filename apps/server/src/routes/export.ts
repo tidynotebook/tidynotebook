@@ -10,19 +10,17 @@
  * The export of a workspace plans its archive before its first byte: the
  * path and the size of the head of every live file (record 0170). A workspace
  * past a bound of the format is refused at once with an answer of its own.
- * Otherwise the answer states the exact length of the archive and streams it
- * while it is written, one note or one image in memory at a time, from the
- * planned revisions, which never change. No file of the server holds it, and
- * the first byte leaves at once, so a proxy that waits for it does not give
- * up. `inspectWorkspaceExport`, the HEAD of the same address, plans and sends
- * no body, so a client checks it before the browser reads the address
- * itself (record 0178).
+ * Otherwise the server writes the archive to a scratch file, one note or one
+ * image in memory at a time. It sends the exact length and streams the file
+ * after all database reads succeed. `inspectWorkspaceExport`, the HEAD of the
+ * same address, plans and sends no body (record 0178).
  */
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
+import { statfs, type FileHandle } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { crc32 } from 'node:zlib';
-import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyRequest } from 'fastify';
 import type { Actor, WorkspaceStore } from '@notesapp/core';
 import {
   archiveBytesAllowed,
@@ -47,6 +45,7 @@ import {
   ForbiddenError,
   NotFoundError,
   RequestContractError,
+  StorageFullError,
   unwrapDomain,
 } from '../plugins/problem.ts';
 import {
@@ -59,7 +58,16 @@ import {
   type HandlerMap,
   type HandlerResult,
 } from '../plugins/register.ts';
-import { reserveArchiveJob, type ArchiveJobs } from './archive-jobs.ts';
+import {
+  reserveArchiveJob,
+  type ArchiveJobLease,
+  type ArchiveJobs,
+} from './archive-jobs.ts';
+import {
+  archiveDiskReserveBytes,
+  openArchiveFile,
+  writeArchiveFile,
+} from './archive-file.ts';
 import { archiveLength, zipArchive, type ZipEntry } from './zip.ts';
 
 /** Media type of one exported note. */
@@ -221,14 +229,8 @@ export function createExportHandlers(
   store: WorkspaceStore,
   attachments: AttachmentStore,
   jobs: ArchiveJobs,
+  scratch: string,
 ): HandlerMap {
-  /**
-   * Reserves the archive job of one account, or refuses it. An export
-   * streams from the database and writes nothing to the storage volume.
-   */
-  const reserveJob = (reply: FastifyReply, accountId: string) =>
-    reserveArchiveJob(jobs, reply, accountId, 0);
-
   /** Every live file of the workspace with the size of its head. */
   async function planArchive(
     actor: Actor,
@@ -487,14 +489,40 @@ export function createExportHandlers(
     exportWorkspace: async (request, reply): Promise<HandlerResult> => {
       refuseCrossSite(request);
       const plan = await planRequest(request);
+      const abort = new AbortController();
+      const cancel = () => abort.abort();
+      reply.raw.once('close', cancel);
+      let lease: ArchiveJobLease | undefined;
+      let file: FileHandle | undefined;
       try {
-        const lease = await reserveJob(
+        lease = await reserveArchiveJob(
+          jobs,
           reply,
           requireActor(request).actor.accountId,
+          plan.length,
         );
-        const body = zipArchive(plan.content());
+        file = await openArchiveFile(scratch, 'export');
+        const volume = await statfs(scratch);
+        if (
+          volume.bavail * volume.bsize <
+          plan.length + lease.otherDiskBytes + archiveDiskReserveBytes
+        )
+          throw new StorageFullError(
+            'The server has no room to prepare this zip file now. Try again later, or ask the administrator for more room.',
+          );
+        if (reply.raw.destroyed) cancel();
+        abort.signal.throwIfAborted();
+        const written = await writeArchiveFile(
+          file,
+          zipArchive(plan.content()),
+          abort.signal,
+        );
+        abort.signal.throwIfAborted();
+        if (written !== plan.length)
+          throw new Error('Tidy Notebook: the prepared export changed size.');
+        const body = file.createReadStream({ start: 0 });
         body.once('close', () => {
-          void Promise.allSettled([plan.close(), lease.release()]);
+          void lease?.release().catch(() => undefined);
         });
         return {
           status: 200,
@@ -503,8 +531,14 @@ export function createExportHandlers(
           headers: archiveHeaders(plan.length, plan.part, plan.next),
         };
       } catch (error) {
-        await plan.close()?.catch(() => undefined);
+        await Promise.allSettled([
+          plan.close(),
+          file?.close(),
+          lease?.release(),
+        ]);
         throw error;
+      } finally {
+        reply.raw.off('close', cancel);
       }
     },
   };

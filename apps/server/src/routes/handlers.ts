@@ -337,6 +337,7 @@ export function createHandlers(
       dependencies.content ?? missingWorkspaceStore(),
       dependencies.attachments ?? missingAttachmentStore(),
       dependencies.archiveJobs ?? missingArchiveJobs(),
+      scratchFolder(config.storageRoot),
     ),
     ...createImportHandlers(
       dependencies.content ?? missingWorkspaceStore(),

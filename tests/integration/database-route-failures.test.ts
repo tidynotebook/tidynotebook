@@ -25,9 +25,10 @@ import { createDisposableDatabase } from './support/database.ts';
 import { testEnvironment } from './support/server.ts';
 
 type Fault = {
-  readonly mode: '57P01' | 'disconnect' | '42601' | '55P03';
+  readonly mode: '57P01' | 'disconnect' | '42601' | '55P03' | 'observe';
   readonly match?: (sql: string) => boolean;
   hit: boolean;
+  client?: pg.Client;
 };
 
 const failure = new AsyncLocalStorage<Fault>();
@@ -52,6 +53,8 @@ function stopQueries(t: TestContext) {
       )
         return Reflect.apply(query, this, args);
       active.hit = true;
+      active.client = this;
+      if (active.mode === 'observe') return Reflect.apply(query, this, args);
       if (active.mode === 'disconnect') {
         const socket = field(field(this, 'connection'), 'stream');
         assert.ok(socket instanceof Socket);
@@ -340,6 +343,28 @@ await test(
     }
 
     stopQueries(t);
+    await t.test(
+      'OAuth session lookup reports shutdown on a reused connection',
+      async () => {
+        const route = routes.find(
+          ({ method, operation }) =>
+            method === 'GET' && operation?.id === 'getOAuthClient',
+        );
+        assert.ok(route);
+        const match = (sql: string) => sql.includes('"auth_session"');
+        const warm: Fault = { mode: 'observe', match, hit: false };
+        const healthy = await failure.run(warm, () => inject(route));
+        assert.equal(healthy.statusCode, 200, healthy.body);
+        assert.ok(warm.client);
+
+        const outage: Fault = { mode: '57P01', match, hit: false };
+        const down = await failure.run(outage, () => inject(route));
+        assert.ok(outage.hit);
+        assert.equal(outage.client, warm.client);
+        assert.equal(down.statusCode, 503, down.body);
+        assert.equal(field(down.json(), 'error'), 'temporarily_unavailable');
+      },
+    );
     const findings: string[] = [];
     const untested = new Set<string>();
     let covered = 0;

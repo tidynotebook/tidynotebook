@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import type { Actor } from '@notesapp/core';
-import { withDefaultQueryTimeout } from './pool.ts';
+import { withQueryAllowance } from './pool.ts';
 import { operational } from './workspace-store/errors.ts';
 import {
   taskProjection,
@@ -26,7 +26,7 @@ export async function openTaskArchive(
     await client.query("select set_config('notesapp.account_id', $1, true)", [
       actor.accountId,
     ]);
-    await withDefaultQueryTimeout(client, 10_000, async () => {
+    await withQueryAllowance(client, 10_000, async () => {
       await client.query(
         `declare export_tasks scroll cursor with hold for
       select section, value from (

@@ -13,7 +13,7 @@ import type { Readable } from 'node:stream';
 import { and, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import { openPool, poolSizes } from './pool.ts';
+import { openPool, poolSizes, withWorkspaceLockAllowance } from './pool.ts';
 import type {
   Actor,
   AttachmentMediaType,
@@ -352,9 +352,11 @@ export function openAttachmentStore(
       await client.query("select set_config('notesapp.account_id', $1, true)", [
         actor.accountId,
       ]);
-      await client.query(
-        'select pg_advisory_xact_lock(hashtext($1::text)::bigint)',
-        [workspaceId],
+      await withWorkspaceLockAllowance(client, () =>
+        client.query(
+          'select pg_advisory_xact_lock(hashtext($1::text)::bigint)',
+          [workspaceId],
+        ),
       );
       const seen = await client.query<{ id: string }>(
         'select id from workspaces where id = $1',
@@ -691,9 +693,11 @@ export function openAttachmentStore(
         for (const candidate of candidatesResult.rows) {
           try {
             await client.query('begin');
-            await client.query(
-              'select pg_advisory_xact_lock(hashtext($1::text)::bigint)',
-              [candidate.workspace_id],
+            await withWorkspaceLockAllowance(client, () =>
+              client.query(
+                'select pg_advisory_xact_lock(hashtext($1::text)::bigint)',
+                [candidate.workspace_id],
+              ),
             );
 
             // A reference may have appeared after the candidate was listed.

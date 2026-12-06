@@ -1,9 +1,8 @@
 /**
  * The bounds of the import and export jobs that run at once (record 0170).
  *
- * An import keeps an archive of up to 4 GiB on the storage volume, and an
- * export reads every live file of a workspace, so the number of such jobs
- * bounds the disk and the database work of the server. Each job holds one
+ * An import or export keeps an archive of up to 4 GiB on the storage volume,
+ * so the number of jobs bounds disk and database work. Each job holds one
  * reservation of `archive_jobs` in PostgreSQL while it runs, so the bound
  * holds across every process of the installation (record 0121). A job renews
  * its reservation while it runs, and a process that stops leaves a
@@ -51,7 +50,7 @@ export type ArchiveJobLease = {
  * Reserves the job of one account, or refuses it.
  *
  * `diskBytes` is the most that the job may write to the storage volume: the
- * body of an import, and nothing for an export.
+ * archive file of an import or export.
  */
 export type ArchiveJobs = {
   readonly reserve: (

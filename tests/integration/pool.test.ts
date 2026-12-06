@@ -16,10 +16,13 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
-import { OperationalError } from '@notesapp/core';
+import { OperationalError, updateWorkspace } from '@notesapp/core';
 import { createAuthPool, loadServerConfig } from '@notesapp/server';
 import {
   createDocumentService,
+  isDatabaseUnavailable,
+  openAttachmentStore,
+  openFileObjectStore,
   openIdentityStore,
   openPool,
   openWorkspaceStore,
@@ -129,6 +132,41 @@ await test('the client waits for a configured server statement timeout', async (
   }
 });
 
+await test('the client waits for the server timeout set through startup options', async () => {
+  const address = new URL(database.runtimeUrl);
+  address.searchParams.set('options', '-c statement_timeout=1600ms');
+  const pool = openPool({ connectionString: address.href, max: 1 });
+  const client = await pool.connect();
+  try {
+    assert.equal((await client.query('select pg_sleep(1.1)')).rowCount, 1);
+    await assert.rejects(
+      client.query('select pg_sleep(3)'),
+      (error) => error instanceof pg.DatabaseError && error.code === '57014',
+    );
+    assert.equal((await client.query('select 1')).rowCount, 1);
+  } finally {
+    client.release();
+    await pool.end();
+  }
+});
+
+await test('a bind mismatch on a working connection is a SQL error', async () => {
+  const pool = openPool({ connectionString: database.runtimeUrl, max: 1 });
+  const client = await pool.connect();
+  try {
+    await assert.rejects(client.query('select $1::int', [1, 2]), (error) => {
+      assert.ok(error instanceof pg.DatabaseError);
+      assert.equal(error.code, '08P01');
+      assert.equal(isDatabaseUnavailable(error), false);
+      return true;
+    });
+    assert.equal((await client.query('select 1')).rowCount, 1);
+  } finally {
+    client.release();
+    await pool.end();
+  }
+});
+
 await test('readiness preserves socket and TCP connections with fixed timeouts', async (t) => {
   await using cleanup = new AsyncDisposableStack();
   const dir = await mkdtemp(join(tmpdir(), 'notesapp-pg-'));
@@ -183,50 +221,89 @@ await test('readiness preserves socket and TCP connections with fixed timeouts',
   }
 });
 
-await test('an ordinary workspace write waits for a lock held longer than one second', async (t) => {
+await test('workspace writes use the lock allowance even with a one-second client timeout', async (t) => {
   const accountId = randomUUID();
   const workspaceId = randomUUID();
   await seedWorkspace(database, workspaceId, [{ accountId, role: 'owner' }]);
-  const store = openWorkspaceStore(
-    database.runtimeUrl,
-    createDocumentService(),
-  );
+  const address = new URL(database.runtimeUrl);
+  address.searchParams.set('query_timeout', '1000');
+  const store = openWorkspaceStore(address.href, createDocumentService());
+  const identity = openIdentityStore(address.href);
+  const directory = await mkdtemp(join(tmpdir(), 'notesapp-pg-attachments-'));
+  const objects = openFileObjectStore(directory);
+  const attachments = openAttachmentStore(address.href, objects);
+  const actor = memberActor(accountId, workspaceId);
   const held = await openSession(database.migrationUrl);
   try {
-    await held.query('begin');
-    await held.query(
-      'select pg_advisory_xact_lock(hashtext($1::text)::bigint)',
-      [workspaceId],
-    );
     const query: unknown = Reflect.get(pg.Client.prototype, 'query');
     assert.ok(typeof query === 'function');
-    const started = Promise.withResolvers<void>();
-    t.mock.method(
-      pg.Client.prototype,
-      'query',
-      function (this: pg.Client, ...args: unknown[]) {
-        if (
-          typeof args[0] === 'string' &&
-          args[0].includes('from transaction_context')
-        )
-          started.resolve();
-        return Reflect.apply(query, this, args);
-      },
-    );
-    const waiting = store.transact(
-      memberActor(accountId, workspaceId),
-      workspaceId,
-      async () => true,
-    );
-    const release = async () => {
-      await started.promise;
-      await delay(1150);
-      await held.query('rollback');
-    };
-    assert.equal((await Promise.all([waiting, release()]))[0], true);
+    const writeAttachment = () =>
+      attachments.saveTemporaryAttachment(actor, workspaceId, {
+        id: randomUUID(),
+        digest: 'a'.repeat(64),
+        size: 1n,
+        mediaType: 'image/png',
+        width: 1,
+        height: 1,
+      });
+    for (const [name, write] of [
+      [
+        'content write',
+        () => store.transact(actor, workspaceId, async () => true),
+      ],
+      [
+        'workspace rename',
+        () => updateWorkspace(identity, actor, workspaceId, 'Renamed'),
+      ],
+      ['attachment write', writeAttachment],
+    ] as const) {
+      await t.test(name, async (context) => {
+        await held.query('begin');
+        await held.query(
+          'select pg_advisory_xact_lock(hashtext($1::text)::bigint)',
+          [workspaceId],
+        );
+        const started = Promise.withResolvers<void>();
+        context.mock.method(
+          pg.Client.prototype,
+          'query',
+          function (this: pg.Client, ...args: unknown[]) {
+            if (
+              typeof args[0] === 'string' &&
+              args[0].includes('pg_advisory_xact_lock')
+            )
+              started.resolve();
+            return Reflect.apply(query, this, args);
+          },
+        );
+        const release = async () => {
+          await started.promise;
+          await delay(1150);
+          await held.query('rollback');
+        };
+        const [result] = await Promise.allSettled([write(), release()]);
+        assert.equal(
+          result.status,
+          'fulfilled',
+          result.status === 'rejected' ? String(result.reason) : undefined,
+        );
+        if (name === 'workspace rename')
+          assert.deepEqual(result.value, {
+            ok: true,
+            value: {
+              workspaceId,
+              name: 'Renamed',
+              role: 'owner',
+              personal: false,
+            },
+          });
+      });
+    }
   } finally {
     await held.close();
-    await store.close();
+    await Promise.all([store.close(), identity.close(), attachments.close()]);
+    await objects.close();
+    await rm(directory, { recursive: true, force: true });
   }
 });
 

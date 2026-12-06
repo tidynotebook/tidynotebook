@@ -8,9 +8,10 @@ get:
     and completion history of the workspace, including tasks in Trash. Content
     follows the areas granted to the caller. A deleted note or image is not in the
     archive. Nothing in the archive needs this application to be read
-    again, so it is also the cheapest disaster recovery. The server plans
-    the archive from the live heads before its first byte, so the answer
-    states its exact length and streams at once. A workspace of more files
+    again, so it is also the cheapest disaster recovery. The server prepares
+    the archive from the live heads before its first byte, then streams it
+    with its exact length. Space for the archive is required on the server.
+    A workspace of more files
     or bytes than one zip archive holds without ZIP64 answers 422 with the
     code export_too_large. One import or export of an account runs at once
     (429 archive_job_running) and a few of the installation (503
@@ -52,6 +53,8 @@ get:
       $ref: '../components/responses/ServerError.yaml'
     '503':
       $ref: '../components/responses/ServiceBusy.yaml'
+    '507':
+      $ref: '../components/responses/InsufficientStorage.yaml'
 head:
   operationId: inspectWorkspaceExport
   summary: Check that the workspace can be exported now.
@@ -88,3 +91,5 @@ head:
       $ref: '../components/responses/RateLimited.yaml'
     '500':
       $ref: '../components/responses/ServerError.yaml'
+    '503':
+      $ref: '../components/responses/StorageUnavailable.yaml'

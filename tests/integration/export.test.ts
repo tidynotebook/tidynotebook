@@ -22,6 +22,7 @@ import {
 import { Buffer } from 'node:buffer';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, readdir, rm, statfs } from 'node:fs/promises';
+import { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -261,6 +262,36 @@ await test('workspace export reports a database failure after authorization', as
       assert.equal(readProperty(result.error, 'code'), 'storage_unavailable');
     });
   }
+});
+
+await test('a disconnect during the second cursor read fails the export before the headers', async (t) => {
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let reads = 0;
+  t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      if (args[0] === 'move absolute 0 in export_tasks' && ++reads === 2) {
+        const socket = readProperty(readProperty(this, 'connection'), 'stream');
+        assert.ok(socket instanceof Socket);
+        const result: unknown = Reflect.apply(query, this, [
+          'select pg_sleep(1)',
+          ...args.slice(1),
+        ]);
+        socket.destroy();
+        return result;
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const result = await exportWorkspace({
+    headers: browser(cookie),
+    path: { workspaceId },
+  });
+  assert.equal(reads, 2);
+  assert.equal(responseOf(result.response).status, 503);
+  assert.equal(readProperty(result.error, 'code'), 'storage_unavailable');
 });
 
 await test('an export cursor can take more than one second to materialize', async (t) => {

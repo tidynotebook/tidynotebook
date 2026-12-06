@@ -15,14 +15,16 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
 import type { Actor, Result, TransactOptions } from '@notesapp/core';
 import { commitWithHints, deferHintsSetting } from '../sync-hints.ts';
-import { isPoolQueryFailure, withDefaultQueryTimeout } from '../pool.ts';
+import {
+  isPoolQueryFailure,
+  withQueryAllowance,
+  withWorkspaceLockAllowance,
+} from '../pool.ts';
 import {
   assertUuid,
   operational,
   WorkspaceUnavailableError,
 } from './errors.ts';
-
-const workspaceLockTimeoutMs = 5000;
 
 /**
  * Assembles the repositories of one context over one open transaction.
@@ -95,7 +97,7 @@ export async function runTransaction<Built, T>(
       // viewer holds no UPDATE right on the workspace row. A hash
       // collision between two workspaces costs extra serialization only.
       if (options.readOnly !== true) {
-        await withDefaultQueryTimeout(client, workspaceLockTimeoutMs, () =>
+        await withWorkspaceLockAllowance(client, () =>
           client.query(
             // The one-row materialized context runs before the lock reads its
             // row. Both settings stay transaction local, in the same order as
@@ -135,7 +137,7 @@ export async function runTransaction<Built, T>(
   };
   try {
     return options.workload === 'changeset'
-      ? await withDefaultQueryTimeout(client, 5000, execute)
+      ? await withQueryAllowance(client, 5000, execute)
       : await execute();
   } finally {
     client.release(discard);

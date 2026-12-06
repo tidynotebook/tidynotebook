@@ -1,5 +1,5 @@
 /**
- * The file that holds one workspace archive while an import reads it.
+ * The file that holds one workspace archive during import or export.
  *
  * An archive of the largest export does not fit in memory, so the import
  * keeps its archive in a file while it reads it (issue 243). The file lives
@@ -17,15 +17,23 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, open, unlink, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
 
+/** Free space to leave on the volume shared with attachments and PostgreSQL. */
+export const archiveDiskReserveBytes = 512 * 1024 * 1024;
+
 /** Opens an empty archive file in `scratch` that no folder names. */
 export async function openArchiveFile(
   scratch: string,
-  kind: 'import',
+  kind: 'import' | 'export',
 ): Promise<FileHandle> {
   const path = join(scratch, `${kind}-${randomUUID()}`);
   await mkdir(scratch, { recursive: true });
   const handle = await open(path, 'w+', 0o600);
-  await unlink(path);
+  try {
+    await unlink(path);
+  } catch (error) {
+    await handle.close().catch(() => undefined);
+    throw error;
+  }
   return handle;
 }
 
@@ -33,9 +41,11 @@ export async function openArchiveFile(
 export async function writeArchiveFile(
   handle: FileHandle,
   chunks: AsyncIterable<unknown>,
+  signal?: AbortSignal,
 ): Promise<number> {
   let size = 0;
   for await (const chunk of chunks) {
+    signal?.throwIfAborted();
     const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
     let done = 0;
     while (done < bytes.length) {

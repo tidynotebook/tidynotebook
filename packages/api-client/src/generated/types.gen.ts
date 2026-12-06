@@ -11362,6 +11362,10 @@ export type ExportWorkspaceErrors = {
      * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows (record 0193). The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
      */
     503: ProblemDetails;
+    /**
+     * The storage of the server has no room for this request body now.
+     */
+    507: ProblemDetails;
 };
 
 export type ExportWorkspaceError = ExportWorkspaceErrors[keyof ExportWorkspaceErrors];

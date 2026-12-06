@@ -108,7 +108,12 @@ import {
   storedStanding,
   type AccountControlsRow,
 } from './account-controls-row.ts';
-import { openPool, poolSizes, setQueryLimits } from './pool.ts';
+import {
+  openPool,
+  poolSizes,
+  setQueryLimits,
+  withWorkspaceLockAllowance,
+} from './pool.ts';
 import {
   defaultConnectionTimeoutMs,
   WorkspaceUnavailableError,
@@ -538,10 +543,7 @@ export function openIdentityStore(
           );
         }
         if (workspaceId !== null) {
-          await client.query(
-            'select pg_advisory_xact_lock(hashtext($1::text)::bigint)',
-            [workspaceId],
-          );
+          await lockWorkspace(client, workspaceId);
         }
         const value = await run(client);
         await client.query('commit');
@@ -582,9 +584,10 @@ export function openIdentityStore(
     workspaceId: string,
   ): Promise<void> {
     assertUuid(workspaceId, 'the workspace');
-    await client.query(
-      'select pg_advisory_xact_lock(hashtext($1::text)::bigint)',
-      [workspaceId],
+    await withWorkspaceLockAllowance(client, () =>
+      client.query('select pg_advisory_xact_lock(hashtext($1::text)::bigint)', [
+        workspaceId,
+      ]),
     );
   }
 

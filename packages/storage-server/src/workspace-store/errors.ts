@@ -165,6 +165,8 @@ function databaseFailureKind(
   failure: PostgresFailure | null,
 ): OperationalErrorKind {
   const code = failure?.code ?? '';
+  if (code === '08P01')
+    return isPoolConnectionFailure(value) ? 'unavailable' : 'unexpected';
   const kind = failureKind(code);
   if (startupRefusalCodes.has(code) && isPoolCheckoutFailure(value))
     return 'unavailable';
