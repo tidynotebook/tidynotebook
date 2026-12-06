@@ -265,7 +265,7 @@ const newPasswordPaths = new Set([
 
 /** The code of the refusal of a session for a disabled or removed account. */
 const accountUnavailableCode = 'ACCOUNT_UNAVAILABLE';
-const sessionStorageUnavailableCode = 'SESSION_STORAGE_UNAVAILABLE';
+const storageUnavailableCode = 'AUTH_STORAGE_UNAVAILABLE';
 
 /** How long the link of a password reset works, in hours (record 0141). */
 export const resetLifetimeHours = 1;
@@ -401,9 +401,8 @@ function buildAuth(
     basePath: authBasePath,
     secret: config.authSecret,
     telemetry: { enabled: false },
-    // BetterCall prints unexpected faults after its default error hook. Throw
-    // them to the OAuth boundary instead. APIError responses and redirects stay intact.
-    ...(config.mcpOrigin === null ? {} : { onAPIError: { throw: true } }),
+    // The protocol adapter classifies errors before Better Call can log raw queries.
+    onAPIError: { throw: true },
     plugins: [
       registrationContinuationPlugin(),
       ...(config.mcpOrigin === null
@@ -597,18 +596,20 @@ function buildAuth(
             code: breachedPasswordCode,
           });
       }),
-      // Better Auth serializes session lookup errors before the adapter sees them.
+      // Better Auth serializes wrapped database errors before the adapter sees them.
       after: createAuthMiddleware(
         async (ctx): Promise<Response | undefined> => {
-          if (
-            ctx.request &&
-            ctx.path === '/get-session' &&
-            isDatabaseUnavailable(ctx.context.returned)
-          )
-            return Response.json(
-              { code: sessionStorageUnavailableCode },
-              { status: 503 },
+          if (!ctx.request || !isDatabaseUnavailable(ctx.context.returned))
+            return;
+          if (ctx.path.startsWith('/oauth2/'))
+            throw new OperationalError(
+              'unavailable',
+              'Authentication storage is temporarily unavailable.',
             );
+          return Response.json(
+            { code: storageUnavailableCode },
+            { status: 503 },
+          );
         },
       ),
     },
@@ -877,7 +878,7 @@ export function authProblemCode(
   // person can do: open the link of the sign-up, or ask an administrator.
   if (libraryCode === 'EMAIL_NOT_VERIFIED') return 'address_unverified';
   if (libraryCode === accountUnavailableCode) return 'account_unavailable';
-  if (status === 503 && libraryCode === sessionStorageUnavailableCode)
+  if (status === 503 && libraryCode === storageUnavailableCode)
     return 'storage_unavailable';
   if (libraryCode === 'invalid_signature') return 'oauth_request_invalid';
   if (status === 401) return 'unauthenticated';
@@ -970,29 +971,35 @@ export function createAuthProtocol(
     handle: async (request): Promise<ProtocolResult> => {
       const path = request.url.split('?')[0] ?? '';
       const isOAuth = oauthRoutes.some((route) => route.path === path);
-      // OAuth token and revocation requests check their stored account in the
-      // request transaction. Only consent and continue use the cookie write gate.
-      if (!isOAuth || oauthCookieWritePaths.some((known) => known === path))
-        await before?.(request);
       const webRequest = toWebRequest(config.origin, request);
       let response: Response;
       if (isOAuth) {
+        // Token and revocation requests check the account in the transaction.
+        if (oauthCookieWritePaths.some((known) => known === path)) {
+          try {
+            await before?.(request);
+          } catch (error) {
+            if (isDatabaseUnavailable(error))
+              return oauthFailure('temporarily_unavailable', 503);
+            throw error;
+          }
+        }
         const guarded = oauthRequestRefusal(config, request);
         if (guarded !== null) return guarded;
-        if (path.endsWith('/register')) {
-          if (oauth === undefined)
-            return oauthFailure('temporarily_unavailable', 503);
-          const attempt = await oauth.options.oauth?.attempts.count(
-            `oauth-client:${attemptAddress(request.ip)}`,
-            config.rateLimit.windowSeconds * 1000,
-            Date.now(),
-          );
-          if (attempt === undefined || attempt.current > config.rateLimit.max)
-            return oauthFailure('temporarily_unavailable', 429);
-          if (!(await oauthClientRoom(oauth.pool)))
-            return oauthFailure('temporarily_unavailable', 503);
-        }
         try {
+          if (path.endsWith('/register')) {
+            if (oauth === undefined)
+              return oauthFailure('temporarily_unavailable', 503);
+            const attempt = await oauth.options.oauth?.attempts.count(
+              `oauth-client:${attemptAddress(request.ip)}`,
+              config.rateLimit.windowSeconds * 1000,
+              Date.now(),
+            );
+            if (attempt === undefined || attempt.current > config.rateLimit.max)
+              return oauthFailure('temporarily_unavailable', 429);
+            if (!(await oauthClientRoom(oauth.pool)))
+              return oauthFailure('temporarily_unavailable', 503);
+          }
           const consentFields = path.endsWith('/consent')
             ? oauthRequestFields(request)
             : null;
@@ -1249,35 +1256,48 @@ export function createAuthProtocol(
                 error_description: 'oauth_grant_limit',
               },
             };
-          if (path === oauthMetadataPath) throw error;
+          const unavailable = isDatabaseUnavailable(error);
+          if (path === oauthMetadataPath) {
+            if (unavailable)
+              throw new OperationalError(
+                'unavailable',
+                'Authentication storage is temporarily unavailable.',
+              );
+            throw error;
+          }
           createServerLogger(request.log)
             .bind({ requestId: request.id })
             .emit('http.request.failed', {
               operationId:
                 request.routeOptions.config.operationId ?? 'oauth2Authorize',
-              errorName: isOperationalError(error) ? error.kind : 'unexpected',
+              errorName: unavailable
+                ? 'unavailable'
+                : isOperationalError(error)
+                  ? error.kind
+                  : 'unexpected',
             });
-          const unavailable =
-            isOperationalError(error) &&
-            (error.kind === 'timeout' || error.kind === 'unavailable');
+          const retry =
+            unavailable ||
+            (isOperationalError(error) && error.kind === 'timeout');
           return oauthFailure(
-            unavailable ? 'temporarily_unavailable' : 'server_error',
-            unavailable ? 503 : 500,
+            retry ? 'temporarily_unavailable' : 'server_error',
+            retry ? 503 : 500,
           );
         }
-      } else
+      } else {
         // The database-backed rate limiter can fail before the route runs.
-        response = await auth.handler(webRequest).catch((error: unknown) => {
-          if (
-            path === `${authBasePath}/get-session` &&
-            isDatabaseUnavailable(error)
-          )
+        try {
+          await before?.(request);
+          response = await auth.handler(webRequest);
+        } catch (error) {
+          if (isDatabaseUnavailable(error))
             throw new OperationalError(
               'unavailable',
-              'The session store is temporarily unavailable.',
+              'Authentication storage is temporarily unavailable.',
             );
           throw error;
-        });
+        }
+      }
       const headers: [string, string][] = [];
       for (const [name, value] of response.headers) {
         if (name.toLowerCase() === 'set-cookie') continue;
@@ -1401,7 +1421,7 @@ export function createAuthProtocol(
             status: response.status,
             detail:
               code === 'storage_unavailable'
-                ? 'The session store is temporarily unavailable.'
+                ? 'Authentication storage is temporarily unavailable.'
                 : code === 'oauth_request_invalid'
                   ? 'This access request is not valid. Go back to the client and connect again.'
                   : 'The authentication endpoint refused the request.',

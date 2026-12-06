@@ -20,7 +20,104 @@
 import pg from 'pg';
 
 const connectionFailures = new WeakSet<Error>();
-const disconnectedClients = new WeakSet<pg.PoolClient>();
+const disconnectedClients = new WeakSet<pg.ClientBase>();
+
+export const defaultQueryTimeoutMs = 1000;
+const queryDeadline = Symbol('queryDeadline');
+
+export function boundedQuery(
+  text: string,
+  timeoutMs: number,
+  values: unknown[] = [],
+) {
+  return { text, values, [queryDeadline]: timeoutMs };
+}
+
+class DeadlineClient extends pg.Client {
+  readonly #timeoutMs: number;
+
+  constructor(config: pg.ClientConfig = {}) {
+    const { connectionString, query_timeout, ...options } = config;
+    const url =
+      connectionString === undefined ? null : URL.parse(connectionString);
+    const urlTimeout = Number(url?.searchParams.get('query_timeout'));
+    const timeoutMs = query_timeout || defaultQueryTimeoutMs;
+    const hasUrlTimeout = url?.searchParams.has('query_timeout') === true;
+    if (hasUrlTimeout) url.searchParams.delete('query_timeout');
+    super({
+      ...options,
+      connectionString: hasUrlTimeout ? url.href : connectionString,
+    });
+    this.#timeoutMs =
+      Number.isFinite(urlTimeout) && urlTimeout > 0
+        ? Math.min(timeoutMs, urlTimeout)
+        : timeoutMs;
+  }
+
+  override query = new Proxy(super.query.bind(this), {
+    apply: (_query, _client, args: unknown[]): unknown => {
+      const input = args[0];
+      if (input !== null && typeof input === 'object' && 'submit' in input)
+        return Reflect.apply(super.query.bind(this), undefined, args);
+      const timeoutMs =
+        input !== null &&
+        typeof input === 'object' &&
+        queryDeadline in input &&
+        typeof input[queryDeadline] === 'number'
+          ? input[queryDeadline]
+          : this.#timeoutMs;
+      const callback = args.at(-1);
+      if (typeof callback === 'function') {
+        this.#queryBeforeDeadline(
+          args.slice(0, -1),
+          timeoutMs,
+          (error, result) => {
+            Reflect.apply(callback, undefined, [error, result]);
+          },
+        );
+        return;
+      }
+      return new Promise((resolve, reject) => {
+        this.#queryBeforeDeadline(args, timeoutMs, (error, result) => {
+          if (error) reject(error);
+          else resolve(result);
+        });
+      });
+    },
+  });
+
+  #queryBeforeDeadline(
+    args: unknown[],
+    timeoutMs: number,
+    done: (error: unknown, result?: unknown) => void,
+  ): void {
+    let expired = false;
+    const timer = setTimeout(() => {
+      expired = true;
+      const error = new Error(
+        'The database query did not finish before its deadline.',
+      );
+      connectionFailures.add(error);
+      disconnectedClients.add(this);
+      // A server or network fault can leave the connection waiting for a reply.
+      // Closing an active client stops the wait and prevents its reuse.
+      void this.end().catch(() => undefined);
+      done(error);
+    }, timeoutMs).unref();
+    try {
+      Reflect.apply(super.query.bind(this), undefined, [
+        ...args,
+        (error: unknown, result: unknown) => {
+          clearTimeout(timer);
+          if (!expired) done(error, result);
+        },
+      ]);
+    } catch (error) {
+      clearTimeout(timer);
+      throw error;
+    }
+  }
+}
 
 export function isPoolConnectionFailure(
   value: unknown,
@@ -47,7 +144,12 @@ class ClosingPool extends pg.Pool {
   readonly #open = new Set<pg.PoolClient>();
 
   constructor(config: pg.PoolConfig) {
-    super({ keepAlive: true, keepAliveInitialDelayMillis: 5000, ...config });
+    super({
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 5000,
+      ...config,
+      Client: DeadlineClient,
+    });
     // The pool has already dropped the client, and the next checkout opens a
     // new one. A query that needs the database reports its own failure, so
     // nothing is lost here.

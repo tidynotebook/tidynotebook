@@ -158,8 +158,11 @@ const unavailableCodes = new Set([
   'ECONNREFUSED',
   'ECONNRESET',
   'ENOTFOUND',
+  'EAI_AGAIN',
   'ETIMEDOUT',
   'EHOSTUNREACH',
+  'ENETUNREACH',
+  'EPIPE',
   '3D000',
   '28000',
   '28P01',
@@ -182,10 +185,15 @@ function failureKind(code: string): OperationalErrorKind {
 }
 
 /** Whether a database operation failed because the connection is unavailable. */
-export function isDatabaseUnavailable(value: unknown): boolean {
-  if (isPoolConnectionFailure(value)) return true;
+export function isDatabaseUnavailable(
+  value: unknown,
+  client?: pg.PoolClient,
+): boolean {
+  if (value instanceof OperationalError) return value.kind === 'unavailable';
   const failure = postgresFailure(value);
-  return failure !== null && failureKind(failure.code) === 'unavailable';
+  return failure === null
+    ? isPoolConnectionFailure(value, client)
+    : failureKind(failure.code) === 'unavailable';
 }
 
 /** Wraps an unexpected failure as an infrastructure failure. */
@@ -195,11 +203,12 @@ export function operational(
 ): OperationalError {
   if (value instanceof OperationalError) return value;
   const failure = postgresFailure(value);
-  const kind = isPoolConnectionFailure(value, client)
-    ? 'unavailable'
-    : failure === null
-      ? 'unexpected'
-      : failureKind(failure.code);
+  const kind =
+    failure !== null
+      ? failureKind(failure.code)
+      : isPoolConnectionFailure(value, client)
+        ? 'unavailable'
+        : 'unexpected';
   // The cause is rebuilt, never forwarded, so no statement text, no bound
   // parameter, and no PostgreSQL detail line can reach a log.
   return new OperationalError(

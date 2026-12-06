@@ -137,6 +137,79 @@ await test('the sync feed reports a disconnect between statements as unavailable
   }
 });
 
+await test('a failed connection preserves the first transaction error', async (context) => {
+  const accountId = randomUUID();
+  const workspaceId = randomUUID();
+  await seedWorkspace(database, workspaceId, [{ accountId, role: 'owner' }]);
+  let client: pg.Client | undefined;
+  context.mock.method(
+    pg.Pool.prototype,
+    'emit',
+    function (this: pg.Pool, event: string | symbol, ...values: unknown[]) {
+      if (event === 'connect' && values[0] instanceof pg.Client)
+        client = values[0];
+      return EventEmitter.prototype.emit.call(this, event, ...values);
+    },
+  );
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let failRollback = false;
+  context.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      if (failRollback && this === client && args[0] === 'rollback') {
+        const failure = new Error('Test connection stopped on rollback.');
+        this.emit('error', failure);
+        throw failure;
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const store = openWorkspaceStore(
+    database.runtimeUrl,
+    createDocumentService(),
+  );
+  const actor = memberActor(accountId, workspaceId);
+  try {
+    failRollback = true;
+    const first = new Error('Test callback failed.');
+    await assert.rejects(
+      store.transact(actor, workspaceId, async () => {
+        throw first;
+      }),
+      (error) => error === first,
+    );
+    failRollback = false;
+    await assert.rejects(
+      store.transact(actor, workspaceId, async () => {
+        assert.ok(client);
+        try {
+          await client.query('select )');
+        } catch (error) {
+          assert.ok(error instanceof pg.DatabaseError);
+          assert.equal(error.code, '42601');
+          const gone = closeOf(client);
+          await endEverySession();
+          await gone;
+          throw error;
+        }
+      }),
+      (error) =>
+        error instanceof OperationalError &&
+        error.kind === 'unexpected' &&
+        error.cause instanceof Error &&
+        error.cause.message.includes('42601'),
+    );
+    assert.equal(
+      await store.transact(actor, workspaceId, async () => true),
+      true,
+    );
+  } finally {
+    await store.close();
+  }
+});
+
 await test('every pool of the server survives the end of its idle connections', async (context) => {
   const closed: Promise<void>[] = [];
   // Observe the real clients of all three stores without replacing a query.

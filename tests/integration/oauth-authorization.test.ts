@@ -6,6 +6,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import pg from 'pg';
 import { compileSchema } from '@notesapp/api-contract';
 import {
   configureClient,
@@ -667,6 +668,33 @@ try {
     assert.equal(refused.response?.status, 400);
     assert.equal(refused.error?.error, 'invalid_grant');
     assert.equal(body(refused.error).code, undefined);
+  });
+  await test('OAuth token exchange reports a database checkout failure', async (t) => {
+    const checkout = t.mock.method(
+      pg.Pool.prototype,
+      'connect',
+      (callback?: unknown) => {
+        const error = Object.assign(new Error('Test connection refused.'), {
+          code: 'ECONNREFUSED',
+        });
+        if (typeof callback === 'function') {
+          Reflect.apply(callback, undefined, [error]);
+          return;
+        }
+        return Promise.reject(error);
+      },
+    );
+    const result = await exchangeOAuthToken({
+      body: {
+        grant_type: 'refresh_token',
+        client_id: clientId,
+        refresh_token: 'unknown-refresh',
+        resource,
+      },
+    });
+    assert.ok(checkout.mock.callCount() > 0);
+    assert.equal(result.response?.status, 503);
+    assert.deepEqual(result.error, { error: 'temporarily_unavailable' });
   });
   await test('form errors keep OAuth format while identity errors keep problem details', async () => {
     for (const payload of [

@@ -13,12 +13,7 @@
  */
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
-import {
-  OperationalError,
-  type Actor,
-  type Result,
-  type TransactOptions,
-} from '@notesapp/core';
+import type { Actor, Result, TransactOptions } from '@notesapp/core';
 import { commitWithHints, deferHintsSetting } from '../sync-hints.ts';
 import { isPoolConnectionFailure } from '../pool.ts';
 import {
@@ -72,6 +67,7 @@ export async function runTransaction<Built, T>(
   } catch (error) {
     throw unreachable(error);
   }
+  let discard = false;
   try {
     const db = drizzle({ client });
     try {
@@ -123,24 +119,23 @@ export async function runTransaction<Built, T>(
       await commitWithHints(client);
       return value;
     } catch (error) {
-      try {
-        await client.query('rollback');
-      } catch {
-        // The connection is already unusable; report the first failure.
-      }
       // Only a database failure becomes an infrastructure failure. A value
       // that the callback threw for its own reasons travels unchanged, so
       // a use case above this port keeps its own error type.
-      if (error instanceof OperationalError) throw error;
-      if (
+      const failure =
         postgresFailure(error) !== null ||
         isPoolConnectionFailure(error, client)
-      )
-        throw operational(error, client);
-      throw error;
+          ? operational(error, client)
+          : error;
+      try {
+        await client.query('rollback');
+      } catch {
+        discard = true;
+      }
+      throw failure;
     }
   } finally {
-    client.release();
+    client.release(discard);
   }
 }
 
@@ -168,9 +163,14 @@ export async function withAcceptSavepoint<T>(
     await client.query('release savepoint notesapp_accept');
     return outcome;
   } catch (error) {
-    await client.query('rollback to savepoint notesapp_accept');
+    const failure = operational(error, client);
+    try {
+      await client.query('rollback to savepoint notesapp_accept');
+    } catch {
+      throw failure;
+    }
     const mapped = onError(error);
     if (mapped !== null) return mapped;
-    throw operational(error, client);
+    throw failure;
   }
 }

@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import type { Actor } from '@notesapp/core';
+import { operational, unreachable } from './workspace-store/errors.ts';
 import {
   taskProjection,
   completionProjection,
@@ -16,7 +17,9 @@ export async function openTaskArchive(
   actor: Actor,
   workspaceId: string,
 ): Promise<TaskArchive> {
-  const client = await pool.connect();
+  const client = await pool.connect().catch((error: unknown) => {
+    throw unreachable(error);
+  });
   try {
     await client.query('begin read only');
     await client.query("select set_config('notesapp.account_id', $1, true)", [
@@ -36,19 +39,27 @@ export async function openTaskArchive(
     await client.query('commit');
   } catch (error) {
     client.release(true);
-    throw error;
+    throw operational(error, client);
   }
   let closed = false;
   return {
     async *read() {
-      await client.query('move absolute 0 in export_tasks');
+      await client
+        .query('move absolute 0 in export_tasks')
+        .catch((error: unknown) => {
+          throw operational(error, client);
+        });
       let section = 1;
       let first = true;
       yield Buffer.from('{"tasks":[');
       for (;;) {
-        const page = await client.query<{ section: number; value: string }>(
-          'fetch forward 64 from export_tasks',
-        );
+        const page = await client
+          .query<{ section: number; value: string }>(
+            'fetch forward 64 from export_tasks',
+          )
+          .catch((error: unknown) => {
+            throw operational(error, client);
+          });
         const pieces: string[] = [];
         for (const row of page.rows) {
           if (row.section !== section) {
@@ -72,7 +83,7 @@ export async function openTaskArchive(
         await client.query('close export_tasks');
       } catch (error) {
         client.release(true);
-        throw error;
+        throw operational(error, client);
       }
       client.release();
     },

@@ -37,3 +37,5 @@ post:
       $ref: ../components/responses/RateLimited.yaml
     '500':
       $ref: ../components/responses/ServerError.yaml
+    '503':
+      $ref: ../components/responses/StorageUnavailable.yaml

@@ -436,7 +436,7 @@ export function createExportHandlers(
         close: () => taskArchive?.close(),
       };
     } catch (error) {
-      await taskArchive?.close();
+      await taskArchive?.close().catch(() => undefined);
       throw error;
     }
   }
@@ -503,7 +503,7 @@ export function createExportHandlers(
           headers: archiveHeaders(plan.length, plan.part, plan.next),
         };
       } catch (error) {
-        await plan.close();
+        await plan.close()?.catch(() => undefined);
         throw error;
       }
     },

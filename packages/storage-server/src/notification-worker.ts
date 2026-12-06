@@ -4,7 +4,13 @@ import type {
   NotificationWork,
 } from '@notesapp/core';
 import { notificationWorkerUrl } from './notification-worker-role.ts';
-import { openPool, poolSizes } from './pool.ts';
+import {
+  boundedQuery,
+  defaultQueryTimeoutMs,
+  openPool,
+  poolSizes,
+} from './pool.ts';
+import { operational } from './workspace-store/errors.ts';
 
 export function openNotificationWork(
   runtimeUrl: string,
@@ -13,7 +19,7 @@ export function openNotificationWork(
   const pool = openPool({
     connectionString: notificationWorkerUrl(runtimeUrl),
     max: poolSizes.notifications,
-    connectionTimeoutMillis: 3_000,
+    connectionTimeoutMillis: 1_000,
     statement_timeout: 5_000,
     query_timeout: 8_000,
   });
@@ -69,7 +75,17 @@ export function openNotificationWork(
       );
     },
     async recordReceipt(id: string) {
-      await pool.query('select public.record_notification_receipt($1)', [id]);
+      try {
+        await pool.query(
+          boundedQuery(
+            'select public.record_notification_receipt($1)',
+            defaultQueryTimeoutMs,
+            [id],
+          ),
+        );
+      } catch (error) {
+        throw operational(error);
+      }
     },
     async health() {
       const answer = await pool.query<{ health: NotificationHealth }>(

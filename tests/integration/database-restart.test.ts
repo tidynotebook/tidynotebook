@@ -121,10 +121,14 @@ async function databaseProxy(port: number) {
     },
     stalled: () => stalled,
     stallReplies: () => {
-      for (const [upstream, incoming] of forwarded) {
+      const blocked = [...forwarded];
+      for (const [upstream, incoming] of blocked) {
         upstream.unpipe(incoming);
         upstream.resume();
       }
+      return () => {
+        for (const [, incoming] of blocked) incoming.destroy();
+      };
     },
     close: async () => {
       for (const socket of sockets) socket.destroy();
@@ -300,13 +304,40 @@ await test(
     const warm = await changes(authorization)(AbortSignal.timeout(6000));
     assert.equal(warm.response?.status, 200, JSON.stringify(warm.error));
 
+    const readiness: Request = (signal) => getReadiness({ signal });
+    const session: Request = (signal) => getAuthSession({ headers, signal });
+    const apiKey = changes(authorization);
+    assert.equal((await sample(readiness)).status, 200);
+    assert.equal((await sample(session)).status, 200);
+    const closeStalledSockets = proxy.stallReplies();
+    try {
+      function assertUnavailable(result: Sample): void {
+        assert.equal(result.status, 503);
+        assert.equal(result.code, 'storage_unavailable');
+        assert.ok(result.end - result.start < 1500, JSON.stringify(result));
+      }
+      const requests = Promise.all([sample(session), sample(apiKey)]);
+      const unavailable = await sample(readiness);
+      assert.equal(unavailable.status, 503);
+      assert.equal((await sample(readiness)).status, 200);
+      for (const result of await requests) assertUnavailable(result);
+      assert.equal((await sample(session)).status, 200);
+      // Sync uses an identity connection and a workspace connection in turn.
+      await until('API-key sync to replace stalled connections', async () => {
+        const result = await sample(apiKey);
+        if (result.status === 200) return true;
+        assertUnavailable(result);
+        return false;
+      });
+    } finally {
+      closeStalledSockets();
+    }
+
     const monitors = [
-      monitor('Readiness', 1, (signal) => getReadiness({ signal })),
-      monitor('API key', 2, changes(authorization)),
+      monitor('Readiness', 1, readiness),
+      monitor('API key', 2, apiKey),
       monitor('Browser session', 2, changes(headers)),
-      monitor('Public session endpoint', 1, (signal) =>
-        getAuthSession({ headers, signal }),
-      ),
+      monitor('Public session endpoint', 1, session),
     ];
     for (const { done } of monitors) cleanup.defer(done);
     const lanes = monitors.flatMap(({ name, workers }) =>

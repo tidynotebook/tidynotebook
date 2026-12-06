@@ -27,6 +27,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { PassThrough } from 'node:stream';
 import { crc32 } from 'node:zlib';
+import pg from 'pg';
 import {
   configureClient,
   createFile,
@@ -218,6 +219,49 @@ assert.match(account.data?.accountId ?? '', /^[0-9a-f-]{36}$/);
 const listed = await listWorkspaces({ headers: browser(cookie) });
 const workspaceId = listed.data?.workspaces[0]?.workspaceId ?? '';
 assert.match(workspaceId, /^[0-9a-f-]{36}$/);
+
+await test('workspace export reports a database failure after authorization', async (t) => {
+  for (const statement of [
+    'declare export_tasks',
+    'move absolute 0 in export_tasks',
+    'notesapp_reserve_archive_job',
+  ]) {
+    await t.test(statement, async (context) => {
+      const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+      assert.ok(typeof query === 'function');
+      let failed = false;
+      let cleanupFailed = false;
+      context.mock.method(
+        pg.Client.prototype,
+        'query',
+        function (this: pg.Client, ...args: unknown[]) {
+          const input = args[0];
+          const sql =
+            typeof input === 'string' ? input : readProperty(input, 'text');
+          if (typeof sql === 'string' && sql.includes(statement)) {
+            failed = true;
+            throw Object.assign(new Error('Test connection stopped.'), {
+              code: '57P01',
+            });
+          }
+          if (failed && sql === 'close export_tasks') {
+            cleanupFailed = true;
+            throw new Error('Test cleanup failed.');
+          }
+          return Reflect.apply(query, this, args);
+        },
+      );
+      const result = await exportWorkspace({
+        headers: browser(cookie),
+        path: { workspaceId },
+      });
+      assert.equal(failed, true);
+      assert.equal(cleanupFailed, statement !== 'declare export_tasks');
+      assert.equal(responseOf(result.response).status, 503);
+      assert.equal(readProperty(result.error, 'code'), 'storage_unavailable');
+    });
+  }
+});
 
 /** The identifiers that every write of this test carries. */
 function ids(): { revisionId: string; mutationId: string; deviceId: string } {

@@ -1,10 +1,11 @@
 /** First-run setup and sign-in checks against real databases. */
 import assert from 'node:assert/strict';
+import { createHmac, hkdfSync, randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import pg from 'pg';
 import {
   configureClient,
@@ -14,6 +15,7 @@ import {
   getSetupStatus,
   listFiles,
   listWorkspaces,
+  recordNotificationReceipt,
   signInWithPassword,
 } from '@notesapp/api-client';
 import { bootstrapOwner, createApp, loadServerConfig } from '@notesapp/server';
@@ -253,21 +255,21 @@ await test('no auth answer hands the session token to page script', async () => 
   assert.ok('id' in held && typeof held.id === 'string');
 });
 
-await test('the public session lookup reports a connection failure after rate limiting', async (t) => {
+function stopPoolReads(t: TestContext, statement: string) {
   const query: unknown = Reflect.get(pg.Pool.prototype, 'query');
   assert.ok(typeof query === 'function');
-  t.mock.method(
+  let stopped = 0;
+  const patch = t.mock.method(
     pg.Pool.prototype,
     'query',
     function (this: pg.Pool, ...args: unknown[]) {
-      const config = args[0];
-      if (
-        config !== null &&
-        typeof config === 'object' &&
-        'text' in config &&
-        typeof config.text === 'string' &&
-        config.text.includes('from "auth_session"')
-      ) {
+      const input = args[0];
+      const sql: unknown =
+        input !== null && typeof input === 'object' && 'text' in input
+          ? input.text
+          : input;
+      if (typeof sql === 'string' && sql.includes(statement)) {
+        stopped += 1;
         throw Object.assign(new Error('Test connection stopped.'), {
           code: '57P01',
         });
@@ -275,11 +277,50 @@ await test('the public session lookup reports a connection failure after rate li
       return Reflect.apply(query, this, args);
     },
   );
+  return { stopped: () => stopped, restore: () => patch.mock.restore() };
+}
+
+await test('the public session lookup reports a connection failure after rate limiting', async (t) => {
+  const reads = stopPoolReads(t, 'from "auth_session"');
   const result = await getAuthSession({
     headers: { origin: 'http://127.0.0.1', cookie: ownerCookie },
   });
   assert.equal(responseOf(result.response).status, 503);
   assert.equal(problemCode(result.error), 'storage_unavailable');
+  assert.ok(reads.stopped() > 0);
+});
+
+await test('password sign-in reports a database failure before and after rate limiting', async (t) => {
+  for (const table of ['auth_rate_limit', 'auth_user']) {
+    await t.test(table, async (context) => {
+      const reads = stopPoolReads(context, `from "${table}"`);
+      const logged = context.mock.method(console, 'error', () => {});
+      const result = await signInWithPassword({
+        headers: { origin: 'http://127.0.0.1' },
+        body: { email, password },
+      });
+      assert.ok(reads.stopped() > 0);
+      assert.equal(responseOf(result.response).status, 503);
+      assert.equal(problemCode(result.error), 'storage_unavailable');
+      assert.equal(logged.mock.callCount(), 0);
+    });
+  }
+});
+
+await test('an unrecorded notification receipt can be retried after a database failure', async (t) => {
+  const id = randomUUID();
+  const signingKey = Buffer.from(
+    hkdfSync('sha256', config.authSecret, 'notesapp', 'web push receipt', 32),
+  );
+  const receipt = `${id}.${createHmac('sha256', signingKey).update(id).digest('base64url')}`;
+  const reads = stopPoolReads(t, 'public.record_notification_receipt');
+  const post = () => recordNotificationReceipt({ body: { receipt } });
+  const result = await post();
+  assert.ok(reads.stopped() > 0);
+  assert.equal(responseOf(result.response).status, 503);
+  assert.equal(problemCode(result.error), 'storage_unavailable');
+  reads.restore();
+  assert.equal(responseOf((await post()).response).status, 204);
 });
 
 await test('the bootstrap command refuses to create a second account', async () => {

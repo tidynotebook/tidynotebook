@@ -17,8 +17,9 @@ import {
   type MonthlyUsageStore,
 } from '@notesapp/core';
 import pg from 'pg';
-import { openPool, poolSizes } from './pool.ts';
+import { boundedQuery, openPool, poolSizes } from './pool.ts';
 import { storedUsageOf, usageArrays, usageSubjectOf } from './usage-rows.ts';
+import { operational } from './workspace-store/errors.ts';
 import { defaultConnectionTimeoutMs } from './workspace-store/index.ts';
 
 /** The count of one key and the milliseconds left in its window. */
@@ -264,9 +265,13 @@ export function openCoordination(
           await client.query(`select set_config('lock_timeout', $1, false)`, [
             `${String(serialWaitTimeoutMs)}ms`,
           ]);
-          await client.query('select pg_advisory_lock(hashtext($1)::bigint)', [
-            serialLockName(key),
-          ]);
+          await client.query(
+            boundedQuery(
+              'select pg_advisory_lock(hashtext($1)::bigint)',
+              serialWaitTimeoutMs + 1000,
+              [serialLockName(key)],
+            ),
+          );
         } catch {
           failed = true;
           throw new OperationalError(
@@ -324,20 +329,21 @@ export function openCoordination(
           'unexpected',
           'Tidy Notebook: the disk of an archive job is not a byte count.',
         );
-      const result = await pool.query<{
-        state: unknown;
-        other_disk_bytes: unknown;
-      }>(
-        'select state, other_disk_bytes from notesapp_reserve_archive_job($1, $2, $3, $4, $5, $6)',
-        [
-          id,
-          accountId,
-          Math.max(1, Math.round(ttlMs)),
-          limits.account,
-          limits.installation,
-          diskBytes,
-        ],
-      );
+      const result = await pool
+        .query<{ state: unknown; other_disk_bytes: unknown }>(
+          'select state, other_disk_bytes from notesapp_reserve_archive_job($1, $2, $3, $4, $5, $6)',
+          [
+            id,
+            accountId,
+            Math.max(1, Math.round(ttlMs)),
+            limits.account,
+            limits.installation,
+            diskBytes,
+          ],
+        )
+        .catch((error: unknown) => {
+          throw operational(error);
+        });
       return archiveReservation(result.rows[0] ?? {});
     },
 

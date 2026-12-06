@@ -2696,6 +2696,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
           }
         }
       }
@@ -2811,6 +2814,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
           }
         }
       }
@@ -2926,6 +2932,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
           }
         }
       }
@@ -3041,6 +3050,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
           }
         }
       }

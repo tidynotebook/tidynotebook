@@ -60,6 +60,7 @@ const protocolFailures: Json = {
   '404': problem('The named record does not exist.'),
   '429': problem('Too many attempts. Try again later.'),
   '500': problem('The service failed to complete the request.'),
+  '503': { $ref: '#/components/responses/StorageUnavailable' },
 };
 
 /** The failures of an endpoint that also accepts a request body. */
@@ -76,7 +77,6 @@ const operation = (input: {
   readonly requestBody?: Json;
   readonly success: Json;
   readonly successStatus?: string;
-  readonly failures?: Json;
 }): Json => ({
   operationId: input.id,
   summary: input.summary,
@@ -93,7 +93,6 @@ const operation = (input: {
   responses: {
     [input.successStatus ?? '200']: input.success,
     ...(input.requestBody === undefined ? protocolFailures : bodyFailures),
-    ...input.failures,
   },
 });
 
@@ -351,9 +350,6 @@ export function authContractPaths(): Json {
         description:
           'Reports the session that the request cookie names, or null when ' +
           'there is none.',
-        failures: {
-          '503': { $ref: '#/components/responses/StorageUnavailable' },
-        },
         success: json('The current session, or null.', {
           $ref: '#/components/schemas/AuthCurrentSession',
         }),
