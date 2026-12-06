@@ -50,6 +50,7 @@ export type ArchiveJobLease = ArchiveJobFence & {
    * volume, at the time of the reservation.
    */
   readonly otherDiskBytes: number;
+  readonly signal: AbortSignal;
   readonly confirm: () => Promise<void>;
   readonly release: () => Promise<void>;
 };

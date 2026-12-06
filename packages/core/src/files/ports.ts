@@ -708,7 +708,6 @@ export type SyncPage = {
 /** The unique reservation that authorizes the writes of one archive job. */
 export type ArchiveJobFence = {
   readonly id: string;
-  readonly signal: AbortSignal;
   readonly assertHeld: () => void;
   readonly lost: () => never;
 };

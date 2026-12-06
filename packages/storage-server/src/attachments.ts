@@ -106,7 +106,7 @@ export type AttachmentStore = {
     workspaceId: string,
     objectId: string,
     expectedDigest: string,
-    fence?: ArchiveJobFence,
+    fence?: ArchiveJobFence & { readonly signal: AbortSignal },
   ): Promise<
     | { readonly ok: true; readonly object: AttachmentObjectRecord }
     | {
