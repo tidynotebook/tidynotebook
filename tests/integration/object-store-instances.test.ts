@@ -17,8 +17,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { buffer } from 'node:stream/consumers';
 import test from 'node:test';
 import {
+  completeWorkspaceImport,
   createWorkspace,
   finalizeAttachment,
   getAccount,
@@ -34,6 +36,7 @@ import { bootstrapOwner, createApp, loadServerConfig } from '@notesapp/server';
 import {
   accountImportPrefix,
   attachmentKey,
+  importKey,
   openFileObjectStore,
   type ObjectStore,
 } from '@notesapp/storage-server';
@@ -297,12 +300,38 @@ for (const pair of pairs) {
         )
       ).equals(picture),
     );
-    // The import leaves nothing under staging once it ends.
+    const account = await getAccount({ baseUrl: pair.one.baseUrl, headers });
+    assert.ok(account.data);
+    const { accountId } = account.data;
+    const prefix = `${accountImportPrefix(accountId)}${workspaceId}/`;
+    const uploads: string[] = [];
+    for await (const upload of pair.store.listUploads(prefix))
+      uploads.push(upload.key);
+    assert.equal(uploads.length, 1);
+    const [uploadKey] = uploads;
+    assert.ok(uploadKey);
+    const importId = uploadKey.slice(prefix.length, -'.zip'.length);
+    const key = importKey(workspaceId, accountId, importId);
+    assert.equal(uploadKey, key);
+    const joined = await pair.store.read(key);
+    assert.ok(joined);
+    assert.ok((await buffer(joined)).equals(archive));
+
+    // Both instances can repeat completion. Only the retry source remains.
+    for (const target of [pair.one, pair.two]) {
+      const repeated = await completeWorkspaceImport({
+        baseUrl: target.baseUrl,
+        headers,
+        path: { workspaceId, importId },
+      });
+      assert.equal(responseOf(repeated.response).status, 200);
+      assert.deepEqual(repeated.data, imported.data);
+    }
     const staged: string[] = [];
-    for await (const item of pair.store.list('staging/')) staged.push(item.key);
+    for await (const object of pair.store.list(prefix)) staged.push(object.key);
     assert.deepEqual(
-      staged.filter((key) => key.includes(workspaceId)),
-      [],
+      staged.toSorted(),
+      pair.kind === 's3' ? [key, `${key}.upload`] : [],
     );
   });
 

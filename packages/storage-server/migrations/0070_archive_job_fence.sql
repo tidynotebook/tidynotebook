@@ -83,5 +83,9 @@ CREATE POLICY archive_import_actor ON public.archive_import_results TO notesapp_
 --> statement-breakpoint
 GRANT SELECT, INSERT ON public.archive_import_results TO notesapp_app;
 --> statement-breakpoint
+CREATE TRIGGER archive_import_results_locked_guard
+  BEFORE INSERT ON public.archive_import_results FOR EACH ROW
+  EXECUTE FUNCTION public.notesapp_guard_locked_write('workspace_id', 'workspace');
+--> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_schema_version() RETURNS integer
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$ SELECT 71; $$;
