@@ -17,6 +17,7 @@ export function openNotificationWork(
     max: poolSizes.notifications,
     connectionTimeoutMillis: 1_000,
     statement_timeout: databaseWorkloads.notifications.statementTimeoutMs,
+    lock_timeout: databaseWorkloads.notifications.lockTimeoutMs,
     query_timeout: 8_000,
   });
   return {

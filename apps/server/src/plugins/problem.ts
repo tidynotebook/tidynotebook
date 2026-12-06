@@ -18,6 +18,7 @@ import {
 } from '@notesapp/core';
 import {
   writeRefusalCode,
+  isDatabaseTimeout,
   isDatabaseUnavailable,
   markdownLimitCode,
   WorkspaceUnavailableError,
@@ -26,6 +27,7 @@ import { readProperty } from '../values.ts';
 
 /** Media type of every error response. */
 export const problemMediaType = 'application/problem+json';
+export const storageRetryAfterSeconds = '1';
 
 /** Stable application error codes. Add a code, never reuse one. */
 export type ProblemCode =
@@ -992,7 +994,7 @@ export function classifyError(error: unknown): {
       detail: titles.not_found,
       issues: [],
     };
-  if (isDatabaseUnavailable(error))
+  if (isDatabaseUnavailable(error) || isDatabaseTimeout(error))
     return {
       status: 503,
       code: 'storage_unavailable',

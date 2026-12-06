@@ -40,7 +40,9 @@ export async function openTaskArchive(
       ) records order by section,id`,
       [workspaceId],
     );
+    const cursorReadLimits = await setQueryWorkload(client, 'exportCursor');
     await client.query('commit');
+    await restoreQueryWorkload(client, cursorReadLimits, false);
   } catch (error) {
     client.release(true);
     throw operational(error);

@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import { maxArchiveBytes } from '@notesapp/core';
 
 export const queryTimeoutMarginMs = 150;
 
@@ -7,20 +8,33 @@ export type ServerQueryLimits = {
   readonly lockTimeoutMs?: number;
 };
 
+// A held task cursor can spool one full archive to PostgreSQL's temp volume.
+// Allow two passes at 64 MiB/s, plus 30 seconds for sorting and row conversion.
+const exportCursorTimeoutMs =
+  2 * Math.ceil(maxArchiveBytes / (64 * 1024 * 1024)) * 1000 + 30_000;
+
 export const databaseWorkloads = {
-  standard: { lockTimeoutMs: 0, statementTimeoutMs: 850 },
-  readiness: { lockTimeoutMs: 0, statementTimeoutMs: 250 },
-  notifications: { lockTimeoutMs: 0, statementTimeoutMs: 5000 },
+  standard: { lockTimeoutMs: 650, statementTimeoutMs: 850 },
+  readiness: { lockTimeoutMs: 150, statementTimeoutMs: 250 },
+  notifications: { lockTimeoutMs: 4500, statementTimeoutMs: 5000 },
   workspaceLock: {
     lockTimeoutMs: 4500,
     statementTimeoutMs: 5000,
     fallbackOnly: true,
   },
-  changeset: { lockTimeoutMs: 0, statementTimeoutMs: 5000, fallbackOnly: true },
+  changeset: {
+    lockTimeoutMs: 4500,
+    statementTimeoutMs: 5000,
+    fallbackOnly: true,
+  },
   bulkRead: {
-    lockTimeoutMs: 0,
+    lockTimeoutMs: 9000,
     statementTimeoutMs: 10_000,
     fallbackOnly: true,
+  },
+  exportCursor: {
+    lockTimeoutMs: 9000,
+    statementTimeoutMs: exportCursorTimeoutMs,
   },
   oauth: { lockTimeoutMs: 2000, statementTimeoutMs: 5000 },
   oauthConsentLock: { lockTimeoutMs: 5000, statementTimeoutMs: 5500 },

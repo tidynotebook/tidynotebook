@@ -35,6 +35,7 @@ import {
 } from '@notesapp/api-contract';
 import {
   classifyError,
+  storageRetryAfterSeconds,
   RequestContractError,
   RequestMediaTypeError,
   ResponseContractError,
@@ -992,6 +993,8 @@ function registerProtocol(
                 const classified = classifyError(error);
                 const status =
                   classified.status === 423 ? 403 : classified.status;
+                if (classified.code === 'storage_unavailable')
+                  reply.header('retry-after', storageRetryAfterSeconds);
                 void reply
                   .status(status)
                   .header('content-type', 'application/json')

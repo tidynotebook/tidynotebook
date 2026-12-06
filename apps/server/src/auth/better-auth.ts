@@ -87,6 +87,7 @@ import {
   oauthConsentTransaction,
   oauthConsentClientExists,
   isOAuthGrantLimit,
+  isDatabaseTimeout,
   isDatabaseUnavailable,
   seedOAuthResource,
   authAccount,
@@ -101,7 +102,11 @@ import {
 } from '@notesapp/storage-server';
 import type { ServerConfig } from '../config.ts';
 import type { ProblemCode } from '../plugins/problem.ts';
-import { createProblem, problemMediaType } from '../plugins/problem.ts';
+import {
+  createProblem,
+  problemMediaType,
+  storageRetryAfterSeconds,
+} from '../plugins/problem.ts';
 import type { ProtocolAdapter, ProtocolResult } from '../plugins/register.ts';
 import { noMailer, type Mailer, type MailMessage } from './mail.ts';
 import { passwordChangedMessage, passwordResetMessage } from './messages.ts';
@@ -281,6 +286,7 @@ export function authStorageFailure(
 ): OperationalError | undefined {
   if (
     isDatabaseUnavailable(error) ||
+    isDatabaseTimeout(error) ||
     (error instanceof Response && error.status === 503) ||
     (isAPIError(error) &&
       error.statusCode === 503 &&
@@ -294,7 +300,7 @@ export function rethrowAuthError(error: unknown): never {
 }
 
 function rethrowAuthDatabaseFailure(error: unknown): never {
-  if (isDatabaseUnavailable(error))
+  if (isDatabaseUnavailable(error) || isDatabaseTimeout(error))
     throw APIError.from('SERVICE_UNAVAILABLE', {
       code: storageUnavailableCode,
       message: storageUnavailableMessage,
@@ -1358,6 +1364,9 @@ export function createAuthProtocol(
             };
           const failure = authStorageFailure(error);
           const unavailable = failure !== undefined;
+          const timedOut =
+            isDatabaseTimeout(error) ||
+            (isOperationalError(error) && error.kind === 'timeout');
           if (path === oauthMetadataPath) {
             throw failure ?? error;
           }
@@ -1366,15 +1375,15 @@ export function createAuthProtocol(
             .emit('http.request.failed', {
               operationId:
                 request.routeOptions.config.operationId ?? 'oauth2Authorize',
-              errorName: unavailable
-                ? 'unavailable'
-                : isOperationalError(error)
-                  ? error.kind
-                  : 'unexpected',
+              errorName: timedOut
+                ? 'timeout'
+                : unavailable
+                  ? 'unavailable'
+                  : isOperationalError(error)
+                    ? error.kind
+                    : 'unexpected',
             });
-          const retry =
-            unavailable ||
-            (isOperationalError(error) && error.kind === 'timeout');
+          const retry = unavailable || timedOut;
           return oauthFailure(
             retry ? 'temporarily_unavailable' : 'server_error',
             retry ? 503 : 500,
@@ -1500,6 +1509,8 @@ export function createAuthProtocol(
       if (response.status >= 400) {
         const libraryCode = libraryCodeOf(text);
         const code = authProblemCode(response.status, libraryCode);
+        if (code === 'storage_unavailable')
+          headers.push(['retry-after', storageRetryAfterSeconds]);
         return {
           status: response.status,
           mediaType: problemMediaType,
@@ -1635,13 +1646,16 @@ function basicClientId(value: string | null): string | null {
 
 /** A content-free OAuth refusal. A credential never enters its text. */
 export function oauthFailure(error: string, status = 400): ProtocolResult {
+  const headers: [string, string][] = [
+    ['cache-control', 'no-store'],
+    ['pragma', 'no-cache'],
+  ];
+  if (status === 503 && error === 'temporarily_unavailable')
+    headers.push(['retry-after', storageRetryAfterSeconds]);
   return {
     status,
     mediaType: 'application/json',
-    headers: [
-      ['cache-control', 'no-store'],
-      ['pragma', 'no-cache'],
-    ],
+    headers,
     cookies: [],
     body: { error },
     bytes: null,

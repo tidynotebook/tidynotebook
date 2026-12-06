@@ -43,7 +43,10 @@ const maxTimerMs = 2_147_483_647;
 const checkoutLimits = new WeakMap<pg.ClientBase, ServerQueryLimits>();
 const sessionLimits = new WeakMap<
   pg.ClientBase,
-  ServerQueryLimits & { readonly defaultStatement?: boolean }
+  ServerQueryLimits & {
+    readonly defaultStatement?: boolean;
+    readonly defaultLock?: boolean;
+  }
 >();
 const fallbackStatementLimits = new WeakMap<pg.ClientBase, number>();
 
@@ -66,20 +69,29 @@ export async function setQueryWorkload(
   const previous = { ...session, ...checkoutLimits.get(client) };
   const limits = databaseWorkloads[workload];
   if ('fallbackOnly' in limits) {
+    const currentStatement = previous.statementTimeoutMs ?? 0;
+    const statementTimeoutMs = session?.defaultStatement
+      ? Math.max(currentStatement, limits.statementTimeoutMs)
+      : currentStatement;
+    const lockTimeoutMs =
+      session?.defaultLock && statementTimeoutMs > 1
+        ? Math.min(limits.lockTimeoutMs, statementTimeoutMs - 1)
+        : previous.lockTimeoutMs;
     if (
-      !session?.defaultStatement ||
-      (previous.statementTimeoutMs ?? 0) >= limits.statementTimeoutMs
+      statementTimeoutMs === currentStatement &&
+      lockTimeoutMs === previous.lockTimeoutMs
     )
       return;
-    const lockTimeoutMs = previous.lockTimeoutMs || limits.lockTimeoutMs;
     await applyQueryLimits(
       client,
       {
-        statementTimeoutMs: limits.statementTimeoutMs,
-        ...(lockTimeoutMs < limits.statementTimeoutMs &&
-        lockTimeoutMs !== previous.lockTimeoutMs
-          ? { lockTimeoutMs }
-          : {}),
+        ...(statementTimeoutMs === currentStatement
+          ? {}
+          : { statementTimeoutMs }),
+        ...(lockTimeoutMs === undefined ||
+        lockTimeoutMs === previous.lockTimeoutMs
+          ? {}
+          : { lockTimeoutMs }),
       },
       local,
     );
@@ -130,18 +142,32 @@ function startQueryTimer(timeoutMs: number, expire: () => void): () => void {
 
 async function readSessionLimits(client: pg.ClientBase): Promise<void> {
   // PostgreSQL resolves precedence for startup options, roles and databases.
-  const { statementTimeoutMs: stated, lockTimeoutMs } =
+  const { statementTimeoutMs: stated, lockTimeoutMs: statedLock } =
     await readDatabaseTimeouts(client);
   const statementTimeoutMs =
     stated ||
     (fallbackStatementLimits.get(client) ??
       defaultQueryTimeoutMs - queryTimeoutMarginMs);
-  if (stated === 0)
-    await writeDatabaseTimeouts(client, { statementTimeoutMs }, false);
+  const lockTimeoutMs =
+    statedLock ||
+    Math.min(
+      databaseWorkloads.standard.lockTimeoutMs,
+      Math.max(statementTimeoutMs - 1, 1),
+    );
+  if (stated === 0 || statedLock === 0)
+    await writeDatabaseTimeouts(
+      client,
+      {
+        ...(stated === 0 ? { statementTimeoutMs } : {}),
+        ...(statedLock === 0 ? { lockTimeoutMs } : {}),
+      },
+      false,
+    );
   sessionLimits.set(client, {
     statementTimeoutMs,
     defaultStatement: stated === 0,
     lockTimeoutMs,
+    defaultLock: statedLock === 0,
   });
 }
 

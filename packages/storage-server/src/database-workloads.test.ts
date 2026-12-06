@@ -10,7 +10,7 @@ import {
 await test('every database workload orders its lock, statement and client limits', () => {
   for (const [name, limits] of Object.entries(databaseWorkloads)) {
     assert.ok(
-      Number.isInteger(limits.lockTimeoutMs) && limits.lockTimeoutMs >= 0,
+      Number.isInteger(limits.lockTimeoutMs) && limits.lockTimeoutMs > 0,
       name,
     );
     assert.ok(Number.isInteger(limits.statementTimeoutMs), name);

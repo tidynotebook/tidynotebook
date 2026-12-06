@@ -183,6 +183,10 @@ export function isDatabaseUnavailable(value: unknown): boolean {
   return kind === 'unavailable' || kind === 'capacity';
 }
 
+export function isDatabaseTimeout(value: unknown): boolean {
+  return failureKind(writeRefusalCode(value) ?? '') === 'timeout';
+}
+
 /** Wraps an unexpected failure as an infrastructure failure. */
 export function operational(value: unknown): OperationalError {
   if (value instanceof OperationalError) return value;

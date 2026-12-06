@@ -105,6 +105,7 @@ import {
   classifyError,
   createProblem,
   problemMediaType,
+  storageRetryAfterSeconds,
   AttemptsExceededError,
 } from './plugins/problem.ts';
 import {
@@ -655,6 +656,8 @@ export async function createAppWithHandlers(
         operationId: id ?? null,
         errorName: errorName(error),
       });
+    if (code === 'storage_unavailable')
+      reply.header('retry-after', storageRetryAfterSeconds);
     if (await answerProtocolError(request, reply, status)) return;
     await reply
       .status(status)

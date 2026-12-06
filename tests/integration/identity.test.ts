@@ -281,6 +281,7 @@ function stopQueries(
   t: TestContext,
   statement: string,
   target: 'pool' | 'client' = 'pool',
+  code = '57P01',
 ) {
   const prototype = target === 'pool' ? pg.Pool.prototype : pg.Client.prototype;
   const query: unknown = Reflect.get(prototype, 'query');
@@ -297,9 +298,7 @@ function stopQueries(
           : input;
       if (typeof sql === 'string' && sql.includes(statement)) {
         stopped += 1;
-        throw Object.assign(new Error('Test connection stopped.'), {
-          code: '57P01',
-        });
+        throw Object.assign(new Error('Test database query failed.'), { code });
       }
       return Reflect.apply(query, this, args);
     },
@@ -332,6 +331,42 @@ await test('password sign-in reports a database failure before and after rate li
       assert.equal(logged.mock.callCount(), 0);
     });
   }
+});
+
+await test('a locked sign-in rate-limit row returns a retryable storage error', async () => {
+  const request = () =>
+    signInWithPassword({
+      headers: { origin: config.origin },
+      body: { email, password },
+      signal: AbortSignal.timeout(5000),
+    });
+  const maintenance = await openSession(database.migrationUrl);
+  try {
+    await maintenance.query('begin');
+    const locked = await maintenance.query(
+      `select id from public.auth_rate_limit where key like '%/sign-in/email' for update`,
+    );
+    assert.ok(locked.length > 0);
+    const refused = await request();
+    assert.equal(responseOf(refused.response).status, 503);
+    assert.equal(problemCode(refused.error), 'storage_unavailable');
+    assert.equal(responseOf(refused.response).headers.get('retry-after'), '1');
+  } finally {
+    await maintenance.close();
+  }
+  assert.equal(responseOf((await request()).response).status, 200);
+});
+
+await test('a statement timeout after rate limiting is retryable', async (t) => {
+  const reads = stopQueries(t, 'from "auth_user"', 'pool', '57014');
+  const result = await signInWithPassword({
+    headers: { origin: config.origin },
+    body: { email, password },
+  });
+  assert.ok(reads.stopped() > 0);
+  assert.equal(responseOf(result.response).status, 503);
+  assert.equal(problemCode(result.error), 'storage_unavailable');
+  assert.equal(responseOf(result.response).headers.get('retry-after'), '1');
 });
 
 await test('an unrecorded notification receipt can be retried after a database failure', async (t) => {

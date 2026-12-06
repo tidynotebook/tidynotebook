@@ -331,7 +331,7 @@ await test('a database disconnect aborts a workspace export after it starts stre
   }
 });
 
-await test('an export cursor can take more than one second to materialize', async (t) => {
+await test('an export cursor can take more than ten seconds to materialize', async (t) => {
   const query: unknown = Reflect.get(pg.Client.prototype, 'query');
   assert.ok(typeof query === 'function');
   const cursorClients = new WeakSet<pg.Client>();
@@ -346,7 +346,7 @@ await test('an export cursor can take more than one second to materialize', asyn
       if (sql === 'commit' && cursorClients.delete(this)) {
         materialized = true;
         return Reflect.apply(query, this, [
-          'select pg_sleep(1.1); commit',
+          'select pg_sleep(10.2); commit',
           ...args.slice(1),
         ]);
       }
@@ -356,6 +356,7 @@ await test('an export cursor can take more than one second to materialize', asyn
   const result = await exportWorkspace({
     headers: browser(cookie),
     path: { workspaceId },
+    signal: AbortSignal.timeout(20_000),
   });
   assert.equal(materialized, true);
   assert.equal(
