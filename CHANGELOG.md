@@ -7,13 +7,15 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.35.9 - 2026-12-07
+
 ### Fixed
 
-- Return the saved result when a client retries a completed import.
+- Stop archive transfers if the server loses their reservation. Resume an interrupted import from its last saved batch when the client retries with the same upload. Return the saved result if the import already finished. ([PR 842](https://github.com/tidynotebook/tidynotebook/pull/842))
 
 ### Operator changes
 
-- For a multi-replica rollout to schema 71, set `NOTESAPP_ARCHIVE_INTAKE_V2=off` on the new replicas, then set it to `on` after all replicas run the new version.
+- Core requires schema 71. Apply migration `0070` before switching traffic. For a multi-replica upgrade, set `NOTESAPP_ARCHIVE_INTAKE_V2=off` on the new replicas. After all replicas run v0.35.9, set `NOTESAPP_ARCHIVE_INTAKE_V2=on`. ([PR 842](https://github.com/tidynotebook/tidynotebook/pull/842))
 
 ## 0.35.8 - 2026-12-06
 
