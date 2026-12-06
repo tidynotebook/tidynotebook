@@ -45,7 +45,12 @@ import {
 import { createHash, randomUUID } from 'node:crypto';
 import { s3CallKind, type ObjectCallCounter } from './calls.ts';
 import { exactLength } from './exact-length.ts';
-import { isObjectKey, isObjectPrefix, probeKey } from './keys.ts';
+import {
+  isObjectKey,
+  isObjectPrefix,
+  probeKey,
+  uploadMarkerSuffix,
+} from './keys.ts';
 import { createWriteProbe } from './write-probe.ts';
 import type {
   ObjectStore,
@@ -106,7 +111,6 @@ const silentLogger = {
 };
 
 /** The suffix of the marker of an open upload. */
-const uploadMarker = '.upload';
 
 function multipartTag(parts: readonly StoredPart[]): string | null {
   const digest = createHash('md5');
@@ -304,7 +308,7 @@ export function openS3ObjectStore(
     let text: string;
     try {
       const answer = await client.send(
-        new GetObjectCommand({ Bucket, Key: `${key}${uploadMarker}` }),
+        new GetObjectCommand({ Bucket, Key: `${key}${uploadMarkerSuffix}` }),
         signal && { abortSignal: signal },
       );
       if (signal && answer.Body instanceof Readable)
@@ -349,7 +353,7 @@ export function openS3ObjectStore(
     await client.send(
       new DeleteObjectCommand({
         Bucket,
-        Key: `${checkedKey(key)}${uploadMarker}`,
+        Key: `${checkedKey(key)}${uploadMarkerSuffix}`,
       }),
       signal && { abortSignal: signal },
     );
@@ -542,7 +546,7 @@ export function openS3ObjectStore(
         await client.send(
           new PutObjectCommand({
             Bucket,
-            Key: `${key}${uploadMarker}`,
+            Key: `${key}${uploadMarkerSuffix}`,
             Body: marker,
             ContentLength: Buffer.byteLength(marker),
           }),
@@ -697,9 +701,9 @@ export function openS3ObjectStore(
 
     async *listUploads(prefix): AsyncGenerator<PendingUpload> {
       for await (const item of objectsUnder(checkedPrefix(prefix)))
-        if (item.key.endsWith(uploadMarker))
+        if (item.key.endsWith(uploadMarkerSuffix))
           yield {
-            key: item.key.slice(0, -uploadMarker.length),
+            key: item.key.slice(0, -uploadMarkerSuffix.length),
             startedAt: item.modifiedAt,
           };
     },

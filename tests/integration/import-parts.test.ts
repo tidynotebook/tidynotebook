@@ -67,9 +67,14 @@ import {
   openIdentityStore,
   openWorkspaceStore,
   provisionAccounts,
+  provisionWorkspace,
   type ObjectStore,
 } from '@notesapp/storage-server';
-import { createDisposableDatabase, memberActor } from './support/database.ts';
+import {
+  createDisposableDatabase,
+  memberActor,
+  openSession,
+} from './support/database.ts';
 import { firstSave } from './support/documents.ts';
 import { startTestServer } from './support/server.ts';
 import { readArchive, storedArchive } from './support/zip.ts';
@@ -346,6 +351,131 @@ await test('a start also clears an unregistered upload from a workspace erased o
     JSON.stringify(opened.error),
   );
   assert.equal(await files.listParts(key), null);
+});
+
+async function uploadsOfRemovedOwner(
+  t: TestContext,
+  count: number,
+  recorded: boolean,
+): Promise<readonly string[]> {
+  const ownerId = randomUUID();
+  await provisionAccounts(database.migrationUrl, [ownerId]);
+  const admin = new pg.Pool({ connectionString: database.migrationUrl });
+  const owner = await openSession(database.runtimeUrl, ownerId);
+  t.after(async () => {
+    await owner.close();
+    await admin.end();
+  });
+  const keys: string[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const space = randomUUID();
+    await provisionWorkspace(database.migrationUrl, {
+      workspaceId: space,
+      name: 'Workspace of removed account',
+      members: [{ accountId: ownerId, role: 'owner' }],
+    });
+    const key = importKey(space, ownerId, randomUUID());
+    await files.startUpload(key, 1);
+    assert.equal(await files.writePart(key, 1, Readable.from(['x']), 1), true);
+    if (recorded) {
+      await admin.query(
+        `insert into public.archive_import_deletes (workspace_id, account_id, object_key, action, due_at)
+         values ($1, $2, $3, 'session', clock_timestamp() + interval '24 hours')`,
+        [space, ownerId, key],
+      );
+    }
+    keys.push(key);
+  }
+  await owner.query('select public.notesapp_remove_account($1)', [ownerId]);
+  return keys;
+}
+
+await test('a start with little disk space drains due uploads of another account', async (t) => {
+  const keys = await uploadsOfRemovedOwner(t, 2, true);
+  const due = await coordination.dueArchiveDeletes(new Date());
+  for (const key of keys) {
+    assert.ok(
+      due.some((entry) => entry.key === key && entry.action === 'session'),
+    );
+    assert.equal((await files.listParts(key))?.length, 1);
+  }
+  t.mock.method(objects, 'room', async () => {
+    const remaining = await Promise.all(
+      keys.map((key) => files.listParts(key)),
+    );
+    return (
+      archiveDiskReserveBytes +
+      (remaining.every((parts) => parts === null) ? 1 : 0)
+    );
+  });
+  const opened = await start(1);
+  assert.equal(
+    responseOf(opened.response).status,
+    201,
+    JSON.stringify(opened.error),
+  );
+  for (const key of keys) assert.equal(await files.listParts(key), null);
+});
+
+await test('scheduled cleanup queues unrecorded orphan and expired uploads before deleting them', async (t) => {
+  const [orphan] = await uploadsOfRemovedOwner(t, 1, false);
+  assert.ok(orphan);
+  const expired = importKey(workspaceId, accountId, randomUUID());
+  const fresh = importKey(workspaceId, accountId, randomUUID());
+  for (const key of [expired, fresh]) {
+    await files.startUpload(key, 1);
+    assert.equal(await files.writePart(key, 1, Readable.from(['x']), 1), true);
+  }
+  const now = new Date();
+  assert.ok(
+    !(await coordination.dueArchiveDeletes(now)).some(
+      (entry) => entry.key === orphan,
+    ),
+  );
+  t.mock.method(objects, 'listUploads', async function* (prefix: string) {
+    for await (const item of files.listUploads(prefix)) {
+      yield item.key === expired
+        ? { ...item, startedAt: new Date(now.getTime() - 25 * 60 * 60 * 1_000) }
+        : item;
+    }
+  });
+  const remove = t.mock.method(
+    objects,
+    'abortUploadSession',
+    async (key: string) => {
+      if (key === orphan) throw new Error('The object store is not available.');
+      await files.abortUploadSession(key, null);
+    },
+  );
+  const cleanup = createObjectCleanup(
+    objects,
+    join(storageRoot, 'tmp'),
+    coordination,
+  );
+  await cleanup(now);
+  assert.deepEqual(
+    new Set(remove.mock.calls.map((call) => call.arguments[0])),
+    new Set([orphan, expired]),
+  );
+  assert.equal(await files.listParts(expired), null);
+  assert.equal((await files.listParts(fresh))?.length, 1);
+  assert.equal((await files.listParts(orphan))?.length, 1);
+  const later = new Date(now.getTime() + 2 * 60 * 60 * 1_000);
+  assert.ok(
+    (await coordination.dueArchiveDeletes(later)).some(
+      (entry) => entry.key === orphan && entry.action === 'session',
+    ),
+  );
+
+  t.mock.restoreAll();
+  await cleanup(later);
+  assert.equal(await files.listParts(orphan), null);
+  assert.equal((await files.listParts(fresh))?.length, 1);
+  assert.ok(
+    !(await coordination.dueArchiveDeletes(later)).some(
+      (entry) => entry.key === orphan,
+    ),
+  );
 });
 
 await test('a closed upload refuses parts even when its storage cleanup failed', async (t) => {

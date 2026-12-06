@@ -57,6 +57,7 @@ export {
 } from './attachments.ts';
 export {
   accountImportPrefix,
+  archiveImportPrefix,
   attachmentKey,
   BodyLengthError,
   importIntakeFromKey,
@@ -79,6 +80,7 @@ export {
   removeStaleObjects,
   deleteArchiveObject,
   type ArchiveDelete,
+  type ArchiveIntakeCandidate,
   stagingKey,
   stagingLifetimeMs,
   stagingPrefix,

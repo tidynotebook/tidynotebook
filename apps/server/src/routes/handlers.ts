@@ -126,23 +126,18 @@ function missingAttachmentStore(): AttachmentStore {
 }
 
 function missingArchiveJobs(): ArchiveJobs {
+  const unavailable = () =>
+    Promise.reject(
+      new Error('Tidy Notebook: the server was built without archive jobs.'),
+    );
   return {
-    finishArchiveDelete: () =>
-      Promise.reject(
-        new Error('Tidy Notebook: the server was built without archive jobs.'),
-      ),
-    queueOrphanedArchiveIntake: () =>
-      Promise.reject(
-        new Error('Tidy Notebook: the server was built without archive jobs.'),
-      ),
-    reserve: () =>
-      Promise.reject(
-        new Error('Tidy Notebook: the server was built without archive jobs.'),
-      ),
-    serializeImportStart: () =>
-      Promise.reject(
-        new Error('Tidy Notebook: the server was built without archive jobs.'),
-      ),
+    dueArchiveDeletes: unavailable,
+    finishArchiveDelete: unavailable,
+    retryArchiveDelete: unavailable,
+    runObjectCleanup: unavailable,
+    queueOrphanedArchiveIntake: unavailable,
+    reserve: unavailable,
+    serializeImportStart: unavailable,
   };
 }
 

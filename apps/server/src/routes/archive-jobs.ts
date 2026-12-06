@@ -71,7 +71,10 @@ export type ArchiveJobLease = ArchiveJobFence & {
  * body of an import, and nothing for an export.
  */
 export type ArchiveJobs = {
+  readonly dueArchiveDeletes: CoordinationHandle['dueArchiveDeletes'];
   readonly finishArchiveDelete: (entry: ArchiveDelete) => Promise<void>;
+  readonly retryArchiveDelete: CoordinationHandle['retryArchiveDelete'];
+  readonly runObjectCleanup: (run: () => Promise<void>) => Promise<boolean>;
   readonly queueOrphanedArchiveIntake: CoordinationHandle['queueOrphanedArchiveIntake'];
   readonly reserve: (
     accountId: string,
@@ -92,13 +95,20 @@ export function coordinatedArchiveJobs(
     | 'renewArchiveJob'
     | 'releaseArchiveJob'
     | 'withArchiveJobFence'
+    | 'dueArchiveDeletes'
     | 'finishArchiveDelete'
+    | 'retryArchiveDelete'
+    | 'runExclusive'
     | 'queueOrphanedArchiveIntake'
     | 'runSerialized'
   >,
 ): ArchiveJobs {
   return {
+    dueArchiveDeletes: (now) => coordination.dueArchiveDeletes(now),
     finishArchiveDelete: (entry) => coordination.finishArchiveDelete(entry),
+    retryArchiveDelete: (entry, now) =>
+      coordination.retryArchiveDelete(entry, now),
+    runObjectCleanup: (run) => coordination.runExclusive('objects', run),
     queueOrphanedArchiveIntake: (...args) =>
       coordination.queueOrphanedArchiveIntake(...args),
     async serializeImportStart(accountId, run) {

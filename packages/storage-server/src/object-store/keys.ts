@@ -10,6 +10,8 @@
 
 /** The prefix of every staged object and every open upload. */
 export const stagingPrefix = 'staging/';
+export const archiveImportPrefix = `${stagingPrefix}imports/`;
+export const uploadMarkerSuffix = '.upload';
 
 /**
  * The prefix of the objects that a readiness probe writes and removes at
@@ -48,7 +50,7 @@ export function legacyStagingKey(objectId: string): string {
 
 /** The prefix of every import of one account, in every workspace. */
 export function accountImportPrefix(accountId: string): string {
-  return `${stagingPrefix}imports/${uuid(accountId)}/`;
+  return `${archiveImportPrefix}${uuid(accountId)}/`;
 }
 
 /**
@@ -67,21 +69,27 @@ export function importKey(
 }
 
 export function importIntakeFromKey(
-  accountId: string,
   key: string,
-): { readonly workspaceId: string; readonly importId: string } | null {
-  const prefix = accountImportPrefix(accountId);
-  if (!key.startsWith(prefix)) return null;
-  const [workspaceId, importId] = key.slice(prefix.length).split(/[/.]/);
+): {
+  readonly accountId: string;
+  readonly workspaceId: string;
+  readonly importId: string;
+} | null {
+  if (!key.startsWith(archiveImportPrefix)) return null;
+  const [accountId, workspaceId, importId] = key
+    .slice(archiveImportPrefix.length)
+    .split(/[/.]/);
   if (
+    accountId === undefined ||
     workspaceId === undefined ||
     importId === undefined ||
+    !uuidPattern.test(accountId) ||
     !uuidPattern.test(workspaceId) ||
     !uuidPattern.test(importId) ||
     key !== importKey(workspaceId, accountId, importId)
   )
     return null;
-  return { workspaceId, importId };
+  return { accountId, workspaceId, importId };
 }
 
 export function importAttemptPrefix(

@@ -19,7 +19,10 @@ import {
 } from '@notesapp/core';
 import pg from 'pg';
 import { assertArchiveJobFence } from './archive-job-fence.ts';
-import type { ArchiveDelete } from './object-store/cleanup.ts';
+import type {
+  ArchiveDelete,
+  ArchiveIntakeCandidate,
+} from './object-store/cleanup.ts';
 import {
   databaseWorkloads,
   type ServerQueryLimits,
@@ -119,6 +122,10 @@ export type CoordinationHandle = MonthlyUsageStore & {
     }) => Promise<void>,
   ): Promise<void>;
   dueArchiveDeletes(now: Date): Promise<readonly ArchiveDelete[]>;
+  queueExpiredArchiveIntakes(
+    intakes: readonly ArchiveIntakeCandidate[],
+    now: Date,
+  ): Promise<void>;
   queueOrphanedArchiveIntake(
     accountId: string,
     workspaceId: string,
@@ -487,6 +494,14 @@ export function openCoordination(
         [now],
       );
       return result.rows;
+    },
+
+    async queueExpiredArchiveIntakes(intakes, now) {
+      if (intakes.length === 0) return;
+      await query(
+        'select public.notesapp_queue_expired_archive_intakes($1, $2)',
+        [JSON.stringify(intakes), now],
+      );
     },
 
     async queueOrphanedArchiveIntake(

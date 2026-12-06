@@ -27,6 +27,7 @@ export {
 } from './calls.ts';
 export {
   accountImportPrefix,
+  archiveImportPrefix,
   attachmentKey,
   importIntakeFromKey,
   importKey,
@@ -44,6 +45,7 @@ export {
   removeStaleObjects,
   deleteArchiveObject,
   type ArchiveDelete,
+  type ArchiveIntakeCandidate,
   stagingLifetimeMs,
   type StaleObjectsRemoved,
 } from './cleanup.ts';

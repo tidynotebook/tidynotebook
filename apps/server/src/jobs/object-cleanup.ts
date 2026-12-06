@@ -1,25 +1,21 @@
 /**
- * The daily cleanup of the object store (record 0192).
+ * The cleanup of the object store (record 0192).
  *
- * It removes each staged upload and each import that nobody finished, older
- * than one day, with `removeStaleObjects` of the storage package, for the
- * file store and an S3 store alike. It also removes each file older than one
- * day from the folder of the files of one request, `routes/scratch.ts`: a
- * file that a process left there when it stopped in the middle of a request,
- * a file that the file store wrote before it moved it into place, and an
- * upload that the file store staged there before record 0192.
- *
- * The hourly run of `app.ts` calls it, and it does its work once a day in
- * each process: a listing of an S3 store is a call that costs, and nothing
- * it removes is younger than a day.
+ * The hourly run of `app.ts` scans a page of archive intakes and drains the
+ * archive outbox. Once a day it removes other staged objects and scratch
+ * files older than one day, including files left by interrupted requests.
  */
+import { addAbortListener } from 'node:events';
 import { readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
+  archiveImportPrefix,
+  importIntakeFromKey,
   removeStaleObjects,
   deleteArchiveObject,
   stagingLifetimeMs,
   type CoordinationHandle,
+  type ArchiveIntakeCandidate,
   type ObjectStore,
   type StaleObjectsRemoved,
 } from '@notesapp/storage-server';
@@ -27,6 +23,106 @@ import {
 /** How often one process lists the store. */
 export const objectCleanupIntervalMs = 24 * 60 * 60 * 1000;
 const archiveDeleteBudgetMs = 60_000;
+const archiveScanBudgetMs = 2_000;
+const archiveScanEntries = 100;
+
+export type ArchiveDeleteQueue = Pick<
+  CoordinationHandle,
+  'dueArchiveDeletes' | 'finishArchiveDelete' | 'retryArchiveDelete'
+>;
+
+async function beforeAbort<T>(
+  signal: AbortSignal,
+  work: Promise<T>,
+): Promise<T | undefined> {
+  const stopped = Promise.withResolvers<undefined>();
+  using _cancel = addAbortListener(signal, () => stopped.resolve(undefined));
+  return Promise.race([work, stopped.promise]);
+}
+
+export async function drainArchiveDeletes(
+  objects: ObjectStore,
+  pending: ArchiveDeleteQueue,
+  options: {
+    readonly now: Date;
+    readonly budgetMs: number;
+    readonly maxEntries?: number;
+    readonly reportFailure?: (() => void) | undefined;
+  },
+): Promise<void> {
+  const { now, budgetMs, maxEntries = Infinity, reportFailure } = options;
+  const signal = AbortSignal.timeout(budgetMs);
+  const deadline = performance.now() + budgetMs;
+  let remaining = maxEntries;
+  const canRun = () =>
+    !signal.aborted && remaining > 0 && performance.now() < deadline;
+  async function drain(): Promise<void> {
+    while (canRun()) {
+      const due = await pending.dueArchiveDeletes(now);
+      if (due.length === 0) return;
+      for (const entry of due) {
+        if (!canRun()) return;
+        remaining -= 1;
+        try {
+          await deleteArchiveObject(objects, entry);
+          if (signal.aborted) return;
+          await pending.finishArchiveDelete(entry);
+        } catch {
+          if (signal.aborted) return;
+          reportFailure?.();
+          await pending.retryArchiveDelete(entry, now);
+        }
+      }
+    }
+  }
+  await beforeAbort(signal, drain());
+}
+
+async function* listArchiveIntakes(
+  objects: ObjectStore,
+): AsyncGenerator<ArchiveIntakeCandidate | null> {
+  for await (const upload of objects.listUploads(archiveImportPrefix)) {
+    const intake = importIntakeFromKey(upload.key);
+    yield intake && { ...intake, observedAt: upload.startedAt };
+  }
+  for await (const item of objects.list(archiveImportPrefix)) {
+    const intake = importIntakeFromKey(item.key);
+    yield intake && { ...intake, observedAt: item.modifiedAt };
+  }
+}
+
+function createArchiveIntakeSweep(
+  objects: ObjectStore,
+  queue: CoordinationHandle['queueExpiredArchiveIntakes'],
+) {
+  let scan = listArchiveIntakes(objects);
+  let reading: ReturnType<typeof scan.next> | undefined;
+  return async (now: Date): Promise<void> => {
+    const signal = AbortSignal.timeout(archiveScanBudgetMs);
+    const batch: ArchiveIntakeCandidate[] = [];
+    try {
+      for (
+        let index = 0;
+        index < archiveScanEntries && !signal.aborted;
+        index += 1
+      ) {
+        const next = await beforeAbort(signal, (reading ??= scan.next()));
+        if (next === undefined) break;
+        reading = undefined;
+        if (next.done) {
+          scan = listArchiveIntakes(objects);
+          break;
+        }
+        if (next.value) batch.push(next.value);
+      }
+    } catch (error) {
+      reading = undefined;
+      scan = listArchiveIntakes(objects);
+      throw error;
+    }
+    await queue(batch, now);
+  };
+}
 
 /** What one run removed. */
 export type ObjectCleanupRun = StaleObjectsRemoved & {
@@ -72,34 +168,28 @@ export async function removeStaleFiles(
 export function createObjectCleanup(
   objects: ObjectStore,
   scratch: string,
-  pending?: Pick<
-    CoordinationHandle,
-    'dueArchiveDeletes' | 'finishArchiveDelete' | 'retryArchiveDelete'
-  >,
+  pending?: ArchiveDeleteQueue &
+    Pick<CoordinationHandle, 'queueExpiredArchiveIntakes'>,
   reportFailure?: () => void,
 ): (now?: Date) => Promise<ObjectCleanupRun | null> {
   let lastRun: number | null = null;
+  const sweep =
+    pending &&
+    createArchiveIntakeSweep(objects, (intakes, now) =>
+      pending.queueExpiredArchiveIntakes(intakes, now),
+    );
   return async (now = new Date()) => {
     if (pending) {
-      const deadline = performance.now() + archiveDeleteBudgetMs;
-      drain: while (performance.now() < deadline) {
-        const due = await pending.dueArchiveDeletes(now);
-        if (due.length === 0) break;
-        for (const entry of due) {
-          if (performance.now() >= deadline) break drain;
-          try {
-            await deleteArchiveObject(objects, entry);
-            await pending.finishArchiveDelete(entry);
-          } catch {
-            reportFailure?.();
-            await pending.retryArchiveDelete(entry, now);
-          }
-        }
-      }
+      await sweep?.(now).catch(() => reportFailure?.());
+      await drainArchiveDeletes(objects, pending, {
+        now,
+        budgetMs: archiveDeleteBudgetMs,
+        reportFailure,
+      });
     }
     if (lastRun !== null && now.getTime() - lastRun < objectCleanupIntervalMs)
       return null;
-    const removed = await removeStaleObjects(objects, now);
+    const removed = await removeStaleObjects(objects, now, sweep !== undefined);
     const files = await removeStaleFiles(
       scratch,
       new Date(now.getTime() - stagingLifetimeMs),

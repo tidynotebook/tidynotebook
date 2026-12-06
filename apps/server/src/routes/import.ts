@@ -100,6 +100,7 @@ import {
 } from '@notesapp/storage-server';
 import { requireActor } from '../auth/actor.ts';
 import { inspectImage } from '../jobs/inspect-image.ts';
+import { drainArchiveDeletes } from '../jobs/object-cleanup.ts';
 import { watchBodyIdle } from '../plugins/body-idle-timeout.ts';
 import {
   ArchiveRefusedError,
@@ -923,6 +924,30 @@ async function checkStoreRoom(
   if (room !== null && room - archiveDiskReserveBytes < bytes) throw noRoom();
 }
 
+async function checkImportStartRoom(
+  attachments: AttachmentStore,
+  bytes: number,
+  jobs: ArchiveJobs,
+  reportFailure: () => void,
+): Promise<void> {
+  try {
+    await checkStoreRoom(attachments, bytes);
+  } catch (error) {
+    if (!(error instanceof StorageFullError)) throw error;
+    await jobs
+      .runObjectCleanup(() =>
+        drainArchiveDeletes(attachments.objects, jobs, {
+          now: new Date(),
+          budgetMs: 2_000,
+          maxEntries: 16,
+          reportFailure,
+        }),
+      )
+      .catch(reportFailure);
+    await checkStoreRoom(attachments, bytes);
+  }
+}
+
 async function retireAccountImports(
   store: WorkspaceStore,
   objects: ObjectStore,
@@ -944,8 +969,8 @@ async function retireAccountImports(
   }
   const retired: { key: string; attemptPrefix: string }[] = [];
   for (const key of keys) {
-    const intake = importIntakeFromKey(accountId, key);
-    if (intake === null) continue;
+    const intake = importIntakeFromKey(key);
+    if (intake === null || intake.accountId !== accountId) continue;
     const { workspaceId, importId } = intake;
     lease.assertHeld();
     const sessionId = await objects.uploadSession(key, lease.signal);
@@ -1244,18 +1269,30 @@ export function createImportHandlers(
             );
             let starting = false;
             try {
+              if (retired.length > 0) {
+                await lease.withFence(async (assertHeld, finishDelete) => {
+                  for (const { key: prior, attemptPrefix } of retired) {
+                    await removeRetiredIntake(
+                      objects,
+                      prior,
+                      assertHeld,
+                      finishDelete,
+                    );
+                    await removeImportObjects(
+                      objects,
+                      attemptPrefix,
+                      assertHeld,
+                    );
+                  }
+                });
+              }
+              await checkImportStartRoom(attachments, size, jobs, () => {
+                request.log.warn(
+                  'The server could not finish archive storage cleanup.',
+                );
+              });
               let sessionId: string | null = null;
-              await lease.withFence(async (assertHeld, finishDelete) => {
-                for (const { key: prior, attemptPrefix } of retired) {
-                  await removeRetiredIntake(
-                    objects,
-                    prior,
-                    assertHeld,
-                    finishDelete,
-                  );
-                  await removeImportObjects(objects, attemptPrefix, assertHeld);
-                }
-                await checkStoreRoom(attachments, size);
+              await lease.withFence(async (assertHeld) => {
                 assertHeld();
                 starting = true;
                 await objects.startUpload(key, size);
