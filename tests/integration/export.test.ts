@@ -367,6 +367,8 @@ await test('an export cursor can take more than ten seconds to materialize', asy
 });
 
 await test('PostgreSQL stops an export that exceeds the held cursor budget', async (t) => {
+  const observer = await openSession(database.migrationUrl);
+  t.after(() => observer.close());
   const query: unknown = Reflect.get(pg.Client.prototype, 'query');
   assert.ok(typeof query === 'function');
   let backendPid: unknown;
@@ -402,18 +404,12 @@ await test('PostgreSQL stops an export that exceeds the held cursor budget', asy
   assert.match(JSON.stringify(result.error), /storage_unavailable/);
   assert.ok(response.headers.has('retry-after'));
   assert.equal(typeof backendPid, 'number');
-  const observer = await openSession(database.migrationUrl);
-  try {
-    assert.deepEqual(
-      await observer.query(
-        "select pid from pg_stat_activity where pid = $1 and wait_event = 'PgSleep'",
-        [backendPid],
-      ),
-      [],
-    );
-  } finally {
-    await observer.close();
-  }
+  assert.deepEqual(
+    await observer.query('select pid from pg_stat_activity where pid = $1', [
+      backendPid,
+    ]),
+    [],
+  );
 });
 
 /** The identifiers that every write of this test carries. */
