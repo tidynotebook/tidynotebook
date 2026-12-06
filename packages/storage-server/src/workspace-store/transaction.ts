@@ -100,6 +100,12 @@ export async function runTransaction<Built, T>(
     const db = drizzle({ client });
     try {
       await client.query('begin');
+      if (options.archiveFence)
+        await assertArchiveJobFence(
+          client,
+          actor.accountId,
+          options.archiveFence,
+        );
       // A snapshot capture reads the files and the high-water cursor from
       // one stable view, so concurrent commits land after its cursor.
       if (options.isolation === 'repeatable-read') {
@@ -147,19 +153,7 @@ export async function runTransaction<Built, T>(
       if (seen.rowCount === 0) {
         throw new WorkspaceUnavailableError(workspaceId);
       }
-      if (options.archiveFence)
-        await assertArchiveJobFence(
-          client,
-          actor.accountId,
-          options.archiveFence,
-        );
       const value = await run(build(client, db, actor, workspaceId));
-      if (options.archiveFence)
-        await assertArchiveJobFence(
-          client,
-          actor.accountId,
-          options.archiveFence,
-        );
       await commitWithHints(client);
       return value;
     } catch (error) {

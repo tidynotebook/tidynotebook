@@ -43,7 +43,9 @@ const renewalMs = 20_000;
 
 const renewalRetryMs = 1_000;
 
-/** One running job. Its release is safe to call more than once. */
+// PostgreSQL owns the lease for as long as the job's generation exists.
+// Expiry permits takeover, but a workspace transaction holds the row until it
+// ends. The local deadline stops I/O that runs outside that transaction.
 export type ArchiveJobLease = ArchiveJobFence & {
   /**
    * The most bytes that the other running jobs may write to the storage
@@ -51,7 +53,7 @@ export type ArchiveJobLease = ArchiveJobFence & {
    */
   readonly otherDiskBytes: number;
   readonly signal: AbortSignal;
-  readonly confirm: () => Promise<void>;
+  readonly assertHeld: () => void;
   readonly release: () => Promise<void>;
 };
 
@@ -83,7 +85,6 @@ export function coordinatedArchiveJobs(
     CoordinationHandle,
     | 'reserveArchiveJob'
     | 'renewArchiveJob'
-    | 'confirmArchiveJob'
     | 'releaseArchiveJob'
     | 'runSerialized'
   >,
@@ -206,11 +207,6 @@ export function coordinatedArchiveJobs(
         signal,
         assertHeld,
         lost,
-        confirm: async () => {
-          assertHeld();
-          if (!(await coordination.confirmArchiveJob(id, accountId))) lost();
-          assertHeld();
-        },
         release: async () => {
           if (released) return;
           released = true;

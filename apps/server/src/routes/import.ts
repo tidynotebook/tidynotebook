@@ -650,13 +650,10 @@ async function commitArchive(
       await importAttachment(source, image, writeContext);
       done += 1;
     }
-    await lease.confirm();
   } catch (error) {
     if (done === 0) throw error;
     throw new ImportIncompleteError(
-      done === total
-        ? `The server saved all ${String(total)} files before it lost the reservation.`
-        : `${filePhrase(done)} of ${String(total)} came in before the import stopped, and they stay in the workspace. Import a zip file of the other files to finish.`,
+      `${filePhrase(done)} of ${String(total)} came in before the import stopped, and they stay in the workspace. Import a zip file of the other files to finish.`,
     );
   }
 }
@@ -1001,7 +998,11 @@ export function createImportHandlers(
             },
           };
         } finally {
-          await handle.close();
+          await handle.close().catch(() => {
+            request.log.warn(
+              'The server could not close the import scratch file.',
+            );
+          });
         }
       } catch (error) {
         if (!(error instanceof ImportIncompleteError)) lease.assertHeld();
@@ -1010,10 +1011,11 @@ export function createImportHandlers(
         throw error;
       } finally {
         if (removeArchive) {
-          try {
-            await attachments.objects.abortUpload(key);
-            await attachments.objects.remove(key);
-          } catch {
+          const removed = await Promise.allSettled([
+            attachments.objects.abortUpload(key),
+            attachments.objects.remove(key),
+          ]);
+          if (removed.some((result) => result.status === 'rejected')) {
             request.log.warn(
               'The server could not remove the imported archive.',
             );

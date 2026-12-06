@@ -29,7 +29,6 @@ import {
 } from './pool.ts';
 import { storedUsageOf, usageArrays, usageSubjectOf } from './usage-rows.ts';
 import { operational } from './workspace-store/errors.ts';
-import { holdArchiveJob } from './archive-job-fence.ts';
 import { defaultConnectionTimeoutMs } from './workspace-store/index.ts';
 
 /** The count of one key and the milliseconds left in its window. */
@@ -102,9 +101,8 @@ export type CoordinationHandle = MonthlyUsageStore & {
     limits: { readonly account: number; readonly installation: number },
     diskBytes: number,
   ): Promise<ArchiveJobReservation>;
-  /** Moves the expiry of a job, and answers false when it expired. */
+  /** Moves the expiry of a job, and answers false if the generation is gone. */
   renewArchiveJob(id: string, ttlMs: number): Promise<boolean>;
-  confirmArchiveJob(id: string, accountId: string): Promise<boolean>;
   /** Ends a job. Ending one that is gone does nothing. */
   releaseArchiveJob(id: string): Promise<void>;
   /** Closes every pooled connection. */
@@ -392,14 +390,6 @@ export function openCoordination(
 
     async releaseArchiveJob(id) {
       await query('select notesapp_release_archive_job($1)', [id]);
-    },
-
-    async confirmArchiveJob(id, accountId) {
-      const result = await query<{ held: boolean }>(holdArchiveJob, [
-        id,
-        accountId,
-      ]);
-      return result.rows[0]?.held === true;
     },
 
     async addUsage(entries) {

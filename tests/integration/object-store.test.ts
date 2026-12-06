@@ -216,14 +216,26 @@ async function portContract(
       );
       const open = await keysOf(store.listUploads('staging/'));
       assert.ok(open.includes(key));
-      assert.equal(await store.completeUpload(key, parts), 'completed');
+      const lease = new AbortController();
+      assert.equal(
+        await store.completeUpload(key, parts, lease.signal),
+        'completed',
+      );
+      lease.abort();
       assert.equal(await store.listParts(key), null);
-      assert.equal(await store.declaredSize(key), null);
-      assert.ok(!(await keysOf(store.listUploads('staging/'))).includes(key));
+      assert.equal(await store.declaredSize(key), first.length + last.length);
+      assert.ok((await keysOf(store.listUploads('staging/'))).includes(key));
+      assert.equal(
+        await store.writePart(key, 1, Readable.from([Buffer.from('late')]), 4),
+        false,
+      );
+      assert.equal(await store.completeUpload(key, parts), 'completed');
       const joined = await bytesOf(await store.read(key));
       assert.equal(joined.length, first.length + last.length);
       assert.ok(joined.subarray(0, first.length).equals(first));
       assert.equal(joined.subarray(first.length).toString(), 'the last part');
+      await store.abortUpload(key);
+      assert.equal(await store.declaredSize(key), null);
       assert.equal(await store.completeUpload(key, parts), 'missing');
       await store.remove(key);
     },

@@ -22,6 +22,7 @@ import {
 import { Buffer } from 'node:buffer';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, readdir, rm, statfs } from 'node:fs/promises';
+import { ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -389,6 +390,51 @@ await test(
     } finally {
       finishRead.resolve();
       t.mock.timers.reset();
+    }
+  },
+);
+
+await test(
+  'an export keeps its lease until the HTTP response closes',
+  { timeout: 5_000 },
+  async (t) => {
+    const pending = Promise.withResolvers<ServerResponse>();
+    const end: unknown = Reflect.get(ServerResponse.prototype, 'end');
+    assert.ok(typeof end === 'function');
+    t.mock.method(
+      ServerResponse.prototype,
+      'end',
+      function (this: ServerResponse, ...args: unknown[]) {
+        if (this.getHeader('content-type') === 'application/zip') {
+          pending.resolve(this);
+          return this;
+        }
+        return Reflect.apply(end, this, args);
+      },
+    );
+    const renew = t.mock.method(coordination, 'renewArchiveJob', () =>
+      Promise.resolve(false),
+    );
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const result = await exportWorkspace({
+      headers: browser(cookie),
+      path: { workspaceId },
+      parseAs: 'stream',
+      signal: AbortSignal.timeout(4_000),
+    });
+    assert.equal(responseOf(result.response).status, 200);
+    const raw = await pending.promise;
+    try {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      assert.equal(raw.destroyed, false);
+      t.mock.timers.tick(20_000);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      assert.equal(renew.mock.callCount(), 1);
+      assert.equal(raw.destroyed, true);
+    } finally {
+      raw.destroy();
+      t.mock.timers.reset();
+      await result.response?.body?.cancel().catch(() => undefined);
     }
   },
 );

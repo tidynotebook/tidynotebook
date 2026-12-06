@@ -384,9 +384,9 @@ export function openS3ObjectStore(
 
     size: sizeOf,
 
-    async promote(from, to, signal) {
+    async promote(from, to) {
       checkedKey(from);
-      if ((await sizeOf(to, signal)) === null) {
+      if ((await sizeOf(to)) === null) {
         try {
           await client.send(
             new CopyObjectCommand({
@@ -394,18 +394,13 @@ export function openS3ObjectStore(
               Key: to,
               CopySource: `${Bucket}/${from}`,
             }),
-            signal && { abortSignal: signal },
           );
         } catch (error) {
           if (isMissing(error)) return false;
           throw error;
         }
       }
-      signal?.throwIfAborted();
-      await client.send(
-        new DeleteObjectCommand({ Bucket, Key: from }),
-        signal && { abortSignal: signal },
-      );
+      await client.send(new DeleteObjectCommand({ Bucket, Key: from }));
       return true;
     },
 
@@ -541,10 +536,6 @@ export function openS3ObjectStore(
         if ((await sizeOf(key, signal)) !== marker.size) return 'missing';
       }
       signal?.throwIfAborted();
-      await client.send(
-        new DeleteObjectCommand({ Bucket, Key: `${key}${uploadMarker}` }),
-        signal && { abortSignal: signal },
-      );
       return 'completed';
     },
 

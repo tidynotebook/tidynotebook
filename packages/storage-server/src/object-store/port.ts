@@ -74,7 +74,7 @@ export type ObjectStore = {
    * because a key of a finished attachment names its digest. Answers whether
    * `to` holds an object afterwards.
    */
-  promote(from: string, to: string, signal?: AbortSignal): Promise<boolean>;
+  promote(from: string, to: string): Promise<boolean>;
 
   /** Removes one object. An object that is not there needs no removal. */
   remove(key: string): Promise<void>;
@@ -92,8 +92,7 @@ export type ObjectStore = {
   startUpload(key: string, size: number): Promise<void>;
 
   /**
-   * The size that the open upload of `key` declared at its start, or `null`
-   * when no upload of `key` is open.
+   * The declared size while the upload record exists, including after a join.
    */
   declaredSize(key: string): Promise<number | null>;
 
@@ -119,8 +118,8 @@ export type ObjectStore = {
    * Joins exactly `parts`, which the caller read with `listParts` and
    * checked, in the order of their numbers, into the object at `key`. A part
    * that another write replaced since then answers `changed` and joins
-   * nothing. The parts stay until the object is whole, including when the
-   * signal stops a join on the local disk.
+   * nothing. The parts stay until the object is whole. The upload record
+   * stays with the joined object so a later completion can read it again.
    */
   completeUpload(
     key: string,

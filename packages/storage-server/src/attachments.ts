@@ -106,7 +106,7 @@ export type AttachmentStore = {
     workspaceId: string,
     objectId: string,
     expectedDigest: string,
-    fence?: ArchiveJobFence & { readonly signal: AbortSignal },
+    fence?: ArchiveJobFence,
   ): Promise<
     | { readonly ok: true; readonly object: AttachmentObjectRecord }
     | {
@@ -391,6 +391,12 @@ export function openAttachmentStore(
     }
     try {
       await client.query(options.readOnly ? 'begin read only' : 'begin');
+      if (options.archiveFence)
+        await assertArchiveJobFence(
+          client,
+          actor.accountId,
+          options.archiveFence,
+        );
       await client.query("select set_config('notesapp.account_id', $1, true)", [
         actor.accountId,
       ]);
@@ -408,19 +414,7 @@ export function openAttachmentStore(
       if (seen.rowCount === 0) {
         throw new WorkspaceUnavailableError(workspaceId);
       }
-      if (options.archiveFence)
-        await assertArchiveJobFence(
-          client,
-          actor.accountId,
-          options.archiveFence,
-        );
       const result = await action(client);
-      if (options.archiveFence)
-        await assertArchiveJobFence(
-          client,
-          actor.accountId,
-          options.archiveFence,
-        );
       await client.query('commit');
       return result;
     } catch (err: unknown) {
@@ -556,17 +550,8 @@ export function openAttachmentStore(
             // are in no place has nothing to finalize.
             const target = attachmentKey(workspaceId, row.digest);
             const present =
-              (await objects.promote(
-                stagingKey(objectId),
-                target,
-                archiveFence?.signal,
-              )) ||
-              (await objects.promote(
-                legacyStagingKey(objectId),
-                target,
-                archiveFence?.signal,
-              ));
-            archiveFence?.assertHeld();
+              (await objects.promote(stagingKey(objectId), target)) ||
+              (await objects.promote(legacyStagingKey(objectId), target));
             if (!present) return { ok: false, error: 'not_found' };
             const updateResult = await client.query<{ finalized_at: Date }>(
               "UPDATE attachment_objects SET state = 'finalized', finalized_at = clock_timestamp() WHERE workspace_id = $1 AND id = $2 RETURNING finalized_at",

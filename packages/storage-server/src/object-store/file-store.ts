@@ -139,6 +139,7 @@ export function openFileObjectStore(
   async function partsOf(key: string): Promise<readonly StoredPart[] | null> {
     const folder = uploadFolder(key);
     if ((await statOf(join(folder, 'key'))) === null) return null;
+    if ((await statOf(pathOf(key)))?.isFile()) return null;
     const parts: StoredPart[] = [];
     for (const name of await readdir(folder)) {
       const partNumber = partNumberOf(name);
@@ -169,16 +170,14 @@ export function openFileObjectStore(
       return found !== null && found.isFile() ? found.size : null;
     },
 
-    async promote(from, to, signal) {
+    async promote(from, to) {
       const source = pathOf(from);
       const target = pathOf(to);
       if ((await statOf(target)) !== null) {
-        signal?.throwIfAborted();
         await rm(source, { force: true });
         return true;
       }
       await mkdir(dirname(target), { recursive: true });
-      signal?.throwIfAborted();
       try {
         await rename(source, target);
         return true;
@@ -235,7 +234,11 @@ export function openFileObjectStore(
 
     async declaredSize(key) {
       const folder = uploadFolder(key);
-      if ((await statOf(join(folder, 'key'))) === null) return null;
+      if (
+        (await statOf(join(folder, 'key'))) === null &&
+        (await statOf(join(folder, 'completed'))) === null
+      )
+        return null;
       const text = await readFile(join(folder, 'size'), 'utf8');
       if (!/^[0-9]{1,16}$/.test(text))
         throw new Error('Tidy Notebook: the size of an upload has no shape.');
@@ -245,7 +248,10 @@ export function openFileObjectStore(
     async writePart(key, partNumber, body, size) {
       const checked = exactLength(body, size);
       const folder = uploadFolder(key);
-      if ((await statOf(join(folder, 'key'))) === null) {
+      if (
+        (await statOf(join(folder, 'key'))) === null ||
+        (await statOf(pathOf(key)))?.isFile()
+      ) {
         checked.destroy();
         return false;
       }
@@ -256,6 +262,14 @@ export function openFileObjectStore(
 
     async completeUpload(key, parts, signal) {
       const folder = uploadFolder(key);
+      const target = pathOf(key);
+      signal?.throwIfAborted();
+      if (
+        (await statOf(target))?.isFile() &&
+        ((await statOf(join(folder, 'key'))) !== null ||
+          (await statOf(join(folder, 'completed'))) !== null)
+      )
+        return 'completed';
       if ((await statOf(join(folder, 'key'))) === null) return 'missing';
       // Each part opens first, and its tag is read from that open file, so
       // a part sent again, which moves another file to the same name, cannot
@@ -288,7 +302,6 @@ export function openFileObjectStore(
           createWriteStream(temporary, { mode: 0o600 }),
           { signal },
         );
-        const target = pathOf(key);
         await mkdir(dirname(target), { recursive: true });
         signal?.throwIfAborted();
         await rename(temporary, target);
@@ -300,8 +313,14 @@ export function openFileObjectStore(
       } finally {
         for (const handle of handles) await handle.close();
       }
-      // The parts go only once the whole object is in place.
-      await rm(folder, { recursive: true, force: true });
+      // Old replicas use the open marker to choose between the parts and
+      // the joined object. Move it before removing any part.
+      await rename(join(folder, 'key'), join(folder, 'completed'));
+      for (const name of await readdir(folder)) {
+        if (partNumberOf(name) !== null)
+          await rm(join(folder, name), { force: true });
+      }
+      signal?.throwIfAborted();
       return 'completed';
     },
 
@@ -312,7 +331,10 @@ export function openFileObjectStore(
     async *listUploads(prefix): AsyncGenerator<PendingUpload> {
       if ((await statOf(uploads)) === null) return;
       for (const name of await readdir(uploads)) {
-        const marker = join(uploads, name, 'key');
+        const folder = join(uploads, name);
+        const open = join(folder, 'key');
+        const marker =
+          (await statOf(open)) === null ? join(folder, 'completed') : open;
         let key: string;
         try {
           key = await readFile(marker, 'utf8');

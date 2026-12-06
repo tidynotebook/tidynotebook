@@ -17,7 +17,8 @@
  */
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
-import { PassThrough, type Readable } from 'node:stream';
+import { addAbortListener } from 'node:events';
+import { addAbortSignal, PassThrough, type Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { crc32 } from 'node:zlib';
 import type { FastifyRequest } from 'fastify';
@@ -505,8 +506,13 @@ export function createExportHandlers(
       }
       // Fastify destroys the HTTP response if the archive stream fails after headers.
       const { signal, release } = lease;
-      const body = new PassThrough();
-      body.once('close', () => {
+      const body = addAbortSignal(signal, new PassThrough());
+      const disconnected = addAbortListener(signal, () => {
+        if (reply.raw.headersSent) reply.raw.destroy();
+      });
+      reply.raw.once('close', () => {
+        disconnected[Symbol.dispose]();
+        body.destroy();
         void Promise.allSettled([plan.close(), release()]);
       });
       void pipeline(zipArchive(plan.content(lease)), body, { signal }).catch(

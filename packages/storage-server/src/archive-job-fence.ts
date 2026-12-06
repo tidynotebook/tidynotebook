@@ -9,11 +9,9 @@ export async function assertArchiveJobFence(
   accountId: string,
   fence: ArchiveJobFence,
 ): Promise<void> {
-  fence.assertHeld();
   const result = await client.query<{ held: boolean }>(holdArchiveJob, [
     fence.id,
     accountId,
   ]);
   if (result.rows[0]?.held !== true) fence.lost();
-  fence.assertHeld();
 }

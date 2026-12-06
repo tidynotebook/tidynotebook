@@ -36,8 +36,13 @@ await test(
           response.writeHead(200, { 'content-length': '3' }).end();
           break;
         case 'DELETE':
-          marker = false;
-          response.writeHead(204).end();
+          if (request.url?.includes('uploadId=')) {
+            response.writeHead(404, { 'content-type': 'application/xml' });
+            response.end('<Error><Code>NoSuchUpload</Code></Error>');
+          } else {
+            marker = false;
+            response.writeHead(204).end();
+          }
           break;
         default:
           response.writeHead(405).end();
@@ -72,6 +77,8 @@ await test(
     await disconnected.promise;
     assert.equal(marker, true);
     assert.equal(await store.completeUpload(key, parts), 'completed');
+    assert.equal(marker, true);
+    await store.abortUpload(key);
     assert.equal(marker, false);
   },
 );
