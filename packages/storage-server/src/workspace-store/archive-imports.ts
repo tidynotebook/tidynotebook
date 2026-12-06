@@ -110,6 +110,16 @@ export function archiveImportRepository({
         'session',
       );
     },
+    async retire(importId, sessionId) {
+      await client.query(
+        `insert into public.archive_import_uploads as existing (workspace_id, account_id, import_id, session_id, closed)
+         values ($1, $2, $3, $4, true)
+         on conflict (workspace_id, account_id, import_id) do update set
+           session_id = coalesce(existing.session_id, excluded.session_id)`,
+        [workspaceId, actor.accountId, importId, sessionId],
+      );
+      await close(importId, false);
+    },
     async publish(importId, generation) {
       const { rows } = await client.query<{ generation: string }>(
         'update public.archive_import_uploads set generation = $4 where workspace_id = $1 and account_id = $2 and import_id = $3 and not closed returning generation',

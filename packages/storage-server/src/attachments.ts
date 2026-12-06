@@ -8,7 +8,12 @@
  * under a key of its own, and a finalize on any server instance promotes
  * them to the key of the digest.
  */
-import { openTaskArchive, type TaskArchive } from './task-archive.ts';
+import {
+  cancelArchiveQuery,
+  openTaskArchive,
+  type ArchiveBackend,
+  type TaskArchive,
+} from './task-archive.ts';
 import { addAbortSignal, type Readable } from 'node:stream';
 import { and, eq } from 'drizzle-orm';
 import { addAbortListener } from 'node:events';
@@ -399,13 +404,26 @@ export function openAttachmentStore(
     } catch (error) {
       throw operational(error);
     }
-    using _cancel =
-      signal &&
-      addAbortListener(signal, () => {
-        void client.end().catch(() => undefined);
-      });
+    let cancel: Disposable | undefined;
+    let cancelling: Promise<void> | undefined;
     try {
       signal?.throwIfAborted();
+      if (signal) {
+        const {
+          rows: [backend],
+        } = await client.query<ArchiveBackend>(
+          'select pid, backend_start::text as started from pg_stat_activity where pid = pg_backend_pid()',
+        );
+        signal.throwIfAborted();
+        if (backend === undefined)
+          throw new Error('The export backend has no activity row.');
+        cancel = addAbortListener(signal, () => {
+          // If the control connection fails, the query still has a database deadline.
+          cancelling = cancelArchiveQuery(archiveControl, backend).catch(
+            () => undefined,
+          );
+        });
+      }
       await client.query(options.readOnly ? 'begin read only' : 'begin');
       if (options.archiveFence)
         await assertArchiveJobFence(
@@ -430,20 +448,24 @@ export function openAttachmentStore(
       if (seen.rowCount === 0) {
         throw new WorkspaceUnavailableError(workspaceId);
       }
+      signal?.throwIfAborted();
       const result = await action(client);
       signal?.throwIfAborted();
       await client.query('commit');
       return result;
     } catch (err: unknown) {
-      signal?.throwIfAborted();
+      await cancelling;
       try {
         await client.query('rollback');
       } catch {
         // Rollback failure is ignored after an error.
       }
+      signal?.throwIfAborted();
       const failure = operational(err);
       throw failure.kind === 'unavailable' ? failure : err;
     } finally {
+      cancel?.[Symbol.dispose]();
+      await cancelling;
       client.release(signal?.aborted);
     }
   }
@@ -641,6 +663,7 @@ export function openAttachmentStore(
         workspaceId,
         async (client) => {
           await setQueryWorkload(client, 'bulkRead');
+          signal?.throwIfAborted();
           const rows = await client.query<{
             id: string;
             path: string;
@@ -675,7 +698,7 @@ export function openAttachmentStore(
             updatedAt: row.updated_at,
           }));
         },
-        { signal },
+        { readOnly: true, signal },
       );
     },
 

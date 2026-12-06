@@ -447,10 +447,21 @@ export function openCoordination(
         await assertArchiveJobFence(client, accountId, fence);
         await run({
           signal: connection.signal,
-          renew: (ttlMs) => renewArchiveReservation(client, fence.id, ttlMs),
+          renew: (ttlMs) =>
+            renewArchiveReservation(client, fence.id, ttlMs).catch(
+              (error: unknown) => {
+                connection.abort();
+                throw error;
+              },
+            ),
           finishDelete: (entry) => finishArchiveDeleteOn(client, entry),
         });
-        await client.query('commit');
+        const { command } = await client.query('commit');
+        if (command !== 'COMMIT')
+          throw new OperationalError(
+            'unavailable',
+            'The server could not confirm the archive job transaction.',
+          );
       } catch (error) {
         await client.query('rollback').catch(() => {
           discard = true;

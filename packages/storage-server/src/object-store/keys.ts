@@ -66,6 +66,24 @@ export function importKey(
   return `${accountImportPrefix(accountId)}${uuid(workspaceId)}/${uuid(importId)}.zip`;
 }
 
+export function importIntakeFromKey(
+  accountId: string,
+  key: string,
+): { readonly workspaceId: string; readonly importId: string } | null {
+  const prefix = accountImportPrefix(accountId);
+  if (!key.startsWith(prefix)) return null;
+  const [workspaceId, importId] = key.slice(prefix.length).split(/[/.]/);
+  if (
+    workspaceId === undefined ||
+    importId === undefined ||
+    !uuidPattern.test(workspaceId) ||
+    !uuidPattern.test(importId) ||
+    key !== importKey(workspaceId, accountId, importId)
+  )
+    return null;
+  return { workspaceId, importId };
+}
+
 export function importAttemptPrefix(
   workspaceId: string,
   accountId: string,
@@ -114,9 +132,11 @@ export function isObjectPrefix(prefix: string): boolean {
   return prefix.endsWith('/') && isObjectKey(prefix.slice(0, -1));
 }
 
+const uuidPattern = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
 function uuid(value: string): string {
   const lower = value.toLowerCase();
-  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(lower))
+  if (!uuidPattern.test(lower))
     throw new Error('Tidy Notebook: an object key needs a UUID.');
   return lower;
 }

@@ -471,6 +471,117 @@ await test(
   },
 );
 
+for (const renewal of ['fails', 'appears to succeed'] as const) {
+  await test(
+    `start keeps its cleanup entry when the transaction rolls back and renewal ${renewal}`,
+    { timeout: 8_000 },
+    async (t) => {
+      const cleared = Promise.withResolvers<string>();
+      const finishDelete = Promise.withResolvers<void>();
+      const failedRenewal = Promise.withResolvers<void>();
+      const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+      assert.ok(typeof query === 'function');
+      let openingKey: string | undefined;
+      t.mock.method(
+        objects,
+        'startUpload',
+        async (key: string, size: number) => {
+          openingKey = key;
+          await files.startUpload(key, size);
+        },
+      );
+      t.mock.method(
+        pg.Client.prototype,
+        'query',
+        function (this: pg.Client, ...args: unknown[]) {
+          const [sql, values] = args;
+          if (typeof sql !== 'string') return Reflect.apply(query, this, args);
+          if (
+            sql.includes('notesapp_finish_archive_import_delete') &&
+            Array.isArray(values) &&
+            values[0] === openingKey
+          ) {
+            const key: unknown = values[0];
+            const callback = args.at(-1);
+            assert.ok(
+              typeof key === 'string' && typeof callback === 'function',
+            );
+            return Reflect.apply(query, this, [
+              sql,
+              values,
+              (error: unknown, result: unknown) => {
+                if (error)
+                  return Reflect.apply(callback, undefined, [error, result]);
+                cleared.resolve(key);
+                void finishDelete.promise.then(() =>
+                  Reflect.apply(callback, undefined, [error, result]),
+                );
+              },
+            ]);
+          }
+          if (sql.includes('notesapp_renew_archive_job')) {
+            const callback = args.at(-1);
+            assert.ok(typeof callback === 'function');
+            return Reflect.apply(query, this, [
+              'select 1 / 0',
+              (error: unknown, result: unknown) => {
+                assert.ok(error instanceof Error);
+                failedRenewal.resolve();
+                if (renewal === 'appears to succeed')
+                  return Reflect.apply(callback, undefined, [
+                    null,
+                    { rows: [{ renewed: true }] },
+                  ]);
+                return Reflect.apply(callback, undefined, [error, result]);
+              },
+            ]);
+          }
+          return Reflect.apply(query, this, args);
+        },
+      );
+      t.mock.method(objects, 'abortUploadSession', () => {
+        throw new Error('The immediate delete failed.');
+      });
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const pending = start(10);
+      let key: string;
+      try {
+        key = await Promise.race([
+          cleared.promise,
+          pending.then(() =>
+            assert.fail('The import start ended before clearing the outbox.'),
+          ),
+        ]);
+        t.mock.timers.tick(20_000);
+        await failedRenewal.promise;
+      } finally {
+        finishDelete.resolve();
+        await pending.catch(() => undefined);
+        t.mock.timers.reset();
+      }
+      const answer = await pending;
+      assert.equal(responseOf(answer.response).status, 503);
+      assert.equal(readProperty(answer.error, 'code'), 'storage_unavailable');
+      assert.ok(answer.response?.headers.has('retry-after'));
+      assert.equal(await files.declaredSize(key), 10);
+      t.mock.restoreAll();
+      const due = new Date(Date.now() + 2 * 60 * 60 * 1_000);
+      assert.ok(
+        (await coordination.dueArchiveDeletes(due)).some(
+          (entry) => entry.key === key,
+        ),
+      );
+      const cleanup = createObjectCleanup(
+        objects,
+        join(storageRoot, 'tmp'),
+        coordination,
+      );
+      await cleanup(due);
+      assert.equal(await files.declaredSize(key), null);
+    },
+  );
+}
+
 await test('an abort must hold the database fence before deleting the upload', async (t) => {
   const archive = storedArchive([['fenced-abort.md', '# Import\n']]);
   const path = await stageArchive(archive);
@@ -496,6 +607,88 @@ await test('an abort must hold the database fence before deleting the upload', a
     200,
   );
 });
+
+for (const operation of ['start', 'abort'] as const) {
+  await test(
+    `a successor cannot reopen an intake after ${operation} loses the deletion fence`,
+    { timeout: 8_000 },
+    async (t) => {
+      const scope = await createWorkspace({
+        headers,
+        body: { name: `Retire during ${operation}` },
+      });
+      assert.ok(scope.data);
+      const archive = storedArchive([['retired.md', '# Import\n']]);
+      const path = await stageArchive(archive, scope.data.workspaceId);
+      const key = importKey(path.workspaceId, accountId, path.importId);
+      const parts = await files.listParts(key);
+      assert.ok(parts);
+      assert.equal(await files.completeUpload(key, parts), 'completed');
+
+      const admin = new pg.Pool({ connectionString: database.migrationUrl });
+      const deleting = Promise.withResolvers<void>();
+      const proceed = Promise.withResolvers<void>();
+      t.after(async () => {
+        proceed.resolve();
+        await admin.end();
+      });
+      const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+      assert.ok(typeof query === 'function');
+      let fencedPid: number | undefined;
+      t.mock.method(
+        pg.Client.prototype,
+        'query',
+        function (this: pg.Client, ...args: unknown[]) {
+          if (
+            typeof args[0] === 'string' &&
+            args[0].includes('notesapp_hold_archive_job')
+          ) {
+            const pid = readProperty(this, 'processID');
+            if (typeof pid === 'number') fencedPid = pid;
+          }
+          return Reflect.apply(query, this, args);
+        },
+      );
+      t.mock.method(objects, 'remove', async (objectKey: string) => {
+        if (objectKey === key) {
+          deleting.resolve();
+          await proceed.promise;
+        }
+        await files.remove(objectKey);
+      });
+      const pending =
+        operation === 'start'
+          ? start(10)
+          : abortWorkspaceImport({ headers, path });
+      try {
+        await Promise.race([
+          deleting.promise,
+          pending.then(() =>
+            assert.fail('The import request ended before deleting the intake.'),
+          ),
+        ]);
+        assert.ok(fencedPid);
+        const terminated = await admin.query<{ stopped: boolean }>(
+          'select pg_terminate_backend($1, 2000) as stopped',
+          [fencedPid],
+        );
+        assert.equal(terminated.rows[0]?.stopped, true);
+        await admin.query(
+          'update archive_jobs set expires_at = clock_timestamp() where account_id = $1',
+          [accountId],
+        );
+        assert.equal(await files.size(key), archive.length);
+        const successor = await completeWorkspaceImport({ headers, path });
+        assert.equal(responseOf(successor.response).status, 404);
+        assert.equal(await files.size(key), archive.length);
+      } finally {
+        proceed.resolve();
+        await pending.catch(() => undefined);
+      }
+      assert.equal(responseOf((await pending).response).status, 503);
+    },
+  );
+}
 
 await test('an import in parts still imports when the disk has room', async () => {
   const archive = storedArchive([['room/parts.md', '# Parts\n']]);

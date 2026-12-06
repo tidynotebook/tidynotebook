@@ -87,6 +87,7 @@ import {
   BodyLengthError,
   deleteArchiveObject,
   importAttachmentKey,
+  importIntakeFromKey,
   importKey,
   importAttemptKey,
   importAttemptPrefix,
@@ -922,27 +923,56 @@ async function checkStoreRoom(
   if (room !== null && room - archiveDiskReserveBytes < bytes) throw noRoom();
 }
 
-/**
- * Removes every open import of an account and the archive of every
- * completion of it that a refusal stopped, so one account holds the room of
- * one import at most.
- */
-async function removeAccountImports(
+async function retireAccountImports(
+  store: WorkspaceStore,
   objects: ObjectStore,
-  accountId: string,
-  assertHeld: () => void,
-): Promise<void> {
+  actor: Actor,
+  lease: ArchiveJobLease,
+): Promise<readonly { key: string; attemptPrefix: string }[]> {
+  const { accountId } = actor;
   const prefix = accountImportPrefix(accountId);
-  const uploads: string[] = [];
+  const keys = new Set<string>();
+  lease.assertHeld();
   for await (const upload of objects.listUploads(prefix)) {
-    assertHeld();
-    uploads.push(upload.key);
+    lease.assertHeld();
+    keys.add(upload.key);
   }
-  for (const key of uploads) {
-    assertHeld();
-    await objects.abortUpload(key);
+  for await (const item of objects.list(prefix)) {
+    lease.assertHeld();
+    keys.add(item.key);
   }
-  await removeImportObjects(objects, prefix, assertHeld);
+  const retired: { key: string; attemptPrefix: string }[] = [];
+  for (const key of keys) {
+    const intake = importIntakeFromKey(accountId, key);
+    if (intake === null) continue;
+    const { workspaceId, importId } = intake;
+    if (
+      !actor.grants.some(
+        (grant) =>
+          grant.workspaceId === workspaceId && grant.actions.includes('write'),
+      )
+    )
+      continue;
+    lease.assertHeld();
+    const sessionId = await objects.uploadSession(key, lease.signal);
+    try {
+      await store.transact(
+        actor,
+        workspaceId,
+        (tx) => tx.archiveImports().retire(importId, sessionId),
+        { archiveFence: lease },
+      );
+    } catch (error) {
+      const { status } = classifyError(error);
+      if (status === 403 || status === 404 || status === 423) continue;
+      throw error;
+    }
+    retired.push({
+      key,
+      attemptPrefix: importAttemptPrefix(workspaceId, accountId, importId),
+    });
+  }
+  return retired;
 }
 
 async function removeImportObjects(
@@ -960,6 +990,21 @@ async function removeImportObjects(
     assertHeld();
     await objects.remove(key);
   }
+}
+
+async function removeRetiredIntake(
+  objects: ObjectStore,
+  key: string,
+  assertHeld: () => void,
+  finishDelete: (entry: ArchiveDelete) => Promise<void>,
+): Promise<void> {
+  assertHeld();
+  await objects.abortUpload(key);
+  assertHeld();
+  await objects.remove(key);
+  assertHeld();
+  for (const action of ['session', 'marker', 'object'] as const)
+    await finishDelete({ key, action });
 }
 
 /** The answer to a part or a completion of an import that is not there. */
@@ -1169,6 +1214,14 @@ export function createImportHandlers(
       await withArchiveJobRetryAfter(reply, () =>
         jobs.serializeImportStart(actor.accountId, () =>
           changeImportUpload(request, reply, actor.accountId, async (lease) => {
+            // A committed retirement keeps a successor from reopening a ZIP
+            // while an earlier delete is still in flight.
+            const retired = await retireAccountImports(
+              store,
+              objects,
+              actor,
+              lease,
+            );
             await store.transact(
               actor,
               workspaceId,
@@ -1178,11 +1231,15 @@ export function createImportHandlers(
             let starting = false;
             try {
               await lease.withFence(async (assertHeld, finishDelete) => {
-                await removeAccountImports(
-                  objects,
-                  actor.accountId,
-                  assertHeld,
-                );
+                for (const { key: prior, attemptPrefix } of retired) {
+                  await removeRetiredIntake(
+                    objects,
+                    prior,
+                    assertHeld,
+                    finishDelete,
+                  );
+                  await removeImportObjects(objects, attemptPrefix, assertHeld);
+                }
                 await checkStoreRoom(attachments, size);
                 assertHeld();
                 starting = true;
@@ -1556,17 +1613,35 @@ export function createImportHandlers(
       const importId = readText(request.params, 'importId');
       const key = importKey(workspaceId, actor.accountId, importId);
       const { objects } = attachments;
-      await changeImportUpload(request, reply, actor.accountId, (lease) =>
-        lease.withFence(async (assertHeld) => {
-          await objects.abortUpload(key);
-          assertHeld();
-          await objects.remove(key);
-          await removeImportObjects(
-            objects,
-            importAttemptPrefix(workspaceId, actor.accountId, importId),
-            assertHeld,
-          );
-        }),
+      await changeImportUpload(
+        request,
+        reply,
+        actor.accountId,
+        async (lease) => {
+          const hasIntake =
+            (await objects.declaredSize(key)) !== null ||
+            (await objects.size(key, lease.signal)) !== null;
+          if (hasIntake) {
+            const sessionId = await objects.uploadSession(key, lease.signal);
+            await store.transact(
+              actor,
+              workspaceId,
+              (tx) => tx.archiveImports().retire(importId, sessionId),
+              {
+                archiveFence: lease,
+              },
+            );
+          }
+          await lease.withFence(async (assertHeld, finishDelete) => {
+            if (hasIntake)
+              await removeRetiredIntake(objects, key, assertHeld, finishDelete);
+            await removeImportObjects(
+              objects,
+              importAttemptPrefix(workspaceId, actor.accountId, importId),
+              assertHeld,
+            );
+          });
+        },
       );
       return {
         status: 200,

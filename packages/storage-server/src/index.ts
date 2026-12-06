@@ -59,6 +59,7 @@ export {
   accountImportPrefix,
   attachmentKey,
   BodyLengthError,
+  importIntakeFromKey,
   importKey,
   importAttachmentKey,
   importAttemptKey,

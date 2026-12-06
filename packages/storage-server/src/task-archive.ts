@@ -22,37 +22,47 @@ export type TaskArchive = {
   close(): Promise<void>;
 };
 
-type Backend = { readonly pid: number; readonly started: string };
+export type ArchiveBackend = { readonly pid: number; readonly started: string };
 const cleanupTimeoutMs = 1000;
+const targetBackend =
+  'from pg_stat_activity where pid = $1 and backend_start = $2::timestamptz';
+
+export async function cancelArchiveQuery(
+  connection: pg.Pool | pg.PoolClient,
+  { pid, started }: ArchiveBackend,
+): Promise<void> {
+  // The backend start time keeps a reused PID outside the cancellation.
+  await connection.query(`select pg_cancel_backend(pid) ${targetBackend}`, [
+    pid,
+    started,
+  ]);
+}
 
 async function cancelCursor(
   pool: pg.Pool,
-  backend: Backend,
+  backend: ArchiveBackend,
   disconnect: () => Promise<void>,
   signal: AbortSignal,
 ): Promise<void> {
   const connection = await pool.connect();
-  const target =
-    'from pg_stat_activity where pid = $1 and backend_start = $2::timestamptz';
   const values = [backend.pid, backend.started];
   const exists = async () =>
-    (await connection.query(`select pid ${target}`, values)).rows.length > 0;
+    (await connection.query(`select pid ${targetBackend}`, values)).rows
+      .length > 0;
   const stop = () => {
     void connection.end().catch(() => undefined);
   };
   signal.addEventListener('abort', stop, { once: true });
   try {
     signal.throwIfAborted();
-    // An export and its cancellation use separate sessions of the same role.
-    // The backend start time keeps a reused PID outside the cancellation.
-    await connection.query(`select pg_cancel_backend(pid) ${target}`, values);
+    await cancelArchiveQuery(connection, backend);
     await disconnect();
     signal.throwIfAborted();
     const grace = performance.now() + 100;
     while (await exists()) {
       if (performance.now() >= grace) {
         await connection.query(
-          `select pg_terminate_backend(pid, 500) ${target}`,
+          `select pg_terminate_backend(pid, 500) ${targetBackend}`,
           values,
         );
         return;
@@ -67,7 +77,7 @@ async function cancelCursor(
 
 async function stopCursor(
   pool: pg.Pool,
-  backend: Backend,
+  backend: ArchiveBackend,
   disconnect: () => Promise<void>,
 ): Promise<void> {
   const abort = new AbortController();
@@ -106,7 +116,7 @@ export async function openTaskArchive(
   });
   let originalTimeout: ServerQueryLimits | undefined;
   let rolledBack = false;
-  let backend: Backend | undefined;
+  let backend: ArchiveBackend | undefined;
   let stopping: Promise<void> | undefined;
   const stop = (disconnect: () => Promise<void>) =>
     (stopping ??=
@@ -150,7 +160,7 @@ export async function openTaskArchive(
     );
     const cursorReadLimits = await setQueryWorkload(client, 'exportCursor');
     // PostgreSQL disables statement_timeout before persisting a held cursor at COMMIT.
-    const activity = await client.query<Backend>(
+    const activity = await client.query<ArchiveBackend>(
       `select pid, backend_start::text as started,
               case when current_setting('transaction_timeout', true) is not null
                    then set_config('transaction_timeout', $1, true)

@@ -350,8 +350,11 @@ export function createExportHandlers(
     signal.throwIfAborted();
     lease.assertHeld();
     unwrapDomain(
-      await store.transact(actor, workspaceId, (tx) =>
-        permitRead(tx, actor, workspaceId),
+      await store.transact(
+        actor,
+        workspaceId,
+        (tx) => permitRead(tx, actor, workspaceId),
+        { readOnly: true },
       ),
     );
     const areas = readableAreas(request);
@@ -473,16 +476,12 @@ export function createExportHandlers(
     if (reply.raw.destroyed || reply.raw.closed) disconnect();
     try {
       const lease = await reserveArchiveJob(jobs, reply, actor.accountId, 0);
-      let releasing: Promise<void> | undefined;
-      const release = () =>
-        (releasing ??= lease.release().catch(() => undefined));
-      using _cancel = addAbortListener(client.signal, () => void release());
       try {
         const signal = AbortSignal.any([client.signal, lease.signal]);
         const plan = await planRequest(request, actor, lease, signal);
         return { lease, plan };
       } catch (error) {
-        await release();
+        await lease.release().catch(() => undefined);
         throw error;
       }
     } finally {
