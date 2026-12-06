@@ -5846,7 +5846,7 @@
       "head": {
         "operationId": "inspectWorkspaceExport",
         "summary": "Check that the workspace can be exported now.",
-        "description": "Plans the archive of exportWorkspace and answers its headers with no body: the exact length and the download name. It runs no export job, and includes the sizes of the manifest and task data in the plan. A client checks it before it hands the address of exportWorkspace to the browser, so a workspace that one archive cannot hold, a missing workspace and a missing session reach the person as a sentence (record 0178). A HEAD answer has no body, so the status names the cause.",
+        "description": "Plans the archive of exportWorkspace and answers its headers with no body: the exact length and the download name. It runs no export job, and includes the sizes of the manifest and task data in the plan. The check returns 507 if available disk space cannot hold the archive. A client checks it before it hands the address of exportWorkspace to the browser, so a workspace that one archive cannot hold, a missing workspace and a missing session reach the person as a sentence (record 0178). A HEAD answer has no body, so the status names the cause.",
         "tags": [
           "files"
         ],
@@ -5891,6 +5891,9 @@
           },
           "503": {
             "$ref": "#/components/responses/StorageUnavailable"
+          },
+          "507": {
+            "$ref": "#/components/responses/InsufficientStorage"
           }
         }
       }

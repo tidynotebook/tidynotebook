@@ -29,11 +29,31 @@ type Fault = {
   readonly match?: (sql: string) => boolean;
   hit: boolean;
   client?: pg.Client;
+  queue?: (pool: pg.Pool, submit: () => unknown) => Promise<unknown>;
 };
 
 const failure = new AsyncLocalStorage<Fault>();
 
 function stopQueries(t: TestContext) {
+  const poolQuery: unknown = Reflect.get(pg.Pool.prototype, 'query');
+  assert.ok(typeof poolQuery === 'function');
+  t.mock.method(
+    pg.Pool.prototype,
+    'query',
+    function (this: pg.Pool, ...args: unknown[]) {
+      const active = failure.getStore();
+      const input = args[0];
+      const sql = typeof input === 'string' ? input : field(input, 'text');
+      if (
+        active?.queue !== undefined &&
+        !active.hit &&
+        typeof sql === 'string' &&
+        active.match?.(sql) === true
+      )
+        return active.queue(this, () => Reflect.apply(poolQuery, this, args));
+      return Reflect.apply(poolQuery, this, args);
+    },
+  );
   const query: unknown = Reflect.get(pg.Client.prototype, 'query');
   assert.ok(typeof query === 'function');
   t.mock.method(
@@ -363,6 +383,42 @@ await test(
         assert.equal(outage.client, warm.client);
         assert.equal(down.statusCode, 503, down.body);
         assert.equal(field(down.json(), 'error'), 'temporarily_unavailable');
+
+        const outsideRequest = AsyncLocalStorage.snapshot();
+        let waitedForCheckout = false;
+        const nextShutdown: Fault = {
+          mode: '57P01',
+          match,
+          hit: false,
+          queue: async (pool, submit) => {
+            const held = await Promise.all(
+              Array.from({ length: pool.options.max ?? 5 }, () =>
+                pool.connect(),
+              ),
+            );
+            let pending: unknown;
+            try {
+              pending = submit();
+              waitedForCheckout = pool.waitingCount > 0;
+            } finally {
+              outsideRequest(() =>
+                failure.run(nextShutdown, () => {
+                  for (const client of held) client.release();
+                }),
+              );
+            }
+            return await Promise.resolve(pending);
+          },
+        };
+        const [failed, healthyAgain] = await Promise.all([
+          failure.run(nextShutdown, () => inject(route)),
+          inject(route),
+        ]);
+        assert.ok(waitedForCheckout);
+        assert.ok(nextShutdown.hit);
+        assert.equal(failed.statusCode, 503, failed.body);
+        assert.equal(field(failed.json(), 'error'), 'temporarily_unavailable');
+        assert.equal(healthyAgain.statusCode, 200, healthyAgain.body);
       },
     );
     const findings: string[] = [];

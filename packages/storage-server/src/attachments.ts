@@ -13,7 +13,12 @@ import type { Readable } from 'node:stream';
 import { and, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import { openPool, poolSizes, withWorkspaceLockAllowance } from './pool.ts';
+import {
+  openPool,
+  poolSizes,
+  setQueryWorkload,
+  withWorkspaceLockAllowance,
+} from './pool.ts';
 import type {
   Actor,
   AttachmentMediaType,
@@ -536,6 +541,7 @@ export function openAttachmentStore(
 
     async archivePlan(actor, workspaceId, after, limit, order = 'path') {
       return withClient(actor, workspaceId, async (client) => {
+        await setQueryWorkload(client, 'bulkRead');
         const rows = await client.query<{
           id: string;
           path: string;
@@ -570,6 +576,7 @@ export function openAttachmentStore(
     async readArchiveNotes(actor, workspaceId, revisionIds) {
       if (revisionIds.length === 0) return new Map();
       return withClient(actor, workspaceId, async (client) => {
+        await setQueryWorkload(client, 'bulkRead');
         const result = await client.query<{ id: string; markdown: string }>(
           `SELECT r.id, c.markdown
            FROM revisions r

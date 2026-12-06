@@ -48,6 +48,7 @@ catalogs:
   codegen:
     typescript: 6.0.3
 patchedDependencies:
+  better-auth@1.7.29: patches/better-auth@1.7.29.patch
   mermaid@12.4.1: patches/mermaid@12.4.1.patch
   '@lezer/markdown@1.8.3': patches/@lezer__markdown@1.8.3.patch
   mdast-util-from-markdown@2.0.3: patches/mdast-util-from-markdown@2.0.3.patch

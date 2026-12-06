@@ -43,7 +43,6 @@ export { readOnlyTransactionCode } from './workspace-store/publication-transacti
 export { markdownLimitCode } from './markdown-limits.ts';
 export {
   isDatabaseUnavailable,
-  propagateDatabaseUnavailable,
   isLockedRefusal,
 } from './workspace-store/errors.ts';
 export {

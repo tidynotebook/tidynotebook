@@ -19,13 +19,7 @@ import {
 } from '@notesapp/api-contract';
 import type { FastifyRequest } from 'fastify';
 import type { Actor, ControlStanding } from '@notesapp/core';
-import {
-  lockedAccountKeeps,
-  OperationalError,
-  sessionGrants,
-  verifyActor,
-} from '@notesapp/core';
-import { isDatabaseUnavailable } from '@notesapp/storage-server';
+import { lockedAccountKeeps, sessionGrants, verifyActor } from '@notesapp/core';
 import type {
   IdentityStoreHandle,
   OAuthTokenIdentity,
@@ -43,7 +37,11 @@ import {
   attemptAddress,
   type AttemptCounter,
 } from '../plugins/attempt-store.ts';
-import { toRequestHeaders, type NotesappAuth } from './better-auth.ts';
+import {
+  rethrowAuthError,
+  toRequestHeaders,
+  type NotesappAuth,
+} from './better-auth.ts';
 import { isApiKeySecret } from './api-key-secrets.ts';
 import { secretDigest } from './publication-secrets.ts';
 import { applicationOrigins, type ServedOrigin } from '../served-origins.ts';
@@ -404,14 +402,7 @@ export function createIdentityAdapter(
   ): Promise<ResolvedActor | null> {
     const session: unknown = await dependencies.auth.api
       .getSession({ headers: toRequestHeaders(request) })
-      .catch((error: unknown) => {
-        if (isDatabaseUnavailable(error))
-          throw new OperationalError(
-            'unavailable',
-            'The session store is unavailable.',
-          );
-        throw error;
-      });
+      .catch(rethrowAuthError);
     const user = readSessionUser(session);
     if (user === null) return null;
     // A session resolves to its enabled account and never makes one.

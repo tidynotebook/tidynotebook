@@ -1,0 +1,7 @@
+diff --git a/dist/api/routes/session.mjs b/dist/api/routes/session.mjs
+--- a/dist/api/routes/session.mjs
++++ b/dist/api/routes/session.mjs
+@@ -264,1 +264,2 @@ const getSessionFromCtx = async (ctx, config) => {
+-	}).catch(() => {
++	}).catch((error) => {
++		if (isAPIError(error) && error.statusCode === 503) throw error;

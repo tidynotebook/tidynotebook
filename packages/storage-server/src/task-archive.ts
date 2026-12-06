@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import type { Actor } from '@notesapp/core';
-import { withQueryAllowance } from './pool.ts';
+import { setQueryLimits, setQueryWorkload } from './pool.ts';
 import { operational } from './workspace-store/errors.ts';
 import {
   taskProjection,
@@ -21,14 +21,15 @@ export async function openTaskArchive(
   const client = await pool.connect().catch((error: unknown) => {
     throw operational(error);
   });
+  let originalTimeout: number | undefined;
   try {
+    originalTimeout = await setQueryWorkload(client, 'bulkRead', false);
     await client.query('begin read only');
     await client.query("select set_config('notesapp.account_id', $1, true)", [
       actor.accountId,
     ]);
-    await withQueryAllowance(client, 10_000, async () => {
-      await client.query(
-        `declare export_tasks scroll cursor with hold for
+    await client.query(
+      `declare export_tasks scroll cursor with hold for
       select section, value from (
         select 1 as section, t.id, (${taskProjection} || jsonb_build_object('fieldRevisions',t.field_revisions))::text as value
         from public.tasks t where t.workspace_id=$1
@@ -36,10 +37,9 @@ export async function openTaskArchive(
         select 2, c.id, (${completionProjection})::text
         from public.task_completions c where c.workspace_id=$1
       ) records order by section,id`,
-        [workspaceId],
-      );
-      await client.query('commit');
-    });
+      [workspaceId],
+    );
+    await client.query('commit');
   } catch (error) {
     client.release(true);
     throw operational(error);
@@ -84,6 +84,12 @@ export async function openTaskArchive(
       closed = true;
       try {
         await client.query('close export_tasks');
+        if (originalTimeout !== undefined)
+          await setQueryLimits(
+            client,
+            { statementTimeoutMs: originalTimeout },
+            false,
+          );
       } catch (error) {
         client.release(true);
         throw operational(error);

@@ -14,9 +14,9 @@ import {
 } from '@notesapp/core';
 import { markdownLimitCode } from '../markdown-limits.ts';
 import {
-  isPoolCheckoutFailure,
   isPoolConnectionFailure,
-  observeDatabaseFailures,
+  isPoolConnectionLost,
+  isPoolStartupFailure,
 } from '../pool.ts';
 
 const uuidPattern =
@@ -149,7 +149,6 @@ function failureName(value: unknown): string {
 
 /** PostgreSQL shutdown and startup failures outside the connection class. */
 const unavailableCodes = new Set(['57P01', '57P02', '57P03']);
-const startupRefusalCodes = new Set(['3D000', '28000', '28P01']);
 
 /** The infrastructure failure kind of one database failure code. */
 function failureKind(code: string): OperationalErrorKind {
@@ -166,9 +165,9 @@ function databaseFailureKind(
 ): OperationalErrorKind {
   const code = failure?.code ?? '';
   if (code === '08P01')
-    return isPoolConnectionFailure(value) ? 'unavailable' : 'unexpected';
+    return isPoolConnectionLost(value) ? 'unavailable' : 'unexpected';
   const kind = failureKind(code);
-  if (startupRefusalCodes.has(code) && isPoolCheckoutFailure(value))
+  if (kind === 'unexpected' && isPoolStartupFailure(value))
     return 'unavailable';
   if (kind !== 'unexpected' || (/^[0-9A-Z]{5}$/.test(code) && code !== 'EPIPE'))
     return kind;
@@ -182,24 +181,6 @@ export function isDatabaseUnavailable(value: unknown): boolean {
       ? value.kind
       : databaseFailureKind(value, postgresFailure(value));
   return kind === 'unavailable' || kind === 'capacity';
-}
-
-/** Preserve a database failure across a library call that can handle it internally. */
-export async function propagateDatabaseUnavailable<T>(
-  run: () => Promise<T>,
-): Promise<T> {
-  let failure: OperationalError | undefined;
-  const observe = (error: Error): void => {
-    if (failure === undefined && isDatabaseUnavailable(error))
-      failure = operational(error);
-  };
-  const result = await observeDatabaseFailures(observe, run).catch(
-    (error: unknown) => {
-      throw failure ?? error;
-    },
-  );
-  if (failure !== undefined) throw failure;
-  return result;
 }
 
 /** Wraps an unexpected failure as an infrastructure failure. */

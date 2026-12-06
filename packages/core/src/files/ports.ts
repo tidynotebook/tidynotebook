@@ -723,8 +723,8 @@ export type TransactOptions = {
    * if a caller marks a callback incorrectly.
    */
   readonly readOnly?: true;
-  /** A changeset can wait for an earlier write and update many rows. */
-  readonly workload?: 'changeset';
+  /** A changeset updates many rows. A bulk read can return several documents. */
+  readonly workload?: 'changeset' | 'bulkRead';
 };
 
 /** Opens one workspace transaction for a verified actor. */

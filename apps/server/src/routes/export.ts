@@ -17,7 +17,7 @@
  */
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
-import { statfs, type FileHandle } from 'node:fs/promises';
+import { mkdir, statfs, type FileHandle } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { crc32 } from 'node:zlib';
 import type { FastifyRequest } from 'fastify';
@@ -84,6 +84,22 @@ const planPageSize = 1000;
 const maxExportPartBytes = 256 * 1024 * 1024;
 const exportPartHeader = 'notesapp-export-part';
 const nextExportPartHeader = 'notesapp-next-export-part';
+
+async function checkExportRoom(
+  scratch: string,
+  archiveBytes: number,
+  otherJobBytes = 0,
+): Promise<void> {
+  await mkdir(scratch, { recursive: true });
+  const volume = await statfs(scratch);
+  if (
+    volume.bavail * volume.bsize <
+    archiveBytes + otherJobBytes + archiveDiskReserveBytes
+  )
+    throw new StorageFullError(
+      'The server has no room to prepare this zip file now. Try again later, or ask the administrator for more room.',
+    );
+}
 
 function readPart(part: string | null): {
   after: string | null;
@@ -475,6 +491,7 @@ export function createExportHandlers(
       refuseCrossSite(request);
       const plan = await planRequest(request);
       await plan.close();
+      await checkExportRoom(scratch, plan.length);
       return {
         ...noContent(200),
         headers: archiveHeaders(
@@ -501,15 +518,8 @@ export function createExportHandlers(
           requireActor(request).actor.accountId,
           plan.length,
         );
+        await checkExportRoom(scratch, plan.length, lease.otherDiskBytes);
         file = await openArchiveFile(scratch, 'export');
-        const volume = await statfs(scratch);
-        if (
-          volume.bavail * volume.bsize <
-          plan.length + lease.otherDiskBytes + archiveDiskReserveBytes
-        )
-          throw new StorageFullError(
-            'The server has no room to prepare this zip file now. Try again later, or ask the administrator for more room.',
-          );
         if (reply.raw.destroyed) cancel();
         abort.signal.throwIfAborted();
         const written = await writeArchiveFile(

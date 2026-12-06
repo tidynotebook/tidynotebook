@@ -11439,6 +11439,10 @@ export type InspectWorkspaceExportErrors = {
      * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
      */
     503: ProblemDetails;
+    /**
+     * The storage of the server has no room for this request body now.
+     */
+    507: ProblemDetails;
 };
 
 export type InspectWorkspaceExportError = InspectWorkspaceExportErrors[keyof InspectWorkspaceExportErrors];

@@ -158,7 +158,7 @@ export async function startSnapshot(
         }),
       );
     },
-    { isolation: 'repeatable-read' },
+    { isolation: 'repeatable-read', workload: 'bulkRead' },
   );
 }
 
@@ -221,7 +221,7 @@ export function getSnapshotRevisions(
       const revisions = await tx.snapshotRevisions(revisionIds);
       return revisions === null ? fail('snapshot_required') : ok(revisions);
     },
-    { readOnly: true },
+    { readOnly: true, workload: 'bulkRead' },
   );
 }
 

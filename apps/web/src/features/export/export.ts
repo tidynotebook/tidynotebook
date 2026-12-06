@@ -54,12 +54,16 @@ function problemDetail(error: unknown): string {
   return typeof detail === 'string' ? detail : '';
 }
 
+const exportStorageFullMessage =
+  'The server has no room to prepare this zip file now. Try again later, or ask the administrator for more room.';
+
 /** The message of a refused download. */
 export function downloadRefusalMessage(error: unknown): string {
   const code = problemCode(error);
   if (code === 'not_found') return 'This note is not on the server any more.';
   if (code === 'unauthenticated')
     return 'Sign in again to download your notes.';
+  if (code === 'storage_full') return exportStorageFullMessage;
   // Record 0193. The limit holds until the next month in UTC.
   if (code === 'download_limit')
     return 'The download limit of this month is used. Downloads start again next month. You can still write and save notes.';
@@ -233,6 +237,7 @@ export function exportCheckMessage(status: number): string {
     return downloadRefusalMessage({ code: 'export_too_large' });
   if (status === 429)
     return downloadRefusalMessage({ code: 'archive_job_running' });
+  if (status === 507) return exportStorageFullMessage;
   if (status === 0)
     return 'The server could not be reached. Connect to the network and try again.';
   return 'The download did not start. Try again.';

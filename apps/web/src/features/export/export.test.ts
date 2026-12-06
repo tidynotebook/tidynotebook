@@ -142,6 +142,13 @@ await test('an export past the bounds of one zip file says what to do', () => {
   );
 });
 
+await test('an export with no room on the server shows the storage message', () => {
+  const message =
+    'The server has no room to prepare this zip file now. Try again later, or ask the administrator for more room.';
+  assert.equal(exportCheckMessage(507), message);
+  assert.equal(downloadRefusalMessage({ code: 'storage_full' }), message);
+});
+
 await test('an archive job that waits says when to try again', () => {
   // Record 0170. One import or export of an account runs at once, and a few
   // of the installation.

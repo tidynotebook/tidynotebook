@@ -1,6 +1,5 @@
 /** Optional browser continuation must not undo a completed account operation. */
 import { readProperty } from '../values.ts';
-import { propagateDatabaseUnavailable } from '@notesapp/storage-server';
 import { authStorageFailure } from './better-auth.ts';
 
 /** Publish cookies only after a successful, readable continuation response. */
@@ -12,7 +11,7 @@ export async function tryRegistrationContinuation(
   readonly signedIn: boolean;
 } | null> {
   try {
-    const response = await propagateDatabaseUnavailable(run);
+    const response = await run();
     const storage = authStorageFailure(response);
     if (storage !== undefined) throw storage;
     if (!response.ok) {

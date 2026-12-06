@@ -17,7 +17,7 @@ import type { Actor, Result, TransactOptions } from '@notesapp/core';
 import { commitWithHints, deferHintsSetting } from '../sync-hints.ts';
 import {
   isPoolQueryFailure,
-  withQueryAllowance,
+  setQueryWorkload,
   withWorkspaceLockAllowance,
 } from '../pool.ts';
 import {
@@ -82,6 +82,8 @@ export async function runTransaction<Built, T>(
       if (options.readOnly === true) {
         await client.query('set transaction read only');
       }
+      if (options.workload !== undefined)
+        await setQueryWorkload(client, options.workload);
       // The feed trigger marks the hints of this transaction, and the commit
       // below sends them after it, so saves of different workspaces do not
       // wait for each other at commit (record 0144).
@@ -136,9 +138,7 @@ export async function runTransaction<Built, T>(
     }
   };
   try {
-    return options.workload === 'changeset'
-      ? await withQueryAllowance(client, 5000, execute)
-      : await execute();
+    return await execute();
   } finally {
     client.release(discard);
   }

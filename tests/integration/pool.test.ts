@@ -26,6 +26,7 @@ import {
   openIdentityStore,
   openPool,
   openWorkspaceStore,
+  runtimeRole,
 } from '@notesapp/storage-server';
 import {
   createDisposableDatabase,
@@ -167,6 +168,89 @@ await test('a bind mismatch on a working connection is a SQL error', async () =>
   }
 });
 
+await test('the default deadline lets PostgreSQL cancel a long control query', async () => {
+  const pool = openPool({ connectionString: database.runtimeUrl, max: 1 });
+  const client = await pool.connect();
+  try {
+    await assert.rejects(
+      client.query('select pg_sleep(1.1)'),
+      (error) => error instanceof pg.DatabaseError && error.code === '57014',
+    );
+    assert.equal((await client.query('select 1')).rowCount, 1);
+  } finally {
+    client.release();
+    await pool.end();
+  }
+});
+
+await test('a shorter configured client deadline also shortens the default server deadline', async () => {
+  const address = new URL(database.runtimeUrl);
+  address.searchParams.set('query_timeout', '350');
+  const pool = openPool({ connectionString: address.href, max: 1 });
+  const client = await pool.connect();
+  try {
+    await assert.rejects(
+      client.query('select pg_sleep(0.5)'),
+      (error) => error instanceof pg.DatabaseError && error.code === '57014',
+    );
+    assert.equal((await client.query('select 1')).rowCount, 1);
+  } finally {
+    client.release();
+    await pool.end();
+  }
+});
+
+await test('a server timeout at the integer limit does not overflow the client timer', async () => {
+  const address = new URL(database.runtimeUrl);
+  address.searchParams.set('statement_timeout', '2147483647');
+  const pool = openPool({ connectionString: address.href, max: 1 });
+  try {
+    assert.equal((await pool.query('select pg_sleep(0.015)')).rowCount, 1);
+  } finally {
+    await pool.end();
+  }
+});
+
+await test('a denied connection is unavailable but a denied setup or statement keeps its SQL class', async () => {
+  const admin = await openSession(database.migrationUrl);
+  const pool = openPool({ connectionString: database.runtimeUrl, max: 1 });
+  const denied = "do $$ begin raise exception using errcode = '42501'; end $$";
+  const setup = openPool({
+    connectionString: database.runtimeUrl,
+    max: 1,
+    onConnect: async (client) => {
+      await client.query(denied);
+    },
+  });
+  const permissionError = (available: boolean) => (error: unknown) => {
+    assert.ok(error instanceof pg.DatabaseError);
+    assert.equal(error.code, '42501');
+    assert.equal(isDatabaseUnavailable(error), !available);
+    return true;
+  };
+  const name = `"${database.name}"`;
+  try {
+    await admin.query(
+      `revoke connect on database ${name} from public, ${runtimeRole}`,
+    );
+    try {
+      await assert.rejects(pool.connect(), permissionError(false));
+    } finally {
+      await admin.query(`grant connect on database ${name} to public`);
+    }
+    await assert.rejects(setup.connect(), permissionError(true));
+    const client = await pool.connect();
+    try {
+      await assert.rejects(client.query(denied), permissionError(true));
+      assert.equal((await client.query('select 1')).rowCount, 1);
+    } finally {
+      client.release();
+    }
+  } finally {
+    await Promise.all([admin.close(), pool.end(), setup.end()]);
+  }
+});
+
 await test('readiness preserves socket and TCP connections with fixed timeouts', async (t) => {
   await using cleanup = new AsyncDisposableStack();
   const dir = await mkdtemp(join(tmpdir(), 'notesapp-pg-'));
@@ -276,19 +360,21 @@ await test('workspace writes use the lock allowance even with a one-second clien
             return Reflect.apply(query, this, args);
           },
         );
-        const release = async () => {
-          await started.promise;
+        const pending = write();
+        try {
+          await Promise.race([
+            started.promise,
+            pending.then(() =>
+              assert.fail('The write finished before taking the lock.'),
+            ),
+          ]);
           await delay(1150);
+        } finally {
           await held.query('rollback');
-        };
-        const [result] = await Promise.allSettled([write(), release()]);
-        assert.equal(
-          result.status,
-          'fulfilled',
-          result.status === 'rejected' ? String(result.reason) : undefined,
-        );
+        }
+        const result = await pending;
         if (name === 'workspace rename')
-          assert.deepEqual(result.value, {
+          assert.deepEqual(result, {
             ok: true,
             value: {
               workspaceId,

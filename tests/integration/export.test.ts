@@ -21,7 +21,8 @@ import {
 } from './support/documents.ts';
 import { Buffer } from 'node:buffer';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdtemp, readdir, rm, statfs } from 'node:fs/promises';
+import fs, { mkdtemp, readdir, rm, statfs } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -292,6 +293,25 @@ await test('a disconnect during the second cursor read fails the export before t
   assert.equal(reads, 2);
   assert.equal(responseOf(result.response).status, 503);
   assert.equal(readProperty(result.error, 'code'), 'storage_unavailable');
+});
+
+await test('export preflight refuses a ZIP that scratch space cannot hold', async (t) => {
+  const volume = await statfs(storageRoot);
+  volume.bavail = 0;
+  const mock = t.mock.method(fs, 'statfs', async () => volume);
+  syncBuiltinESMExports();
+  try {
+    const request = { headers: browser(cookie), path: { workspaceId } };
+    const check = responseOf((await inspectWorkspaceExport(request)).response);
+    assert.equal(check.status, 507);
+    assert.equal(await check.text(), '');
+    const download = await exportWorkspace(request);
+    assert.equal(responseOf(download.response).status, 507);
+    assert.equal(readProperty(download.error, 'code'), 'storage_full');
+  } finally {
+    mock.mock.restore();
+    syncBuiltinESMExports();
+  }
 });
 
 await test('an export cursor can take more than one second to materialize', async (t) => {
@@ -1971,6 +1991,57 @@ await test('a note that a late batch refuses stops the import before any commit'
     ),
   );
   assert.deepEqual([...exported.keys()], metadataPaths);
+});
+
+await test('a workspace export can read a note batch for more than one second', async (t) => {
+  const workspace = await createWorkspace({
+    headers: browser(cookie),
+    body: { name: 'Bulk read limit' },
+  });
+  assert.ok(workspace.data);
+  const path = { workspaceId: workspace.data.workspaceId };
+  const note = await createFile({
+    headers: browser(cookie),
+    path,
+    body: {
+      fileId: randomUUID(),
+      path: 'bulk.md',
+      document: firstSave('# Bulk\n'),
+      ...ids(),
+    },
+  });
+  assert.equal(note.error, undefined);
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let waited = false;
+  t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = args[0];
+      if (typeof sql === 'string' && sql.includes('SELECT r.id, c.markdown')) {
+        waited = true;
+        args[0] = sql.replace(
+          'FROM revisions r',
+          'FROM revisions r CROSS JOIN pg_sleep(1.15)',
+        );
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const result = await exportWorkspace({ headers: browser(cookie), path });
+  assert.equal(waited, true);
+  assert.equal(
+    responseOf(result.response).status,
+    200,
+    JSON.stringify(result.error),
+  );
+  assert.equal(
+    readArchive(await archiveBytes(result.data))
+      .get('bulk.md')
+      ?.toString(),
+    '# Bulk\n',
+  );
 });
 
 // Teardown

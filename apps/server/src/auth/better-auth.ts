@@ -293,24 +293,47 @@ export function rethrowAuthError(error: unknown): never {
   throw authStorageFailure(error) ?? error;
 }
 
-function preserveAuthCreateFailure(
+function rethrowAuthDatabaseFailure(error: unknown): never {
+  if (isDatabaseUnavailable(error))
+    throw APIError.from('SERVICE_UNAVAILABLE', {
+      code: storageUnavailableCode,
+      message: storageUnavailableMessage,
+    });
+  throw error;
+}
+
+function preserveAuthDatabaseFailure(
   adapter: DBTransactionAdapter,
 ): DBTransactionAdapter {
+  const guard = <Operation extends (...args: never[]) => Promise<unknown>>(
+    operation: Operation,
+  ): Operation =>
+    new Proxy(operation, {
+      async apply(
+        target,
+        receiver: unknown,
+        args: unknown[],
+      ): Promise<unknown> {
+        try {
+          const result: unknown = Reflect.apply(target, receiver, args);
+          return await Promise.resolve(result);
+        } catch (error) {
+          rethrowAuthDatabaseFailure(error);
+        }
+      },
+    });
   return {
     ...adapter,
-    async create(input) {
-      try {
-        return await adapter.create(input);
-      } catch (error) {
-        // Sign-up preserves protocol errors when creating the user fails.
-        if (isDatabaseUnavailable(error))
-          throw APIError.from('SERVICE_UNAVAILABLE', {
-            code: storageUnavailableCode,
-            message: storageUnavailableMessage,
-          });
-        throw error;
-      }
-    },
+    create: guard(adapter.create),
+    findOne: guard(adapter.findOne),
+    findMany: guard(adapter.findMany),
+    count: guard(adapter.count),
+    update: guard(adapter.update),
+    updateMany: guard(adapter.updateMany),
+    delete: guard(adapter.delete),
+    deleteMany: guard(adapter.deleteMany),
+    consumeOne: guard(adapter.consumeOne),
+    incrementOne: guard(adapter.incrementOne),
   };
 }
 
@@ -471,9 +494,11 @@ function buildAuth(
   const openGuardedAuthDatabase: typeof openAuthDatabase = (options) => {
     const adapter = openAuthDatabase(options);
     return {
-      ...preserveAuthCreateFailure(adapter),
+      ...preserveAuthDatabaseFailure(adapter),
       transaction: (run) =>
-        adapter.transaction((tx) => run(preserveAuthCreateFailure(tx))),
+        adapter
+          .transaction((tx) => run(preserveAuthDatabaseFailure(tx)))
+          .catch(rethrowAuthDatabaseFailure),
     };
   };
   return betterAuth({
