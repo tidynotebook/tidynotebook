@@ -14,6 +14,7 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
   configureClient,
   deleteFile,
@@ -54,6 +55,7 @@ import {
   seedWorkspace,
   limitAccountTo,
 } from './support/database.ts';
+import { createTestBucket } from './support/object-store.ts';
 import { LogRecorder, startTestServer } from './support/server.ts';
 import { imageUploadFailure } from '../../apps/web/src/lib/image-upload-feedback.ts';
 
@@ -145,7 +147,7 @@ const config: ServerConfig = loadServerConfig(environment());
 const authPool = createAuthPool(config);
 const auth = await createAuth(
   config,
-  { mail: null, sessionAllowed: sessionAllowedBy(identity) },
+  { mail: null, allowSignUp: true, sessionAllowed: sessionAllowedBy(identity) },
   authPool,
 );
 const adapter = createIdentityAdapter({
@@ -356,10 +358,11 @@ async function waitForLockWaiter(): Promise<boolean> {
 async function uploadAndFinalize(
   bytes: Buffer<ArrayBuffer>,
   notePath: string,
+  targetWorkspaceId = workspaceId,
 ): Promise<string> {
   const uploaded = await uploadAttachment({
     headers: browser(cookie),
-    path: { workspaceId },
+    path: { workspaceId: targetWorkspaceId },
     body: {
       file: new File([bytes], 'rescued.png', { type: 'image/png' }),
     },
@@ -370,7 +373,7 @@ async function uploadAndFinalize(
   const revisionId = randomUUID();
   const finalized = await finalizeAttachment({
     headers: browser(cookie),
-    path: { workspaceId, objectId: uploaded.data.objectId },
+    path: { workspaceId: targetWorkspaceId, objectId: uploaded.data.objectId },
     body: {
       fileId: randomUUID(),
       revisionId,
@@ -922,6 +925,104 @@ await test('deduplicate content inside one workspace', async () => {
   });
   assert.equal(responseOf(read1.response).status, 200);
   assert.equal(responseOf(read2.response).status, 200);
+});
+
+await test('a member removed while S3 opens a private attachment receives no image', async (t) => {
+  const email = `attachment-reader-${randomUUID()}@notes.invalid`;
+  const password = 'attachment-reader-password-12345';
+  const signup: unknown = await auth.auth.api.signUpEmail({
+    body: { email, name: 'Attachment reader', password },
+  });
+  const authUserId = readProperty(readProperty(signup, 'user'), 'id');
+  assert.ok(typeof authUserId === 'string');
+  const accountId = randomUUID();
+  const privateWorkspace = randomUUID();
+  await seedWorkspace(database, privateWorkspace, [
+    { accountId: ownerAccountId, role: 'owner' },
+    { accountId, role: 'viewer' },
+  ]);
+  const setup = await openSession(database.migrationUrl);
+  try {
+    await setup.query(
+      'update auth_user set email_verified = true where id = $1',
+      [authUserId],
+    );
+    await setup.query(
+      'insert into account_identities (auth_user_id, account_id) values ($1, $2)',
+      [authUserId, accountId],
+    );
+  } finally {
+    await setup.close();
+  }
+  const signed = await signInWithPassword({
+    headers: { origin: config.origin },
+    body: { email, password },
+  });
+  assert.equal(responseOf(signed.response).status, 200);
+  const member = cookieHeader(
+    responseOf(signed.response).headers.getSetCookie(),
+  );
+  assert.ok(member);
+
+  const revisionId = await uploadAndFinalize(
+    samplePngBytes,
+    'assets/private-image.png',
+    privateWorkspace,
+  );
+  const key = attachmentKey(privateWorkspace, sha256Hex(samplePngBytes));
+  const bucket = await createTestBucket();
+  t.after(() => bucket.destroy());
+  await bucket.store.write(
+    key,
+    Readable.from([samplePngBytes]),
+    samplePngBytes.length,
+  );
+  const waiting = Promise.withResolvers<boolean>();
+  const release = Promise.withResolvers<void>();
+  const opened: { stream: Readable | null } = { stream: null };
+  const read = attachments.objects.read.bind(attachments.objects);
+  t.mock.method(attachments.objects, 'read', async (name: string) => {
+    if (name !== key) return read(name);
+    waiting.resolve(true);
+    await release.promise;
+    opened.stream = await bucket.store.read(name);
+    return opened.stream;
+  });
+  const pending = getAttachmentRevision({
+    headers: browser(member),
+    path: { workspaceId: privateWorkspace, revisionId },
+    signal: AbortSignal.timeout(12_000),
+  });
+  try {
+    assert.equal(
+      await Promise.race([
+        waiting.promise,
+        pending.then(() => false),
+        delay(5000, false, { ref: false }),
+      ]),
+      true,
+      'the private download did not reach S3',
+    );
+    const removed = await identity.collaboration(
+      memberActor(ownerAccountId, privateWorkspace),
+      privateWorkspace,
+      (tx) => tx.changeMember(accountId, null, false),
+    );
+    assert.equal(removed, 'ok');
+  } finally {
+    release.resolve();
+    await pending;
+  }
+  const result = await pending;
+  const response = responseOf(result.response);
+  assert.equal(response.status, 404);
+  assert.match(
+    response.headers.get('content-type') ?? '',
+    /^application\/problem\+json/,
+  );
+  assert.equal(problemCode(result.error), 'not_found');
+  assert.equal(result.data, undefined);
+  assert.ok(opened.stream?.destroyed);
 });
 
 await test('enforce storage quota on attachment finalization', async (t) => {

@@ -356,6 +356,7 @@ export function openAttachmentStore(
     actor: Actor,
     workspaceId: string,
     action: (client: pg.PoolClient) => Promise<T>,
+    options: { readonly readOnly?: true } = {},
   ): Promise<T> {
     let client: pg.PoolClient;
     try {
@@ -364,16 +365,17 @@ export function openAttachmentStore(
       throw operational(error);
     }
     try {
-      await client.query('begin');
+      await client.query(options.readOnly ? 'begin read only' : 'begin');
       await client.query("select set_config('notesapp.account_id', $1, true)", [
         actor.accountId,
       ]);
-      await withWorkspaceLockAllowance(client, () =>
-        client.query(
-          'select pg_advisory_xact_lock(hashtext($1::text)::bigint)',
-          [workspaceId],
-        ),
-      );
+      if (!options.readOnly)
+        await withWorkspaceLockAllowance(client, () =>
+          client.query(
+            'select pg_advisory_xact_lock(hashtext($1::text)::bigint)',
+            [workspaceId],
+          ),
+        );
       const seen = await client.query<{ id: string }>(
         'select id from workspaces where id = $1',
         [workspaceId],
@@ -631,7 +633,34 @@ export function openAttachmentStore(
       const revision = await withClient(actor, workspaceId, (client) =>
         revisionMetadata(client, workspaceId, revisionId),
       );
-      return openRevisionBytes(workspaceId, revision);
+      const bytes = await openRevisionBytes(workspaceId, revision);
+      if (bytes === null) return null;
+
+      let streamFailure: Error | undefined;
+      const rememberFailure = (error: Error) => {
+        streamFailure = error;
+      };
+      bytes.stream.on('error', rememberFailure);
+      let deliver = false;
+      try {
+        // The member's access can change while the object store opens the stream.
+        const current = await withClient(
+          actor,
+          workspaceId,
+          (client) => revisionMetadata(client, workspaceId, revisionId),
+          { readOnly: true },
+        );
+        if (current?.digest !== bytes.digest) return null;
+        if (streamFailure !== undefined) throw streamFailure;
+        deliver = true;
+        return bytes;
+      } catch (error) {
+        if (error instanceof WorkspaceUnavailableError) return null;
+        throw error;
+      } finally {
+        if (deliver) bytes.stream.off('error', rememberFailure);
+        else bytes.stream.destroy();
+      }
     },
 
     async readPublishedAttachmentRevision(
