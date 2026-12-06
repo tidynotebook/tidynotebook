@@ -15,18 +15,22 @@ const grant: OAuthTokenIdentity = {
   scopes: ['notes:read'],
 };
 
+const environment = {
+  NOTESAPP_ORIGIN: 'http://127.0.0.1',
+  NOTESAPP_DATABASE_URL: 'postgres://test:test@127.0.0.1/test',
+  NOTESAPP_AUTH_DATABASE_URL: 'postgres://auth:auth@127.0.0.1/test',
+  NOTESAPP_STORAGE_ROOT: '/tmp',
+  NOTESAPP_AUTH_SECRET: 'mcp-challenge-test-value-0123456789',
+  NOTESAPP_MAX_BODY_BYTES: '1048576',
+  NOTESAPP_MAX_HEADER_BYTES: '16384',
+  NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
+};
+
 await test('Bearer discovery and token refusal have distinct challenges', async () => {
   const app = Fastify();
   const config = loadServerConfig({
-    NOTESAPP_ORIGIN: 'http://127.0.0.1',
+    ...environment,
     NOTESAPP_MCP_ORIGIN: 'https://mcp.notes.invalid',
-    NOTESAPP_DATABASE_URL: 'postgres://test:test@127.0.0.1/test',
-    NOTESAPP_AUTH_DATABASE_URL: 'postgres://auth:auth@127.0.0.1/test',
-    NOTESAPP_STORAGE_ROOT: '/tmp',
-    NOTESAPP_AUTH_SECRET: 'mcp-challenge-test-value-0123456789',
-    NOTESAPP_MAX_BODY_BYTES: '1048576',
-    NOTESAPP_MAX_HEADER_BYTES: '16384',
-    NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
   });
   let lookups = 0;
   const protocol = createMcpProtocol({
@@ -69,6 +73,121 @@ await test('Bearer discovery and token refusal have distinct challenges', async 
   } finally {
     await app.close();
   }
+});
+
+await test('both MCP protocols advertise icons from the configured HTTPS origin', async (t) => {
+  for (const origin of [
+    'https://mcp.notes.invalid:8443',
+    'http://mcp.notes.invalid',
+  ])
+    await t.test(origin, async () => {
+      const app = Fastify();
+      const config = loadServerConfig({
+        ...environment,
+        NOTESAPP_MCP_ORIGIN: origin,
+      });
+      const protocol = createMcpProtocol({
+        config,
+        app: () => app,
+        identity: { oauthTokenIdentity: async () => grant },
+        attempts: {
+          count: () => ({ current: 1, ttl: 1_000 }),
+          read: () => assert.fail('Discovery does not read a grant counter.'),
+        },
+        tools: [],
+      });
+      app.removeContentTypeParser('application/json');
+      app.addContentTypeParser(
+        'application/json',
+        { parseAs: 'buffer' },
+        (_request, body, done) => done(null, body),
+      );
+      app.post('/mcp', async (request, reply) => {
+        const response = await protocol.handle(request);
+        return reply.code(response.status).send(response.body);
+      });
+      const httpsInfo = {
+        name: 'tidy notebook',
+        title: 'Tidy Notebook',
+        version: '1',
+        icons: [
+          {
+            src: `${origin}/apple-touch-icon.png`,
+            mimeType: 'image/png',
+            sizes: ['180x180'],
+          },
+          {
+            src: `${origin}/favicon.svg`,
+            mimeType: 'image/svg+xml',
+            sizes: ['any'],
+          },
+        ],
+      };
+      const { icons: _icons, ...httpInfo } = httpsInfo;
+      const expected = origin.startsWith('https:') ? httpsInfo : httpInfo;
+      const clientInfo = { name: 'test', version: '1' };
+      try {
+        for (const request of [
+          {
+            method: 'initialize',
+            headers: {},
+            params: {
+              protocolVersion: '2025-11-25',
+              capabilities: {},
+              clientInfo,
+            },
+            info: (result: object): unknown =>
+              Reflect.get(result, 'serverInfo'),
+          },
+          {
+            method: 'server/discover',
+            headers: {
+              'mcp-protocol-version': '2026-07-28',
+              'mcp-method': 'server/discover',
+            },
+            params: {
+              _meta: {
+                'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+                'io.modelcontextprotocol/clientInfo': clientInfo,
+                'io.modelcontextprotocol/clientCapabilities': {},
+              },
+            },
+            info: (result: object): unknown => {
+              const meta: unknown = Reflect.get(result, '_meta');
+              assert.ok(meta !== null && typeof meta === 'object');
+              return Reflect.get(meta, 'io.modelcontextprotocol/serverInfo');
+            },
+          },
+        ]) {
+          const response = await app.inject({
+            method: 'POST',
+            url: '/mcp',
+            headers: {
+              ...request.headers,
+              host: 'other.notes.invalid',
+              authorization: 'Bearer test-token',
+              accept: 'application/json, text/event-stream',
+            },
+            payload: {
+              jsonrpc: '2.0',
+              id: 1,
+              method: request.method,
+              params: request.params,
+            },
+          });
+          assert.equal(response.statusCode, 200, response.body);
+          const body: unknown = response.json();
+          assert.ok(
+            body !== null && typeof body === 'object' && 'result' in body,
+          );
+          const result = body.result;
+          assert.ok(result !== null && typeof result === 'object');
+          assert.deepEqual(request.info(result), expected);
+        }
+      } finally {
+        await app.close();
+      }
+    });
 });
 
 await test('the exact registered handler refuses a write before tool or contract execution', async () => {
@@ -211,6 +330,7 @@ await test('all registered note and task handlers send no notification before or
             },
           };
         },
+        'http://localhost',
       );
       const [client, transport] = InMemoryTransport.createLinkedPair();
       client.onmessage = (message) => {

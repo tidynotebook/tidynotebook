@@ -913,3 +913,35 @@ await test('only adaptive icon SVG responses permit their inline colour style', 
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+await test('MCP icon files allow cross-origin loading', async () => {
+  const directory = await writeBuild();
+  const server = await startTestServer({ webDist: directory });
+  try {
+    for (const [path, contentType] of [
+      ['apple-touch-icon.png', 'image/png'],
+      ['favicon.svg', 'image/svg+xml'],
+    ] as const) {
+      await writeFile(join(directory, path), 'test');
+      const response = await server.app.inject({
+        method: 'GET',
+        url: `/${path}`,
+        headers: { origin: 'https://client.notes.invalid' },
+      });
+      assert.equal(response.statusCode, 200);
+      assert.equal(response.headers['content-type'], contentType);
+      assert.equal(
+        response.headers['cross-origin-resource-policy'],
+        'cross-origin',
+      );
+      assert.equal(response.headers['access-control-allow-origin'], '*');
+    }
+    const shell = await server.app.inject('/');
+    assert.equal(shell.statusCode, 200);
+    assert.equal(shell.headers['cross-origin-resource-policy'], 'same-origin');
+    assert.equal(shell.headers['access-control-allow-origin'], undefined);
+  } finally {
+    await server.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
