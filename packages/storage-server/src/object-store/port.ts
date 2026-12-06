@@ -30,11 +30,7 @@ export type PendingUpload = {
 export type StoredPart = {
   readonly partNumber: number;
   readonly size: number;
-  /**
-   * What names this one write of the part: the entity tag of an S3 store,
-   * the size and the time of the file of a file store. A part sent again
-   * has another tag.
-   */
+  /** The S3 entity tag or file-store digest that identifies the part bytes. */
   readonly tag: string;
 };
 
@@ -118,11 +114,11 @@ export type ObjectStore = {
   ): Promise<readonly StoredPart[] | null>;
 
   /**
-   * Joins exactly `parts`, which the caller read with `listParts` and
-   * checked, in the order of their numbers, into the object at `key`. A part
-   * that another write replaced since then answers `changed` and joins
-   * nothing. The parts stay until the object is whole. The upload record
-   * stays with the joined object so a later completion can read it again.
+   * Creates the immutable intake object at `key` from the recorded `parts`,
+   * in part-number order. An existing object must match those parts before
+   * it can be reused. The intake and upload marker keep their original keys
+   * so older replicas can find them. The caller publishes and cleans up its
+   * lease-generation copy separately from the shared intake.
    */
   completeUpload(
     key: string,
