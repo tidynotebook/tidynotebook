@@ -577,9 +577,10 @@ minimum delay. Provider retries stop after 12 attempts or when the next attempt
 would fall outside the 12-hour window. Permanent delivery failures stop at
 once. The delivery keeps its final state and reason for diagnosis.
 
-Retries use the same delivery key. A Web Push service can replace a queued
-copy with the same key. The browser uses the key to replace a matching alert
-that is visible. A webhook receiver can use the `webhook-id` header to detect
+Retries use the same delivery key. Each Web Push occurrence on a
+subscription uses a stable Web Push `Topic` so the push service can replace
+an earlier queued copy. The browser uses a stable tag to replace a matching
+alert that is visible. A webhook receiver can use the `webhook-id` header to detect
 retries. A provider that cannot detect duplicates can deliver twice after an
 uncertain send.
 
@@ -616,11 +617,14 @@ the last hour, or at least three failed or uncertain attempts in 15 minutes.
 The route also returns 503 if its most recent sample is more than 90 seconds
 old. The response has no notification or account data.
 
-The health event counts all Web Push handoffs without a receipt. The alarm
-uses handoffs from subscriptions that previously returned a receipt. It
-returns 503 when at least three receipts are missing and at least half of
-those handoffs have no receipt. It checks handoffs from five minutes to one
-hour ago so a resend has time to finish.
+The health event counts all Web Push handoffs without a receipt. The probe
+returns 503 if a subscription that previously sent a receipt has a missing
+receipt for a handoff from five minutes to one hour ago. This check applies
+to current reminders and enabled channel revisions. The five-minute delay
+gives the resend time to finish. The probe also returns 503 for one
+hour after a receipt arrives more than five minutes after provider acceptance.
+The `unknownReceiptGaps` count covers handoffs that lack a receipt and had
+no proven receipt support at the time of the handoff.
 
 The reminder planner removes attempt rows after seven days. Deleting a
 delivery also removes its attempt rows. If a diagnostics write fails, the

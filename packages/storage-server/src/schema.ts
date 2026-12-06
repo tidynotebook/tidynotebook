@@ -2436,6 +2436,7 @@ export const notificationDeliveries = pgTable(
     index('deliveries_finished_idx')
       .on(t.finishedAt)
       .where(sql`${t.finishedAt} is not null`),
+    index('deliveries_received_idx').on(t.receivedAt),
     index('deliveries_receipt_retry_idx')
       .on(t.receiptRetryAt)
       .where(sql`${t.receiptRetryAt} is not null`),

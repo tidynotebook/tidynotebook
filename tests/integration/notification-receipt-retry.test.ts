@@ -85,11 +85,11 @@ async function receiptFixture(t: TestContext) {
     sql.query(
       'update notification_deliveries set receipt_retry_at=now() where receipt_retry_at is not null',
     );
-  const ageAcceptance = (receipt: string) =>
+  const ageAcceptance = (receipt: string, minutes = 6) =>
     sql.query(
-      `update notification_deliveries set provider_accepted_at=now()-interval '6 minutes',
-      finished_at=now()-interval '6 minutes' where receipt_id=$1`,
-      [receipt],
+      `update notification_deliveries set provider_accepted_at=now()-make_interval(mins => $2),
+      finished_at=now()-make_interval(mins => $2) where receipt_id=$1`,
+      [receipt, minutes],
     );
   async function learnReceipts() {
     await queue();
@@ -126,8 +126,19 @@ await test('a resend recovers a dropped push on a subscription with an earlier r
   await queue();
   const first = await claim();
   await accept(first.token);
+  assert.deepEqual(
+    await sql.query(
+      `select receipt_retry_at between provider_accepted_at+interval '119 seconds'
+        and provider_accepted_at+interval '120 seconds' as due_in_two_minutes
+      from notification_deliveries where receipt_id=$1`,
+      [first.receipt],
+    ),
+    [{ due_in_two_minutes: true }],
+  );
+  assert.equal(await work.claimDelivery(), null);
   await ageAcceptance(first.receipt);
   assert.equal((await work.health())?.monitoredReceiptGaps, 1);
+  assert.equal((await work.health())?.lateReceipts, 0);
 
   await advanceResend();
   assert.deepEqual(
@@ -153,8 +164,10 @@ await test('a resend recovers a dropped push on a subscription with an earlier r
   await work.recordReceipt(resend.receipt);
   const health = await work.health();
   assert.equal(health?.acceptedWithoutReceipt, 0);
+  assert.equal(health?.unknownReceiptGaps, 0);
   assert.equal(health?.monitoredReceipts, 1);
   assert.equal(health?.monitoredReceiptGaps, 0);
+  assert.equal(health?.lateReceipts, 1);
   assert.equal(health?.receiptResends, 1);
   assert.deepEqual(
     await sql.query(
@@ -164,6 +177,64 @@ await test('a resend recovers a dropped push on a subscription with an earlier r
   );
   await advanceResend();
   assert.equal(await work.claimDelivery(), null);
+});
+
+await test('a late first receipt is counted from arrival even after the handoff leaves the sample', async (t) => {
+  const { sql, work, queue, claim, accept, ageAcceptance } =
+    await receiptFixture(t);
+  await queue();
+  const { token, receipt } = await claim();
+  await accept(token);
+  await ageAcceptance(receipt, 120);
+  assert.equal((await work.health())?.lateReceipts, 0);
+
+  await work.recordReceipt(receipt);
+  const health = await work.health();
+  assert.equal(health?.monitoredReceipts, 0);
+  assert.equal(health?.monitoredReceiptGaps, 0);
+  assert.equal(health?.lateReceipts, 1);
+
+  await sql.query(
+    "update notification_deliveries set received_at=now()-interval '1 hour 1 second' where receipt_id=$1",
+    [receipt],
+  );
+  assert.equal((await work.health())?.lateReceipts, 0);
+});
+
+await test('superseded reminders and disabled channels do not count as missing receipts', async (t) => {
+  const { sql, work, queue, claim, accept, ageAcceptance, learnReceipts } =
+    await receiptFixture(t);
+  await learnReceipts();
+  const task = await queue();
+  const superseded = await claim();
+  await accept(superseded.token);
+  await ageAcceptance(superseded.receipt);
+  assert.equal((await work.health())?.monitoredReceiptGaps, 1);
+
+  await sql.query('update tasks set due_date=due_date+1 where id=$1', [task]);
+  await sql.query(
+    `insert into task_events(workspace_id,task_id,revision,account_id,command,changed_fields)
+    select workspace_id,id,2,created_by,'edit','["due"]' from tasks where id=$1`,
+    [task],
+  );
+  await work.recordReceipt(superseded.receipt);
+  const supersededHealth = await work.health();
+  assert.equal(supersededHealth?.acceptedWithoutReceipt, 1);
+  assert.equal(supersededHealth?.unknownReceiptGaps, 0);
+  assert.equal(supersededHealth?.monitoredReceiptGaps, 0);
+
+  const anotherTask = await queue();
+  const active = await claim();
+  await accept(active.token);
+  await ageAcceptance(active.receipt);
+  assert.equal((await work.health())?.monitoredReceiptGaps, 1);
+  await sql.query(
+    `update notification_channels c set enabled=false
+    from reminder_schedule s where s.task_id=$1 and c.account_id=s.recipient_id`,
+    [anotherTask],
+  );
+  assert.equal((await work.health())?.acceptedWithoutReceipt, 2);
+  assert.equal((await work.health())?.monitoredReceiptGaps, 0);
 });
 
 await test('an aborted pre-send returns the resend without counting an attempt', async (t) => {
@@ -333,8 +404,10 @@ await test('legacy handoffs, a receipt before resend, and the catch-up limit pre
   assert.equal(await work.claimDelivery(), null);
   const health = await work.health();
   assert.equal(health?.acceptedWithoutReceipt, 1);
+  assert.equal(health?.unknownReceiptGaps, 1);
   assert.equal(health?.monitoredReceipts, 0);
   assert.equal(health?.monitoredReceiptGaps, 0);
+  assert.equal(health?.lateReceipts, 0);
 
   await learnReceipts();
   await queue();
