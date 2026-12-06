@@ -375,7 +375,7 @@ export function openAttachmentStore(
       } catch {
         // Rollback failure is ignored after an error.
       }
-      const failure = operational(err, client);
+      const failure = operational(err);
       throw failure.kind === 'unavailable' ? failure : err;
     } finally {
       client.release();
@@ -666,7 +666,7 @@ export function openAttachmentStore(
         } catch {
           // The connection is already unusable; report the first failure.
         }
-        const failure = operational(error, client);
+        const failure = operational(error);
         throw failure.kind === 'unavailable' ? failure : error;
       } finally {
         client.release();

@@ -308,7 +308,7 @@ export function openWorkspaceStore(
     try {
       return await run(client);
     } catch (error) {
-      throw operational(error, client);
+      throw operational(error);
     } finally {
       client.release();
     }

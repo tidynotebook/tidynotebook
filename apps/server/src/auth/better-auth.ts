@@ -43,7 +43,14 @@ import {
 import { cimd } from '@better-auth/cimd';
 import { fetchClientMetadataResource } from '@better-auth/cimd/node';
 import { createRateLimitKey, getIP } from '@better-auth/core/utils/ip';
-import { APIError, createAuthMiddleware } from 'better-auth/api';
+import {
+  APIError,
+  createAuthEndpoint,
+  createAuthMiddleware,
+  isAPIError,
+} from 'better-auth/api';
+import { deleteSessionCookie } from 'better-auth/cookies';
+import type { DBTransactionAdapter } from '@better-auth/core/db/adapter';
 import { registrationContinuationPlugin } from './registration-continuation.ts';
 import {
   oauthAccessLifetimeSeconds,
@@ -266,6 +273,65 @@ const newPasswordPaths = new Set([
 /** The code of the refusal of a session for a disabled or removed account. */
 const accountUnavailableCode = 'ACCOUNT_UNAVAILABLE';
 const storageUnavailableCode = 'AUTH_STORAGE_UNAVAILABLE';
+const storageUnavailableMessage =
+  'Authentication storage is temporarily unavailable.';
+
+export function authStorageFailure(
+  error: unknown,
+): OperationalError | undefined {
+  if (
+    isDatabaseUnavailable(error) ||
+    (error instanceof Response && error.status === 503) ||
+    (isAPIError(error) &&
+      error.statusCode === 503 &&
+      error.body?.code === storageUnavailableCode)
+  )
+    return new OperationalError('unavailable', storageUnavailableMessage);
+}
+
+export function rethrowAuthError(error: unknown): never {
+  throw authStorageFailure(error) ?? error;
+}
+
+function preserveAuthCreateFailure(
+  adapter: DBTransactionAdapter,
+): DBTransactionAdapter {
+  return {
+    ...adapter,
+    async create(input) {
+      try {
+        return await adapter.create(input);
+      } catch (error) {
+        // Sign-up preserves protocol errors when creating the user fails.
+        if (isDatabaseUnavailable(error))
+          throw APIError.from('SERVICE_UNAVAILABLE', {
+            code: storageUnavailableCode,
+            message: storageUnavailableMessage,
+          });
+        throw error;
+      }
+    },
+  };
+}
+
+const sessionSignOut = {
+  id: 'notesapp-session-sign-out',
+  endpoints: {
+    signOut: createAuthEndpoint(
+      '/sign-out',
+      { method: 'POST', requireHeaders: true },
+      async (ctx) => {
+        const token = await ctx.getSignedCookie(
+          ctx.context.authCookies.sessionToken.name,
+          ctx.context.secret,
+        );
+        if (token) await ctx.context.internalAdapter.deleteSession(token);
+        deleteSessionCookie(ctx);
+        return ctx.json({ success: true });
+      },
+    ),
+  },
+} satisfies BetterAuthPlugin;
 
 /** How long the link of a password reset works, in hours (record 0141). */
 export const resetLifetimeHours = 1;
@@ -384,6 +450,32 @@ function buildAuth(
   const secure = config.origin.startsWith('https://');
   const logging = authLogLevel(config.logLevel);
   const sink = options.log;
+  const openAuthDatabase = drizzleAdapter(database, {
+    provider: 'pg',
+    transaction: !tokenRequest,
+    schema: {
+      user: authUser,
+      session: authSession,
+      account: authAccount,
+      verification: authVerification,
+      rateLimit: authRateLimit,
+      oauthClient,
+      oauthResource,
+      oauthClientResource,
+      oauthConsent,
+      oauthAccessToken,
+      oauthRefreshToken,
+      oauthClientAssertion,
+    },
+  });
+  const openGuardedAuthDatabase: typeof openAuthDatabase = (options) => {
+    const adapter = openAuthDatabase(options);
+    return {
+      ...preserveAuthCreateFailure(adapter),
+      transaction: (run) =>
+        adapter.transaction((tx) => run(preserveAuthCreateFailure(tx))),
+    };
+  };
   return betterAuth({
     appName: productName,
     // The protocol library writes to the application log, so its records carry
@@ -404,6 +496,7 @@ function buildAuth(
     // The protocol adapter classifies errors before Better Call can log raw queries.
     onAPIError: { throw: true },
     plugins: [
+      sessionSignOut,
       registrationContinuationPlugin(),
       ...(config.mcpOrigin === null
         ? []
@@ -505,24 +598,7 @@ function buildAuth(
         },
       },
     },
-    database: drizzleAdapter(database, {
-      provider: 'pg',
-      transaction: !tokenRequest,
-      schema: {
-        user: authUser,
-        session: authSession,
-        account: authAccount,
-        verification: authVerification,
-        rateLimit: authRateLimit,
-        oauthClient,
-        oauthResource,
-        oauthClientResource,
-        oauthConsent,
-        oauthAccessToken,
-        oauthRefreshToken,
-        oauthClientAssertion,
-      },
-    }),
+    database: openGuardedAuthDatabase,
     // The served origins are the trusted origins, and nothing else is. Better
     // Auth checks the Origin header and the Fetch Metadata headers of every
     // cookie authenticated write against this list, and it rejects a redirect
@@ -599,13 +675,10 @@ function buildAuth(
       // Better Auth serializes wrapped database errors before the adapter sees them.
       after: createAuthMiddleware(
         async (ctx): Promise<Response | undefined> => {
-          if (!ctx.request || !isDatabaseUnavailable(ctx.context.returned))
-            return;
-          if (ctx.path.startsWith('/oauth2/'))
-            throw new OperationalError(
-              'unavailable',
-              'Authentication storage is temporarily unavailable.',
-            );
+          if (!ctx.request) return;
+          const failure = authStorageFailure(ctx.context.returned);
+          if (failure === undefined) return;
+          if (ctx.path.startsWith('/oauth2/')) throw failure;
           return Response.json(
             { code: storageUnavailableCode },
             { status: 503 },
@@ -979,7 +1052,7 @@ export function createAuthProtocol(
           try {
             await before?.(request);
           } catch (error) {
-            if (isDatabaseUnavailable(error))
+            if (authStorageFailure(error) !== undefined)
               return oauthFailure('temporarily_unavailable', 503);
             throw error;
           }
@@ -1256,14 +1329,10 @@ export function createAuthProtocol(
                 error_description: 'oauth_grant_limit',
               },
             };
-          const unavailable = isDatabaseUnavailable(error);
+          const failure = authStorageFailure(error);
+          const unavailable = failure !== undefined;
           if (path === oauthMetadataPath) {
-            if (unavailable)
-              throw new OperationalError(
-                'unavailable',
-                'Authentication storage is temporarily unavailable.',
-              );
-            throw error;
+            throw failure ?? error;
           }
           createServerLogger(request.log)
             .bind({ requestId: request.id })
@@ -1290,12 +1359,7 @@ export function createAuthProtocol(
           await before?.(request);
           response = await auth.handler(webRequest);
         } catch (error) {
-          if (isDatabaseUnavailable(error))
-            throw new OperationalError(
-              'unavailable',
-              'Authentication storage is temporarily unavailable.',
-            );
-          throw error;
+          throw authStorageFailure(error) ?? error;
         }
       }
       const headers: [string, string][] = [];
@@ -1421,7 +1485,7 @@ export function createAuthProtocol(
             status: response.status,
             detail:
               code === 'storage_unavailable'
-                ? 'Authentication storage is temporarily unavailable.'
+                ? storageUnavailableMessage
                 : code === 'oauth_request_invalid'
                   ? 'This access request is not valid. Go back to the client and connect again.'
                   : 'The authentication endpoint refused the request.',

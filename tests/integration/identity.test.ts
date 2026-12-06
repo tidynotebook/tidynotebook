@@ -10,6 +10,7 @@ import pg from 'pg';
 import {
   configureClient,
   createOwner,
+  exportWorkspace,
   getAccount,
   getAuthSession,
   getSetupStatus,
@@ -17,6 +18,7 @@ import {
   listWorkspaces,
   recordNotificationReceipt,
   signInWithPassword,
+  signOut,
 } from '@notesapp/api-client';
 import { bootstrapOwner, createApp, loadServerConfig } from '@notesapp/server';
 import { createDisposableDatabase, openSession } from './support/database.ts';
@@ -101,6 +103,26 @@ await test('setup refuses a write from an origin this deployment does not serve'
   // finds an empty installation.
   const status = await getSetupStatus();
   assert.equal(status.data?.initialized, false);
+});
+
+await test('owner setup reports an auth write failure and keeps setup open', async (t) => {
+  for (const statement of ['insert into "auth_user"', 'update "auth_user"']) {
+    await t.test(statement, async (context) => {
+      const stopped = stopQueries(context, statement, 'client');
+      const result = await createOwner({
+        headers: { origin: 'http://127.0.0.1' },
+        body: {
+          email: 'setup-db-outage@notes.invalid',
+          password: 'setup-db-outage-password-1',
+        },
+      });
+      assert.ok(stopped.stopped() > 0);
+      assert.equal(responseOf(result.response).status, 503);
+      assert.equal(problemCode(result.error), 'storage_unavailable');
+      stopped.restore();
+      assert.equal((await getSetupStatus()).data?.initialized, false);
+    });
+  }
 });
 
 await test('one concurrent setup request creates the only user', async () => {
@@ -255,14 +277,19 @@ await test('no auth answer hands the session token to page script', async () => 
   assert.ok('id' in held && typeof held.id === 'string');
 });
 
-function stopPoolReads(t: TestContext, statement: string) {
-  const query: unknown = Reflect.get(pg.Pool.prototype, 'query');
+function stopQueries(
+  t: TestContext,
+  statement: string,
+  target: 'pool' | 'client' = 'pool',
+) {
+  const prototype = target === 'pool' ? pg.Pool.prototype : pg.Client.prototype;
+  const query: unknown = Reflect.get(prototype, 'query');
   assert.ok(typeof query === 'function');
   let stopped = 0;
   const patch = t.mock.method(
-    pg.Pool.prototype,
+    prototype,
     'query',
-    function (this: pg.Pool, ...args: unknown[]) {
+    function (this: pg.Pool | pg.Client, ...args: unknown[]) {
       const input = args[0];
       const sql: unknown =
         input !== null && typeof input === 'object' && 'text' in input
@@ -281,7 +308,7 @@ function stopPoolReads(t: TestContext, statement: string) {
 }
 
 await test('the public session lookup reports a connection failure after rate limiting', async (t) => {
-  const reads = stopPoolReads(t, 'from "auth_session"');
+  const reads = stopQueries(t, 'from "auth_session"');
   const result = await getAuthSession({
     headers: { origin: 'http://127.0.0.1', cookie: ownerCookie },
   });
@@ -293,7 +320,7 @@ await test('the public session lookup reports a connection failure after rate li
 await test('password sign-in reports a database failure before and after rate limiting', async (t) => {
   for (const table of ['auth_rate_limit', 'auth_user']) {
     await t.test(table, async (context) => {
-      const reads = stopPoolReads(context, `from "${table}"`);
+      const reads = stopQueries(context, `from "${table}"`);
       const logged = context.mock.method(console, 'error', () => {});
       const result = await signInWithPassword({
         headers: { origin: 'http://127.0.0.1' },
@@ -308,19 +335,73 @@ await test('password sign-in reports a database failure before and after rate li
 });
 
 await test('an unrecorded notification receipt can be retried after a database failure', async (t) => {
-  const id = randomUUID();
   const signingKey = Buffer.from(
     hkdfSync('sha256', config.authSecret, 'notesapp', 'web push receipt', 32),
   );
-  const receipt = `${id}.${createHmac('sha256', signingKey).update(id).digest('base64url')}`;
-  const reads = stopPoolReads(t, 'public.record_notification_receipt');
-  const post = () => recordNotificationReceipt({ body: { receipt } });
-  const result = await post();
+  for (const statement of [
+    'notesapp_count_attempt',
+    'public.record_notification_receipt',
+  ]) {
+    await t.test(statement, async (context) => {
+      const id = randomUUID();
+      const receipt = `${id}.${createHmac('sha256', signingKey).update(id).digest('base64url')}`;
+      const reads = stopQueries(context, statement);
+      const post = () => recordNotificationReceipt({ body: { receipt } });
+      const result = await post();
+      assert.ok(reads.stopped() > 0);
+      assert.equal(responseOf(result.response).status, 503);
+      assert.equal(problemCode(result.error), 'storage_unavailable');
+      reads.restore();
+      assert.equal(responseOf((await post()).response).status, 204);
+    });
+  }
+});
+
+await test('workspace export reports a database failure while checking its rate limit', async (t) => {
+  const headers = { origin: config.origin, cookie: ownerCookie };
+  const workspaceId = (await listWorkspaces({ headers })).data?.workspaces[0]
+    ?.workspaceId;
+  assert.ok(workspaceId);
+  const reads = stopQueries(t, 'notesapp_count_attempt');
+  const result = await exportWorkspace({ headers, path: { workspaceId } });
   assert.ok(reads.stopped() > 0);
   assert.equal(responseOf(result.response).status, 503);
   assert.equal(problemCode(result.error), 'storage_unavailable');
-  reads.restore();
-  assert.equal(responseOf((await post()).response).status, 204);
+});
+
+await test('sign-out can be retried if session deletion fails', async (t) => {
+  const origin = config.origin;
+  const signedIn = await signInWithPassword({
+    headers: { origin },
+    body: { email, password },
+  });
+  const cookie = cookieHeader(
+    responseOf(signedIn.response).headers.getSetCookie(),
+  );
+  assert.ok(cookie);
+  const headers = { origin, cookie };
+  const foreign = await signOut({
+    headers: { cookie, origin: 'https://unserved.invalid' },
+    body: {},
+  });
+  assert.equal(responseOf(foreign.response).status, 403);
+  assert.deepEqual(responseOf(foreign.response).headers.getSetCookie(), []);
+  const stopped = stopQueries(t, 'delete from "auth_session"');
+  const attempt = await signOut({ headers, body: {} });
+  assert.ok(stopped.stopped() > 0);
+  assert.equal(responseOf(attempt.response).status, 503);
+  assert.equal(problemCode(attempt.error), 'storage_unavailable');
+  assert.deepEqual(responseOf(attempt.response).headers.getSetCookie(), []);
+  stopped.restore();
+  assert.ok((await getAuthSession({ headers })).data?.session);
+  const retried = await signOut({ headers, body: {} });
+  assert.equal(responseOf(retried.response).status, 200);
+  assert.ok(
+    responseOf(retried.response)
+      .headers.getSetCookie()
+      .some((value) => /Max-Age=0/i.test(value)),
+  );
+  assert.equal((await getAuthSession({ headers })).data, null);
 });
 
 await test('the bootstrap command refuses to create a second account', async () => {

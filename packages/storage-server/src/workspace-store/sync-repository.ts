@@ -317,7 +317,7 @@ export function syncRepository(
           ttlMs: snapshotTtlMs,
         });
       } catch (error) {
-        throw operational(error, client);
+        throw operational(error);
       }
     },
 
@@ -348,7 +348,7 @@ export function syncRepository(
           now: new Date(),
         });
       } catch (error) {
-        throw operational(error, client);
+        throw operational(error);
       }
     },
 
@@ -379,7 +379,7 @@ export function syncRepository(
           ...(areas && { areas }),
         });
       } catch (error) {
-        throw operational(error, client);
+        throw operational(error);
       }
     },
   };

@@ -569,7 +569,7 @@ export function openIdentityStore(
         throw error;
       }
     } catch (error) {
-      const failure = operational(error, client);
+      const failure = operational(error);
       throw failure.kind === 'unavailable' ? failure : error;
     } finally {
       client.release();

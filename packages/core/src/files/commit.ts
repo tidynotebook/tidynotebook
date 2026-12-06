@@ -433,5 +433,6 @@ export async function commitChangeset(
       if (deleted.length > 0) await tx.onFilesDeleted(deleted);
       return outcome;
     },
+    { workload: 'changeset' },
   );
 }

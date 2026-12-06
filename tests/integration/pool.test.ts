@@ -97,6 +97,17 @@ await test('a pool keeps working after the database ends a checked-out connectio
   }
 });
 
+await test('a pool honors the read deadline configured in the database URL', async () => {
+  const address = new URL(database.runtimeUrl);
+  address.searchParams.set('query_timeout', '3000');
+  const pool = openPool({ connectionString: address.href, max: 1 });
+  try {
+    assert.equal((await pool.query('select pg_sleep(1.1)')).rowCount, 1);
+  } finally {
+    await pool.end();
+  }
+});
+
 await test('the sync feed reports a disconnect between statements as unavailable', async (context) => {
   const accountId = randomUUID();
   const workspaceId = randomUUID();
@@ -181,6 +192,16 @@ await test('a failed connection preserves the first transaction error', async (c
       (error) => error === first,
     );
     failRollback = false;
+    await assert.rejects(
+      store.transact(actor, workspaceId, async () => {
+        assert.ok(client);
+        const gone = closeOf(client);
+        await endEverySession();
+        await gone;
+        throw first;
+      }),
+      (error) => error === first,
+    );
     await assert.rejects(
       store.transact(actor, workspaceId, async () => {
         assert.ok(client);

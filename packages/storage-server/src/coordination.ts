@@ -168,6 +168,17 @@ export function openCoordination(
     connectionTimeoutMillis: defaultConnectionTimeoutMs,
   });
 
+  async function query<Row extends pg.QueryResultRow>(
+    text: string,
+    values?: unknown[],
+  ): Promise<pg.QueryResult<Row>> {
+    try {
+      return await pool.query<Row>(text, values);
+    } catch (error) {
+      throw operational(error);
+    }
+  }
+
   /** Refuses a key that the table would refuse, before it reaches SQL. */
   const checkKey = (key: string): void => {
     if (key.length === 0 || key.length > maxAttemptKeyLength)
@@ -180,7 +191,7 @@ export function openCoordination(
   return {
     async countAttempt(key, windowMs) {
       checkKey(key);
-      const result = await pool.query<{ current: number; ttl_ms: number }>(
+      const result = await query<{ current: number; ttl_ms: number }>(
         'select current, ttl_ms from notesapp_count_attempt($1, $2)',
         [key, Math.max(1, Math.round(windowMs))],
       );
@@ -189,7 +200,7 @@ export function openCoordination(
 
     async readAttempt(key, windowMs) {
       checkKey(key);
-      const result = await pool.query<{ current: number; ttl_ms: number }>(
+      const result = await query<{ current: number; ttl_ms: number }>(
         'select current, ttl_ms from notesapp_read_attempt($1, $2)',
         [key, Math.max(1, Math.round(windowMs))],
       );
@@ -197,7 +208,7 @@ export function openCoordination(
     },
 
     async pruneAttempts(before) {
-      const result = await pool.query<{ removed: number }>(
+      const result = await query<{ removed: number }>(
         'select notesapp_prune_attempts($1) as removed',
         [before.toISOString()],
       );
@@ -205,7 +216,7 @@ export function openCoordination(
     },
 
     async claimDailyRun(job, day) {
-      const result = await pool.query<{ claimed: boolean }>(
+      const result = await query<{ claimed: boolean }>(
         'select notesapp_claim_daily_run($1, $2::date) as claimed',
         [job, day],
       );
@@ -279,25 +290,34 @@ export function openCoordination(
             'Tidy Notebook: other work of the same kind did not end in time.',
           );
         }
+        let completed = false;
         try {
-          return await run();
+          const value = await run();
+          completed = true;
+          return value;
         } finally {
-          await client.query(
-            'select pg_advisory_unlock(hashtext($1)::bigint)',
-            [serialLockName(key)],
-          );
+          await client
+            .query('select pg_advisory_unlock(hashtext($1)::bigint)', [
+              serialLockName(key),
+            ])
+            .catch((error: unknown) => {
+              failed = true;
+              if (completed) throw operational(error);
+            });
         }
       } finally {
         if (!failed)
           await client
             .query(`select set_config('lock_timeout', '0', false)`)
-            .catch(() => undefined);
+            .catch(() => {
+              failed = true;
+            });
         client.release(failed);
       }
     },
 
     async reserveStream(id, accountId, tabId, ttlMs, limit) {
-      const result = await pool.query<{ reserved: boolean }>(
+      const result = await query<{ reserved: boolean }>(
         'select notesapp_reserve_stream($1, $2, $3, $4, $5) as reserved',
         [id, accountId, tabId, Math.max(1, Math.round(ttlMs)), limit],
       );
@@ -305,7 +325,7 @@ export function openCoordination(
     },
 
     async renewStream(id, ttlMs) {
-      const result = await pool.query<{ renewed: boolean }>(
+      const result = await query<{ renewed: boolean }>(
         'select notesapp_renew_stream($1, $2) as renewed',
         [id, Math.max(1, Math.round(ttlMs))],
       );
@@ -313,11 +333,11 @@ export function openCoordination(
     },
 
     async releaseStream(id) {
-      await pool.query('select notesapp_release_stream($1)', [id]);
+      await query('select notesapp_release_stream($1)', [id]);
     },
 
     async pruneStreams() {
-      const result = await pool.query<{ removed: number }>(
+      const result = await query<{ removed: number }>(
         'select notesapp_prune_streams() as removed',
       );
       return result.rows[0]?.removed ?? 0;
@@ -329,26 +349,22 @@ export function openCoordination(
           'unexpected',
           'Tidy Notebook: the disk of an archive job is not a byte count.',
         );
-      const result = await pool
-        .query<{ state: unknown; other_disk_bytes: unknown }>(
-          'select state, other_disk_bytes from notesapp_reserve_archive_job($1, $2, $3, $4, $5, $6)',
-          [
-            id,
-            accountId,
-            Math.max(1, Math.round(ttlMs)),
-            limits.account,
-            limits.installation,
-            diskBytes,
-          ],
-        )
-        .catch((error: unknown) => {
-          throw operational(error);
-        });
+      const result = await query<{ state: unknown; other_disk_bytes: unknown }>(
+        'select state, other_disk_bytes from notesapp_reserve_archive_job($1, $2, $3, $4, $5, $6)',
+        [
+          id,
+          accountId,
+          Math.max(1, Math.round(ttlMs)),
+          limits.account,
+          limits.installation,
+          diskBytes,
+        ],
+      );
       return archiveReservation(result.rows[0] ?? {});
     },
 
     async renewArchiveJob(id, ttlMs) {
-      const result = await pool.query<{ renewed: boolean }>(
+      const result = await query<{ renewed: boolean }>(
         'select notesapp_renew_archive_job($1, $2) as renewed',
         [id, Math.max(1, Math.round(ttlMs))],
       );
@@ -356,12 +372,12 @@ export function openCoordination(
     },
 
     async releaseArchiveJob(id) {
-      await pool.query('select notesapp_release_archive_job($1)', [id]);
+      await query('select notesapp_release_archive_job($1)', [id]);
     },
 
     async addUsage(entries) {
       if (entries.length === 0) return;
-      await pool.query(
+      await query(
         `select notesapp_add_monthly_usage($1::date[], $2::uuid[],
           $3::bigint[], $4::bigint[], $5::bigint[], $6::bigint[])`,
         [...usageArrays(entries)],
@@ -369,7 +385,7 @@ export function openCoordination(
     },
 
     async usageSubject(key) {
-      const result = await pool.query<Record<string, unknown>>(
+      const result = await query<Record<string, unknown>>(
         `select account_id, published_transfer_limit_bytes::text
             as published_transfer_limit_bytes,
           download_limit_bytes::text as download_limit_bytes
@@ -380,7 +396,7 @@ export function openCoordination(
     },
 
     async storedUsage(month, accountId) {
-      const result = await pool.query<Record<string, unknown>>(
+      const result = await query<Record<string, unknown>>(
         `select account_published_transfer_bytes::text
             as account_published_transfer_bytes,
           account_download_bytes::text as account_download_bytes,

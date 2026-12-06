@@ -34,13 +34,8 @@ import {
 } from '@notesapp/core';
 import { isSecretDigest, parsePublicationRow } from './publication-row.ts';
 import type { PublicationLookupRow } from './publication-row.ts';
-import { isPoolConnectionFailure } from '../pool.ts';
-import {
-  assertUuid,
-  operational,
-  postgresFailure,
-  unreachable,
-} from './errors.ts';
+import { isPoolQueryFailure } from '../pool.ts';
+import { assertUuid, operational, unreachable } from './errors.ts';
 
 /** What one unlock attempt carries. */
 export type PublicationUnlockAttempt = {
@@ -108,12 +103,7 @@ export async function unlockPublication(
       } catch {
         // The connection is already unusable; report the first failure.
       }
-      if (error instanceof OperationalError) throw error;
-      if (
-        postgresFailure(error) !== null ||
-        isPoolConnectionFailure(error, client)
-      )
-        throw operational(error, client);
+      if (isPoolQueryFailure(error)) throw operational(error);
       throw error;
     }
   } finally {

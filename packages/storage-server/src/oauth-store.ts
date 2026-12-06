@@ -241,9 +241,7 @@ async function oauthPairTransaction<T>(
     await client.query(rollbackWhen(value) ? 'rollback' : 'commit');
     return value;
   } catch (error) {
-    const failure = isDatabaseUnavailable(error, client)
-      ? operational(error, client)
-      : error;
+    const failure = isDatabaseUnavailable(error) ? operational(error) : error;
     await client.query('rollback').catch(() => {
       discard = true;
     });
@@ -290,9 +288,7 @@ export async function oauthClientRoom(
       (rows.rows[0]?.count ?? maxOAuthClients) < maxOAuthClients
     );
   } catch (error) {
-    const failure = isDatabaseUnavailable(error, client)
-      ? operational(error, client)
-      : error;
+    const failure = isDatabaseUnavailable(error) ? operational(error) : error;
     await client.query('rollback').catch(() => {
       discard = true;
     });

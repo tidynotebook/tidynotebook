@@ -14,6 +14,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import pg from 'pg';
 import {
   configureClient,
   createOwner,
@@ -232,6 +233,43 @@ await test('a sign-up is refused while the policy is not open', async () => {
   assert.equal(mailsTo('early@notes.invalid').length, 0);
   await setPolicy('open');
   assert.equal((await getSetupStatus()).data?.openRegistration, true);
+});
+
+await test('address verification can finish after an auth database write fails', async (t) => {
+  const email = `verify-db-outage-${randomUUID()}@notes.invalid`;
+  const password = 'verify-db-outage-password-123456';
+  assert.equal(
+    responseOf((await signUp(email, password)).response).status,
+    202,
+  );
+  const token = lastToken(email);
+  const query: unknown = Reflect.get(pg.Pool.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let failed = false;
+  const stopped = t.mock.method(
+    pg.Pool.prototype,
+    'query',
+    function (this: pg.Pool, ...args: unknown[]) {
+      const sql = memberOf(args[0], 'text');
+      if (typeof sql === 'string' && sql.startsWith('update "auth_user"')) {
+        failed = true;
+        throw Object.assign(new Error('Test connection stopped.'), {
+          code: '57P01',
+        });
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const result = await verifyAddress({ headers: origin, body: { token } });
+  assert.equal(failed, true);
+  assert.equal(responseOf(result.response).status, 503);
+  assert.equal(problemCode(result.error), 'storage_unavailable');
+  stopped.mock.restore();
+  assert.deepEqual(
+    (await verifyAddress({ headers: origin, body: { token } })).data,
+    { email },
+  );
+  assert.equal(await signsIn(email, password), true);
 });
 
 await test('a known and a new address get the same status and body', async () => {

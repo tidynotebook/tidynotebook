@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import type { Actor } from '@notesapp/core';
+import { withDefaultQueryTimeout } from './pool.ts';
 import { operational, unreachable } from './workspace-store/errors.ts';
 import {
   taskProjection,
@@ -25,8 +26,9 @@ export async function openTaskArchive(
     await client.query("select set_config('notesapp.account_id', $1, true)", [
       actor.accountId,
     ]);
-    await client.query(
-      `declare export_tasks scroll cursor with hold for
+    await withDefaultQueryTimeout(client, 10_000, async () => {
+      await client.query(
+        `declare export_tasks scroll cursor with hold for
       select section, value from (
         select 1 as section, t.id, (${taskProjection} || jsonb_build_object('fieldRevisions',t.field_revisions))::text as value
         from public.tasks t where t.workspace_id=$1
@@ -34,12 +36,13 @@ export async function openTaskArchive(
         select 2, c.id, (${completionProjection})::text
         from public.task_completions c where c.workspace_id=$1
       ) records order by section,id`,
-      [workspaceId],
-    );
-    await client.query('commit');
+        [workspaceId],
+      );
+      await client.query('commit');
+    });
   } catch (error) {
     client.release(true);
-    throw operational(error, client);
+    throw operational(error);
   }
   let closed = false;
   return {
@@ -47,7 +50,7 @@ export async function openTaskArchive(
       await client
         .query('move absolute 0 in export_tasks')
         .catch((error: unknown) => {
-          throw operational(error, client);
+          throw operational(error);
         });
       let section = 1;
       let first = true;
@@ -58,7 +61,7 @@ export async function openTaskArchive(
             'fetch forward 64 from export_tasks',
           )
           .catch((error: unknown) => {
-            throw operational(error, client);
+            throw operational(error);
           });
         const pieces: string[] = [];
         for (const row of page.rows) {
@@ -83,7 +86,7 @@ export async function openTaskArchive(
         await client.query('close export_tasks');
       } catch (error) {
         client.release(true);
-        throw operational(error, client);
+        throw operational(error);
       }
       client.release();
     },

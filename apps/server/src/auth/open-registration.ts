@@ -52,7 +52,11 @@ import {
   personalWorkspaceName,
   registerAccount,
 } from '@notesapp/core';
-import type { NotesappAuth } from './better-auth.ts';
+import {
+  authStorageFailure,
+  rethrowAuthError,
+  type NotesappAuth,
+} from './better-auth.ts';
 import type { Mailer, MailMessage } from './mail.ts';
 import { signUpAttemptMessage, verificationMessage } from './messages.ts';
 import type { RegistrationIdentity } from './registration.ts';
@@ -145,7 +149,9 @@ export async function signUpOpen(
   if (email === null) return ok(null);
   const { auth, identity } = dependencies;
   const context = await auth.$context;
-  const existing = await context.internalAdapter.findUserByEmail(email);
+  const existing = await context.internalAdapter
+    .findUserByEmail(email)
+    .catch(rethrowAuthError);
   const linked =
     existing === null
       ? null
@@ -165,7 +171,9 @@ export async function signUpOpen(
     return ok(null);
   }
   if (action === 'replace' && existing !== null)
-    await context.internalAdapter.deleteUser(existing.user.id);
+    await context.internalAdapter
+      .deleteUser(existing.user.id)
+      .catch(rethrowAuthError);
   let authUserId: string;
   try {
     const created: unknown = await auth.api.signUpEmail({
@@ -174,7 +182,9 @@ export async function signUpOpen(
     const id = readProperty(readProperty(created, 'user'), 'id');
     if (typeof id !== 'string' || id === '') return ok(null);
     authUserId = id;
-  } catch {
+  } catch (error) {
+    const storage = authStorageFailure(error);
+    if (storage !== undefined) throw storage;
     // Two sign-ups for one address race here, and the other one holds the
     // address now. That one sent its own message.
     return ok(null);
@@ -223,16 +233,23 @@ export async function verifyOpen(
   if (claim === null) return fail('verification_invalid');
   const authUserId = claim.authUserId;
   const context = await dependencies.auth.$context;
-  const user = await context.internalAdapter.findUserById(authUserId);
+  const user = await context.internalAdapter
+    .findUserById(authUserId)
+    .catch(rethrowAuthError);
   if (user === null) return fail('verification_invalid');
   const before = await dependencies.identity.accountOf(authUserId);
-  if (before !== null)
+  if (before !== null) {
+    if (!user.emailVerified)
+      await context.internalAdapter
+        .updateUser(authUserId, { emailVerified: true })
+        .catch(rethrowAuthError);
     return ok({
       authUserId,
       accountId: before,
       email: user.email,
       created: false,
     });
+  }
   const made = await registerAccount(dependencies.identity, {
     authUserId,
     ground: { kind: 'open' },
@@ -252,7 +269,9 @@ export async function verifyOpen(
     );
   // The account exists, so the address counts as proved from now on and the
   // person can sign in.
-  await context.internalAdapter.updateUser(authUserId, { emailVerified: true });
+  await context.internalAdapter
+    .updateUser(authUserId, { emailVerified: true })
+    .catch(rethrowAuthError);
   return ok({
     authUserId,
     accountId: made.value,

@@ -12,7 +12,6 @@ import {
   type OperationalErrorKind,
   type Result,
 } from '@notesapp/core';
-import type pg from 'pg';
 import { markdownLimitCode } from '../markdown-limits.ts';
 import { isPoolConnectionFailure } from '../pool.ts';
 
@@ -184,31 +183,27 @@ function failureKind(code: string): OperationalErrorKind {
   return 'unexpected';
 }
 
-/** Whether a database operation failed because the connection is unavailable. */
-export function isDatabaseUnavailable(
+function databaseFailureKind(
   value: unknown,
-  client?: pg.PoolClient,
-): boolean {
+  failure: PostgresFailure | null,
+): OperationalErrorKind {
+  const code = failure?.code ?? '';
+  const kind = failureKind(code);
+  if (kind !== 'unexpected' || /^[0-9A-Z]{5}$/.test(code)) return kind;
+  return isPoolConnectionFailure(value) ? 'unavailable' : 'unexpected';
+}
+
+/** Whether a database operation failed because the connection is unavailable. */
+export function isDatabaseUnavailable(value: unknown): boolean {
   if (value instanceof OperationalError) return value.kind === 'unavailable';
-  const failure = postgresFailure(value);
-  return failure === null
-    ? isPoolConnectionFailure(value, client)
-    : failureKind(failure.code) === 'unavailable';
+  return databaseFailureKind(value, postgresFailure(value)) === 'unavailable';
 }
 
 /** Wraps an unexpected failure as an infrastructure failure. */
-export function operational(
-  value: unknown,
-  client?: pg.PoolClient,
-): OperationalError {
+export function operational(value: unknown): OperationalError {
   if (value instanceof OperationalError) return value;
   const failure = postgresFailure(value);
-  const kind =
-    failure !== null
-      ? failureKind(failure.code)
-      : isPoolConnectionFailure(value, client)
-        ? 'unavailable'
-        : 'unexpected';
+  const kind = databaseFailureKind(value, failure);
   // The cause is rebuilt, never forwarded, so no statement text, no bound
   // parameter, and no PostgreSQL detail line can reach a log.
   return new OperationalError(

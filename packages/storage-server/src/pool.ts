@@ -20,10 +20,27 @@
 import pg from 'pg';
 
 const connectionFailures = new WeakSet<Error>();
+const queryFailures = new WeakSet<Error>();
 const disconnectedClients = new WeakSet<pg.ClientBase>();
+const checkoutTimeouts = new WeakMap<pg.ClientBase, number>();
 
 export const defaultQueryTimeoutMs = 1000;
 const queryDeadline = Symbol('queryDeadline');
+
+export async function withDefaultQueryTimeout<T>(
+  client: pg.PoolClient,
+  timeoutMs: number,
+  run: () => Promise<T>,
+): Promise<T> {
+  const previous = checkoutTimeouts.get(client);
+  checkoutTimeouts.set(client, timeoutMs);
+  try {
+    return await run();
+  } finally {
+    if (previous === undefined) checkoutTimeouts.delete(client);
+    else checkoutTimeouts.set(client, previous);
+  }
+}
 
 export function boundedQuery(
   text: string,
@@ -34,24 +51,23 @@ export function boundedQuery(
 }
 
 class DeadlineClient extends pg.Client {
-  readonly #timeoutMs: number;
+  readonly #configuredTimeoutMs: number | undefined;
 
   constructor(config: pg.ClientConfig = {}) {
     const { connectionString, query_timeout, ...options } = config;
     const url =
       connectionString === undefined ? null : URL.parse(connectionString);
     const urlTimeout = Number(url?.searchParams.get('query_timeout'));
-    const timeoutMs = query_timeout || defaultQueryTimeoutMs;
     const hasUrlTimeout = url?.searchParams.has('query_timeout') === true;
     if (hasUrlTimeout) url.searchParams.delete('query_timeout');
     super({
       ...options,
       connectionString: hasUrlTimeout ? url.href : connectionString,
     });
-    this.#timeoutMs =
+    this.#configuredTimeoutMs =
       Number.isFinite(urlTimeout) && urlTimeout > 0
-        ? Math.min(timeoutMs, urlTimeout)
-        : timeoutMs;
+        ? urlTimeout
+        : query_timeout || undefined;
   }
 
   override query = new Proxy(super.query.bind(this), {
@@ -65,7 +81,9 @@ class DeadlineClient extends pg.Client {
         queryDeadline in input &&
         typeof input[queryDeadline] === 'number'
           ? input[queryDeadline]
-          : this.#timeoutMs;
+          : (this.#configuredTimeoutMs ??
+            checkoutTimeouts.get(this) ??
+            defaultQueryTimeoutMs);
       const callback = args.at(-1);
       if (typeof callback === 'function') {
         this.#queryBeforeDeadline(
@@ -97,6 +115,7 @@ class DeadlineClient extends pg.Client {
       const error = new Error(
         'The database query did not finish before its deadline.',
       );
+      queryFailures.add(error);
       connectionFailures.add(error);
       disconnectedClients.add(this);
       // A server or network fault can leave the connection waiting for a reply.
@@ -109,27 +128,40 @@ class DeadlineClient extends pg.Client {
         ...args,
         (error: unknown, result: unknown) => {
           clearTimeout(timer);
-          if (!expired) done(error, result);
+          if (expired) return;
+          this.#recordQueryFailure(error);
+          done(error, result);
         },
       ]);
     } catch (error) {
       clearTimeout(timer);
+      this.#recordQueryFailure(error);
       throw error;
     }
   }
+
+  #recordQueryFailure(error: unknown): void {
+    if (!(error instanceof Error)) return;
+    queryFailures.add(error);
+    if (disconnectedClients.has(this)) connectionFailures.add(error);
+  }
 }
 
-export function isPoolConnectionFailure(
-  value: unknown,
-  client?: pg.PoolClient,
-): boolean {
-  if (client !== undefined && disconnectedClients.has(client)) return true;
+function hasMarkedFailure(value: unknown, failures: WeakSet<Error>): boolean {
   let current = value;
   for (let depth = 0; depth < 5 && current instanceof Error; depth += 1) {
-    if (connectionFailures.has(current)) return true;
+    if (failures.has(current)) return true;
     current = current.cause;
   }
   return false;
+}
+
+export function isPoolConnectionFailure(value: unknown): boolean {
+  return hasMarkedFailure(value, connectionFailures);
+}
+
+export function isPoolQueryFailure(value: unknown): boolean {
+  return hasMarkedFailure(value, queryFailures);
 }
 
 type ConnectCallback = Parameters<pg.Pool['connect']>[0];
@@ -162,6 +194,7 @@ class ClosingPool extends pg.Pool {
         disconnectedClients.add(client);
       });
       client.once('end', () => {
+        disconnectedClients.add(client);
         this.#open.delete(client);
       });
     });

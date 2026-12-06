@@ -15,11 +15,10 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
 import type { Actor, Result, TransactOptions } from '@notesapp/core';
 import { commitWithHints, deferHintsSetting } from '../sync-hints.ts';
-import { isPoolConnectionFailure } from '../pool.ts';
+import { isPoolQueryFailure, withDefaultQueryTimeout } from '../pool.ts';
 import {
   assertUuid,
   operational,
-  postgresFailure,
   unreachable,
   WorkspaceUnavailableError,
 } from './errors.ts';
@@ -68,7 +67,7 @@ export async function runTransaction<Built, T>(
     throw unreachable(error);
   }
   let discard = false;
-  try {
+  const execute = async (): Promise<T> => {
     const db = drizzle({ client });
     try {
       await client.query('begin');
@@ -122,11 +121,7 @@ export async function runTransaction<Built, T>(
       // Only a database failure becomes an infrastructure failure. A value
       // that the callback threw for its own reasons travels unchanged, so
       // a use case above this port keeps its own error type.
-      const failure =
-        postgresFailure(error) !== null ||
-        isPoolConnectionFailure(error, client)
-          ? operational(error, client)
-          : error;
+      const failure = isPoolQueryFailure(error) ? operational(error) : error;
       try {
         await client.query('rollback');
       } catch {
@@ -134,6 +129,11 @@ export async function runTransaction<Built, T>(
       }
       throw failure;
     }
+  };
+  try {
+    return options.workload === 'changeset'
+      ? await withDefaultQueryTimeout(client, 5000, execute)
+      : await execute();
   } finally {
     client.release(discard);
   }
@@ -163,7 +163,7 @@ export async function withAcceptSavepoint<T>(
     await client.query('release savepoint notesapp_accept');
     return outcome;
   } catch (error) {
-    const failure = operational(error, client);
+    const failure = operational(error);
     try {
       await client.query('rollback to savepoint notesapp_accept');
     } catch {

@@ -263,6 +263,41 @@ await test('workspace export reports a database failure after authorization', as
   }
 });
 
+await test('an export cursor can take more than one second to materialize', async (t) => {
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  const cursorClients = new WeakSet<pg.Client>();
+  let materialized = false;
+  t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = args[0];
+      if (typeof sql === 'string' && sql.startsWith('declare export_tasks'))
+        cursorClients.add(this);
+      if (sql === 'commit' && cursorClients.delete(this)) {
+        materialized = true;
+        return Reflect.apply(query, this, [
+          'select pg_sleep(1.1); commit',
+          ...args.slice(1),
+        ]);
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const result = await exportWorkspace({
+    headers: browser(cookie),
+    path: { workspaceId },
+  });
+  assert.equal(materialized, true);
+  assert.equal(
+    responseOf(result.response).status,
+    200,
+    JSON.stringify(result.error),
+  );
+  assert.ok(result.data);
+});
+
 /** The identifiers that every write of this test carries. */
 function ids(): { revisionId: string; mutationId: string; deviceId: string } {
   return {
