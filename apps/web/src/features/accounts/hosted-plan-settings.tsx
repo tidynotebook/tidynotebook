@@ -301,9 +301,10 @@ function Features({ view }: { readonly view: HostedPlanView }): ReactNode {
 
 export function HostedPlanSettings(): ReactNode {
   const canOpenBilling = useSession().account?.installationRole === 'member';
-  const { view, retry } = useHostedPlan();
+  const { view, settingUp, retry } = useHostedPlan({ waitForSetup: true });
   if (view === undefined)
     return <LoadingState label="Loading plan and billing" />;
+  if (settingUp) return <LoadingState label="Setting up your plan" />;
   if (view?.plan == null) {
     return (
       <Notice message="Plan details are unavailable.">

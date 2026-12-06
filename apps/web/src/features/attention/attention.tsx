@@ -217,9 +217,9 @@ export function AttentionRoute(): ReactNode {
     accountId,
     workspaceId,
   );
-  const { view } = useHostedPlan(
-    role === 'owner' && saves.some((save) => save.managedQuota),
-  );
+  const { view } = useHostedPlan({
+    enabled: role === 'owner' && saves.some((save) => save.managedQuota),
+  });
   const canUpgrade = view?.plan?.actions.includes('upgrade') === true;
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState<string | null>(null);
