@@ -28,6 +28,7 @@ export type WorkspaceErasureStore = {
 export type WorkspaceErasureReport = {
   queue(queued: number, oldestAgeSeconds: number): void;
   overdue(oldestAgeSeconds: number, boundSeconds: number): void;
+  /** `attempts` is 0 when the failure count could not be read or written. */
   failed(errorClass: string, attempts: number): void;
 };
 
@@ -65,45 +66,64 @@ export function erasureErrorClass(error: unknown): string {
   return typeof error;
 }
 
-/** Erases queued workspaces until the queue is empty or the budget is spent. */
+/**
+ * Erases queued workspaces until the queue is empty or the budget is spent.
+ *
+ * Each run reports the queue once. When a queue read or a failure record
+ * throws, the run still reports the last queue state that it read before it
+ * throws, so the age signal does not go missing while storage fails.
+ */
 export async function runWorkspaceErasure(
   store: WorkspaceErasureStore,
   report: WorkspaceErasureReport,
   options: WorkspaceErasureOptions = defaultWorkspaceErasureOptions,
 ): Promise<void> {
   const started = options.now().getTime();
-  for (;;) {
-    const queue = await store.erasureQueue();
+  let last: { queued: number; oldestRequestedAt: Date | null } | undefined;
+  const finish = () => {
+    if (last === undefined) return;
     const oldestAgeSeconds =
-      queue.oldestRequestedAt === null
+      last.oldestRequestedAt === null
         ? 0
         : Math.max(
             0,
             Math.floor(
-              (options.now().getTime() - queue.oldestRequestedAt.getTime()) /
+              (options.now().getTime() - last.oldestRequestedAt.getTime()) /
                 1000,
             ),
           );
-    const finish = () => {
-      report.queue(queue.queued, oldestAgeSeconds);
-      if (oldestAgeSeconds * 1000 > options.boundMs)
-        report.overdue(oldestAgeSeconds, Math.floor(options.boundMs / 1000));
-    };
-    // A queued workspace with no next batch waits for its object cleanup.
-    if (queue.nextWorkspaceId === null) {
+    report.queue(last.queued, oldestAgeSeconds);
+    if (oldestAgeSeconds * 1000 > options.boundMs)
+      report.overdue(oldestAgeSeconds, Math.floor(options.boundMs / 1000));
+  };
+  for (;;) {
+    let queue: WorkspaceErasureQueue;
+    try {
+      queue = await store.erasureQueue();
+    } catch (error) {
+      report.failed(erasureErrorClass(error), 0);
       finish();
-      return;
+      throw error;
     }
-    if (options.now().getTime() - started >= options.budgetMs) {
+    last = queue;
+    // A queued workspace with no next batch waits for its object cleanup.
+    if (
+      queue.nextWorkspaceId === null ||
+      options.now().getTime() - started >= options.budgetMs
+    ) {
       finish();
       return;
     }
     try {
       await store.eraseWorkspaceBatch(queue.nextWorkspaceId, options.batchRows);
     } catch (error) {
-      const attempts = await store.noteErasureFailure(queue.nextWorkspaceId);
-      report.failed(erasureErrorClass(error), attempts);
-      finish();
+      let attempts = 0;
+      try {
+        attempts = await store.noteErasureFailure(queue.nextWorkspaceId);
+      } finally {
+        report.failed(erasureErrorClass(error), attempts);
+        finish();
+      }
       return;
     }
   }

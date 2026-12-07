@@ -174,3 +174,64 @@ await test('an erasure that waits for its object cleanup past the bound is overd
     { kind: 'overdue', age: 120, bound: 60 },
   ]);
 });
+
+await test('a run that cannot record a failure still reports the queue it read', async () => {
+  const now = new Date('2026-12-08T10:00:00Z');
+  const store: WorkspaceErasureStore = {
+    erasureQueue: () =>
+      Promise.resolve({
+        nextWorkspaceId: 'a',
+        queued: 1,
+        oldestRequestedAt: now,
+      }),
+    eraseWorkspaceBatch: () => Promise.reject(new Error('batch')),
+    noteErasureFailure: () => Promise.reject(new Error('record')),
+  };
+  const { events, report } = recorder();
+
+  await assert.rejects(
+    runWorkspaceErasure(
+      store,
+      report,
+      options(() => now),
+    ),
+    /record/,
+  );
+
+  assert.deepEqual(events, [
+    { kind: 'failed', errorClass: 'Error', attempts: 0 },
+    { kind: 'queue', queued: 1, age: 0 },
+  ]);
+});
+
+await test('a queue read that fails after one batch reports the last queue state', async () => {
+  const now = new Date('2026-12-08T10:00:00Z');
+  let reads = 0;
+  const store: WorkspaceErasureStore = {
+    erasureQueue: () =>
+      reads++ === 0
+        ? Promise.resolve({
+            nextWorkspaceId: 'a',
+            queued: 1,
+            oldestRequestedAt: now,
+          })
+        : Promise.reject(new Error('read')),
+    eraseWorkspaceBatch: () => Promise.resolve(false),
+    noteErasureFailure: () => Promise.resolve(1),
+  };
+  const { events, report } = recorder();
+
+  await assert.rejects(
+    runWorkspaceErasure(
+      store,
+      report,
+      options(() => now),
+    ),
+    /read/,
+  );
+
+  assert.deepEqual(events, [
+    { kind: 'failed', errorClass: 'Error', attempts: 0 },
+    { kind: 'queue', queued: 1, age: 0 },
+  ]);
+});
