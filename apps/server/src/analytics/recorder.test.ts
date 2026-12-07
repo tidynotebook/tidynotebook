@@ -335,7 +335,7 @@ await test('close aborts a delivery that runs past its deadline', async () => {
     logs.some(
       (record) =>
         record['event'] === 'analytics.dropped' &&
-        record['reason'] === 'sink_failed',
+        record['reason'] === 'closed',
     ),
   );
 });
@@ -401,6 +401,74 @@ await test('a client time that is too old drops the event, and one too far ahead
   assert.deepEqual(
     sent.flat().map((event) => event.timestamp),
     [serverTime, '2026-03-02T12:05:00.000Z'],
+  );
+  await recorder.close();
+});
+
+await test('close cuts a consent read that runs past its deadline', async () => {
+  const { recorder, sent, logs } = harness({
+    allowed: () => new Promise<ReadonlySet<string>>(() => undefined),
+  });
+  recorder.capture({ accountId: alice }, 'account.signed_in', {});
+  void recorder.flush();
+  const started = Date.now();
+  await recorder.close(20);
+  assert.ok(Date.now() - started < 1000);
+  assert.equal(sent.length, 0);
+  assert.ok(
+    logs.some(
+      (record) =>
+        record['event'] === 'analytics.dropped' &&
+        record['reason'] === 'closed' &&
+        record['count'] === 1,
+    ),
+  );
+});
+
+await test('a batch that is sending keeps its place in the bound', async () => {
+  let release: (() => void) | undefined;
+  let calls = 0;
+  const sent: OutgoingEvent[][] = [];
+  const { recorder, logs } = harness({
+    maxQueue: 2,
+    batchSize: 2,
+    sink: {
+      name: 'slow',
+      send: (batch) => {
+        calls += 1;
+        if (calls > 1) {
+          sent.push([...batch]);
+          return Promise.resolve();
+        }
+        return new Promise((_resolve, reject) => {
+          release = () => {
+            reject(new SinkError('status 503', true));
+          };
+        });
+      },
+    },
+  });
+  recorder.capture({ accountId: alice }, 'account.signed_in', {});
+  recorder.capture({ accountId: alice }, 'task.completed', { client: 'web' });
+  const first = recorder.flush();
+  await new Promise((resolve) => setImmediate(resolve));
+  // The batch is sending, so the queue is full and a new event drops.
+  recorder.capture({ accountId: bob }, 'account.signed_in', {});
+  release?.();
+  await first;
+  // The failed batch came back with its room and goes alone.
+  await recorder.flush();
+  assert.equal(sent.length, 1);
+  assert.deepEqual(
+    sent[0]?.map((event) => event.name),
+    ['account.signed_in', 'task.completed'],
+  );
+  assert.ok(
+    logs.some(
+      (record) =>
+        record['event'] === 'analytics.dropped' &&
+        record['reason'] === 'queue_full',
+    ),
   );
   await recorder.close();
 });
