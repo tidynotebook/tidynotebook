@@ -2,44 +2,129 @@
  * The first-party ingest of client data (`POST /api/ingest`). The contract
  * bounds the batch and the shape of each value, and the `kind` of a batch
  * picks its checks and its sink. A kind that the operator did not turn on
- * answers 404. The analytics recorder checks each event against the catalog
- * and drops what fails, so the answer never says which event passed.
+ * answers 404.
+ *
+ * Three bounds hold for every kind, before any kind reads an item:
+ *
+ * - The route group counts each client address, and an IPv6 address by its
+ *   /64 prefix, so a host cannot draw a new address for each batch.
+ * - One budget counts the batches of each account in the same window, in
+ *   the counter that every replica shares, so a signed-in client cannot
+ *   spread its batches over many addresses.
+ * - Each item carries a client id. An id that this process saw for the same
+ *   kind and account is dropped, and a kind turns the id into its outgoing
+ *   id, so a replay to another replica still makes one event downstream.
+ *
+ * The analytics recorder then checks each event against the catalog and
+ * drops what fails, so the answer never says which item passed.
  */
 import { requireSessionActor } from '../auth/actor.ts';
-import type { Analytics } from '../analytics/recorder.ts';
+import type { Analytics, CaptureContext } from '../analytics/recorder.ts';
 import { asksNotToTrack } from '../analytics/privacy.ts';
+import type { AttemptCounter } from '../plugins/attempt-store.ts';
 import { noContent, type HandlerMap } from '../plugins/register.ts';
-import { NotFoundError } from '../plugins/problem.ts';
+import { AttemptsExceededError, NotFoundError } from '../plugins/problem.ts';
 import { readProperty } from '../values.ts';
 
-/** The receivers of each kind of batch. */
-export type IngestDependencies = {
-  readonly analytics: Analytics;
+/** How one kind of batch takes its items. */
+export type IngestKind = {
+  /** Whether the operator turned this kind on. */
+  readonly enabled: () => boolean;
+  /** The items of a valid batch of this kind. */
+  readonly items: (body: unknown) => readonly unknown[];
+  /** Takes one item that passed the shared bounds. */
+  readonly accept: (context: CaptureContext, item: unknown, id: string) => void;
 };
 
-function eventsOf(body: unknown): readonly unknown[] {
-  const events = readProperty(body, 'events');
-  return Array.isArray(events) ? events : [];
+export type IngestDependencies = {
+  readonly analytics: Analytics;
+  /** The counter that every replica shares. Absent counts nothing. */
+  readonly attempts?: AttemptCounter;
+  readonly windowMs: number;
+  /** The batches that one account sends in one window, over every kind. */
+  readonly accountMax: number;
+  readonly now?: () => number;
+  /** The ids that one process keeps to find a replay. */
+  readonly seenLimit?: number;
+};
+
+function arrayOf(value: unknown): readonly unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+export function analyticsKind(analytics: Analytics): IngestKind {
+  return {
+    enabled: () => analytics.policy !== null,
+    items: (body) => arrayOf(readProperty(body, 'events')),
+    accept: (context, item, id) => {
+      const name = readProperty(item, 'name');
+      if (typeof name !== 'string') return;
+      analytics.ingest(context, name, readProperty(item, 'properties'), id);
+    },
+  };
+}
+
+/** A set of recent keys with a fixed size. The oldest key leaves first. */
+function recentKeys(limit: number) {
+  const keys = new Set<string>();
+  return {
+    /** Adds the key, and answers false when it was already there. */
+    add(key: string): boolean {
+      if (keys.has(key)) return false;
+      keys.add(key);
+      if (keys.size > limit) {
+        const oldest = keys.values().next();
+        if (oldest.done !== true) keys.delete(oldest.value);
+      }
+      return true;
+    },
+  };
 }
 
 export function createIngestHandlers(
   dependencies: IngestDependencies,
 ): Pick<HandlerMap, 'ingestClientBatch'> {
-  const { analytics } = dependencies;
+  const kinds: Readonly<Record<string, IngestKind>> = {
+    analytics: analyticsKind(dependencies.analytics),
+  };
+  const now = dependencies.now ?? Date.now;
+  const seen = recentKeys(dependencies.seenLimit ?? 100_000);
   return {
-    ingestClientBatch: async (request) => {
+    ingestClientBatch: async (request, reply) => {
       const resolved = requireSessionActor(request);
-      const kind = readProperty(request.body, 'kind');
-      if (kind !== 'analytics' || analytics.policy === null)
+      const kindName = readProperty(request.body, 'kind');
+      const kind =
+        typeof kindName === 'string' && Object.hasOwn(kinds, kindName)
+          ? kinds[kindName]
+          : undefined;
+      if (kind === undefined || !kind.enabled())
         throw new NotFoundError('This kind of data is off on this server.');
+      const { accountId } = resolved.actor;
+      if (dependencies.attempts !== undefined) {
+        const state = await dependencies.attempts.count(
+          `ingest-account:${accountId}`,
+          dependencies.windowMs,
+          now(),
+        );
+        if (state.current > dependencies.accountMax) {
+          reply.header(
+            'retry-after',
+            String(Math.max(1, Math.ceil(state.ttl / 1000))),
+          );
+          throw new AttemptsExceededError();
+        }
+      }
       const context = {
-        accountId: resolved.actor.accountId,
+        accountId,
         doNotTrack: asksNotToTrack(request.headers),
       };
-      for (const event of eventsOf(request.body)) {
-        const name = readProperty(event, 'name');
-        if (typeof name !== 'string') continue;
-        analytics.ingest(context, name, readProperty(event, 'properties'));
+      // A refused batch keeps nothing, not even its ids.
+      if (context.doNotTrack) return noContent(202);
+      for (const item of kind.items(request.body)) {
+        const id = readProperty(item, 'id');
+        if (typeof id !== 'string') continue;
+        if (!seen.add(`${String(kindName)}:${accountId}:${id}`)) continue;
+        kind.accept(context, item, id);
       }
       return noContent(202);
     },

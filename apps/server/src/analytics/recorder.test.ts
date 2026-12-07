@@ -31,8 +31,14 @@ function harness(
         return Promise.resolve();
       },
     },
-    allowed: (accountId) =>
-      Promise.resolve(!(overrides.refused ?? []).includes(accountId)),
+    allowed: (accountIds) =>
+      Promise.resolve(
+        new Set(
+          accountIds.filter(
+            (accountId) => !(overrides.refused ?? []).includes(accountId),
+          ),
+        ),
+      ),
     logger: createLogger(
       { write: (record) => logs.push(record) },
       () => 'time',
@@ -103,19 +109,25 @@ await test('the policy drops low priority and disabled events', async () => {
 await test('a client event passes ingest, and a server event from a client fails', async () => {
   const { recorder, sent, logs } = harness();
   assert.equal(
-    recorder.ingest({ accountId: alice }, 'search.performed', {
-      results: '2-10',
-    }),
+    recorder.ingest(
+      { accountId: alice },
+      'search.performed',
+      { results: '2-10' },
+      'c1',
+    ),
     'accepted',
   );
   assert.equal(
-    recorder.ingest({ accountId: alice }, 'account.signed_in', {}),
+    recorder.ingest({ accountId: alice }, 'account.signed_in', {}, 'c2'),
     'dropped',
   );
   assert.equal(
-    recorder.ingest({ accountId: alice }, 'search.performed', {
-      results: 'my secret query',
-    }),
+    recorder.ingest(
+      { accountId: alice },
+      'search.performed',
+      { results: 'my secret query' },
+      'c3',
+    ),
     'dropped',
   );
   await recorder.flush();
@@ -137,7 +149,7 @@ await test('a client event passes ingest, and a server event from a client fails
   await recorder.close();
 });
 
-await test('user.active leaves once a day with an id that every replica shares', async () => {
+await test('account.active leaves once a day with an id that every replica shares', async () => {
   const first = harness();
   const second = harness();
   first.recorder.markActive({ accountId: alice }, 'web');
@@ -148,7 +160,7 @@ await test('user.active leaves once a day with an id that every replica shares',
   const [one] = first.sent.flat();
   const [two] = second.sent.flat();
   assert.equal(first.sent.flat().length, 1);
-  assert.equal(one?.name, 'user.active');
+  assert.equal(one?.name, 'account.active');
   assert.equal(one?.timestamp, '2026-12-08T00:00:00.000Z');
   assert.equal(one?.uuid, two?.uuid);
   assert.match(
@@ -200,17 +212,137 @@ await test('a full queue drops new events and counts them', async () => {
   await recorder.close();
 });
 
-await test('a changed choice applies at once after forget', async () => {
-  let allows = true;
+function switchable() {
+  const refused = new Set<string>();
+  const reads: string[][] = [];
+  const allowed: RecorderOptions['allowed'] = (accountIds) => {
+    reads.push([...accountIds]);
+    return Promise.resolve(
+      new Set(accountIds.filter((accountId) => !refused.has(accountId))),
+    );
+  };
+  return { refused, reads, allowed };
+}
+
+await test('the choice is read before every attempt and never cached', async () => {
+  const consent = switchable();
+  const { recorder, sent } = harness({ allowed: consent.allowed });
+  recorder.capture({ accountId: alice }, 'account.signed_in', {});
+  recorder.capture({ accountId: bob }, 'account.signed_in', {});
+  recorder.capture({ accountId: alice }, 'workspace.created', {});
+  await recorder.flush();
+  assert.deepEqual(consent.reads, [[alice, bob]]);
+  // An opt-out written by another replica stops the next attempt here.
+  consent.refused.add(alice);
+  recorder.capture({ accountId: alice }, 'account.signed_in', {});
+  await recorder.flush();
+  assert.equal(sent.flat().length, 3);
+  assert.equal(consent.reads.length, 2);
+  await recorder.close();
+});
+
+await test('a failed batch is not sent again after its account opts out', async () => {
+  const consent = switchable();
+  const failures = [new SinkError('status 503', true)];
+  const { recorder, sent } = harness({ allowed: consent.allowed, failures });
+  recorder.capture({ accountId: alice }, 'account.signed_in', {});
+  recorder.capture({ accountId: bob }, 'account.signed_in', {});
+  await recorder.flush();
+  assert.equal(sent.length, 0);
+  consent.refused.add(alice);
+  await recorder.flush();
+  assert.deepEqual(
+    sent.flat().map((event) => event.distinctId),
+    [pseudonymOf(idKey, bob)],
+  );
+  await recorder.close();
+});
+
+await test('a choice that cannot be read sends nothing and tries again', async () => {
+  let fail = true;
   const { recorder, sent } = harness({
-    allowed: () => Promise.resolve(allows),
+    allowed: (accountIds) =>
+      fail
+        ? Promise.reject(new Error('database down'))
+        : Promise.resolve(new Set(accountIds)),
   });
   recorder.capture({ accountId: alice }, 'account.signed_in', {});
   await recorder.flush();
-  allows = false;
-  recorder.forget(alice);
-  recorder.capture({ accountId: alice }, 'account.signed_in', {});
+  assert.equal(sent.length, 0);
+  fail = false;
   await recorder.flush();
   assert.equal(sent.flat().length, 1);
   await recorder.close();
+});
+
+await test('failed batches count against the one bound of the queue', async () => {
+  const outage = () => new SinkError('status 503', true);
+  const failures = [outage(), outage(), outage(), outage()];
+  const { recorder, sent, logs } = harness({
+    failures,
+    maxQueue: 3,
+    batchSize: 2,
+    maxAttempts: 5,
+  });
+  for (let index = 0; index < 3; index += 1)
+    recorder.capture({ accountId: alice }, 'account.signed_in', {});
+  await recorder.flush();
+  // Both batches failed and wait. The queue is full, so a new event drops.
+  recorder.capture({ accountId: alice }, 'account.signed_in', {});
+  await recorder.flush();
+  assert.equal(sent.length, 0);
+  assert.ok(
+    logs.some(
+      (record) =>
+        record['event'] === 'analytics.dropped' &&
+        record['reason'] === 'queue_full',
+    ),
+  );
+  await recorder.close(10);
+});
+
+await test('close aborts a delivery that runs past its deadline', async () => {
+  let aborted = false;
+  const { recorder, logs } = harness({
+    sink: {
+      name: 'stuck',
+      send: (_batch, signal) =>
+        new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => {
+            aborted = true;
+            reject(new SinkError('AbortError', true));
+          });
+        }),
+    },
+  });
+  recorder.capture({ accountId: alice }, 'account.signed_in', {});
+  void recorder.flush();
+  const started = Date.now();
+  await recorder.close(20);
+  assert.ok(Date.now() - started < 1000);
+  assert.equal(aborted, true);
+  assert.ok(
+    logs.some(
+      (record) =>
+        record['event'] === 'analytics.dropped' &&
+        record['reason'] === 'sink_failed',
+    ),
+  );
+});
+
+await test('a client event id gives the same outgoing id on every replica', async () => {
+  const first = harness();
+  const second = harness();
+  for (const { recorder } of [first, second])
+    recorder.ingest(
+      { accountId: alice },
+      'search.performed',
+      { results: '0' },
+      '6f1c3b2a-0000-4000-8000-000000000001',
+    );
+  await first.recorder.flush();
+  await second.recorder.flush();
+  assert.equal(first.sent.flat()[0]?.uuid, second.sent.flat()[0]?.uuid);
+  await first.recorder.close();
+  await second.recorder.close();
 });

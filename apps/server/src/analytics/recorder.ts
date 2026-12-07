@@ -32,6 +32,16 @@ export type CaptureContext = {
 
 export type ActiveClient = 'web' | 'mcp' | 'api';
 
+type ServerEvent = AnalyticsEventOf<'server'>;
+
+/** One server event with its properties, as one value. */
+export type CaptureRequest = {
+  [N in ServerEvent]: {
+    readonly name: N;
+    readonly properties: AnalyticsProperties<N>;
+  };
+}[ServerEvent];
+
 export type IngestOutcome = 'accepted' | 'dropped';
 
 export type Analytics = {
@@ -42,16 +52,21 @@ export type Analytics = {
     name: N,
     properties: AnalyticsProperties<N>,
   ): void;
-  /** Checks and queues one event that a client sent. */
+  /** Queues one server event that a table of events produced. */
+  record(context: CaptureContext, event: CaptureRequest): void;
+  /**
+   * Checks and queues one event that a client sent. The client id of the
+   * event makes its outgoing id, so a replay on any replica gets the same id
+   * and the service keeps one event.
+   */
   ingest(
     context: CaptureContext,
     name: string,
     properties: unknown,
+    clientEventId: string,
   ): IngestOutcome;
-  /** Queues `user.active` once per account and UTC day in this process. */
+  /** Queues `account.active` once per account and UTC day in this process. */
   markActive(context: CaptureContext, client: ActiveClient): void;
-  /** Forgets the cached choice of an account after it changed. */
-  forget(accountId: string): void;
   flush(): Promise<void>;
   /** Stops the timer and sends what is queued, within the deadline. */
   close(deadlineMs?: number): Promise<void>;
@@ -61,26 +76,35 @@ export type Analytics = {
 export const analyticsOffRecorder: Analytics = Object.freeze({
   policy: null,
   capture: () => undefined,
+  record: () => undefined,
   ingest: () => 'dropped',
   markActive: () => undefined,
-  forget: () => undefined,
   flush: () => Promise.resolve(),
   close: () => Promise.resolve(),
 });
+
+/** The accounts of a list that allow analytics now. */
+export type ConsentRead = (
+  accountIds: readonly string[],
+) => Promise<ReadonlySet<string>>;
 
 export type RecorderOptions = {
   readonly policy: AnalyticsPolicy;
   readonly idKey: string;
   readonly sink: AnalyticsSink;
-  /** Whether an account allows analytics now. */
-  readonly allowed: (accountId: string) => Promise<boolean>;
+  /**
+   * Reads the current choice of the accounts of a batch. The recorder calls
+   * it before each send attempt and caches nothing, so an opt-out on any
+   * replica stops the next attempt everywhere.
+   */
+  readonly allowed: ConsentRead;
   readonly logger: Logger;
   readonly appVersion?: string | null;
   readonly now?: () => Date;
   readonly batchSize?: number;
   readonly flushIntervalMs?: number;
+  /** The most events that wait, new and failed together. */
   readonly maxQueue?: number;
-  readonly choiceTtlMs?: number;
   readonly maxAttempts?: number;
 };
 
@@ -92,25 +116,32 @@ type Queued = {
 };
 
 type Pending = {
-  readonly batch: readonly OutgoingEvent[];
-  attempts: number;
+  readonly items: readonly Queued[];
+  readonly attempts: number;
 };
 
 export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
   const now = options.now ?? (() => new Date());
   const batchSize = options.batchSize ?? 50;
   const maxQueue = options.maxQueue ?? 2000;
-  const choiceTtlMs = options.choiceTtlMs ?? 60_000;
   const maxAttempts = options.maxAttempts ?? 3;
   const queue: Queued[] = [];
   const retries: Pending[] = [];
-  const choices = new Map<string, { allowed: boolean; until: number }>();
   const activeDays = new Map<string, string>();
   const drops = new Map<string, number>();
+  const stop = new AbortController();
   let running: Promise<void> | null = null;
   let closed = false;
 
+  function waiting(): number {
+    return (
+      queue.length +
+      retries.reduce((total, pending) => total + pending.items.length, 0)
+    );
+  }
+
   function drop(reason: string, count = 1): void {
+    if (count === 0) return;
     drops.set(reason, (drops.get(reason) ?? 0) + count);
   }
 
@@ -129,7 +160,7 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
     if (closed) return 'dropped';
     if (context.doNotTrack === true) return 'dropped';
     if (!analyticsAllows(options.policy, event.name)) return 'dropped';
-    if (queue.length >= maxQueue) {
+    if (waiting() >= maxQueue) {
       drop('queue_full');
       return 'dropped';
     }
@@ -155,74 +186,82 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
     return check.event;
   }
 
-  async function allowed(accountId: string): Promise<boolean> {
-    const cached = choices.get(accountId);
-    const at = now().getTime();
-    if (cached !== undefined && cached.until > at) return cached.allowed;
-    const answer = await options.allowed(accountId);
-    if (choices.size > 10_000) choices.clear();
-    choices.set(accountId, { allowed: answer, until: at + choiceTtlMs });
-    return answer;
+  function outgoing(item: Queued): OutgoingEvent {
+    return {
+      uuid: item.uuid,
+      name: item.event.name,
+      distinctId: pseudonymOf(options.idKey, item.accountId),
+      timestamp: item.timestamp,
+      properties: {
+        ...item.event.properties,
+        feature: item.event.feature,
+        priority: item.event.priority,
+        source: item.event.source,
+        catalog_version: analyticsCatalogVersion,
+        ...(options.appVersion == null
+          ? {}
+          : { app_version: options.appVersion }),
+      },
+    };
   }
 
-  async function outgoing(
-    items: readonly Queued[],
-  ): Promise<readonly OutgoingEvent[]> {
-    const result: OutgoingEvent[] = [];
-    for (const item of items) {
-      let permitted: boolean;
-      try {
-        permitted = await allowed(item.accountId);
-      } catch {
-        drop('choice_unknown');
-        continue;
-      }
-      if (!permitted) continue;
-      result.push({
-        uuid: item.uuid,
-        name: item.event.name,
-        distinctId: pseudonymOf(options.idKey, item.accountId),
-        timestamp: item.timestamp,
-        properties: {
-          ...item.event.properties,
-          feature: item.event.feature,
-          priority: item.event.priority,
-          source: item.event.source,
-          catalog_version: analyticsCatalogVersion,
-          ...(options.appVersion == null
-            ? {}
-            : { app_version: options.appVersion }),
-        },
-      });
+  function failed(pending: Pending, reason: string, retry: boolean): void {
+    options.logger.emit('analytics.sink_failed', {
+      sink: options.sink.name,
+      cause: reason,
+      events: pending.items.length,
+    });
+    const attempts = pending.attempts + 1;
+    if (!retry || attempts >= maxAttempts || closed) {
+      drop('sink_failed', pending.items.length);
+      return;
     }
-    return result;
+    // A failed batch counts against the same bound as new events, so an
+    // outage of the service cannot grow the memory of the process.
+    const room = maxQueue - waiting();
+    if (room < pending.items.length) {
+      drop('queue_full', pending.items.length);
+      return;
+    }
+    retries.push({ items: pending.items, attempts });
   }
 
-  async function deliver(pending: Pending): Promise<void> {
+  /**
+   * One send attempt. It reads the current choice of each account first, so
+   * an account that turned analytics off since the event was queued, or
+   * since the last failed attempt, sends nothing.
+   */
+  async function attempt(pending: Pending): Promise<void> {
+    let permitted: ReadonlySet<string>;
     try {
-      await options.sink.send(pending.batch);
+      permitted = await options.allowed([
+        ...new Set(pending.items.map((item) => item.accountId)),
+      ]);
+    } catch {
+      failed(pending, 'consent_unknown', true);
+      return;
+    }
+    const items = pending.items.filter((item) => permitted.has(item.accountId));
+    if (items.length === 0) return;
+    try {
+      await options.sink.send(items.map(outgoing), stop.signal);
     } catch (error) {
-      const reason = error instanceof SinkError ? error.reason : 'unknown';
-      const retry = error instanceof SinkError ? error.retry : true;
-      options.logger.emit('analytics.sink_failed', {
-        sink: options.sink.name,
-        cause: reason,
-        events: pending.batch.length,
-      });
-      pending.attempts += 1;
-      if (retry && pending.attempts < maxAttempts && !closed)
-        retries.push(pending);
-      else drop('sink_failed', pending.batch.length);
+      failed(
+        { items, attempts: pending.attempts },
+        error instanceof SinkError ? error.reason : 'unknown',
+        error instanceof SinkError ? error.retry : true,
+      );
     }
   }
 
   async function flushOnce(): Promise<void> {
-    const waiting = retries.splice(0);
-    for (const pending of waiting) await deliver(pending);
-    while (queue.length > 0) {
-      const batch = await outgoing(queue.splice(0, batchSize));
-      if (batch.length > 0) await deliver({ batch, attempts: 0 });
+    const waitingRetries = retries.splice(0);
+    for (const pending of waitingRetries) {
+      if (stop.signal.aborted) drop('closed', pending.items.length);
+      else await attempt(pending);
     }
+    while (queue.length > 0 && !stop.signal.aborted)
+      await attempt({ items: queue.splice(0, batchSize), attempts: 0 });
     reportDrops();
   }
 
@@ -245,17 +284,31 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
       if (event === null) return;
       enqueue(context, event, randomUUID(), now().toISOString());
     },
-    ingest(context, name, properties): IngestOutcome {
+    record(context, request): void {
+      const event = checked(request.name, request.properties, 'server');
+      if (event === null) return;
+      enqueue(context, event, randomUUID(), now().toISOString());
+    },
+    ingest(context, name, properties, clientEventId): IngestOutcome {
       const event = checked(name, properties, 'client');
       if (event === null) return 'dropped';
-      return enqueue(context, event, randomUUID(), now().toISOString());
+      return enqueue(
+        context,
+        event,
+        stableEventId(
+          options.idKey,
+          `client:${context.accountId}:${clientEventId}`,
+        ),
+        now().toISOString(),
+      );
     },
     markActive(context, client): void {
+      if (context.doNotTrack === true) return;
       const day = now().toISOString().slice(0, 10);
       if (activeDays.get(context.accountId) === day) return;
       if (activeDays.size > 100_000) activeDays.clear();
       activeDays.set(context.accountId, day);
-      const name: AnalyticsEventName = 'user.active';
+      const name: AnalyticsEventName = 'account.active';
       const event = checked(name, { client }, 'server');
       if (event === null) return;
       // Each replica reports the first request that it sees, so every replica
@@ -267,22 +320,28 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
         `${day}T00:00:00.000Z`,
       );
     },
-    forget(accountId): void {
-      choices.delete(accountId);
-    },
     flush,
     async close(deadlineMs = 5000): Promise<void> {
       clearInterval(timer);
-      let stop: ReturnType<typeof setTimeout> | undefined;
+      let deadline: ReturnType<typeof setTimeout> | undefined;
       await Promise.race([
         flush(),
         new Promise<void>((resolve) => {
-          stop = setTimeout(resolve, deadlineMs);
-          stop.unref();
+          // The deadline keeps the process alive, so a stuck delivery
+          // cannot leave shutdown waiting on nothing.
+          deadline = setTimeout(resolve, deadlineMs);
         }),
       ]);
-      clearTimeout(stop);
+      clearTimeout(deadline);
       closed = true;
+      // A delivery that is still running stops here, so shutdown never waits
+      // for the service past its deadline.
+      stop.abort();
+      await running?.catch(() => undefined);
+      drop('closed', waiting());
+      queue.length = 0;
+      retries.length = 0;
+      reportDrops();
     },
   };
 }

@@ -1096,7 +1096,7 @@ async function composeApp(
     },
   });
   const analytics = createAnalytics(config.analytics, {
-    allowed: (accountId) => identity.usageAnalyticsAllowed(accountId),
+    allowed: (accountIds) => identity.usageAnalyticsAllowedAccounts(accountIds),
     logger: laterLogger(noticeLog),
   });
   opened.push(() => analytics.close());
@@ -1104,6 +1104,7 @@ async function composeApp(
     handlers: {
       ...createHandlers(config, probes, {
         analytics,
+        attempts,
         channelProviders: notifications.providers,
         recordNotificationReceipt: (id) => notificationWork.recordReceipt(id),
         store: identity,
