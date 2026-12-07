@@ -845,3 +845,48 @@ export type {
   HostedPlanUsage,
   HostedPlanWrite,
 } from './identity/hosted-plan.ts';
+export {
+  analyticsCatalog,
+  analyticsCatalogVersion,
+  analyticsEventNames,
+  analyticsSpec,
+  analyticsToolNames,
+  isAnalyticsEventName,
+  type AnalyticsCatalog,
+  type AnalyticsEventName,
+  type AnalyticsEventOf,
+  type AnalyticsProperties,
+} from './analytics/catalog.ts';
+export {
+  analyticsFeatures,
+  analyticsPriorities,
+  analyticsSources,
+  countBucket,
+  countBuckets,
+  sizeBucket,
+  sizeBuckets,
+  type AnalyticsFeature,
+  type AnalyticsPriority,
+  type AnalyticsSource,
+  type AnalyticsValue,
+  type CountBucket,
+  type EventSpec,
+  type PropertiesOf,
+  type PropertySpec,
+  type SizeBucket,
+} from './analytics/model.ts';
+export {
+  checkAnalyticsEvent,
+  type AnalyticsCheck,
+  type AnalyticsEvent,
+  type AnalyticsProblem,
+} from './analytics/validate.ts';
+export {
+  analyticsAllows,
+  defaultAnalyticsPolicy,
+  meetsPriority,
+  readDisabledEvents,
+  type AnalyticsPolicy,
+  type DisabledEventsRead,
+} from './analytics/policy.ts';
+export { analyticsEventTable } from './analytics/docs-table.ts';
