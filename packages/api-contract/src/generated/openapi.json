@@ -6478,6 +6478,59 @@
         }
       }
     },
+    "/api/workspaces/{workspaceId}/icon": {
+      "put": {
+        "operationId": "updateWorkspaceIcon",
+        "summary": "Set the mark of a workspace.",
+        "description": "Replaces the custom mark of a workspace: its letters and its colour. A null member clears that part, so the default shows again. An owner or an administrator of that workspace may do this. Text that is not one or two letters or digits, or one emoji, is refused as a bad request.",
+        "tags": [
+          "workspaces"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/WorkspaceIcon"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Workspace"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
     "/api/workspaces/{workspaceId}/imports": {
       "post": {
         "operationId": "startWorkspaceImport",
@@ -10689,6 +10742,17 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/WorkspaceNameInput"
+            }
+          }
+        }
+      },
+      "WorkspaceIcon": {
+        "description": "The custom mark to give the workspace.",
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceIcon"
             }
           }
         }
@@ -22266,6 +22330,15 @@
             "minimum": 1,
             "readOnly": true,
             "description": "Current number of members."
+          },
+          "icon": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceIcon"
+              }
+            ],
+            "readOnly": true,
+            "description": "The custom mark of the workspace. The answer leaves it out when the workspace uses the default mark, and a reader then draws the default."
           }
         }
       },
@@ -22546,6 +22619,54 @@
             "maxLength": 64
           }
         }
+      },
+      "WorkspaceIcon": {
+        "type": "object",
+        "description": "The custom mark of a workspace. A null member uses the default: the monogram of the workspace name, and a colour that the workspace identifier gives.",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "color"
+        ],
+        "properties": {
+          "text": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One or two letters or digits, or one emoji. The server trims the text and stores it in upper case. Null shows the monogram of the name."
+          },
+          "color": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceIconColor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Colour of the mark. Null shows the default colour."
+          }
+        }
+      },
+      "WorkspaceIconColor": {
+        "type": "string",
+        "description": "Colour of a workspace mark. Each value is a colour token of the theme, with a light and a dark value. `neutral` is the plain surface colour.",
+        "enum": [
+          "neutral",
+          "violet",
+          "blue",
+          "amber",
+          "rose",
+          "green",
+          "indigo"
+        ]
       },
       "WorkspaceImportPart": {
         "type": "string",

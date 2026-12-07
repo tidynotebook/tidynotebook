@@ -433,9 +433,9 @@ async function runCollaborationActions(): Promise<void> {
         }
         await owner.goto(home);
         await switcher(owner);
-        await owner.getByText('Rename workspace', { exact: true }).click();
-        await owner.getByRole('dialog', { name: 'Rename workspace' }).waitFor();
-        await checkpoint(owner, 'rename-confirmation');
+        await owner.getByText('Edit workspace', { exact: true }).click();
+        await owner.getByRole('dialog', { name: 'Edit workspace' }).waitFor();
+        await checkpoint(owner, 'edit-workspace-dialog');
         await owner.goto(home);
         await switcher(owner);
         await owner.getByText('Delete permanently', { exact: true }).click();

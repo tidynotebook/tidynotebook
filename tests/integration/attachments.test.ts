@@ -1404,11 +1404,11 @@ await test('a purge and the reclaim delete the attachment bytes', async () => {
   assert.equal(await objectState(first.objectId), 'finalized');
 
   // Age the first object and delete the second note permanently. That purge
-  // now sees a finalized object that nothing references any more, and marks
-  // it unavailable.
+  // looks only at the objects of the second note, so the first object waits
+  // for the reclaim.
   await ageObject(first.objectId);
   await purgeNote(second.fileId);
-  assert.equal(await objectState(first.objectId), 'unavailable');
+  assert.equal(await objectState(first.objectId), 'finalized');
   assert.equal(await objectState(second.objectId), 'finalized');
 
   // The reclaim takes the unavailable object and deletes its bytes. The
@@ -1429,6 +1429,30 @@ await test('a purge and the reclaim delete the attachment bytes', async () => {
   assert.equal(await stored(second.bytesKey), false);
   assert.equal(await objectState(second.objectId), 'unavailable');
   assert.equal(await attachments.reclaimAttachments(new Date()), 0);
+});
+
+await test('a purge marks an aged object of the purged note unavailable', async () => {
+  const note = await noteWithAttachment(
+    await uniquePng(72, 82, 92),
+    'assets/aged-gone.png',
+  );
+  const kept = await noteWithAttachment(
+    await uniquePng(77, 87, 97),
+    'assets/aged-kept.png',
+  );
+  await ageObject(note.objectId);
+  await ageObject(kept.objectId);
+
+  await purgeNote(note.fileId);
+
+  assert.equal(await objectState(note.objectId), 'unavailable');
+  assert.equal(await objectState(kept.objectId), 'finalized');
+  const candidates = await candidateIds(new Date());
+  assert.ok(candidates.includes(note.objectId));
+  assert.equal(candidates.includes(kept.objectId), false);
+  await attachments.reclaimAttachments(new Date());
+  assert.equal(await stored(note.bytesKey), false);
+  assert.ok(await stored(kept.bytesKey), 'the live note keeps its bytes');
 });
 
 await test('a reclaim cannot take the bytes of a concurrent finalize', async () => {
