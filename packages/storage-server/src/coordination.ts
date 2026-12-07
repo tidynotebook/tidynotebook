@@ -106,6 +106,7 @@ export type ArchiveDeleteClaim = {
 
 const archiveDeleteLeaseMs = 60_000;
 const archiveDeleteRenewMs = 10_000;
+const archiveJobReleaseBudgetMs = 5_000;
 
 /** The count of one key and the milliseconds left in its window. */
 export type AttemptCount = {
@@ -815,7 +816,10 @@ export function openCoordination(
     },
 
     async releaseArchiveJob(id) {
-      await query('select notesapp_release_archive_job($1)', [id]);
+      await query('select notesapp_release_archive_job($1)', [id], {
+        signal: AbortSignal.timeout(archiveJobReleaseBudgetMs),
+        expiresAt: performance.now() + archiveJobReleaseBudgetMs,
+      });
     },
 
     async withArchiveJobFence(fence, accountId, run) {

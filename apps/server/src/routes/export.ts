@@ -520,15 +520,13 @@ export function createExportHandlers(
     close: () => Promise<void> | undefined,
     lease: ArchiveJobLease,
   ) {
-    let failure: unknown;
     try {
       await close();
     } catch (error) {
-      failure = error;
+      await release(lease, error);
       throw error;
-    } finally {
-      await release(lease, failure);
     }
+    await lease.release();
   }
 
   async function reserveExport(request: FastifyRequest, reply: FastifyReply) {
@@ -610,28 +608,30 @@ export function createExportHandlers(
       const disconnected = addAbortListener(signal, () => {
         if (reply.raw.headersSent) reply.raw.destroy();
       });
-      let cleanup: Promise<unknown> | undefined;
-      function releaseExport(): Promise<unknown> {
-        if (cleanup) return cleanup;
+      let cleanup: Promise<void> | undefined;
+      const finishExport = () =>
+        (cleanup ??= closeAndRelease(plan.close, lease));
+      function disconnectExport(): Promise<void | undefined> {
         disconnected[Symbol.dispose]();
         disconnect();
         body.destroy();
-        cleanup = closeAndRelease(plan.close, lease).catch(() => undefined);
-        return cleanup;
+        return finishExport().catch(() => undefined);
       }
-      reply.raw.once('close', () => void releaseExport());
-      if (reply.raw.destroyed || reply.raw.closed) await releaseExport();
+      reply.raw.once('close', () => void disconnectExport());
+      if (reply.raw.destroyed || reply.raw.closed) await disconnectExport();
       else {
         try {
           lease.assertHeld();
         } catch (error) {
-          await releaseExport();
+          await disconnectExport();
           throw error;
         }
         addAbortSignal(signal, body);
-        void pipeline(zipArchive(plan.content()), body, { signal }).catch(
-          () => undefined,
-        );
+        // A client can count the exact response length without waiting for the
+        // socket to close. Keep the ZIP end record until the slot is released.
+        void pipeline(zipArchive(plan.content(), finishExport), body, {
+          signal,
+        }).catch(() => undefined);
       }
       return {
         status: 200,
