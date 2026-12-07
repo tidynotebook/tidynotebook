@@ -1354,6 +1354,12 @@ function ShellFrame({
     const onKeyDown = (event: KeyboardEvent): void => {
       const key = event.key.toLowerCase();
       if (!event.metaKey && !event.ctrlKey) return;
+      // The modifier goes down before the letter, so the palette code loads
+      // while the person reaches for P and the first open does not wait.
+      if (key === 'control' || key === 'meta') {
+        void loadCommandPalette();
+        return;
+      }
       if (key === 'p' || key === 'o') {
         event.preventDefault();
         openPalette();
@@ -2218,7 +2224,6 @@ function ShellFrame({
               open={paletteOpen}
               onOpenChange={setPaletteOpen}
               workspaceId={workspaceId}
-              workspaceName={openWorkspace?.name ?? 'This workspace'}
               notes={files.notes}
               store={store.store}
               accountId={accountId}

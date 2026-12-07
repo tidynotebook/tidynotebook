@@ -105,6 +105,33 @@ export function mergeHits(
   return [...byFile.values()];
 }
 
+/**
+ * The content hits that the palette shows for one query.
+ *
+ * A newer device answer, after the warm up or a change of a note, replaces
+ * the device hits of the first answer, and then takes the server hits, so an
+ * early hit keeps no slot that the full answer ranks lower. It shows at once,
+ * also when the first answer showed nothing and the server did not answer.
+ *
+ * A device hit of a note that `known` lacks is left out: it can come from
+ * notes of another account or workspace that reached the worker late. It
+ * shows once the list holds the note, such as a new note that reached the
+ * device search before the list. The server answers for the workspace of
+ * its request, so its hits stay.
+ */
+export function shownHits(
+  first: readonly PaletteHit[],
+  newerDevice: readonly PaletteHit[] | null,
+  server: readonly PaletteHit[],
+  known: ReadonlySet<string>,
+): readonly PaletteHit[] {
+  const shown = newerDevice === null ? first : mergeHits(server, newerDevice);
+  const fromServer = new Set(server.map((hit) => hit.fileId));
+  return shown.filter(
+    (hit) => known.has(hit.fileId) || fromServer.has(hit.fileId),
+  );
+}
+
 /** The content matches of one query, and whether the server answered. */
 export type ContentSearch = {
   readonly hits: readonly PaletteHit[];
@@ -115,26 +142,33 @@ export type ContentSearch = {
 /**
  * Searches the text of the notes on this device and on the server at once.
  *
- * Each source answers on its own. The search of this device loads its module
- * when it runs, and a module that does not arrive dropped the hits of the
- * server as well. `server` is `null` when the browser is offline.
+ * Each source answers on its own, and the first source that finds a match
+ * shows it at once through `showEarly`, so a fast device does not wait for
+ * the server. The search of this device loads its module when it runs, and
+ * a module that does not arrive dropped the hits of the server as well.
+ * `server` is `null` when the browser is offline.
  */
 export async function searchContent(
   device: () => Promise<readonly PaletteHit[]>,
   server: (() => Promise<readonly PaletteHit[]>) | null,
   showEarly?: (result: ContentSearch) => void,
 ): Promise<ContentSearch> {
+  let settled = 0;
+  const early =
+    (sources: number) =>
+    (hits: readonly PaletteHit[]): readonly PaletteHit[] => {
+      settled += 1;
+      if (settled < sources && hits.length > 0)
+        showEarly?.({ hits, offline: false });
+      return hits;
+    };
+  const sources = server === null ? 1 : 2;
   const remoteRead =
     server === null
       ? Promise.resolve(null)
-      : Promise.resolve()
-          .then(server)
-          .then((hits) => {
-            if (hits.length > 0) showEarly?.({ hits, offline: false });
-            return hits;
-          });
+      : Promise.resolve().then(server).then(early(sources));
   const [local, remote] = await Promise.allSettled([
-    Promise.resolve().then(device),
+    Promise.resolve().then(device).then(early(sources)),
     remoteRead,
   ]);
   const localHits = local.status === 'fulfilled' ? local.value : [];
@@ -157,22 +191,20 @@ export function rankNotes(
   hits: readonly PaletteHit[],
   limit: number,
 ): readonly NoteMatch[] {
+  const index = noteIndex(notes);
   const needle = query.trim().toLowerCase();
   if (needle === '')
-    return [...notes]
-      .sort(
-        (left, right) =>
-          Date.parse(right.updatedAt) - Date.parse(left.updatedAt),
-      )
+    return index.recent
       .slice(0, limit)
       .map((note) => ({ fileId: note.fileId, path: note.path, excerpt: null }));
 
-  const byName = notes
-    .map((note) => ({
-      note,
-      at: note.path.toLowerCase().indexOf(needle),
-    }))
-    .filter((entry) => entry.at >= 0)
+  const found: { readonly note: PaletteNote; readonly at: number }[] = [];
+  for (const [position, path] of index.paths.entries()) {
+    const at = path.indexOf(needle);
+    const note = notes[position];
+    if (at >= 0 && note !== undefined) found.push({ note, at });
+  }
+  const byName = found
     .sort((left, right) =>
       left.at !== right.at
         ? left.at - right.at
@@ -196,6 +228,34 @@ export function rankNotes(
     }));
 
   return [...byName, ...byContent].slice(0, limit);
+}
+
+/** The folded paths and the recent order of one list of notes. */
+type NoteIndex = {
+  readonly paths: readonly string[];
+  readonly recent: readonly PaletteNote[];
+};
+
+const noteIndexes = new WeakMap<readonly PaletteNote[], NoteIndex>();
+
+/**
+ * The index of one list of notes, built once for the list and not for each
+ * key: a keystroke then reads folded paths, and an empty query reads the
+ * recent order, with no case fold or date parse of every note.
+ */
+function noteIndex(notes: readonly PaletteNote[]): NoteIndex {
+  const known = noteIndexes.get(notes);
+  if (known !== undefined) return known;
+  const recent = notes
+    .map((note) => ({ note, time: Date.parse(note.updatedAt) }))
+    .sort((left, right) => right.time - left.time)
+    .map((entry) => entry.note);
+  const index = {
+    paths: notes.map((note) => note.path.toLowerCase()),
+    recent,
+  };
+  noteIndexes.set(notes, index);
+  return index;
 }
 
 /**
@@ -437,13 +497,15 @@ export function pickAnnouncement(
  *
  * The list changes under the pointer and under each keystroke, so the chosen
  * place can stand past the end of a shorter list. The mark then falls on the
- * last row. A suggestion only takes the mark after the person selects it.
+ * last row. With no choice the mark falls on `firstRow`, which is `-1` when
+ * no row may take the mark by itself, such as a lone suggestion.
  */
 export function activeRowIndex(
   selected: number,
   rowCount: number,
-  selectFirst = true,
+  firstRow = 0,
 ): number {
-  if (rowCount === 0 || (selected < 0 && !selectFirst)) return -1;
-  return Math.min(Math.max(selected, 0), rowCount - 1);
+  if (rowCount === 0) return -1;
+  if (selected < 0) return firstRow < 0 ? -1 : Math.min(firstRow, rowCount - 1);
+  return Math.min(selected, rowCount - 1);
 }
