@@ -21,9 +21,20 @@ import {
   scrubSpan,
   scrubSpanName,
 } from './scrub.ts';
+import {
+  containerSaturation,
+  createRequestWindow,
+  processCgroup,
+  type CpuReading,
+} from './windows.ts';
 
-/** How often the adapter sends the pool counts. */
+/** How often the adapter sends the pool counts and the request window. */
 const poolInterval = 60_000;
+
+/** The fewest API requests in one window that send its ratio and percentile. */
+const minimumWindowRequests = 20;
+
+const apiRequests = createRequestWindow(minimumWindowRequests);
 
 /** A path whose request trace is never kept. */
 const untracedPath = /^\/(api\/health|api\/ready|health\/)/;
@@ -190,6 +201,12 @@ function forward(record: LogRecord): void {
     case 'http.request.completed': {
       const status = record['statusCode'];
       const duration = record['durationMs'];
+      if (
+        typeof status === 'number' &&
+        typeof duration === 'number' &&
+        (routeGroup === 'api_read' || routeGroup === 'api_write')
+      )
+        apiRequests.add(status, duration);
       if (typeof duration === 'number')
         Sentry.metrics.distribution('http.request.duration', duration, {
           unit: 'millisecond',
@@ -267,6 +284,30 @@ function sendCheckoutWindows(windows: readonly CheckoutWindow[]): void {
       { unit: 'ratio', attributes },
     );
   }
+}
+
+function sendApiWindow(): void {
+  const window = apiRequests.take();
+  if (window === null) return;
+  Sentry.metrics.gauge('http.request.failure_ratio', window.failureRatio, {
+    unit: 'ratio',
+  });
+  Sentry.metrics.gauge('http.request.duration_p95', window.durationP95Ms, {
+    unit: 'millisecond',
+  });
+}
+
+let lastCpu: CpuReading | null = null;
+
+async function sendSaturation(): Promise<void> {
+  const { reading, ratio } = await containerSaturation(
+    processCgroup,
+    lastCpu,
+    Date.now(),
+  );
+  lastCpu = reading;
+  if (ratio !== null)
+    Sentry.metrics.gauge('container.saturation', ratio, { unit: 'ratio' });
 }
 
 function sendPoolCounts(pools: readonly PoolStats[]): void {
@@ -414,6 +455,8 @@ export async function startSentry(
   poolTimer = setInterval(() => {
     sendPoolCounts(poolStats());
     sendCheckoutWindows(takeCheckoutWindows());
+    sendApiWindow();
+    void sendSaturation();
   }, poolInterval);
   poolTimer.unref();
 }
