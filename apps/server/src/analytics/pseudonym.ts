@@ -5,6 +5,15 @@
  * holds an id that our database knows, and nobody without the key can find
  * the account of a pseudonym. The hosted billing service uses the same key,
  * so its events join the events of the core server.
+ *
+ * Key rotation: a new key gives every account a new pseudonym, so the
+ * analytics service sees each account as a new person from that moment.
+ * Retention, funnel and DAU or MAU reports that span the change count each
+ * account twice and lose its earlier history. Rotate only when the key may
+ * be known, and change the key of the core server and of the billing service
+ * in the same deploy window, because events with two keys do not join. Note
+ * the date of the rotation on the dashboards, so a reader knows where the
+ * reports break.
  */
 import { createHmac } from 'node:crypto';
 

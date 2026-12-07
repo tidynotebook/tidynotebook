@@ -13,7 +13,6 @@ const event = {
 await test('the PostHog sink posts one batch with GeoIP off', async () => {
   const calls: { url: string; body: unknown }[] = [];
   const sink = postHogSink({
-    host: 'https://eu.i.posthog.com',
     projectKey: 'phc_test',
     post: (url, body) => {
       calls.push({ url, body: JSON.parse(body) });
@@ -53,7 +52,6 @@ await test('a failed answer says whether the batch can be sent again', async () 
   ];
   for (const [status, retry] of cases) {
     const sink = postHogSink({
-      host: 'https://eu.i.posthog.com',
       projectKey: 'phc_test',
       post: () => Promise.resolve(status),
     });
@@ -69,7 +67,6 @@ await test('a failed answer says whether the batch can be sent again', async () 
 
 await test('a network failure can be sent again', async () => {
   const sink = postHogSink({
-    host: 'https://eu.i.posthog.com',
     projectKey: 'phc_test',
     post: () => Promise.reject(new TypeError('connect failed')),
   });
@@ -77,4 +74,20 @@ await test('a network failure can be sent again', async () => {
     sink.send([event]),
     (error) => error instanceof SinkError && error.retry,
   );
+});
+
+await test('an abort at shutdown stops the send', async () => {
+  const stop = new AbortController();
+  const sink = postHogSink({
+    projectKey: 'phc_test',
+    post: (_url, _body, signal) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => {
+          reject(signal.reason);
+        });
+      }),
+  });
+  const sending = sink.send([event], stop.signal);
+  stop.abort();
+  await assert.rejects(sending, (error) => error instanceof SinkError);
 });

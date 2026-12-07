@@ -5,11 +5,12 @@ import {
   analyticsOffRecorder,
   createAnalyticsRecorder,
   type Analytics,
+  type ConsentRead,
 } from './recorder.ts';
 import { logSink, postHogSink, type JsonPost } from './sinks.ts';
 
 export type AnalyticsDependencies = {
-  readonly allowed: (accountId: string) => Promise<boolean>;
+  readonly allowed: ConsentRead;
   readonly logger: Logger;
   readonly post?: JsonPost;
 };
@@ -23,7 +24,6 @@ export function createAnalytics(
     config.sink === 'log'
       ? logSink(dependencies.logger)
       : postHogSink({
-          host: config.host,
           projectKey: config.projectKey,
           ...(dependencies.post === undefined
             ? {}

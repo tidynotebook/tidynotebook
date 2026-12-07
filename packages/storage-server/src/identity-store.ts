@@ -432,6 +432,13 @@ export type IdentityStoreHandle = CollaborationStore &
      */
     usageAnalyticsAllowed(accountId: string): Promise<boolean>;
     /**
+     * The accounts of the given list that allow product analytics now, read
+     * in one query. A removed or unknown account is left out.
+     */
+    usageAnalyticsAllowedAccounts(
+      accountIds: readonly string[],
+    ): Promise<ReadonlySet<string>>;
+    /**
      * Stores one invitation of the operator command `pnpm account:invite`.
      * Answers `null` when an account already signs in with the address.
      */
@@ -1820,6 +1827,20 @@ export function openIdentityStore(
           [accountId],
         );
         return rows.rows[0]?.allowed === true;
+      });
+    },
+
+    async usageAnalyticsAllowedAccounts(
+      accountIds: readonly string[],
+    ): Promise<ReadonlySet<string>> {
+      for (const accountId of accountIds) assertUuid(accountId, 'the account');
+      if (accountIds.length === 0) return new Set();
+      return inTransaction(null, null, async (client) => {
+        const rows = await client.query<{ id: string }>(
+          'select notesapp_usage_analytics_allowed_accounts($1::uuid[]) as id',
+          [[...accountIds]],
+        );
+        return new Set(rows.rows.map((row) => row.id));
       });
     },
 

@@ -31,11 +31,11 @@ export function analyticsEventTable(): string {
     const properties = Object.entries(spec.properties)
       .map(([key, property]) => describeProperty(key, property))
       .join('; ');
-    return `| \`${name}\` | ${spec.feature} | ${spec.priority.toUpperCase()} | ${spec.source} | ${cell(spec.description)} | ${cell(properties === '' ? 'None' : properties)} |`;
+    return `| \`${name}\` | ${spec.feature} | ${spec.priority.toUpperCase()} | ${spec.source} | ${spec.owner} | ${cell(spec.description)} | ${cell(properties === '' ? 'None' : properties)} |`;
   });
   return [
-    '| Event | Feature | Priority | Source | Meaning | Properties |',
-    '| --- | --- | --- | --- | --- | --- |',
+    '| Event | Feature | Priority | Source | Owner | Meaning | Properties |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
     ...rows,
   ].join('\n');
 }

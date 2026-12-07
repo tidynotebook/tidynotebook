@@ -4,7 +4,7 @@
 services:
   app:
     environment:
-      NOTESAPP_ANALYTICS_POSTHOG_HOST: ${NOTESAPP_ANALYTICS_POSTHOG_HOST:-}
+      NOTESAPP_ANALYTICS_HOSTED_ORIGIN: ${NOTESAPP_ANALYTICS_HOSTED_ORIGIN:-}
       NOTESAPP_ANALYTICS_POSTHOG_KEY_FILE: /run/secrets/analytics_posthog_key
     secrets:
       - analytics_posthog_key

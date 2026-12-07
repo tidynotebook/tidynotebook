@@ -17,6 +17,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import {
   configureClient,
@@ -27,6 +28,7 @@ import {
 } from '@notesapp/api-client';
 import { defaultAnalyticsPolicy } from '@notesapp/core';
 import {
+  AttemptCounters,
   bootstrapOwner,
   createAnalyticsRecorder,
   createAuth,
@@ -78,6 +80,7 @@ const environment = (): Record<string, string> => ({
   NOTESAPP_MAX_BODY_BYTES: '1048576',
   NOTESAPP_MAX_HEADER_BYTES: '16384',
   NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
+  NOTESAPP_INGEST_RATE_LIMIT_MAX: '12',
 });
 const config: ServerConfig = loadServerConfig(environment());
 const identity = openIdentityStore(database.runtimeUrl);
@@ -106,7 +109,7 @@ const analytics = createAnalyticsRecorder({
       return Promise.resolve();
     },
   },
-  allowed: (accountId) => identity.usageAnalyticsAllowed(accountId),
+  allowed: (accountIds) => identity.usageAnalyticsAllowedAccounts(accountIds),
   logger: quiet,
   flushIntervalMs: 60_000,
 });
@@ -133,6 +136,7 @@ const start = (withAnalytics: boolean) =>
         store: identity,
         content,
         attachments,
+        attempts: new AttemptCounters(),
         ...(withAnalytics ? { analytics } : {}),
       }),
     identity: adapter.resolver,
@@ -159,10 +163,12 @@ const accountId = account.data?.accountId ?? '';
 await analytics.flush();
 const setupEvents = sent.splice(0);
 
-const search = {
-  name: 'search.performed',
-  properties: { results: '2-10' },
-} as const;
+const search = () =>
+  ({
+    id: randomUUID(),
+    name: 'search.performed',
+    properties: { results: '2-10' },
+  }) as const;
 
 await test('a sign-in and the first request of the day are reported', () => {
   assert.deepEqual(
@@ -184,9 +190,13 @@ await test('a browser event reaches the sink with a pseudonym', async () => {
     body: {
       kind: 'analytics',
       events: [
-        search,
-        { name: 'account.signed_in', properties: {} },
-        { name: 'search.performed', properties: { results: 'my query' } },
+        search(),
+        { id: randomUUID(), name: 'account.signed_in', properties: {} },
+        {
+          id: randomUUID(),
+          name: 'search.performed',
+          properties: { results: 'my query' },
+        },
       ],
     },
   });
@@ -204,7 +214,7 @@ await test('Do Not Track and Global Privacy Control stop every event', async () 
   for (const header of [{ dnt: '1' }, { 'sec-gpc': '1' }]) {
     const answer = await ingestClientBatch({
       headers: { ...headers, ...header },
-      body: { kind: 'analytics', events: [search] },
+      body: { kind: 'analytics', events: [search()] },
     });
     assert.equal(responseOf(answer.response).status, 202);
   }
@@ -219,11 +229,14 @@ await test('an account that turns analytics off sends nothing', async () => {
     body: { usageAnalytics: false },
   });
   assert.equal(off.data?.usageAnalytics, false);
-  analytics.forget(accountId);
   assert.equal(await identity.usageAnalyticsAllowed(accountId), false);
+  assert.deepEqual(
+    await identity.usageAnalyticsAllowedAccounts([accountId]),
+    new Set(),
+  );
   await ingestClientBatch({
     headers,
-    body: { kind: 'analytics', events: [search] },
+    body: { kind: 'analytics', events: [search()] },
   });
   await analytics.flush();
   assert.deepEqual(sent, []);
@@ -232,20 +245,51 @@ await test('an account that turns analytics off sends nothing', async () => {
 });
 
 await test('an unknown account allows nothing', async () => {
-  assert.equal(
-    await identity.usageAnalyticsAllowed(
-      '00000000-0000-4000-8000-0000000000ff',
-    ),
-    false,
+  const unknown = '00000000-0000-4000-8000-0000000000ff';
+  assert.equal(await identity.usageAnalyticsAllowed(unknown), false);
+  assert.deepEqual(
+    await identity.usageAnalyticsAllowedAccounts([accountId, unknown]),
+    new Set([accountId]),
   );
+});
+
+await test('a replayed event id makes one event', async () => {
+  sent.length = 0;
+  const event = search();
+  for (let index = 0; index < 2; index += 1)
+    await ingestClientBatch({
+      headers,
+      body: { kind: 'analytics', events: [event, event] },
+    });
+  await analytics.flush();
+  assert.equal(sent.length, 1);
 });
 
 await test('a request with no session is refused', async () => {
   const answer = await ingestClientBatch({
     headers: { origin: 'http://127.0.0.1' },
-    body: { kind: 'analytics', events: [search] },
+    body: { kind: 'analytics', events: [search()] },
   });
   assert.equal(responseOf(answer.response).status, 401);
+});
+
+await test('one account has one batch budget in each window', async () => {
+  let status = 0;
+  let retryAfter: string | null = null;
+  for (let index = 0; index <= config.rateLimit.ingestMax; index += 1) {
+    const answer = responseOf(
+      (
+        await ingestClientBatch({
+          headers,
+          body: { kind: 'analytics', events: [search()] },
+        })
+      ).response,
+    );
+    status = answer.status;
+    retryAfter = answer.headers.get('retry-after');
+  }
+  assert.equal(status, 429);
+  assert.match(retryAfter ?? '', /^[1-9][0-9]*$/);
 });
 
 await test('a server with analytics off answers 404', async () => {
@@ -253,7 +297,7 @@ await test('a server with analytics off answers 404', async () => {
   try {
     const answer = await ingestClientBatch({
       headers,
-      body: { kind: 'analytics', events: [search] },
+      body: { kind: 'analytics', events: [search()] },
     });
     assert.equal(responseOf(answer.response).status, 404);
   } finally {

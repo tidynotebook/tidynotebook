@@ -30,7 +30,8 @@ export class SinkError extends Error {
 
 export type AnalyticsSink = {
   readonly name: string;
-  send(batch: readonly OutgoingEvent[]): Promise<void>;
+  /** Sends one batch. The signal aborts the send at shutdown. */
+  send(batch: readonly OutgoingEvent[], signal?: AbortSignal): Promise<void>;
 };
 
 /** Writes each event to the structured log, to check events or to ship logs. */
@@ -80,8 +81,13 @@ export const httpsJsonPost: JsonPost = (url, body, signal) =>
     outgoing.end(body);
   });
 
+/**
+ * The one ingest host of the hosted sink. PostHog Cloud EU keeps the data in
+ * the EU, and no configuration can point the sink anywhere else.
+ */
+export const postHogEuHost = 'https://eu.i.posthog.com';
+
 export type PostHogOptions = {
-  readonly host: string;
   readonly projectKey: string;
   readonly post?: JsonPost;
   readonly timeoutMs?: number;
@@ -95,10 +101,10 @@ export type PostHogOptions = {
  */
 export function postHogSink(options: PostHogOptions): AnalyticsSink {
   const post = options.post ?? httpsJsonPost;
-  const endpoint = new URL('/batch/', options.host).href;
+  const endpoint = new URL('/batch/', postHogEuHost).href;
   return {
     name: 'posthog',
-    async send(batch): Promise<void> {
+    async send(batch, signal): Promise<void> {
       const body = JSON.stringify({
         api_key: options.projectKey,
         batch: batch.map((event) => ({
@@ -118,7 +124,10 @@ export function postHogSink(options: PostHogOptions): AnalyticsSink {
         status = await post(
           endpoint,
           body,
-          AbortSignal.timeout(options.timeoutMs ?? 10_000),
+          AbortSignal.any([
+            AbortSignal.timeout(options.timeoutMs ?? 10_000),
+            ...(signal === undefined ? [] : [signal]),
+          ]),
         );
       } catch (error) {
         throw new SinkError(
