@@ -6,12 +6,19 @@
  * would disclose that the workspace exists.
  */
 import { randomUUID } from 'node:crypto';
-import type { WorkspaceAdminStore, WorkspaceSummary } from '@notesapp/core';
+import type {
+  WorkspaceAdminStore,
+  WorkspaceIcon,
+  WorkspaceSummary,
+} from '@notesapp/core';
 import {
   createWorkspace,
   deleteWorkspace,
+  isWorkspaceIconColor,
   listWorkspaces,
+  normalizeWorkspaceIconText,
   updateWorkspace,
+  updateWorkspaceIcon,
 } from '@notesapp/core';
 import { WorkspaceUnavailableError } from '@notesapp/storage-server';
 import type { AttachmentStore } from '@notesapp/storage-server';
@@ -57,6 +64,31 @@ function workspaceBody(summary: WorkspaceSummary): Record<string, unknown> {
     ...(summary.memberCount === undefined
       ? {}
       : { memberCount: summary.memberCount }),
+    ...(summary.icon === undefined ? {} : { icon: summary.icon }),
+  };
+}
+
+/**
+ * The custom mark of a request body.
+ *
+ * The contract checks the shape and the length. The count of graphemes and
+ * the kind of character need the segmenter, so this check refuses them.
+ */
+function readIcon(body: unknown): WorkspaceIcon {
+  const text = readProperty(body, 'text');
+  const color = readProperty(body, 'color');
+  const stored =
+    typeof text === 'string' ? normalizeWorkspaceIconText(text) : null;
+  if (typeof text === 'string' && stored === null)
+    throw new RequestContractError('body', [
+      {
+        path: '/text',
+        message: 'The text must be one or two letters or digits, or one emoji.',
+      },
+    ]);
+  return {
+    text: stored,
+    color: isWorkspaceIconColor(color) ? color : null,
   };
 }
 
@@ -123,6 +155,26 @@ export function createWorkspaceHandlers(
             resolved.actor,
             readParameter(request, 'workspaceId'),
             readString(request.body, 'name'),
+          ),
+        ),
+      );
+      return {
+        status: 200,
+        mediaType: jsonMediaType,
+        body: workspaceBody(updated),
+      };
+    },
+
+    updateWorkspaceIcon: async (request): Promise<HandlerResult> => {
+      const resolved = requireActor(request);
+      const icon = readIcon(request.body);
+      const updated = unwrap(
+        await inWorkspace(() =>
+          updateWorkspaceIcon(
+            store,
+            resolved.actor,
+            readParameter(request, 'workspaceId'),
+            icon,
           ),
         ),
       );
