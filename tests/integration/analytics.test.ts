@@ -382,6 +382,73 @@ await test('a consent period is random for each account and each opt-in', async 
   assert.match(period, /^[0-9a-f-]{36}$/);
 });
 
+await test('an account with no settings row can turn analytics off', async () => {
+  const writer = new pg.Client({ connectionString: database.migrationUrl });
+  await writer.connect();
+  try {
+    await writer.query(
+      'delete from account_preferences where account_id = $1',
+      [accountId],
+    );
+    // With no row, the account allows analytics and its id names its period.
+    assert.deepEqual(
+      await identity.usageAnalyticsAllowedAccounts([accountId]),
+      new Map([[accountId, { since: null, period: accountId }]]),
+    );
+    const before = await getAccount({ headers });
+    assert.equal(before.data?.preferences.usageAnalyticsPeriod, accountId);
+    const off = await updatePreferences({
+      headers,
+      body: { usageAnalytics: false },
+    });
+    assert.equal(off.data?.usageAnalytics, false);
+    assert.equal(await identity.usageAnalyticsAllowed(accountId), false);
+    assert.deepEqual(
+      await identity.usageAnalyticsAllowedAccounts([accountId]),
+      new Map(),
+    );
+    const on = await updatePreferences({
+      headers,
+      body: { usageAnalytics: true },
+    });
+    period = on.data?.usageAnalyticsPeriod ?? '';
+    assert.notEqual(period, accountId);
+    assert.notEqual(period, off.data?.usageAnalyticsPeriod);
+  } finally {
+    await writer.end();
+  }
+});
+
+await test('an insert cannot choose its own consent period or start', async () => {
+  const writer = new pg.Client({ connectionString: database.migrationUrl });
+  await writer.connect();
+  const supplied = '11111111-1111-4111-8111-111111111111';
+  try {
+    await writer.query(
+      'delete from account_preferences where account_id = $1',
+      [accountId],
+    );
+    await writer.query(
+      `insert into account_preferences
+         (account_id, usage_analytics_since, usage_analytics_period)
+         values ($1, now() - interval '1 day', $2)`,
+      [accountId, supplied],
+    );
+    const rows = await writer.query<{ since: Date | null; period: string }>(
+      `select usage_analytics_since as since, usage_analytics_period as period
+         from account_preferences where account_id = $1`,
+      [accountId],
+    );
+    assert.equal(rows.rows[0]?.since, null);
+    assert.notEqual(rows.rows[0]?.period, supplied);
+    assert.match(rows.rows[0]?.period ?? '', /^[0-9a-f-]{36}$/);
+  } finally {
+    await writer.end();
+  }
+  const current = await getAccount({ headers });
+  period = current.data?.preferences.usageAnalyticsPeriod ?? '';
+});
+
 await test('a replayed event id makes one event', async () => {
   sent.length = 0;
   const event = search();
