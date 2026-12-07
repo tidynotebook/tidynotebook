@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { root } from './workspace.mjs';
 
+/** @param {string | undefined} dsn */
 function serve(dsn) {
   const appRoot = mkdtempSync(join(tmpdir(), 'notesapp-entrypoint-'));
   try {
@@ -23,6 +24,7 @@ function serve(dsn) {
       join(appRoot, 'server/dist/main.js'),
       'process.stdout.write(globalThis.adapterLoaded ? "adapter" : "plain");\n',
     );
+    /** @type {Record<string, string | undefined>} */
     const environment = { PATH: process.env.PATH, NOTESAPP_APP_ROOT: appRoot };
     if (dsn !== undefined) environment.NOTESAPP_SENTRY_DSN = dsn;
     const result = spawnSync(
