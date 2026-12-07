@@ -1,10 +1,15 @@
--- A purge looks up the other revisions that still use a content digest, and
--- the other contents that still hold an attachment object. Without these
--- indexes each lookup reads every revision or content row of the workspace.
+-- A purge looks up the other revisions that still use a content digest, the
+-- other contents that still hold an attachment object, and the rows whose
+-- foreign key names a deleted revision. Without these indexes each lookup,
+-- once for each deleted row, reads every row of the workspace in that table.
 CREATE INDEX revisions_content_digest_idx ON public.revisions (workspace_id, content_digest);
 --> statement-breakpoint
 CREATE INDEX contents_object_idx ON public.contents (workspace_id, object_id)
   WHERE object_id IS NOT NULL;
+--> statement-breakpoint
+CREATE INDEX search_index_revision_idx ON public.search_index (workspace_id, revision_id);
+--> statement-breakpoint
+CREATE INDEX note_links_source_revision_idx ON public.note_links (workspace_id, source_revision_id);
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_purge_files(
 	p_workspace_id uuid,
