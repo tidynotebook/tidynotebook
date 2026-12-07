@@ -1,4 +1,5 @@
 import { useContext, type ComponentPropsWithRef, type ReactNode } from 'react';
+import { focusOutlineInset } from './control-classes.ts';
 import { PhoneSheetContext } from './dialog.tsx';
 
 /**
@@ -17,11 +18,8 @@ export const commandLayoutClasses = {
     'flex shrink-0 items-center gap-3 border-b border-overlay-edge px-4 py-2',
   results: 'min-h-0 flex-1 overflow-y-auto overscroll-contain',
   resultsDesktop: 'max-h-96',
-  /**
-   * The field holds the focus for the whole open, and Tab keeps it there,
-   * so the caret states the focus and no ring boxes the field in its band.
-   */
-  field: 'focus-visible:outline-none',
+  /** The shared focus ring, inside the edge, as the band clips outside it. */
+  field: focusOutlineInset,
   list: 'flex list-none flex-col px-2 py-2 narrow-coarse:px-1 empty:hidden',
   groupLabel:
     'px-2 pb-1 pt-3 narrow-coarse:px-3 text-group text-muted select-none',

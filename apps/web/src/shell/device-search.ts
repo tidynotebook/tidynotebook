@@ -1,5 +1,9 @@
 import type { SearchHit } from '@notesapp/core';
-import type { LocalChange, LocalSearchFile } from '@notesapp/sync';
+import type {
+  LocalChange,
+  LocalSearchFile,
+  ReadableCache,
+} from '@notesapp/sync';
 import {
   staleness,
   type DeviceSearchMessage,
@@ -11,8 +15,9 @@ import DeviceSearchWorker from './device-search-worker.ts?worker';
  * The search of this device: a worker that holds the notes of one workspace.
  *
  * The page keeps no text of a note. It listens to the committed changes of
- * the device and, when the palette opens, reads only the notes that they
- * changed; only a change with no note, or a reset, reads every note.
+ * the device and, when the palette opens or while it is open, reads only
+ * the notes that they changed; only a change with no note, or a reset,
+ * reads every note.
  * A query then posts its text alone, so a keystroke copies no note between
  * the threads and reads nothing from storage.
  */
@@ -39,6 +44,8 @@ type Held = {
   all: boolean;
   /** The notes that changed since the worker took them. */
   changed: Set<string>;
+  /** The parsed texts of the page search with no worker, of this account. */
+  pageCache: ReadableCache | null;
 };
 
 let held: Held | null = null;
@@ -47,6 +54,25 @@ let worker: Worker | null = null;
 let workerFailed = false;
 let ready: Promise<void> = Promise.resolve();
 let nextId = 0;
+
+/** One query that waits for the worker to answer the query before it. */
+type Queued = {
+  readonly query: string;
+  readonly signal: AbortSignal;
+  readonly resolve: (answer: DeviceAnswer) => void;
+  readonly reject: (error: unknown) => void;
+};
+
+/**
+ * The worker answers one query at a time, so the page keeps one query in
+ * flight and only the latest of the keys that came during it.
+ */
+let inFlight = false;
+let queued: Queued | null = null;
+
+/** A query that a later query replaced before it reached the worker. */
+class Superseded extends Error {}
+
 const waiting = new Map<
   number,
   {
@@ -61,38 +87,74 @@ export type DeviceAnswer = {
   readonly complete: boolean;
 };
 
-const warmListeners = new Set<() => void>();
-let warmups = 0;
+const staleListeners = new Set<() => void>();
+let staleCount = 0;
 
-function announceWarmed(): void {
-  warmups += 1;
-  for (const listener of [...warmListeners]) listener();
+function announceStale(): void {
+  staleCount += 1;
+  for (const listener of [...staleListeners]) listener();
 }
 
 /**
- * How many times an answer that could skip a note went out of date, so a
- * caller that subscribes late sees a warm up that it missed.
+ * How many times an answer went out of date, so a caller that subscribes
+ * late sees a change that it missed.
  */
-export function deviceSearchWarmups(): number {
-  return warmups;
+export function deviceSearchStaleCount(): number {
+  return staleCount;
 }
 
 /**
- * Calls `listener` when an answer that could skip a note is out of date: the
- * worker parsed every note, or it failed and the page searches without it.
- * The caller then searches again.
+ * Calls `listener` when an earlier answer is out of date: the worker parsed
+ * every note after an answer that could skip one, the worker failed and the
+ * page searches without it, or a note changed while a caller listens and the
+ * worker took the change. The caller then searches again. While a caller
+ * listens, such as an open palette, a change of a note reaches the worker at
+ * once and not at the next open.
  */
-export function onDeviceSearchWarmed(listener: () => void): () => void {
-  warmListeners.add(listener);
-  return () => warmListeners.delete(listener);
+export function onDeviceSearchStale(listener: () => void): () => void {
+  staleListeners.add(listener);
+  return () => staleListeners.delete(listener);
 }
 
 function stopWorker(): void {
   worker?.terminate();
   worker = null;
   const error = new Error('The search worker stopped.');
+  const next = queued;
+  queued = null;
+  inFlight = false;
+  next?.reject(error);
   for (const entry of waiting.values()) entry.reject(error);
   waiting.clear();
+}
+
+/** Sends one query to the worker, and the queued one after its answer. */
+function send(query: Queued): void {
+  const id = (nextId += 1);
+  const settle = (): void => {
+    waiting.delete(id);
+    inFlight = false;
+    const next = queued;
+    queued = null;
+    if (next === null) return;
+    if (next.signal.aborted) next.reject(next.signal.reason);
+    else send(next);
+  };
+  waiting.set(id, {
+    resolve: (answer) => {
+      settle();
+      query.resolve(answer);
+    },
+    reject: (error) => {
+      settle();
+      query.reject(error);
+    },
+  });
+  inFlight = true;
+  if (!post({ type: 'query', id, query: query.query })) {
+    settle();
+    query.reject(new Error('The search worker holds no note.'));
+  }
 }
 
 /** Posts to the worker, or returns false when no worker can run. */
@@ -108,11 +170,10 @@ function post(message: DeviceSearchMessage): boolean {
     worker = new DeviceSearchWorker();
     worker.onmessage = (event: MessageEvent<DeviceSearchOutput>) => {
       if (event.data.type === 'warmed') {
-        announceWarmed();
+        announceStale();
         return;
       }
       const entry = waiting.get(event.data.id);
-      waiting.delete(event.data.id);
       entry?.resolve({
         hits: event.data.hits,
         complete: event.data.complete,
@@ -121,7 +182,7 @@ function post(message: DeviceSearchMessage): boolean {
     const fail = (): void => {
       workerFailed = true;
       stopWorker();
-      announceWarmed();
+      announceStale();
     };
     worker.onerror = fail;
     worker.onmessageerror = fail;
@@ -150,6 +211,9 @@ export function closeDeviceSearch(): void {
   ready = Promise.resolve();
 }
 
+/** How long a change waits for the changes of the same burst. */
+const refreshDelayMs = 100;
+
 /** Starts to follow the notes of one workspace, and drops any other. */
 function follow(source: DeviceNotes): Held {
   if (held !== null && held.source.key === source.key) return held;
@@ -161,7 +225,9 @@ function follow(source: DeviceNotes): Held {
     unsubscribe: () => {},
     all: true,
     changed: new Set(),
+    pageCache: null,
   };
+  let refresh: ReturnType<typeof setTimeout> | null = null;
   state.unsubscribe = source.subscribe((change) => {
     if (
       change.accountId !== source.accountId ||
@@ -169,9 +235,22 @@ function follow(source: DeviceNotes): Held {
     )
       return;
     const made = staleness(change);
+    if (made === 'none') return;
     if (made === 'all') state.all = true;
-    else if (made === 'note' && change.fileId !== null)
-      state.changed.add(change.fileId);
+    else if (change.fileId !== null) state.changed.add(change.fileId);
+    // An open palette takes the change now: one refresh for a burst of
+    // changes, such as the keys of an editor in another tab.
+    if (staleListeners.size === 0 || refresh !== null) return;
+    refresh = setTimeout(() => {
+      refresh = null;
+      if (held !== state || staleListeners.size === 0) return;
+      prepareDeviceSearch(state.source).then(
+        () => {
+          if (held === state) announceStale();
+        },
+        () => {},
+      );
+    }, refreshDelayMs);
   });
   held = state;
   return state;
@@ -233,28 +312,41 @@ export async function searchDevice(
 ): Promise<DeviceAnswer> {
   await ready;
   signal.throwIfAborted();
-  const source = held?.source;
-  if (source === undefined) return { hits: [], complete: true };
+  const state = held;
+  if (state === null) return { hits: [], complete: true };
   if (!workerFailed)
     try {
       return await new Promise<DeviceAnswer>((resolve, reject) => {
-        const id = (nextId += 1);
-        waiting.set(id, { resolve, reject });
-        if (!post({ type: 'query', id, query })) {
-          waiting.delete(id);
-          reject(new Error('The search worker holds no note.'));
+        const entry: Queued = { query, signal, resolve, reject };
+        if (!inFlight) {
+          send(entry);
+          return;
         }
+        queued?.reject(new Superseded());
+        queued = entry;
+        signal.addEventListener(
+          'abort',
+          () => {
+            if (queued !== entry) return;
+            queued = null;
+            reject(signal.reason);
+          },
+          { once: true },
+        );
       });
-    } catch {
+    } catch (failure) {
+      if (failure instanceof Superseded) throw failure;
       signal.throwIfAborted();
     }
   // With no worker the page searches as it did before the worker: it reads
-  // the notes for the query and parses a bounded number of them.
-  const [{ searchLocal }, files] = await Promise.all([
+  // the notes for the query and parses a bounded number of them, into a
+  // cache of this account that a close drops.
+  const [{ createReadableCache, searchLocal }, files] = await Promise.all([
     import('./device-search-local.ts'),
-    source.read(),
+    state.source.read(),
   ]);
   signal.throwIfAborted();
-  if (held?.source !== source) return { hits: [], complete: true };
-  return { hits: searchLocal(query, files), complete: true };
+  if (held !== state) return { hits: [], complete: true };
+  state.pageCache ??= createReadableCache();
+  return { hits: searchLocal(query, files, state.pageCache), complete: true };
 }

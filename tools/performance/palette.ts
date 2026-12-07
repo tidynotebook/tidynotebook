@@ -5,7 +5,9 @@
  *
  * Usage: `pnpm perf:palette`. Pass `--extra <n>` to add `n` notes of 2 KB to
  * the corpus of `samples.ts`, for a large workspace, and `--rounds <n>` to
- * run the query set more times.
+ * run the query set more times. Pass `--bytes` for a separate run that
+ * counts the worker bytes at 1x CPU: the count serializes each message, so
+ * a timing run does not count them.
  *
  * The run starts the built application on a new database, seeds the corpus,
  * opens one device and waits until it holds every note. Then, for each CPU
@@ -19,8 +21,9 @@
  *   after the next animation frame, which is when the frame that shows the
  *   key is done. Keys are typed 80 ms apart;
  * - first content is the time from the `keydown` of the last key of a query
- *   to the first frame that shows a content match (a marked excerpt), for
- *   the queries that have one;
+ *   to the first frame that shows a content match of the final query (the
+ *   field holds it and a marked excerpt starts with its last word), for the
+ *   queries that have one;
  * - results is the time from the `keydown` of the last key of a query to
  *   the first frame that shows options and no `Searching...` status;
  * - mutations counts the DOM mutation records inside the dialog from the
@@ -200,8 +203,14 @@ function installProbe(): void {
   window.notesappPaletteProbe = probe;
 }
 
-/** Waits for the complete results of the query in the field. */
-function awaitResults(): Promise<{
+/**
+ * Waits for the complete results of the query in the field.
+ *
+ * A content match counts only when the field holds the final query and a
+ * mark of an option starts with its last word: a list of an earlier prefix
+ * marks only a part of that word.
+ */
+function awaitResults(query: string): Promise<{
   readonly resultsMs: number;
   readonly firstContentMs: number | null;
   readonly keyLatencies: readonly number[];
@@ -215,12 +224,21 @@ function awaitResults(): Promise<{
   return new Promise((done, fail) => {
     const deadline = performance.now() + 60_000;
     let firstContentMs: number | null = null;
+    const last = query.toLowerCase().split(/\s+/).at(-1) ?? '';
+    const matched = (): boolean => {
+      const field = document.querySelector('[role=dialog] input');
+      if (!(field instanceof HTMLInputElement) || field.value !== query)
+        return false;
+      return [
+        ...document.querySelectorAll(
+          '#command-palette-list [role=option] mark',
+        ),
+      ].some(
+        (mark) => mark.textContent?.toLowerCase().startsWith(last) === true,
+      );
+    };
     const check = (): void => {
-      if (
-        firstContentMs === null &&
-        probe.pendingKeys === 0 &&
-        document.querySelector('#command-palette-list mark') !== null
-      )
+      if (firstContentMs === null && probe.pendingKeys === 0 && matched())
         firstContentMs = performance.now() - probe.lastKeyAt;
       const searching = [
         ...document.querySelectorAll('[role=dialog] [role=status]'),
@@ -309,7 +327,7 @@ async function runRate(device: Device, cpuRate: number, rounds: number) {
       await openPalette(device);
       await device.page.evaluate(installProbe, undefined);
       await typeQuery(device, query);
-      const answer = await device.page.evaluate(awaitResults, undefined);
+      const answer = await device.page.evaluate(awaitResults, query);
       keys.push(...answer.keyLatencies);
       results.push(answer.resultsMs);
       if (answer.firstContentMs !== null)
@@ -337,8 +355,12 @@ async function runRate(device: Device, cpuRate: number, rounds: number) {
       ]),
     ),
     dialogMutationsPerQuery: distribution(mutations),
-    workerBytesPerQuery: distribution(workerBytes),
-    workerBytesPerOpenAndQuery: distribution(openAndQueryBytes),
+    ...(bytesRun
+      ? {
+          workerBytesPerQuery: distribution(workerBytes),
+          workerBytesPerOpenAndQuery: distribution(openAndQueryBytes),
+        }
+      : {}),
     longTasks: {
       count: longTasks.length,
       totalMs: Math.round(longTasks.reduce((sum, value) => sum + value, 0)),
@@ -383,7 +405,7 @@ async function editThenSearch(device: Device, note: SeededNote, times: number) {
     await openPalette(device);
     await device.page.evaluate(installProbe, undefined);
     await typeQuery(device, word);
-    const answer = await device.page.evaluate(awaitResults, undefined);
+    const answer = await device.page.evaluate(awaitResults, word);
     found.push(answer.firstContentMs !== null);
     if (answer.firstContentMs !== null)
       firstContent.push(answer.firstContentMs);
@@ -398,7 +420,7 @@ async function editThenSearch(device: Device, note: SeededNote, times: number) {
     found: found.filter(Boolean).length,
     lastKeyToFirstContentMs: distribution(firstContent),
     lastKeyToResultsMs: distribution(results),
-    workerBytesPerOpenAndQuery: distribution(bytes),
+    ...(bytesRun ? { workerBytesPerOpenAndQuery: distribution(bytes) } : {}),
   };
 }
 
@@ -412,7 +434,8 @@ function numberArgument(name: string, fallback: number): number {
 }
 
 const extra = numberArgument('--extra', 0);
-const rounds = numberArgument('--rounds', 3);
+const bytesRun = process.argv.includes('--bytes');
+const rounds = numberArgument('--rounds', bytesRun ? 1 : 3);
 const plan: PlannedNote[] = [
   ...corpusPlan(),
   ...Array.from({ length: extra }, (_, index) => ({
@@ -429,14 +452,14 @@ try {
   const browser = await launchChromium();
   try {
     const device = await openDevice(browser, app);
-    await device.context.addInitScript(watchWorkers, undefined);
+    if (bytesRun) await device.context.addInitScript(watchWorkers, undefined);
     process.stderr.write(`seeded ${String(notes.length)} notes\n`);
     await awaitNoteCount(device, before + notes.length);
     process.stderr.write('device holds every note\n');
     const firstOpenMs = Math.round(await openPalette(device));
     await closePalette(device);
     const rates = [];
-    for (const cpuRate of [1, 4])
+    for (const cpuRate of bytesRun ? [1] : [1, 4])
       rates.push(await runRate(device, cpuRate, rounds));
     const edited = notes.find((note) => note.path.endsWith('note-0001.md'));
     if (edited === undefined) throw new Error('The corpus lacks note 1.');
@@ -444,6 +467,7 @@ try {
     report({
       notes: before + notes.length,
       rounds,
+      bytesRun,
       queries,
       keyGapMs,
       firstOpenMs,

@@ -195,23 +195,45 @@ function useContentHits(
   );
   const [answer, setAnswer] = useState<ContentSearchAnswer | null>(null);
   /**
-   * The request whose device answer can lack a note, and the warm ups of the
-   * device before that answer.
+   * The last device answer of a request: false in `complete` when it can
+   * lack a note, and the count of stale answers before it was asked.
    */
-  const [partial, setPartial] = useState<{
+  const [device, setDevice] = useState<{
     readonly request: typeof request;
-    readonly warmedBefore: number;
+    readonly staleBefore: number;
+    readonly complete: boolean;
   } | null>(null);
-  /** The device hits of a request that the search after a warm up found. */
-  const [fuller, setFuller] = useState<{
+  /** The device hits of a request that a search after a stale answer found. */
+  const [fresh, setFresh] = useState<{
+    readonly request: typeof request;
+    readonly hits: readonly PaletteHit[];
+  } | null>(null);
+  /** The server hits of a request. */
+  const [remote, setRemote] = useState<{
     readonly request: typeof request;
     readonly hits: readonly PaletteHit[];
   } | null>(null);
 
-  // After the warm up, only the device is asked again: the server answer of
-  // the same request stays as it is.
+  // While the palette is open, a change of a note reaches the worker at once,
+  // also before the first key.
   useEffect(() => {
-    if (partial?.request !== request) return;
+    if (store === null || accountId === null) return;
+    let stop: (() => void) | null = null;
+    let closed = false;
+    void loadDeviceSearch().then((loaded) => {
+      if (!closed) stop = loaded.onDeviceSearchStale(() => {});
+    });
+    return () => {
+      closed = true;
+      stop?.();
+    };
+  }, [store, accountId]);
+
+  // When a device answer goes out of date, after the warm up or a change of
+  // a note while the palette is open, only the device is asked again: the
+  // server answer of the same request stays as it is.
+  useEffect(() => {
+    if (device?.request !== request) return;
     const controller = new AbortController();
     let stop: (() => void) | null = null;
     void loadDeviceSearch().then((loaded) => {
@@ -219,30 +241,28 @@ function useContentHits(
       const again = (): void => {
         stop?.();
         stop = null;
+        const staleBefore = loaded.deviceSearchStaleCount();
         loaded.searchDevice(request.query.trim(), controller.signal).then(
-          (device) => {
-            setFuller({ request, hits: ofList(device.hits) });
-            setPartial(
-              device.complete
-                ? null
-                : { request, warmedBefore: loaded.deviceSearchWarmups() },
-            );
+          (answer) => {
+            setFresh({ request, hits: ofList(answer.hits) });
+            setDevice({ request, staleBefore, complete: answer.complete });
           },
           () => {
-            // A search that failed brings no fuller answer, so the palette
-            // stops waiting for one.
-            if (!controller.signal.aborted) setPartial(null);
+            // A search that failed brings no newer answer, so the palette
+            // stops waiting for one and listens for the next change.
+            if (!controller.signal.aborted)
+              setDevice({ request, staleBefore, complete: true });
           },
         );
       };
-      if (loaded.deviceSearchWarmups() !== partial.warmedBefore) again();
-      else stop = loaded.onDeviceSearchWarmed(again);
+      if (loaded.deviceSearchStaleCount() !== device.staleBefore) again();
+      else stop = loaded.onDeviceSearchStale(again);
     });
     return () => {
       controller.abort();
       stop?.();
     };
-  }, [request, partial]);
+  }, [request, device]);
 
   useEffect(() => {
     const needle = query.trim();
@@ -254,12 +274,12 @@ function useContentHits(
         searchContent(
           async () => {
             if (store === null || accountId === null) return [];
-            const { searchDevice, deviceSearchWarmups } =
+            const { searchDevice, deviceSearchStaleCount } =
               await loadDeviceSearch();
-            const warmedBefore = deviceSearchWarmups();
-            const device = await searchDevice(needle, controller.signal);
-            setPartial(device.complete ? null : { request, warmedBefore });
-            return ofList(device.hits);
+            const staleBefore = deviceSearchStaleCount();
+            const answer = await searchDevice(needle, controller.signal);
+            setDevice({ request, staleBefore, complete: answer.complete });
+            return ofList(answer.hits);
           },
           navigator.onLine
             ? async () => {
@@ -269,9 +289,12 @@ function useContentHits(
                   query: { query: needle, limit: 50 },
                   signal: controller.signal,
                 });
-                return result.error !== undefined || result.data === undefined
-                  ? []
-                  : result.data.hits;
+                const hits =
+                  result.error !== undefined || result.data === undefined
+                    ? []
+                    : result.data.hits;
+                if (!controller.signal.aborted) setRemote({ request, hits });
+                return hits;
               }
             : null,
           showEarly,
@@ -286,12 +309,15 @@ function useContentHits(
   }, [query, store, accountId, workspaceId, request]);
 
   const current = currentContentSearch(request, answer);
+  // A newer device answer replaces the device hits of the first answer, and
+  // then takes the server hits, so an early hit keeps no slot that the full
+  // answer ranks lower.
   const hits = useMemo(
     () =>
-      current !== null && fuller?.request === request
-        ? mergeHits(current.hits, fuller.hits)
+      current !== null && fresh?.request === request
+        ? mergeHits(remote?.request === request ? remote.hits : [], fresh.hits)
         : (current?.hits ?? []),
-    [current, fuller, request],
+    [current, fresh, remote, request],
   );
   return {
     hits,
@@ -300,7 +326,7 @@ function useContentHits(
       query.trim() !== '' &&
       (current === null ||
         answer?.pending === true ||
-        partial?.request === request),
+        (device?.request === request && !device.complete)),
   };
 }
 

@@ -28,18 +28,30 @@ const note = (fileId: string, text: string): LocalSearchFile => ({
 /** Notes whose reads wait until the test settles them, one at a time. */
 function notesOf(account: string) {
   const reads: {
+    readonly fileIds: readonly string[] | undefined;
     readonly resolve: (files: readonly LocalSearchFile[]) => void;
     readonly reject: (error: Error) => void;
   }[] = [];
+  const listeners = new Set<(change: LocalChange) => void>();
   const source: DeviceNotes = {
     key: account,
     accountId: account,
     workspaceId: 'w',
-    subscribe: (_listener: (change: LocalChange) => void) => () => {},
-    read: () =>
-      new Promise((resolve, reject) => reads.push({ resolve, reject })),
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    read: (fileIds) =>
+      new Promise((resolve, reject) =>
+        reads.push({ fileIds, resolve, reject }),
+      ),
   };
-  return { source, reads };
+  /** Commits a change of the device to the store. */
+  const change = (fileId: string): void => {
+    for (const listener of listeners)
+      listener({ accountId: account, workspaceId: 'w', fileId, kind: 'draft' });
+  };
+  return { source, reads, change };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -154,5 +166,90 @@ await test('a query after a failed first read searches on the page, not in an em
     hits.map((hit) => hit.fileId),
     ['a'],
   );
+  search.closeDeviceSearch();
+});
+
+/** A device search with a worker that holds the notes of `account`. */
+async function started(account: string) {
+  search.closeDeviceSearch();
+  workers.length = 0;
+  const notes = notesOf(account);
+  const preparing = search.prepareDeviceSearch(notes.source);
+  await settle();
+  notes.reads[0]?.resolve([note('a', 'A cobalt compass.')]);
+  await preparing;
+  const [worker] = workers;
+  if (worker === undefined) throw new Error('The prepare started no worker.');
+  const reply = (id: number): void =>
+    worker.onmessage?.({
+      data: { type: 'hits', id, hits: [], complete: true },
+    });
+  const queries = () =>
+    worker.messages.flatMap((message) =>
+      message.type === 'query' ? [message] : [],
+    );
+  return { notes, worker, reply, queries };
+}
+
+await test('the worker takes one query at a time and only the latest key that waits', async () => {
+  const { reply, queries } = await started('one');
+  const first = search.searchDevice('c', new AbortController().signal);
+  await settle();
+  const second = assert.rejects(
+    search.searchDevice('co', new AbortController().signal),
+  );
+  await settle();
+  const third = search.searchDevice('cob', new AbortController().signal);
+  await settle();
+  assert.deepEqual(
+    queries().map((query) => query.query),
+    ['c'],
+  );
+  reply(queries()[0]?.id ?? -1);
+  assert.deepEqual(await first, { hits: [], complete: true });
+  // The third key replaced the second before it reached the worker.
+  await second;
+  await settle();
+  assert.deepEqual(
+    queries().map((query) => query.query),
+    ['c', 'cob'],
+  );
+  reply(queries()[1]?.id ?? -1);
+  assert.deepEqual(await third, { hits: [], complete: true });
+  search.closeDeviceSearch();
+});
+
+await test('a change while a caller listens reaches the worker and makes answers stale', async () => {
+  const { notes, worker } = await started('one');
+  let stale = 0;
+  const stop = search.onDeviceSearchStale(() => {
+    stale += 1;
+  });
+  notes.change('a');
+  notes.change('a');
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  // One read for the burst, of the changed note alone.
+  assert.deepEqual(
+    notes.reads.map((read) => read.fileIds),
+    [undefined, ['a']],
+  );
+  notes.reads[1]?.resolve([note('a', 'A zebra compass.')]);
+  await settle();
+  assert.deepEqual(worker.messages.at(-1), {
+    type: 'sync',
+    reset: false,
+    upserts: [note('a', 'A zebra compass.')],
+    removes: [],
+  });
+  assert.equal(stale, 1);
+  stop();
+  search.closeDeviceSearch();
+});
+
+await test('with no caller a change waits for the next prepare', async () => {
+  const { notes } = await started('one');
+  notes.change('a');
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  assert.equal(notes.reads.length, 1);
   search.closeDeviceSearch();
 });
