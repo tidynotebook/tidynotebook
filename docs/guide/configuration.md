@@ -336,16 +336,16 @@ Compose, add `docker/compose.analytics.yaml` to `COMPOSE_FILE`, and also
 mount the keys from `analytics_id_key` and `analytics_posthog_key` in the
 secrets directory.
 
-| Setting                               | What it does                                                                                                                                              |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NOTESAPP_ANALYTICS`                  | `off`, `log` or `posthog`. Empty is `off`. `log` writes each event to the server log. `posthog` sends the events to a PostHog project.                    |
-| `NOTESAPP_ANALYTICS_ID_KEY`           | A secret of 32 to 512 characters. The server turns each account id into a keyed digest with it, so no account id leaves the server. Needed by every sink. |
-| `NOTESAPP_ANALYTICS_ID_KEY_FILE`      | The path to a file that holds the pseudonym key, in place of `NOTESAPP_ANALYTICS_ID_KEY`.                                                                 |
-| `NOTESAPP_ANALYTICS_HOSTED_ORIGIN`    | Turns on the PostHog sink of the hosted service. It must be the same origin as `NOTESAPP_ORIGIN`. The sink sends only to PostHog Cloud EU.                |
-| `NOTESAPP_ANALYTICS_POSTHOG_KEY`      | The project API key of the PostHog project.                                                                                                               |
-| `NOTESAPP_ANALYTICS_POSTHOG_KEY_FILE` | The path to a file that holds the project API key, in place of `NOTESAPP_ANALYTICS_POSTHOG_KEY`.                                                          |
-| `NOTESAPP_ANALYTICS_MIN_PRIORITY`     | `p0`, `p1`, `p2` or `p3`. The server drops events of a lower priority. Empty is `p2`.                                                                     |
-| `NOTESAPP_ANALYTICS_DISABLED_EVENTS`  | Event names, separated by commas, that the server never sends. An unknown name stops the server at start.                                                 |
+| Setting                               | What it does                                                                                                                                                                                            |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NOTESAPP_ANALYTICS`                  | `off`, `log` or `posthog`. Empty is `off`. `log` writes each event to the server log. `posthog` sends the events to a PostHog project.                                                                  |
+| `NOTESAPP_ANALYTICS_ID_KEY`           | A secret of 32 to 512 characters. The server turns each account id into a keyed digest with it, so no account id leaves the server. Needed by every sink.                                               |
+| `NOTESAPP_ANALYTICS_ID_KEY_FILE`      | The path to a file that holds the pseudonym key, in place of `NOTESAPP_ANALYTICS_ID_KEY`.                                                                                                               |
+| `NOTESAPP_ANALYTICS_HOSTED_ORIGIN`    | Turns on the PostHog sink of the hosted service. It must be the same origin as `NOTESAPP_ORIGIN`, and the server must set `NOTESAPP_HOSTED_PLAN_DISPLAY=true`. The sink sends only to PostHog Cloud EU. |
+| `NOTESAPP_ANALYTICS_POSTHOG_KEY`      | The project API key of the PostHog project.                                                                                                                                                             |
+| `NOTESAPP_ANALYTICS_POSTHOG_KEY_FILE` | The path to a file that holds the project API key, in place of `NOTESAPP_ANALYTICS_POSTHOG_KEY`.                                                                                                        |
+| `NOTESAPP_ANALYTICS_MIN_PRIORITY`     | `p0`, `p1`, `p2` or `p3`. The server drops events of a lower priority. Empty is `p2`.                                                                                                                   |
+| `NOTESAPP_ANALYTICS_DISABLED_EVENTS`  | Event names, separated by commas, that the server never sends. An unknown name stops the server at start.                                                                                               |
 
 ## Logs
 
