@@ -55,6 +55,13 @@ import {
 } from './control-classes.ts';
 import { ChevronLeftIcon } from './icons.tsx';
 import { menuButtons, MenuRow, type MenuItem } from './menu-row.tsx';
+import { isComposingKey } from './composition.ts';
+import { filterMenuItems, type MenuSearch } from './menu-search.ts';
+import {
+  MenuSearchField,
+  MenuSearchStatus,
+  onMenuSearchKey,
+} from './menu-search-field.tsx';
 import { resolveMenuPath, startsGroup } from './menu-groups.ts';
 import {
   overlayMargin,
@@ -103,6 +110,7 @@ function MenuList({
   label,
   items: rootItems,
   header,
+  search,
   pinned: rootPinned,
   information,
   fitViewportHeight,
@@ -118,6 +126,7 @@ function MenuList({
   readonly label: string;
 
   readonly header?: ReactNode;
+  readonly search?: MenuSearch | undefined;
   readonly items: readonly MenuItem[];
   readonly pinned: readonly MenuItem[];
   readonly information?: ReactNode;
@@ -139,8 +148,13 @@ function MenuList({
   const current = resolveMenuPath([...rootItems, ...rootPinned], path);
   if (!current) setNavigation([[], 0]);
   const submenu = current?.submenu;
+  const [query, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  const searching = search !== undefined && submenu === undefined;
 
-  const items = submenu?.submenu ?? rootItems;
+  const items =
+    submenu?.submenu ??
+    (searching ? filterMenuItems(rootItems, query) : rootItems);
   const back = (): void => {
     const index = current?.parentRows
       .filter((row) => !row.disabled)
@@ -179,11 +193,19 @@ function MenuList({
     // Capture Escape before the containing drawer handles it, even during
     // the frame before focus reaches the menu.
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || listRef.current === null) return;
+      if (
+        event.key !== 'Escape' ||
+        isComposingKey(event) ||
+        listRef.current === null
+      )
+        return;
       event.preventDefault();
       event.stopPropagation();
       if (submenu) back();
-      else onClose(true);
+      else if (searching && query !== '') {
+        setQuery('');
+        searchRef.current?.focus();
+      } else onClose(true);
     };
     document.addEventListener('mousedown', onPointerDown);
     window.addEventListener('keydown', onKeyDown, true);
@@ -191,7 +213,7 @@ function MenuList({
       document.removeEventListener('mousedown', onPointerDown);
       window.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [onClose, isInside, submenu, back]);
+  }, [onClose, isInside, submenu, back, searching, query]);
 
   /**
    * Writes the place of the open list.
@@ -260,7 +282,8 @@ function MenuList({
     if (!list) return;
     if (prior?.[0] !== path) {
       focusedRow.current = undefined;
-      menuButtons(list).at(focusIndex)?.focus();
+      if (searching && prior === null) searchRef.current?.focus();
+      else menuButtons(list).at(focusIndex)?.focus();
       return;
     }
 
@@ -323,8 +346,18 @@ function MenuList({
           onClose(true);
           return;
         }
+        if (event.target === searchRef.current) return;
         const enabled = menuButtons(event.currentTarget);
         let index = 0;
+        if (
+          searching &&
+          key === 'ArrowUp' &&
+          enabled.findIndex((row) => row === event.target) === 0
+        ) {
+          event.preventDefault();
+          searchRef.current?.focus();
+          return;
+        }
         if (key === 'ArrowDown' || key === 'ArrowUp') {
           if (enabled.length === 0) return;
           const current = enabled.findIndex((row) => row === event.target);
@@ -347,6 +380,28 @@ function MenuList({
           {submenu?.label ?? header}
         </Inset>
       )}
+      {searching ? (
+        <Inset padX={1} padY={1} role="presentation">
+          <MenuSearchField
+            id={id}
+            search={search}
+            query={query}
+            inputRef={searchRef}
+            onQuery={setQuery}
+            onKeyDown={(event) =>
+              onMenuSearchKey(event, {
+                rows: listRef,
+                query,
+                onQuery: setQuery,
+                runFirst: () => {
+                  const first = items.find((item) => !item.disabled);
+                  if (first) run(first);
+                },
+              })
+            }
+          />
+        </Inset>
+      ) : null}
       {fitViewportHeight ? (
         <span
           ref={safeArea}
@@ -395,6 +450,13 @@ function MenuList({
               </Fragment>
             );
           })}
+          {searching ? (
+            <MenuSearchStatus
+              search={search}
+              query={query}
+              empty={items.length === 0}
+            />
+          ) : null}
         </Region>
         <div
           ref={bottomEdge}
@@ -434,6 +496,7 @@ export function Menu({
   icon,
   items,
   header,
+  search,
   pinned = [],
   information,
   fitViewportHeight,
@@ -453,6 +516,8 @@ export function Menu({
   readonly label: string;
   readonly icon?: ReactNode | undefined;
   readonly header?: ReactNode;
+  /** A field above the rows that filters them by name. */
+  readonly search?: MenuSearch | undefined;
   readonly information?: ReactNode;
   readonly fitViewportHeight?: boolean;
   readonly items: readonly MenuItem[];
@@ -653,6 +718,7 @@ export function Menu({
           items={items}
           pinned={pinned}
           header={header}
+          search={search}
           information={information}
           onClose={close}
         />
@@ -661,6 +727,7 @@ export function Menu({
           id={menuId}
           label={label}
           header={header}
+          search={search}
           items={items}
           pinned={pinned}
           information={information}

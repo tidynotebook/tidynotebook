@@ -11,12 +11,7 @@ import pg from 'pg';
 import { sql } from 'drizzle-orm';
 import type { InstallationRole, Role } from '@notesapp/core';
 import { defaultAccountLimitBytes } from '@notesapp/core';
-import {
-  accounts,
-  workspaceCursors,
-  workspaceUsage,
-  workspaces,
-} from './schema.ts';
+import { accounts, workspaceCursors, workspaceUsage } from './schema.ts';
 
 /** One workspace and its members. */
 export type WorkspaceSeed = {
@@ -85,10 +80,12 @@ export async function provisionWorkspace(
     const db = drizzle({ client });
     await client.query('begin');
     try {
-      await db
-        .insert(workspaces)
-        .values({ id: seed.workspaceId, name: seed.name })
-        .onConflictDoNothing();
+      // Upgrade tests also provision workspaces before the icon columns
+      // exist, and a Drizzle insert names every column of the table.
+      await client.query(
+        'insert into workspaces (id, name) values ($1, $2) on conflict do nothing',
+        [seed.workspaceId, seed.name],
+      );
       await db
         .insert(workspaceUsage)
         .values({ workspaceId: seed.workspaceId, bytesUsed: 0n })

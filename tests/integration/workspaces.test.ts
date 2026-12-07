@@ -16,10 +16,12 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import pg from 'pg';
 import {
   acceptWithDocuments,
   deleteWorkspace,
   listWorkspaces,
+  updateWorkspaceIcon,
 } from '@notesapp/core';
 import {
   createDocumentService,
@@ -157,6 +159,45 @@ await test('an owner deletes a workspace while a second one remains', async () =
   );
 });
 
+// The delete function removes every row of the workspace in one statement,
+// so a large workspace can pass the 850 ms limit of a standard request.
+await test('a workspace delete that takes longer than a standard statement completes', async (t) => {
+  const accountId = randomUUID();
+  const doomed = randomUUID();
+  const kept = randomUUID();
+  await seedWorkspace(database, doomed, [{ accountId, role: 'owner' }]);
+  await seedWorkspace(database, kept, [{ accountId, role: 'owner' }]);
+
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let slowed = false;
+  const slowDelete = t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = args[0];
+      if (
+        typeof sql === 'string' &&
+        sql.includes('notesapp_delete_workspace(')
+      ) {
+        slowed = true;
+        args[0] = `${sql}, pg_sleep(1.1)`;
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const removed = await deleteWorkspace(
+    store,
+    memberActor(accountId, doomed),
+    doomed,
+  );
+  slowDelete.mock.restore();
+
+  assert.equal(slowed, true);
+  assert.equal(removed.ok, true, JSON.stringify(removed));
+  assert.deepEqual(await survivingWorkspaces([doomed, kept].sort()), [kept]);
+});
+
 await test('the count reads this account and not the workspace table', async () => {
   // A second account holding a second workspace must not let the first account
   // delete its only one. The rule counts memberships of the caller.
@@ -226,6 +267,56 @@ await test('an owner deletes a workspace that holds a note with History', async 
   assert.equal(removed.ok, true, JSON.stringify(removed));
   assert.deepEqual(await rowsLeftIn(doomed), {});
   assert.deepEqual(await survivingWorkspaces([doomed, kept].sort()), [kept]);
+});
+
+await test('the mark of a workspace is stored, listed and cleared under the runtime role', async () => {
+  const accountId = randomUUID();
+  const workspaceId = randomUUID();
+  await seedWorkspace(database, workspaceId, [{ accountId, role: 'owner' }]);
+  const actor = memberActor(accountId, workspaceId);
+
+  const listedIcon = async () => {
+    const listed = await listWorkspaces(store, actor);
+    assert.equal(listed.ok, true);
+    return listed.ok
+      ? listed.value.workspaces.find(
+          (entry) => entry.workspaceId === workspaceId,
+        )?.icon
+      : undefined;
+  };
+  assert.equal(await listedIcon(), undefined);
+
+  const stored = await updateWorkspaceIcon(store, actor, workspaceId, {
+    text: 'RQ',
+    color: 'violet',
+  });
+  assert.equal(stored.ok, true, JSON.stringify(stored));
+  assert.deepEqual(await listedIcon(), { text: 'RQ', color: 'violet' });
+
+  await updateWorkspaceIcon(store, actor, workspaceId, {
+    text: null,
+    color: null,
+  });
+  assert.equal(await listedIcon(), undefined);
+});
+
+await test('the database refuses a mark colour that is not a theme token', async () => {
+  const accountId = randomUUID();
+  const workspaceId = randomUUID();
+  await seedWorkspace(database, workspaceId, [{ accountId, role: 'owner' }]);
+  const session = await openSession(database.migrationUrl);
+  try {
+    await assert.rejects(
+      () =>
+        session.query(
+          "update workspaces set icon_color = 'red' where id = $1",
+          [workspaceId],
+        ),
+      /workspaces_icon_color_check/,
+    );
+  } finally {
+    await session.close();
+  }
 });
 
 await content.close();
