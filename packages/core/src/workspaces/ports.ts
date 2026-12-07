@@ -45,6 +45,11 @@ export type Preferences = {
    * sends events only when its operator turns analytics on too.
    */
   readonly usageAnalytics: boolean;
+  /**
+   * The id of the current consent period (see `analyticsConsentPeriod`).
+   * Storage reads it, and a save ignores it.
+   */
+  readonly usageAnalyticsPeriod?: string;
 };
 
 /**

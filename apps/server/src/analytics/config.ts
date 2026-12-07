@@ -6,12 +6,10 @@
  * named but not complete stops startup, so a half configured sink never runs.
  *
  * The `posthog` sink is the sink of the hosted service. It sends only to
- * PostHog Cloud EU, and it runs only on a server that runs as the hosted
- * service (`NOTESAPP_HOSTED_PLAN_DISPLAY=true`, which needs the account
- * portal and the operator API), and only when
- * `NOTESAPP_ANALYTICS_HOSTED_ORIGIN` names the origin of this installation.
- * The two origins alone cannot turn it on, because an operator who copies
- * them sets both to the same value.
+ * PostHog Cloud EU, and it runs only when `NOTESAPP_ANALYTICS_HOSTED=true`,
+ * a setting that only the cloud deployment sets, and when
+ * `NOTESAPP_ANALYTICS_HOSTED_ORIGIN` is one of the origins that this
+ * deployment serves. Matching origins alone cannot turn it on.
  */
 import {
   analyticsPriorities,
@@ -47,6 +45,7 @@ export const analyticsVariables = [
   'NOTESAPP_ANALYTICS',
   'NOTESAPP_ANALYTICS_MIN_PRIORITY',
   'NOTESAPP_ANALYTICS_DISABLED_EVENTS',
+  'NOTESAPP_ANALYTICS_HOSTED',
   'NOTESAPP_ANALYTICS_HOSTED_ORIGIN',
   'NOTESAPP_ANALYTICS_POSTHOG_KEY',
   'NOTESAPP_ANALYTICS_ID_KEY',
@@ -64,6 +63,7 @@ export const analyticsSchemaProperties = {
     enum: [...analyticsPriorities],
   },
   NOTESAPP_ANALYTICS_DISABLED_EVENTS: { type: 'string', maxLength: 4096 },
+  NOTESAPP_ANALYTICS_HOSTED: { type: 'string', enum: ['true', 'false'] },
   NOTESAPP_ANALYTICS_HOSTED_ORIGIN: { type: 'string', maxLength: 1024 },
   // A secret is checked where it is read, so no message of the schema
   // describes it.
@@ -96,10 +96,8 @@ function isSecretText(value: string): boolean {
 export function readAnalyticsConfig(
   raw: AnalyticsEnvironment,
   sources: { readonly projectKey: string; readonly idKey: string },
-  /** The origin of this installation, from `NOTESAPP_ORIGIN`. */
-  origin: string,
-  /** Whether this server runs as the hosted service. */
-  hosted: boolean,
+  /** The origins that this deployment serves, `NOTESAPP_ORIGIN` first. */
+  origins: readonly string[],
 ): AnalyticsRead {
   const sink = analyticsSinks.find((name) => name === raw.NOTESAPP_ANALYTICS);
   if (sink === undefined || sink === 'off')
@@ -128,14 +126,17 @@ export function readAnalyticsConfig(
     );
   let projectKey: string | undefined;
   if (sink === 'posthog') {
-    if (!hosted)
+    if (raw.NOTESAPP_ANALYTICS_HOSTED !== 'true')
       issues.push(
-        'NOTESAPP_ANALYTICS: the PostHog sink belongs to the hosted service and is off on a self-hosted server. Use the log sink, or turn analytics off.',
+        'NOTESAPP_ANALYTICS_HOSTED: the PostHog sink belongs to the hosted service and is off on a self-hosted server. Use the log sink, or turn analytics off.',
       );
     const hostedOrigin = originOf(raw.NOTESAPP_ANALYTICS_HOSTED_ORIGIN);
-    if (hostedOrigin === null || hostedOrigin !== originOf(origin))
+    if (
+      hostedOrigin === null ||
+      !origins.some((served) => originOf(served) === hostedOrigin)
+    )
       issues.push(
-        'NOTESAPP_ANALYTICS_HOSTED_ORIGIN: the PostHog sink belongs to the hosted service. Set it to the same origin as NOTESAPP_ORIGIN to turn it on.',
+        'NOTESAPP_ANALYTICS_HOSTED_ORIGIN: the PostHog sink belongs to the hosted service. Set it to an origin that this deployment serves, such as NOTESAPP_ORIGIN.',
       );
     projectKey = raw.NOTESAPP_ANALYTICS_POSTHOG_KEY;
     if (

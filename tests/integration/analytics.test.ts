@@ -25,7 +25,7 @@ import {
   signInWithPassword,
   updatePreferences,
 } from '@notesapp/api-client';
-import { defaultAnalyticsPolicy } from '@notesapp/core';
+import { analyticsConsentPeriod, defaultAnalyticsPolicy } from '@notesapp/core';
 import {
   AttemptCounters,
   bootstrapOwner,
@@ -162,10 +162,13 @@ const headers = { origin: 'http://127.0.0.1', cookie };
 const account = await getAccount({ headers });
 const accountId = account.data?.accountId ?? '';
 
+// The consent period that the browser saw in the preferences.
+let period = 'initial';
 const search = () =>
   ({
     id: randomUUID(),
     at: new Date().toISOString(),
+    consent: period,
     name: 'search.performed',
     properties: { results: '2-10' },
   }) as const;
@@ -180,12 +183,14 @@ await test('a browser event reaches the sink with a pseudonym', async () => {
         {
           id: randomUUID(),
           at: new Date().toISOString(),
+          consent: period,
           name: 'account.signed_in',
           properties: {},
         },
         {
           id: randomUUID(),
           at: new Date().toISOString(),
+          consent: period,
           name: 'search.performed',
           properties: { results: 'my query' },
         },
@@ -240,6 +245,24 @@ await test('an account that turns analytics off sends nothing', async () => {
   assert.equal(typeof since, 'number');
   await analytics.flush();
   assert.deepEqual(sent, []);
+  // A tab that still names the earlier period sends nothing either, and the
+  // preferences name the new period.
+  await ingestClientBatch({
+    headers,
+    body: { kind: 'analytics', events: [search()] },
+  });
+  await analytics.flush();
+  assert.deepEqual(sent, []);
+  const current = await getAccount({ headers });
+  period = current.data?.preferences.usageAnalyticsPeriod ?? '';
+  assert.equal(period, analyticsConsentPeriod(since ?? null));
+  await ingestClientBatch({
+    headers,
+    body: { kind: 'analytics', events: [search()] },
+  });
+  await analytics.flush();
+  assert.equal(sent.length, 1);
+  sent.length = 0;
 });
 
 await test('an unknown account allows nothing', async () => {

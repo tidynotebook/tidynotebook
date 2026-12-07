@@ -543,9 +543,13 @@ export type AnalyticsBatch = {
          */
         id: string;
         /**
-         * When the event happened, which the client gives with the id and keeps for every retry, so a replay on a later day carries the same time. The server drops an event older than one day and uses its own time for an event that is more than ten minutes ahead.
+         * When the event happened, which the client gives with the id and keeps for every retry, so a replay on a later day carries the same time. The server sends this time unchanged, and drops an event older than one day or more than ten minutes ahead.
          */
         at: string;
+        /**
+         * The `usageAnalyticsPeriod` of the preferences that the client saw when it recorded the event. The server drops an event of another period.
+         */
+        consent: string;
         /**
          * The catalog name of the event.
          */
@@ -2565,6 +2569,10 @@ export type Preferences = {
      * True when the account allows product analytics events. The server sends events only when its operator turns analytics on too.
      */
     readonly usageAnalytics: boolean;
+    /**
+     * The opaque id of the current consent period of product analytics. A new period starts each time the account turns analytics on. A browser sends it with each analytics event, and the server drops an event of an earlier period.
+     */
+    readonly usageAnalyticsPeriod?: string;
     /**
      * The themes that the account imported, oldest first.
      */

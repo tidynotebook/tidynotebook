@@ -975,8 +975,7 @@ export function loadServerConfig(
       projectKey: secretSource(environment, 'NOTESAPP_ANALYTICS_POSTHOG_KEY'),
       idKey: secretSource(environment, 'NOTESAPP_ANALYTICS_ID_KEY'),
     },
-    canonical,
-    hostedPlanDisplay,
+    served.origins.map((entry) => entry.origin),
   );
   if (!analytics.ok) throw new ConfigError([...analytics.issues]);
   const legal = readLegalDocuments(raw, canonical);

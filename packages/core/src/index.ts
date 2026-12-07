@@ -881,6 +881,7 @@ export {
   analyticsSources,
   countBucket,
   countBuckets,
+  analyticsConsentPeriod,
   sizeBucket,
   sizeBuckets,
   type AnalyticsFeature,

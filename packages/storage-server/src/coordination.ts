@@ -13,7 +13,6 @@
  * cannot, so one run happens once.
  */
 import { randomUUID } from 'node:crypto';
-import { addAbortListener } from 'node:events';
 import {
   actionsForRole,
   monthFirstDay,
@@ -39,6 +38,7 @@ import {
   poolSizes,
   restoreQueryWorkload,
   setQueryDeadline,
+  withSignalClient,
   setQueryWorkload,
 } from './pool.ts';
 import { storedUsageOf, usageArrays, usageSubjectOf } from './usage-rows.ts';
@@ -136,12 +136,6 @@ export type CoordinationHandle = MonthlyUsageStore & {
     limits: readonly { readonly key: string; readonly max: number }[],
     windowMs: number,
   ): Promise<{ readonly admitted: boolean; readonly ttl: number }>;
-  /**
-   * The first time that any process gave each key, in milliseconds. The
-   * first call for a key stores the time of the database. The rows are
-   * attempt counters, so `pruneAttempts` removes them.
-   */
-  firstTimes(keys: readonly string[]): Promise<ReadonlyMap<string, number>>;
   /** Deletes the counters whose window started before `before`. */
   pruneAttempts(before: Date): Promise<number>;
   /**
@@ -328,47 +322,13 @@ async function finishArchiveDeleteOn(
   ]);
 }
 
-async function withCoordinationClient<T>(
-  pool: pg.Pool,
-  run: (client: pg.PoolClient) => Promise<T>,
-  signal?: AbortSignal,
-): Promise<T> {
-  signal?.throwIfAborted();
-  let client: pg.PoolClient | undefined;
-  let discard = false;
-  const aborted = Promise.withResolvers<never>();
-  using _cancel =
-    signal &&
-    addAbortListener(signal, () => {
-      client?.release(true);
-      client = undefined;
-      aborted.reject(signal.reason);
-    });
-  const work = pool.connect().then((checkedOut) => {
-    if (signal?.aborted) {
-      checkedOut.release(true);
-      signal.throwIfAborted();
-    }
-    client = checkedOut;
-    return run(checkedOut);
-  });
-  try {
-    return await (signal ? Promise.race([work, aborted.promise]) : work);
-  } catch (error) {
-    discard = true;
-    throw error;
-  } finally {
-    client?.release(discard);
-  }
-}
-
 async function withJobLock<T>(
   pool: pg.Pool,
   key: string,
   run: () => Promise<T>,
   signal?: AbortSignal,
 ): Promise<T | undefined> {
-  return withCoordinationClient(
+  return withSignalClient(
     pool,
     async (client) => {
       const taken = await client.query<{ taken: boolean }>(
@@ -442,7 +402,7 @@ export function openCoordination(
   ): Promise<pg.QueryResult<Row>> {
     try {
       if (!deadline) return await pool.query<Row>(text, values);
-      return await withCoordinationClient(
+      return await withSignalClient(
         pool,
         async (client) => {
           await client.query('begin');
@@ -482,7 +442,7 @@ export function openCoordination(
     const owner = randomUUID();
     const values = [key, owner, archiveDeleteLeaseMs];
     const started = performance.now();
-    const acquired = await withCoordinationClient(
+    const acquired = await withSignalClient(
       pool,
       (client) =>
         client.query<{ held: boolean }>(
@@ -522,7 +482,7 @@ export function openCoordination(
     const renew = async () => {
       const renewalStarted = performance.now();
       try {
-        const result = await withCoordinationClient(
+        const result = await withSignalClient(
           pool,
           (client) =>
             client.query<{ held: boolean }>(
@@ -685,18 +645,6 @@ export function openCoordination(
       return row === undefined
         ? { admitted: false, ttl: 0 }
         : { admitted: row.admitted, ttl: row.ttl_ms };
-    },
-
-    async firstTimes(keys) {
-      for (const key of keys) checkKey(key);
-      if (keys.length === 0) return new Map();
-      const result = await query<{ key: string; first_at: Date }>(
-        'select key, first_at from notesapp_first_times($1)',
-        [[...keys]],
-      );
-      return new Map(
-        result.rows.map((row) => [row.key, row.first_at.getTime()]),
-      );
     },
 
     async pruneAttempts(before) {

@@ -85,6 +85,7 @@ import {
   WorkspaceMemberLimitExceeded,
   accountStates,
   defaultSpellCheck,
+  analyticsConsentPeriod,
   defaultUsageAnalytics,
   defaultTaskPreferences,
   importedFamilyOf,
@@ -110,7 +111,9 @@ import {
 import {
   openPool,
   poolSizes,
+  setQueryDeadline,
   setQueryWorkload,
+  withSignalClient,
   withWorkspaceLockAllowance,
 } from './pool.ts';
 import {
@@ -345,6 +348,7 @@ type PreferenceRow = {
   theme_family: string | null;
   spell_check: boolean | null;
   usage_analytics: boolean | null;
+  usage_analytics_since: Date | null;
   time_zone: string | null;
   time_zone_automatic: boolean | null;
   automatic_reminder_minutes: number | null;
@@ -355,7 +359,7 @@ type PreferenceRow = {
 };
 
 const preferenceColumns = `p.theme, p.theme_family, p.spell_check,
-  p.usage_analytics, p.time_zone,
+  p.usage_analytics, p.usage_analytics_since, p.time_zone,
   p.time_zone_automatic, p.automatic_reminder_minutes, p.task_all_workspaces,
   p.task_list_sorts, p.task_show_name, p.task_preference_version`;
 
@@ -365,6 +369,9 @@ function storedPreferences(row: PreferenceRow | undefined): Preferences {
     themeFamily: asThemeFamily(row?.theme_family ?? defaultThemeFamily),
     spellCheck: row?.spell_check ?? defaultSpellCheck,
     usageAnalytics: row?.usage_analytics ?? defaultUsageAnalytics,
+    usageAnalyticsPeriod: analyticsConsentPeriod(
+      row?.usage_analytics_since?.getTime() ?? null,
+    ),
     tasks:
       row?.task_preference_version == null
         ? defaultTaskPreferences
@@ -1883,18 +1890,32 @@ export function openIdentityStore(
         1,
         Math.min(60_000, Math.round(options.timeoutMs ?? 10_000)),
       );
-      return inTransaction(null, null, async (client) => {
-        await client.query("select set_config('statement_timeout', $1, true)", [
-          `${String(timeoutMs)}ms`,
-        ]);
-        const rows = await client.query<{ id: string; since: Date | null }>(
-          'select id, since from notesapp_usage_analytics_allowed_accounts($1::uuid[])',
-          [[...accountIds]],
+      // The budget covers the checkout and the query. At its end the client
+      // is destroyed, so the database stops the query and the pool gets the
+      // slot back.
+      const expiresAt = performance.now() + timeoutMs;
+      try {
+        return await withSignalClient(
+          pool,
+          async (client) => {
+            await client.query(
+              'begin isolation level repeatable read read only',
+            );
+            await setQueryDeadline(client, expiresAt);
+            const rows = await client.query<{ id: string; since: Date | null }>(
+              'select id, since from notesapp_usage_analytics_allowed_accounts($1::uuid[])',
+              [[...accountIds]],
+            );
+            await client.query('commit');
+            return new Map(
+              rows.rows.map((row) => [row.id, row.since?.getTime() ?? null]),
+            );
+          },
+          AbortSignal.timeout(timeoutMs),
         );
-        return new Map(
-          rows.rows.map((row) => [row.id, row.since?.getTime() ?? null]),
-        );
-      });
+      } catch (error) {
+        throw operational(error);
+      }
     },
 
     operatorInvite(

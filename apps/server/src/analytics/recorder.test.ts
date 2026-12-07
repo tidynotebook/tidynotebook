@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createLogger, type LogRecord } from '@notesapp/logging';
-import { defaultAnalyticsPolicy, type AnalyticsPolicy } from '@notesapp/core';
+import {
+  analyticsConsentPeriod,
+  defaultAnalyticsPolicy,
+  type AnalyticsPolicy,
+} from '@notesapp/core';
 import {
   consentReadTimeoutMs,
   createAnalyticsRecorder,
@@ -128,6 +132,7 @@ await test('a client event passes ingest, and a server event from a client fails
       { results: '2-10' },
       'c1',
       clientTime,
+      'initial',
     ),
     'accepted',
   );
@@ -138,6 +143,7 @@ await test('a client event passes ingest, and a server event from a client fails
       {},
       'c2',
       clientTime,
+      'initial',
     ),
     'dropped',
   );
@@ -148,6 +154,7 @@ await test('a client event passes ingest, and a server event from a client fails
       { results: 'my secret query' },
       'c3',
       clientTime,
+      'initial',
     ),
     'dropped',
   );
@@ -368,6 +375,7 @@ await test('a client event id gives the same outgoing id on every replica', asyn
       { results: '0' },
       '6f1c3b2a-0000-4000-8000-000000000001',
       clientTime,
+      'initial',
     );
   await first.recorder.flush();
   await second.recorder.flush();
@@ -388,6 +396,7 @@ await test('a replay after UTC midnight keeps the id and the time of the event',
       { results: '0' },
       '6f1c3b2a-0000-4000-8000-000000000002',
       happenedAt,
+      'initial',
     );
   await before.recorder.flush();
   await after.recorder.flush();
@@ -400,7 +409,7 @@ await test('a replay after UTC midnight keeps the id and the time of the event',
   await after.recorder.close();
 });
 
-await test('a client time that is too old drops the event, and one too far ahead takes the server time', async () => {
+await test('a client time outside the window drops the event, and a time inside it stays as sent', async () => {
   const serverTime = '2026-03-02T12:00:00.000Z';
   const { recorder, sent } = harness({ now: () => new Date(serverTime) });
   const send = (id: string, at: string) =>
@@ -410,15 +419,16 @@ await test('a client time that is too old drops the event, and one too far ahead
       { results: '0' },
       id,
       at,
+      'initial',
     );
   assert.equal(send('old', '2026-03-01T11:59:59.000Z'), 'dropped');
   assert.equal(send('bad', 'not a time'), 'dropped');
-  assert.equal(send('ahead', '2026-03-02T12:30:00.000Z'), 'accepted');
+  assert.equal(send('ahead', '2026-03-02T12:10:01.000Z'), 'dropped');
   assert.equal(send('near', '2026-03-02T12:05:00.000Z'), 'accepted');
   await recorder.flush();
   assert.deepEqual(
     sent.flat().map((event) => event.timestamp),
-    [serverTime, '2026-03-02T12:05:00.000Z'],
+    ['2026-03-02T12:05:00.000Z'],
   );
   await recorder.close();
 });
@@ -525,37 +535,24 @@ await test('a consent read during shutdown gets only the time that is left', asy
   assert.ok((consent.timeouts[1] ?? 0) >= 1);
 });
 
-await test('an event with a clock far ahead takes one shared time on every replica', async () => {
-  const shared = new Map<string, number>();
-  const firstTimes: RecorderOptions['firstTimes'] = (keys) => {
-    for (const key of keys)
-      if (!shared.has(key)) shared.set(key, Date.parse(firstTime));
-    return Promise.resolve(
-      new Map(keys.map((key) => [key, shared.get(key) ?? 0])),
-    );
-  };
-  const firstTime = '2026-03-01T23:59:50.000Z';
-  const before = harness({
-    now: () => new Date('2026-03-01T23:59:50.000Z'),
-    firstTimes,
-  });
-  const after = harness({
-    now: () => new Date('2026-03-02T00:00:20.000Z'),
-    firstTimes,
-  });
-  for (const { recorder } of [before, after])
+await test('a browser event of an earlier consent period is not sent', async () => {
+  const consent = switchable();
+  const since = Date.parse('2026-12-08T10:10:00.000Z');
+  consent.since.set(alice, since);
+  const { recorder, sent } = harness({ allowed: consent.allowed });
+  const send = (id: string, period: string) =>
     recorder.ingest(
       { accountId: alice },
       'search.performed',
       { results: '0' },
-      '6f1c3b2a-0000-4000-8000-000000000003',
-      '2026-03-05T00:00:00.000Z',
+      id,
+      clientTime,
+      period,
     );
-  await before.recorder.flush();
-  await after.recorder.flush();
-  assert.equal(before.sent.flat()[0]?.timestamp, firstTime);
-  assert.equal(after.sent.flat()[0]?.timestamp, firstTime);
-  assert.equal(before.sent.flat()[0]?.uuid, after.sent.flat()[0]?.uuid);
-  await before.recorder.close();
-  await after.recorder.close();
+  // A stale tab recorded this event in the period before the last opt-in.
+  assert.equal(send('stale', 'initial'), 'accepted');
+  assert.equal(send('current', analyticsConsentPeriod(since)), 'accepted');
+  await recorder.flush();
+  assert.equal(sent.flat().length, 1);
+  await recorder.close();
 });
