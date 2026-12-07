@@ -627,8 +627,10 @@ only.
 One server process sends at most 20 errors to Sentry in one hour and 150 in
 one day. The container log keeps every error. With one process, a fault that
 never stops uses at most 4,500 errors in a month of 30 days, which is under the
-5,000 errors of the free Sentry plan. Each replica has its own limit. Each
-export has a 5-second deadline, and a stop ends within 2 seconds and drops the
+5,000 errors of the free Sentry plan. Each replica has its own limit, so N
+replicas can send up to N × 4,500 errors in a month. With more than one
+replica, use a Sentry plan with a larger error quota, or turn on spike
+protection and accept that Sentry drops the rest. Each export has a 5-second deadline, and a stop ends within 2 seconds and drops the
 exports that are still pending.
 
 The server makes its own trace sampling decision. A trace header from a
