@@ -51,8 +51,8 @@ Press **Escape** or select the close button to close the details.
 
 An app that creates a task through the API or MCP can attach a link to the
 place the task came from, such as an email or an issue. The details show it as
-**Source**. Select it to open the link in a new tab, or use the edit and remove
-buttons to change it. To add a link yourself, select **Add source link** in the
+**Source**. Select it to open the link in a new tab, or use the edit button to
+change or remove it. To add a link yourself, select **Add source link** in the
 task actions.
 
 Use **Move to Trash** in the task actions to remove a task from your lists.

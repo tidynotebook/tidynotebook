@@ -9,7 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
-- Show the source link of a task as a **Source** row in the task details, with the site name and an external link icon. Edit or remove the link there, or add one with **Add source link** in the task actions.
+- Show the source link of a task as a **Source** row in the task details, with the site name and an external link icon. Edit or remove the link with its edit button, or add one with **Add source link** in the task actions.
 - Remove the item count beside the page title of task lists and **All notes**, and beside task section headings.
 
 ### Fixed
