@@ -52,7 +52,7 @@ export type Preferences = {
    */
   readonly usageAnalytics: boolean;
   /**
-   * The id of the current consent period (see `analyticsConsentPeriod`).
+   * The random id of the current consent period (see `AnalyticsConsent`).
    * Storage reads it, and a save ignores it.
    */
   readonly usageAnalyticsPeriod?: string;

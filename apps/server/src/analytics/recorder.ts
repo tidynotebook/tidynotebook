@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto';
 import {
   analyticsAllows,
   analyticsCatalogVersion,
-  analyticsConsentPeriod,
+  type AnalyticsConsent,
   checkAnalyticsEvent,
   type AnalyticsEvent,
   type AnalyticsEventName,
@@ -98,14 +98,13 @@ export const analyticsOffRecorder: Analytics = Object.freeze({
 });
 
 /**
- * The accounts of a list that allow analytics now, each with the start of
- * its current allowed period in milliseconds, or null when it allowed
- * analytics from its start. The read stops after `timeoutMs`.
+ * The accounts of a list that allow analytics now, each with its current
+ * consent period. The read stops after `timeoutMs`.
  */
 export type ConsentRead = (
   accountIds: readonly string[],
   options: { readonly timeoutMs: number },
-) => Promise<ReadonlyMap<string, number | null>>;
+) => Promise<ReadonlyMap<string, AnalyticsConsent>>;
 
 /** How long one consent read may take outside shutdown. */
 export const consentReadTimeoutMs = 10_000;
@@ -302,7 +301,7 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
       readonly retry: boolean;
     } | null = null;
     try {
-      let permitted: ReadonlyMap<string, number | null>;
+      let permitted: ReadonlyMap<string, AnalyticsConsent>;
       try {
         permitted = await untilAborted(
           options.allowed(
@@ -323,15 +322,16 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
       // An event that the server took before the account last turned
       // analytics on belongs to a period without consent.
       const items = pending.items.filter((item) => {
-        if (!permitted.has(item.accountId)) return false;
-        const since = permitted.get(item.accountId) ?? null;
+        const consent = permitted.get(item.accountId);
+        if (consent === undefined) return false;
         // A browser event names the period that the browser saw when it
-        // recorded the event, so a stale tab cannot carry an event of an
-        // opt-out period into a later one. A server event has its capture
-        // time.
+        // recorded the event. The id belongs to one period of one account,
+        // so a stale tab cannot carry an event of an opt-out period into a
+        // later one, or an event of a former account into the session of
+        // another. A server event has its capture time.
         if (item.consentPeriod !== null)
-          return item.consentPeriod === analyticsConsentPeriod(since);
-        return since === null || item.capturedMs >= since;
+          return item.consentPeriod === consent.period;
+        return consent.since === null || item.capturedMs >= consent.since;
       });
       if (items.length === 0) return;
       try {
@@ -418,7 +418,7 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
           options.idKey,
           `client:${context.accountId}:${clientEventId}`,
         ),
-        new Date(happened).toISOString(),
+        happenedAt,
         consentPeriod,
       );
     },

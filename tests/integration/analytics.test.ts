@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import pg from 'pg';
 import {
   configureClient,
   getAccount,
@@ -25,7 +26,7 @@ import {
   signInWithPassword,
   updatePreferences,
 } from '@notesapp/api-client';
-import { analyticsConsentPeriod, defaultAnalyticsPolicy } from '@notesapp/core';
+import { defaultAnalyticsPolicy } from '@notesapp/core';
 import {
   AttemptCounters,
   bootstrapOwner,
@@ -163,7 +164,7 @@ const account = await getAccount({ headers });
 const accountId = account.data?.accountId ?? '';
 
 // The consent period that the browser saw in the preferences.
-let period = 'initial';
+let period = account.data?.preferences.usageAnalyticsPeriod ?? '';
 const search = () =>
   ({
     id: randomUUID(),
@@ -239,10 +240,11 @@ await test('an account that turns analytics off sends nothing', async () => {
   // the period without consent still sends nothing.
   await updatePreferences({ headers, body: { usageAnalytics: true } });
   assert.equal(await identity.usageAnalyticsAllowed(accountId), true);
-  const since = (await identity.usageAnalyticsAllowedAccounts([accountId])).get(
-    accountId,
-  );
-  assert.equal(typeof since, 'number');
+  const consent = (
+    await identity.usageAnalyticsAllowedAccounts([accountId])
+  ).get(accountId);
+  assert.equal(typeof consent?.since, 'number');
+  assert.notEqual(consent?.period, period);
   await analytics.flush();
   assert.deepEqual(sent, []);
   // A tab that still names the earlier period sends nothing either, and the
@@ -255,7 +257,7 @@ await test('an account that turns analytics off sends nothing', async () => {
   assert.deepEqual(sent, []);
   const current = await getAccount({ headers });
   period = current.data?.preferences.usageAnalyticsPeriod ?? '';
-  assert.equal(period, analyticsConsentPeriod(since ?? null));
+  assert.equal(period, consent?.period);
   await ingestClientBatch({
     headers,
     body: { kind: 'analytics', events: [search()] },
@@ -276,6 +278,108 @@ await test('an unknown account allows nothing', async () => {
     ],
     [accountId],
   );
+});
+
+await test('the consent read sees an opt-out that commits after its transaction begins', async (t) => {
+  // The opt-out commits on another connection just after the deadline
+  // statement of the read, which is the first statement of its transaction.
+  const writer = new pg.Client({ connectionString: database.migrationUrl });
+  await writer.connect();
+  const optOut = (allows: boolean) =>
+    writer.query(
+      'update account_preferences set usage_analytics = $2 where account_id = $1',
+      [accountId, allows],
+    );
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let armed = true;
+  const mocked = t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]): unknown {
+      const callback = args.at(-1);
+      if (
+        !armed ||
+        this === writer ||
+        typeof args[0] !== 'string' ||
+        !args[0].includes("set_config('statement_timeout'") ||
+        // A checkout sets its session limits too. The transaction deadline
+        // is the one with `is_local` true.
+        !Array.isArray(args[1]) ||
+        args[1].at(-1) !== true ||
+        typeof callback !== 'function'
+      )
+        return Reflect.apply(query, this, args);
+      armed = false;
+      // The pool client passes a callback. The opt-out commits before the
+      // callback tells the read that the statement finished.
+      return Reflect.apply(query, this, [
+        ...args.slice(0, -1),
+        (error: unknown, result: unknown) => {
+          void optOut(false).then(
+            () => Reflect.apply(callback, undefined, [error, result]),
+            (failure: unknown) => Reflect.apply(callback, undefined, [failure]),
+          );
+        },
+      ]);
+    },
+  );
+  // A pool client binds its query method when it connects, so the read
+  // uses a store whose client connects after the mock.
+  const reader = openIdentityStore(database.runtimeUrl, { poolSize: 1 });
+  try {
+    const read = await reader.usageAnalyticsAllowedAccounts([accountId]);
+    assert.equal(armed, false);
+    assert.deepEqual(read, new Map());
+  } finally {
+    mocked.mock.restore();
+    await reader.close();
+    await optOut(true);
+    await writer.end();
+  }
+  const current = await getAccount({ headers });
+  period = current.data?.preferences.usageAnalyticsPeriod ?? '';
+});
+
+await test('a consent period is random for each account and each opt-in', async () => {
+  const writer = new pg.Client({ connectionString: database.migrationUrl });
+  await writer.connect();
+  try {
+    const periods = new Set<string>();
+    const read = async () => {
+      const rows = await writer.query<{ period: string }>(
+        'select usage_analytics_period as period from account_preferences where account_id = $1',
+        [accountId],
+      );
+      return rows.rows[0]?.period ?? '';
+    };
+    periods.add(await read());
+    // Opt-ins back to back in one transaction share one transaction time
+    // and still get different ids. A plain update keeps the period, and a
+    // write of the column is ignored.
+    await writer.query('begin');
+    for (let index = 0; index < 2; index += 1) {
+      for (const allows of [false, true])
+        await writer.query(
+          'update account_preferences set usage_analytics = $2 where account_id = $1',
+          [accountId, allows],
+        );
+      periods.add(await read());
+    }
+    await writer.query('commit');
+    assert.equal(periods.size, 3);
+    const kept = await read();
+    await writer.query(
+      'update account_preferences set usage_analytics_period = gen_random_uuid(), usage_analytics = true where account_id = $1',
+      [accountId],
+    );
+    assert.equal(await read(), kept);
+  } finally {
+    await writer.end();
+  }
+  const current = await getAccount({ headers });
+  period = current.data?.preferences.usageAnalyticsPeriod ?? '';
+  assert.match(period, /^[0-9a-f-]{36}$/);
 });
 
 await test('a replayed event id makes one event', async () => {

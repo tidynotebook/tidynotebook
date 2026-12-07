@@ -140,12 +140,14 @@ export function sizeBucket(bytes: number): SizeBucket {
 }
 
 /**
- * The opaque id of one consent period of an account. A period starts each
- * time the account turns analytics on, and `sinceMs` is that start, or null
- * for the period that ran from the start of the account. A browser sends the
- * id that it saw with each event, so the server can drop an event of an
- * earlier period.
+ * The current consent period of an account that allows analytics. A period
+ * starts each time the account turns analytics on. `since` is that start in
+ * milliseconds, or null for the period that ran from the start of the
+ * account, and a server event must be captured in the period. `period` is a
+ * random id of the period that no other account or period shares, and a
+ * browser sends the id that it saw with each event.
  */
-export function analyticsConsentPeriod(sinceMs: number | null): string {
-  return sinceMs === null ? 'initial' : `since-${String(sinceMs)}`;
-}
+export type AnalyticsConsent = {
+  readonly since: number | null;
+  readonly period: string;
+};

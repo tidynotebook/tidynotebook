@@ -32,11 +32,12 @@ properties:
       events only when its operator turns analytics on too.
   usageAnalyticsPeriod:
     type: string
+    format: uuid
     readOnly: true
-    maxLength: 64
     description: >-
-      The opaque id of the current consent period of product analytics. A
-      new period starts each time the account turns analytics on. A browser
+      The random id of the current consent period of product analytics. A
+      new period with a new id starts each time the account turns analytics
+      on, and no other account shares it. A browser
       sends it with each analytics event, and the server drops an event of
       an earlier period.
   themes:
