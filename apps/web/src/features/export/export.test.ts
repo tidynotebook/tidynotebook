@@ -45,8 +45,43 @@ await test('each import response rule states the upload state and browser action
     ],
     [
       'start',
+      400,
+      'invalid_request',
+      undefined,
+      'previous-open',
+      'keep-previous',
+    ],
+    [
+      'start',
+      401,
+      'unauthenticated',
+      undefined,
+      'previous-open',
+      'keep-previous',
+    ],
+    ['start', 403, 'forbidden', undefined, 'unknown', 'keep-previous'],
+    ['start', 404, 'not_found', undefined, 'unknown', 'keep-previous'],
+    [
+      'start',
+      415,
+      'unsupported_media_type',
+      undefined,
+      'previous-open',
+      'keep-previous',
+    ],
+    ['start', 423, 'account_locked', undefined, 'unknown', 'keep-previous'],
+    [
+      'start',
       429,
       'archive_job_running',
+      undefined,
+      'previous-open',
+      'keep-previous',
+    ],
+    [
+      'start',
+      undefined,
+      'transport_failed',
       undefined,
       'unknown',
       'keep-previous',
@@ -54,7 +89,15 @@ await test('each import response rule states the upload state and browser action
     ['part', 200, undefined, undefined, 'open', 'accepted'],
     ['part', 404, 'not_found', undefined, 'closed', 'show-error'],
     ['part', 503, 'storage_unavailable', undefined, 'unknown', 'retry'],
+    ['part', 507, 'storage_full', undefined, 'open', 'retry'],
+    ['part', 408, 'request_timeout', undefined, 'open', 'retry'],
     ['part', 400, 'invalid_request', undefined, 'open', 'delete'],
+    ['part', 413, 'payload_too_large', undefined, 'open', 'delete'],
+    ['part', 415, 'unsupported_media_type', undefined, 'open', 'delete'],
+    ['part', 401, 'unauthenticated', undefined, 'unknown', 'delete'],
+    ['part', 403, 'forbidden', undefined, 'unknown', 'delete'],
+    ['part', 423, 'account_locked', undefined, 'open', 'retry'],
+    ['part', undefined, 'transport_failed', undefined, 'unknown', 'retry'],
     ['complete', 200, undefined, undefined, 'closed', 'accepted'],
     ['complete', 429, 'archive_job_running', undefined, 'open', 'retry'],
     [
@@ -66,6 +109,7 @@ await test('each import response rule states the upload state and browser action
       'offer-retry',
     ],
     ['complete', 507, 'storage_full', undefined, 'open', 'offer-retry'],
+    ['complete', 423, 'account_locked', undefined, 'open', 'offer-retry'],
     ['complete', 404, 'not_found', undefined, 'closed', 'show-error'],
     [
       'complete',
@@ -75,18 +119,110 @@ await test('each import response rule states the upload state and browser action
       'unknown',
       'offer-retry',
     ],
+    ['complete', 400, 'invalid_request', undefined, 'unknown', 'delete'],
+    ['complete', 401, 'unauthenticated', undefined, 'unknown', 'delete'],
+    ['complete', 403, 'forbidden', undefined, 'unknown', 'delete'],
+    ['complete', 409, 'path_conflict', undefined, 'unknown', 'delete'],
+    ['complete', 413, 'archive_too_large', undefined, 'unknown', 'delete'],
     ['complete', 422, 'archive_invalid', undefined, 'unknown', 'delete'],
+    [
+      'complete',
+      undefined,
+      'transport_failed',
+      undefined,
+      'unknown',
+      'offer-retry',
+    ],
+    ['delete', 200, undefined, undefined, 'closed', 'clear-retry'],
+    ['delete', 404, 'not_found', undefined, 'closed', 'clear-retry'],
+    [
+      'delete',
+      503,
+      'storage_unavailable',
+      'import_closed',
+      'closed',
+      'clear-retry',
+    ],
+    ['delete', 429, 'archive_job_running', undefined, 'open', 'retry'],
+    ['delete', 507, 'storage_full', undefined, 'unknown', 'retry'],
+    ['delete', 503, 'storage_unavailable', undefined, 'unknown', 'retry'],
+    ['delete', 504, 'unexpected_response', undefined, 'unknown', 'retry'],
+    ['delete', undefined, 'transport_failed', undefined, 'unknown', 'retry'],
+    ['delete', 400, 'invalid_request', undefined, 'unknown', 'show-error'],
+    ['delete', 401, 'unauthenticated', undefined, 'unknown', 'show-error'],
+    ['delete', 403, 'forbidden', undefined, 'unknown', 'show-error'],
+    ['delete', 423, 'account_locked', undefined, 'unknown', 'show-error'],
   ] as const;
   for (const [step, status, code, reason, state, action] of cases)
     assert.deepEqual(
       importResponse(step, {
-        response: new Response(null, { status }),
+        ...(status === undefined
+          ? {}
+          : { response: new Response(null, { status }) }),
         ...(code === undefined ? {} : { error: { code, reason } }),
       }),
       { state, action },
       `${step} ${status} ${code ?? ''} ${reason ?? ''}`,
     );
 });
+
+for (const [step, closed] of [
+  ['part', false],
+  ['complete', false],
+  ['complete', true],
+] as const)
+  await test(`cleanup after a ${step} refusal retries DELETE only until closure is confirmed (${String(closed)})`, async (t) => {
+    configureClient('https://notes.invalid', undefined);
+    const workspaceId = '10000000-0000-4000-8000-000000000000';
+    const importId = '20000000-0000-4000-8000-000000000000';
+    const deletes: string[] = [];
+    t.mock.method(globalThis, 'fetch', async (request: Request) => {
+      if (step === 'part' && request.method === 'POST')
+        return Response.json({ importId, partBytes: 1 }, { status: 201 });
+      if (step === 'part' && request.url.endsWith('/parts/1'))
+        return Response.json({ partNumber: 1, size: 1 });
+      if (request.method !== 'DELETE')
+        return Response.json(
+          {
+            type: 'about:blank',
+            title: 'Import refused',
+            status: step === 'part' ? 413 : 422,
+            code: step === 'part' ? 'payload_too_large' : 'archive_invalid',
+            requestId: 'completion-refused',
+          },
+          { status: step === 'part' ? 413 : 422 },
+        );
+      deletes.push(request.url);
+      if (deletes.length > 1) return Response.json({ removed: true });
+      return Response.json(
+        {
+          type: 'about:blank',
+          title: closed ? 'Storage unavailable' : 'Archive job running',
+          status: closed ? 503 : 429,
+          code: closed ? 'storage_unavailable' : 'archive_job_running',
+          ...(closed ? { reason: 'import_closed' } : {}),
+          requestId: 'cancel-delete',
+        },
+        {
+          status: closed ? 503 : 429,
+          headers: {
+            'content-type': 'application/problem+json',
+            'retry-after': '0',
+          },
+        },
+      );
+    });
+    await assert.rejects(
+      step === 'part'
+        ? importAll(workspaceId, new File(['ab'], 'archive.zip'))
+        : resumeImport(workspaceId, importId),
+      (error) =>
+        error instanceof Error && !(error instanceof ResumableImportError),
+    );
+    assert.equal(deletes.length, closed ? 1 : 2);
+    assert.ok(deletes[0]?.endsWith(`/imports/${importId}`));
+    if (!closed) assert.equal(deletes[0], deletes[1]);
+  });
 
 await test('a terminal completion refusal deletes a staged upload', async (t) => {
   configureClient('https://notes.invalid', undefined);

@@ -11,6 +11,7 @@
  * job runs under a session advisory lock that one process takes and the other
  * cannot, so one run happens once.
  */
+import { randomUUID } from 'node:crypto';
 import { addAbortListener } from 'node:events';
 import {
   actionsForRole,
@@ -49,7 +50,18 @@ const archiveWriteRoles = workspaceRoles.filter((role) =>
 export type ArchiveCleanupDeadline = {
   readonly signal: AbortSignal;
   readonly expiresAt: number;
+  readonly claim?: ArchiveDeleteClaim;
 };
+
+export type ArchiveDeleteClaim = {
+  readonly key: string;
+  readonly owner: string;
+  readonly signal: AbortSignal;
+  readonly assertHeld: () => void;
+};
+
+const archiveDeleteLeaseMs = 60_000;
+const archiveDeleteRenewMs = 10_000;
 
 /** The count of one key and the milliseconds left in its window. */
 export type AttemptCount = {
@@ -147,8 +159,11 @@ export type CoordinationHandle = MonthlyUsageStore & {
   withArchiveDeleteClaim(
     key: string,
     signal: AbortSignal,
-    run: () => Promise<boolean>,
+    run: (claim: ArchiveDeleteClaim) => Promise<boolean>,
   ): Promise<boolean>;
+  readArchiveDeleteSession(
+    deadline: ArchiveCleanupDeadline & { readonly claim: ArchiveDeleteClaim },
+  ): Promise<string | null>;
   waitForArchiveDeletes(): Promise<void>;
   queueExpiredArchiveIntakes(
     intakes: readonly ArchiveIntakeCandidate[],
@@ -253,14 +268,14 @@ async function finishArchiveDeleteOn(
 
 async function withCoordinationClient<T>(
   pool: pg.Pool,
-  run: (client: pg.PoolClient, retainOnAbort: () => void) => Promise<T>,
+  run: (client: pg.PoolClient) => Promise<T>,
   signal?: AbortSignal,
 ): Promise<T> {
   signal?.throwIfAborted();
   let client: pg.PoolClient | undefined;
   let discard = false;
   const aborted = Promise.withResolvers<never>();
-  using cancel =
+  using _cancel =
     signal &&
     addAbortListener(signal, () => {
       client?.release(true);
@@ -273,10 +288,7 @@ async function withCoordinationClient<T>(
       signal.throwIfAborted();
     }
     client = checkedOut;
-    return run(checkedOut, () => {
-      signal?.throwIfAborted();
-      cancel?.[Symbol.dispose]();
-    });
+    return run(checkedOut);
   });
   try {
     return await (signal ? Promise.race([work, aborted.promise]) : work);
@@ -293,21 +305,19 @@ async function withJobLock<T>(
   key: string,
   run: () => Promise<T>,
   signal?: AbortSignal,
-  retainOnAbort = false,
 ): Promise<T | undefined> {
   return withCoordinationClient(
     pool,
-    async (client, retainClient) => {
+    async (client) => {
       const taken = await client.query<{ taken: boolean }>(
         'select pg_try_advisory_lock(hashtext($1)::bigint) as taken',
         [key],
       );
       if (taken.rows[0]?.taken !== true) return;
-      if (retainOnAbort) retainClient();
       try {
         return await run();
       } finally {
-        if (retainOnAbort || !signal?.aborted)
+        if (!signal?.aborted)
           await client.query(
             'select pg_advisory_unlock(hashtext($1)::bigint)',
             [key],
@@ -376,6 +386,14 @@ export function openCoordination(
           await client.query('begin');
           await setQueryDeadline(client, deadline.expiresAt);
           deadline.signal.throwIfAborted();
+          if (deadline.claim) {
+            const { rows } = await client.query<{ held: boolean }>(
+              'select public.notesapp_hold_archive_delete_claim($1, $2) as held',
+              [deadline.claim.key, deadline.claim.owner],
+            );
+            if (rows[0]?.held !== true) throw lostArchiveDeleteClaim();
+          }
+          deadline.signal.throwIfAborted();
           const result = await client.query<Row>(text, values);
           await client.query('commit');
           return result;
@@ -384,6 +402,98 @@ export function openCoordination(
       );
     } catch (error) {
       throw operational(error);
+    }
+  }
+
+  function lostArchiveDeleteClaim(): OperationalError {
+    return new OperationalError(
+      'unavailable',
+      'The archive cleanup claim expired.',
+    );
+  }
+
+  async function runArchiveDelete(
+    key: string,
+    signal: AbortSignal,
+    run: (claim: ArchiveDeleteClaim) => Promise<boolean>,
+  ): Promise<boolean> {
+    const owner = randomUUID();
+    const values = [key, owner, archiveDeleteLeaseMs];
+    const started = performance.now();
+    const acquired = await withCoordinationClient(
+      pool,
+      (client) =>
+        client.query<{ held: boolean }>(
+          'select public.notesapp_acquire_archive_delete_claim($1, $2, $3) as held',
+          values,
+        ),
+      signal,
+    );
+    if (acquired.rows[0]?.held !== true) return false;
+
+    const stopped = new AbortController();
+    const lost = new AbortController();
+    const renewSignal = AbortSignal.any([stopped.signal, lost.signal]);
+    const claimSignal = AbortSignal.any([signal, lost.signal]);
+    const expire = () => lost.abort(lostArchiveDeleteClaim());
+    let confirmedUntil = started + archiveDeleteLeaseMs;
+    const claim: ArchiveDeleteClaim = {
+      key,
+      owner,
+      signal: claimSignal,
+      assertHeld: () => {
+        if (performance.now() >= confirmedUntil) expire();
+        claimSignal.throwIfAborted();
+      },
+    };
+    let expiry: NodeJS.Timeout | undefined;
+    const armExpiry = (requestedAt: number) => {
+      clearTimeout(expiry);
+      confirmedUntil = requestedAt + archiveDeleteLeaseMs;
+      const remaining = confirmedUntil - performance.now();
+      if (remaining <= 0) expire();
+      else expiry = setTimeout(expire, Math.ceil(remaining)).unref();
+    };
+    armExpiry(started);
+    // Keep renewing after the request stops waiting, until storage settles.
+    let renewing: Promise<void> | undefined;
+    const renew = async () => {
+      const renewalStarted = performance.now();
+      try {
+        const result = await withCoordinationClient(
+          pool,
+          (client) =>
+            client.query<{ held: boolean }>(
+              'select public.notesapp_renew_archive_delete_claim($1, $2, $3) as held',
+              values,
+            ),
+          renewSignal,
+        );
+        if (renewSignal.aborted) return;
+        if (result.rows[0]?.held !== true) expire();
+        else armExpiry(renewalStarted);
+      } catch {
+        // The last confirmed expiry still bounds the claim.
+      }
+    };
+    const heartbeat = setInterval(() => {
+      if (!renewSignal.aborted && !renewing)
+        renewing = renew().finally(() => {
+          renewing = undefined;
+        });
+    }, archiveDeleteRenewMs).unref();
+    try {
+      claim.assertHeld();
+      return await run(claim);
+    } finally {
+      stopped.abort();
+      clearTimeout(expiry);
+      clearInterval(heartbeat);
+      await renewing;
+      await query(
+        'select public.notesapp_release_archive_delete_claim($1, $2)',
+        [key, owner],
+      ).catch(() => undefined);
     }
   }
 
@@ -446,18 +556,20 @@ export function openCoordination(
     },
 
     withArchiveDeleteClaim(key, signal, run) {
-      // The request can stop waiting while an object store delete still runs.
-      const work = withJobLock(
-        importLocks,
-        `notesapp:archive-delete:${key}`,
-        run,
-        signal,
-        true,
-      ).then((ran) => ran ?? false);
+      const work = runArchiveDelete(key, signal, run);
       archiveDeletes.add(work);
       return work.finally(() => {
         archiveDeletes.delete(work);
       });
+    },
+
+    async readArchiveDeleteSession(deadline) {
+      const { rows } = await query<{ sessionId: string | null }>(
+        'select public.notesapp_archive_delete_session($1) as "sessionId"',
+        [deadline.claim.key],
+        deadline,
+      );
+      return rows[0]?.sessionId ?? null;
     },
 
     async waitForArchiveDeletes() {

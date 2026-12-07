@@ -468,7 +468,7 @@ export class ImportIncompleteError extends Error {
 }
 
 export class ImportStateError extends Error {
-  readonly reason: 'import_retained' | 'import_replaced';
+  readonly reason: 'import_retained' | 'import_replaced' | 'import_closed';
 
   constructor(cause: unknown, reason: ImportStateError['reason']) {
     super('The server knows the state of the import archive.', { cause });

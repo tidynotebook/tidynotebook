@@ -102,62 +102,73 @@ export async function drainArchiveDeletes(
       remaining -= 1;
       const ran = await beforeAbort(
         deletionSignal,
-        pending.withArchiveDeleteClaim(entry.key, deletionSignal, async () => {
-          try {
-            if (
-              entry.retirementObservedAt !== undefined &&
-              !entry.retirementDeleteStarted
-            ) {
-              const check = AbortSignal.any([
-                deletionSignal,
-                AbortSignal.timeout(archiveActivityReadMs),
-              ]);
-              const latestPart = await beforeAbort(
-                check,
-                objects.lastUploadPartActivity(entry.key, check),
-              );
-              if (!withinBudget()) return false;
-              if (latestPart === undefined)
-                throw new Error(
-                  'The archive part activity check did not finish.',
-                );
+        pending.withArchiveDeleteClaim(
+          entry.key,
+          deletionSignal,
+          async (claim) => {
+            const claimedDeadline = {
+              signal: claim.signal,
+              expiresAt: deadline,
+              claim,
+            };
+            const canDelete = () => !claim.signal.aborted && withinBudget();
+            try {
               if (
-                latestPart !== null &&
-                latestPart > entry.retirementObservedAt
+                entry.retirementObservedAt !== undefined &&
+                !entry.retirementDeleteStarted
               ) {
-                if (
-                  await pending.preserveArchiveIntake?.(
-                    entry,
-                    latestPart,
-                    databaseDeadline,
-                  )
-                )
-                  return true;
-                throw new Error(
-                  'The archive intake received another part before cleanup.',
+                const check = AbortSignal.any([
+                  claim.signal,
+                  AbortSignal.timeout(archiveActivityReadMs),
+                ]);
+                const latestPart = await beforeAbort(
+                  check,
+                  objects.lastUploadPartActivity(entry.key, check),
                 );
+                if (!canDelete()) return false;
+                if (latestPart === undefined)
+                  throw new Error(
+                    'The archive part activity check did not finish.',
+                  );
+                if (
+                  latestPart !== null &&
+                  latestPart > entry.retirementObservedAt
+                ) {
+                  if (
+                    await pending.preserveArchiveIntake?.(
+                      entry,
+                      latestPart,
+                      claimedDeadline,
+                    )
+                  )
+                    return true;
+                  throw new Error(
+                    'The archive intake received another part before cleanup.',
+                  );
+                }
               }
+              if (
+                entry.retirementObservedAt !== undefined &&
+                !(await pending.claimArchiveRetirementDelete?.(
+                  entry,
+                  now,
+                  claimedDeadline,
+                ))
+              )
+                return false;
+              if (!canDelete()) return false;
+              claim.assertHeld();
+              await deleteArchiveObject(objects, entry, claim.signal);
+              if (!canDelete()) return false;
+              await pending.finishArchiveDelete(entry, claimedDeadline);
+            } catch {
+              if (!canDelete()) return false;
+              reportFailure?.();
+              await pending.retryArchiveDelete(entry, now, claimedDeadline);
             }
-            if (
-              entry.retirementObservedAt !== undefined &&
-              !(await pending.claimArchiveRetirementDelete?.(
-                entry,
-                now,
-                databaseDeadline,
-              ))
-            )
-              return false;
-            if (!withinBudget()) return false;
-            await deleteArchiveObject(objects, entry, deletionSignal);
-            if (!withinBudget()) return false;
-            await pending.finishArchiveDelete(entry, databaseDeadline);
-          } catch {
-            if (!withinBudget()) return false;
-            reportFailure?.();
-            await pending.retryArchiveDelete(entry, now, databaseDeadline);
-          }
-          return true;
-        }),
+            return true;
+          },
+        ),
       );
       if (!withinBudget()) return;
       if (!ran) skipped.add(entry.key);

@@ -23,12 +23,14 @@ import { Readable } from 'node:stream';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
+  AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
   DeleteObjectCommand,
   S3Client,
   S3ServiceException,
 } from '@aws-sdk/client-s3';
 import {
+  abortWorkspaceImport,
   completeWorkspaceImport,
   createWorkspace,
   finalizeAttachment,
@@ -807,6 +809,91 @@ await test(
     }
   },
 );
+
+await test('a legacy completion refusal aborts multipart storage before deleting its marker', async (t) => {
+  const target = await instance(
+    environment(await folder('legacy-refusal'), {
+      ...bucket.environment,
+      NOTESAPP_ARCHIVE_INTAKE_V2: 'off',
+    }),
+  );
+  t.after(() => target.app.close());
+  const workspaceId = await newWorkspace(
+    target.baseUrl,
+    'Legacy refusal order',
+  );
+  const importId = randomUUID();
+  const key = importKey(workspaceId, ownerId, importId);
+  const size = importPartBytes;
+  await bucket.store.startUpload(key, size * 2);
+  assert.equal(
+    await bucket.store.writePart(
+      key,
+      1,
+      Readable.from([Buffer.alloc(size)]),
+      size,
+    ),
+    true,
+  );
+  assert.equal((await bucket.uploadsOf(key)).length, 1);
+  const calls: string[] = [];
+  const send: unknown = Reflect.get(S3Client.prototype, 'send');
+  assert.ok(typeof send === 'function');
+  t.mock.method(
+    S3Client.prototype,
+    'send',
+    function (this: S3Client, ...args: unknown[]) {
+      const [command] = args;
+      if (
+        command instanceof AbortMultipartUploadCommand &&
+        command.input.Key === key
+      )
+        calls.push('abort');
+      if (
+        command instanceof DeleteObjectCommand &&
+        command.input.Key === `${key}.upload`
+      )
+        calls.push('marker');
+      return Reflect.apply(send, this, args);
+    },
+  );
+  const refused = await completeWorkspaceImport({
+    baseUrl: target.baseUrl,
+    headers,
+    path: { workspaceId, importId },
+  });
+  assert.equal(responseOf(refused.response).status, 422);
+  assert.deepEqual(calls.slice(0, 2), ['abort', 'marker']);
+  assert.equal(await bucket.store.declaredSize(key), null);
+  assert.deepEqual(await bucket.uploadsOf(key), []);
+});
+
+await test('cancel aborts the recorded multipart session even when its S3 marker is gone', async () => {
+  const target = pairs[1].one;
+  const workspaceId = await newWorkspace(
+    target.baseUrl,
+    'Cancel without marker',
+  );
+  const started = await startWorkspaceImport({
+    baseUrl: target.baseUrl,
+    headers,
+    path: { workspaceId },
+    body: { size: 1 },
+  });
+  assert.equal(responseOf(started.response).status, 201);
+  assert.ok(started.data);
+  const path = { workspaceId, importId: started.data.importId };
+  const key = importKey(workspaceId, ownerId, path.importId);
+  assert.equal((await bucket.uploadsOf(key)).length, 1);
+  await bucket.store.removeUploadMarker(key);
+  const cancelled = await abortWorkspaceImport({
+    baseUrl: target.baseUrl,
+    headers,
+    path,
+  });
+  assert.equal(responseOf(cancelled.response).status, 200);
+  assert.deepEqual(await bucket.uploadsOf(key), []);
+});
 
 // Teardown
 for (const pair of pairs) {

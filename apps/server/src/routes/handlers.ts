@@ -134,6 +134,7 @@ function missingArchiveJobs(): ArchiveJobs {
   return {
     dueArchiveDeletes: unavailable,
     withArchiveDeleteClaim: unavailable,
+    readArchiveDeleteSession: unavailable,
     finishArchiveDelete: unavailable,
     retryArchiveDelete: unavailable,
     claimArchiveRetirementDelete: unavailable,

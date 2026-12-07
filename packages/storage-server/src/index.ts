@@ -152,6 +152,7 @@ export {
   maxAttemptKeyLength,
   openCoordination,
   CoordinationLockTimeoutError,
+  type ArchiveDeleteClaim,
   type ArchiveJobReservation,
   type AttemptCount,
   type CoordinationHandle,

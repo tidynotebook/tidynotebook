@@ -98,6 +98,63 @@ CREATE INDEX archive_import_deletes_account_sessions ON public.archive_import_de
 CREATE INDEX archive_import_uploads_account_open ON public.archive_import_uploads (account_id)
   WHERE NOT closed;
 --> statement-breakpoint
+CREATE TABLE public.archive_delete_claims (
+  object_key text PRIMARY KEY,
+  owner uuid NOT NULL,
+  expires_at timestamptz NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX archive_delete_claims_expiry ON public.archive_delete_claims (expires_at);
+--> statement-breakpoint
+CREATE FUNCTION public.notesapp_acquire_archive_delete_claim(p_key text, p_owner uuid, p_ttl integer)
+RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  WITH claimed AS (
+    INSERT INTO public.archive_delete_claims AS current_claim (object_key, owner, expires_at)
+    VALUES (p_key, p_owner, clock_timestamp() + p_ttl * interval '1 millisecond')
+    ON CONFLICT (object_key) DO UPDATE SET
+      owner = excluded.owner, expires_at = clock_timestamp() + p_ttl * interval '1 millisecond'
+    WHERE current_claim.expires_at <= clock_timestamp()
+    RETURNING 1
+  ) SELECT EXISTS (SELECT 1 FROM claimed)
+$$;
+--> statement-breakpoint
+CREATE FUNCTION public.notesapp_renew_archive_delete_claim(p_key text, p_owner uuid, p_ttl integer)
+RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  WITH claimed AS (
+    UPDATE public.archive_delete_claims SET expires_at = clock_timestamp() + p_ttl * interval '1 millisecond'
+    WHERE object_key = p_key AND owner = p_owner AND expires_at > clock_timestamp()
+    RETURNING 1
+  ) SELECT EXISTS (SELECT 1 FROM claimed)
+$$;
+--> statement-breakpoint
+CREATE FUNCTION public.notesapp_hold_archive_delete_claim(p_key text, p_owner uuid)
+RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM public.archive_delete_claims
+    WHERE object_key = p_key AND owner = p_owner AND expires_at > clock_timestamp() FOR SHARE)
+$$;
+--> statement-breakpoint
+CREATE FUNCTION public.notesapp_release_archive_delete_claim(p_key text, p_owner uuid)
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  DELETE FROM public.archive_delete_claims WHERE object_key = p_key AND owner = p_owner
+$$;
+--> statement-breakpoint
+CREATE FUNCTION public.notesapp_archive_delete_session(p_key text)
+RETURNS text LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  SELECT session_id FROM public.archive_import_deletes WHERE object_key = p_key AND action = 'session'
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_acquire_archive_delete_claim(text, uuid, integer),
+  public.notesapp_renew_archive_delete_claim(text, uuid, integer),
+  public.notesapp_hold_archive_delete_claim(text, uuid),
+  public.notesapp_release_archive_delete_claim(text, uuid),
+  public.notesapp_archive_delete_session(text) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.notesapp_acquire_archive_delete_claim(text, uuid, integer),
+  public.notesapp_renew_archive_delete_claim(text, uuid, integer),
+  public.notesapp_hold_archive_delete_claim(text, uuid),
+  public.notesapp_release_archive_delete_claim(text, uuid),
+  public.notesapp_archive_delete_session(text) TO notesapp_app;
+--> statement-breakpoint
 DO $$
 BEGIN
   EXECUTE format(
@@ -537,6 +594,14 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtext('notesapp:archive-jobs')::bigint);
   PERFORM public.notesapp_prune_archive_jobs();
 
+  IF p_workspace IS NULL THEN
+    DELETE FROM public.archive_delete_claims claim WHERE claim.object_key IN (
+      SELECT expired.object_key FROM public.archive_delete_claims expired
+      WHERE expired.expires_at <= clock_timestamp()
+      ORDER BY expired.expires_at LIMIT 100 FOR UPDATE SKIP LOCKED
+    );
+  END IF;
+
   RETURN QUERY
     WITH eligible AS MATERIALIZED (
       SELECT d.*, intake.id AS import_id, u.closed,
@@ -558,7 +623,7 @@ BEGIN
           WHERE j.id = d.generation OR (intake.id IS NOT NULL AND w.id IS NOT NULL AND j.account_id = d.account_id)
         )
         AND (NOT d.intake_confirmed OR u.closed OR w.id IS NULL OR a.id IS NULL)
-        AND (d.action <> 'object' OR NOT EXISTS (
+        AND (d.action = 'session' OR NOT EXISTS (
           SELECT 1 FROM public.archive_import_deletes s WHERE s.object_key = d.object_key AND s.action = 'session'
         ))
       ORDER BY d.due_at, d.object_key, d.action LIMIT 100

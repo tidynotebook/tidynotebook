@@ -95,6 +95,7 @@ import {
   isTemporaryObjectError,
   markdownLimitCode,
   writeChargeBytes,
+  type ArchiveDeleteClaim,
   type AttachmentStore,
   type ArchiveDelete,
   type ObjectStore,
@@ -404,9 +405,8 @@ async function importAttachment(
     if (!finalized.ok)
       throw new InvalidContentError('The imported image did not finalize.');
   } catch (error) {
-    const removed = await context.runDelete(entry);
     // An unconfirmed write can appear after immediate cleanup.
-    if (written && removed) await context.acknowledge(entry);
+    await context.runDelete(entry, written);
     throw error;
   }
   await context.acknowledge(entry);
@@ -638,7 +638,7 @@ type ImportContext = {
   readonly attachments: AttachmentStore;
   readonly lease: ArchiveJobLease;
   readonly importId: string;
-  readonly runDelete: (entry: ArchiveDelete) => Promise<boolean>;
+  readonly runDelete: (entry: ArchiveDelete, confirm: boolean) => Promise<void>;
   readonly acknowledge: (entry: ArchiveDelete) => Promise<void>;
   /** The folder of the files of this request, from `scratch.ts`. */
   readonly scratch: string;
@@ -1022,34 +1022,71 @@ async function retireAccountImports(
 
 async function removeImportObjects(
   objects: ObjectStore,
+  jobs: ArchiveJobs,
   prefix: string,
+  signal: AbortSignal,
   assertHeld: () => void,
 ): Promise<void> {
   assertHeld();
   const joined: string[] = [];
-  for await (const item of objects.list(prefix)) {
+  for await (const item of objects.list(prefix, signal)) {
     assertHeld();
     joined.push(item.key);
   }
   for (const key of joined) {
     assertHeld();
-    await objects.remove(key);
+    await jobs.withArchiveDeleteClaim(key, signal, async (claim) => {
+      await objects.remove(key, claim.signal);
+      return true;
+    });
   }
+}
+
+function archiveDeleteDeadline(claim: ArchiveDeleteClaim) {
+  const budgetMs = 2_000;
+  return {
+    signal: AbortSignal.any([claim.signal, AbortSignal.timeout(budgetMs)]),
+    expiresAt: performance.now() + budgetMs,
+    claim,
+  };
 }
 
 async function removeRetiredIntake(
   objects: ObjectStore,
+  jobs: ArchiveJobs,
   key: string,
-  assertHeld: () => void,
-  finishDelete: (entry: ArchiveDelete) => Promise<void>,
+  signal: AbortSignal,
+  checkStorage = false,
 ): Promise<void> {
-  assertHeld();
-  await objects.abortUpload(key);
-  assertHeld();
-  await objects.remove(key);
-  assertHeld();
-  for (const action of ['session', 'marker', 'object'] as const)
-    await finishDelete({ key, action });
+  await jobs.withArchiveDeleteClaim(key, signal, async (claim) => {
+    const sessionId = await jobs.readArchiveDeleteSession(
+      archiveDeleteDeadline(claim),
+    );
+    claim.assertHeld();
+    if (sessionId !== null || !checkStorage) {
+      await objects.abortUploadSession(key, sessionId, claim.signal);
+      claim.assertHeld();
+      await objects.removeUploadMarker(key, claim.signal);
+    } else {
+      if (
+        (await objects.declaredSize(key)) === null &&
+        (await objects.size(key, claim.signal)) === null
+      )
+        return true;
+      // A legacy session has only a marker. This operation reads it and
+      // aborts the session before it removes the marker.
+      claim.assertHeld();
+      await objects.abortUpload(key, claim.signal);
+    }
+    claim.assertHeld();
+    await objects.remove(key, claim.signal);
+    for (const action of ['session', 'marker', 'object'] as const)
+      await jobs.finishArchiveDelete(
+        { key, action },
+        archiveDeleteDeadline(claim),
+      );
+    return true;
+  });
 }
 
 /** The answer to a part or a completion of an import that is not there. */
@@ -1306,22 +1343,16 @@ export function createImportHandlers(
                 { archiveFence: lease },
               );
               queued = true;
-              if (retired.length > 0) {
-                await lease.withFence(async (assertHeld, finishDelete) => {
-                  for (const { key: prior, attemptPrefix } of retired) {
-                    await removeRetiredIntake(
-                      objects,
-                      prior,
-                      assertHeld,
-                      finishDelete,
-                    );
-                    await removeImportObjects(
-                      objects,
-                      attemptPrefix,
-                      assertHeld,
-                    );
-                  }
-                });
+              for (const { key: prior, attemptPrefix } of retired) {
+                lease.assertHeld();
+                await removeRetiredIntake(objects, jobs, prior, lease.signal);
+                await removeImportObjects(
+                  objects,
+                  jobs,
+                  attemptPrefix,
+                  lease.signal,
+                  lease.assertHeld,
+                );
               }
               await checkImportStartRoom(attachments, size, jobs, () => {
                 request.log.warn(
@@ -1354,11 +1385,20 @@ export function createImportHandlers(
               if (!confirmed) lease.lost();
             } catch (error) {
               if (starting) {
-                await deleteArchiveObject(objects, entry).catch(() => {
-                  request.log.warn(
-                    'The server could not remove the unconfirmed import upload.',
-                  );
-                });
+                await jobs
+                  .withArchiveDeleteClaim(
+                    key,
+                    AbortSignal.timeout(2_000),
+                    async (claim) => {
+                      await deleteArchiveObject(objects, entry, claim.signal);
+                      return true;
+                    },
+                  )
+                  .catch(() => {
+                    request.log.warn(
+                      'The server could not remove the unconfirmed import upload.',
+                    );
+                  });
               } else if (queued)
                 await jobs.finishArchiveDelete(entry).catch(() => undefined);
               if (retired.length > 0)
@@ -1503,13 +1543,30 @@ export function createImportHandlers(
         importId,
         lease.id,
       );
-      const runDelete = async (entry: ArchiveDelete): Promise<boolean> => {
+      const runDelete = async (
+        entry: ArchiveDelete,
+        confirm: boolean,
+      ): Promise<void> => {
         try {
-          await deleteArchiveObject(attachments.objects, entry);
-          return true;
+          await jobs.withArchiveDeleteClaim(
+            entry.key,
+            AbortSignal.timeout(2_000),
+            async (claim) => {
+              await deleteArchiveObject(
+                attachments.objects,
+                entry,
+                claim.signal,
+              );
+              if (confirm)
+                await jobs.finishArchiveDelete(
+                  entry,
+                  archiveDeleteDeadline(claim),
+                );
+              return true;
+            },
+          );
         } catch {
           request.log.warn('The server could not remove an import object.');
-          return false;
         }
       };
       const acknowledge = (entry: ArchiveDelete) =>
@@ -1692,39 +1749,19 @@ export function createImportHandlers(
         const removeAttempt = async () => {
           if (!startedCopy) return;
           const entry = { key: attemptKey, action: 'object' } as const;
-          let removed: boolean | undefined;
-          if (!committed) {
-            await lease
-              .withFence(async () => {
-                removed = await runDelete(entry);
-              })
-              .catch(() => {
-                request.log.warn(
-                  'The server could not finish archive cleanup under the lease.',
-                );
-              });
-          }
-          removed ??= await runDelete(entry);
           // An unconfirmed copy can appear after this delete succeeds.
-          if (copySettled && removed) await acknowledge(entry);
+          await runDelete(entry, copySettled);
         };
         const removeIntake = async () => {
           if (!committed && !closedIntake) return;
-          const session = { key, action: 'session', sessionId } as const;
-          const marker = { key, action: 'marker' } as const;
-          const intake = { key, action: 'object' } as const;
-          const [sessionRemoved, markerRemoved] = await Promise.all([
-            runDelete(session),
-            runDelete(marker),
-          ]);
-          const finished: Promise<void>[] = [];
-          if (markerRemoved) finished.push(acknowledge(marker));
-          if (sessionRemoved) {
-            // A native completion can publish the ZIP until the session ends.
-            finished.push(acknowledge(session));
-            if (await runDelete(intake)) finished.push(acknowledge(intake));
-          }
-          await Promise.all(finished);
+          await removeRetiredIntake(
+            attachments.objects,
+            jobs,
+            key,
+            AbortSignal.timeout(2_000),
+          ).catch(() => {
+            request.log.warn('The server could not remove the closed import.');
+          });
         };
         await Promise.allSettled([removeAttempt(), removeIntake()]);
         const released = lease.release().catch(() => {
@@ -1748,18 +1785,21 @@ export function createImportHandlers(
         actor.accountId,
         async (lease) => {
           await closeImportIntake(actor, workspaceId, importId, lease, false);
-          const hasIntake =
-            (await objects.declaredSize(key)) !== null ||
-            (await objects.size(key, lease.signal)) !== null;
-          await lease.withFence(async (assertHeld, finishDelete) => {
-            if (hasIntake)
-              await removeRetiredIntake(objects, key, assertHeld, finishDelete);
+          try {
+            await removeRetiredIntake(objects, jobs, key, lease.signal, true);
             await removeImportObjects(
               objects,
+              jobs,
               importAttemptPrefix(workspaceId, actor.accountId, importId),
-              assertHeld,
+              lease.signal,
+              lease.assertHeld,
             );
-          });
+          } catch (error) {
+            throw new ImportStateError(
+              importStorageFailure(error),
+              'import_closed',
+            );
+          }
         },
       );
       return {

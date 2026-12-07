@@ -76,6 +76,7 @@ export type ArchiveJobLease = ArchiveJobFence & {
 export type ArchiveJobs = {
   readonly dueArchiveDeletes: CoordinationHandle['dueArchiveDeletes'];
   readonly withArchiveDeleteClaim: CoordinationHandle['withArchiveDeleteClaim'];
+  readonly readArchiveDeleteSession: CoordinationHandle['readArchiveDeleteSession'];
   readonly finishArchiveDelete: CoordinationHandle['finishArchiveDelete'];
   readonly retryArchiveDelete: CoordinationHandle['retryArchiveDelete'];
   readonly claimArchiveRetirementDelete: CoordinationHandle['claimArchiveRetirementDelete'];
@@ -108,6 +109,7 @@ export function coordinatedArchiveJobs(
     | 'withArchiveJobFence'
     | 'dueArchiveDeletes'
     | 'withArchiveDeleteClaim'
+    | 'readArchiveDeleteSession'
     | 'finishArchiveDelete'
     | 'retryArchiveDelete'
     | 'claimArchiveRetirementDelete'
@@ -121,6 +123,8 @@ export function coordinatedArchiveJobs(
     dueArchiveDeletes: (...args) => coordination.dueArchiveDeletes(...args),
     withArchiveDeleteClaim: (...args) =>
       coordination.withArchiveDeleteClaim(...args),
+    readArchiveDeleteSession: (...args) =>
+      coordination.readArchiveDeleteSession(...args),
     finishArchiveDelete: (...args) => coordination.finishArchiveDelete(...args),
     retryArchiveDelete: (...args) => coordination.retryArchiveDelete(...args),
     claimArchiveRetirementDelete: (...args) =>

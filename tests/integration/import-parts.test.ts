@@ -1900,6 +1900,7 @@ await test('a cancel closes and queues the intake before its storage lookup', as
     const aborted = await abortWorkspaceImport({ headers, path });
     assert.equal(responseOf(aborted.response).status, 503);
     assert.equal(readProperty(aborted.error, 'code'), 'storage_unavailable');
+    assert.equal(readProperty(aborted.error, 'reason'), 'import_closed');
     assert.ok(aborted.response?.headers.has('retry-after'));
   } finally {
     lookup.mock.restore();
@@ -1912,6 +1913,75 @@ await test('a cancel closes and queues the intake before its storage lookup', as
   await cleanup(new Date(Date.now() + 2 * 60 * 60_000));
   assert.equal(await files.listParts(key), null);
 });
+
+await test(
+  'workspace deletion leaves a session alone while another replica cancels it',
+  { timeout: 8_000 },
+  async (t) => {
+    const opened = await createWorkspace({
+      headers,
+      body: { name: 'Cancel overlap' },
+    });
+    assert.ok(opened.data);
+    const scope = opened.data.workspaceId;
+    const path = await stageArchive(
+      storedArchive([['overlap.md', '# Cancel\n']]),
+      scope,
+    );
+    const key = importKey(scope, accountId, path.importId);
+    const entered = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    const abort = objects.abortUpload.bind(objects);
+    const abortSession = objects.abortUploadSession.bind(objects);
+    const replica = openCoordination(database.runtimeUrl);
+    const cleanup = createObjectCleanup(
+      objects,
+      join(storageRoot, 'tmp'),
+      replica,
+    );
+    let overlap = false;
+    t.mock.method(
+      objects,
+      'abortUpload',
+      async (target: string, signal?: AbortSignal) => {
+        if (target === key) {
+          entered.resolve();
+          await resume.promise;
+        }
+        await abort(target, signal);
+      },
+    );
+    t.mock.method(
+      objects,
+      'abortUploadSession',
+      async (...args: Parameters<typeof abortSession>) => {
+        if (args[0] === key) overlap = true;
+        await abortSession(...args);
+      },
+    );
+    const cancelled = abortWorkspaceImport({ headers, path });
+    try {
+      await Promise.race([
+        entered.promise,
+        cancelled.then(() => assert.fail('The storage abort did not start.')),
+      ]);
+      const removed = await deleteWorkspace({
+        headers,
+        path: { workspaceId: scope },
+      });
+      assert.equal(responseOf(removed.response).status, 200);
+      await cleanup();
+      assert.equal(overlap, false);
+      assert.equal((await files.listParts(key))?.length, 1);
+    } finally {
+      resume.resolve();
+      await cancelled;
+      await cleanup.close();
+      await replica.close();
+    }
+    assert.equal(await files.listParts(key), null);
+  },
+);
 
 await test('starting an import preserves the ZIP of a completion in progress', async (t) => {
   const archive = storedArchive([['start-while-completing.md', '# Import\n']]);
@@ -1981,7 +2051,7 @@ await test('a client that fails removes its import', async () => {
 
 for (const operation of ['start', 'abort'] as const) {
   await test(
-    `a slow import ${operation} renews the lease while holding the fence`,
+    `a slow import ${operation} keeps its reservation during storage work`,
     { timeout: 8_000 },
     async (t) => {
       const path =
@@ -2053,9 +2123,22 @@ for (const operation of ['start', 'abort'] as const) {
             assert.fail('The import request ended before reaching storage.'),
           ),
         ]);
-        t.mock.timers.tick(20_000);
         assert.ok(fenced);
-        assert.equal(await renewed.promise, fenced);
+        if (operation === 'abort') {
+          const admin = await openSession(database.migrationUrl);
+          try {
+            const [connection] = await admin.query<{ idle: boolean }>(
+              'select xact_start is null as idle from pg_stat_activity where pid = $1',
+              [fenced],
+            );
+            assert.equal(connection?.idle, true);
+          } finally {
+            await admin.close();
+          }
+        }
+        t.mock.timers.tick(20_000);
+        const renewedPid = await renewed.promise;
+        if (operation === 'start') assert.equal(renewedPid, fenced);
       } finally {
         proceed.resolve();
         await pending.catch(() => undefined);
@@ -2282,7 +2365,7 @@ await test('an abort must hold the database fence before deleting the upload', a
 
 for (const operation of ['start', 'abort'] as const) {
   await test(
-    `a successor cannot reopen an intake after ${operation} loses the deletion fence`,
+    `a successor cannot reopen an intake while ${operation} already owns its delete claim`,
     { timeout: 8_000 },
     async (t) => {
       const scope = await createWorkspace({
@@ -2298,29 +2381,14 @@ for (const operation of ['start', 'abort'] as const) {
       assert.equal(await files.completeUpload(key, parts), 'completed');
 
       const admin = new pg.Pool({ connectionString: database.migrationUrl });
+      const successorId = randomUUID();
       const deleting = Promise.withResolvers<void>();
       const proceed = Promise.withResolvers<void>();
       t.after(async () => {
         proceed.resolve();
+        await coordination.releaseArchiveJob(successorId);
         await admin.end();
       });
-      const query: unknown = Reflect.get(pg.Client.prototype, 'query');
-      assert.ok(typeof query === 'function');
-      let fencedPid: number | undefined;
-      t.mock.method(
-        pg.Client.prototype,
-        'query',
-        function (this: pg.Client, ...args: unknown[]) {
-          if (
-            typeof args[0] === 'string' &&
-            args[0].includes('notesapp_hold_archive_job')
-          ) {
-            const pid = readProperty(this, 'processID');
-            if (typeof pid === 'number') fencedPid = pid;
-          }
-          return Reflect.apply(query, this, args);
-        },
-      );
       t.mock.method(objects, 'remove', async (objectKey: string) => {
         if (objectKey === key) {
           deleting.resolve();
@@ -2339,16 +2407,18 @@ for (const operation of ['start', 'abort'] as const) {
             assert.fail('The import request ended before deleting the intake.'),
           ),
         ]);
-        assert.ok(fencedPid);
-        const terminated = await admin.query<{ stopped: boolean }>(
-          'select pg_terminate_backend($1, 2000) as stopped',
-          [fencedPid],
-        );
-        assert.equal(terminated.rows[0]?.stopped, true);
         await admin.query(
           'update archive_jobs set expires_at = clock_timestamp() where account_id = $1',
           [accountId],
         );
+        const successorJob = await coordination.reserveArchiveJob(
+          successorId,
+          accountId,
+          60_000,
+          { account: 1, installation: 2 },
+          archive.length,
+        );
+        assert.equal(successorJob.state, 'reserved');
         assert.equal(await files.size(key), archive.length);
         const successor = await completeWorkspaceImport({ headers, path });
         assert.equal(responseOf(successor.response).status, 404);
@@ -2357,7 +2427,11 @@ for (const operation of ['start', 'abort'] as const) {
         proceed.resolve();
         await pending.catch(() => undefined);
       }
-      assert.equal(responseOf((await pending).response).status, 503);
+      assert.equal(
+        responseOf((await pending).response).status,
+        operation === 'start' ? 503 : 200,
+      );
+      assert.equal(await files.size(key), null);
     },
   );
 }

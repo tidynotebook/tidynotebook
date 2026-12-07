@@ -351,7 +351,7 @@ type ImportAnswer = {
   readonly response?: Response;
 };
 
-type ImportStep = 'start' | 'part' | 'complete';
+type ImportStep = 'start' | 'part' | 'complete' | 'delete';
 type ImportAction =
   | 'accepted'
   | 'keep-previous'
@@ -359,6 +359,7 @@ type ImportAction =
   | 'retry'
   | 'offer-retry'
   | 'delete'
+  | 'clear-retry'
   | 'show-error';
 type ImportResponseRule = readonly [
   matches: (answer: ImportAnswer) => boolean,
@@ -369,11 +370,12 @@ type ImportResponseRule = readonly [
 const accepted = ({ error }: ImportAnswer) => error === undefined;
 const otherwise = () => true;
 const missing = ({ error }: ImportAnswer) => problemCode(error) === 'not_found';
-const transient = ({ response }: ImportAnswer) =>
-  response === undefined ||
-  response.status < 400 ||
-  [408, 423, 429, 507].includes(response.status) ||
-  response.status >= 500;
+const statusIs =
+  (...statuses: readonly number[]) =>
+  ({ response }: ImportAnswer) =>
+    response !== undefined && statuses.includes(response.status);
+const unconfirmed = ({ response }: ImportAnswer) =>
+  response === undefined || response.status < 400 || response.status >= 500;
 
 const importResponseRules: Record<ImportStep, readonly ImportResponseRule[]> = {
   start: [
@@ -384,18 +386,17 @@ const importResponseRules: Record<ImportStep, readonly ImportResponseRule[]> = {
       'previous-closed',
       'clear-previous',
     ],
-    [
-      ({ response }) => response?.status === 413,
-      'previous-open',
-      'keep-previous',
-    ],
+    [statusIs(400, 401, 413, 415, 429), 'previous-open', 'keep-previous'],
+    [statusIs(403, 404, 423), 'unknown', 'keep-previous'],
     [otherwise, 'unknown', 'keep-previous'],
   ],
   part: [
     [accepted, 'open', 'accepted'],
     [missing, 'closed', 'show-error'],
-    [transient, 'unknown', 'retry'],
-    [otherwise, 'open', 'delete'],
+    [statusIs(408, 423, 429, 507), 'open', 'retry'],
+    [unconfirmed, 'unknown', 'retry'],
+    [statusIs(400, 413, 415, 422), 'open', 'delete'],
+    [otherwise, 'unknown', 'delete'],
   ],
   complete: [
     [accepted, 'closed', 'accepted'],
@@ -417,8 +418,23 @@ const importResponseRules: Record<ImportStep, readonly ImportResponseRule[]> = {
       'offer-retry',
     ],
     [missing, 'closed', 'show-error'],
-    [transient, 'unknown', 'offer-retry'],
+    [statusIs(408, 423, 429, 507), 'open', 'offer-retry'],
+    [unconfirmed, 'unknown', 'offer-retry'],
     [otherwise, 'unknown', 'delete'],
+  ],
+  delete: [
+    [
+      (answer) =>
+        accepted(answer) ||
+        missing(answer) ||
+        importReason(answer.error) === 'import_closed',
+      'closed',
+      'clear-retry',
+    ],
+    [statusIs(429), 'open', 'retry'],
+    [statusIs(408, 507), 'unknown', 'retry'],
+    [unconfirmed, 'unknown', 'retry'],
+    [otherwise, 'unknown', 'show-error'],
   ],
 };
 
@@ -459,14 +475,16 @@ function waitFor(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-async function sendPartWithRetries(
+async function sendImportWithRetries(
+  step: 'part' | 'delete',
   send: () => Promise<ImportAnswer>,
+  delays: readonly number[],
 ): Promise<ImportAnswer> {
   const attempt = () =>
     send().catch((error: unknown): ImportAnswer => ({ error }));
   let answer = await attempt();
-  for (const delay of [1_000, 2_000, 4_000]) {
-    if (importResponse('part', answer).action !== 'retry') return answer;
+  for (const delay of delays) {
+    if (importResponse(step, answer).action !== 'retry') return answer;
     const retry = answer.response?.headers.get('retry-after');
     await waitFor(
       retry && /^\d+$/.test(retry)
@@ -505,8 +523,10 @@ async function discardImport(
   workspaceId: string,
   importId: string,
 ): Promise<void> {
-  await abortWorkspaceImport({ path: { workspaceId, importId } }).catch(
-    () => undefined,
+  await sendImportWithRetries(
+    'delete',
+    () => abortWorkspaceImport({ path: { workspaceId, importId } }),
+    [1_000],
   );
 }
 
@@ -563,11 +583,14 @@ export async function importAll(
   async function sendFrom(partNumber: number): Promise<ImportResult> {
     for (const part of parts.slice(partNumber - 1)) {
       const body = file.slice(part.start, part.end);
-      const sent = await sendPartWithRetries(() =>
-        sendWorkspaceImportPart({
-          path: { workspaceId, importId, partNumber: part.partNumber },
-          body,
-        }),
+      const sent = await sendImportWithRetries(
+        'part',
+        () =>
+          sendWorkspaceImportPart({
+            path: { workspaceId, importId, partNumber: part.partNumber },
+            body,
+          }),
+        [1_000, 2_000, 4_000],
       );
       const { action } = importResponse('part', sent);
       if (action === 'accepted') continue;
