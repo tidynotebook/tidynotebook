@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import {
   deleteNotificationChannel,
   getPushKey,
@@ -28,10 +28,15 @@ import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import {
   deviceChannelId,
   forgetPushChannel,
+  notificationsBlocked,
   pushSupported,
   syncPushChannel,
 } from '../../pwa/push.ts';
-import { setChannelAttention } from '../../pwa/channel-attention.ts';
+import {
+  channelSession,
+  setChannelAttention,
+  startChannelRead,
+} from '../../pwa/channel-attention.ts';
 import { notificationService, notificationServices } from '@notesapp/core';
 import {
   ServiceChannelSettings,
@@ -39,6 +44,9 @@ import {
 } from './service-channel-settings.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { SettingMessage, SettingsSection } from './settings-section.tsx';
+
+const blockedHelp =
+  'This browser blocks notifications from this site. Allow them in the site settings of the browser.';
 
 const serviceChoices = notificationServices.toSorted((left, right) =>
   left.name.localeCompare(right.name),
@@ -63,32 +71,49 @@ export function NotificationSettings() {
   const addButton = useRef<HTMLButtonElement>(null);
   const currentId = account && deviceChannelId(account.accountId);
   const showName = account?.preferences.tasks?.showTaskName;
-  const load = useCallback(async () => {
-    const [list, push] = await Promise.all([
-      listNotificationChannels({
-        headers: { 'x-notesapp-notification-services': '1' },
-      }),
-      getPushKey(),
-    ]);
-    if (!list.data || !push.data)
-      throw new Error('The notification channels did not load.');
-    if (accountId) setChannelAttention(accountId, list.data.channels);
-    setChannels(list.data.channels);
-    setLegacy(list.data.serviceChannels !== true);
-    setKey(push.data.publicKey);
-  }, [accountId]);
+  // The browser permission can change in its settings while the tab is away.
+  const [, readPermission] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => {
+    window.addEventListener('focus', readPermission);
+    document.addEventListener('visibilitychange', readPermission);
+    return () => {
+      window.removeEventListener('focus', readPermission);
+      document.removeEventListener('visibilitychange', readPermission);
+    };
+  }, []);
+  const load = useCallback(
+    async (from = channelSession()) => {
+      const read = startChannelRead();
+      const [list, push] = await Promise.all([
+        listNotificationChannels({
+          headers: { 'x-notesapp-notification-services': '1' },
+        }),
+        getPushKey(),
+      ]);
+      if (!list.data || !push.data)
+        throw new Error('The notification channels did not load.');
+      if (accountId)
+        setChannelAttention(accountId, list.data.channels, read, from);
+      setChannels(list.data.channels);
+      setLegacy(list.data.serviceChannels !== true);
+      setKey(push.data.publicKey);
+    },
+    [accountId],
+  );
   useEffect(() => {
     void load().catch(() =>
       setProblem('The notification channels did not load.'),
     );
   }, [load, showName]);
   async function act(f: () => Promise<void>) {
+    // The read after the action belongs to the session that started it.
+    const from = channelSession();
     setMessage('');
     setProblem('');
     setBusy(true);
     try {
       await f();
-      await load();
+      await load(from);
     } catch (error) {
       setProblem(
         error instanceof Error
@@ -120,12 +145,15 @@ export function NotificationSettings() {
             ? ' Last reminder ' + relativeTime(c.lastSuccess, Date.now()) + '.'
             : '')
         : provider?.summary?.(c.publicConfig);
-    const channelHelp = c.disabledReason
-      ? c.disabledReason +
-        (c.kind === 'webpush'
-          ? ' Open the app on that device to subscribe again.'
-          : '')
-      : help;
+    const blockedHere = c.id === currentId && notificationsBlocked();
+    const channelHelp = blockedHere
+      ? blockedHelp
+      : c.disabledReason
+        ? c.disabledReason +
+          (c.kind === 'webpush'
+            ? ' Open the app on that device to subscribe again.'
+            : '')
+        : help;
     async function change(body: { enabled?: boolean; showTaskName?: boolean }) {
       const updated = await updateNotificationChannel({
         path: { channelId: c.id },
@@ -274,14 +302,22 @@ export function NotificationSettings() {
                     ? 'Browser notifications are off on this installation.'
                     : !pushSupported()
                       ? 'Open the Home Screen app on iPhone or use a browser that supports notifications.'
-                      : currentId
-                        ? 'This browser already receives reminders.'
-                        : 'Get task reminders in this browser.'
+                      : notificationsBlocked()
+                        ? blockedHelp
+                        : currentId
+                          ? 'This browser already receives reminders.'
+                          : 'Get task reminders in this browser.'
                 }
                 control={
                   <Button
                     variant="secondary"
-                    disabled={busy || !key || !pushSupported() || !!currentId}
+                    disabled={
+                      busy ||
+                      !key ||
+                      !pushSupported() ||
+                      notificationsBlocked() ||
+                      !!currentId
+                    }
                     onClick={() =>
                       void act(async () => {
                         await subscribe();

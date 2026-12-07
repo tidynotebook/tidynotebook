@@ -672,6 +672,8 @@ components:
       $ref: './components/responses/AddressVerified.yaml'
     VerificationUnavailable:
       $ref: './components/responses/VerificationUnavailable.yaml'
+    VerificationPasswordRequired:
+      $ref: './components/responses/VerificationPasswordRequired.yaml'
     LinkReportList:
       $ref: './components/responses/LinkReportList.yaml'
     InvitationCreated:

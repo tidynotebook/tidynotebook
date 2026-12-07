@@ -31,6 +31,7 @@ import {
 } from '@notesapp/api-client';
 import { bootstrapOwner, createApp, loadServerConfig } from '@notesapp/server';
 import { createDisposableDatabase } from './support/database.ts';
+import { signInForSetup } from './support/session.ts';
 
 function responseOf(response: Response | undefined): Response {
   if (response === undefined)
@@ -43,13 +44,6 @@ function problemCode(text: string): string {
   const body: unknown = JSON.parse(text);
   if (body === null || typeof body !== 'object' || !('code' in body)) return '';
   return typeof body.code === 'string' ? body.code : '';
-}
-
-function cookieHeader(values: readonly string[]): string {
-  return values
-    .map((value) => (value.split(';')[0] ?? '').trim())
-    .filter((value) => value !== '' && !value.endsWith('='))
-    .join('; ');
 }
 
 const database = await createDisposableDatabase();
@@ -76,14 +70,7 @@ configureClient(`http://127.0.0.1:${String(address.port)}`, undefined);
 const email = 'origins-owner@notes.invalid';
 const password = 'origins-owner-password-1';
 await bootstrapOwner({ config, email, name: 'Origins Owner', password });
-const signedIn = await signInWithPassword({
-  headers: { origin: 'http://127.0.0.1' },
-  body: { email, password },
-});
-const cookie = cookieHeader(
-  responseOf(signedIn.response).headers.getSetCookie(),
-);
-assert.ok(cookie.length > 0, 'the owner holds a session cookie');
+const cookie = await signInForSetup({ email, password });
 
 /**
  * The origins that each check is asked about.
