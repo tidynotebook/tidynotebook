@@ -3555,10 +3555,16 @@ await test('the scheduled archive cleanup drains more than one batch per run', a
   const sample = `${prefix}125.zip`;
   await files.write(sample, Readable.from([Buffer.from('late')]), 4);
   const remove = t.mock.method(objects, 'remove');
+  // A step that fails is queued again an hour later. The count names that
+  // cause when a row stays, in place of a bare difference of rows.
+  let failedSteps = 0;
   const cleanup = createObjectCleanup(
     objects,
     join(storageRoot, 'tmp'),
     coordination,
+    () => {
+      failedSteps += 1;
+    },
   );
   await cleanup();
   const calls = remove.mock.calls.filter(({ arguments: [key] }) =>
@@ -3570,7 +3576,11 @@ await test('the scheduled archive cleanup drains more than one batch per run', a
     'select object_key from archive_import_deletes where starts_with(object_key, $1)',
     [prefix],
   );
-  assert.deepEqual(rows, []);
+  assert.deepEqual(
+    rows,
+    [],
+    `${String(failedSteps)} cleanup steps failed and were queued again`,
+  );
 });
 
 await test('a cleanup run leaves entries due if its deadline passes before the retry can be recorded', async (t) => {
