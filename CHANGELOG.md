@@ -7,9 +7,17 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.35.10 - 2026-12-07
+
+### Fixed
+
+- Reserve an archive job before export reads begin. Keep the reservation until PostgreSQL stops an interrupted export. ([PR 846](https://github.com/tidynotebook/tidynotebook/pull/846))
+- Protect an import in progress when another import starts or a cancel request arrives. Retry temporary storage failures without sending parts that the server already saved. ([PR 846](https://github.com/tidynotebook/tidynotebook/pull/846))
+- Queue cleanup when an import is cancelled, fails permanently, or loses its workspace. Try to reclaim storage from due cleanup entries before refusing a new import for lack of disk space. ([PR 846](https://github.com/tidynotebook/tidynotebook/pull/846))
+
 ### Operator changes
 
-- Apply migration `0071` and roll out the new Core with `NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP=off`, the default. The new replicas still process uploads that users cancel and uploads in deleted workspaces. After all serving replicas run the new Core, set `NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP=on` in a second rollout to reclaim inactive uploads. ([PR 846](https://github.com/tidynotebook/tidynotebook/pull/846))
+- Core requires schema 72. Apply migration `0071` before switching traffic. Roll out the new Core with `NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP=off`, the default. The new replicas still process uploads that users cancel and uploads in deleted workspaces. After all serving replicas run the new Core, set `NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP=on` in a second rollout to reclaim inactive uploads. ([PR 846](https://github.com/tidynotebook/tidynotebook/pull/846))
 - During a rolling upgrade from v0.35.9, an old replica can remove an unfinished archive upload when its upload record in storage is 24 hours old, even if it received a part recently. Starting an import on an old replica can also delete the ZIP that a new replica is using to complete an import for the same account. These risks end when the last v0.35.9 replica stops. Finish replacing these replicas promptly. ([PR 846](https://github.com/tidynotebook/tidynotebook/pull/846))
 
 ## 0.35.9 - 2026-12-07
