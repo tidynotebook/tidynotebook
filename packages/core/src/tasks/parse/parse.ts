@@ -2,6 +2,7 @@ import {
   addDays,
   formatCalendarDate,
   parseCalendarDate,
+  type CalendarDate,
 } from '../../dates/calendar.ts';
 import { floatingTimeAt } from '../time.ts';
 import type { RepeatRule } from '../repeat.ts';
@@ -32,6 +33,8 @@ export interface TaskParseContext {
   readonly assigneeChoices?: readonly (InputRange & {
     readonly accountId: string;
   })[];
+  /** Ranges that stay title text, such as words of a title saved before. */
+  readonly literal?: readonly InputRange[];
 }
 
 type ParsedValue =
@@ -59,7 +62,7 @@ function matches(text: string, grammar: string) {
   return Array.from(
     text.matchAll(
       new RegExp(
-        `(?<![\\p{L}\\p{N}_])(?:${grammar})(?![\\p{L}\\p{N}_])`,
+        `(?<![\\p{L}\\p{N}_])(?:${grammar})(?![\\p{L}\\p{N}_]|['’]\\p{L})`,
         'giu',
       ),
     ),
@@ -106,10 +109,28 @@ function memberMatches(text: string, members: readonly TaskMember[]) {
   return found;
 }
 
+/** A date beside a repeat rule is the first day of the rule. */
+function repeatFrom(
+  text: string,
+  part: TaskPart | undefined,
+  today: CalendarDate,
+  start: CalendarDate,
+  order: DateOrder,
+): Extract<TaskPart, { kind: 'repeat' }> | null {
+  if (part?.kind !== 'repeat') return null;
+  const value = englishRepeat(
+    text.slice(part.start, part.end),
+    today,
+    order,
+    start,
+  );
+  return value ? { ...part, value } : null;
+}
+
 export function parseTaskInput(text: string, context: TaskParseContext) {
   const parts: TaskPart[] = [],
     issues: ParseIssue[] = [];
-  const occupied: InputRange[] = [];
+  const occupied: InputRange[] = [...(context.literal ?? [])];
   const free = (range: InputRange) =>
     !occupied.some((other) => overlaps(range, other));
   function accept(range: InputRange, part: ParsedValue) {
@@ -199,6 +220,23 @@ export function parseTaskInput(text: string, context: TaskParseContext) {
       time.value <= local.time
     )
       value = addDays(value, 7);
+    const repeat = parts.findIndex((part) => part.kind === 'repeat');
+    const start =
+      repeat >= 0 &&
+      !parts.some((p) => p.kind === 'date' || p.kind === 'relativeTime')
+        ? repeatFrom(text, parts[repeat], today, value, context.dateOrder)
+        : null;
+    if (start) {
+      occupied.push(span);
+      parts[repeat] = start;
+      parts.push({
+        start: span.start,
+        end: span.end,
+        kind: 'date',
+        value: start.value.anchor,
+      });
+      continue;
+    }
     accept(span, { kind: 'date', value: formatCalendarDate(value) });
   }
   for (const span of matches(text, 'p[1-4]')) {

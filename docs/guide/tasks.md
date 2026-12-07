@@ -11,6 +11,11 @@ to you. Select a task to see its details.
 3. Press Tab to enter a description or change a property. **Today** supplies today's date. **Inbox** starts with an empty deadline.
 4. Press Enter in the name or description to save the task and start another line. Press Esc to discard the open line. A click outside the line closes it if both fields are empty.
 
+A date beside a repeat rule is the first day of the rule. For example,
+`Water the plants Friday every week` starts on Friday. `next Friday` and
+`this Friday` mean the next Friday. A word with `'s`, such as `tomorrow's`,
+stays part of the name.
+
 Use the properties to set a deadline, repeat rule, priority, assignee, or reminder. Choose **P1**, **P2**, or **P3** to show a priority beside the task
 name. **P4** is the default and leaves the priority off the list.
 

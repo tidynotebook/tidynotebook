@@ -22,6 +22,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Draw the edge of the side region in the same colour as the other frame edges.
 - Pad the hover background of the task name and description in the task details.
 - Close the docked task details with **Escape**.
+- Start a repeat rule on the date that is typed beside it, such as `today 20:15 every day`. Before, the date stayed in the task name.
+- Keep a word with `'s`, such as `tomorrow's`, in the task name.
+- Read `this Friday` as the next Friday, as `next Friday` already was.
 
 ## 0.35.11 - 2026-12-07
 

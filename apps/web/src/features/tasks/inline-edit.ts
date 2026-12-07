@@ -59,56 +59,52 @@ type Parse<P extends Range & { readonly kind: string }, I extends Range> = {
   readonly issues: readonly I[];
 };
 
-function unclaimed<T extends Range>(
+function claimed<T extends Range>(
   items: readonly T[],
   line: string,
   base: readonly T[],
   baseLine: string,
   tag: (item: T) => string,
-): T[] {
+): Range[] {
   const left = new Map<string, number>();
   for (const item of base) {
     const key = tag(item) + baseLine.slice(item.start, item.end).toLowerCase();
     left.set(key, (left.get(key) ?? 0) + 1);
   }
-  return items.filter((item) => {
+  return items.flatMap((item) => {
     const key = tag(item) + line.slice(item.start, item.end).toLowerCase();
     const count = left.get(key) ?? 0;
-    if (count === 0) return true;
+    if (count === 0) return [];
     left.set(key, count - 1);
-    return false;
+    return [{ start: item.start, end: item.end }];
   });
 }
 
 /**
- * Keeps the parts that the person typed while editing. Words that were
- * already in the saved title, such as "tomorrow" in "Plan tomorrow's
- * talk", stay title text and change no field.
+ * Parses the parts that the person typed while editing. Words that were
+ * already in the saved title, such as "today" in "Take a walk today", stay
+ * title text: they change no field and do not block a new part, so the
+ * second parse reads them as literal ranges.
  */
 export function typedParts<
   P extends Range & { readonly kind: string },
   I extends Range & { readonly reason: string },
->(parsed: Parse<P, I>, line: string, saved: Parse<P, I>, savedLine: string) {
-  const parts = unclaimed(
-    parsed.parts,
-    line,
-    saved.parts,
-    savedLine,
-    (part) => part.kind + ':',
-  );
-  const issues = unclaimed(
-    parsed.issues,
-    line,
-    saved.issues,
-    savedLine,
-    (issue) => issue.reason + ':',
-  );
-  let title = '',
-    last = 0;
-  for (const part of parts) {
-    title += line.slice(last, part.start);
-    last = part.end;
-  }
-  title = (title + line.slice(last)).replace(/\s+/g, ' ').trim();
-  return { ...parsed, parts, issues, title };
+>(
+  parse: (text: string, literal: readonly Range[]) => Parse<P, I>,
+  line: string,
+  savedLine: string,
+): Parse<P, I> {
+  const first = parse(line, []);
+  const saved = parse(savedLine, []);
+  const literal = [
+    ...claimed(first.parts, line, saved.parts, savedLine, (p) => p.kind + ':'),
+    ...claimed(
+      first.issues,
+      line,
+      saved.issues,
+      savedLine,
+      (issue) => issue.reason + ':',
+    ),
+  ];
+  return literal.length ? parse(line, literal) : first;
 }

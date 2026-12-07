@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Task } from '@notesapp/core';
+import {
+  loadTaskParser,
+  type InputRange,
+  type Task,
+  type TaskParseContext,
+} from '@notesapp/core';
 import {
   taskEditFields,
   typedParts,
@@ -80,30 +85,41 @@ await test('an empty title keeps the saved title', () => {
   );
 });
 
+const context: TaskParseContext = {
+  instant: Date.parse('2026-11-30T10:00Z'),
+  timeZone: 'UTC',
+  dateOrder: 'dmy',
+  members: [],
+};
+const parser = await loadTaskParser();
+const parse = (text: string, literal: readonly InputRange[]) =>
+  parser.parseTaskInput(text, { ...context, literal });
+
 await test('words of the saved title stay title text', () => {
-  const saved = {
-    title: 'Plan talk',
-    parts: [{ kind: 'date', start: 5, end: 13 }],
-    issues: [],
-  };
-  const savedLine = 'Plan tomorrow talk';
-  assert.deepEqual(typedParts(saved, savedLine, saved, savedLine), {
-    title: 'Plan tomorrow talk',
+  const saved = 'Plan tomorrow talk';
+  assert.deepEqual(typedParts(parse, saved, saved), {
+    title: saved,
     parts: [],
     issues: [],
   });
-  const line = 'Plan tomorrow talk p1';
-  const parsed = {
-    title: 'Plan talk',
-    parts: [
-      { kind: 'date', start: 5, end: 13 },
-      { kind: 'priority', start: 19, end: 21 },
-    ],
-    issues: [],
-  };
-  assert.deepEqual(typedParts(parsed, line, saved, savedLine), {
-    title: 'Plan tomorrow talk',
-    parts: [{ kind: 'priority', start: 19, end: 21 }],
+  assert.deepEqual(typedParts(parse, saved + ' p1', saved), {
+    title: saved,
+    parts: [{ kind: 'priority', start: 19, end: 21, value: 1 }],
     issues: [],
   });
+});
+
+await test('a saved word does not block a newly typed part', () => {
+  const saved = 'Take a walk today';
+  assert.deepEqual(typedParts(parse, saved + ' next friday', saved), {
+    title: saved,
+    parts: [{ kind: 'date', start: 18, end: 29, value: '2026-12-04' }],
+    issues: [],
+  });
+  const conflict = typedParts(parse, saved + ' tomorrow friday', saved);
+  assert.equal(conflict.title, saved + ' friday');
+  assert.deepEqual(
+    conflict.issues.map((issue) => issue.reason),
+    ['conflict'],
+  );
 });

@@ -148,16 +148,16 @@ function TaskEditor({
         ? people
         : people.map((member) => ({ ...member, timeZone: selectedZone })),
   };
-  const typed = parser?.parseTaskInput(line, parseContext);
-  const parsed =
-    typed && parser && original
+  const parsed = !parser
+    ? undefined
+    : original
       ? typedParts(
-          typed,
+          (text, literal) =>
+            parser.parseTaskInput(text, { ...parseContext, literal }),
           line,
-          parser.parseTaskInput(original.title, parseContext),
           original.title,
         )
-      : typed;
+      : parser.parseTaskInput(line, parseContext);
   const ambiguous = parsed?.issues.find(
     (issue) => issue.reason === 'ambiguous_member',
   );
