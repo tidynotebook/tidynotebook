@@ -829,9 +829,12 @@ await test('every log record redacts the password reset token', async () => {
     );
   });
   assert.equal(urls.length >= 1, true, resetAudit.lines.join('\n'));
+  // The route is not mounted, so the request record names no route, and
+  // the request serializer of Fastify keeps the redacted path.
   assert.equal(
-    urls.every((url) => url === redacted),
+    urls.every((url) => url === 'unmatched' || url === redacted),
     true,
+    urls.join(', '),
   );
 });
 

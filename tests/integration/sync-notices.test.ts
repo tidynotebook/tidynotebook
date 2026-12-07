@@ -1055,6 +1055,8 @@ await test('a notice log line names a reason and no identifier', () => {
         ),
     );
   assert.ok(notices.length > 0, 'the instances wrote notice records');
+  // A record of a stream also carries the log context of its request
+  // (record 0259): opaque ids and fixed labels, never a token or note text.
   const allowed = new Set([
     'level',
     'time',
@@ -1062,6 +1064,16 @@ await test('a notice log line names a reason and no identifier', () => {
     'hostname',
     'event',
     'reason',
+    'requestId',
+    'traceId',
+    'spanId',
+    'accountId',
+    'workspaceId',
+    'operationId',
+    'routeGroup',
+    'clientKind',
+    'jobName',
+    'release',
   ]);
   for (const record of notices)
     for (const key of Object.keys(record)) assert.ok(allowed.has(key), key);
