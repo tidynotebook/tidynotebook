@@ -28,6 +28,8 @@ await test('the source link form returns focus to the row or to the task actions
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
+  let delayRefresh = false;
+  let refresh: (() => void) | null = null;
   function Details({
     initial,
     request,
@@ -45,7 +47,8 @@ await test('the source link form returns focus to the row or to the task actions
         readOnly: false,
         editRequest: request,
         save: (next: string | null) => {
-          setUrl(next);
+          if (delayRefresh) refresh = () => setUrl(next);
+          else setUrl(next);
           return Promise.resolve(true);
         },
         fallbackFocus: () => document.getElementById('actions')?.focus(),
@@ -68,7 +71,7 @@ await test('the source link form returns focus to the row or to the task actions
   const actions = () => document.getElementById('actions');
   let escapesOutside = 0;
   const countEscape = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && !event.isComposing) escapesOutside += 1;
+    if (event.key === 'Escape') escapesOutside += 1;
   };
   function escape(target: Element, isComposing = false) {
     return act(async () => {
@@ -119,9 +122,12 @@ await test('the source link form returns focus to the row or to the task actions
     await act(async () => button('Edit source link').click());
     await act(async () => button('Cancel').click());
     assert.equal(document.activeElement, button('Edit source link'));
+    delayRefresh = true;
     await act(async () => button('Edit source link').click());
     await act(async () => button('Remove').click());
     assert.equal(container.querySelector('a'), null);
+    assert.equal(document.activeElement, actions());
+    await act(async () => refresh?.());
     assert.equal(document.activeElement, actions());
     await act(async () => second.unmount());
 
@@ -145,6 +151,9 @@ await test('the source link form returns focus to the row or to the task actions
       field.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
     await act(async () => button('Save').click());
+    assert.equal(container.querySelector('a'), null);
+    assert.equal(document.activeElement, actions());
+    await act(async () => refresh?.());
     assert.equal(container.querySelector('a'), null);
     assert.equal(document.activeElement, actions());
     await act(async () => third.unmount());
