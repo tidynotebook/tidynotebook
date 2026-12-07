@@ -11,12 +11,24 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - A verification link that opens in a different browser than the sign-up asks for a new password before it makes the account. The new password replaces the password of the sign-up. A person who signs up with the address of another person cannot sign in to the account that the owner of the address finishes.
 
+## 0.35.12 - 2026-12-08
+
 ### Changed
 
 - Show one heading for each section in Settings > **API keys and apps**. **Create API key** is on the **API keys** heading. ([PR 855](https://github.com/tidynotebook/tidynotebook/pull/855))
 - Remove the **From template** button from **All notes**, and the **New note from template** button and menu item from the sidebar. To reuse a template, open a note and use **Insert from template** in the command palette. ([PR 855](https://github.com/tidynotebook/tidynotebook/pull/855))
 - Add a search field to **Keyboard shortcuts**. It finds a shortcut by its action or its keys. The list now also shows the keys of the sidebar tree, such as **F2** to rename. ([PR 855](https://github.com/tidynotebook/tidynotebook/pull/855))
 - Use one smaller gap between the title, text and buttons of a dialog. ([PR 855](https://github.com/tidynotebook/tidynotebook/pull/855))
+
+### Fixed
+
+- Make **Empty Trash** take time in proportion to the deleted notes, not to the size of the workspace. A large workspace no longer gets "The server had a problem" when the trash is emptied. ([PR 859](https://github.com/tidynotebook/tidynotebook/pull/859))
+- Give **Empty Trash** and workspace delete the longer database time limit of a save, so a slow call finishes and does not fail with "The server had a problem". ([PR 857](https://github.com/tidynotebook/tidynotebook/pull/857))
+
+### Operator changes
+
+- Apply migration `0073` to reach schema 74 before starting the new Core replicas. Core v0.35.11 can continue to serve on schema 74 during the rollout. To roll back, redeploy the v0.35.11 image and leave the database on schema 74. ([PR 859](https://github.com/tidynotebook/tidynotebook/pull/859))
+- Migration `0073` adds four indexes, on `revisions`, `contents`, `search_index` and `note_links`. A plain build blocks writes to these tables while it runs and counts against the migration statement timeout. On a large installation, build the indexes first with `CREATE INDEX CONCURRENTLY` and the same names. Before the rollout, check that each one is valid in `pg_index.indisvalid`, because the migration keeps an existing index, even an invalid one. ([PR 859](https://github.com/tidynotebook/tidynotebook/pull/859))
 
 ## 0.35.11 - 2026-12-07
 
