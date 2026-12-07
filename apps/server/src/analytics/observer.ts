@@ -19,7 +19,7 @@ export function clientOf(resolved: ResolvedActor): ActiveClient {
 }
 
 /** The operations that say nothing about the use of the product. */
-const passive: ReadonlySet<OperationId> = new Set(['recordAnalyticsEvents']);
+const passive: ReadonlySet<OperationId> = new Set(['ingestClientBatch']);
 
 /** The parts of a request that the observer reads. */
 export type ObservedRequest = Pick<

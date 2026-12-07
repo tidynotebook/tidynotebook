@@ -97,7 +97,7 @@ await test('a failed, anonymous or passive operation records nothing', () => {
     { status: 201, mediaType: 'application/json', body: {} },
   );
   analyticsObserver(analytics, { actorOf: () => resolved() })(
-    'recordAnalyticsEvents',
+    'ingestClientBatch',
     request(),
     { status: 202, mediaType: 'application/json', body: undefined },
   );
