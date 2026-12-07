@@ -50,16 +50,27 @@ let nextId = 0;
 const waiting = new Map<
   number,
   {
-    readonly resolve: (hits: readonly SearchHit[]) => void;
+    readonly resolve: (answer: DeviceAnswer) => void;
     readonly reject: (error: Error) => void;
   }
 >();
 
+/** The hits of one query, and false in `complete` when a hit can lack. */
+export type DeviceAnswer = {
+  readonly hits: readonly SearchHit[];
+  readonly complete: boolean;
+};
+
 const warmListeners = new Set<() => void>();
 
+function announceWarmed(): void {
+  for (const listener of warmListeners) listener();
+}
+
 /**
- * Calls `listener` when the worker parsed every note after an answer that
- * could skip a note, so the caller can search again.
+ * Calls `listener` when an answer that could skip a note is out of date: the
+ * worker parsed every note, or it failed and the page searches without it.
+ * The caller then searches again.
  */
 export function onDeviceSearchWarmed(listener: () => void): () => void {
   warmListeners.add(listener);
@@ -87,16 +98,20 @@ function post(message: DeviceSearchMessage): boolean {
     worker = new DeviceSearchWorker();
     worker.onmessage = (event: MessageEvent<DeviceSearchOutput>) => {
       if (event.data.type === 'warmed') {
-        for (const listener of warmListeners) listener();
+        announceWarmed();
         return;
       }
       const entry = waiting.get(event.data.id);
       waiting.delete(event.data.id);
-      entry?.resolve(event.data.hits);
+      entry?.resolve({
+        hits: event.data.hits,
+        complete: event.data.complete,
+      });
     };
     const fail = (): void => {
       workerFailed = true;
       stopWorker();
+      announceWarmed();
     };
     worker.onerror = fail;
     worker.onmessageerror = fail;
@@ -188,14 +203,14 @@ export function prepareDeviceSearch(source: DeviceNotes): Promise<void> {
 export async function searchDevice(
   query: string,
   signal: AbortSignal,
-): Promise<readonly SearchHit[]> {
+): Promise<DeviceAnswer> {
   await ready;
   signal.throwIfAborted();
   const source = held?.source;
-  if (source === undefined) return [];
+  if (source === undefined) return { hits: [], complete: true };
   if (!workerFailed)
     try {
-      return await new Promise<readonly SearchHit[]>((resolve, reject) => {
+      return await new Promise<DeviceAnswer>((resolve, reject) => {
         const id = (nextId += 1);
         waiting.set(id, { resolve, reject });
         if (!post({ type: 'query', id, query })) {
@@ -213,5 +228,5 @@ export async function searchDevice(
     source.read(),
   ]);
   signal.throwIfAborted();
-  return searchLocal(query, files);
+  return { hits: searchLocal(query, files), complete: true };
 }

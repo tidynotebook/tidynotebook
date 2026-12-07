@@ -24,6 +24,8 @@ export type DeviceSearchReply = {
   readonly type: 'hits';
   readonly id: number;
   readonly hits: readonly SearchHit[];
+  /** False when the warm up had not parsed every note, so a hit can lack. */
+  readonly complete: boolean;
 };
 
 /**

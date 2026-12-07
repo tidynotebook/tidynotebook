@@ -65,11 +65,13 @@ export default function handleDeviceSearch(
   // A query parses a bounded number of notes, so it answers at once. Before
   // the end of the warm up its answer can skip a note, and the warm up then
   // tells the page to ask again.
-  if (warming !== null) answeredEarly = true;
+  const complete = warming === null;
+  if (!complete) answeredEarly = true;
   return {
     type: 'hits',
     id: message.id,
     hits: searchLocal(message.query, ordered, cache),
+    complete,
   };
 }
 

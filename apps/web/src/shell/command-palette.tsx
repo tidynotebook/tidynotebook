@@ -179,6 +179,8 @@ function useContentHits(
   );
   const [answer, setAnswer] = useState<ContentSearchAnswer | null>(null);
   const [warmed, setWarmed] = useState(0);
+  /** The request whose device answer can lack a note, until it is asked again. */
+  const [partial, setPartial] = useState<typeof request | null>(null);
 
   useEffect(() => {
     if (store === null || accountId === null) return;
@@ -205,7 +207,9 @@ function useContentHits(
           async () => {
             if (store === null || accountId === null) return [];
             const { searchDevice } = await loadDeviceSearch();
-            return searchDevice(needle, controller.signal);
+            const device = await searchDevice(needle, controller.signal);
+            setPartial(device.complete ? null : request);
+            return device.hits;
           },
           navigator.onLine
             ? async () => {
@@ -238,7 +242,8 @@ function useContentHits(
     hits: current?.hits ?? [],
     offline: current?.offline ?? false,
     pending:
-      query.trim() !== '' && (current === null || answer?.pending === true),
+      query.trim() !== '' &&
+      (current === null || answer?.pending === true || partial === request),
   };
 }
 
