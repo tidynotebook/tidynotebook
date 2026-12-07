@@ -116,6 +116,7 @@ import {
 } from '../plugins/attempt-store.ts';
 import { secretDigest } from './publication-secrets.ts';
 import { createServerLogger } from '../logging.ts';
+import { requestLogContext } from '../log-context.ts';
 import { applicationOrigins } from '../served-origins.ts';
 
 /** Base path of every Better Auth route. */
@@ -1372,10 +1373,12 @@ export function createAuthProtocol(
             throw failure ?? error;
           }
           createServerLogger(request.log)
-            .bind({ requestId: request.id })
-            .emit('http.request.failed', {
+            .bind({
               operationId:
                 request.routeOptions.config.operationId ?? 'oauth2Authorize',
+              ...requestLogContext(request),
+            })
+            .emit('http.request.failed', {
               errorName: timedOut
                 ? 'timeout'
                 : unavailable

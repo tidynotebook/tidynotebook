@@ -24,6 +24,7 @@ import { DomainProblemError, ForbiddenError } from '../plugins/problem.ts';
 import { readProperty } from '../values.ts';
 import { requireWriteOrigin } from './actor.ts';
 import { createServerLogger } from '../logging.ts';
+import { requestLogContext } from '../log-context.ts';
 import { toRequestHeaders, type NotesappAuth } from './better-auth.ts';
 import {
   pendingRegistrationUserHeader,
@@ -108,7 +109,7 @@ export function createSetupHandlers(
         membership.workspaceId,
         (code) =>
           createServerLogger(request.log)
-            .bind({ requestId: request.id })
+            .bind(requestLogContext(request))
             .emit(
               code === 'unexpected'
                 ? 'welcome_note.failed'
@@ -275,7 +276,7 @@ export function createSetupHandlers(
           auth.api.beginRegistrationContinuation({ headers, asResponse: true }),
         () =>
           createServerLogger(request.log)
-            .bind({ requestId: request.id })
+            .bind(requestLogContext(request))
             .emit('auth.failed', { source: 'better-auth' }),
       );
       if (continuation !== null && continuation.cookies.length > 0)
@@ -303,7 +304,7 @@ export function createSetupHandlers(
           }),
         () =>
           createServerLogger(request.log)
-            .bind({ requestId: request.id })
+            .bind(requestLogContext(request))
             .emit('auth.failed', { source: 'better-auth' }),
       );
       if (continuation !== null && continuation.cookies.length > 0)

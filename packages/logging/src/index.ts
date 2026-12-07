@@ -1,4 +1,24 @@
 /** Browser-safe structured logging with one typed event catalog. */
+import {
+  logContextFields,
+  parseLogContext,
+  type LogContext,
+} from './context.ts';
+import { redactValue } from './redact.ts';
+
+export {
+  clientKinds,
+  contextAttributes,
+  logContextFields,
+  logContextSchema,
+  parseLogContext,
+  routeGroups,
+  type ClientKind,
+  type LogContext,
+  type LogContextField,
+  type RouteGroup,
+} from './context.ts';
+export { redactText, redactValue, redactedMarker } from './redact.ts';
 
 /** Levels that a sink can route to its transport. */
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
@@ -28,8 +48,8 @@ export type LogEventFields = {
     readonly statusCode: number;
     readonly durationMs: number;
   };
+  /** The operation is a context field of the record. */
   readonly 'http.request.failed': {
-    readonly operationId: string | null;
     readonly errorName: string;
   };
   readonly 'http.readiness.failed': {
@@ -37,13 +57,25 @@ export type LogEventFields = {
     readonly durationMs: number;
   };
   readonly 'http.response.rejected': {
-    readonly operationId: string;
     readonly statusCode: number;
     readonly mediaType: string;
     readonly reason: string;
   };
   readonly 'archive.backend_recovery': { readonly pending: number };
   readonly 'maintenance.failed': { readonly job: MaintenanceJob };
+  /**
+   * One database query failed. The record names the pool and the kind of
+   * the fault, such as a statement timeout, and never the SQL text.
+   */
+  readonly 'database.query_failed': {
+    readonly pool: string;
+    readonly kind: string;
+  };
+  /** One checkout of a pooled connection failed after this wait. */
+  readonly 'database.checkout_failed': {
+    readonly pool: string;
+    readonly waitMs: number;
+  };
   /** One run of a maintenance job completed. It feeds the job metrics. */
   readonly 'maintenance.completed': {
     readonly job: MaintenanceJob;
@@ -119,18 +151,17 @@ export const logEventCatalog = {
     level: 'info',
     fields: ['method', 'url', 'statusCode', 'durationMs'],
   },
-  'http.request.failed': {
-    level: 'error',
-    fields: ['operationId', 'errorName'],
-  },
+  'http.request.failed': { level: 'error', fields: ['errorName'] },
   'http.readiness.failed': { level: 'warn', fields: ['check', 'durationMs'] },
   'http.response.rejected': {
     level: 'error',
-    fields: ['operationId', 'statusCode', 'mediaType', 'reason'],
+    fields: ['statusCode', 'mediaType', 'reason'],
   },
   'archive.backend_recovery': { level: 'warn', fields: ['pending'] },
   'maintenance.failed': { level: 'error', fields: ['job'] },
   'maintenance.completed': { level: 'info', fields: ['job', 'durationMs'] },
+  'database.query_failed': { level: 'warn', fields: ['pool', 'kind'] },
+  'database.checkout_failed': { level: 'warn', fields: ['pool', 'waitMs'] },
   'notifications.health': {
     level: 'info',
     fields: [
@@ -177,12 +208,6 @@ export const logEventCatalog = {
   >
 >;
 
-/** Context that a child logger carries to every record. */
-export type LogContext = {
-  readonly requestId?: string | undefined;
-  readonly actorId?: string | undefined;
-};
-
 /** One complete record. Event fields sit beside the shared fields. */
 export type LogRecord = Readonly<Record<string, unknown>>;
 
@@ -200,15 +225,37 @@ export type Logger = {
   ): void;
 };
 
-/** Builds one logger over a sink. */
+/** Options of one logger. */
+export type LoggerOptions = {
+  /** The time of a record. Tests fix it. */
+  readonly now?: () => string;
+  /**
+   * The context of the work that runs now, read at each record. A server
+   * reads it from the request or the job, so no call site binds it.
+   */
+  readonly ambient?: () => LogContext;
+};
+
+/**
+ * Builds one logger over a sink.
+ *
+ * Each record holds the event, its level, its time, the context fields and
+ * the catalogued fields of its event, in that order. A bound context wins
+ * over the ambient one. Every context passes the schema and every string
+ * field passes the redaction step, so no call site can skip either.
+ */
 export function createLogger(
   sink: LogSink,
-  now: () => string = () => new Date().toISOString(),
+  options: LoggerOptions = {},
   context: LogContext = {},
 ): Logger {
+  const now = options.now ?? (() => new Date().toISOString());
   return {
     bind(bound): Logger {
-      return createLogger(sink, now, { ...context, ...bound });
+      return createLogger(sink, options, {
+        ...context,
+        ...parseLogContext(bound),
+      });
     },
     emit(event, fields): void {
       const definition = logEventCatalog[event];
@@ -218,11 +265,16 @@ export function createLogger(
         level: definition.level,
         time: now(),
       };
-      if (context.requestId !== undefined)
-        record['requestId'] = context.requestId;
-      if (context.actorId !== undefined) record['actorId'] = context.actorId;
+      const merged = {
+        ...parseLogContext(options.ambient?.() ?? {}),
+        ...context,
+      };
+      for (const field of logContextFields) {
+        const value = merged[field];
+        if (value !== undefined) record[field] = value;
+      }
       for (const name of definition.fields) {
-        if (name in supplied) record[name] = supplied[name];
+        if (name in supplied) record[name] = redactValue(supplied[name]);
       }
       sink.write(record);
     },

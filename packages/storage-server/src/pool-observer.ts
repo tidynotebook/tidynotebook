@@ -85,7 +85,10 @@ const noop: PoolObserver = {
 };
 
 let current: PoolObserver = noop;
-const live = new Map<pg.Pool, { readonly name: PoolName; readonly max: number }>();
+const live = new Map<
+  pg.Pool,
+  { readonly name: PoolName; readonly max: number }
+>();
 
 /** Sets the observer of every pool of this process, or `null` for none. */
 export function setPoolObserver(observer: PoolObserver | null): void {

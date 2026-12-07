@@ -571,6 +571,28 @@ Each request log holds the request ID, the method, the address with secrets
 removed, the status and the duration. It holds no header, cookie, credential,
 request body, note text, search text or query value.
 
+Every record also holds the context of its request or job, when it is known:
+
+| Field         | What it holds                                                                  |
+| ------------- | ------------------------------------------------------------------------------ |
+| `requestId`   | The request ID.                                                                |
+| `accountId`   | The identifier of the signed-in account. It is not the email address.          |
+| `workspaceId` | The identifier of the workspace that the address names.                        |
+| `operationId` | The name of the API operation.                                                 |
+| `routeGroup`  | The group of the route, such as `api_read`, `sync`, `mcp`, `auth` or `health`. |
+| `clientKind`  | How the caller connected: `web`, `api_key`, `mcp`, `operator` or `job`.        |
+| `jobName`     | The name of the maintenance job that wrote the record.                         |
+| `release`     | The source commit of the image.                                                |
+| `traceId`     | The trace of the request, when a telemetry SDK is active.                      |
+
+A field with a value of the wrong form is left out. The server replaces an
+email address, a bearer token, a JSON web token or a long secret in any text
+field with `[redacted]`.
+
+A failed database query writes `database.query_failed` with the pool and the
+kind of fault, such as `statement_timeout` or `lock_timeout`. It holds no SQL
+text. A failed connection checkout writes `database.checkout_failed`.
+
 Both Compose services use the `json-file` driver with rotation.
 `NOTESAPP_LOG_MAX_SIZE` and `NOTESAPP_LOG_MAX_FILE` in `.env` set the size of
 one file and the number of files that are kept.

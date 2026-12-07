@@ -6,6 +6,7 @@
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createServerLogger } from './logging.ts';
+import { requestLogContext } from './log-context.ts';
 
 /**
  * The address prefixes whose remainder is a secret.
@@ -76,7 +77,7 @@ export function attachRequestLogging(app: FastifyInstance): void {
         ? Number(process.hrtime.bigint() - request.startTime) / 1_000_000
         : 0;
 
-      logger.bind({ requestId: request.id }).emit('http.request.completed', {
+      logger.bind(requestLogContext(request)).emit('http.request.completed', {
         method: request.method,
         url: redactUrl(request.url),
         statusCode: reply.statusCode,

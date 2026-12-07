@@ -6,6 +6,7 @@ import {
   type LogRecord,
   type LogSink,
 } from '@notesapp/logging';
+import { currentLogContext } from './log-context.ts';
 
 /** Reads the fixed level from one complete shared record. */
 function recordLevel(record: LogRecord): 'debug' | 'info' | 'warn' | 'error' {
@@ -24,7 +25,9 @@ const recordObservers = new Set<(record: LogRecord) => void>();
  * sees each record before the Pino level filter, so a metric that counts a
  * debug event still counts at the `info` level.
  */
-export function observeRecords(observer: (record: LogRecord) => void): () => void {
+export function observeRecords(
+  observer: (record: LogRecord) => void,
+): () => void {
   recordObservers.add(observer);
   return () => {
     recordObservers.delete(observer);
@@ -52,7 +55,7 @@ export function createServerLogger(transport: FastifyBaseLogger): Logger {
       else transport.debug(payload);
     },
   };
-  return createLogger(sink);
+  return createLogger(sink, { ambient: currentLogContext });
 }
 
 /** A content-free name for an unknown failure. */
