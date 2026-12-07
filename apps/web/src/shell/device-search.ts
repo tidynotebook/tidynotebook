@@ -3,7 +3,7 @@ import type { LocalChange, LocalSearchFile } from '@notesapp/sync';
 import {
   staleness,
   type DeviceSearchMessage,
-  type DeviceSearchReply,
+  type DeviceSearchOutput,
 } from './device-search-protocol.ts';
 import DeviceSearchWorker from './device-search-worker.ts?worker';
 
@@ -55,6 +55,17 @@ const waiting = new Map<
   }
 >();
 
+const warmListeners = new Set<() => void>();
+
+/**
+ * Calls `listener` when the worker parsed every note after an answer that
+ * could skip a note, so the caller can search again.
+ */
+export function onDeviceSearchWarmed(listener: () => void): () => void {
+  warmListeners.add(listener);
+  return () => warmListeners.delete(listener);
+}
+
 function stopWorker(): void {
   worker?.terminate();
   worker = null;
@@ -74,7 +85,11 @@ function post(message: DeviceSearchMessage): boolean {
       return false;
     }
     worker = new DeviceSearchWorker();
-    worker.onmessage = (event: MessageEvent<DeviceSearchReply>) => {
+    worker.onmessage = (event: MessageEvent<DeviceSearchOutput>) => {
+      if (event.data.type === 'warmed') {
+        for (const listener of warmListeners) listener();
+        return;
+      }
       const entry = waiting.get(event.data.id);
       waiting.delete(event.data.id);
       entry?.resolve(event.data.hits);

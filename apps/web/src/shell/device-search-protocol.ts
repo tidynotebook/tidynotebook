@@ -21,9 +21,18 @@ export type DeviceSearchQuery = {
 export type DeviceSearchMessage = DeviceSearchSync | DeviceSearchQuery;
 
 export type DeviceSearchReply = {
+  readonly type: 'hits';
   readonly id: number;
   readonly hits: readonly SearchHit[];
 };
+
+/**
+ * The worker parsed every note after it answered a query before the end of
+ * its warm up, so a query again finds the notes that the answer skipped.
+ */
+export type DeviceSearchWarmed = { readonly type: 'warmed' };
+
+export type DeviceSearchOutput = DeviceSearchReply | DeviceSearchWarmed;
 
 /**
  * What one committed change of the device makes stale in the worker.

@@ -227,18 +227,6 @@ await test('a query parses a bounded number of notes and each revision once', ()
   assert.equal(cache.parses(), 5000);
 });
 
-await test('a query with no bound of parses reads every note at once', () => {
-  const files = workspace(5000);
-  const cache = createReadableCache();
-  assert.deepEqual(
-    searchLocal('note 04999', files, cache, Number.POSITIVE_INFINITY).map(
-      (hit) => hit.fileId,
-    ),
-    ['file-4999'],
-  );
-  assert.equal(cache.parses(), 5000);
-});
-
 await test('a query that matches every note stops at the limit of its answer', () => {
   const files = workspace(5000);
   const cache = createReadableCache();

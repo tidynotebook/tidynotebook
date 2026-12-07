@@ -2,6 +2,7 @@ import { createReadableCache, searchLocal } from '@notesapp/sync';
 import type { LocalSearchFile } from '@notesapp/sync';
 import type {
   DeviceSearchMessage,
+  DeviceSearchOutput,
   DeviceSearchReply,
 } from './device-search-protocol.ts';
 
@@ -13,14 +14,15 @@ const files = new Map<string, LocalSearchFile>();
 const cache = createReadableCache();
 let ordered: readonly LocalSearchFile[] = [];
 let warming: ReturnType<typeof setTimeout> | null = null;
+/** True when a query was answered before the warm up parsed every note. */
+let answeredEarly = false;
 
 /** How many notes one step of the warm up parses before a query can run. */
 const warmStep = 32;
 
 /**
  * Parses the notes that the cache does not hold yet, a step at a time, so
- * the first queries of a large workspace find every note and a query that
- * arrives waits for one step at the most.
+ * a query that arrives waits for one step at the most.
  */
 function warm(from: number): void {
   warming = null;
@@ -35,6 +37,14 @@ function warm(from: number): void {
     }
   }
   if (at < ordered.length) warming = setTimeout(() => warm(at), 0);
+  else if (answeredEarly) {
+    answeredEarly = false;
+    post({ type: 'warmed' });
+  }
+}
+
+function post(output: DeviceSearchOutput): void {
+  self.postMessage(output);
 }
 
 /** Takes one message of the page: a change to the notes, or a query. */
@@ -52,15 +62,18 @@ export default function handleDeviceSearch(
     warm(0);
     return null;
   }
-  // A parse here does not block the page, so a query reads every note that
-  // the warm up did not reach yet, and a first query misses none.
+  // A query parses a bounded number of notes, so it answers at once. Before
+  // the end of the warm up its answer can skip a note, and the warm up then
+  // tells the page to ask again.
+  if (warming !== null) answeredEarly = true;
   return {
+    type: 'hits',
     id: message.id,
-    hits: searchLocal(message.query, ordered, cache, Number.POSITIVE_INFINITY),
+    hits: searchLocal(message.query, ordered, cache),
   };
 }
 
 self.onmessage = (event: MessageEvent<DeviceSearchMessage>): void => {
   const reply = handleDeviceSearch(event.data);
-  if (reply !== null) self.postMessage(reply);
+  if (reply !== null) post(reply);
 };

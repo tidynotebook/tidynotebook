@@ -178,6 +178,21 @@ function useContentHits(
     [query, store, accountId, workspaceId],
   );
   const [answer, setAnswer] = useState<ContentSearchAnswer | null>(null);
+  const [warmed, setWarmed] = useState(0);
+
+  useEffect(() => {
+    if (store === null || accountId === null) return;
+    let stop: (() => void) | null = null;
+    let closed = false;
+    void loadDeviceSearch().then(({ onDeviceSearchWarmed }) => {
+      if (closed) return;
+      stop = onDeviceSearchWarmed(() => setWarmed((count) => count + 1));
+    });
+    return () => {
+      closed = true;
+      stop?.();
+    };
+  }, [store, accountId]);
 
   useEffect(() => {
     const needle = query.trim();
@@ -214,7 +229,9 @@ function useContentHits(
       search.cancel();
       controller.abort();
     };
-  }, [query, store, accountId, workspaceId, request]);
+    // `warmed` asks again once the device has read every note, and the
+    // answer of the same request replaces the one that skipped a note.
+  }, [query, store, accountId, workspaceId, request, warmed]);
 
   const current = currentContentSearch(request, answer);
   return {
