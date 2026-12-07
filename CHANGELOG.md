@@ -9,12 +9,15 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
+- Choose what opens first in **Settings > General > Open first**: **Today in Tasks**, **Today's daily note** or **All notes**. The choice belongs to the account. The API accepts it as `startView` in the account preferences.
 - Give each workspace a mark: one or two letters from its name on a colour from the theme. Owners and admins can set other letters, an emoji, or another colour in **Edit workspace**. The workspace switcher shows a search field when the account has six or more workspaces. ([PR 856](https://github.com/tidynotebook/tidynotebook/pull/856))
 
 ### Changed
 
 - Show the source link of a task as a **Source** row in the task details, with the site name and an external link icon. Edit or remove the link with its edit button, or add one with **Add source link** in the task actions.
 - Remove the item count beside the page title of task lists and **All notes**, and beside task section headings.
+- Move **Time zone** from the Tasks settings to the new **General** page, next to **Open first**.
+- Remove the **Open today's note when the app opens** switch from the Daily notes settings. **Open first** replaces it. An account that has not chosen a start view keeps the stored switch value of each workspace.
 
 ### Fixed
 
@@ -25,6 +28,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Operator changes
 
 - Apply migration `0074` to reach schema 75 before starting the new Core replicas. The migration adds two nullable columns to `workspaces` and changes no existing row. Core v0.35.12 can continue to serve on schema 75 during the rollout. To roll back, redeploy the v0.35.12 image and leave the database on schema 75. ([PR 856](https://github.com/tidynotebook/tidynotebook/pull/856))
+- Apply migration `0075` to reach schema 76 before starting the new Core replicas. The migration adds a nullable `start_view` column to `account_preferences`. The previous Core can continue to serve on schema 76 during the rollout and leaves the column unchanged. To roll back, redeploy the previous image and leave the database on schema 76.
 
 ## 0.35.12 - 2026-12-08
 

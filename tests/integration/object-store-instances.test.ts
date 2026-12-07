@@ -67,6 +67,7 @@ import {
   openFileObjectStore,
   provisionAccounts,
   provisionWorkspace,
+  requiredSchemaVersion,
   runMigrations,
   testAuthPassword,
   testRuntimePassword,
@@ -1491,7 +1492,7 @@ await test('a deleted workspace scan resumes for a former member and keeps other
 // Set NOTESAPP_TEST_ROLLOUT_NETWORK to the network of the local Compose test stack.
 const rolloutNetwork = process.env.NOTESAPP_TEST_ROLLOUT_NETWORK;
 await test(
-  'the v0.35.10 image serves archive requests on schema 73',
+  'the v0.35.10 image serves archive requests on the current schema',
   {
     skip:
       rolloutNetwork === undefined
@@ -1591,7 +1592,7 @@ await test(
     try {
       assert.deepEqual(
         await schema.query('select notesapp_schema_version() as version'),
-        [{ version: 73 }],
+        [{ version: requiredSchemaVersion }],
       );
     } finally {
       await schema.close();

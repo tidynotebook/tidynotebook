@@ -85,6 +85,7 @@ import {
   WorkspaceMemberLimitExceeded,
   accountStates,
   defaultSpellCheck,
+  startViews,
   defaultTaskPreferences,
   importedFamilyOf,
   installationRoles,
@@ -343,6 +344,7 @@ type PreferenceRow = {
   theme: string | null;
   theme_family: string | null;
   spell_check: boolean | null;
+  start_view: string | null;
   time_zone: string | null;
   time_zone_automatic: boolean | null;
   automatic_reminder_minutes: number | null;
@@ -352,7 +354,7 @@ type PreferenceRow = {
   task_preference_version: number | null;
 };
 
-const preferenceColumns = `p.theme, p.theme_family, p.spell_check, p.time_zone,
+const preferenceColumns = `p.theme, p.theme_family, p.spell_check, p.start_view, p.time_zone,
   p.time_zone_automatic, p.automatic_reminder_minutes, p.task_all_workspaces,
   p.task_list_sorts, p.task_show_name, p.task_preference_version`;
 
@@ -361,6 +363,7 @@ function storedPreferences(row: PreferenceRow | undefined): Preferences {
     appearance: asAppearance(row?.theme ?? 'system'),
     themeFamily: asThemeFamily(row?.theme_family ?? defaultThemeFamily),
     spellCheck: row?.spell_check ?? defaultSpellCheck,
+    startView: startViews.find((view) => view === row?.start_view) ?? null,
     tasks:
       row?.task_preference_version == null
         ? defaultTaskPreferences
@@ -952,7 +955,7 @@ export function openIdentityStore(
           `update account_preferences set theme=$2, theme_family=$3, spell_check=$4,
             time_zone=$5, time_zone_automatic=$6, automatic_reminder_minutes=$7,
             task_all_workspaces=$8, task_show_name=$9, task_list_sorts=$10,
-            updated_at=now() where account_id=$1`,
+            start_view=$11, updated_at=now() where account_id=$1`,
           [
             accountId,
             preferences.appearance,
@@ -964,6 +967,7 @@ export function openIdentityStore(
             preferences.tasks.allWorkspaces,
             preferences.tasks.showTaskName,
             preferences.tasks.listSorts,
+            preferences.startView,
           ],
         );
         return true;
