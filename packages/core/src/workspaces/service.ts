@@ -17,6 +17,7 @@ import { actionsForRole, authorize } from '../identity/actor.ts';
 import { fail, ok, type Result } from '../files/model.ts';
 import { pageSize } from '../files/read.ts';
 import { holdsFamily, settingsOf } from './themes.ts';
+import { customIconPart, type WorkspaceIcon } from './icon.ts';
 import type {
   AccountOwnStanding,
   AccountSettings,
@@ -155,6 +156,38 @@ export function updateWorkspace(
       name,
       role: allowed.value,
       personal: described?.personal ?? false,
+      ...customIconPart(described?.icon),
+    });
+  });
+}
+
+/**
+ * Stores the custom mark of a workspace for its owner or an admin.
+ *
+ * The caller passes letters that `normalizeWorkspaceIconText` has accepted. A
+ * null member clears that part, so the default shows again.
+ */
+export function updateWorkspaceIcon(
+  store: WorkspaceAdminStore,
+  actor: Actor,
+  workspaceId: string,
+  icon: WorkspaceIcon,
+): Promise<Result<WorkspaceSummary>> {
+  return store.workspace(actor, workspaceId, async (tx) => {
+    const role = await tx.role(actor.accountId);
+    const allowed = permit(actor, workspaceId, role, 'write');
+    if (!allowed.ok) return fail<WorkspaceSummary>(allowed.error.code);
+    if (role !== 'owner' && role !== 'admin')
+      return fail<WorkspaceSummary>('forbidden');
+    await tx.setIcon(icon);
+    const described = await tx.describe();
+    if (described === null) return fail<WorkspaceSummary>('not_found');
+    return ok({
+      workspaceId,
+      name: described.name,
+      role: allowed.value,
+      personal: described.personal,
+      ...customIconPart(described.icon),
     });
   });
 }

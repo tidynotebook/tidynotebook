@@ -5,12 +5,10 @@ import {
   type LocalStore,
 } from '@notesapp/sync';
 import {
-  freeNamedPath,
   freeNotePath,
   newNoteDraft,
   newNoteTemplateText,
 } from '../../lib/new-note-draft.ts';
-import { cleanNoteBaseName } from '../../lib/note-name.ts';
 
 export async function writeNewNote(
   store: LocalStore,
@@ -39,8 +37,6 @@ export async function createWorkspaceNote(input: {
   readonly accountId: string;
   readonly workspaceId: string;
   readonly folder: string;
-  readonly template: string | undefined;
-  readonly name: string | undefined;
   readonly exactPath: string | undefined;
 }): Promise<
   | {
@@ -50,18 +46,13 @@ export async function createWorkspaceNote(input: {
     }
   | { readonly error: string }
 > {
-  const { store, accountId, workspaceId, folder, template, name, exactPath } =
-    input;
+  const { store, accountId, workspaceId, folder, exactPath } = input;
   // Queued changes and kept text can also reserve a note's name (record 0184).
   const held = await store
     .listHeldPaths(accountId, workspaceId)
     .catch(() => []);
   const taken = held.map((entry) => entry.path);
-  const path =
-    exactPath ??
-    (name === undefined
-      ? freeNotePath(taken, folder)
-      : freeNamedPath(taken, folder, cleanNoteBaseName(name)));
+  const path = exactPath ?? freeNotePath(taken, folder);
   if (
     exactPath !== undefined &&
     taken.some((entry) => entry.toLowerCase() === path.toLowerCase())
@@ -82,7 +73,7 @@ export async function createWorkspaceNote(input: {
       accountId,
       workspaceId,
       path,
-      template,
+      undefined,
     );
     return { fileId, path, created: true };
   } catch (failure: unknown) {

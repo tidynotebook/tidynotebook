@@ -1,5 +1,5 @@
 {
-  "id": "4cbc77b8-0f82-48a8-84f8-1ed61e08d137",
+  "id": "eadbdba7-8eb0-4c5c-96ab-38cb33a430b2",
   "prevId": "032a4867-0d6e-4833-a350-1cbe5e5764eb",
   "version": "7",
   "dialect": "postgresql",
@@ -416,12 +416,6 @@
           "notNull": true,
           "default": true
         },
-        "start_view": {
-          "name": "start_view",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -445,12 +439,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "account_preferences_start_view_check": {
-          "name": "account_preferences_start_view_check",
-          "value": "\"account_preferences\".\"start_view\" IN ('tasks', 'daily-note', 'notes')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.account_themes": {
@@ -7347,6 +7336,18 @@
           "notNull": true,
           "default": false
         },
+        "icon_text": {
+          "name": "icon_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "icon_color": {
+          "name": "icon_color",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -7360,7 +7361,16 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "workspaces_icon_text_check": {
+          "name": "workspaces_icon_text_check",
+          "value": "\"workspaces\".\"icon_text\" IS NULL OR char_length(\"workspaces\".\"icon_text\") BETWEEN 1 AND 16"
+        },
+        "workspaces_icon_color_check": {
+          "name": "workspaces_icon_color_check",
+          "value": "\"workspaces\".\"icon_color\" IS NULL OR \"workspaces\".\"icon_color\" IN ('neutral', 'violet', 'blue', 'amber', 'rose', 'green', 'indigo')"
+        }
+      },
       "isRLSEnabled": false
     }
   },

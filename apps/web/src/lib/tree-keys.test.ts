@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { treeKeyIntent, type TreeKey } from './tree-keys.ts';
+import {
+  treeKeyIntent,
+  treeShortcuts,
+  type TreeKey,
+  type TreeKeyIntent,
+} from './tree-keys.ts';
 
 /** One key press with no modifier unless the case names one. */
 function press(key: string, modifiers: Partial<TreeKey> = {}): TreeKey {
@@ -66,4 +71,62 @@ await test('a key the tree does not own is left alone', () => {
   assert.equal(treeKeyIntent(press('x')), null);
   assert.equal(treeKeyIntent(press('ArrowDown', { altKey: true })), null);
   assert.equal(treeKeyIntent(press('p', { ctrlKey: true })), null);
+});
+
+/** The key value of the browser for each key name of the table. */
+const keyValues: Readonly<Record<string, string>> = {
+  'Up arrow': 'ArrowUp',
+  'Down arrow': 'ArrowDown',
+  'Left arrow': 'ArrowLeft',
+  'Right arrow': 'ArrowRight',
+  Space: ' ',
+  Menu: 'ContextMenu',
+  A: 'a',
+};
+
+/** The key presses that one key line of the table writes. */
+function pressesOf(line: string): TreeKey[] {
+  return line
+    .split('Cmd or Ctrl')
+    .join('Mod')
+    .split(' or ')
+    .map((alternative) => {
+      const keys = alternative.split(' + ');
+      const key = keys.at(-1) ?? '';
+      return press(keyValues[key] ?? key, {
+        shiftKey: keys.includes('Shift'),
+        ctrlKey: keys.includes('Mod'),
+        metaKey: keys.includes('Cmd'),
+      });
+    });
+}
+
+await test('every key of the shortcut table runs a tree intent, and every intent is listed', () => {
+  const listed = new Set<TreeKeyIntent>();
+  for (const row of treeShortcuts)
+    for (const line of [row.keys, row.apple ?? row.keys])
+      for (const key of pressesOf(line)) {
+        const intent = treeKeyIntent(key);
+        assert.notEqual(intent, null, `${row.description}: ${line}`);
+        if (intent !== null) listed.add(intent);
+      }
+  const intents: readonly TreeKeyIntent[] = [
+    'next',
+    'previous',
+    'first',
+    'last',
+    'extend-next',
+    'extend-previous',
+    'expand',
+    'collapse',
+    'activate',
+    'toggle-select',
+    'select-all',
+    'clear',
+    'rename',
+    'menu',
+    'trash',
+  ];
+  assert.deepEqual([...listed].sort(), [...intents].sort());
+  assert.ok(treeShortcuts.some((row) => row.keys === 'F2'));
 });

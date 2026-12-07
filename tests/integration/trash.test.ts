@@ -10,6 +10,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import pg from 'pg';
 import {
   configureClient,
   createFile,
@@ -18,6 +19,7 @@ import {
   listDeletedFiles,
   listFiles,
   listWorkspaces,
+  previewPurge,
   purgeFiles,
   restoreFile,
   signInWithPassword,
@@ -40,7 +42,7 @@ import {
   openIdentityStore,
   openWorkspaceStore,
 } from '@notesapp/storage-server';
-import { createDisposableDatabase } from './support/database.ts';
+import { createDisposableDatabase, openSession } from './support/database.ts';
 import { startTestServer } from './support/server.ts';
 
 function responseOf(response: Response | undefined): Response {
@@ -348,6 +350,124 @@ await test('one purge removes all selected notes from the trash', async () => {
     ),
     false,
   );
+});
+
+await test('a purge keeps the text that another note shares', async () => {
+  // Two notes with the same text store one content row under one digest.
+  const text = `# Shared\n\n${'the same words '.repeat(4000)}\n`;
+  const gone = await makeNote(`trash/${randomUUID()}.md`, text);
+  const kept = await makeNote(`trash/${randomUUID()}.md`, text);
+  await removeNote(gone.fileId, gone.tag);
+
+  const usage = async (): Promise<number> => {
+    const session = await openSession(database.migrationUrl);
+    try {
+      const rows = await session.query<{ bytes: string }>(
+        'select bytes_used::text as bytes from workspace_usage where workspace_id = $1',
+        [workspaceId],
+      );
+      return Number(rows[0]?.bytes ?? 0);
+    } finally {
+      await session.close();
+    }
+  };
+  const before = await usage();
+
+  const purged = await purgeFiles({
+    headers,
+    path: { workspaceId },
+    body: { mutationId: randomUUID(), fileIds: [gone.fileId] },
+  });
+  assert.equal(purged.error, undefined, JSON.stringify(purged.error));
+
+  const current = await getFile({
+    headers,
+    path: { workspaceId, fileId: kept.fileId },
+  });
+  assert.equal(current.data?.head?.text, text);
+  // Only the overhead of the purged revisions goes, not the shared text.
+  const freed = before - (await usage());
+  assert.ok(freed > 0 && freed < Buffer.byteLength(text), String(freed));
+});
+
+// In a large workspace one purge call can pass the 850 ms limit of a standard
+// request.
+await test('a purge that takes longer than a standard statement still deletes the notes', async (t) => {
+  const first = await makeNote(`trash/${randomUUID()}.md`, '# Slow one\n');
+  const second = await makeNote(`trash/${randomUUID()}.md`, '# Slow two\n');
+  await removeNote(first.fileId, first.tag);
+  await removeNote(second.fileId, second.tag);
+
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let slowed = false;
+  const slowPurge = t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = args[0];
+      if (typeof sql === 'string' && sql.includes('notesapp_purge_files(')) {
+        slowed = true;
+        args[0] = `${sql}, pg_sleep(1.1)`;
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const purged = await purgeFiles({
+    headers,
+    path: { workspaceId },
+    body: {
+      mutationId: randomUUID(),
+      fileIds: [first.fileId, second.fileId],
+    },
+  });
+  slowPurge.mock.restore();
+
+  assert.equal(slowed, true);
+  assert.equal(purged.error, undefined, JSON.stringify(purged.error));
+  assert.deepEqual(
+    new Set(purged.data?.purgedFileIds),
+    new Set([first.fileId, second.fileId]),
+  );
+  const remaining = await trash();
+  assert.equal(
+    remaining.some(
+      (file) => file.fileId === first.fileId || file.fileId === second.fileId,
+    ),
+    false,
+  );
+});
+
+await test('a purge preview that takes longer than a standard statement still answers', async (t) => {
+  const note = await makeNote(`trash/${randomUUID()}.md`, '# Slow preview\n');
+  await removeNote(note.fileId, note.tag);
+
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let slowed = false;
+  const slowPreview = t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = args[0];
+      if (typeof sql === 'string' && sql.includes('notesapp_preview_purge(')) {
+        slowed = true;
+        args[0] = `${sql}, pg_sleep(1.1)`;
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const preview = await previewPurge({
+    headers,
+    path: { workspaceId },
+    body: { fileIds: [note.fileId] },
+  });
+  slowPreview.mock.restore();
+
+  assert.equal(slowed, true);
+  assert.equal(preview.error, undefined, JSON.stringify(preview.error));
+  assert.deepEqual(preview.data?.fileIds, [note.fileId]);
+  assert.equal(preview.data?.canPurge, true);
 });
 
 await test('a live note cannot be restored', async () => {

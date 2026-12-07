@@ -152,9 +152,9 @@ format cannot make a name, the form says what to change.
 
 ## Templates
 
-**Templates folder** is the folder that holds your templates. **New note from
-template** and **Insert from template** in
-the command palette lists the notes in this folder and in its subfolders. The
+**Templates folder** is the folder that holds your templates. **Insert from
+template** in the command palette lists the notes in this folder and in its
+subfolders. The
 line under the field states how many templates the folder holds.
 
 This setting applies to the workspace that you have open, and it follows you to
