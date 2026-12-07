@@ -223,11 +223,15 @@ function TaskListContent({
     const key = restoreRowFocus.current;
     if (editingRow !== null || key === null) return;
     restoreRowFocus.current = null;
-    document
-      .querySelector<HTMLButtonElement>(
-        `[data-task-row="${CSS.escape(key)}"] button[data-task-list-row]`,
-      )
-      ?.focus();
+    const row = document.querySelector<HTMLButtonElement>(
+      `[data-task-row="${CSS.escape(key)}"] button[data-task-list-row]`,
+    );
+    const heading = document.querySelector<HTMLElement>('main h1');
+    if (row) row.focus();
+    else if (heading) {
+      heading.tabIndex = -1;
+      heading.focus();
+    }
   }, [editingRow]);
   const completionContext = useMemo<TaskCompletionContext>(
     () => ({ intent: null, flush: null }),
@@ -1005,7 +1009,14 @@ function TaskListContent({
                     !taskReadOnly(task)
                   ) {
                     const closeEditor = (restoreFocus: boolean) => {
-                      restoreRowFocus.current = restoreFocus ? rowKey : null;
+                      // An empty key is a task that left the list: the
+                      // heading takes the focus in place of its row.
+                      const left = restoreRowFocus.current === '';
+                      restoreRowFocus.current = !restoreFocus
+                        ? null
+                        : left
+                          ? ''
+                          : rowKey;
                       setEditingRow(null);
                     };
                     return (
@@ -1033,8 +1044,8 @@ function TaskListContent({
                           close={closeEditor}
                           existing={{
                             task,
-                            update: (fields, revision) =>
-                              update(
+                            update: async (fields, revision) => {
+                              const saved = await update(
                                 task,
                                 {
                                   kind: 'edit',
@@ -1044,7 +1055,35 @@ function TaskListContent({
                                     : {}),
                                 },
                                 revision,
-                              ),
+                              );
+                              const destination =
+                                saved &&
+                                taskDestination(
+                                  {
+                                    ...task,
+                                    due:
+                                      fields.due === undefined
+                                        ? task.due
+                                        : fields.due,
+                                    assigneeId:
+                                      fields.assigneeId === undefined
+                                        ? task.assigneeId
+                                        : fields.assigneeId,
+                                  },
+                                  list.id,
+                                  scope.all ? null : workspaceId,
+                                  accountId,
+                                  Date.now(),
+                                  view.zoneOf,
+                                );
+                              if (destination) {
+                                restoreRowFocus.current = '';
+                                setChangeMessage({
+                                  text: `Moved to ${destination.label}.`,
+                                });
+                              }
+                              return saved;
+                            },
                           }}
                         />
                       </Suspense>
