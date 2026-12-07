@@ -6,6 +6,7 @@ import type { LiveRooms } from './live-rooms.ts';
  * `tests/integration/sync-notices.test.ts`.
  */
 import assert from 'node:assert/strict';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import test from 'node:test';
 import type { StreamSocket } from '../plugins/websocket.ts';
 import { defaultNoticeBounds, type NoticeBounds } from './bounds.ts';
@@ -627,6 +628,50 @@ await test('the log names reasons and no identifier', async () => {
   const text = log.join('\n');
   for (const secret of [account, first, 'session-1'])
     assert.equal(text.includes(secret), false, secret);
+});
+
+await test('a stream reports in the context of its own request', async () => {
+  const requests = new AsyncLocalStorage<string>();
+  const records: string[] = [];
+  const note = (what: string) => () => {
+    records.push(`${what} ${requests.getStore() ?? 'none'}`);
+  };
+  const listener = new FakeListener();
+  const target = createNoticeGateway({
+    stores: new FakeStores().stores,
+    listener: (events) => {
+      listener.events = events;
+      return { listening: () => listener.listening, close: () => Promise.resolve() };
+    },
+    bounds: defaultNoticeBounds,
+    log: {
+      opened: note('opened'),
+      closed: note('closed'),
+      refused: note('refused'),
+      listenerLost: note('lost'),
+      listenerRestored: note('restored'),
+    },
+  });
+  target.start();
+  try {
+    await settle();
+    const socket = await requests.run('first', () => openStream(target));
+    await requests.run('second', async () => {
+      // Another request's work closes the first stream, and a listener gap
+      // starts and ends inside it.
+      socket.closeByClient();
+      listener.lose();
+      listener.restore();
+    });
+    assert.deepEqual(records, [
+      'opened first',
+      'closed first',
+      'lost none',
+      'restored none',
+    ]);
+  } finally {
+    await target.close();
+  }
 });
 
 await test('the largest valid subscription frame fits the frame bound', () => {
