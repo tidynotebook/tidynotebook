@@ -20,7 +20,6 @@ const boundaries = new Set([
   '../../shell/files.js',
   '../../shell/now.js',
   '../../shell/document-title.js',
-  '../templates/new-from-template.js',
   './new-note.js',
 ]);
 const hooks = registerHooks({
@@ -63,7 +62,7 @@ await test('All notes lists notes from every folder without a folder section', (
     assert.match(html, /nested-note/);
     assert.match(html, /direct-note/);
     assert.match(html, /New note/);
-    assert.match(html, /Use template/);
+    assert.doesNotMatch(html, /From template/);
     assert.doesNotMatch(html, /aria-label="Folders"/);
     assert.doesNotMatch(html, /Folder actions/);
   } finally {
