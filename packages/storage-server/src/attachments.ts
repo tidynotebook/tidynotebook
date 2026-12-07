@@ -205,6 +205,36 @@ export type AttachmentStore = {
 };
 
 /** The bytes of one accepted attachment revision, and what names them. */
+/** How often an open attachment stream checks that its reader still has access. */
+export const attachmentAccessRecheckMs = 5_000;
+
+/**
+ * Ends a stream when its reader loses access, for example when the workspace
+ * is deleted or the link is revoked while the bytes are on their way. A check
+ * that fails for another reason leaves the stream open.
+ */
+function endOnLostAccess(
+  stream: Readable,
+  workspaceId: string,
+  stillAllowed: () => Promise<boolean>,
+): void {
+  let checking = false;
+  const timer = setInterval(() => {
+    if (checking) return;
+    checking = true;
+    stillAllowed()
+      .then((allowed) => {
+        if (!allowed)
+          stream.destroy(new WorkspaceUnavailableError(workspaceId));
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        checking = false;
+      });
+  }, attachmentAccessRecheckMs).unref();
+  stream.once('close', () => clearInterval(timer));
+}
+
 export type AttachmentBytes = {
   readonly stream: Readable;
   readonly size: bigint;
@@ -880,8 +910,17 @@ export function openAttachmentStore(
         if (error instanceof WorkspaceUnavailableError) return null;
         throw error;
       } finally {
-        if (deliver) bytes.stream.off('error', rememberFailure);
-        else bytes.stream.destroy();
+        if (deliver) {
+          bytes.stream.off('error', rememberFailure);
+          endOnLostAccess(bytes.stream, workspaceId, () =>
+            withClient(actor, workspaceId, () => Promise.resolve(true), {
+              readOnly: true,
+            }).catch((error: unknown) => {
+              if (error instanceof WorkspaceUnavailableError) return false;
+              throw error;
+            }),
+          );
+        } else bytes.stream.destroy();
       }
     },
 
@@ -937,7 +976,17 @@ export function openAttachmentStore(
       } finally {
         client.release();
       }
-      return openRevisionBytes(workspaceId, revision);
+      const bytes = await openRevisionBytes(workspaceId, revision);
+      if (bytes !== null)
+        endOnLostAccess(bytes.stream, workspaceId, async () => {
+          const link = await pool.query<{ workspace_id: string }>(
+            `select workspace_id from public.notesapp_publication_by_token($1)
+              where revoked_at is null and (expires_at is null or expires_at > now())`,
+            [tokenDigest],
+          );
+          return link.rows[0]?.workspace_id === workspaceId;
+        });
+      return bytes;
     },
 
     async reclaimAttachments(now: Date): Promise<number> {
