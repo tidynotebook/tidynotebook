@@ -246,3 +246,10 @@ await test('no event field has the name of a context field', () => {
     for (const field of definition.fields)
       assert.equal(field in logContextSchema, false, `${event}.${field}`);
 });
+
+await test('the deploy tool is a client kind of the operator routes', () => {
+  assert.deepEqual(
+    parseLogContext({ routeGroup: 'operator', clientKind: 'deploy' }),
+    { routeGroup: 'operator', clientKind: 'deploy' },
+  );
+});

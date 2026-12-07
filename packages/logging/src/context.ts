@@ -34,6 +34,8 @@ export const clientKinds = [
   'api_key',
   'mcp',
   'operator',
+  // The deploy tool, over the private network.
+  'deploy',
   'anonymous',
   'job',
   'system',
