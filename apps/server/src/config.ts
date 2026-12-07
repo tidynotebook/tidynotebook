@@ -976,6 +976,7 @@ export function loadServerConfig(
       idKey: secretSource(environment, 'NOTESAPP_ANALYTICS_ID_KEY'),
     },
     canonical,
+    hostedPlanDisplay,
   );
   if (!analytics.ok) throw new ConfigError([...analytics.issues]);
   const legal = readLegalDocuments(raw, canonical);

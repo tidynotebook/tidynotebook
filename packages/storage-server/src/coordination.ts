@@ -136,6 +136,12 @@ export type CoordinationHandle = MonthlyUsageStore & {
     limits: readonly { readonly key: string; readonly max: number }[],
     windowMs: number,
   ): Promise<{ readonly admitted: boolean; readonly ttl: number }>;
+  /**
+   * The first time that any process gave each key, in milliseconds. The
+   * first call for a key stores the time of the database. The rows are
+   * attempt counters, so `pruneAttempts` removes them.
+   */
+  firstTimes(keys: readonly string[]): Promise<ReadonlyMap<string, number>>;
   /** Deletes the counters whose window started before `before`. */
   pruneAttempts(before: Date): Promise<number>;
   /**
@@ -679,6 +685,18 @@ export function openCoordination(
       return row === undefined
         ? { admitted: false, ttl: 0 }
         : { admitted: row.admitted, ttl: row.ttl_ms };
+    },
+
+    async firstTimes(keys) {
+      for (const key of keys) checkKey(key);
+      if (keys.length === 0) return new Map();
+      const result = await query<{ key: string; first_at: Date }>(
+        'select key, first_at from notesapp_first_times($1)',
+        [[...keys]],
+      );
+      return new Map(
+        result.rows.map((row) => [row.key, row.first_at.getTime()]),
+      );
     },
 
     async pruneAttempts(before) {

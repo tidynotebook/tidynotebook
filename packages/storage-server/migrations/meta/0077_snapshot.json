@@ -1,5 +1,5 @@
 {
-  "id": "9e642401-b020-4de4-a9aa-ef7abf655551",
+  "id": "b2c304a8-d85e-4162-8b07-e892e8d0aff7",
   "prevId": "eadbdba7-8eb0-4c5c-96ab-38cb33a430b2",
   "version": "7",
   "dialect": "postgresql",
@@ -422,6 +422,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
+        },
+        "usage_analytics_since": {
+          "name": "usage_analytics_since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "updated_at": {
           "name": "updated_at",

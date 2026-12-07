@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createLogger, type LogRecord } from '@notesapp/logging';
 import { defaultAnalyticsPolicy, type AnalyticsPolicy } from '@notesapp/core';
-import { createAnalyticsRecorder, type RecorderOptions } from './recorder.ts';
+import {
+  consentReadTimeoutMs,
+  createAnalyticsRecorder,
+  type RecorderOptions,
+} from './recorder.ts';
 import { pseudonymOf } from './pseudonym.ts';
 import { SinkError, type OutgoingEvent } from './sinks.ts';
 
@@ -11,6 +15,13 @@ const alice = '00000000-0000-4000-8000-000000000001';
 const bob = '00000000-0000-4000-8000-000000000002';
 /** A client time just before the clock of the harness. */
 const clientTime = '2026-12-08T10:14:00.000Z';
+
+/** Every listed account allows analytics, from its start. */
+function allowAll(
+  accountIds: readonly string[],
+): ReadonlyMap<string, number | null> {
+  return new Map(accountIds.map((accountId) => [accountId, null]));
+}
 
 function harness(
   overrides: Partial<RecorderOptions> & {
@@ -35,7 +46,7 @@ function harness(
     },
     allowed: (accountIds) =>
       Promise.resolve(
-        new Set(
+        allowAll(
           accountIds.filter(
             (accountId) => !(overrides.refused ?? []).includes(accountId),
           ),
@@ -224,14 +235,21 @@ await test('a full queue drops new events and counts them', async () => {
 
 function switchable() {
   const refused = new Set<string>();
+  const since = new Map<string, number>();
   const reads: string[][] = [];
-  const allowed: RecorderOptions['allowed'] = (accountIds) => {
+  const timeouts: number[] = [];
+  const allowed: RecorderOptions['allowed'] = (accountIds, read) => {
     reads.push([...accountIds]);
+    timeouts.push(read.timeoutMs);
     return Promise.resolve(
-      new Set(accountIds.filter((accountId) => !refused.has(accountId))),
+      new Map(
+        accountIds
+          .filter((accountId) => !refused.has(accountId))
+          .map((accountId) => [accountId, since.get(accountId) ?? null]),
+      ),
     );
   };
-  return { refused, reads, allowed };
+  return { refused, since, reads, timeouts, allowed };
 }
 
 await test('the choice is read before every attempt and never cached', async () => {
@@ -274,7 +292,7 @@ await test('a choice that cannot be read sends nothing and tries again', async (
     allowed: (accountIds) =>
       fail
         ? Promise.reject(new Error('database down'))
-        : Promise.resolve(new Set(accountIds)),
+        : Promise.resolve(allowAll(accountIds)),
   });
   recorder.capture({ accountId: alice }, 'account.signed_in', {});
   await recorder.flush();
@@ -407,7 +425,8 @@ await test('a client time that is too old drops the event, and one too far ahead
 
 await test('close cuts a consent read that runs past its deadline', async () => {
   const { recorder, sent, logs } = harness({
-    allowed: () => new Promise<ReadonlySet<string>>(() => undefined),
+    allowed: () =>
+      new Promise<ReadonlyMap<string, number | null>>(() => undefined),
   });
   recorder.capture({ accountId: alice }, 'account.signed_in', {});
   void recorder.flush();
@@ -471,4 +490,72 @@ await test('a batch that is sending keeps its place in the bound', async () => {
     ),
   );
   await recorder.close();
+});
+
+await test('an event taken while the account was off is not sent after it turns on', async () => {
+  const consent = switchable();
+  let time = Date.parse('2026-12-08T10:00:00.000Z');
+  const { recorder, sent } = harness({
+    allowed: consent.allowed,
+    now: () => new Date(time),
+  });
+  recorder.capture({ accountId: alice }, 'account.signed_in', {});
+  // The account turned analytics off and on again before the flush.
+  time += 1_000;
+  consent.since.set(alice, time);
+  time += 1_000;
+  recorder.capture({ accountId: alice }, 'task.completed', { client: 'web' });
+  await recorder.flush();
+  assert.deepEqual(
+    sent.flat().map((event) => event.name),
+    ['task.completed'],
+  );
+  await recorder.close();
+});
+
+await test('a consent read during shutdown gets only the time that is left', async () => {
+  const consent = switchable();
+  const { recorder } = harness({ allowed: consent.allowed });
+  recorder.capture({ accountId: alice }, 'account.signed_in', {});
+  await recorder.flush();
+  recorder.capture({ accountId: alice }, 'account.signed_in', {});
+  await recorder.close(200);
+  assert.equal(consent.timeouts[0], consentReadTimeoutMs);
+  assert.ok((consent.timeouts[1] ?? 0) <= 200);
+  assert.ok((consent.timeouts[1] ?? 0) >= 1);
+});
+
+await test('an event with a clock far ahead takes one shared time on every replica', async () => {
+  const shared = new Map<string, number>();
+  const firstTimes: RecorderOptions['firstTimes'] = (keys) => {
+    for (const key of keys)
+      if (!shared.has(key)) shared.set(key, Date.parse(firstTime));
+    return Promise.resolve(
+      new Map(keys.map((key) => [key, shared.get(key) ?? 0])),
+    );
+  };
+  const firstTime = '2026-03-01T23:59:50.000Z';
+  const before = harness({
+    now: () => new Date('2026-03-01T23:59:50.000Z'),
+    firstTimes,
+  });
+  const after = harness({
+    now: () => new Date('2026-03-02T00:00:20.000Z'),
+    firstTimes,
+  });
+  for (const { recorder } of [before, after])
+    recorder.ingest(
+      { accountId: alice },
+      'search.performed',
+      { results: '0' },
+      '6f1c3b2a-0000-4000-8000-000000000003',
+      '2026-03-05T00:00:00.000Z',
+    );
+  await before.recorder.flush();
+  await after.recorder.flush();
+  assert.equal(before.sent.flat()[0]?.timestamp, firstTime);
+  assert.equal(after.sent.flat()[0]?.timestamp, firstTime);
+  assert.equal(before.sent.flat()[0]?.uuid, after.sent.flat()[0]?.uuid);
+  await before.recorder.close();
+  await after.recorder.close();
 });

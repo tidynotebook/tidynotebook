@@ -98,10 +98,18 @@ export const analyticsOffRecorder: Analytics = Object.freeze({
   close: () => Promise.resolve(),
 });
 
-/** The accounts of a list that allow analytics now. */
+/**
+ * The accounts of a list that allow analytics now, each with the start of
+ * its current allowed period in milliseconds, or null when it allowed
+ * analytics from its start. The read stops after `timeoutMs`.
+ */
 export type ConsentRead = (
   accountIds: readonly string[],
-) => Promise<ReadonlySet<string>>;
+  options: { readonly timeoutMs: number },
+) => Promise<ReadonlyMap<string, number | null>>;
+
+/** How long one consent read may take outside shutdown. */
+export const consentReadTimeoutMs = 10_000;
 
 export type RecorderOptions = {
   readonly policy: AnalyticsPolicy;
@@ -113,6 +121,13 @@ export type RecorderOptions = {
    * replica stops the next attempt everywhere.
    */
   readonly allowed: ConsentRead;
+  /**
+   * The first time that any replica gave each key, in milliseconds. Absent
+   * keeps the time of this process, which a server with no database uses.
+   */
+  readonly firstTimes?: (
+    keys: readonly string[],
+  ) => Promise<ReadonlyMap<string, number>>;
   readonly logger: Logger;
   readonly appVersion?: string | null;
   readonly now?: () => Date;
@@ -128,6 +143,13 @@ type Queued = {
   readonly event: AnalyticsEvent;
   readonly uuid: string;
   readonly timestamp: string;
+  /** When this server took the event, which the consent period must cover. */
+  readonly capturedMs: number;
+  /**
+   * The key of the shared first time of an event whose client clock was
+   * wrong, so every replica of a replay sends the same time.
+   */
+  readonly firstTimeKey: string | null;
 };
 
 type Pending = {
@@ -168,6 +190,8 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
   const stop = new AbortController();
   let running: Promise<void> | null = null;
   let closed = false;
+  /** The wall clock time when shutdown stops waiting, once it started. */
+  let closeBy: number | null = null;
   /** The events of the attempt that runs now. They keep their place in the bound. */
   let sending = 0;
 
@@ -196,6 +220,7 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
     event: AnalyticsEvent,
     uuid: string,
     timestamp: string,
+    firstTimeKey: string | null = null,
   ): IngestOutcome {
     if (closed) return 'dropped';
     if (context.doNotTrack === true) return 'dropped';
@@ -204,7 +229,14 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
       drop('queue_full');
       return 'dropped';
     }
-    queue.push({ accountId: context.accountId, event, uuid, timestamp });
+    queue.push({
+      accountId: context.accountId,
+      event,
+      uuid,
+      timestamp,
+      capturedMs: now().getTime(),
+      firstTimeKey,
+    });
     if (queue.length >= batchSize) void flush();
     return 'accepted';
   }
@@ -226,12 +258,20 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
     return check.event;
   }
 
-  function outgoing(item: Queued): OutgoingEvent {
+  function outgoing(
+    item: Queued,
+    firstTimes: ReadonlyMap<string, number>,
+  ): OutgoingEvent {
+    const first =
+      item.firstTimeKey === null
+        ? undefined
+        : firstTimes.get(item.firstTimeKey);
     return {
       uuid: item.uuid,
       name: item.event.name,
       distinctId: pseudonymOf(options.idKey, item.accountId),
-      timestamp: item.timestamp,
+      timestamp:
+        first === undefined ? item.timestamp : new Date(first).toISOString(),
       properties: {
         ...item.event.properties,
         feature: item.event.feature,
@@ -281,24 +321,56 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
       readonly retry: boolean;
     } | null = null;
     try {
-      let permitted: ReadonlySet<string>;
+      let permitted: ReadonlyMap<string, number | null>;
       try {
         permitted = await untilAborted(
-          options.allowed([
-            ...new Set(pending.items.map((item) => item.accountId)),
-          ]),
+          options.allowed(
+            [...new Set(pending.items.map((item) => item.accountId))],
+            {
+              timeoutMs:
+                closeBy === null
+                  ? consentReadTimeoutMs
+                  : Math.max(1, closeBy - Date.now()),
+            },
+          ),
           stop.signal,
         );
       } catch {
         failure = { pending, reason: 'consent_unknown', retry: true };
         return;
       }
-      const items = pending.items.filter((item) =>
-        permitted.has(item.accountId),
-      );
+      // An event that the server took before the account last turned
+      // analytics on belongs to a period without consent.
+      const items = pending.items.filter((item) => {
+        if (!permitted.has(item.accountId)) return false;
+        const since = permitted.get(item.accountId) ?? null;
+        return since === null || item.capturedMs >= since;
+      });
       if (items.length === 0) return;
+      let firstTimes: ReadonlyMap<string, number> = new Map();
+      const keys = items.flatMap((item) =>
+        item.firstTimeKey === null ? [] : [item.firstTimeKey],
+      );
+      if (keys.length > 0 && options.firstTimes !== undefined) {
+        try {
+          firstTimes = await untilAborted(
+            options.firstTimes(keys),
+            stop.signal,
+          );
+        } catch {
+          failure = {
+            pending: { items, attempts: pending.attempts },
+            reason: 'time_unknown',
+            retry: true,
+          };
+          return;
+        }
+      }
       try {
-        await options.sink.send(items.map(outgoing), stop.signal);
+        await options.sink.send(
+          items.map((item) => outgoing(item, firstTimes)),
+          stop.signal,
+        );
       } catch (error) {
         failure = {
           pending: { items, attempts: pending.attempts },
@@ -375,16 +447,17 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
         happened < current.getTime() - clientEventMaxAgeMs
       )
         return 'dropped';
+      const uuid = stableEventId(
+        options.idKey,
+        `client:${context.accountId}:${clientEventId}`,
+      );
+      const ahead = happened > current.getTime() + clientClockSkewMs;
       return enqueue(
         context,
         event,
-        stableEventId(
-          options.idKey,
-          `client:${context.accountId}:${clientEventId}`,
-        ),
-        happened > current.getTime() + clientClockSkewMs
-          ? current.toISOString()
-          : new Date(happened).toISOString(),
+        uuid,
+        ahead ? current.toISOString() : new Date(happened).toISOString(),
+        ahead ? `analytics-time:${uuid}` : null,
       );
     },
     markActive(context, client): void {
@@ -408,6 +481,7 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
     flush,
     async close(deadlineMs = 5000): Promise<void> {
       clearInterval(timer);
+      closeBy = Date.now() + deadlineMs;
       let deadline: ReturnType<typeof setTimeout> | undefined;
       await Promise.race([
         flush(),
