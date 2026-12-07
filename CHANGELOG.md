@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Security
+
+- A verification link that opens in a different browser than the sign-up asks for a new password before it makes the account. The new password replaces the password of the sign-up. A person who signs up with the address of another person cannot sign in to the account that the owner of the address finishes.
+
 ### Changed
 
 - Show one heading for each section in Settings > **API keys and apps**. **Create API key** is on the **API keys** heading. ([PR 855](https://github.com/tidynotebook/tidynotebook/pull/855))

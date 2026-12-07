@@ -8,6 +8,13 @@
  * its separate short-lived proof (0239), or the person signs in. A pending
  * identity user that nobody verifies expires, and the hourly run removes it.
  *
+ * **The link proves the address, not the password.** Anybody can sign up with
+ * the address of another person and choose the password. So the link makes
+ * the account with that password only in the browser that signed up. Any
+ * other browser sets a new password first, which replaces the chosen one
+ * before the account exists, so a stranger never holds the password of an
+ * account of another person.
+ *
  * **One answer for every address.** A new address, a pending address and an
  * address that already signs in all end in the same success, so a stranger
  * learns nothing about an address. A pending address is replaced with its
@@ -210,6 +217,14 @@ export async function signUpOpen(
   return ok(authUserId);
 }
 
+/** What the verification request brings besides the token. */
+export type VerificationAccess = {
+  /** Whether this browser started the sign-up of the pending identity. */
+  readonly sameBrowser: (authUserId: string) => Promise<boolean>;
+  /** A new password, which another browser must give. */
+  readonly password: string | null;
+};
+
 /** What a verification made. */
 export type Verified = {
   readonly authUserId: string;
@@ -223,11 +238,13 @@ export type Verified = {
  * Proves the address of one pending sign-up and makes its account.
  *
  * An expired, a forged and a replaced token all answer one refusal. A second
- * use of a valid token answers the account that the first use made.
+ * use of a valid token answers the account that the first use made. A first
+ * use from another browser than the sign-up needs a new password.
  */
 export async function verifyOpen(
   dependencies: OpenRegistrationDependencies,
   token: string,
+  access: VerificationAccess,
 ): Promise<Result<Verified>> {
   const claim = dependencies.tokens.read(token, dependencies.clock());
   if (claim === null) return fail('verification_invalid');
@@ -249,6 +266,14 @@ export async function verifyOpen(
       email: user.email,
       created: false,
     });
+  }
+  if (!(await access.sameBrowser(authUserId))) {
+    if (access.password === null) return fail('verification_password_required');
+    if (await dependencies.breached(access.password))
+      return fail('password_breached');
+    await context.internalAdapter
+      .updatePassword(authUserId, await context.password.hash(access.password))
+      .catch(rethrowAuthError);
   }
   const made = await registerAccount(dependencies.identity, {
     authUserId,

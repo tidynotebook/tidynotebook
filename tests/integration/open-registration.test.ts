@@ -263,13 +263,16 @@ await test('address verification can finish after an auth database write fails',
       return Reflect.apply(query, this, args);
     },
   );
-  const result = await verifyAddress({ headers: origin, body: { token } });
+  const result = await verifyAddress({
+    headers: origin,
+    body: { token, password },
+  });
   assert.equal(failed, true);
   assert.equal(responseOf(result.response).status, 503);
   assert.equal(problemCode(result.error), 'storage_unavailable');
   stopped.mock.restore();
   assert.deepEqual(
-    (await verifyAddress({ headers: origin, body: { token } })).data,
+    (await verifyAddress({ headers: origin, body: { token, password } })).data,
     { email },
   );
   assert.equal(await signsIn(email, password), true);
@@ -314,7 +317,7 @@ await test('sign-up keeps the first verification link if the continuation proof 
   stopped.mock.restore();
   const verified = await verifyAddress({
     headers: origin,
-    body: { token: lastToken(email) },
+    body: { token: lastToken(email), password },
   });
   assert.deepEqual(verified.data, { email });
   assert.equal(await signsIn(email, password), true);
@@ -447,9 +450,23 @@ await test('a pending account cannot sign in, and its link makes the account', a
   // The refusal names what the person can do: open the link of the message.
   assert.equal(responseOf(pending.response).status, 403);
   assert.equal(problemCode(pending.error), 'address_unverified');
-  const verified = await verifyAddress({
+  // Another browser than the sign-up sets a new password first.
+  const asked = await verifyAddress({
     headers: origin,
     body: { token: lastToken(email) },
+  });
+  assert.equal(responseOf(asked.response).status, 409);
+  assert.equal(problemCode(asked.error), 'verification_password_required');
+  assert.equal(
+    responseOf(
+      (await signInWithPassword({ headers: origin, body: { email, password } }))
+        .response,
+    ).status,
+    403,
+  );
+  const verified = await verifyAddress({
+    headers: origin,
+    body: { token: lastToken(email), password },
   });
   assert.equal(verified.error, undefined, JSON.stringify(verified.error));
   assert.deepEqual(verified.data, { email });
@@ -513,11 +530,30 @@ await test('a second sign-up for a pending address replaces it and its password'
   assert.equal(problemCode(stale.error), 'verification_invalid');
   const verified = await verifyAddress({
     headers: origin,
-    body: { token: ownerToken },
+    body: { token: ownerToken, password: 'owner-of-address-12345' },
   });
   assert.equal(responseOf(verified.response).status, 200);
   assert.equal(await signsIn(email, 'stranger-password-1234'), false);
   assert.equal(await signsIn(email, 'owner-of-address-12345'), true);
+});
+
+await test('a stranger who signs up with the address of another person keeps no access', async () => {
+  const email = `victim-${randomUUID()}@notes.invalid`;
+  const strangerPassword = 'stranger-chosen-password-123';
+  const ownerPassword = 'owner-chosen-password-12345';
+  await signUp(email, strangerPassword);
+  const token = lastToken(email);
+  // The owner of the address opens the link in their own browser.
+  const asked = await verifyAddress({ headers: origin, body: { token } });
+  assert.equal(responseOf(asked.response).status, 409);
+  assert.equal(problemCode(asked.error), 'verification_password_required');
+  const verified = await verifyAddress({
+    headers: origin,
+    body: { token, password: ownerPassword },
+  });
+  assert.deepEqual(verified.data, { email });
+  assert.equal(await signsIn(email, strangerPassword), false);
+  assert.equal(await signsIn(email, ownerPassword), true);
 });
 
 await test('a used challenge makes no second account, and a forged one none', async () => {
@@ -664,7 +700,7 @@ await test('the open policy opens with no published origin', async () => {
   assert.equal(responseOf(asked.response).status, 202);
   const verified = await verifyAddress({
     headers: origin,
-    body: { token: lastToken(email) },
+    body: { token: lastToken(email), password },
   });
   assert.deepEqual(verified.data, { email });
   assert.equal(await signsIn(email, password), true);
@@ -819,8 +855,12 @@ await test('concurrent continuation consumes one proof and creates exactly one s
     cookie: cookieHeader(responseOf(signup.response).headers.getSetCookie()),
   };
   const token = lastToken(email);
-  // A link on another device proves the address but creates no session there.
-  const otherDevice = await verifyAddress({ headers: origin, body: { token } });
+  // A link on another device sets a new password, proves the address and
+  // creates no session there.
+  const otherDevice = await verifyAddress({
+    headers: origin,
+    body: { token, password: 'continue-password-123456' },
+  });
   assert.deepEqual(otherDevice.data, { email });
   assert.equal(await sessionCount(email), 0);
   const results = await Promise.all([
@@ -864,11 +904,12 @@ await test('continuation is bound to the exact identity and a foreign link canno
     cookie: cookieHeader(responseOf(signup.response).headers.getSetCookie()),
   };
   await signUpForContinuation(second, 'continue-password-123456');
+  // The proof of another sign-up does not count as this browser.
   const foreign = await verifyAddress({
     headers: browser,
     body: { token: lastToken(second) },
   });
-  assert.deepEqual(foreign.data, { email: second });
+  assert.equal(problemCode(foreign.error), 'verification_password_required');
   assert.equal(await sessionCount(second), 0);
   const own = await verifyAddress({
     headers: browser,
@@ -877,7 +918,7 @@ await test('continuation is bound to the exact identity and a foreign link canno
   assert.deepEqual(own.data, { email: first, signedIn: true });
 });
 
-await test('an expired proof still verifies the address and requires password sign-in', async () => {
+await test('an expired proof asks for a new password and requires password sign-in', async () => {
   const email = `expired-proof-${randomUUID()}@notes.invalid`;
   const signup = await signUpForContinuation(email, 'continue-password-123456');
   const browser = {
@@ -893,12 +934,19 @@ await test('an expired proof still verifies the address and requires password si
   } finally {
     await db.close();
   }
-  const verified = await verifyAddress({
+  const asked = await verifyAddress({
     headers: browser,
     body: { token: lastToken(email) },
   });
+  assert.equal(problemCode(asked.error), 'verification_password_required');
+  const verified = await verifyAddress({
+    headers: browser,
+    body: { token: lastToken(email), password: 'new-password-after-expiry' },
+  });
   assert.deepEqual(verified.data, { email });
   assert.equal(await sessionCount(email), 0);
+  assert.equal(await signsIn(email, 'new-password-after-expiry'), true);
+  assert.equal(await signsIn(email, 'continue-password-123456'), false);
 });
 
 await test('verification never replaces an existing session and consumes the unused proof', async () => {
@@ -931,7 +979,12 @@ await test('the normal disabled-account session hook also refuses automatic cont
   };
   const token = lastToken(email);
   assert.deepEqual(
-    (await verifyAddress({ headers: origin, body: { token } })).data,
+    (
+      await verifyAddress({
+        headers: origin,
+        body: { token, password: 'continue-password-123456' },
+      })
+    ).data,
     { email },
   );
   const db = await openSession(database.migrationUrl);
@@ -973,7 +1026,7 @@ await test('replacement and forged browser proofs cannot continue a different pe
     headers: oldBrowser,
     body: { token },
   });
-  assert.deepEqual(wrongProof.data, { email });
+  assert.equal(problemCode(wrongProof.error), 'verification_password_required');
   assert.equal(await sessionCount(email), 0);
   const proof = cookieHeader(
     responseOf(replacement.response).headers.getSetCookie(),
@@ -982,7 +1035,7 @@ await test('replacement and forged browser proofs cannot continue a different pe
     headers: { ...origin, cookie: proof.replace(/=.+$/, '=' + 'A'.repeat(43)) },
     body: { token },
   });
-  assert.deepEqual(forged.data, { email });
+  assert.equal(problemCode(forged.error), 'verification_password_required');
   assert.equal(await sessionCount(email), 0);
   const foreign = await verifyAddress({
     headers: { origin: 'https://foreign.example.test', cookie: proof },
@@ -1028,7 +1081,12 @@ await test('a known-account signup keeps equal cookie treatment but grants no co
   await signUpForContinuation(email, 'continue-password-123456');
   const token = lastToken(email);
   assert.deepEqual(
-    (await verifyAddress({ headers: origin, body: { token } })).data,
+    (
+      await verifyAddress({
+        headers: origin,
+        body: { token, password: 'continue-password-123456' },
+      })
+    ).data,
     { email },
   );
   const known = await signUpForContinuation(email, 'other-password-1234567');
@@ -1066,6 +1124,7 @@ await test('production continuation cookies are secure and internal calls have n
   }
   for (const path of [
     'beginRegistrationContinuation',
+    'checkRegistrationContinuation',
     'completeRegistrationContinuation',
   ]) {
     const response = await app.inject({
@@ -1128,7 +1187,7 @@ await test('signup still returns accepted when optional proof storage fails', as
   }
   const verified = await verifyAddress({
     headers: origin,
-    body: { token: lastToken(email) },
+    body: { token: lastToken(email), password },
   });
   assert.equal(verified.response?.status, 200);
   assert.deepEqual(verified.data, { email });

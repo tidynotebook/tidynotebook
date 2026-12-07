@@ -55,6 +55,31 @@ export function registrationContinuationPlugin() {
           return ctx.json({ accepted: true });
         },
       ),
+      // Answers whether this browser started the signup of one pending user.
+      // It changes nothing, so the later completion still consumes the proof.
+      checkRegistrationContinuation: createAuthEndpoint(
+        { method: 'POST' },
+        async (ctx) => {
+          const cookie = ctx.context.createAuthCookie(
+            'registration_continuation',
+            { httpOnly: true, sameSite: 'lax', path: '/' },
+          );
+          const proof = ctx.getCookie(cookie.name);
+          const userId = ctx.headers?.get(verifiedRegistrationUserHeader);
+          if (!proof || !/^[A-Za-z0-9_-]{43}$/.test(proof) || !userId)
+            return ctx.json({ matches: false });
+          const pending =
+            await ctx.context.internalAdapter.findVerificationValue(
+              identifierOf(proof),
+            );
+          return ctx.json({
+            matches:
+              pending !== null &&
+              pending.expiresAt.getTime() > Date.now() &&
+              pending.value === userId,
+          });
+        },
+      ),
       completeRegistrationContinuation: createAuthEndpoint(
         { method: 'POST' },
         async (ctx) => {

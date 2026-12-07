@@ -289,7 +289,26 @@ export function createSetupHandlers(
 
     verifyAddress: async (request, reply): Promise<HandlerResult> => {
       requireWriteOrigin(servedOrigins, request);
-      const verified = await verifyOpen(open, text(request.body, 'token'));
+      const password = readProperty(request.body, 'password');
+      const verified = await verifyOpen(open, text(request.body, 'token'), {
+        password: typeof password === 'string' ? password : null,
+        sameBrowser: async (authUserId) => {
+          const headers = toRequestHeaders(request);
+          headers.set(verifiedRegistrationUserHeader, authUserId);
+          try {
+            const answer: unknown =
+              await auth.api.checkRegistrationContinuation({ headers });
+            return readProperty(answer, 'matches') === true;
+          } catch {
+            // Without the answer the browser counts as another one, which
+            // asks for a new password and makes nothing that it should not.
+            createServerLogger(request.log)
+              .bind({ requestId: request.id })
+              .emit('auth.failed', { source: 'better-auth' });
+            return false;
+          }
+        },
+      });
       if (!verified.ok) throw new DomainProblemError(verified.error);
       if (verified.value.created)
         await welcome(verified.value.accountId, request);

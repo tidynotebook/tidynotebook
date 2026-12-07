@@ -4609,7 +4609,7 @@
       "post": {
         "operationId": "verifyAddress",
         "summary": "Prove the address of a pending account and make the account.",
-        "description": "Takes the token of a verification link. A valid token marks the address verified and makes the account. A matching short-lived browser continuation proof can start one session after verification. Existing sessions are never replaced. Without that proof the person signs in with a password. Existing verification links remain valid and idempotent until expiry. An expired, a replaced and an unknown token all take one refusal. The token travels in the body, so it reaches no address log.",
+        "description": "Takes the token of a verification link. A valid token marks the address verified and makes the account. A matching short-lived browser continuation proof can start one session after verification. Existing sessions are never replaced. Without that proof the request must give a new password, which replaces the password of the sign-up before the account exists, so a person who signed up with the address of another person keeps no access. The person then signs in with the new password. Existing verification links remain valid and idempotent until expiry. An expired, a replaced and an unknown token all take one refusal. The token travels in the body, so it reaches no address log.",
         "tags": [
           "auth"
         ],
@@ -4626,6 +4626,9 @@
           },
           "403": {
             "$ref": "#/components/responses/VerificationUnavailable"
+          },
+          "409": {
+            "$ref": "#/components/responses/VerificationPasswordRequired"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
@@ -11970,6 +11973,16 @@
           }
         }
       },
+      "VerificationPasswordRequired": {
+        "description": "The link opened in another browser than the sign-up, and the request gave no new password. The code is verification_password_required. The person sets a new password, which replaces the password of the sign-up, and sends the link again with it. The link stays valid.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
       "LinkReportList": {
         "description": "The open reports of published links.",
         "content": {
@@ -13553,7 +13566,7 @@
       },
       "AddressVerificationInput": {
         "type": "object",
-        "description": "The token that a verification link carries in its fragment.",
+        "description": "The token that a verification link carries in its fragment, and a new password when the link opens in another browser than the sign-up.",
         "additionalProperties": false,
         "required": [
           "token"
@@ -13565,6 +13578,14 @@
             "minLength": 1,
             "maxLength": 512,
             "pattern": "^[A-Za-z0-9_.-]+$"
+          },
+          "password": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Password"
+              }
+            ],
+            "description": "A new password for the account. It replaces the password of the sign-up. A browser that did not start the sign-up must give it."
           }
         }
       },

@@ -206,7 +206,7 @@ await test('a sign-up needs consent, and the new account keeps it', async () => 
     .find((line) => line.includes('/verify#'));
   const verified = await verifyAddress({
     headers: origin,
-    body: { token: new URL(link ?? 'http://x/').hash.slice(1) },
+    body: { token: new URL(link ?? 'http://x/').hash.slice(1), password },
   });
   assert.equal(responseOf(verified.response).status, 200);
   const signed = await signInWithPassword({
