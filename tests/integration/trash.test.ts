@@ -10,6 +10,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import pg from 'pg';
 import {
   configureClient,
   createFile,
@@ -18,6 +19,7 @@ import {
   listDeletedFiles,
   listFiles,
   listWorkspaces,
+  previewPurge,
   purgeFiles,
   restoreFile,
   signInWithPassword,
@@ -348,6 +350,86 @@ await test('one purge removes all selected notes from the trash', async () => {
     ),
     false,
   );
+});
+
+// The purge function scans the contents of the whole workspace, so in a large
+// workspace one call can pass the 850 ms limit of a standard request.
+await test('a purge that takes longer than a standard statement still deletes the notes', async (t) => {
+  const first = await makeNote(`trash/${randomUUID()}.md`, '# Slow one\n');
+  const second = await makeNote(`trash/${randomUUID()}.md`, '# Slow two\n');
+  await removeNote(first.fileId, first.tag);
+  await removeNote(second.fileId, second.tag);
+
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let slowed = false;
+  const slowPurge = t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = args[0];
+      if (typeof sql === 'string' && sql.includes('notesapp_purge_files(')) {
+        slowed = true;
+        args[0] = `${sql}, pg_sleep(1.1)`;
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const purged = await purgeFiles({
+    headers,
+    path: { workspaceId },
+    body: {
+      mutationId: randomUUID(),
+      fileIds: [first.fileId, second.fileId],
+    },
+  });
+  slowPurge.mock.restore();
+
+  assert.equal(slowed, true);
+  assert.equal(purged.error, undefined, JSON.stringify(purged.error));
+  assert.deepEqual(
+    new Set(purged.data?.purgedFileIds),
+    new Set([first.fileId, second.fileId]),
+  );
+  const remaining = await trash();
+  assert.equal(
+    remaining.some(
+      (file) => file.fileId === first.fileId || file.fileId === second.fileId,
+    ),
+    false,
+  );
+});
+
+await test('a purge preview that takes longer than a standard statement still answers', async (t) => {
+  const note = await makeNote(`trash/${randomUUID()}.md`, '# Slow preview\n');
+  await removeNote(note.fileId, note.tag);
+
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let slowed = false;
+  const slowPreview = t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = args[0];
+      if (typeof sql === 'string' && sql.includes('notesapp_preview_purge(')) {
+        slowed = true;
+        args[0] = `${sql}, pg_sleep(1.1)`;
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const preview = await previewPurge({
+    headers,
+    path: { workspaceId },
+    body: { fileIds: [note.fileId] },
+  });
+  slowPreview.mock.restore();
+
+  assert.equal(slowed, true);
+  assert.equal(preview.error, undefined, JSON.stringify(preview.error));
+  assert.deepEqual(preview.data?.fileIds, [note.fileId]);
+  assert.equal(preview.data?.canPurge, true);
 });
 
 await test('a live note cannot be restored', async () => {

@@ -1050,6 +1050,9 @@ export function openIdentityStore(
       },
 
       async destroy(): Promise<void> {
+        // The delete removes every row of the workspace in one statement, so
+        // it needs more than the limit of a standard request.
+        await setQueryWorkload(client, 'changeset');
         await client.query('select notesapp_delete_workspace($1)', [
           workspaceId,
         ]);
