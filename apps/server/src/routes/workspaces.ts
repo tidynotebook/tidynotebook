@@ -16,7 +16,10 @@ import {
 import { WorkspaceUnavailableError } from '@notesapp/storage-server';
 import type { AttachmentStore } from '@notesapp/storage-server';
 import { requireActor } from '../auth/actor.ts';
-import { drainArchiveDeletes } from '../jobs/object-cleanup.ts';
+import {
+  drainArchiveDeletes,
+  queueRemovedWorkspaceIntakes,
+} from '../jobs/object-cleanup.ts';
 import { readParameter, readString, unwrap } from './accounts.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import { NotFoundError, RequestContractError } from '../plugins/problem.ts';
@@ -131,7 +134,7 @@ export function createWorkspaceHandlers(
     deleteWorkspace: async (request): Promise<HandlerResult> => {
       const resolved = requireActor(request);
       const workspaceId = readParameter(request, 'workspaceId');
-      unwrap(
+      const formerMembers = unwrap(
         await inWorkspace(() =>
           deleteWorkspace(store, resolved.actor, workspaceId),
         ),
@@ -142,19 +145,39 @@ export function createWorkspaceHandlers(
             'The server could not remove queued archive objects after workspace deletion.',
           );
         const budgetMs = 2_000;
+        const expiresAt = performance.now() + budgetMs;
         const signal = AbortSignal.timeout(budgetMs);
+        const maxEntries = 16;
+        const { objects } = attachments;
         // The workspace is gone. A repeat of a delete for its intake keys is safe.
         const ran = await archiveJobs
           .runObjectCleanup(
-            () =>
-              drainArchiveDeletes(attachments.objects, archiveJobs, {
-                now: new Date(),
-                budgetMs,
-                signal,
-                maxEntries: 16,
-                workspaceId,
-                reportFailure,
-              }),
+            async () => {
+              const drain = () =>
+                drainArchiveDeletes(objects, archiveJobs, {
+                  now: new Date(),
+                  budgetMs,
+                  deadline: expiresAt,
+                  signal,
+                  maxEntries,
+                  workspaceId,
+                  reportFailure,
+                });
+              await drain();
+              if (
+                objects.kind === 's3' &&
+                !signal.aborted &&
+                (await queueRemovedWorkspaceIntakes(
+                  objects,
+                  archiveJobs,
+                  workspaceId,
+                  formerMembers,
+                  maxEntries,
+                  { signal, expiresAt },
+                ))
+              )
+                await drain();
+            },
             workspaceId,
             signal,
           )

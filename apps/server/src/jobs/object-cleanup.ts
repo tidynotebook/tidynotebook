@@ -15,6 +15,8 @@ import {
   removeStaleObjects,
   deleteArchiveObject,
   stagingLifetimeMs,
+  workspaceImportPrefix,
+  type ArchiveCleanupDeadline,
   type CoordinationHandle,
   type ArchiveIntakeCandidate,
   type ObjectStore,
@@ -174,6 +176,36 @@ export async function drainArchiveDeletes(
       if (!ran) skipped.add(entry.key);
     }
   }
+}
+
+export async function queueRemovedWorkspaceIntakes(
+  objects: ObjectStore,
+  pending: Pick<CoordinationHandle, 'queueExpiredArchiveIntakes'>,
+  workspaceId: string,
+  accountIds: readonly string[],
+  limit: number,
+  deadline: ArchiveCleanupDeadline,
+): Promise<boolean> {
+  const intakes: ArchiveIntakeCandidate[] = [];
+  scan: for (const accountId of accountIds) {
+    const prefix = workspaceImportPrefix(workspaceId, accountId);
+    for await (const upload of objects.listUploads(prefix, deadline.signal)) {
+      const intake = importIntakeFromKey(upload.key);
+      if (intake?.workspaceId !== workspaceId || intake.accountId !== accountId)
+        continue;
+      intakes.push({ ...intake, observedAt: upload.startedAt });
+      if (intakes.length >= limit) break scan;
+    }
+  }
+  if (intakes.length === 0) return false;
+  const now = new Date();
+  await pending.queueExpiredArchiveIntakes(
+    intakes,
+    now,
+    new Date(now.getTime() - archiveInactivityMs),
+    deadline,
+  );
+  return true;
 }
 
 async function* listArchiveIntakes(

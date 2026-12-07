@@ -27,6 +27,7 @@ export {
 } from './calls.ts';
 export {
   accountImportPrefix,
+  workspaceImportPrefix,
   archiveImportPrefix,
   attachmentKey,
   importIntakeFromKey,

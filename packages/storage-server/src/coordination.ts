@@ -169,6 +169,7 @@ export type CoordinationHandle = MonthlyUsageStore & {
     intakes: readonly ArchiveIntakeCandidate[],
     now: Date,
     inactiveBefore: Date,
+    deadline?: ArchiveCleanupDeadline,
   ): Promise<readonly string[]>;
   queueOrphanedArchiveIntake(
     accountId: string,
@@ -759,7 +760,7 @@ export function openCoordination(
       );
     },
 
-    async queueExpiredArchiveIntakes(intakes, now, inactiveBefore) {
+    async queueExpiredArchiveIntakes(intakes, now, inactiveBefore, deadline) {
       if (intakes.length === 0) return [];
       const { rows } = await query<{ key: string }>(
         'select public.notesapp_queue_expired_archive_intakes($1, $2, $3, $4, $5) as key',
@@ -770,6 +771,7 @@ export function openCoordination(
           archiveWriteRoles,
           archiveInactivityCleanup,
         ],
+        deadline,
       );
       return rows.map(({ key }) => key);
     },

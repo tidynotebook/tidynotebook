@@ -1014,10 +1014,15 @@ export function openIdentityStore(
         ]);
       },
 
-      async destroy(): Promise<void> {
+      async destroy(): Promise<readonly string[]> {
+        const { rows } = await client.query<{ accountId: string }>(
+          'select account_id as "accountId" from memberships where workspace_id = $1 order by account_id',
+          [workspaceId],
+        );
         await client.query('select notesapp_delete_workspace($1)', [
           workspaceId,
         ]);
+        return rows.map(({ accountId }) => accountId);
       },
 
       async auditAccount(input): Promise<void> {

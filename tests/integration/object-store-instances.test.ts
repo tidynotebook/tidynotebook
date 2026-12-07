@@ -33,6 +33,7 @@ import {
   abortWorkspaceImport,
   completeWorkspaceImport,
   createWorkspace,
+  deleteWorkspace,
   finalizeAttachment,
   getAccount,
   getAttachmentRevision,
@@ -51,6 +52,7 @@ import {
   importKey,
   openCoordination,
   openFileObjectStore,
+  provisionAccounts,
   provisionWorkspace,
   runMigrations,
   testAuthPassword,
@@ -893,6 +895,113 @@ await test('cancel aborts the recorded multipart session even when its S3 marker
   });
   assert.equal(responseOf(cancelled.response).status, 200);
   assert.deepEqual(await bucket.uploadsOf(key), []);
+});
+
+for (const pendingAborts of [1, 2])
+  await test(`legacy S3 cancellation confirms the session after ${pendingAborts} early acknowledgments`, async (t) => {
+    const target = pairs[1].one;
+    const workspaceId = await newWorkspace(
+      target.baseUrl,
+      'Legacy multipart cancellation',
+    );
+    const importId = randomUUID();
+    const key = importKey(workspaceId, ownerId, importId);
+    await bucket.store.startUpload(key, importPartBytes * 2);
+    assert.equal(
+      await bucket.store.writePart(
+        key,
+        1,
+        Readable.from([Buffer.alloc(importPartBytes)]),
+        importPartBytes,
+      ),
+      true,
+    );
+    const [sessionId] = await bucket.uploadsOf(key);
+    assert.ok(sessionId);
+
+    const send: unknown = Reflect.get(S3Client.prototype, 'send');
+    assert.ok(typeof send === 'function');
+    let aborts = 0;
+    t.mock.method(
+      S3Client.prototype,
+      'send',
+      function (this: S3Client, ...args: unknown[]) {
+        const [command] = args;
+        if (
+          command instanceof AbortMultipartUploadCommand &&
+          command.input.Key === key &&
+          ++aborts <= pendingAborts
+        )
+          return Promise.resolve({ $metadata: { httpStatusCode: 204 } });
+        return Reflect.apply(send, this, args);
+      },
+    );
+
+    const cancelled = await abortWorkspaceImport({
+      baseUrl: target.baseUrl,
+      headers,
+      path: { workspaceId, importId },
+    });
+    if (pendingAborts === 1) {
+      assert.equal(responseOf(cancelled.response).status, 200);
+      assert.deepEqual(await bucket.uploadsOf(key), []);
+      assert.equal(await bucket.store.uploadSession(key), null);
+    } else {
+      assert.equal(responseOf(cancelled.response).status, 503);
+      assert.deepEqual(await bucket.uploadsOf(key), [sessionId]);
+      assert.equal(await bucket.store.uploadSession(key), sessionId);
+      const retried = await abortWorkspaceImport({
+        baseUrl: target.baseUrl,
+        headers,
+        path: { workspaceId, importId },
+      });
+      assert.equal(responseOf(retried.response).status, 200);
+      assert.deepEqual(await bucket.uploadsOf(key), []);
+      assert.equal(await bucket.store.uploadSession(key), null);
+    }
+  });
+
+await test('workspace deletion reclaims a legacy S3 session in that workspace', async () => {
+  const target = pairs[1].one;
+  const workspaceId = randomUUID();
+  const editorId = randomUUID();
+  await provisionAccounts(database.migrationUrl, [editorId]);
+  await provisionWorkspace(database.migrationUrl, {
+    workspaceId,
+    name: 'Legacy workspace removal',
+    members: [
+      { accountId: ownerId, role: 'owner' },
+      { accountId: editorId, role: 'editor' },
+    ],
+  });
+  const keptWorkspace = await newWorkspace(
+    target.baseUrl,
+    'Other archive workspace',
+  );
+  const key = importKey(workspaceId, editorId, randomUUID());
+  const kept = importKey(keptWorkspace, ownerId, randomUUID());
+  await bucket.store.startUpload(kept, importPartBytes * 2);
+  await bucket.store.startUpload(key, importPartBytes * 2);
+  assert.equal(
+    await bucket.store.writePart(
+      key,
+      1,
+      Readable.from([Buffer.alloc(importPartBytes)]),
+      importPartBytes,
+    ),
+    true,
+  );
+  assert.equal((await bucket.uploadsOf(key)).length, 1);
+
+  const deleted = await deleteWorkspace({
+    baseUrl: target.baseUrl,
+    headers,
+    path: { workspaceId },
+  });
+  assert.equal(responseOf(deleted.response).status, 200);
+  assert.deepEqual(await bucket.uploadsOf(key), []);
+  assert.equal(await bucket.store.uploadSession(key), null);
+  assert.equal((await bucket.uploadsOf(kept)).length, 1);
 });
 
 // Teardown

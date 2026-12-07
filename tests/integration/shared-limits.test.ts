@@ -7,16 +7,24 @@
  */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import fs, { mkdtemp, rm } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import { getSetupStatus, signInWithPassword } from '@notesapp/api-client';
 import { createApp, loadServerConfig } from '@notesapp/server';
-import { openCoordination } from '@notesapp/storage-server';
+import {
+  importKey,
+  openCoordination,
+  openFileObjectStore,
+  removeStaleObjects,
+  stagingLifetimeMs,
+} from '@notesapp/storage-server';
 import { createDisposableDatabase, openSession } from './support/database.ts';
 
 function responseOf(response: Response | undefined): Response {
@@ -408,6 +416,136 @@ await test('a new owner can take over an expired archive delete claim', async (t
     ),
     [],
   );
+});
+
+await test(
+  'an expired file delete removes only the path it detached before expiry',
+  { timeout: 8_000 },
+  async (t) => {
+    const first = openCoordination(database.runtimeUrl);
+    const second = openCoordination(database.runtimeUrl);
+    const admin = await openSession(database.migrationUrl);
+    const firstStore = openFileObjectStore(storageRoot);
+    const secondStore = openFileObjectStore(storageRoot);
+    const key = importKey(randomUUID(), randomUUID(), randomUUID());
+    const live = join(storageRoot, key);
+    const trash = join(storageRoot, 'archive-trash');
+    const entered = Promise.withResolvers<string>();
+    const settled = Promise.withResolvers<void>();
+    const deadline = new AbortController();
+    await firstStore.write(key, Readable.from(['original']), 8);
+    const physicalRemovals: string[] = [];
+    const remove = fs.rm;
+    t.mock.method(
+      fs,
+      'rm',
+      async (
+        path: Parameters<typeof remove>[0],
+        options?: Parameters<typeof remove>[1],
+      ) => {
+        if (
+          typeof path === 'string' &&
+          (path === live || path.startsWith(trash))
+        ) {
+          physicalRemovals.push(path);
+          if (physicalRemovals.length === 1) {
+            entered.resolve(path);
+            await settled.promise;
+          }
+        }
+        await remove(path, options);
+      },
+    );
+    syncBuiltinESMExports();
+    const deletion = first.withArchiveDeleteClaim(
+      key,
+      deadline.signal,
+      async (claim) => {
+        await firstStore.remove(key, claim.signal);
+        return true;
+      },
+    );
+    try {
+      const detached = await Promise.race([entered.promise, deletion]);
+      assert.equal(typeof detached, 'string');
+      deadline.abort();
+      await admin.query(
+        "update archive_delete_claims set expires_at = clock_timestamp() - interval '1 millisecond' where object_key = $1",
+        [key],
+      );
+      assert.equal(
+        await second.withArchiveDeleteClaim(
+          key,
+          AbortSignal.timeout(2_000),
+          async (claim) => {
+            await secondStore.remove(key, claim.signal);
+            return true;
+          },
+        ),
+        true,
+      );
+      assert.deepEqual(physicalRemovals, [detached]);
+      assert.equal(await secondStore.size(key), null);
+      await secondStore.write(key, Readable.from(['replacement']), 11);
+      settled.resolve();
+      assert.equal(await deletion, true);
+      assert.equal(await fs.readFile(live, 'utf8'), 'replacement');
+      assert.deepEqual(await fs.readdir(trash), []);
+    } finally {
+      settled.resolve();
+      await Promise.allSettled([deletion]);
+      t.mock.restoreAll();
+      syncBuiltinESMExports();
+      await Promise.all([first.close(), second.close(), admin.close()]);
+      firstStore.close();
+      secondStore.close();
+    }
+  },
+);
+
+await test('scheduled object cleanup reclaims a file detached by an interrupted delete', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'notesapp-detached-archive-'));
+  const store = openFileObjectStore(root);
+  const key = importKey(randomUUID(), randomUUID(), randomUUID());
+  const trash = join(root, 'archive-trash');
+  const remove = fs.rm;
+  t.after(async () => {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+    store.close();
+    await remove(root, { recursive: true, force: true });
+  });
+  await store.write(key, Readable.from(['original']), 8);
+  t.mock.method(
+    fs,
+    'rm',
+    async (
+      path: Parameters<typeof remove>[0],
+      options?: Parameters<typeof remove>[1],
+    ) => {
+      if (typeof path === 'string' && path.startsWith(trash))
+        throw new Error('The delete stopped after detaching the file.');
+      await remove(path, options);
+    },
+  );
+  syncBuiltinESMExports();
+  await assert.rejects(store.remove(key), /stopped after detaching/);
+  assert.equal(await store.size(key), null);
+  assert.equal((await fs.readdir(trash)).length, 1);
+  t.mock.restoreAll();
+  syncBuiltinESMExports();
+
+  const now = new Date();
+  assert.deepEqual(await removeStaleObjects(store, now, true), {
+    objects: 0,
+    uploads: 0,
+  });
+  const later = new Date(now.getTime() + stagingLifetimeMs + 1_000);
+  assert.deepEqual(await removeStaleObjects(store, later, true), {
+    objects: 1,
+    uploads: 0,
+  });
+  assert.deepEqual(await fs.readdir(trash), []);
 });
 
 await one.app.close();

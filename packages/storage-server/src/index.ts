@@ -61,6 +61,7 @@ export {
 } from './attachments.ts';
 export {
   accountImportPrefix,
+  workspaceImportPrefix,
   archiveImportPrefix,
   attachmentKey,
   BodyLengthError,
@@ -152,6 +153,7 @@ export {
   maxAttemptKeyLength,
   openCoordination,
   CoordinationLockTimeoutError,
+  type ArchiveCleanupDeadline,
   type ArchiveDeleteClaim,
   type ArchiveJobReservation,
   type AttemptCount,

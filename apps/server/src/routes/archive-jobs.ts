@@ -87,6 +87,7 @@ export type ArchiveJobs = {
     signal?: AbortSignal,
   ) => Promise<boolean>;
   readonly queueOrphanedArchiveIntake: CoordinationHandle['queueOrphanedArchiveIntake'];
+  readonly queueExpiredArchiveIntakes: CoordinationHandle['queueExpiredArchiveIntakes'];
   readonly reserve: (
     accountId: string,
     diskBytes: number,
@@ -116,6 +117,7 @@ export function coordinatedArchiveJobs(
     | 'preserveArchiveIntake'
     | 'runExclusive'
     | 'queueOrphanedArchiveIntake'
+    | 'queueExpiredArchiveIntakes'
     | 'runSerialized'
   >,
 ): ArchiveJobs {
@@ -139,6 +141,8 @@ export function coordinatedArchiveJobs(
       ),
     queueOrphanedArchiveIntake: (...args) =>
       coordination.queueOrphanedArchiveIntake(...args),
+    queueExpiredArchiveIntakes: (...args) =>
+      coordination.queueExpiredArchiveIntakes(...args),
     async serializeImportStart(accountId, run) {
       try {
         return await coordination.runSerialized(

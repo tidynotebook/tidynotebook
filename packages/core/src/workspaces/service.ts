@@ -176,23 +176,23 @@ export function deleteWorkspace(
   store: WorkspaceAdminStore,
   actor: Actor,
   workspaceId: string,
-): Promise<Result<void>> {
+): Promise<Result<readonly string[]>> {
   return store.workspace(actor, workspaceId, async (tx) => {
     const role = await tx.role(actor.accountId);
     const allowed = permit(actor, workspaceId, role, 'purge');
-    if (!allowed.ok) return fail<void>(allowed.error.code);
-    if (role !== 'owner') return fail<void>('forbidden');
+    if (!allowed.ok) return fail<readonly string[]>(allowed.error.code);
+    if (role !== 'owner') return fail<readonly string[]>('forbidden');
     // The count is read here and not before the transaction opened, because
     // this transaction holds the workspace lock. Two tabs that each delete one
     // of the last two workspaces are therefore ordered, and the second one
     // reads the count that the first one left.
-    if ((await tx.accountWorkspaceCount()) <= 1) return fail<void>('forbidden');
+    if ((await tx.accountWorkspaceCount()) <= 1)
+      return fail<readonly string[]>('forbidden');
     // The record of the deletion goes to the account trail, because `destroy`
     // removes every row of this workspace and the actor may have had no other
     // workspace at all.
     await tx.auditAccount({ action: 'workspace.delete' });
-    await tx.destroy();
-    return ok(undefined);
+    return ok(await tx.destroy());
   });
 }
 

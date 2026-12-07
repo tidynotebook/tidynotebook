@@ -263,7 +263,7 @@ function createFakeStore(): FakeStore {
       destroy: () => {
         value.destroyed = true;
         spaces.delete(workspaceId);
-        return Promise.resolve();
+        return Promise.resolve([...value.members.keys()]);
       },
       auditAccount: (input) => {
         const trail = accountAudit.get(actor.accountId) ?? [];

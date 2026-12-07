@@ -99,6 +99,9 @@ export type ObjectStore = {
   /** Removes one object. An object that is not there needs no removal. */
   remove(key: string, signal?: AbortSignal): Promise<void>;
 
+  /** Reclaims archive paths that were detached before an interrupted delete. */
+  removeStaleArchiveTrash?(cutoff: Date, signal?: AbortSignal): Promise<number>;
+
   /** Removes every object whose key starts with `prefix`. */
   removePrefix(prefix: string): Promise<void>;
 

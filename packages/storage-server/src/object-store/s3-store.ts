@@ -43,6 +43,7 @@ import {
   type Part,
   UploadPartCommand,
 } from '@aws-sdk/client-s3';
+import { OperationalError } from '@notesapp/core';
 import { createHash, randomUUID } from 'node:crypto';
 import { s3CallKind, type ObjectCallCounter } from './calls.ts';
 import { exactLength } from './exact-length.ts';
@@ -338,19 +339,30 @@ export function openS3ObjectStore(
     uploadId: string,
     signal?: AbortSignal,
   ): Promise<void> {
-    signal?.throwIfAborted();
-    try {
-      await client.send(
-        new AbortMultipartUploadCommand({
-          Bucket,
-          Key: key,
-          UploadId: uploadId,
-        }),
-        signal && { abortSignal: signal },
-      );
-    } catch (error) {
-      if (!isMissing(error)) throw error;
+    const input = { Bucket, Key: key, UploadId: uploadId };
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      signal?.throwIfAborted();
+      try {
+        await client.send(
+          new AbortMultipartUploadCommand(input),
+          signal && { abortSignal: signal },
+        );
+        signal?.throwIfAborted();
+        // A part already in flight can survive an acknowledged abort.
+        const remaining = await client.send(
+          new ListPartsCommand({ ...input, MaxParts: 1 }),
+          signal && { abortSignal: signal },
+        );
+        if (!remaining.IsTruncated && !remaining.Parts?.length) return;
+      } catch (error) {
+        if (isMissing(error)) return;
+        throw error;
+      }
     }
+    throw new OperationalError(
+      'unavailable',
+      'The object store still holds parts of the aborted upload.',
+    );
   }
 
   async function removeUploadMarker(
