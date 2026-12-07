@@ -15,4 +15,5 @@ await test('a change with no note or a reset makes every note stale', () => {
 await test('a change of no text makes nothing stale', () => {
   for (const kind of ['task', 'review', 'cursor', 'conflict'] as const)
     assert.equal(staleness({ kind, fileId: 'a' }), 'none', kind);
+  assert.equal(staleness({ kind: 'queue', fileId: null }), 'none');
 });

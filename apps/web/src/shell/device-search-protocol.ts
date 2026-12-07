@@ -31,7 +31,8 @@ export type DeviceSearchReply = {
  * A change of one note, its draft, its editor work, its save or its
  * accepted file, makes that note stale, and a read of that note brings it.
  * A change with no note, or a reset, makes every note stale. A task, a
- * review, a conflict or a cursor changes no text.
+ * review, a conflict or a cursor changes no text, and neither does a queue
+ * change with no note, which is the queue of task answers.
  */
 export function staleness(
   change: Pick<LocalChange, 'kind' | 'fileId'>,
@@ -45,5 +46,6 @@ export function staleness(
     change.kind !== 'purge'
   )
     return 'none';
-  return change.fileId === null ? 'all' : 'note';
+  if (change.fileId !== null) return 'note';
+  return change.kind === 'queue' ? 'none' : 'all';
 }
