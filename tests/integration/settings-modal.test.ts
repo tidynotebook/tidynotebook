@@ -680,7 +680,16 @@ await test('General settings hold the start view and the time zone', async () =>
     [...(action?.querySelectorAll('#start-view option') ?? [])].map(
       (option) => option.textContent,
     ),
-    ['Today in Tasks', "Today's daily note", 'All notes'],
+    [
+      'Default, Today in Tasks',
+      'Today in Tasks',
+      "Today's daily note",
+      'All notes',
+    ],
+  );
+  assert.equal(
+    action?.querySelector<HTMLSelectElement>('#start-view')?.value,
+    '',
   );
   await act(async () => button('Close dialog').click());
   await act(async () => button('Close Settings').click());

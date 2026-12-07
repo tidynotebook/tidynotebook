@@ -40,7 +40,11 @@ import { Navigate, useLocation, useNavigate } from 'react-router';
 
 import { deleteGlyph } from '../lib/delete-label.ts';
 import { useSession, useWorkspace } from '../app.tsx';
-import { startPath } from '../lib/daily-note.ts';
+import {
+  applicationLaunch,
+  opensStartView,
+  startPath,
+} from '../lib/daily-note.ts';
 import { addressInWorkspace, isMemberOf } from '../lib/workspace-choice.ts';
 import { initialOf } from '../lib/initial.ts';
 import { actionIcon } from './action-icons.tsx';
@@ -68,19 +72,18 @@ export function WorkspaceHome(): ReactNode {
   const startView = useSession().account?.preferences.startView;
 
   useEffect(() => {
-    if (state.status === 'ready')
-      void navigate(
-        addressInWorkspace(
-          state.workspaceId,
-          location.pathname === '/'
-            ? { ...location, pathname: startPath(startView) }
-            : location,
-        ),
-        {
-          state: location.pathname === '/' ? { applicationStart: true } : null,
-          replace: true,
-        },
-      );
+    if (state.status !== 'ready') return;
+    const start = opensStartView(location);
+    void navigate(
+      addressInWorkspace(
+        state.workspaceId,
+        start ? { ...location, pathname: startPath(startView) } : location,
+      ),
+      {
+        state: start ? { applicationStart: applicationLaunch } : null,
+        replace: true,
+      },
+    );
   }, [state, navigate, location, startView]);
 
   return (

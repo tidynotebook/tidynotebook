@@ -48,6 +48,12 @@ export function GeneralSettings() {
     daily.status === 'ready' && daily.settings.openOnStart,
   );
   const start = startViews.find((view) => view.value === current) ?? tasksView;
+  // Before a choice, the dialog shows the default as its own value, so a
+  // pick of any view saves it.
+  const unset = preferences?.startView == null;
+  const choices = unset
+    ? [{ value: '', label: 'Default, ' + start.label }, ...startViews]
+    : startViews;
   const zones = Array.from(
     new Set([zone, 'UTC', ...Intl.supportedValuesOf('timeZone')]),
   ).sort();
@@ -132,8 +138,8 @@ export function GeneralSettings() {
                 <SelectField
                   id="start-view"
                   label="Open first"
-                  value={start.value}
-                  options={startViews}
+                  value={unset ? '' : start.value}
+                  options={choices}
                   onChange={(value) => {
                     const view = startViews.find(
                       (item) => item.value === value,

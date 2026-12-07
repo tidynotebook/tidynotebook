@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { isApplicationLaunch } from '../../lib/daily-note.ts';
 import type { TaskCompletionContext } from '../../lib/task-completion-selection.ts';
 import {
   createSearchParams,
@@ -798,7 +799,7 @@ function TaskListContent({
         !empty ? null : history?.busy && !history.failed ? (
           <LoadingState shape="list" rows={3} label="Loading completions" />
         ) : list.id === 'today' &&
-          location.state?.applicationStart === true &&
+          isApplicationLaunch(location.state) &&
           view.role === 'owner' &&
           view.store !== null &&
           accountId !== '' ? (

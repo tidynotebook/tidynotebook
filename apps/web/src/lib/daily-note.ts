@@ -164,8 +164,36 @@ export function effectiveStartView(
 }
 
 /**
+ * Marks the history entry of an application launch. The value changes with
+ * each page load, so a reload of that entry is not a launch again.
+ */
+export const applicationLaunch = Math.random().toString(36).slice(2);
+
+/** Whether a history state marks the launch of this page load. */
+export function isApplicationLaunch(state: unknown): boolean {
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    'applicationStart' in state &&
+    state.applicationStart === applicationLaunch
+  );
+}
+
+/** Whether an address that names no workspace opens the start view. */
+export function opensStartView(address: {
+  readonly pathname: string;
+  readonly search: string;
+  readonly hash: string;
+}): boolean {
+  return (
+    address.pathname === '/' && address.search === '' && address.hash === ''
+  );
+}
+
+/**
  * Whether the first page is a bare launch on the note list, where the note
- * of today may open. An address with a search or a hash is a deep link.
+ * of today may open. An address with a search or a hash is a deep link, and a
+ * direct link to a page is not a launch.
  */
 export function launchedOnNoteList(first: {
   readonly page: string | null;
@@ -175,10 +203,10 @@ export function launchedOnNoteList(first: {
   readonly applicationStart: boolean;
 }): boolean {
   return (
+    first.applicationStart &&
     first.search === '' &&
     first.hash === '' &&
-    (first.page === 'notes' ||
-      (first.applicationStart && first.pathname.endsWith('/tasks/today')))
+    (first.page === 'notes' || first.pathname.endsWith('/tasks/today'))
   );
 }
 

@@ -5,6 +5,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaultDailyNoteLayout } from '@notesapp/core';
 import {
+  applicationLaunch,
+  isApplicationLaunch,
+  opensStartView,
   dailyNoteOf,
   dailyNotePreview,
   dailyNoteProblems,
@@ -326,4 +329,23 @@ await test('only a bare launch on the note list can open the note of today', () 
     launchedOnNoteList({ ...bare, page: 'note', pathname: '/w/one/notes/n1' }),
     false,
   );
+  assert.equal(launchedOnNoteList({ ...bare, applicationStart: false }), false);
+});
+
+await test('the launch marker belongs to this page load', () => {
+  assert.equal(
+    isApplicationLaunch({ applicationStart: applicationLaunch }),
+    true,
+  );
+  assert.equal(isApplicationLaunch({ applicationStart: true }), false);
+  assert.equal(isApplicationLaunch({ applicationStart: 'earlier' }), false);
+  assert.equal(isApplicationLaunch(null), false);
+});
+
+await test('only a bare root address opens the start view', () => {
+  const root = { pathname: '/', search: '', hash: '' };
+  assert.equal(opensStartView(root), true);
+  assert.equal(opensStartView({ ...root, search: '?settings=general' }), false);
+  assert.equal(opensStartView({ ...root, hash: '#heading' }), false);
+  assert.equal(opensStartView({ ...root, pathname: '/settings' }), false);
 });

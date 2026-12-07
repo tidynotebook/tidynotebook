@@ -51,6 +51,7 @@ import {
   formatCachedSettings,
   opensTodayAtStart,
   startOpensDailyNote,
+  isApplicationLaunch,
   launchedOnNoteList,
   parseCachedSettings,
   settingsProblem,
@@ -294,7 +295,7 @@ export function DailyNotesProvider({
       pathname: location.pathname,
       search: location.search,
       hash: location.hash,
-      applicationStart: location.state?.applicationStart === true,
+      applicationStart: isApplicationLaunch(location.state),
     }),
     decided: false,
   });

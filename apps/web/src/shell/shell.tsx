@@ -99,6 +99,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type ReactNode,
 } from 'react';
 import {
@@ -166,6 +167,7 @@ import {
   type TemplateDestination,
 } from '../lib/templates.ts';
 import { SidebarCalendar } from '../features/daily-notes/calendar-entry.tsx';
+import { useNow } from './now.ts';
 import { dailyNoteDate, type PublicationScope } from '@notesapp/core';
 import { PublishDialog } from '../features/publishing/publish-dialog-entry.tsx';
 import { publishedLinksTitle } from '../features/publishing/published-links-title.ts';
@@ -980,8 +982,8 @@ function Sidebar({
                 <LoadingState shape="list" rows={3} label="Loading calendar" />
               }
             >
-              <SidebarCalendar
-                today={today(session.account?.preferences.tasks?.timeZone)}
+              <TodayCalendar
+                zone={session.account?.preferences.tasks?.timeZone}
                 openNoteDate={
                   openNotePath === null || layout === null
                     ? null
@@ -1014,6 +1016,18 @@ function Sidebar({
 export { loadLegacySettings } from './settings-modal.tsx';
 
 /** The application frame. */
+
+/** The sidebar calendar, with a today that follows the clock past midnight. */
+function TodayCalendar({
+  zone,
+  ...props
+}: Omit<ComponentProps<typeof SidebarCalendar>, 'today'> & {
+  readonly zone: string | null | undefined;
+}): ReactNode {
+  useNow(60_000);
+  return <SidebarCalendar {...props} today={today(zone)} />;
+}
+
 export function Shell(): ReactNode {
   const params = useParams();
   const workspaceId =
@@ -1259,6 +1273,7 @@ function ShellFrame({
   // dialog sits here and has to show the folder it made.
   const folders = useOpenFolders(workspaceId);
   const session = useSession();
+  const accountZone = session.account?.preferences.tasks?.timeZone;
   const store = useLocalStore();
   const theme = useTheme();
   const files = useFiles();
@@ -1620,8 +1635,7 @@ function ShellFrame({
               label: "Open today's note",
               keywords: 'daily journal day date today',
               icon: 'today' as const,
-              run: () =>
-                daily.open(today(session.account?.preferences.tasks?.timeZone)),
+              run: () => daily.open(today(accountZone)),
             },
           ]),
       ...(sideControls
@@ -1855,6 +1869,7 @@ function ShellFrame({
       },
     ],
     [
+      accountZone,
       cycleTheme,
       daily.open,
       files.limitNotice,
