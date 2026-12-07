@@ -38,6 +38,7 @@
 import { authorize, type Actor } from '../identity/actor.ts';
 import { contentDigest } from './digest.ts';
 import { acceptDocumentWork } from './documents.ts';
+import { replayedOutcome } from './replay.ts';
 import { validateGraph } from './graph.ts';
 import {
   fail,
@@ -365,7 +366,7 @@ export async function commitChangeset(
         // The stored outcome is returned even when the heads have moved on, so a
         // client that lost the answer can retry without a conflict.
         if (receipt.digest === digest && receipt.outcome !== null)
-          return ok(receipt.outcome);
+          return ok(replayedOutcome(receipt.outcome));
         return fail<AcceptedChangeset>('mutation_reused', fileIds);
       }
 

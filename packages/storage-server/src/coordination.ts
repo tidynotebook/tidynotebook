@@ -7,7 +7,8 @@
  *
  * PostgreSQL already holds every other shared fact of the product, so it
  * holds these too. The counters live in `attempt_counters` and change through
- * `notesapp_count_attempt`, one statement that two processes cannot split. A
+ * `notesapp_count_attempt`, one statement that two processes cannot split,
+ * or through `notesapp_admit_attempts`, which locks its keys in one order. A
  * job runs under a session advisory lock that one process takes and the other
  * cannot, so one run happens once.
  */
@@ -127,6 +128,14 @@ export type CoordinationHandle = MonthlyUsageStore & {
   countAttempt(key: string, windowMs: number): Promise<AttemptCount>;
   /** Answers the state of `key` without counting an attempt against it. */
   readAttempt(key: string, windowMs: number): Promise<AttemptCount>;
+  /**
+   * Counts one attempt against every key, or against none of them when one
+   * key is at its maximum. A refused admission writes no row.
+   */
+  admitAttempts(
+    limits: readonly { readonly key: string; readonly max: number }[],
+    windowMs: number,
+  ): Promise<{ readonly admitted: boolean; readonly ttl: number }>;
   /** Deletes the counters whose window started before `before`. */
   pruneAttempts(before: Date): Promise<number>;
   /**
@@ -654,6 +663,22 @@ export function openCoordination(
         [key, Math.max(1, Math.round(windowMs))],
       );
       return countOf(result.rows);
+    },
+
+    async admitAttempts(limits, windowMs) {
+      for (const { key } of limits) checkKey(key);
+      const result = await query<{ admitted: boolean; ttl_ms: number }>(
+        'select admitted, ttl_ms from notesapp_admit_attempts($1, $2, $3)',
+        [
+          limits.map(({ key }) => key),
+          limits.map(({ max }) => max),
+          Math.max(1, Math.round(windowMs)),
+        ],
+      );
+      const row = result.rows[0];
+      return row === undefined
+        ? { admitted: false, ttl: 0 }
+        : { admitted: row.admitted, ttl: row.ttl_ms };
     },
 
     async pruneAttempts(before) {

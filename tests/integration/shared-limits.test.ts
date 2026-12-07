@@ -111,6 +111,49 @@ await test('two instances share the count of the sign-in route', async () => {
   }
 });
 
+await test('admissions from two processes at the same time admit the maximum', async () => {
+  const left = openCoordination(database.runtimeUrl, { poolSize: 4 });
+  const right = openCoordination(database.runtimeUrl, { poolSize: 4 });
+  try {
+    const answers = await Promise.all(
+      Array.from({ length: 20 }, (_, index) =>
+        (index % 2 === 0 ? left : right).admitAttempts(
+          [
+            { key: `admit-address-${String(index)}`, max: 3 },
+            { key: 'admit-account', max: 5 },
+          ],
+          60_000,
+        ),
+      ),
+    );
+    const admitted = answers.filter((entry) => entry.admitted);
+    assert.equal(admitted.length, 5);
+    assert.ok(answers.every((entry) => entry.admitted || entry.ttl > 0));
+    assert.equal((await left.readAttempt('admit-account', 60_000)).current, 5);
+    // Only the admitted addresses count. A refused one holds no attempt.
+    let counted = 0;
+    for (let index = 0; index < 20; index += 1)
+      counted += (
+        await right.readAttempt(`admit-address-${String(index)}`, 60_000)
+      ).current;
+    assert.equal(counted, 5);
+    // A full key refuses without a write, so its row keeps its count.
+    const before = await left.readAttempt('admit-account', 60_000);
+    assert.equal(
+      (await right.admitAttempts([{ key: 'admit-account', max: 5 }], 60_000))
+        .admitted,
+      false,
+    );
+    assert.equal(
+      (await left.readAttempt('admit-account', 60_000)).current,
+      before.current,
+    );
+  } finally {
+    await left.close();
+    await right.close();
+  }
+});
+
 await test('counts from two processes at the same time all count', async () => {
   const left = openCoordination(database.runtimeUrl, { poolSize: 4 });
   const right = openCoordination(database.runtimeUrl, { poolSize: 4 });

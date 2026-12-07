@@ -45,6 +45,7 @@ await test('Bearer discovery and token refusal have distinct challenges', async 
     attempts: {
       count: () => assert.fail('A refusal must not count as a grant call.'),
       read: () => assert.fail('A refusal must not read a grant counter.'),
+      admit: () => assert.fail('A refusal must not admit an attempt.'),
     },
   });
   app.get('/mcp', async (request, reply) => {
@@ -93,6 +94,7 @@ await test('both MCP protocols advertise icons from the configured HTTPS origin'
         attempts: {
           count: () => ({ current: 1, ttl: 1_000 }),
           read: () => assert.fail('Discovery does not read a grant counter.'),
+          admit: () => assert.fail('Discovery does not admit an attempt.'),
         },
         tools: [],
       });

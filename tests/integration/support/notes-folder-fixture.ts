@@ -1,5 +1,3 @@
-import { createElement } from 'react';
-
 let directNote = false;
 /** Add or remove a note directly inside Projects for the next render. */
 export function setDirectNote(value: boolean): void {
@@ -51,7 +49,3 @@ export function useNow() {
 }
 /** Ignore document title changes. */
 export function useDocumentTitle() {}
-/** Render a placeholder Use template button. */
-export function NewFromTemplate() {
-  return createElement('button', null, 'Use template');
-}

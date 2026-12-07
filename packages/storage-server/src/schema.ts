@@ -1476,7 +1476,7 @@ export const authRateLimit = pgTable('auth_rate_limit', {
  * group of the route, inside one window. Every server process of an
  * installation counts in this one table, so a limit holds across processes
  * and across a restart. The runtime role writes it through
- * `notesapp_count_attempt` only.
+ * `notesapp_count_attempt` and `notesapp_admit_attempts` only.
  */
 export const attemptCounters = pgTable(
   'attempt_counters',

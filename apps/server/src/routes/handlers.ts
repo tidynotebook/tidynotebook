@@ -9,7 +9,10 @@ import type { PublicFooterOptions } from '@notesapp/ui/public-footer';
  */
 import { analyticsOffRecorder, type Analytics } from '../analytics/recorder.ts';
 import { createIngestHandlers } from './ingest.ts';
-import type { AttemptCounter } from '../plugins/attempt-store.ts';
+import {
+  AttemptCounters,
+  type AttemptCounter,
+} from '../plugins/attempt-store.ts';
 import type {
   HostedPlanStore,
   InstallationStore,
@@ -311,10 +314,9 @@ export function createHandlers(
     ...accountHandlers,
     ...createIngestHandlers({
       analytics,
-      ...(dependencies.attempts === undefined
-        ? {}
-        : { attempts: dependencies.attempts }),
+      attempts: dependencies.attempts ?? new AttemptCounters(),
       windowMs: config.rateLimit.windowSeconds * 1000,
+      addressMax: config.rateLimit.ingestMax,
       accountMax: config.rateLimit.ingestMax,
     }),
     ...createOperatorHandlers({

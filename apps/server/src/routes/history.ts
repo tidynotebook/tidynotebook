@@ -19,6 +19,7 @@ import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import { unwrapDomain } from '../plugins/problem.ts';
 import {
   acceptedBody,
+  replayMark,
   header,
   parseTag,
   readOptionalText,
@@ -129,6 +130,7 @@ export function createHistoryHandlers(store: WorkspaceStore): HandlerMap {
         status: 200,
         mediaType: jsonMediaType,
         body: acceptedBody(outcome),
+        ...replayMark(outcome),
       };
     },
 

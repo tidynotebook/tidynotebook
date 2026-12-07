@@ -543,6 +543,10 @@ export type AnalyticsBatch = {
          */
         id: string;
         /**
+         * When the event happened, which the client gives with the id and keeps for every retry, so a replay on a later day carries the same time. The server drops an event older than one day and uses its own time for an event that is more than ten minutes ahead.
+         */
+        at: string;
+        /**
          * The catalog name of the event.
          */
         name: string;

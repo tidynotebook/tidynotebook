@@ -131,7 +131,7 @@ await test('a request with DNT or GPC records nothing and uses no allowance', ()
   );
 });
 
-await test('a replayed mutation records its events once, with stable keys', () => {
+await test('a mutation records its events once, keyed by its workspace receipt', () => {
   const keys: (string | undefined)[] = [];
   const { analytics, calls } = fakeAnalytics();
   const observe = analyticsObserver(
@@ -149,10 +149,44 @@ await test('a replayed mutation records its events once, with stable keys', () =
     task: { id: 't1' },
   };
   const answer = { status: 200, mediaType: 'application/json', body: {} };
-  observe('createTask', request({}, body), answer);
-  observe('createTask', request({}, body), answer);
-  assert.equal(calls.filter((call) => call.kind === 'record').length, 1);
-  assert.deepEqual(keys, ['createTask:m1:0']);
+  observe('createTask', request({}, body, { workspaceId: 'w1' }), answer);
+  observe('createTask', request({}, body, { workspaceId: 'w1' }), answer);
+  // The same mutation id in another workspace is another receipt.
+  observe('createTask', request({}, body, { workspaceId: 'w2' }), answer);
+  assert.equal(calls.filter((call) => call.kind === 'record').length, 2);
+  assert.deepEqual(keys, ['createTask:w1:m1:0', 'createTask:w2:m1:0']);
+});
+
+await test('an answer that repeats a stored outcome records nothing', () => {
+  const { analytics, calls } = fakeAnalytics();
+  const observe = analyticsObserver(analytics, { actorOf: () => resolved() });
+  const replayed = {
+    status: 200,
+    mediaType: 'application/json',
+    body: { notes: 4 },
+    replayed: true,
+  } as const;
+  // A receipt replay on a fresh replica, which has no key in memory.
+  observe(
+    'updateFile',
+    request({}, { mutationId: 'm2' }, { workspaceId: 'w1', fileId: 'f1' }),
+    replayed,
+  );
+  observe(
+    'commitChangeset',
+    request({}, { mutationId: 'm3' }, { workspaceId: 'w1' }),
+    replayed,
+  );
+  // A saved import result that a retry of the completion reads again.
+  observe(
+    'completeWorkspaceImport',
+    request({}, {}, { workspaceId: 'w1', importId: 'i1' }),
+    replayed,
+  );
+  assert.deepEqual(
+    calls.map((call) => call.kind),
+    ['active', 'active', 'active'],
+  );
 });
 
 await test('an invite batch counts only the invitations it made', () => {

@@ -36,6 +36,7 @@ import {
   createAuthProtocol,
   createHandlers,
   createIdentityAdapter,
+  databaseAttemptCounter,
   loadServerConfig,
   pseudonymOf,
   sessionAllowedBy,
@@ -48,6 +49,7 @@ import {
   createDocumentService,
   openAttachmentStore,
   openFileObjectStore,
+  openCoordination,
   openIdentityStore,
   openWorkspaceStore,
 } from '@notesapp/storage-server';
@@ -81,6 +83,7 @@ const environment = (): Record<string, string> => ({
   NOTESAPP_MAX_HEADER_BYTES: '16384',
   NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
   NOTESAPP_INGEST_RATE_LIMIT_MAX: '12',
+  NOTESAPP_TRUSTED_PROXIES: 'loopback',
 });
 const config: ServerConfig = loadServerConfig(environment());
 const identity = openIdentityStore(database.runtimeUrl);
@@ -128,7 +131,10 @@ const adapter = createIdentityAdapter({
   identity,
   servedOrigins: config.servedOrigins,
 });
-const start = (withAnalytics: boolean) =>
+// Two replicas count in the one table of the installation.
+const coordination = openCoordination(database.runtimeUrl, { poolSize: 4 });
+const sharedAttempts = databaseAttemptCounter(coordination);
+const start = (withAnalytics: boolean, shared = false) =>
   startTestServer({
     environment: environment(),
     handlers: (value) =>
@@ -136,7 +142,7 @@ const start = (withAnalytics: boolean) =>
         store: identity,
         content,
         attachments,
-        attempts: new AttemptCounters(),
+        attempts: shared ? sharedAttempts : new AttemptCounters(),
         ...(withAnalytics ? { analytics } : {}),
       }),
     identity: adapter.resolver,
@@ -145,6 +151,7 @@ const start = (withAnalytics: boolean) =>
   });
 const server = await start(true);
 const offServer = await start(false);
+const replicas = [await start(true, true), await start(true, true)] as const;
 configureClient(server.baseUrl, undefined);
 
 const email = 'analytics-owner@notes.invalid';
@@ -166,16 +173,17 @@ const setupEvents = sent.splice(0);
 const search = () =>
   ({
     id: randomUUID(),
+    at: new Date().toISOString(),
     name: 'search.performed',
     properties: { results: '2-10' },
   }) as const;
 
 await test('a sign-in and the first request of the day are reported', () => {
   assert.deepEqual(
-    setupEvents
-      .map((event) => `${event.name} ${String(event.properties['client'])}`)
-      .sort(),
-    ['account.signed_in undefined', 'user.active web'],
+    setupEvents.map(
+      (event) => `${event.name} ${String(event.properties['client'])}`,
+    ),
+    ['account.active web', 'account.signed_in undefined'],
   );
   assert.ok(
     setupEvents.every(
@@ -191,9 +199,15 @@ await test('a browser event reaches the sink with a pseudonym', async () => {
       kind: 'analytics',
       events: [
         search(),
-        { id: randomUUID(), name: 'account.signed_in', properties: {} },
         {
           id: randomUUID(),
+          at: new Date().toISOString(),
+          name: 'account.signed_in',
+          properties: {},
+        },
+        {
+          id: randomUUID(),
+          at: new Date().toISOString(),
           name: 'search.performed',
           properties: { results: 'my query' },
         },
@@ -273,23 +287,58 @@ await test('a request with no session is refused', async () => {
   assert.equal(responseOf(answer.response).status, 401);
 });
 
-await test('one account has one batch budget in each window', async () => {
-  let status = 0;
+await test('one account has one batch budget over replicas and addresses', async () => {
+  // Each batch comes from a new IPv4 address or a new IPv6 /64 prefix, and
+  // the batches alternate between two replicas, so only the account key
+  // stays the same.
+  const address = (index: number) =>
+    index % 2 === 0
+      ? `203.0.113.${String(index + 1)}`
+      : `2001:db8:${String(index)}::1`;
+  const statuses: number[] = [];
   let retryAfter: string | null = null;
-  for (let index = 0; index <= config.rateLimit.ingestMax; index += 1) {
-    const answer = responseOf(
-      (
-        await ingestClientBatch({
-          headers,
-          body: { kind: 'analytics', events: [search()] },
-        })
-      ).response,
-    );
-    status = answer.status;
-    retryAfter = answer.headers.get('retry-after');
+  try {
+    for (let index = 0; index <= config.rateLimit.ingestMax + 1; index += 1) {
+      const replica = replicas[index % 2] ?? replicas[0];
+      configureClient(replica.baseUrl, undefined);
+      const answer = responseOf(
+        (
+          await ingestClientBatch({
+            headers: { ...headers, 'x-forwarded-for': address(index) },
+            body: { kind: 'analytics', events: [search()] },
+          })
+        ).response,
+      );
+      statuses.push(answer.status);
+      retryAfter = answer.headers.get('retry-after') ?? retryAfter;
+    }
+  } finally {
+    configureClient(server.baseUrl, undefined);
   }
-  assert.equal(status, 429);
+  assert.deepEqual(statuses, [
+    ...Array.from({ length: config.rateLimit.ingestMax }, () => 202),
+    429,
+    429,
+  ]);
   assert.match(retryAfter ?? '', /^[1-9][0-9]*$/);
+  // A refused batch writes nothing: neither its new address nor the full
+  // account counts one more.
+  const window = config.rateLimit.windowSeconds * 1000;
+  const account = await coordination.readAttempt(
+    `ingest-account:${accountId}`,
+    window,
+  );
+  assert.equal(account.current, config.rateLimit.ingestMax);
+  const refused = await coordination.readAttempt(
+    `ingest:${address(config.rateLimit.ingestMax)}`,
+    window,
+  );
+  assert.equal(refused.current, 0);
+  const admitted = await coordination.readAttempt(
+    `ingest:${address(0)}`,
+    window,
+  );
+  assert.equal(admitted.current, 1);
 });
 
 await test('a server with analytics off answers 404', async () => {
@@ -308,6 +357,8 @@ await test('a server with analytics off answers 404', async () => {
 await analytics.close();
 await server.close();
 await offServer.close();
+for (const replica of replicas) await replica.close();
+await coordination.close();
 await auth.close();
 await authPool.end();
 await attachments.close();

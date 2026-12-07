@@ -51,7 +51,8 @@ await test('no property accepts free text', () => {
         for (const value of spec.values)
           assert.match(value, /^[a-z0-9_<>+.-]{1,32}$/i, `${name}.${key}`);
       } else if (spec.kind === 'integer') {
-        assert.ok(Number.isInteger(spec.min), `${name}.${key}`);
+        assert.ok(Number.isSafeInteger(spec.min), `${name}.${key}`);
+        assert.ok(Number.isSafeInteger(spec.max), `${name}.${key}`);
         assert.ok(spec.max >= spec.min, `${name}.${key}`);
       }
     }

@@ -159,6 +159,12 @@ export type HandlerResult = {
   readonly mediaType: string;
   readonly body: unknown;
   readonly headers?: readonly (readonly [string, string])[];
+  /**
+   * Set when the answer repeats a stored outcome, such as a mutation receipt
+   * or a saved import result, so the request committed nothing new. It never
+   * leaves the server.
+   */
+  readonly replayed?: true;
 };
 
 /** An answer with no body, for a status that the operation declares empty. */
@@ -562,9 +568,6 @@ function throttleGroup(id: OperationId): string | null {
     return 'archive';
   // A report counts per client address and per /64 prefix (record 0119).
   if (id === 'reportPublishedLink') return 'report';
-  // The first-party ingest has its own bucket and maximum, so a busy client
-  // cannot use up the budget of another operation.
-  if (id === 'ingestClientBatch') return 'ingest';
   // A sign-up and its verification count the same way (record 0115).
   if (
     id === 'signUpAccount' ||
@@ -579,11 +582,7 @@ function throttleGroup(id: OperationId): string | null {
  * The groups that count an IPv6 caller by its /64 prefix, because one host
  * of IPv6 can draw a new address for each attempt (records 0115 and 0119).
  */
-const prefixGroups: ReadonlySet<string> = new Set([
-  'report',
-  'signup',
-  'ingest',
-]);
+const prefixGroups: ReadonlySet<string> = new Set(['report', 'signup']);
 
 /**
  * The `onSend` hook that runs last on every contract route, after the
@@ -639,8 +638,6 @@ export function registerOperations(
   rateLimit: {
     readonly windowSeconds: number;
     readonly max: number;
-    /** The maximum of the ingest group. Absent means `max`. */
-    readonly ingestMax?: number;
   },
   limits: RouteBodyLimits,
   answered?: AnswerHook,
@@ -872,10 +869,7 @@ export function registerOperations(
           : {
               rateLimit: {
                 groupId: throttleGroup(operation.id) ?? '',
-                max:
-                  throttleGroup(operation.id) === 'ingest'
-                    ? (rateLimit.ingestMax ?? rateLimit.max)
-                    : rateLimit.max,
+                max: rateLimit.max,
                 timeWindow: rateLimit.windowSeconds * 1000,
                 ...(prefixGroups.has(throttleGroup(operation.id) ?? '')
                   ? {
