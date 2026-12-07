@@ -61,6 +61,10 @@ import {
   type SettingsActionRegistration,
 } from './settings-action-context.ts';
 import { SettingsDialog } from './settings-dialog.tsx';
+import {
+  ImportSettings,
+  type SettingsImportOutcome,
+} from './settings-import.tsx';
 import { ConnectedAppSettings } from './connected-apps.tsx';
 /**
  * The Settings modal (issue 517, items 5, 7, 8 and 10).
@@ -107,7 +111,6 @@ import {
 import {
   problemMessage,
   useLocalStore,
-  useRequestSync,
   useSession,
   useSpellCheck,
   useWorkspace,
@@ -120,15 +123,7 @@ import {
   otherSessionsEndedText,
   sessionFacts,
 } from '../../lib/sessions.ts';
-import {
-  downloadAll,
-  ImportCancellationPendingError,
-  importAll,
-  ReplacementImportError,
-  ResumableImportError,
-  resumeImport,
-  transferFailureMessage,
-} from '../export/export.ts';
+import { downloadAll, transferFailureMessage } from '../export/export.ts';
 import { DailyNoteSettingsFields } from '../daily-notes/daily-note-settings.tsx';
 import { TemplateSettingsFields } from '../templates/template-settings.tsx';
 import {
@@ -160,7 +155,6 @@ import {
 } from '../../lib/page-sections.ts';
 import { useNow } from '../../shell/now.ts';
 import { OfflineSettingsSection } from './offline-settings.tsx';
-import { importResultSentence } from '../../lib/import-result.ts';
 import { settingsTitle } from '../../lib/settings-address.ts';
 import { RemoveOwnAccountDialog } from './remove-account-dialog.tsx';
 import { useOpenPortal } from './open-portal.ts';
@@ -714,18 +708,6 @@ function settingsFocusShown(element: HTMLElement): boolean {
 }
 
 /** The Settings modal over the current page. */
-export type SettingsImportOutcome = {
-  readonly retry:
-    | {
-        readonly kind: 'import';
-        readonly run: () => ReturnType<typeof importAll>;
-      }
-    | { readonly kind: 'cancel'; readonly run: () => Promise<void> }
-    | null;
-  readonly notice: string;
-  readonly error: string;
-};
-
 export function SettingsModal({
   workspaceId,
   initial,
@@ -768,11 +750,6 @@ export function SettingsModal({
   const workspaceExport =
     exportPart?.workspaceId === workspaceId ? exportPart : null;
   const nextExportPart = workspaceExport?.next ?? null;
-  const {
-    retry = null,
-    notice: importNotice = '',
-    error: importError = '',
-  } = importOutcome ?? {};
   const [removing, setRemoving] = useState(false);
   const [actionHeaderTarget, setActionHeaderTarget] =
     useState<HTMLDivElement | null>(null);
@@ -786,45 +763,6 @@ export function SettingsModal({
     () => ({ target: actionTarget, setActive: setActiveAction }),
     [actionTarget],
   );
-  const importInput = useRef<HTMLInputElement | null>(null);
-  const requestSync = useRequestSync();
-  function runImport(
-    run: () => Promise<Awaited<ReturnType<typeof importAll>> | void>,
-    previousRetry: SettingsImportOutcome['retry'] = null,
-  ): void {
-    onImport(async () => {
-      try {
-        const result = await run();
-        if (result !== undefined) requestSync();
-        return {
-          retry: null,
-          notice:
-            result === undefined
-              ? 'The ZIP upload was cancelled.'
-              : importResultSentence(result),
-          error: '',
-        };
-      } catch (failure) {
-        return {
-          retry:
-            failure instanceof ImportCancellationPendingError
-              ? { kind: 'cancel', run: failure.retryCancellation }
-              : failure instanceof ResumableImportError
-                ? {
-                    kind: 'import',
-                    run:
-                      failure.retry ??
-                      (() => resumeImport(workspaceId, failure.importId)),
-                  }
-                : failure instanceof ReplacementImportError
-                  ? previousRetry
-                  : null,
-          notice: '',
-          error: transferFailureMessage(failure),
-        };
-      }
-    });
-  }
   const titleId = useId();
   const pageTitleId = useId();
   const sectionTitle = useRef<HTMLHeadingElement | null>(null);
@@ -1077,65 +1015,12 @@ export function SettingsModal({
       </SettingsSection>
     ),
     import: (
-      <SettingsSection
-        section={settingsSection('import')}
-        grouped
-        rows
-        description="A zip of Markdown files and images. Paths and links are kept."
-      >
-        <input
-          ref={importInput}
-          className="sr-only"
-          type="file"
-          accept=".zip,application/zip"
-          aria-label="Choose a workspace zip archive"
-          disabled={importing}
-          onChange={(event): void => {
-            const file = event.target.files?.[0];
-            if (file === undefined) return;
-            event.target.value = '';
-            runImport(() => importAll(workspaceId, file), retry);
-          }}
-        />
-        {retry ? (
-          <SettingActionRow
-            label="Replace the current upload"
-            actionLabel="Choose a different ZIP"
-            disabled={importing}
-            onClick={() => importInput.current?.click()}
-          />
-        ) : null}
-        <SettingActionRow
-          label={
-            retry?.kind === 'cancel' ? 'Cancel ZIP upload' : 'Import workspace…'
-          }
-          actionLabel={
-            retry?.kind === 'cancel'
-              ? 'Retry cancellation'
-              : retry
-                ? 'Retry import'
-                : 'Import'
-          }
-          help={
-            retry?.kind === 'cancel'
-              ? 'Remove the saved parts of the refused upload.'
-              : retry
-                ? 'Continue the current upload.'
-                : 'A zip of Markdown files and images. Paths and links are kept.'
-          }
-          disabled={importing}
-          onClick={() => {
-            if (retry) runImport(retry.run);
-            else importInput.current?.click();
-          }}
-        />
-        {importNotice === '' ? null : (
-          <Notice tone="info" message={importNotice} />
-        )}
-        {importError === '' ? null : (
-          <Notice tone="problem" message={importError} />
-        )}
-      </SettingsSection>
+      <ImportSettings
+        workspaceId={workspaceId}
+        importing={importing}
+        outcome={importOutcome}
+        onImport={onImport}
+      />
     ),
     profile: (
       <>
