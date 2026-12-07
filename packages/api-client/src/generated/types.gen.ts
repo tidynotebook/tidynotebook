@@ -539,6 +539,10 @@ export type AnalyticsBatch = {
     kind: 'analytics';
     events: Array<{
         /**
+         * A random id that the client gives the event once. The server drops a repeat of an id, and a repeat on another replica gets the same outgoing id.
+         */
+        id: string;
+        /**
          * The catalog name of the event.
          */
         name: string;

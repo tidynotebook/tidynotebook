@@ -57,14 +57,20 @@ await test('a changeset sends at most twenty events of one kind', () => {
   assert.equal(events.length, 20);
   assert.deepEqual(events[0], {
     name: 'note.created',
-    properties: { source: 'mcp' },
+    properties: { origin: 'mcp' },
   });
 });
 
 await test('each operation event passes the catalog and holds no content', () => {
   const cases: [Parameters<typeof operationEvents>[0], OperationFacts][] = [
     ['createWorkspace', facts({ body: { name: 'Private plans' } })],
-    ['createWorkspaceInvites', facts({ body: { role: 'editor' } })],
+    [
+      'createWorkspaceInvites',
+      facts({
+        body: { role: 'editor' },
+        answer: { results: [{ email: 'a', outcome: 'created' }] },
+      }),
+    ],
     ['acceptWorkspaceInvite', facts({ answer: { role: 'viewer' } })],
     [
       'createTask',

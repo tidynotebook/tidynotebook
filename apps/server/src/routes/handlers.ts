@@ -9,7 +9,7 @@ import type { PublicFooterOptions } from '@notesapp/ui/public-footer';
  */
 import { analyticsOffRecorder, type Analytics } from '../analytics/recorder.ts';
 import { createIngestHandlers } from './ingest.ts';
-import { requireActor } from '../auth/actor.ts';
+import type { AttemptCounter } from '../plugins/attempt-store.ts';
 import type {
   HostedPlanStore,
   InstallationStore,
@@ -262,6 +262,8 @@ export type HandlerDependencies = {
    * out, and the ingest operation answers 404.
    */
   readonly analytics?: Analytics;
+  /** The attempt counter that every replica shares, for per-account limits. */
+  readonly attempts?: AttemptCounter;
 };
 
 /**
@@ -301,25 +303,20 @@ export function createHandlers(
     config.mcpOrigin !== null,
     config.hostedPlanDisplay ? dependencies.hostedPlans : undefined,
   );
-  const storePreferences = accountHandlers.updatePreferences;
   // A report keeps the address of its link sealed with a key of this server
   // (record 0123). The address names the published origin when there is one.
   const seal = createAddressSeal(config.authSecret);
   const readerOrigin = publishedOrigin(config.servedOrigins) ?? config.origin;
   return {
     ...accountHandlers,
-    // A changed analytics choice applies to the next flush of this process.
-    // Another replica reads it again when its cached choice expires.
-    ...(storePreferences === undefined
-      ? {}
-      : {
-          updatePreferences: async (request, reply, check) => {
-            const result = await storePreferences(request, reply, check);
-            analytics.forget(requireActor(request).actor.accountId);
-            return result;
-          },
-        }),
-    ...createIngestHandlers({ analytics }),
+    ...createIngestHandlers({
+      analytics,
+      ...(dependencies.attempts === undefined
+        ? {}
+        : { attempts: dependencies.attempts }),
+      windowMs: config.rateLimit.windowSeconds * 1000,
+      accountMax: config.rateLimit.ingestMax,
+    }),
     ...createOperatorHandlers({
       store: dependencies.operator ?? missingOperatorStore(),
       identity: config.hostedPlanWriterIdentity,

@@ -15436,10 +15436,16 @@ export const operations: readonly OperationEntry[] = [
               "type": "object",
               "additionalProperties": false,
               "required": [
+                "id",
                 "name",
                 "properties"
               ],
               "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "A random id that the client gives the event once. The server drops a repeat of an id, and a repeat on another replica gets the same outgoing id."
+                },
                 "name": {
                   "type": "string",
                   "description": "The catalog name of the event.",

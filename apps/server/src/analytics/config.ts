@@ -4,6 +4,11 @@
  * Analytics is off unless `NOTESAPP_ANALYTICS` names a sink. A self-hosted
  * installation that sets nothing sends no event anywhere. A sink that is
  * named but not complete stops startup, so a half configured sink never runs.
+ *
+ * The `posthog` sink is the sink of the hosted service. It sends only to
+ * PostHog Cloud EU, and it runs only when `NOTESAPP_ANALYTICS_HOSTED_ORIGIN`
+ * names the origin of this installation. A configuration that someone copies
+ * to an installation at another origin therefore stops at startup.
  */
 import {
   analyticsPriorities,
@@ -27,8 +32,6 @@ export type AnalyticsConfig =
       readonly sink: 'posthog';
       readonly policy: AnalyticsPolicy;
       readonly idKey: string;
-      /** The ingest origin, for example `https://eu.i.posthog.com`. */
-      readonly host: string;
       readonly projectKey: string;
     };
 
@@ -41,7 +44,7 @@ export const analyticsVariables = [
   'NOTESAPP_ANALYTICS',
   'NOTESAPP_ANALYTICS_MIN_PRIORITY',
   'NOTESAPP_ANALYTICS_DISABLED_EVENTS',
-  'NOTESAPP_ANALYTICS_POSTHOG_HOST',
+  'NOTESAPP_ANALYTICS_HOSTED_ORIGIN',
   'NOTESAPP_ANALYTICS_POSTHOG_KEY',
   'NOTESAPP_ANALYTICS_ID_KEY',
 ] as const;
@@ -58,7 +61,7 @@ export const analyticsSchemaProperties = {
     enum: [...analyticsPriorities],
   },
   NOTESAPP_ANALYTICS_DISABLED_EVENTS: { type: 'string', maxLength: 4096 },
-  NOTESAPP_ANALYTICS_POSTHOG_HOST: { type: 'string', maxLength: 1024 },
+  NOTESAPP_ANALYTICS_HOSTED_ORIGIN: { type: 'string', maxLength: 1024 },
   // A secret is checked where it is read, so no message of the schema
   // describes it.
   NOTESAPP_ANALYTICS_POSTHOG_KEY: { type: 'string' },
@@ -69,14 +72,10 @@ export type AnalyticsRead =
   | { readonly ok: true; readonly config: AnalyticsConfig }
   | { readonly ok: false; readonly issues: readonly string[] };
 
-function readHost(value: string | undefined): string | null {
+function originOf(value: string | undefined): string | null {
   if (value === undefined) return null;
   try {
-    const url = new URL(value);
-    if (url.protocol !== 'https:' || url.pathname !== '/' || url.search !== '')
-      return null;
-    if (url.username !== '' || url.password !== '') return null;
-    return url.origin;
+    return new URL(value).origin;
   } catch {
     return null;
   }
@@ -94,6 +93,8 @@ function isSecretText(value: string): boolean {
 export function readAnalyticsConfig(
   raw: AnalyticsEnvironment,
   sources: { readonly projectKey: string; readonly idKey: string },
+  /** The origin of this installation, from `NOTESAPP_ORIGIN`. */
+  origin: string,
 ): AnalyticsRead {
   const sink = analyticsSinks.find((name) => name === raw.NOTESAPP_ANALYTICS);
   if (sink === undefined || sink === 'off')
@@ -120,13 +121,12 @@ export function readAnalyticsConfig(
     issues.push(
       `${sources.idKey}: analytics needs a pseudonym key of ${String(minAnalyticsIdKeyLength)} to 512 characters with no space, so no account id leaves the server.`,
     );
-  let host: string | null = null;
   let projectKey: string | undefined;
   if (sink === 'posthog') {
-    host = readHost(raw.NOTESAPP_ANALYTICS_POSTHOG_HOST);
-    if (host === null)
+    const hosted = originOf(raw.NOTESAPP_ANALYTICS_HOSTED_ORIGIN);
+    if (hosted === null || hosted !== originOf(origin))
       issues.push(
-        'NOTESAPP_ANALYTICS_POSTHOG_HOST: name the https origin of the PostHog ingest service, for example https://eu.i.posthog.com.',
+        'NOTESAPP_ANALYTICS_HOSTED_ORIGIN: the PostHog sink belongs to the hosted service. Set it to the same origin as NOTESAPP_ORIGIN to turn it on.',
       );
     projectKey = raw.NOTESAPP_ANALYTICS_POSTHOG_KEY;
     if (
@@ -145,6 +145,6 @@ export function readAnalyticsConfig(
     disabledEvents: disabled.events,
   };
   if (sink === 'log') return { ok: true, config: { sink, policy, idKey } };
-  if (host === null || projectKey === undefined) return { ok: false, issues };
-  return { ok: true, config: { sink, policy, idKey, host, projectKey } };
+  if (projectKey === undefined) return { ok: false, issues };
+  return { ok: true, config: { sink, policy, idKey, projectKey } };
 }

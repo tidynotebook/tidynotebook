@@ -24,7 +24,6 @@ export const analyticsFeatures = [
   'account',
   'billing',
   'notes',
-  'editor',
   'tasks',
   'workspaces',
   'publishing',
@@ -52,6 +51,15 @@ export const analyticsSources = ['server', 'client', 'billing'] as const;
 
 export type AnalyticsSource = (typeof analyticsSources)[number];
 
+/**
+ * The code that owns an event and answers for its meaning: `core` for the
+ * core server, `web` for the web application and `billing` for the hosted
+ * billing service.
+ */
+export const analyticsOwners = ['core', 'web', 'billing'] as const;
+
+export type AnalyticsOwner = (typeof analyticsOwners)[number];
+
 export type EnumProperty = {
   readonly kind: 'enum';
   readonly values: readonly [string, ...string[]];
@@ -71,6 +79,7 @@ export type EventSpec = {
   readonly feature: AnalyticsFeature;
   readonly priority: AnalyticsPriority;
   readonly source: AnalyticsSource;
+  readonly owner: AnalyticsOwner;
   readonly description: string;
   readonly properties: Readonly<Record<string, PropertySpec>>;
 };
@@ -85,10 +94,18 @@ export type PropertyValue<S extends PropertySpec> = S extends {
     ? boolean
     : number;
 
-/** The properties that one event spec needs. Every property is required. */
-export type PropertiesOf<S extends EventSpec> = {
-  readonly [K in keyof S['properties']]: PropertyValue<S['properties'][K]>;
-};
+/**
+ * The properties that one event spec needs. Every property is required. An
+ * event with no property takes an object with no member, never any object.
+ */
+export type PropertiesOf<S extends EventSpec> =
+  keyof S['properties'] extends never
+    ? Readonly<Record<string, never>>
+    : {
+        readonly [K in keyof S['properties']]: PropertyValue<
+          S['properties'][K]
+        >;
+      };
 
 /** A property value after validation. */
 export type AnalyticsValue = string | number | boolean;
@@ -98,8 +115,9 @@ export const countBuckets = ['0', '1', '2-10', '11-100', '101+'] as const;
 
 export type CountBucket = (typeof countBuckets)[number];
 
+/** A count that is not a finite number counts as `0`. */
 export function countBucket(count: number): CountBucket {
-  if (count <= 0) return '0';
+  if (!Number.isFinite(count) || count <= 0) return '0';
   if (count === 1) return '1';
   if (count <= 10) return '2-10';
   if (count <= 100) return '11-100';
@@ -111,8 +129,9 @@ export const sizeBuckets = ['<100KB', '<1MB', '<10MB', '10MB+'] as const;
 
 export type SizeBucket = (typeof sizeBuckets)[number];
 
+/** A size that is not a finite number counts as the smallest range. */
 export function sizeBucket(bytes: number): SizeBucket {
-  if (bytes < 100_000) return '<100KB';
+  if (!Number.isFinite(bytes) || bytes < 100_000) return '<100KB';
   if (bytes < 1_000_000) return '<1MB';
   if (bytes < 10_000_000) return '<10MB';
   return '10MB+';

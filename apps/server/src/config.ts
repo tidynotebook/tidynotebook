@@ -969,10 +969,14 @@ export function loadServerConfig(
     throw new ConfigError([
       'NOTESAPP_HOSTED_PLAN_DISPLAY: the hosted plan display needs NOTESAPP_ACCOUNT_PORTAL_URL.',
     ]);
-  const analytics = readAnalyticsConfig(raw, {
-    projectKey: secretSource(environment, 'NOTESAPP_ANALYTICS_POSTHOG_KEY'),
-    idKey: secretSource(environment, 'NOTESAPP_ANALYTICS_ID_KEY'),
-  });
+  const analytics = readAnalyticsConfig(
+    raw,
+    {
+      projectKey: secretSource(environment, 'NOTESAPP_ANALYTICS_POSTHOG_KEY'),
+      idKey: secretSource(environment, 'NOTESAPP_ANALYTICS_ID_KEY'),
+    },
+    canonical,
+  );
   if (!analytics.ok) throw new ConfigError([...analytics.issues]);
   const legal = readLegalDocuments(raw, canonical);
   const registrationPolicy = readRegistrationPolicy(

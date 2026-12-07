@@ -8,7 +8,7 @@ import { analyticsToolNames } from '@notesapp/core';
 import { requestActor, type ResolvedActor } from '../auth/actor.ts';
 import type { HandlerResult, OperationObserver } from '../plugins/register.ts';
 import type { ToolCallListener } from '../mcp/protocol.ts';
-import { editedNotes, operationEvents } from './operations.ts';
+import { editedNotes, mutationKey, operationEvents } from './operations.ts';
 import { asksNotToTrack } from './privacy.ts';
 import type { ActiveClient, Analytics } from './recorder.ts';
 
@@ -49,30 +49,46 @@ export function analyticsObserver<R extends ObservedRequest>(
   // One `note.edited` per note each hour is enough to see the use of the
   // editor, and it keeps a typing session from sending an event per save.
   const edits = new Map<string, number>();
+  // A retried mutation answers its stored outcome again. Its key is kept for
+  // a while, so the replay records nothing in this process, and the stable
+  // id of each event covers a replay on another replica.
+  const mutations = new Set<string>();
   return (id, request, result) => {
     if (analytics.policy === null || result.status >= 300) return;
     const resolved = actorOf(request);
     if (resolved === undefined) return;
+    // A refused request leaves no trace, so it cannot use up the daily
+    // activity or the hourly edit of a request that is tracked.
+    if (asksNotToTrack(request.headers)) return;
     const client = clientOf(resolved);
-    const context = {
-      accountId: resolved.actor.accountId,
-      doNotTrack: asksNotToTrack(request.headers),
-    };
+    const context = { accountId: resolved.actor.accountId };
     if (!passive.has(id)) analytics.markActive(context, client);
+    const key = mutationKey(request.body);
+    if (key !== null) {
+      const seen = `${context.accountId}:${id}:${key}`;
+      if (mutations.has(seen)) return;
+      if (mutations.size > 50_000) mutations.clear();
+      mutations.add(seen);
+    }
     const facts = {
       client,
       body: request.body,
       params: request.params,
       answer: result.body,
     };
-    for (const event of operationEvents(id, facts))
-      analytics.record(context, event);
+    operationEvents(id, facts).forEach((event, index) => {
+      analytics.record(
+        context,
+        event,
+        key === null ? undefined : `${id}:${key}:${String(index)}`,
+      );
+    });
     const hour = Math.floor(now() / 3_600_000);
     if (edits.size > 50_000) edits.clear();
     for (const fileId of editedNotes(id, facts)) {
-      const key = `${context.accountId}:${fileId}`;
-      if (edits.get(key) === hour) continue;
-      edits.set(key, hour);
+      const editKey = `${context.accountId}:${fileId}`;
+      if (edits.get(editKey) === hour) continue;
+      edits.set(editKey, hour);
       analytics.capture(context, 'note.edited', { client });
     }
   };
@@ -80,7 +96,8 @@ export function analyticsObserver<R extends ObservedRequest>(
 
 /** Reports each MCP tool call as `assistant.tool_called`. */
 export function toolCallListener(analytics: Analytics): ToolCallListener {
-  return (accountId, tool, outcome) => {
+  return (accountId, tool, outcome, doNotTrack) => {
+    if (doNotTrack) return;
     const name = analyticsToolNames.find((entry) => entry === tool) ?? 'other';
     analytics.capture({ accountId }, 'assistant.tool_called', {
       tool: name,
