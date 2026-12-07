@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import {
   Button,
   ExternalLinkIcon,
@@ -39,7 +39,11 @@ export function TaskSource({
   const editButton = useRef<HTMLButtonElement>(null);
   const handledRequest = useRef(editRequest);
   const returnFocus = useRef(false);
-  const address = sourceAddress(url);
+  // A removed link stays hidden until the task refresh clears it, so focus
+  // does not go to an edit button that is about to go away.
+  const [removed, setRemoved] = useState<string | null>(null);
+  useEffect(() => setRemoved(null), [url]);
+  const address = url === removed ? null : sourceAddress(url);
   const editing = draft !== null;
   useLayoutEffect(() => {
     if (readOnly || editRequest === handledRequest.current) return;
@@ -67,8 +71,9 @@ export function TaskSource({
     setBusy(true);
     const saved = await save(null);
     setBusy(false);
-    if (saved) stop();
-    else setError('The link did not change. Try again.');
+    if (!saved) return setError('The link did not change. Try again.');
+    setRemoved(url);
+    stop();
   }
   async function commit() {
     if (draft === null || busy) return;
@@ -81,8 +86,9 @@ export function TaskSource({
     setBusy(true);
     const saved = await save(text || null);
     setBusy(false);
-    if (saved) stop();
-    else setError('The link did not change. Try again.');
+    if (!saved) return setError('The link did not change. Try again.');
+    if (!text) setRemoved(url);
+    stop();
   }
 
   if (editing)
@@ -94,9 +100,11 @@ export function TaskSource({
           aria-label="Edit source link"
           data-dialog-escape="local"
           onKeyDown={(event) => {
-            if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
-            event.preventDefault();
+            if (event.key !== 'Escape') return;
             event.stopPropagation();
+            // During a composition, Escape belongs to the input method.
+            if (event.nativeEvent.isComposing) return;
+            event.preventDefault();
             stop();
           }}
         >
