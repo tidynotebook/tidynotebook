@@ -9,15 +9,26 @@
  * - A key query matches when one key combination of the row holds every key
  *   that the query names. Each alternative of a row is its own combination,
  *   so "tab+ctrl" does not join the keys of "Tab or Cmd or Ctrl + ]". A
- *   range such as `1 to 6` holds each key in it, so "ctrl+2" finds the
- *   heading shortcut.
+ *   range such as `1 to 6` is one combination for each key in it, so
+ *   "ctrl+2" finds the heading shortcut and "ctrl+2+3" does not.
  *
- * A key of the query is a word, a `+`-joined part, or a sign such as `⌘`. A
- * single letter or digit names a key only when it is the whole key name; a
- * longer word also finds the keys whose names start with it, so a person who
- * types "shi" already sees the Shift rows.
+ * A key of the query is a word, a `+`-joined part, or a sign such as `⌘`. An
+ * arrow key name such as "up arrow" stays one key. A single letter or digit
+ * names a key only when it is the whole key name; a longer word also finds the
+ * keys whose names start with it, so a person who types "shi" already sees
+ * the Shift rows. A query of one character is always a key, because one
+ * letter is inside most action names.
+ *
+ * The modifier key of the table, `Cmd or Ctrl`, answers only to the name of
+ * the modifier of this device, so "ctrl" on an Apple keyboard does not find
+ * the Command rows.
  */
-import { appleKeyboard, keyCapOf, keyCombos } from './modifier-key.ts';
+import {
+  appleKeyboard,
+  keyCapOf,
+  keyCombos,
+  modifierKeyWords,
+} from './modifier-key.ts';
 
 /** One row of the shortcut table, as the filter reads it. */
 export type SearchableShortcut = {
@@ -35,22 +46,22 @@ const keyRange = /^(\d) to (\d)$/;
 /** The caps that a sign of the query may stand next to with no space. */
 const signs = /([⌘⇧⌥⌃↵↑↓←→])/u;
 
-function slotsOf(key: string, apple: boolean): KeySlot[] {
+/** Key names of two words, which the query keeps as one key. */
+const twoWordKeys = /\b(up|down|left|right) arrow\b/gu;
+
+/** The names of one key, or one choice of names for each key of a range. */
+function slotChoices(key: string, apple: boolean): readonly KeySlot[] {
   const range = keyRange.exec(key);
   if (range !== null) {
-    const slot: string[] = [key.toLowerCase()];
+    const choices: KeySlot[] = [];
     for (let digit = Number(range[1]); digit <= Number(range[2]); digit++)
-      slot.push(String(digit));
-    return [slot];
+      choices.push([String(digit)]);
+    return choices;
   }
   const cap = keyCapOf(key, apple);
-  return [
-    [
-      ...key.toLowerCase().split(' or '),
-      cap.sign.toLowerCase(),
-      cap.name.toLowerCase(),
-    ],
-  ];
+  const words =
+    key === modifierKeyWords ? [apple ? 'cmd' : 'ctrl'] : [key.toLowerCase()];
+  return [[...words, cap.sign.toLowerCase(), cap.name.toLowerCase()]];
 }
 
 function combosOf(
@@ -59,8 +70,14 @@ function combosOf(
 ): readonly (readonly KeySlot[])[] {
   const line =
     apple && shortcut.apple !== undefined ? shortcut.apple : shortcut.keys;
-  return keyCombos(line).map((combo) =>
-    combo.flatMap((key) => slotsOf(key, apple)),
+  return keyCombos(line).flatMap((combo) =>
+    combo.reduce<KeySlot[][]>(
+      (combos, key) =>
+        combos.flatMap((start) =>
+          slotChoices(key, apple).map((slot) => [...start, slot]),
+        ),
+      [[]],
+    ),
   );
 }
 
@@ -68,8 +85,10 @@ function combosOf(
 export function queryKeys(query: string): readonly string[] {
   return query
     .toLowerCase()
-    .split(/[\s+]+/u)
+    .replace(twoWordKeys, (name) => name.replace(' ', '\u00a0'))
+    .split(/[ \t\n+]+/u)
     .flatMap((part) => part.split(signs))
+    .map((part) => part.replace('\u00a0', ' '))
     .filter((part) => part !== '');
 }
 
@@ -105,9 +124,10 @@ export function filterShortcuts<Row extends SearchableShortcut>(
 ): readonly Row[] {
   const words = queryKeys(query);
   if (words.length === 0) return shortcuts;
+  const actionQuery = query.trim().length > 1;
   return shortcuts.filter(
     (shortcut) =>
-      matchesAction(query, shortcut.description) ||
+      (actionQuery && matchesAction(query, shortcut.description)) ||
       matchesKeys(words, combosOf(shortcut, apple)),
   );
 }

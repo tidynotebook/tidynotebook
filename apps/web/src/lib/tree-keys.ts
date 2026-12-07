@@ -120,7 +120,8 @@ export const treeShortcuts: readonly ShortcutRow[] = [
   { keys: 'Escape', description: 'Clear the sidebar selection' },
   {
     keys: 'Delete',
-    apple: 'Delete or Cmd or Ctrl + Backspace',
+    // Cmd + Backspace is the move to Trash of a Mac, with no Ctrl form.
+    apple: 'Delete or Cmd + Backspace',
     description: 'Move the selected sidebar rows to Trash',
   },
   {

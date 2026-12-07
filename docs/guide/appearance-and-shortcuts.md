@@ -61,9 +61,6 @@ To see every shortcut:
 Press **Escape** to close the list and return to your work. The shortcut
 does not open another modal while a modal is open.
 
-The list comes from the same tables that the application uses for its keys, so
-it is always current.
-
 Four shortcuts help most people:
 
 - **Ctrl + P** or **Cmd + P** opens the command palette. It finds notes,

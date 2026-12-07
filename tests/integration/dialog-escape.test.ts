@@ -68,20 +68,34 @@ await test('Escape during composition keeps the dialog open, and a plain Escape 
     );
     const field = document.querySelector<HTMLInputElement>('#query');
     assert.ok(field);
-    const press = (isComposing: boolean) =>
-      act(async () => {
-        field.dispatchEvent(
-          new window.KeyboardEvent('keydown', {
-            key: 'Escape',
-            bubbles: true,
-            isComposing,
-          }),
-        );
+    // An overlay behind the dialog, such as the drawer, listens on the
+    // document, where the press arrives after the window capture phase.
+    let behind = 0;
+    const overlay = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') behind += 1;
+    };
+    document.addEventListener('keydown', overlay);
+    const press = async (isComposing: boolean) => {
+      const event = new window.KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+        isComposing,
       });
-    await press(true);
+      await act(async () => {
+        field.dispatchEvent(event);
+      });
+      return event;
+    };
+    const composing = await press(true);
     assert.equal(closes, 0);
+    assert.equal(behind, 0);
+    // The input method keeps its own Escape action.
+    assert.equal(composing.defaultPrevented, false);
     await press(false);
     assert.equal(closes, 1);
+    assert.equal(behind, 0);
+    document.removeEventListener('keydown', overlay);
   } finally {
     await act(async () => root.unmount());
     host.remove();

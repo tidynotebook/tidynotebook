@@ -13,6 +13,15 @@ const rows = [
   { keys: 'Tab or Cmd or Ctrl + ]', description: 'Indent the list item' },
   { keys: 'Shift + Tab', description: 'Move to the previous cell of a table' },
   { keys: 'Alt + Up arrow', description: 'Move the list item up' },
+  {
+    keys: 'Shift + Up arrow or Shift + Down arrow',
+    description: 'Extend the sidebar selection',
+  },
+  {
+    keys: 'Delete',
+    apple: 'Delete or Cmd + Backspace',
+    description: 'Move the selected sidebar rows to Trash',
+  },
   { keys: 'Escape', description: 'Close the find panel or the dialog' },
   { keys: 'F2', description: 'Rename the focused sidebar row' },
   { keys: 'F2', description: 'Edit the focused task in the list' },
@@ -53,15 +62,45 @@ await test('one key combination must hold every key of the query', () => {
   ]);
 });
 
-await test('a key range holds each key in it', () => {
+await test('a key range is one combination for each key in it', () => {
   assert.deepEqual(found('ctrl+2'), ['Heading level 1 to 6']);
   assert.deepEqual(found('ctrl 6'), ['Heading level 1 to 6']);
   assert.deepEqual(found('ctrl+7'), []);
+  assert.deepEqual(found('ctrl+2+3'), []);
+});
+
+await test('an arrow key name of two words stays one key', () => {
+  assert.deepEqual(queryKeys('Alt + Up arrow'), ['alt', 'up arrow']);
+  assert.deepEqual(found('Alt + Up arrow'), ['Move the list item up']);
+  assert.deepEqual(found('Shift + Up arrow'), ['Extend the sidebar selection']);
+  assert.deepEqual(found('shift down arrow'), ['Extend the sidebar selection']);
+  assert.deepEqual(found('⌥↑', true), ['Move the list item up']);
+});
+
+await test('a query of one character matches whole keys only', () => {
+  assert.deepEqual(found('S'), ['Save the note']);
+  assert.deepEqual(found('k'), ['Insert a link in the note']);
+  assert.deepEqual(found('/'), ['Show keyboard shortcuts']);
+});
+
+await test('the modifier answers only to the name of this device', () => {
+  assert.deepEqual(found('ctrl+k', true), []);
+  assert.deepEqual(found('cmd+k', false), []);
+  assert.deepEqual(found('cmd+k', true), ['Insert a link in the note']);
+  // The Trash key of a Mac is Command and Backspace, with no Ctrl form.
+  assert.deepEqual(found('ctrl+backspace', true), []);
+  assert.deepEqual(found('cmd+backspace', true), [
+    'Move the selected sidebar rows to Trash',
+  ]);
+  assert.deepEqual(found('backspace', false), []);
 });
 
 await test('a letter names a whole key, and a longer word starts a key name', () => {
   assert.deepEqual(found('esc'), ['Close the find panel or the dialog']);
-  assert.deepEqual(found('shi'), ['Move to the previous cell of a table']);
+  assert.deepEqual(found('shi'), [
+    'Move to the previous cell of a table',
+    'Extend the sidebar selection',
+  ]);
   assert.deepEqual(found('ctrl s'), ['Save the note']);
 });
 
@@ -81,10 +120,15 @@ await test('the query splits at spaces, plus signs and key signs', () => {
   assert.deepEqual(queryKeys(' Ctrl +  Shift+x '), ['ctrl', 'shift', 'x']);
 });
 
-await test('the dialog table finds F2 and the heading shortcut', () => {
+await test('the dialog table finds F2, the heading shortcut and arrow keys', () => {
   const table = [...shortcuts, ...treeShortcuts];
-  const names = (query: string) =>
-    filterShortcuts(table, query, false).map((row) => row.description);
+  const names = (query: string, apple = false) =>
+    filterShortcuts(table, query, apple).map((row) => row.description);
   assert.ok(names('F2').includes('Rename the focused sidebar row'));
   assert.deepEqual(names('ctrl+2'), ['Heading level 1 to 6']);
+  assert.deepEqual(names('ctrl+2+3'), []);
+  assert.ok(names('Alt + Up arrow').length > 0);
+  assert.ok(names('Shift + Up arrow').includes('Extend the sidebar selection'));
+  assert.ok(names('S').length < 5);
+  assert.deepEqual(names('ctrl+backspace', true), []);
 });

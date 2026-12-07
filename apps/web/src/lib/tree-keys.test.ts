@@ -96,6 +96,7 @@ function pressesOf(line: string): TreeKey[] {
       return press(keyValues[key] ?? key, {
         shiftKey: keys.includes('Shift'),
         ctrlKey: keys.includes('Mod'),
+        metaKey: keys.includes('Cmd'),
       });
     });
 }
@@ -105,10 +106,7 @@ await test('every key of the shortcut table runs a tree intent, and every intent
   for (const row of treeShortcuts)
     for (const line of [row.keys, row.apple ?? row.keys])
       for (const key of pressesOf(line)) {
-        const intent =
-          key.key === 'Backspace'
-            ? treeKeyIntent({ ...key, ctrlKey: false, metaKey: true })
-            : treeKeyIntent(key);
+        const intent = treeKeyIntent(key);
         assert.notEqual(intent, null, `${row.description}: ${line}`);
         if (intent !== null) listed.add(intent);
       }
