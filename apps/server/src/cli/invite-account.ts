@@ -16,10 +16,14 @@ import { openIdentityStore } from '@notesapp/storage-server';
 import type { ServerConfig } from '../config.ts';
 import { loadProtectedEnvironment, loadServerConfig } from '../config.ts';
 import { issueInvitation, mailInvitation } from '../auth/invitations.ts';
-import { createMailTransport, type MailTransport } from '../auth/mail.ts';
+import {
+  createMailTransport,
+  mailFailureReason,
+  type MailFailureReason,
+  type MailTransport,
+} from '../auth/mail.ts';
 import { createMailPasswordSeal } from '../auth/seal.ts';
 import { createInstallationSettings } from '../installation-settings.ts';
-import { readArgument } from './prompt.ts';
 
 /** What the invitation command made. */
 export type InviteResult = {
@@ -28,6 +32,22 @@ export type InviteResult = {
   readonly link: string | null;
   readonly expiresAt: string;
 };
+
+/**
+ * A failed invitation mail, named by its kind only. The answer of a mail
+ * server can repeat the message, and the message holds the link.
+ */
+export class InviteMailError extends Error {
+  readonly reason: MailFailureReason;
+
+  constructor(reason: MailFailureReason) {
+    super(
+      `Tidy Notebook: the invitation exists, but its mail failed (${reason}). Check the mail settings.`,
+    );
+    this.name = 'InviteMailError';
+    this.reason = reason;
+  }
+}
 
 /** Makes one invitation for one address. */
 export async function inviteAccount(input: {
@@ -56,7 +76,15 @@ export async function inviteAccount(input: {
       reader: identity,
       environmentMail:
         input.mail === undefined
-          ? createMailTransport(input.config.mail, input.config.mailSupportUrl)
+          ? // The transport library writes each message, with its link, to
+            // standard output when the SMTP URL turns its logger on.
+            createMailTransport(
+              input.config.mail,
+              input.config.mailSupportUrl,
+              {
+                quiet: true,
+              },
+            )
           : input.mail,
       environmentTexts: { terms: null, privacy: null },
       passwordSeal: createMailPasswordSeal(input.config.authSecret),
@@ -77,12 +105,16 @@ export async function inviteAccount(input: {
         'Tidy Notebook: an account already signs in with that address.',
       );
     if (transport !== null)
-      await mailInvitation(transport, {
-        origin: input.config.origin,
-        email,
-        link: issued.link,
-        lifetimeHours,
-      });
+      try {
+        await mailInvitation(transport, {
+          origin: input.config.origin,
+          email,
+          link: issued.link,
+          lifetimeHours,
+        });
+      } catch (error) {
+        throw new InviteMailError(mailFailureReason(error));
+      }
     return {
       email,
       link: mailed ? null : issued.link,
@@ -93,17 +125,50 @@ export async function inviteAccount(input: {
   }
 }
 
-/** The arguments of the command. `--print-link` is off by default. */
+/**
+ * The arguments of the command. `--print-link` is off by default. Any other
+ * option, a value of `--print-link` or a second `--email` stops the command
+ * before it makes an invitation, so a misspelled flag never sends mail.
+ */
 export function readInviteArguments(argv: readonly string[]): {
   readonly email: string;
   readonly printLink: boolean;
 } {
-  const email = readArgument(argv, 'email');
+  let email: string | null = null;
+  let printLink = false;
+  const setEmail = (value: string | undefined): void => {
+    if (email !== null)
+      throw new Error('Tidy Notebook: pass --email only once.');
+    if (value === undefined || value === '' || value.startsWith('--'))
+      throw new Error(
+        'Tidy Notebook: pass --email <address> of the person to invite.',
+      );
+    email = value;
+  };
+  for (let index = 0; index < argv.length; index += 1) {
+    const argument = argv[index] ?? '';
+    if (argument === '--email') {
+      setEmail(argv[index + 1]);
+      index += 1;
+    } else if (argument.startsWith('--email=')) {
+      setEmail(argument.slice('--email='.length));
+    } else if (argument === '--print-link') {
+      printLink = true;
+    } else {
+      // Only the name of the option is repeated, never a value.
+      const name = argument.startsWith('--')
+        ? (argument.split('=')[0] ?? argument)
+        : 'a value';
+      throw new Error(
+        `Tidy Notebook: the command does not take ${name}. Use --email <address> and, if needed, --print-link.`,
+      );
+    }
+  }
   if (email === null)
     throw new Error(
       'Tidy Notebook: pass --email <address> of the person to invite.',
     );
-  return { email, printLink: argv.includes('--print-link') };
+  return { email, printLink };
 }
 
 /** The text that the command writes to standard output. */
@@ -114,13 +179,19 @@ export function inviteMessage(result: InviteResult): string {
 }
 
 /** The command entry point. */
-export async function main(argv: readonly string[]): Promise<void> {
+export async function main(
+  argv: readonly string[],
+  environment: Readonly<Record<string, string | undefined>> = process.env,
+  write: (text: string) => void = (text) => {
+    process.stdout.write(text);
+  },
+): Promise<void> {
   const { email, printLink } = readInviteArguments(argv);
-  const config = loadServerConfig(await loadProtectedEnvironment(process.env));
+  const config = loadServerConfig(await loadProtectedEnvironment(environment));
   const result = await inviteAccount({ config, email, printLink });
   // The link is the secret of the invitation. It goes to standard output
   // once, for the operator to pass on, and to no log.
-  process.stdout.write(inviteMessage(result));
+  write(inviteMessage(result));
 }
 
 if (import.meta.main) {

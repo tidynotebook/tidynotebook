@@ -255,6 +255,18 @@ once. Send it to the person yourself.
 docker compose exec app node server/dist/cli/invite-account.js --email person@example.com
 ```
 
+To get the link also when the installation has a mail server, add
+`--print-link`. The command then sends no mail and prints the link once:
+
+```bash
+docker compose exec app node server/dist/cli/invite-account.js --email person@example.com --print-link
+```
+
+The link lets anyone create the account, so treat it as a password. Copy it
+from the terminal into a private message. Do not put it in a shell command, a
+script, a session recording or the log of a job. The command refuses an
+option that it does not know, so a misspelled flag never sends mail.
+
 ### Make an account an administrator
 
 Use this command when no administrator can sign in any more. It makes the
