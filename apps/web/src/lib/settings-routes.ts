@@ -59,6 +59,13 @@ export const settingsPages = [
     scope: 'Each key has all your current access.',
   },
   {
+    path: 'general',
+    title: 'General',
+    group: 'Preferences',
+    sections: ['start-view', 'task-time-zone'],
+    scope: 'What opens first, and the time zone of your account.',
+  },
+  {
     path: 'appearance',
     title: 'Appearance and editor',
     group: 'Preferences',
@@ -69,8 +76,8 @@ export const settingsPages = [
     path: 'tasks',
     title: 'Tasks',
     group: 'Preferences',
-    sections: ['task-lists', 'task-reminders', 'task-time-zone'],
-    scope: 'Task lists, reminders and time zone for your account.',
+    sections: ['task-lists', 'task-reminders'],
+    scope: 'Task lists and reminders for your account.',
   },
   {
     path: 'notifications',

@@ -1,16 +1,40 @@
 import type { ReactNode } from 'react';
 import { IconFrame } from './icons.tsx';
+
+/** The colours of a mark. Each one is a `--color-mark-*` theme token. */
+export type MarkTone =
+  'neutral' | 'violet' | 'blue' | 'amber' | 'rose' | 'green' | 'indigo';
+
+/** Full class names, so the Tailwind scan finds every one of them. */
+export const markToneClassName: Readonly<Record<MarkTone, string>> = {
+  neutral: 'bg-active text-strong',
+  violet: 'bg-mark-violet text-mark-ink',
+  blue: 'bg-mark-blue text-mark-ink',
+  amber: 'bg-mark-amber text-mark-ink',
+  rose: 'bg-mark-rose text-mark-ink',
+  green: 'bg-mark-green text-mark-ink',
+  indigo: 'bg-mark-indigo text-mark-ink',
+};
+
+const markSizeClassName = {
+  workspace: 'size-5 rounded-sm text-avatar',
+  large: 'size-8 rounded-md text-label',
+  brand: 'size-7 rounded-md',
+} as const;
+
 export function IdentityMark({
   children,
   size = 'workspace',
+  tone = 'neutral',
 }: {
   readonly children: ReactNode;
-  readonly size?: 'workspace' | 'brand';
+  readonly size?: keyof typeof markSizeClassName;
+  readonly tone?: MarkTone;
 }): ReactNode {
   return (
     <span
       aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center bg-active text-strong ${size === 'brand' ? 'size-7 rounded-md' : 'size-5 rounded-sm text-avatar'}`}
+      className={`inline-flex shrink-0 items-center justify-center overflow-hidden whitespace-nowrap ${markToneClassName[tone]} ${markSizeClassName[size]}`}
     >
       {children}
     </span>

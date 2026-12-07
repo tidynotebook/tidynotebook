@@ -93,6 +93,7 @@ export {
   fieldClassName,
   inlineFieldClassName,
   inlineTextAreaClassName,
+  inlineTaskEditBleed,
   inlineTaskEditTarget,
   railBadgeClassName,
   selectClassName,
@@ -175,10 +176,16 @@ export {
   transitionSurface,
 } from './motion.ts';
 export {
-  DialogList,
-  DialogListGroup,
-  useDialogListInset,
-} from './dialog-list.tsx';
+  CommandFooter,
+  CommandFrame,
+  CommandGroupLabel,
+  CommandHeader,
+  CommandList,
+  CommandMessage,
+  CommandResults,
+  commandLayoutClasses,
+  useCommandSheet,
+} from './command-layout.tsx';
 export type { DialogWidth } from './dialog.tsx';
 export {
   Dialog,
@@ -190,6 +197,7 @@ export {
 } from './dialog.tsx';
 export type { MenuAlign, MenuAnchor } from './menu.tsx';
 export type { MenuItem } from './menu-row.tsx';
+export type { MenuSearch } from './menu-search.ts';
 export { overlaySpace, readOverlayColumn } from './overlay-position.ts';
 export type { ScreenArea, VisualViewportBox } from './visible-area.ts';
 export {
@@ -374,6 +382,8 @@ export {
 } from './content-header.tsx';
 export {
   IdentityMark,
+  markToneClassName,
+  type MarkTone,
   TileSelectedBadge,
   PresenceAvatar,
   PresenceDots,
@@ -391,7 +401,7 @@ export { FieldPopover as Popover } from './field-popover.tsx';
 export { Viewport, CanvasImage } from './primitives.tsx';
 export { FieldButton } from './controls.tsx';
 export { ThemePreview, ThemeFamilyGrid } from './theme-preview.tsx';
-export { FieldGroup } from './controls.tsx';
+export { FieldGroup, fieldLabelClassName } from './controls.tsx';
 export { Form } from './form.tsx';
 export { useValidationFocus } from './validation-focus.ts';
 export { SettingEditRow } from './setting-edit-row.tsx';

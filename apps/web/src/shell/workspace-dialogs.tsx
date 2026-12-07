@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Form,
   Inset,
@@ -6,7 +6,10 @@ import {
   Dialog,
   DialogBody,
   DialogFooter,
+  fieldLabelClassName,
+  Inline,
   Notice,
+  Stack,
   TextField,
 } from '@notesapp/ui';
 import {
@@ -15,11 +18,21 @@ import {
   leaveWorkspace,
   listWorkspaceMembers,
   updateWorkspace,
+  updateWorkspaceIcon,
   type Workspace,
+  type WorkspaceIconColor,
 } from '@notesapp/api-client';
+import {
+  customIconPart,
+  workspaceIconColors,
+  workspaceMonogram,
+  type WorkspaceIcon,
+} from '@notesapp/core';
+import { WorkspaceMark } from './workspace-mark.tsx';
 import { problemMessage } from '../app.tsx';
 import { HostedPlanUpgrade } from '../features/accounts/hosted-plan-action.tsx';
-import { problemCode } from '../lib/problem-text.ts';
+import { problemCode, problemStatus } from '../lib/problem-text.ts';
+import { workspaceIconDraft } from '../lib/workspace-icon-draft.ts';
 const nameLimit = 200;
 /** What a workspace name has to be before the dialog sends it. */
 function nameProblem(name: string, taken: readonly string[]): string | null {
@@ -130,60 +143,157 @@ export function NewWorkspaceDialog({
   );
 }
 
-/** Renames the open workspace. */
-export function RenameWorkspaceDialog({
+/** The colour choices of the mark. `null` is the colour the ID gives. */
+const markColors: readonly (WorkspaceIconColor | null)[] = [
+  null,
+  ...workspaceIconColors,
+];
+
+function colorLabel(color: WorkspaceIconColor | null): string {
+  return color === null
+    ? 'Automatic'
+    : color.charAt(0).toUpperCase() + color.slice(1);
+}
+
+/** One opening of the Edit workspace dialog for one workspace. */
+type EditSession = {
+  /** Unique to this opening, so a result of an earlier one is ignored. */
+  readonly token: symbol;
+  readonly open: boolean;
+  readonly workspaceId: string;
+  /** The last name and mark that the server confirmed. */
+  readonly stored: { readonly name: string; readonly icon?: WorkspaceIcon };
+};
+
+/**
+ * Renames the open workspace and sets its mark.
+ *
+ * The mark is one or two letters on a colour. Empty letters and the
+ * Automatic colour keep the default, so a rename still changes the monogram
+ * of a workspace that has no custom letters.
+ */
+export function EditWorkspaceDialog({
   open,
   onClose,
   workspace,
   workspaces,
-  onRenamed,
+  onSaved,
 }: {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly workspace: Workspace;
   readonly workspaces: readonly Workspace[];
-  readonly onRenamed: () => void;
+  readonly onSaved: () => void;
 }): ReactNode {
+  /**
+   * The fields belong to the workspace that the dialog opened for. Browser
+   * Back can move the shell to another workspace while the dialog is open,
+   * and the dialog then starts a new session for that workspace instead of
+   * applying one draft to the other. `stored` is the last name and mark the
+   * server confirmed, so a retry after a partial save sends only what the
+   * server does not hold yet, even before the list reloads.
+   */
+  const startSession = (): EditSession => ({
+    token: Symbol('edit-workspace'),
+    open,
+    workspaceId: workspace.workspaceId,
+    stored: { name: workspace.name, ...customIconPart(workspace.icon) },
+  });
+  const [session, setSession] = useState<EditSession>(startSession);
   const [name, setName] = useState(workspace.name);
+  const [letters, setLetters] = useState(workspace.icon?.text ?? '');
+  const [color, setColor] = useState<WorkspaceIconColor | null>(
+    workspace.icon?.color ?? null,
+  );
   const [error, setError] = useState<string | null>(null);
+  const [lettersError, setLettersError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-
+  const activeSession = useRef(session);
   useEffect(() => {
-    if (!open) return;
-    setName(workspace.name);
-    setError(null);
-    setSaving(false);
-  }, [open, workspace.name]);
+    activeSession.current = session;
+  }, [session]);
 
-  const rename = (): void => {
+  if (open !== session.open || workspace.workspaceId !== session.workspaceId) {
+    setSession(startSession());
+    setName(workspace.name);
+    setLetters(workspace.icon?.text ?? '');
+    setColor(workspace.icon?.color ?? null);
+    setError(null);
+    setLettersError(null);
+    setSaving(false);
+  }
+
+  const monogram = workspaceMonogram(name.trim() || session.stored.name);
+  const typedLetters = letters.trim();
+  const preview = {
+    workspaceId: session.workspaceId,
+    name: name.trim() || session.stored.name,
+    icon: {
+      text: typedLetters === '' ? null : typedLetters.toUpperCase(),
+      color,
+    },
+  };
+
+  const save = (): void => {
     if (saving) return;
+    const current = session;
     const wanted = name.trim();
-    if (wanted === workspace.name) {
+    const problem =
+      wanted === current.stored.name
+        ? null
+        : nameProblem(
+            wanted,
+            workspaces
+              .filter((one) => one.workspaceId !== current.workspaceId)
+              .map((one) => one.name),
+          );
+    setError(problem);
+    setLettersError(null);
+    if (problem !== null) return;
+    const renames = wanted !== current.stored.name;
+    const draft = workspaceIconDraft(current.stored.icon, letters, color);
+    if (!renames && !draft.changed) {
       onClose();
       return;
     }
-    const problem = nameProblem(
-      wanted,
-      workspaces
-        .filter((one) => one.workspaceId !== workspace.workspaceId)
-        .map((one) => one.name),
-    );
-    if (problem !== null) {
-      setError(problem);
-      return;
-    }
     setSaving(true);
+    const live = (): boolean => activeSession.current.token === current.token;
     void (async (): Promise<void> => {
-      const result = await updateWorkspace({
-        path: { workspaceId: workspace.workspaceId },
-        body: { name: wanted },
-      });
+      let stored = current.stored;
+      if (renames) {
+        const renamed = await updateWorkspace({
+          path: { workspaceId: current.workspaceId },
+          body: { name: wanted },
+        });
+        if (!live()) return;
+        if (renamed.error !== undefined) {
+          setSaving(false);
+          setError(problemMessage(renamed.error));
+          return;
+        }
+        stored = { ...stored, name: renamed.data.name };
+        const confirmed = { ...current, stored };
+        activeSession.current = confirmed;
+        setSession(confirmed);
+      }
+      const marked = draft.changed
+        ? await updateWorkspaceIcon({
+            path: { workspaceId: current.workspaceId },
+            body: draft.icon,
+          })
+        : null;
+      if (!live()) return;
       setSaving(false);
-      if (result.error !== undefined) {
-        setError(problemMessage(result.error));
+      if (marked?.error !== undefined) {
+        if (renames) onSaved();
+        setLettersError(
+          problemStatus(marked.error) === 400
+            ? 'Use one or two letters or digits, or one emoji.'
+            : problemMessage(marked.error),
+        );
         return;
       }
-      onRenamed();
+      onSaved();
       onClose();
     })();
   };
@@ -192,37 +302,84 @@ export function RenameWorkspaceDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Rename workspace"
-      titleId="rename-workspace-title"
+      title="Edit workspace"
+      titleId="edit-workspace-title"
       width="small"
     >
       <Form
         regions
         onSubmit={(event): void => {
           event.preventDefault();
-          rename();
+          save();
         }}
       >
         <DialogBody>
-          <TextField
-            id="rename-workspace-name"
-            label="Workspace name"
-            hint="The notes of the workspace do not change."
-            value={name}
-            error={error ?? undefined}
-            autoComplete="off"
-            onChange={(value) => {
-              setName(value);
-              setError(null);
-            }}
-          />
+          <Stack gap={4}>
+            <TextField
+              id="edit-workspace-name"
+              label="Workspace name"
+              hint="The notes of the workspace do not change."
+              value={name}
+              error={error ?? undefined}
+              autoComplete="off"
+              onChange={(value) => {
+                setName(value);
+                setError(null);
+              }}
+            />
+            <TextField
+              id="edit-workspace-letters"
+              label="Icon letters"
+              hint={`One or two letters or digits, or one emoji. Leave it empty to use ${monogram}.`}
+              placeholder={monogram}
+              value={letters}
+              error={lettersError ?? undefined}
+              autoComplete="off"
+              onChange={(value) => {
+                setLetters(value);
+                setLettersError(null);
+              }}
+            />
+            <Stack gap={1} pad={0} as="fieldset" className="min-w-0 border-0">
+              <legend className={fieldLabelClassName}>Icon colour</legend>
+              <Inline gap={2} padY={2} wrap data-workspace-colors="">
+                {markColors.map((choice) => {
+                  const chosen = choice === color;
+                  return (
+                    <label
+                      key={choice ?? 'automatic'}
+                      data-tooltip={colorLabel(choice)}
+                      className={`inline-flex cursor-pointer rounded-md ring-offset-2 ring-offset-card has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-focus ${chosen ? 'ring-2 ring-strong' : ''}`}
+                    >
+                      <input
+                        className="sr-only"
+                        type="radio"
+                        name="workspace-icon-color"
+                        value={choice ?? 'automatic'}
+                        aria-label={colorLabel(choice)}
+                        checked={chosen}
+                        onChange={() => setColor(choice)}
+                      />
+                      <WorkspaceMark
+                        size="large"
+                        workspace={{
+                          ...preview,
+                          icon: { text: preview.icon.text, color: choice },
+                        }}
+                      />
+                    </label>
+                  );
+                })}
+              </Inline>
+            </Stack>
+          </Stack>
         </DialogBody>
         <DialogFooter>
           <Button variant="secondary" type="button" onClick={onClose}>
             Cancel
           </Button>
           <Button variant="primary" type="submit" disabled={saving}>
-            Rename workspace
+            Save
           </Button>
         </DialogFooter>
       </Form>

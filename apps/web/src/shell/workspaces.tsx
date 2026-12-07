@@ -3,7 +3,6 @@ import {
   type PendingWorkspaceInvite,
 } from '@notesapp/api-client';
 import {
-  IdentityMark,
   Button,
   CheckIcon,
   ChevronsUpDownIcon,
@@ -12,6 +11,7 @@ import {
   Notice,
   UsersIcon,
   type MenuItem,
+  type MenuSearch,
   rowClassName,
   SignOutIcon,
 } from '@notesapp/ui';
@@ -26,7 +26,7 @@ import {
  * sets of notes apart without a rule in any of those surfaces.
  *
  * The switcher is the first row of the sidebar, so it reads as the container
- * of everything below it: the initial of the workspace in a small square, the
+ * of everything below it: the mark of the workspace in a small square, the
  * name, and the mark of a control that moves between alternatives. It is a
  * row of the sidebar and not a box of its own (decision 0064). Create
  * workspace is a pinned row of its menu, so it stays in view as the list
@@ -39,12 +39,31 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 
 import { deleteGlyph } from '../lib/delete-label.ts';
-import { useWorkspace } from '../app.tsx';
+import { useSession, useWorkspace } from '../app.tsx';
+import {
+  applicationLaunch,
+  opensStartView,
+  startPath,
+} from '../lib/daily-note.ts';
 import { addressInWorkspace, isMemberOf } from '../lib/workspace-choice.ts';
-import { initialOf } from '../lib/initial.ts';
 import { actionIcon } from './action-icons.tsx';
 import { useOpenSettings } from './settings-modal.tsx';
 import { StartupScreen } from './startup-screen.ts';
+import { WorkspaceMark } from './workspace-mark.tsx';
+
+/**
+ * The number of workspaces from which the switcher shows a search field.
+ *
+ * Up to five rows and the pinned actions fit in the menu and in the phone
+ * sheet without a scroll, so a field there only adds a step. From six the
+ * list scrolls, and typing a few letters is faster than scanning it.
+ */
+export const workspaceSearchThreshold = 6;
+
+const workspaceSearch: MenuSearch = {
+  label: 'Search workspaces',
+  empty: (query) => `No workspace matches “${query}”.`,
+};
 
 function roleName(role: string): string {
   return role.charAt(0).toUpperCase() + role.slice(1);
@@ -64,22 +83,22 @@ export function WorkspaceHome(): ReactNode {
   const { state, reload } = useWorkspace();
   const navigate = useNavigate();
   const location = useLocation();
+  const startView = useSession().account?.preferences.startView;
 
   useEffect(() => {
-    if (state.status === 'ready')
-      void navigate(
-        addressInWorkspace(
-          state.workspaceId,
-          location.pathname === '/'
-            ? { ...location, pathname: '/tasks/today' }
-            : location,
-        ),
-        {
-          state: location.pathname === '/' ? { applicationStart: true } : null,
-          replace: true,
-        },
-      );
-  }, [state, navigate, location]);
+    if (state.status !== 'ready') return;
+    const start = opensStartView(location);
+    void navigate(
+      addressInWorkspace(
+        state.workspaceId,
+        start ? { ...location, pathname: startPath(startView) } : location,
+      ),
+      {
+        state: start ? { applicationStart: applicationLaunch } : null,
+        replace: true,
+      },
+    );
+  }, [state, navigate, location, startView]);
 
   return (
     <WorkspaceStatus
@@ -172,11 +191,11 @@ export function RequireCurrentWorkspace({
 
 import {
   NewWorkspaceDialog,
-  RenameWorkspaceDialog,
+  EditWorkspaceDialog,
   DeleteWorkspaceDialog,
   LeaveWorkspaceDialog,
 } from './workspace-dialog-entry.tsx';
-export { NewWorkspaceDialog, RenameWorkspaceDialog, DeleteWorkspaceDialog };
+export { NewWorkspaceDialog, EditWorkspaceDialog, DeleteWorkspaceDialog };
 
 /**
  * The workspace switcher of the sidebar.
@@ -263,7 +282,7 @@ export function WorkspaceSwitcher({
   const items: MenuItem[] = workspaces.map((workspace) => ({
     id: workspace.workspaceId,
     label: workspace.name,
-    icon: actionIcon('workspace'),
+    icon: <WorkspaceMark workspace={workspace} />,
     hint: roleName(workspace.role),
     selected: workspace.workspaceId === workspaceId,
     onSelect: () => switchTo(workspace.workspaceId),
@@ -315,11 +334,11 @@ export function WorkspaceSwitcher({
   ];
   if (manages)
     pinned.push({
-      id: 'rename-workspace',
+      id: 'edit-workspace',
       onIntent: () => {
-        void RenameWorkspaceDialog.preload();
+        void EditWorkspaceDialog.preload();
       },
-      label: 'Rename workspace',
+      label: 'Edit workspace',
       icon: actionIcon('rename'),
       onSelect: onRename,
     });
@@ -373,13 +392,18 @@ export function WorkspaceSwitcher({
         trigger="row"
         items={items}
         pinned={pinned}
+        search={
+          workspaces.length >= workspaceSearchThreshold
+            ? workspaceSearch
+            : undefined
+        }
         matchTrigger
         triggerClassName={rowClassName({
           inset: false,
           className: 'ui-sidebar-switcher w-full text-left',
         }).replace('ui-tree-row', '')}
       >
-        <IdentityMark>{initialOf(openWorkspace.name)}</IdentityMark>
+        <WorkspaceMark workspace={openWorkspace} />
         <span className="min-w-0 flex-1 truncate text-label text-strong">
           {openWorkspace.name}
         </span>

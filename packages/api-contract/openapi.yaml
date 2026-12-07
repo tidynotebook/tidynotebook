@@ -227,6 +227,8 @@ paths:
     $ref: './paths/api_workspaces.yaml'
   /api/workspaces/{workspaceId}:
     $ref: './paths/api_workspaces_workspaceId.yaml'
+  /api/workspaces/{workspaceId}/icon:
+    $ref: './paths/api_workspaces_workspaceId_icon.yaml'
   /api/workspaces/{workspaceId}/files:
     $ref: './paths/api_workspaces_workspaceId_files.yaml'
   /api/workspaces/{workspaceId}/search:
@@ -457,6 +459,8 @@ components:
       $ref: './components/requestBodies/TemplateSettingsUpdate.yaml'
     WorkspaceName:
       $ref: './components/requestBodies/WorkspaceName.yaml'
+    WorkspaceIcon:
+      $ref: './components/requestBodies/WorkspaceIcon.yaml'
     CreateFile:
       $ref: './components/requestBodies/CreateFile.yaml'
     UpdateFile:
@@ -827,6 +831,8 @@ components:
       $ref: './components/schemas/Uuid.yaml'
     Appearance:
       $ref: './components/schemas/Appearance.yaml'
+    StartView:
+      $ref: './components/schemas/StartView.yaml'
     ThemeFamily:
       $ref: './components/schemas/ThemeFamily.yaml'
     ThemeColour:
@@ -919,6 +925,10 @@ components:
       $ref: './components/schemas/WorkspaceList.yaml'
     WorkspaceNameInput:
       $ref: './components/schemas/WorkspaceNameInput.yaml'
+    WorkspaceIcon:
+      $ref: './components/schemas/WorkspaceIcon.yaml'
+    WorkspaceIconColor:
+      $ref: './components/schemas/WorkspaceIconColor.yaml'
     Removed:
       $ref: './components/schemas/Removed.yaml'
     FileKind:

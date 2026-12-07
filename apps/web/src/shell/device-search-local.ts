@@ -1,1 +1,1 @@
-export { searchLocal } from '@notesapp/sync';
+export { createReadableCache, searchLocal } from '@notesapp/sync';
