@@ -7,6 +7,15 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Added
+
+- Add an optional edge gate for an installation behind a content delivery network. With `NOTESAPP_EDGE_PROOF_HEADER` and `NOTESAPP_EDGE_PROOF_SECRETS`, the server refuses a request that does not carry the secret header of the edge. Health and readiness checks still answer.
+- Add `NOTESAPP_INTERNAL_NETWORKS`. When it is set, the operator API answers only a connection from those private networks that carries no edge proof.
+
+### Operator changes
+
+- The new settings are off by default, so an installation that does not set them keeps its current behavior. To roll back, remove the settings.
+
 ## 0.35.11 - 2026-12-07
 
 ### Fixed

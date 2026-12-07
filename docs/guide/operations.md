@@ -46,6 +46,29 @@ does not have to. A proxy that compresses too leaves those answers as they are.
 The proxy must also pass WebSocket connections. See
 [Live updates](#live-updates).
 
+### Behind an edge network
+
+A content delivery network in front of a platform does not stop a caller that
+connects to the address of the platform directly. That caller skips every rule
+of the edge, such as a firewall rule or a rate limit. Two settings close that
+path.
+
+**Make the edge prove each request.** Set a rule at the edge that adds a header
+with a long random secret to each request that it forwards. Name the header in
+`NOTESAPP_EDGE_PROOF_HEADER` and the secret in `NOTESAPP_EDGE_PROOF_SECRETS`.
+The application then refuses a request without that secret. The health and
+readiness addresses still answer, so the platform can check a container. The
+application removes the header before any handler reads it.
+
+To change the secret, name the old and the new secret, separated by a comma.
+Change the rule of the edge to the new secret. Then remove the old secret.
+
+**Keep the operator API on the private network.** Name the private network of
+the platform in `NOTESAPP_INTERNAL_NETWORKS`. The operator API then answers only
+a connection from that network that carries no edge proof. Every other request
+gets the answer of an unknown address. A request from that network with no
+edge proof also needs no proof for the other operations.
+
 ### The TLS profile
 
 The Compose file has an optional Caddy service in the `tls` profile. It ends

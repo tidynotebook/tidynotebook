@@ -180,7 +180,8 @@ export function requestId(supplied: unknown): string {
     : randomUUID();
 }
 
-import { answersAnyHost, hostName } from './plugins/host.ts';
+import { createEdgeGate } from './edge-gate.ts';
+import { answersAnyHost, gateOperation, hostName } from './plugins/host.ts';
 export { hostName } from './plugins/host.ts';
 import {
   publishedOrigin,
@@ -479,6 +480,47 @@ export async function createAppWithHandlers(
   app.addHook('onSend', async (request, reply) => {
     reply.header('x-request-id', request.id);
   });
+
+  // The edge gate runs before the Host check, so a request that skipped the
+  // edge learns nothing about the served hosts. See `./edge-gate.ts`.
+  const gate = config.edgeGate;
+  if (gate.proof !== null || gate.internalNetworks !== null) {
+    const decide = createEdgeGate(gate);
+    const proofHeader = gate.proof?.header;
+    app.addHook('onRequest', async (request, reply) => {
+      const id = request.routeOptions.config.operationId;
+      const decision = decide({
+        peer: request.socket.remoteAddress,
+        proof:
+          proofHeader === undefined ? undefined : request.headers[proofHeader],
+        operation: gateOperation(id),
+      });
+      if (proofHeader !== undefined) {
+        // No handler, log or library reads the secret after this point.
+        delete request.headers[proofHeader];
+        delete request.raw.headers[proofHeader];
+      }
+      if (decision === 'pass') return;
+      if (decision === 'hide') {
+        reply.callNotFound();
+        return reply;
+      }
+      const status = contractStatus(id, 400);
+      if (await answerProtocolError(request, reply, status)) return;
+      await reply
+        .status(status)
+        .header('content-type', `${problemMediaType}; charset=utf-8`)
+        .send(
+          createProblem({
+            code: status === 400 ? 'edge_proof_required' : 'internal_error',
+            status,
+            detail: 'This deployment answers only through its configured edge.',
+            instance: instanceOf(request),
+            requestId: request.id,
+          }),
+        );
+    });
+  }
 
   // A request that names a Host this deployment does not serve is rejected
   // before any handler runs. This blocks cache poisoning and absolute URL

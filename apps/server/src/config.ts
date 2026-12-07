@@ -54,6 +54,11 @@ import {
   readServedOrigins,
   type ServedOrigin,
 } from './served-origins.ts';
+import {
+  readEdgeProof,
+  readInternalNetworks,
+  type EdgeGateConfig,
+} from './edge-gate.ts';
 import { readTrustedProxies } from './trusted-proxies.ts';
 
 const logLevels = [
@@ -169,6 +174,11 @@ export type ServerConfig = {
    * [decision 0043](https://github.com/tidynotebook/tidynotebook/blob/f6a81621c7116d9cdf87f1a5bb3bfd2811a90afe/docs/decisions/0043-one-decider-of-the-client-address.md).
    */
   readonly trustedProxies: readonly string[];
+  /**
+   * The edge proof and the internal networks of `./edge-gate.ts`. Both parts
+   * are `null` unless the deployment names them.
+   */
+  readonly edgeGate: EdgeGateConfig;
   /** Level of the structured log. `silent` disables logging. */
   readonly logLevel: LogLevel;
   /**
@@ -410,6 +420,9 @@ export const optionalVariables = [
   'NOTESAPP_HOST',
   'NOTESAPP_PORT',
   'NOTESAPP_TRUSTED_PROXIES',
+  'NOTESAPP_EDGE_PROOF_HEADER',
+  'NOTESAPP_EDGE_PROOF_SECRETS',
+  'NOTESAPP_INTERNAL_NETWORKS',
   'NOTESAPP_SMTP_URL',
   'NOTESAPP_SMTP_HOST',
   'NOTESAPP_SMTP_PORT',
@@ -486,6 +499,7 @@ export const protectedFiles = {
   NOTESAPP_S3_SECRET_ACCESS_KEY: 'NOTESAPP_S3_SECRET_ACCESS_KEY_FILE',
   NOTESAPP_OPERATOR_TOKEN: 'NOTESAPP_OPERATOR_TOKEN_FILE',
   NOTESAPP_PUSH_VAPID_PRIVATE_KEY: 'NOTESAPP_PUSH_VAPID_PRIVATE_KEY_FILE',
+  NOTESAPP_EDGE_PROOF_SECRETS: 'NOTESAPP_EDGE_PROOF_SECRETS_FILE',
 } as const;
 
 /** The name of one secret of the server. */
@@ -691,6 +705,9 @@ const configSchema: SchemaObject = {
     // The shape of one entry is decided by `trusted-proxies.ts`, which refuses
     // a value that names no address and no range, and names what to write.
     NOTESAPP_TRUSTED_PROXIES: { type: 'string', maxLength: 1024 },
+    NOTESAPP_EDGE_PROOF_HEADER: { type: 'string', maxLength: 64 },
+    NOTESAPP_EDGE_PROOF_SECRETS: { type: 'string', maxLength: 1025 },
+    NOTESAPP_INTERNAL_NETWORKS: { type: 'string', maxLength: 1024 },
     NOTESAPP_LOG_LEVEL: { type: 'string', enum: [...logLevels] },
     NOTESAPP_MAX_BODY_BYTES: positiveInteger,
     NOTESAPP_MAX_HEADER_BYTES: positiveInteger,
@@ -885,6 +902,14 @@ export function loadServerConfig(
     ]);
   const trusted = readTrustedProxies(raw.NOTESAPP_TRUSTED_PROXIES);
   if (!trusted.ok) throw new ConfigError(trusted.issues);
+  const edgeProof = readEdgeProof(
+    raw.NOTESAPP_EDGE_PROOF_HEADER,
+    raw.NOTESAPP_EDGE_PROOF_SECRETS,
+    secretSource(environment, 'NOTESAPP_EDGE_PROOF_SECRETS'),
+  );
+  if (!edgeProof.ok) throw new ConfigError([edgeProof.issue]);
+  const internalNetworks = readInternalNetworks(raw.NOTESAPP_INTERNAL_NETWORKS);
+  if (!internalNetworks.ok) throw new ConfigError([internalNetworks.issue]);
   const listen = {
     host: raw.NOTESAPP_HOST ?? defaultListenHost,
     port:
@@ -970,6 +995,10 @@ export function loadServerConfig(
     servedOrigins: withMcpOrigin(served.origins, mcpOrigin),
     listen,
     trustedProxies: trusted.proxies,
+    edgeGate: {
+      proof: edgeProof.proof,
+      internalNetworks: internalNetworks.networks,
+    },
     logLevel: isLogLevel(raw.NOTESAPP_LOG_LEVEL)
       ? raw.NOTESAPP_LOG_LEVEL
       : 'info',
