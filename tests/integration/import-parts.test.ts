@@ -100,6 +100,54 @@ function cookieHeader(values: readonly string[]): string {
     .join('; ');
 }
 
+/**
+ * `NOTESAPP_TEST_DIAGNOSTICS=1` prints the time and the answer of each setup
+ * step and keeps the server log at `warn`, for a loop run that hunts a flaky
+ * setup. Cookie values are never printed.
+ */
+const diagnostics = process.env.NOTESAPP_TEST_DIAGNOSTICS === '1';
+
+function diagnose(message: string): void {
+  if (diagnostics)
+    process.stderr.write(
+      `[import-parts ${new Date().toISOString()}] ${message}\n`,
+    );
+}
+
+async function setupStep<T>(step: string, run: () => Promise<T>): Promise<T> {
+  const started = performance.now();
+  try {
+    return await run();
+  } finally {
+    diagnose(`${step} took ${(performance.now() - started).toFixed(0)} ms`);
+  }
+}
+
+/** Stops the file when a setup request did not succeed, so no test runs as nobody. */
+function setupAnswered(
+  step: string,
+  answer: { readonly response?: Response; readonly error?: unknown },
+  cookies?: readonly string[],
+): void {
+  const response = responseOf(answer.response);
+  const cookieNames = (cookies ?? []).map((entry) =>
+    (entry.split('=')[0] ?? '').trim(),
+  );
+  diagnose(
+    `${step} answered ${String(response.status)}` +
+      (cookies === undefined
+        ? ''
+        : ` with cookies [${cookieNames.join(', ')}]`),
+  );
+  if (!response.ok || (cookies !== undefined && cookieHeader(cookies) === ''))
+    throw new Error(
+      `import-parts setup: ${step} answered ${String(response.status)} ${JSON.stringify(answer.error)}` +
+        (cookies === undefined
+          ? ''
+          : ` with cookies [${cookieNames.join(', ')}]`),
+    );
+}
+
 const database = await createDisposableDatabase();
 const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-import-parts-'));
 
@@ -131,7 +179,7 @@ const environment: Record<string, string> = {
   NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
   NOTESAPP_STORAGE_ROOT: storageRoot,
   NOTESAPP_AUTH_SECRET: 'import-parts-test-secret-0123456789abcdef',
-  NOTESAPP_LOG_LEVEL: 'silent',
+  NOTESAPP_LOG_LEVEL: diagnostics ? 'warn' : 'silent',
   NOTESAPP_MAX_BODY_BYTES: '1048576',
   NOTESAPP_MAX_HEADER_BYTES: '16384',
   NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
@@ -163,27 +211,41 @@ const server = await startTestServer({
 });
 configureClient(server.baseUrl, undefined);
 
-await bootstrapOwner({
-  config,
-  email: 'parts-owner@notes.invalid',
-  name: 'PartsOwner',
-  password: 'a-strong-parts-password',
-});
-const signedIn = await signInWithPassword({
-  headers: { origin: 'http://127.0.0.1' },
-  body: {
+await setupStep('bootstrap', () =>
+  bootstrapOwner({
+    config,
     email: 'parts-owner@notes.invalid',
+    name: 'PartsOwner',
     password: 'a-strong-parts-password',
-  },
-});
+  }),
+);
+const signedIn = await setupStep('sign-in', () =>
+  signInWithPassword({
+    headers: { origin: 'http://127.0.0.1' },
+    body: {
+      email: 'parts-owner@notes.invalid',
+      password: 'a-strong-parts-password',
+    },
+  }),
+);
+const sessionCookies = responseOf(signedIn.response).headers.getSetCookie();
+setupAnswered('sign-in', signedIn, sessionCookies);
 const headers = {
   origin: 'http://127.0.0.1',
-  cookie: cookieHeader(responseOf(signedIn.response).headers.getSetCookie()),
+  cookie: cookieHeader(sessionCookies),
 };
-const accountId =
-  (await getAccount({ headers })).data?.accountId ?? randomUUID();
-const workspaceId =
-  (await listWorkspaces({ headers })).data?.workspaces[0]?.workspaceId ?? '';
+const account = await setupStep('account', () => getAccount({ headers }));
+setupAnswered('account', account);
+const accountId = account.data?.accountId ?? '';
+const workspaces = await setupStep('workspaces', () =>
+  listWorkspaces({ headers }),
+);
+setupAnswered('workspaces', workspaces);
+const workspaceId = workspaces.data?.workspaces[0]?.workspaceId ?? '';
+if (accountId === '' || workspaceId === '')
+  throw new Error(
+    `import-parts setup: the owner has no account or workspace (account ${JSON.stringify(account.data)}, workspaces ${JSON.stringify(workspaces.data)}).`,
+  );
 
 /** Starts an import of `size` bytes, and answers the generated answer. */
 function start(size: number, scope = workspaceId) {
