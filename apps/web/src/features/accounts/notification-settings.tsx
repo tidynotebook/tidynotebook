@@ -28,6 +28,7 @@ import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import {
   deviceChannelId,
   forgetPushChannel,
+  notificationsBlocked,
   pushSupported,
   syncPushChannel,
 } from '../../pwa/push.ts';
@@ -39,6 +40,9 @@ import {
 } from './service-channel-settings.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { SettingMessage, SettingsSection } from './settings-section.tsx';
+
+const blockedHelp =
+  'This browser blocks notifications from this site. Allow them in the site settings of the browser.';
 
 const serviceChoices = notificationServices.toSorted((left, right) =>
   left.name.localeCompare(right.name),
@@ -120,12 +124,15 @@ export function NotificationSettings() {
             ? ' Last reminder ' + relativeTime(c.lastSuccess, Date.now()) + '.'
             : '')
         : provider?.summary?.(c.publicConfig);
-    const channelHelp = c.disabledReason
-      ? c.disabledReason +
-        (c.kind === 'webpush'
-          ? ' Open the app on that device to subscribe again.'
-          : '')
-      : help;
+    const blockedHere = c.id === currentId && notificationsBlocked();
+    const channelHelp = blockedHere
+      ? blockedHelp
+      : c.disabledReason
+        ? c.disabledReason +
+          (c.kind === 'webpush'
+            ? ' Open the app on that device to subscribe again.'
+            : '')
+        : help;
     async function change(body: { enabled?: boolean; showTaskName?: boolean }) {
       const updated = await updateNotificationChannel({
         path: { channelId: c.id },
@@ -274,14 +281,22 @@ export function NotificationSettings() {
                     ? 'Browser notifications are off on this installation.'
                     : !pushSupported()
                       ? 'Open the Home Screen app on iPhone or use a browser that supports notifications.'
-                      : currentId
-                        ? 'This browser already receives reminders.'
-                        : 'Get task reminders in this browser.'
+                      : notificationsBlocked()
+                        ? blockedHelp
+                        : currentId
+                          ? 'This browser already receives reminders.'
+                          : 'Get task reminders in this browser.'
                 }
                 control={
                   <Button
                     variant="secondary"
-                    disabled={busy || !key || !pushSupported() || !!currentId}
+                    disabled={
+                      busy ||
+                      !key ||
+                      !pushSupported() ||
+                      notificationsBlocked() ||
+                      !!currentId
+                    }
                     onClick={() =>
                       void act(async () => {
                         await subscribe();

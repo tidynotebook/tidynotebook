@@ -58,6 +58,12 @@ server when you connect again.
 In **Settings**, open **Notifications** and select **Add channel**. Choose a
 service and enter a name for the channel.
 
+If no channel is on, a task of yours with a reminder shows a hint with
+**Add a channel**. The **Automatic reminder** setting shows the same hint.
+Select the close button to hide a hint on this browser. If the browser blocks
+notifications from the site, **Add this browser** says so. Allow
+notifications in the site settings of the browser.
+
 - **Bark**. Copy the device key from Bark on your iPhone. The default server is
   `https://api.day.app`. Use another HTTPS address for your own Bark server.
   Allow Time Sensitive Notifications for Bark in iOS Settings. Each task

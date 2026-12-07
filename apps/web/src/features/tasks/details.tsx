@@ -26,6 +26,11 @@ import { TaskCheck } from './task-facts.tsx';
 import { dayLabel } from './date-labels.ts';
 import { TaskRepeatChoice } from './repeat-fields.tsx';
 import { TaskReminders } from './reminders.tsx';
+import { useReminderReach } from '../../pwa/channel-attention.ts';
+import {
+  SetupHint,
+  reminderChannelsGuide,
+} from '../setup-hints/setup-hint.tsx';
 import { useSession } from '../../app.tsx';
 import { TaskDetailText } from './detail-text.tsx';
 import { TaskDeadline } from './deadline.tsx';
@@ -153,6 +158,7 @@ export function TaskDetails({
     else close();
   });
   const { account } = useSession();
+  const reachable = useReminderReach(accountId);
   const minutes = account?.preferences.tasks?.automaticReminderMinutes;
   const automaticMinutes =
     task.assigneeId === accountId
@@ -338,6 +344,18 @@ export function TaskDetails({
           )}
         </Stack>
       </fieldset>
+      {!done &&
+        !readOnly &&
+        reachable === false &&
+        task.assigneeId === accountId &&
+        task.reminders.length > 0 && (
+          <SetupHint
+            id="reminder-channel"
+            message="No notification channel is on, so reminders cannot reach you."
+            settings={{ page: 'notifications', label: 'Add a channel' }}
+            docs={reminderChannelsGuide}
+          />
+        )}
       <span className="text-secondary text-muted">
         Added by{' '}
         {task.createdBy === accountId

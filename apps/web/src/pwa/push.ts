@@ -21,6 +21,13 @@ function binding() {
     : null;
 }
 
+/** Whether the person blocked notifications for this site in this browser. */
+export function notificationsBlocked() {
+  return (
+    typeof Notification !== 'undefined' && Notification.permission === 'denied'
+  );
+}
+
 export function pushSupported() {
   return (
     typeof navigator !== 'undefined' &&

@@ -4,6 +4,7 @@ const none: readonly NotificationChannel[] = [];
 let snapshot: {
   account: string;
   channels: readonly NotificationChannel[];
+  reachable: boolean;
 } | null = null;
 const listeners = new Set<() => void>();
 function subscribe(fn: () => void) {
@@ -13,13 +14,22 @@ function subscribe(fn: () => void) {
   };
 }
 
+/** A reminder reaches the account through a channel that is on and works. */
+export function remindersCanReach(
+  channels: readonly Pick<NotificationChannel, 'enabled' | 'disabledReason'>[],
+): boolean {
+  return channels.some((c) => c.enabled && c.disabledReason === null);
+}
+
 export function setChannelAttention(
   account: string,
   channels: readonly NotificationChannel[],
 ) {
   const disabled = channels.filter((c) => c.disabledReason !== null);
+  const reachable = remindersCanReach(channels);
   if (
     snapshot?.account === account &&
+    snapshot.reachable === reachable &&
     disabled.length === snapshot.channels.length &&
     disabled.every(
       (c, i) =>
@@ -28,7 +38,7 @@ export function setChannelAttention(
     )
   )
     return;
-  snapshot = { account, channels: disabled };
+  snapshot = { account, channels: disabled, reachable };
   for (const notify of listeners) notify();
 }
 export function useChannelAttention(account: string | null) {
@@ -36,5 +46,17 @@ export function useChannelAttention(account: string | null) {
     subscribe,
     () => (snapshot?.account === account ? snapshot.channels : none),
     () => none,
+  );
+}
+
+/**
+ * Whether a reminder can reach the account: `null` until the channels load,
+ * then whether one channel is on and works.
+ */
+export function useReminderReach(account: string | null): boolean | null {
+  return useSyncExternalStore(
+    subscribe,
+    () => (snapshot?.account === account ? snapshot.reachable : null),
+    () => null,
   );
 }
