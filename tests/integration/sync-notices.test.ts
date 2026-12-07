@@ -37,6 +37,7 @@ import {
   purgeFiles,
   revokeSession,
   syncNoticesProtocol,
+  type SyncNoticesServerMessage,
   updateFile,
 } from '@notesapp/api-client';
 import {
@@ -669,24 +670,42 @@ await test('a workspace outside the account is refused, and a lost one is silent
     workspaceIds: [workspaceId, lost],
   });
   await stream.waitFor((m) => m.kind === 'subscribed');
+  const hintLost = async (): Promise<void> => {
+    const session = await openSession(database.migrationUrl);
+    try {
+      await session.query("select pg_notify('notesapp_sync', $1)", [
+        `w:${lost}`,
+      ]);
+    } finally {
+      await session.close();
+    }
+  };
+  const changedAfter =
+    (mark: number, id: string) => (m: SyncNoticesServerMessage) =>
+      m.kind === 'changed' &&
+      m.workspaceId === id &&
+      stream.messages.indexOf(m) >= mark;
+  // The creation of the workspace sent a hint that the listener can still
+  // hold, and it may be answered while the workspace exists (record 0124).
+  // PostgreSQL delivers notifications in commit order, so a notice for this
+  // later marker means that no earlier hint is still pending.
+  const marker = stream.messages.length;
+  await hintLost();
+  await stream.waitFor(changedAfter(marker, lost));
   // The account loses the workspace, and a late hint for it still arrives.
+  const beforeLoss = stream.messages.length;
   const removed = await deleteWorkspace({
     headers: owner,
     path: { workspaceId: lost },
   });
   assert.equal(removed.error, undefined, JSON.stringify(removed.error));
-  const session = await openSession(database.migrationUrl);
-  try {
-    await session.query("select pg_notify('notesapp_sync', $1)", [`w:${lost}`]);
-  } finally {
-    await session.close();
-  }
+  await hintLost();
   await newNote('lost/after.md');
-  await stream.waitFor(
-    (m) => m.kind === 'changed' && m.workspaceId === workspaceId,
-  );
+  await stream.waitFor(changedAfter(beforeLoss, workspaceId));
   assert.equal(
-    stream.messages.some((m) => m.kind === 'changed' && m.workspaceId === lost),
+    stream.messages
+      .slice(beforeLoss)
+      .some((m) => m.kind === 'changed' && m.workspaceId === lost),
     false,
   );
   stream.close();
