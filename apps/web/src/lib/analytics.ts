@@ -10,7 +10,10 @@
  *
  * The choice of the account is read again before each event, and a change
  * to off drops every event that waits, so a page that stays open after the
- * account turned analytics off sends nothing more.
+ * account turned analytics off sends nothing more. Each event also carries
+ * the consent period that the page saw, and the server drops an event whose
+ * period is not the current one, so an event that a page made before an
+ * opt-out cannot leave after a later opt-in.
  */
 import {
   createIngestTransport,
@@ -35,6 +38,8 @@ type QueuedEvent = {
   readonly id: string;
   /** When the event happened. A retry sends the same time. */
   readonly at: string;
+  /** The consent period of the account when the event happened. */
+  readonly consent: string;
   readonly name: string;
   readonly properties: Readonly<Record<string, AnalyticsValue>>;
 };
@@ -45,10 +50,11 @@ export type AnalyticsClient = {
     properties: AnalyticsProperties<N>,
   ): void;
   /**
-   * Takes a new choice of the account in Settings. Off drops every event
+   * Takes a new choice of the account in Settings, and the consent period
+   * that the server states with it. Off, or a new period, drops every event
    * that waits.
    */
-  setAccountAllows(allows: boolean): void;
+  setAccountAllows(allows: boolean, period?: string): void;
   /** Stops sending and drops what waits, for example after sign-out. */
   stop(): void;
 };
@@ -75,6 +81,8 @@ export type AnalyticsClientOptions = {
   readonly policy: AnalyticsPolicy | null;
   /** The choice of the account in Settings when the client starts. */
   readonly accountAllows: boolean;
+  /** The consent period that the server stated with that choice. */
+  readonly consentPeriod: string;
   readonly signals: PrivacySignals;
   /** The page whose hiding sends the rest. Absent outside a browser. */
   readonly page?: PageVisibility;
@@ -96,6 +104,7 @@ export function createAnalyticsClient(
   const newId = options.newId ?? generateUUID;
   const now = options.now ?? Date.now;
   let accountAllows = options.accountAllows;
+  let consentPeriod = options.consentPeriod;
   const transport =
     options.transport ??
     createIngestTransport<QueuedEvent>({
@@ -114,13 +123,16 @@ export function createAnalyticsClient(
       transport.push({
         id: newId(),
         at: new Date(now()).toISOString(),
+        consent: consentPeriod,
         name: check.event.name,
         properties: check.event.properties,
       });
     },
-    setAccountAllows(allows): void {
+    setAccountAllows(allows, period = consentPeriod): void {
+      const changed = period !== consentPeriod;
       accountAllows = allows;
-      if (!allows) transport.clear();
+      consentPeriod = period;
+      if (!allows || changed) transport.clear();
     },
     stop(): void {
       stopped = true;

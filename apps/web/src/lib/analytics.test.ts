@@ -12,6 +12,7 @@ import {
 type Pushed = {
   readonly id: string;
   readonly at: string;
+  readonly consent: string;
   readonly name: string;
   readonly properties: unknown;
 };
@@ -50,6 +51,7 @@ function client(overrides: Partial<AnalyticsClientOptions> = {}) {
   const analytics = createAnalyticsClient({
     policy: defaultAnalyticsPolicy,
     accountAllows: true,
+    consentPeriod: 'initial',
     signals: {},
     transport: fake.transport,
     newId: () => 'id-1',
@@ -66,6 +68,7 @@ await test('a client event goes to the transport', () => {
     {
       id: 'id-1',
       at: '2026-12-08T10:00:00.000Z',
+      consent: 'initial',
       name: 'search.performed',
       properties: { results: '2-10' },
     },
@@ -97,6 +100,21 @@ await test('the current choice of the account gates each event', () => {
   assert.deepEqual(pushed, []);
 });
 
+await test('each event carries the consent period, and a new period drops what waits', () => {
+  const { analytics, pushed, clearCount } = client();
+  analytics.track('search.performed', { results: '0' });
+  analytics.setAccountAllows(true, 'initial');
+  assert.equal(clearCount(), 0);
+  assert.equal(pushed[0]?.consent, 'initial');
+  analytics.setAccountAllows(true, 'since-1797300000000');
+  assert.equal(clearCount(), 1);
+  analytics.track('search.performed', { results: '1' });
+  assert.deepEqual(
+    pushed.map((event) => event.consent),
+    ['since-1797300000000'],
+  );
+});
+
 await test('the default id works where crypto.randomUUID is missing', () => {
   const original = Object.getOwnPropertyDescriptor(
     globalThis.crypto,
@@ -111,6 +129,7 @@ await test('the default id works where crypto.randomUUID is missing', () => {
     createAnalyticsClient({
       policy: defaultAnalyticsPolicy,
       accountAllows: true,
+      consentPeriod: 'initial',
       signals: {},
       transport: fake.transport,
     }).track('search.performed', { results: '0' });
