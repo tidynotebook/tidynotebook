@@ -112,13 +112,24 @@ export function mergeHits(
  * the device hits of the first answer, and then takes the server hits, so an
  * early hit keeps no slot that the full answer ranks lower. It shows at once,
  * also when the first answer showed nothing and the server did not answer.
+ *
+ * A device hit of a note that `known` lacks is left out: it can come from
+ * notes of another account or workspace that reached the worker late. It
+ * shows once the list holds the note, such as a new note that reached the
+ * device search before the list. The server answers for the workspace of
+ * its request, so its hits stay.
  */
 export function shownHits(
   first: readonly PaletteHit[],
   newerDevice: readonly PaletteHit[] | null,
   server: readonly PaletteHit[],
+  known: ReadonlySet<string>,
 ): readonly PaletteHit[] {
-  return newerDevice === null ? first : mergeHits(server, newerDevice);
+  const shown = newerDevice === null ? first : mergeHits(server, newerDevice);
+  const fromServer = new Set(server.map((hit) => hit.fileId));
+  return shown.filter(
+    (hit) => known.has(hit.fileId) || fromServer.has(hit.fileId),
+  );
 }
 
 /** The content matches of one query, and whether the server answered. */

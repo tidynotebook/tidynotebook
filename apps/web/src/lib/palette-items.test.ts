@@ -398,12 +398,13 @@ await test('a newer device answer replaces the early device hits before the serv
   );
   const server = [hit('server')];
   const first = mergeHits(server, early);
-  assert.equal(shownHits(first, null, server), first);
+  const known = new Set([...early, hit('best')].map((match) => match.fileId));
+  assert.deepEqual(shownHits(first, null, server, known), first);
   // The full answer ranks a note that the early answer skipped first, and
   // finds only one of the early notes.
   const full = [hit('best'), hit('early-0')];
   assert.deepEqual(
-    shownHits(first, full, server).map((match) => match.fileId),
+    shownHits(first, full, server, known).map((match) => match.fileId),
     ['server', 'best', 'early-0'],
   );
 });
@@ -416,6 +417,29 @@ await test('a newer device answer shows before the server answers', () => {
     path: 'warm.md',
     excerpt: excerpt('', 'warm', ''),
   };
-  assert.deepEqual(shownHits([], null, []), []);
-  assert.deepEqual(shownHits([], [found], []), [found]);
+  const known = new Set(['warm']);
+  assert.deepEqual(shownHits([], null, [], known), []);
+  assert.deepEqual(shownHits([], [found], [], known), [found]);
+});
+
+await test('a device hit shows once the note list holds its note', () => {
+  const fresh: PaletteHit = {
+    fileId: 'new',
+    path: 'new.md',
+    excerpt: excerpt('', 'new', ''),
+  };
+  const server: PaletteHit = {
+    fileId: 'synced-elsewhere',
+    path: 'synced.md',
+    excerpt: excerpt('', 'new', ''),
+  };
+  // A new note reached the device search before the list, and the server
+  // names a note that this list does not hold yet.
+  assert.deepEqual(shownHits([fresh, server], null, [server], new Set()), [
+    server,
+  ]);
+  assert.deepEqual(
+    shownHits([fresh, server], null, [server], new Set(['new'])),
+    [fresh, server],
+  );
 });

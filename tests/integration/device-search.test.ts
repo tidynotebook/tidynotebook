@@ -314,11 +314,12 @@ await test('the page search with no worker drops its cache at sign out', async (
   );
   await query(notes.reads, 2);
   assert.equal(caches.length, 1);
-  // A sign out, then the next account searches on the page with a new cache.
+  // A sign out, then the same account signs in again: the page search starts
+  // with a new cache and not the one of the closed search.
   search.closeDeviceSearch();
-  const next = notesOf('next');
-  await search.prepareDeviceSearch(next.source);
-  await query(next.reads, 0);
+  const again = notesOf('first');
+  await search.prepareDeviceSearch(again.source);
+  await query(again.reads, 0);
   assert.equal(caches.length, 2);
   search.closeDeviceSearch();
 });

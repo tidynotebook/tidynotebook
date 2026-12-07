@@ -26,7 +26,8 @@
  *   word), for the queries that have one; the edit case counts only the row
  *   of the edited note;
  * - results is the time from the `keydown` of the last key of a query to
- *   the first frame that shows options and no `Searching...` status;
+ *   the first frame that shows options of the final query and no
+ *   `Searching...` status;
  * - mutations counts the DOM mutation records inside the dialog from the
  *   first key of a query to its results, which follows the render work;
  * - worker bytes is the size of every message that the page posts to a
@@ -236,13 +237,18 @@ function awaitResults(expected: {
       fileId === undefined
         ? '[role=option]'
         : `[role=option][id="palette-note-${fileId}"]`;
-    const matched = (): boolean => {
+    /** The list when the field and the list both hold the final query. */
+    const listOfQuery = (): HTMLElement | null => {
       const field = document.querySelector('[role=dialog] input');
       const list = document.querySelector('#command-palette-list');
       if (!(field instanceof HTMLInputElement) || field.value !== query)
-        return false;
-      if (!(list instanceof HTMLElement)) return false;
-      if ((list.dataset.query ?? field.value) !== query) return false;
+        return null;
+      if (!(list instanceof HTMLElement)) return null;
+      return (list.dataset.query ?? field.value) === query ? list : null;
+    };
+    const matched = (): boolean => {
+      const list = listOfQuery();
+      if (list === null) return false;
       return [...list.querySelectorAll(`${option} mark`)].some(
         (mark) => mark.textContent?.toLowerCase().startsWith(last) === true,
       );
@@ -256,7 +262,12 @@ function awaitResults(expected: {
       const options = document.querySelectorAll(
         '#command-palette-list [role=option]',
       ).length;
-      if (!searching && options > 0 && probe.pendingKeys === 0) {
+      if (
+        !searching &&
+        options > 0 &&
+        probe.pendingKeys === 0 &&
+        listOfQuery() !== null
+      ) {
         const resultsMs = performance.now() - probe.lastKeyAt;
         // Mutations and long tasks of the frame that ends the query count.
         setTimeout(() => {

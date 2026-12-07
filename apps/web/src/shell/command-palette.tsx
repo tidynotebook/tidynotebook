@@ -175,19 +175,10 @@ function useContentHits(
   readonly offline: boolean;
   readonly pending: boolean;
 } {
-  // A device hit of a note that the list lacks is dropped: it can only come
-  // from notes of another account or workspace that reached the worker late.
-  // The server answers for the workspace of its request, so its hits stay.
   const known = useMemo(
     () => new Set(notes.map((note) => note.fileId)),
     [notes],
   );
-  const knownRef = useRef(known);
-  useEffect(() => {
-    knownRef.current = known;
-  }, [known]);
-  const ofList = (hits: readonly PaletteHit[]): readonly PaletteHit[] =>
-    hits.filter((hit) => knownRef.current.has(hit.fileId));
 
   const request = useMemo(
     () => ({ query, store, accountId, workspaceId }),
@@ -244,7 +235,7 @@ function useContentHits(
         const staleBefore = loaded.deviceSearchStaleCount();
         loaded.searchDevice(request.query.trim(), controller.signal).then(
           (answer) => {
-            setFresh({ request, hits: ofList(answer.hits) });
+            setFresh({ request, hits: answer.hits });
             setDevice({ request, staleBefore, complete: answer.complete });
           },
           () => {
@@ -279,7 +270,7 @@ function useContentHits(
             const staleBefore = deviceSearchStaleCount();
             const answer = await searchDevice(needle, controller.signal);
             setDevice({ request, staleBefore, complete: answer.complete });
-            return ofList(answer.hits);
+            return answer.hits;
           },
           navigator.onLine
             ? async () => {
@@ -315,8 +306,9 @@ function useContentHits(
         current?.hits ?? [],
         fresh?.request === request ? fresh.hits : null,
         remote?.request === request ? remote.hits : [],
+        known,
       ),
-    [current, fresh, remote, request],
+    [current, fresh, remote, request, known],
   );
   return {
     hits,
