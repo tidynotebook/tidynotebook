@@ -9,7 +9,6 @@ import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
 import {
   configureClient,
-  signInWithPassword,
   registerOAuthClient,
   giveOAuthConsent,
   exchangeOAuthToken,
@@ -23,6 +22,7 @@ import {
 } from '@notesapp/server';
 import { createDisposableDatabase } from './support/database.ts';
 import { testEnvironment } from './support/server.ts';
+import { signInForSetup } from './support/session.ts';
 
 const selected = [
   'server-initialize',
@@ -180,18 +180,11 @@ await test(
       // The ephemeral socket is a real application origin of this test app.
       served.push({ origin: base, role: 'application' });
       configureClient(base, undefined);
-      const signIn = await signInWithPassword({
-        headers: { origin: config.origin },
-        body: {
-          email: 'conformance@notes.invalid',
-          password: 'conformance-owner-safe-password',
-        },
+      const cookie = await signInForSetup({
+        email: 'conformance@notes.invalid',
+        password: 'conformance-owner-safe-password',
+        origin: config.origin,
       });
-      assert.equal(signIn.response?.status, 200);
-      const cookie = signIn.response.headers
-        .getSetCookie()
-        .map((value) => value.split(';')[0])
-        .join('; ');
       const registered = await registerOAuthClient({
         body: {
           redirect_uris: ['https://client.example/callback'],

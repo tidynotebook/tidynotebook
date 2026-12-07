@@ -39,7 +39,6 @@ import {
   openPublishedPage,
   reportPublishedLink,
   revokePublishedLink,
-  signInWithPassword,
   unlockPublishedLink,
   uploadAttachment,
 } from '@notesapp/api-client';
@@ -73,6 +72,7 @@ import sharp from 'sharp';
 import { createDisposableDatabase } from './support/database.ts';
 import { createTestBucket } from './support/object-store.ts';
 import { LogRecorder, startTestServer } from './support/server.ts';
+import { signInForSetup } from './support/session.ts';
 
 const root = resolve(fileURLToPath(import.meta.url), '../../..');
 
@@ -93,14 +93,6 @@ function readProperty(value: unknown, key: string): unknown {
 function problemCode(error: unknown): string {
   const code = readProperty(error, 'code');
   return typeof code === 'string' ? code : '';
-}
-
-/** Turns the Set-Cookie values of an answer into a Cookie request header. */
-function cookieHeader(values: readonly string[]): string {
-  return values
-    .map((entry) => (entry.split(';')[0] ?? '').trim())
-    .filter((entry) => entry !== '' && !entry.endsWith('='))
-    .join('; ');
 }
 
 /** The headers of the browser of the owner. A write also names the origin. */
@@ -220,14 +212,10 @@ await bootstrapOwner({
   name: 'PublishedOwner',
   password: ownerPassword,
 });
-const signedIn = await signInWithPassword({
-  headers: { origin: 'http://127.0.0.1' },
-  body: { email: ownerEmail, password: ownerPassword },
+const cookie = await signInForSetup({
+  email: ownerEmail,
+  password: ownerPassword,
 });
-const cookie = cookieHeader(
-  responseOf(signedIn.response).headers.getSetCookie(),
-);
-assert.ok(cookie.length > 0, 'the test needs a session cookie');
 
 const account = await getAccount({ headers: owner() });
 assert.match(account.data?.accountId ?? '', /^[0-9a-f-]{36}$/);

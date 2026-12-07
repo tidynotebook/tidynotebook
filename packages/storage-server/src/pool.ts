@@ -529,6 +529,7 @@ export const poolSizes = {
   archiveControl: 1,
   coordination: 4,
   importLocks: 4,
+  registrationLocks: 2,
   auth: 5,
   listener: 1,
   liveRelay: 1,
