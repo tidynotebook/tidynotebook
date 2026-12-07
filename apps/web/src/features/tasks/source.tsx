@@ -4,6 +4,7 @@ import {
   ExternalLinkIcon,
   FieldValue,
   Inline,
+  LinkIcon,
   PencilIcon,
   Stack,
   TextField,
@@ -21,11 +22,14 @@ export function TaskSource({
   readOnly,
   editRequest,
   save,
+  fallbackFocus,
 }: {
   url: string | null;
   readOnly: boolean;
   editRequest: number;
   save: (url: string | null) => Promise<boolean>;
+  /** Takes focus when the edit closes and the row has no edit button. */
+  fallbackFocus: () => void;
 }) {
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
@@ -34,6 +38,7 @@ export function TaskSource({
   const input = useRef<HTMLInputElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
   const handledRequest = useRef(editRequest);
+  const returnFocus = useRef(false);
   const address = sourceAddress(url);
   const editing = draft !== null;
   useLayoutEffect(() => {
@@ -45,23 +50,30 @@ export function TaskSource({
   useLayoutEffect(() => {
     if (editing) input.current?.focus();
   }, [editing]);
+  // After the form closes, the row can be gone: no link, or a removed one.
+  useLayoutEffect(() => {
+    if (editing || !returnFocus.current) return;
+    returnFocus.current = false;
+    if (editButton.current) editButton.current.focus();
+    else fallbackFocus();
+  });
 
-  function stop(restoreFocus: boolean) {
+  function stop() {
+    returnFocus.current = true;
     setDraft(null);
     setError('');
-    if (restoreFocus) requestAnimationFrame(() => editButton.current?.focus());
   }
   async function remove() {
     setBusy(true);
     const saved = await save(null);
     setBusy(false);
-    if (saved) stop(false);
+    if (saved) stop();
     else setError('The link did not change. Try again.');
   }
   async function commit() {
     if (draft === null || busy) return;
     const text = draft.trim();
-    if (text === (url ?? '')) return stop(true);
+    if (text === (url ?? '')) return stop();
     if (text && !sourceAddress(text)) {
       setError('Enter a link that starts with https:// or http://.');
       return;
@@ -69,7 +81,7 @@ export function TaskSource({
     setBusy(true);
     const saved = await save(text || null);
     setBusy(false);
-    if (saved) stop(true);
+    if (saved) stop();
     else setError('The link did not change. Try again.');
   }
 
@@ -94,7 +106,7 @@ export function TaskSource({
               } else if (event.key === 'Escape') {
                 event.preventDefault();
                 event.stopPropagation();
-                stop(true);
+                stop();
               }
             }}
           />
@@ -114,7 +126,7 @@ export function TaskSource({
               variant="ghost"
               size="compact"
               disabled={busy}
-              onClick={() => stop(true)}
+              onClick={() => stop()}
             >
               Cancel
             </Button>
@@ -138,16 +150,17 @@ export function TaskSource({
           <a
             href={address.href}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             aria-label={'Open source, ' + host + ', opens in a new tab'}
             data-tooltip={address.href}
             data-button-role="field"
             className={`${buttonClassName({ variant: 'ghost', size: 'field' })} max-w-full`}
           >
-            <FieldValue icon={<ExternalLinkIcon />}>
-              <span className="block truncate text-accent underline">
-                {host}
-              </span>
+            <FieldValue icon={<LinkIcon />}>
+              <Inline gap={1} className="min-w-0">
+                <span className="truncate text-accent underline">{host}</span>
+                <ExternalLinkIcon className="size-icon-property shrink-0 text-muted" />
+              </Inline>
             </FieldValue>
           </a>
         </div>
