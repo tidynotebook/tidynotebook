@@ -311,13 +311,11 @@ function useContentHits(
   const current = currentContentSearch(request, answer);
   const hits = useMemo(
     () =>
-      current === null
-        ? []
-        : shownHits(
-            current.hits,
-            fresh?.request === request ? fresh.hits : null,
-            remote?.request === request ? remote.hits : [],
-          ),
+      shownHits(
+        current?.hits ?? [],
+        fresh?.request === request ? fresh.hits : null,
+        remote?.request === request ? remote.hits : [],
+      ),
     [current, fresh, remote, request],
   );
   return {
@@ -875,6 +873,7 @@ function PaletteDialog({
         <CommandList
           ref={listRef}
           id="command-palette-list"
+          data-query={listQuery}
           role="listbox"
           aria-label={stepAction?.label ?? 'Results'}
         >

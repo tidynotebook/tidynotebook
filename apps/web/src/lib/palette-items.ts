@@ -110,7 +110,8 @@ export function mergeHits(
  *
  * A newer device answer, after the warm up or a change of a note, replaces
  * the device hits of the first answer, and then takes the server hits, so an
- * early hit keeps no slot that the full answer ranks lower.
+ * early hit keeps no slot that the full answer ranks lower. It shows at once,
+ * also when the first answer showed nothing and the server did not answer.
  */
 export function shownHits(
   first: readonly PaletteHit[],

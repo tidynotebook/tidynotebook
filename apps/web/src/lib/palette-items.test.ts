@@ -407,3 +407,15 @@ await test('a newer device answer replaces the early device hits before the serv
     ['server', 'best', 'early-0'],
   );
 });
+
+await test('a newer device answer shows before the server answers', () => {
+  // The first device answer had no hit, so nothing showed early, and the
+  // server is still on its way when the warm up finds a hit.
+  const found: PaletteHit = {
+    fileId: 'warm',
+    path: 'warm.md',
+    excerpt: excerpt('', 'warm', ''),
+  };
+  assert.deepEqual(shownHits([], null, []), []);
+  assert.deepEqual(shownHits([], [found], []), [found]);
+});

@@ -22,8 +22,9 @@
  *   key is done. Keys are typed 80 ms apart;
  * - first content is the time from the `keydown` of the last key of a query
  *   to the first frame that shows a content match of the final query (the
- *   field holds it and a marked excerpt starts with its last word), for the
- *   queries that have one;
+ *   field and the list hold it and a marked excerpt starts with its last
+ *   word), for the queries that have one; the edit case counts only the row
+ *   of the edited note;
  * - results is the time from the `keydown` of the last key of a query to
  *   the first frame that shows options and no `Searching...` status;
  * - mutations counts the DOM mutation records inside the dialog from the
@@ -206,11 +207,16 @@ function installProbe(): void {
 /**
  * Waits for the complete results of the query in the field.
  *
- * A content match counts only when the field holds the final query and a
- * mark of an option starts with its last word: a list of an earlier prefix
- * marks only a part of that word.
+ * A content match counts only when the field and the list both hold the
+ * final query, and a mark of an option starts with its last word: a list of
+ * an earlier prefix marks only a part of that word. With `fileId`, only the
+ * row of that note counts. A build whose list does not name its query
+ * builds the list from the field.
  */
-function awaitResults(query: string): Promise<{
+function awaitResults(expected: {
+  readonly query: string;
+  readonly fileId?: string;
+}): Promise<{
   readonly resultsMs: number;
   readonly firstContentMs: number | null;
   readonly keyLatencies: readonly number[];
@@ -224,16 +230,20 @@ function awaitResults(query: string): Promise<{
   return new Promise((done, fail) => {
     const deadline = performance.now() + 60_000;
     let firstContentMs: number | null = null;
+    const { query, fileId } = expected;
     const last = query.toLowerCase().split(/\s+/).at(-1) ?? '';
+    const option =
+      fileId === undefined
+        ? '[role=option]'
+        : `[role=option][id="palette-note-${fileId}"]`;
     const matched = (): boolean => {
       const field = document.querySelector('[role=dialog] input');
+      const list = document.querySelector('#command-palette-list');
       if (!(field instanceof HTMLInputElement) || field.value !== query)
         return false;
-      return [
-        ...document.querySelectorAll(
-          '#command-palette-list [role=option] mark',
-        ),
-      ].some(
+      if (!(list instanceof HTMLElement)) return false;
+      if ((list.dataset.query ?? field.value) !== query) return false;
+      return [...list.querySelectorAll(`${option} mark`)].some(
         (mark) => mark.textContent?.toLowerCase().startsWith(last) === true,
       );
     };
@@ -327,7 +337,7 @@ async function runRate(device: Device, cpuRate: number, rounds: number) {
       await openPalette(device);
       await device.page.evaluate(installProbe, undefined);
       await typeQuery(device, query);
-      const answer = await device.page.evaluate(awaitResults, query);
+      const answer = await device.page.evaluate(awaitResults, { query });
       keys.push(...answer.keyLatencies);
       results.push(answer.resultsMs);
       if (answer.firstContentMs !== null)
@@ -405,7 +415,10 @@ async function editThenSearch(device: Device, note: SeededNote, times: number) {
     await openPalette(device);
     await device.page.evaluate(installProbe, undefined);
     await typeQuery(device, word);
-    const answer = await device.page.evaluate(awaitResults, word);
+    const answer = await device.page.evaluate(awaitResults, {
+      query: word,
+      fileId: note.fileId,
+    });
     found.push(answer.firstContentMs !== null);
     if (answer.firstContentMs !== null)
       firstContent.push(answer.firstContentMs);

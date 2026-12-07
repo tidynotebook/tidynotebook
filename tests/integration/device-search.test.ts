@@ -3,16 +3,26 @@ import test from 'node:test';
 import { registerHooks } from 'node:module';
 import type { LocalChange, LocalSearchFile } from '@notesapp/sync';
 import type { DeviceNotes } from '../../apps/web/dist/shell/device-search.js';
+import { caches } from './support/device-search-local-fixture.ts';
 import { workers } from './support/device-search-worker-fixture.ts';
 
 const fixtureUrl = new URL(
   './support/device-search-worker-fixture.ts',
   import.meta.url,
 ).href;
+const localFixtureUrl = new URL(
+  './support/device-search-local-fixture.ts',
+  import.meta.url,
+).href;
 registerHooks({
   resolve(specifier, context, next) {
     if (specifier.endsWith('/device-search-worker.ts?worker'))
       return { url: fixtureUrl, shortCircuit: true };
+    if (
+      specifier === './device-search-local.js' &&
+      context.parentURL?.endsWith('/shell/device-search.js') === true
+    )
+      return { url: localFixtureUrl, shortCircuit: true };
     return next(specifier, context);
   },
 });
@@ -251,5 +261,64 @@ await test('with no caller a change waits for the next prepare', async () => {
   notes.change('a');
   await new Promise((resolve) => setTimeout(resolve, 150));
   assert.equal(notes.reads.length, 1);
+  search.closeDeviceSearch();
+});
+
+await test('a refresh of a workspace that another prepare replaced does not take it back', async () => {
+  const { notes: first } = await started('first');
+  const stop = search.onDeviceSearchStale(() => {});
+  // An edit in the first workspace starts a refresh, whose read is slow.
+  first.change('a');
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  assert.equal(first.reads.length, 2);
+  // The palette opens the second workspace behind that read, and a second
+  // edit in the first workspace queues one more refresh behind both.
+  const second = notesOf('second');
+  const switching = search.prepareDeviceSearch(second.source);
+  first.change('a');
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  first.reads[1]?.resolve([note('a', 'A zebra compass.')]);
+  await settle();
+  second.reads[0]?.resolve([note('b', 'B second workspace.')]);
+  await switching;
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  assert.equal(first.reads.length, 2);
+  const live = workers.filter((worker) => !worker.terminated);
+  assert.equal(live.length, 1);
+  assert.deepEqual(live[0]?.messages, [
+    {
+      type: 'sync',
+      reset: true,
+      upserts: [note('b', 'B second workspace.')],
+      removes: [],
+    },
+  ]);
+  stop();
+  search.closeDeviceSearch();
+});
+
+// This test turns the worker off for the rest of the module, so it runs last.
+await test('the page search with no worker drops its cache at sign out', async () => {
+  const { notes, worker } = await started('first');
+  worker.onerror?.();
+  const query = async (reads: typeof notes.reads, at: number) => {
+    const answer = search.searchDevice('cobalt', new AbortController().signal);
+    await settle();
+    reads[at]?.resolve([note('a', 'A cobalt compass.')]);
+    return answer;
+  };
+  caches.length = 0;
+  assert.deepEqual(
+    (await query(notes.reads, 1)).hits.map((hit) => hit.fileId),
+    ['a'],
+  );
+  await query(notes.reads, 2);
+  assert.equal(caches.length, 1);
+  // A sign out, then the next account searches on the page with a new cache.
+  search.closeDeviceSearch();
+  const next = notesOf('next');
+  await search.prepareDeviceSearch(next.source);
+  await query(next.reads, 0);
+  assert.equal(caches.length, 2);
   search.closeDeviceSearch();
 });

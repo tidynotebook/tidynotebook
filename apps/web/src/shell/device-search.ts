@@ -244,7 +244,7 @@ function follow(source: DeviceNotes): Held {
     refresh = setTimeout(() => {
       refresh = null;
       if (held !== state || staleListeners.size === 0) return;
-      prepareDeviceSearch(state.source).then(
+      prepare(state.source, state).then(
         () => {
           if (held === state) announceStale();
         },
@@ -264,9 +264,18 @@ function follow(source: DeviceNotes): Held {
  * edit or a save reads that note alone.
  */
 export function prepareDeviceSearch(source: DeviceNotes): Promise<void> {
+  return prepare(source, null);
+}
+
+/**
+ * One prepare step. A refresh passes the state that it serves: when its turn
+ * comes after a prepare of another workspace, it does not take that
+ * workspace back.
+ */
+function prepare(source: DeviceNotes, owner: Held | null): Promise<void> {
   const asked = generation;
   const step = ready.then(async () => {
-    if (generation !== asked) return;
+    if (generation !== asked || (owner !== null && held !== owner)) return;
     const state = follow(source);
     if (workerFailed || (!state.all && state.changed.size === 0)) return;
     const all = state.all;
