@@ -333,6 +333,34 @@ function raw(port: number, bytes: string): Promise<string> {
   });
 }
 
+/**
+ * Sends raw bytes, reads the answer, and resolves when the server ends the
+ * connection. The client never closes it first.
+ */
+function serverCloses(port: number, bytes: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const socket = connect(port, '127.0.0.1');
+    let received = '';
+    socket.setEncoding('utf8');
+    socket.on('data', (chunk: string) => {
+      received += chunk;
+    });
+    socket.on('error', () => {
+      resolve(received);
+    });
+    socket.on('close', () => {
+      resolve(received);
+    });
+    socket.on('connect', () => {
+      socket.write(bytes);
+    });
+    socket.setTimeout(5000, () => {
+      socket.destroy();
+      reject(new Error('The server kept the connection open.'));
+    });
+  });
+}
+
 await test('an upgrade or a tunnel never passes without the proof', async () => {
   for (const port of [publicPort, operatorPort]) {
     const upgrade = await raw(
@@ -346,6 +374,13 @@ await test('an upgrade or a tunnel never passes without the proof', async () => 
     );
     assert.doesNotMatch(tunnel, / 200 /, tunnel);
   }
+  // A refused upgrade must not keep its socket, because no server timeout
+  // reaches it.
+  const refused = await serverCloses(
+    publicPort,
+    'GET /api/account HTTP/1.1\r\nHost: notes.example.test\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n',
+  );
+  assert.match(refused, /^HTTP\/1\.1 400 /);
 });
 
 await test('the proof reaches no log, also for a request that cannot be parsed', async () => {
@@ -360,4 +395,5 @@ await test('the proof reaches no log, also for a request that cannot be parsed',
 });
 
 await app.close();
+await database.destroy();
 await rm(directory, { recursive: true, force: true });
