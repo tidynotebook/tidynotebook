@@ -9,6 +9,8 @@ import { useSession } from '../../app.tsx';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { SettingChoiceRow, SettingsSection } from './settings-section.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
+import { useDailyNotes } from '../daily-notes/daily-notes.tsx';
+import { effectiveStartView } from '../../lib/daily-note.ts';
 
 const tasksView = { value: 'tasks', label: 'Today in Tasks' } as const;
 const startViews: readonly { value: StartView; label: string }[] = [
@@ -40,9 +42,12 @@ export function GeneralSettings() {
   const zone =
     tasks?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const automatic = tasks?.timeZoneAutomatic ?? true;
-  const start =
-    startViews.find((view) => view.value === preferences?.startView) ??
-    tasksView;
+  const daily = useDailyNotes().settings;
+  const current = effectiveStartView(
+    preferences?.startView,
+    daily.status === 'ready' && daily.settings.openOnStart,
+  );
+  const start = startViews.find((view) => view.value === current) ?? tasksView;
   const zones = Array.from(
     new Set([zone, 'UTC', ...Intl.supportedValuesOf('timeZone')]),
   ).sort();

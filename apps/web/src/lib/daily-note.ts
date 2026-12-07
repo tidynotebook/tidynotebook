@@ -149,6 +149,39 @@ export function startOpensDailyNote(
   );
 }
 
+/**
+ * The start view in force: the choice of the account, or before one, what the
+ * older daily note switch of the workspace opens.
+ */
+export function effectiveStartView(
+  startView: StartView | null | undefined,
+  workspaceOpenOnStart: boolean,
+): StartView {
+  return (
+    startView ??
+    (startOpensDailyNote(null, workspaceOpenOnStart) ? 'daily-note' : 'tasks')
+  );
+}
+
+/**
+ * Whether the first page is a bare launch on the note list, where the note
+ * of today may open. An address with a search or a hash is a deep link.
+ */
+export function launchedOnNoteList(first: {
+  readonly page: string | null;
+  readonly pathname: string;
+  readonly search: string;
+  readonly hash: string;
+  readonly applicationStart: boolean;
+}): boolean {
+  return (
+    first.search === '' &&
+    first.hash === '' &&
+    (first.page === 'notes' ||
+      (first.applicationStart && first.pathname.endsWith('/tasks/today')))
+  );
+}
+
 /** The name of the daily note settings in their browser settings key. */
 export const dailyNoteSettingsName = 'daily-notes';
 

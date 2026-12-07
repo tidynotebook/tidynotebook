@@ -22,6 +22,8 @@ import {
   settingsProblem,
   templateChoices,
   templateOfChoice,
+  effectiveStartView,
+  launchedOnNoteList,
 } from './daily-note.ts';
 import { memberSettingsKey } from './member-settings.ts';
 
@@ -280,4 +282,48 @@ await test('a chosen start view replaces the workspace daily note switch', () =>
   assert.equal(startOpensDailyNote('tasks', true), false);
   assert.equal(startOpensDailyNote(null, true), true);
   assert.equal(startOpensDailyNote(undefined, false), false);
+});
+
+await test('the start view in force follows the choice, then the workspace switch', () => {
+  assert.equal(effectiveStartView('notes', true), 'notes');
+  assert.equal(effectiveStartView('tasks', true), 'tasks');
+  assert.equal(effectiveStartView(null, true), 'daily-note');
+  assert.equal(effectiveStartView(undefined, false), 'tasks');
+});
+
+await test('only a bare launch on the note list can open the note of today', () => {
+  const bare = {
+    page: 'notes',
+    pathname: '/w/one/',
+    search: '',
+    hash: '',
+    applicationStart: true,
+  };
+  assert.equal(launchedOnNoteList(bare), true);
+  assert.equal(
+    launchedOnNoteList({ ...bare, search: '?settings=general' }),
+    false,
+  );
+  assert.equal(launchedOnNoteList({ ...bare, hash: '#heading' }), false);
+  assert.equal(
+    launchedOnNoteList({
+      ...bare,
+      page: 'tasks',
+      pathname: '/w/one/tasks/today',
+    }),
+    true,
+  );
+  assert.equal(
+    launchedOnNoteList({
+      ...bare,
+      page: 'tasks',
+      pathname: '/w/one/tasks/today',
+      applicationStart: false,
+    }),
+    false,
+  );
+  assert.equal(
+    launchedOnNoteList({ ...bare, page: 'note', pathname: '/w/one/notes/n1' }),
+    false,
+  );
 });

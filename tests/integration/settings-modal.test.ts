@@ -168,6 +168,11 @@ const hooks = registerHooks({
           specifier === './daily-notes.js')
       )
         return { url: folderFixture, shortCircuit: true };
+      if (
+        parent.endsWith('/general-settings.js') &&
+        specifier === '../daily-notes/daily-notes.js'
+      )
+        return { url: folderFixture, shortCircuit: true };
     }
     return next(specifier, context);
   },

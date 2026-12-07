@@ -48,7 +48,8 @@ it here.
 Open **General** and select **Open first** to choose what the app shows when
 you open it: **Today in Tasks**, **Today's daily note** or **All notes**. The
 choice belongs to your account. If you open the app with the address of a note
-or of another page, that page opens instead.
+or of another page, that page opens instead. The date of today's note comes from
+the account time zone.
 
 An account that never made this choice opens **Today** in Tasks. It also keeps
 the older **Open today's note when the app opens** choice of each workspace.

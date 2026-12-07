@@ -981,7 +981,7 @@ function Sidebar({
               }
             >
               <SidebarCalendar
-                today={today()}
+                today={today(session.account?.preferences.tasks?.timeZone)}
                 openNoteDate={
                   openNotePath === null || layout === null
                     ? null
@@ -1620,7 +1620,8 @@ function ShellFrame({
               label: "Open today's note",
               keywords: 'daily journal day date today',
               icon: 'today' as const,
-              run: () => daily.open(today()),
+              run: () =>
+                daily.open(today(session.account?.preferences.tasks?.timeZone)),
             },
           ]),
       ...(sideControls
