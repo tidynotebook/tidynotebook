@@ -37,6 +37,7 @@ export async function previewPurge(
 
       return tx.previewPurge(fileIds);
     },
+    { workload: 'changeset' },
   );
 }
 
@@ -80,5 +81,6 @@ export async function purgeFiles(
 
       return tx.purgeFiles(actor, mutationId, fileIds, digest);
     },
+    { workload: 'changeset' },
   );
 }

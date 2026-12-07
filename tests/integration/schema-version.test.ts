@@ -167,7 +167,7 @@ await test('a schema 72 archive reservation renews after the multipart recovery 
     });
     assert.deepEqual(
       await legacy.query('select notesapp_schema_version() as version'),
-      [{ version: 73 }],
+      [{ version: requiredSchemaVersion }],
     );
     assert.deepEqual(
       await legacy.query(

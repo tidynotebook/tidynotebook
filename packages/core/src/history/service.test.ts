@@ -32,6 +32,7 @@ import type {
   PurgePreview,
   PurgedFilesResult,
   RevisionRecord,
+  TransactOptions,
   WorkspaceStore,
   WorkspaceTransaction,
 } from '../files/ports.ts';
@@ -90,6 +91,7 @@ class FakeWorkspace {
   readonly receipts = new Map<string, MutationReceipt>();
   readonly purged = new Set<string>();
   readonly history: HistoryRevision[] = [];
+  readonly transactOptions: (TransactOptions | undefined)[] = [];
 
   constructor() {
     this.roles.set(ownerId, 'owner');
@@ -329,7 +331,11 @@ function fakeStore(state: FakeWorkspace): WorkspaceStore {
       _actor: Actor,
       _wsId: string,
       fn: (t: WorkspaceTransaction) => Promise<T>,
-    ) => fn(tx),
+      options?: TransactOptions,
+    ) => {
+      state.transactOptions.push(options);
+      return fn(tx);
+    },
   };
 }
 
@@ -531,6 +537,31 @@ await test('purge: owner can purge files successfully and writes purge markers',
   }
   assert.equal(state.files.has('f1'), false);
   assert.equal(state.purged.has('f1'), true);
+});
+
+// A purge scans and deletes as many rows as a commit of the same files, so the
+// standard statement limit of one short request can refuse it.
+await test('purge: preview and purge run under the changeset workload', async () => {
+  const state = new FakeWorkspace();
+  state.files.set('f1', {
+    fileId: 'f1',
+    path: '/note.md',
+    kind: 'note',
+    headRevisionId: 'r1',
+    deleted: true,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  });
+  const store = fakeStore(state);
+  const owner = buildActor(ownerId, 'owner');
+
+  await previewPurge(store, owner, workspaceId, ['f1']);
+  await purgeFiles(store, owner, workspaceId, ['f1'], 'm-load', 'req-load');
+
+  assert.deepEqual(
+    state.transactOptions.map((options) => options?.workload),
+    ['changeset', 'changeset'],
+  );
 });
 
 await test('purge: refuses more files than one commit may hold', async () => {
