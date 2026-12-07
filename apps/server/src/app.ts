@@ -141,6 +141,10 @@ import { createPublicationCleanup } from './jobs/publication-cleanup.ts';
 import { createAccountRemoval } from './jobs/account-removal.ts';
 import { createTrialExpiry } from './jobs/trials.ts';
 import { createSyncCleanup } from './jobs/sync-cleanup.ts';
+import {
+  createWorkspaceErasure,
+  workspaceErasureIntervalMs,
+} from './jobs/workspace-erasure.ts';
 import { createServerLogger, errorName } from './logging.ts';
 import {
   linkPreviewBlock,
@@ -1260,6 +1264,7 @@ async function composeApp(
     logger.emit('published.refused', { cause });
   };
   const cleanupSync = createSyncCleanup(content);
+  const eraseWorkspaces = createWorkspaceErasure(identity, logger);
   const cleanupAttachments = createAttachmentCleanup(attachments);
   const cleanupObjects = createObjectCleanup(
     objects,
@@ -1297,7 +1302,8 @@ async function composeApp(
       | 'streams'
       | 'trials'
       | 'removals'
-      | 'oauth-clients';
+      | 'oauth-clients'
+      | 'workspace-erasure';
     readonly run: () => Promise<unknown>;
   }[] = [
     { name: 'sync', run: () => cleanupSync() },
@@ -1326,6 +1332,7 @@ async function composeApp(
     // A process that stopped without its drain leaves reservations that
     // expired (record 0129).
     { name: 'streams', run: () => coordination.pruneStreams() },
+    { name: 'workspace-erasure', run: eraseWorkspaces },
   ];
   if (!config.disableScheduledAccountRemoval) {
     jobs.push(
@@ -1360,6 +1367,23 @@ async function composeApp(
     60 * 60 * 1000,
   );
   cleanupTimer.unref();
+  // A deleted workspace is hidden at once and erased soon after, so this
+  // job runs more often than the hourly cleanup.
+  let erasureRunning: Promise<unknown> | undefined;
+  const erasureTimer = setInterval(() => {
+    if (cleanupStopped || erasureRunning) return;
+    erasureRunning = coordination
+      .runExclusive('workspace-erasure', async () => {
+        if (!cleanupStopped) await eraseWorkspaces();
+      })
+      .catch(() => {
+        logger.emit('maintenance.failed', { job: 'workspace-erasure' });
+      })
+      .finally(() => {
+        erasureRunning = undefined;
+      });
+  }, workspaceErasureIntervalMs);
+  erasureTimer.unref();
   sink.breachUnavailable = (): void => {
     logger.emit('auth.breach_check_unavailable', {});
   };
@@ -1405,10 +1429,12 @@ async function composeApp(
       async () => {
         cleanupStopped = true;
         clearInterval(cleanupTimer);
+        clearInterval(erasureTimer);
         await Promise.all([
           (async () => {
             await cleanupObjects.close();
             await cleanupRunning;
+            await erasureRunning;
             await coordination.waitForArchiveDeletes();
           })(),
           (async () => {

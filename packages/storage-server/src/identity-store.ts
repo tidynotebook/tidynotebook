@@ -76,6 +76,8 @@ import type {
   StoredMailSettings,
   WorkspaceAdminStore,
   WorkspaceAdminTransaction,
+  WorkspaceErasureQueue,
+  WorkspaceErasureStore,
   WorkspaceSummary,
 } from '@notesapp/core';
 import {
@@ -387,7 +389,8 @@ export type IdentityStoreHandle = CollaborationStore &
   RegistrationStore &
   OperatorStore &
   HostedPlanStore &
-  RemovalStore & {
+  RemovalStore &
+  WorkspaceErasureStore & {
     /** The account of a Better Auth user, or `null` when none is linked. */
     accountOf(authUserId: string): Promise<string | null>;
     /**
@@ -1951,6 +1954,48 @@ export function openIdentityStore(
         if (seen.rowCount === 0)
           throw new WorkspaceUnavailableError(workspaceId);
         return run(workspaceTransaction(client, actor.accountId, workspaceId));
+      });
+    },
+
+    async erasureQueue(): Promise<WorkspaceErasureQueue> {
+      return inTransaction(null, null, async (client) => {
+        const rows = await client.query<{
+          next_workspace_id: string | null;
+          queued: number;
+          oldest_requested_at: Date | null;
+        }>('select * from notesapp_workspace_erasure_queue()');
+        const row = rows.rows[0];
+        return {
+          nextWorkspaceId: row?.next_workspace_id ?? null,
+          queued: row?.queued ?? 0,
+          oldestRequestedAt: row?.oldest_requested_at ?? null,
+        };
+      });
+    },
+
+    async eraseWorkspaceBatch(
+      workspaceId: string,
+      limit: number,
+    ): Promise<boolean> {
+      assertUuid(workspaceId, 'the workspace');
+      return inTransaction(null, null, async (client) => {
+        await setQueryWorkload(client, 'changeset');
+        const rows = await client.query<{ done: boolean }>(
+          'select notesapp_erase_workspace_batch($1, $2) as done',
+          [workspaceId, limit],
+        );
+        return rows.rows[0]?.done === true;
+      });
+    },
+
+    async noteErasureFailure(workspaceId: string): Promise<number> {
+      assertUuid(workspaceId, 'the workspace');
+      return inTransaction(null, null, async (client) => {
+        const rows = await client.query<{ attempts: number | null }>(
+          'select notesapp_note_workspace_erasure_failure($1) as attempts',
+          [workspaceId],
+        );
+        return rows.rows[0]?.attempts ?? 0;
       });
     },
 

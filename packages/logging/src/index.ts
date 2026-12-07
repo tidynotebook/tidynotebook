@@ -41,7 +41,26 @@ export type LogEventFields = {
       | 'sender'
       | 'removals'
       | 'oauth-clients'
-      | 'usage';
+      | 'usage'
+      | 'workspace-erasure';
+  };
+  /**
+   * The queue of workspace erasures after one run of the erase job. The age
+   * is the metric `workspace_erasure_queue_age_seconds`.
+   */
+  readonly 'workspace.erasure.queue': {
+    readonly queued: number;
+    readonly oldestAgeSeconds: number;
+  };
+  /** A queued erasure is older than the bound that the privacy notice names. */
+  readonly 'workspace.erasure.overdue': {
+    readonly oldestAgeSeconds: number;
+    readonly boundSeconds: number;
+  };
+  /** One erase batch failed. The class names the failure without its text. */
+  readonly 'workspace.erasure.failed': {
+    readonly errorClass: string;
+    readonly attempts: number;
   };
   readonly 'notifications.health': {
     readonly overdueSchedules: number;
@@ -124,6 +143,18 @@ export const logEventCatalog = {
   },
   'archive.backend_recovery': { level: 'warn', fields: ['pending'] },
   'maintenance.failed': { level: 'error', fields: ['job'] },
+  'workspace.erasure.queue': {
+    level: 'info',
+    fields: ['queued', 'oldestAgeSeconds'],
+  },
+  'workspace.erasure.overdue': {
+    level: 'error',
+    fields: ['oldestAgeSeconds', 'boundSeconds'],
+  },
+  'workspace.erasure.failed': {
+    level: 'error',
+    fields: ['errorClass', 'attempts'],
+  },
   'notifications.health': {
     level: 'info',
     fields: [

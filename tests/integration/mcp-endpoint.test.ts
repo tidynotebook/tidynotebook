@@ -4488,6 +4488,33 @@ try {
     assert.equal(continued.data?.workspaces[0]?.workspaceId, duplicates[1]);
   });
 
+  await test('a grant loses a deleted workspace before its erase', async () => {
+    const created = await createWorkspace({
+      headers: browserHeaders,
+      body: { name: 'Deleted for a grant' },
+    });
+    const doomed = created.data?.workspaceId;
+    assert.ok(doomed);
+    const note = await seedNote(doomed, 'Doomed.md', 'doomedgrantneedle');
+    success(await callRead('read_note', { workspaceId: doomed, fileId: note }));
+    const deleted = await deleteWorkspace({
+      headers: browserHeaders,
+      path: { workspaceId: doomed },
+    });
+    assert.equal(deleted.response?.status, 200, JSON.stringify(deleted.error));
+    const read = await callRead('read_note', {
+      workspaceId: doomed,
+      fileId: note,
+    });
+    assert.equal(read.isError, true, JSON.stringify(read));
+    assert.equal(JSON.stringify(read).includes('doomedgrantneedle'), false);
+    const listed = success(await callRead('list_workspaces', {}));
+    assert.equal(
+      items(listed, 'workspaces').some((entry) => entry.workspaceId === doomed),
+      false,
+    );
+  });
+
   await test('a workspace viewer cannot use either delete tool with a write grant', async () => {
     const readOnlyWorkspace = randomUUID();
     const owner = randomUUID();

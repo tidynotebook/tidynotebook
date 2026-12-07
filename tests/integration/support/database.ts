@@ -395,3 +395,27 @@ export async function openSession(
     },
   };
 }
+
+/**
+ * Erases every workspace that a delete request queued, as the erase job
+ * does, so a test can check the state after the erasure.
+ */
+export async function eraseQueuedWorkspaces(
+  databaseUrl: string,
+): Promise<void> {
+  const session = await openSession(databaseUrl);
+  try {
+    for (;;) {
+      const [queue] = await session.query<{ next_workspace_id: string | null }>(
+        'select next_workspace_id from notesapp_workspace_erasure_queue()',
+      );
+      const next = queue?.next_workspace_id ?? null;
+      if (next === null) return;
+      await session.query('select notesapp_erase_workspace_batch($1, 1000)', [
+        next,
+      ]);
+    }
+  } finally {
+    await session.close();
+  }
+}

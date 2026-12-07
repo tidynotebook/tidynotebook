@@ -51,6 +51,7 @@ import sharp from 'sharp';
 import {
   createDisposableDatabase,
   memberActor,
+  eraseQueuedWorkspaces,
   openSession,
   seedWorkspace,
   limitAccountTo,
@@ -1631,7 +1632,8 @@ await test('a workspace deletion sends its attachment bytes to the reclaim', asy
   const bytesKey = attachmentKey(otherWorkspaceId, digest);
   assert.ok(await stored(bytesKey), 'the finalized bytes are in the store');
 
-  // The owner deletes the workspace. The rows go, the bytes are queued.
+  // The owner deletes the workspace. The erase job removes the rows and
+  // queues the bytes.
   const session = await openSession(database.runtimeUrl, otherAccountId);
   try {
     await session.query('select notesapp_delete_workspace($1)', [
@@ -1640,6 +1642,7 @@ await test('a workspace deletion sends its attachment bytes to the reclaim', asy
   } finally {
     await session.close();
   }
+  await eraseQueuedWorkspaces(database.migrationUrl);
 
   // The reclaim is the one code that deletes attachment bytes.
   assert.equal(await attachments.reclaimAttachments(new Date()), 1);

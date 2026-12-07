@@ -19,8 +19,11 @@ import test from 'node:test';
 import pg from 'pg';
 import {
   acceptWithDocuments,
+  defaultWorkspaceErasureOptions,
   deleteWorkspace,
   listWorkspaces,
+  runWorkspaceErasure,
+  type WorkspaceErasureReport,
 } from '@notesapp/core';
 import {
   createDocumentService,
@@ -101,6 +104,23 @@ async function survivingWorkspaces(
   }
 }
 
+/** Erases every queued workspace, one row per batch to exercise batching. */
+async function eraseQueued(
+  report: Partial<WorkspaceErasureReport> = {},
+): Promise<void> {
+  await runWorkspaceErasure(
+    store,
+    {
+      queue: report.queue ?? (() => undefined),
+      overdue: report.overdue ?? (() => undefined),
+      failed:
+        report.failed ??
+        ((errorClass) => assert.fail(`an erase batch failed: ${errorClass}`)),
+    },
+    { ...defaultWorkspaceErasureOptions, batchRows: 1, budgetMs: 60_000 },
+  );
+}
+
 await test('the use case refuses the last workspace of an account', async () => {
   const accountId = randomUUID();
   const only = randomUUID();
@@ -146,6 +166,7 @@ await test('an owner deletes a workspace while a second one remains', async () =
     first,
   );
   assert.equal(removed.ok, true, JSON.stringify(removed));
+  await eraseQueued();
   assert.deepEqual(await survivingWorkspaces([first, second].sort()), [second]);
 
   // The account keeps exactly the workspace that survived, so the client has
@@ -264,8 +285,66 @@ await test('an owner deletes a workspace that holds a note with History', async 
 
   const removed = await deleteWorkspace(store, actor, doomed);
   assert.equal(removed.ok, true, JSON.stringify(removed));
+  // The request hides the workspace and leaves its rows to the erase job.
+  const hidden = await rowsLeftIn(doomed);
+  assert.equal(hidden['memberships'], undefined, JSON.stringify(hidden));
+  assert.equal(hidden['revisions'], 2);
+  const listed = await listWorkspaces(store, memberActor(accountId, kept));
+  assert.deepEqual(
+    listed.ok ? listed.value.workspaces.map((entry) => entry.workspaceId) : [],
+    [kept],
+  );
+
+  await eraseQueued();
   assert.deepEqual(await rowsLeftIn(doomed), {});
   assert.deepEqual(await survivingWorkspaces([doomed, kept].sort()), [kept]);
+});
+
+await test('an erase that fails between batches goes on in the next run', async (t) => {
+  const accountId = randomUUID();
+  const doomed = randomUUID();
+  const kept = randomUUID();
+  await seedWorkspace(database, doomed, [{ accountId, role: 'owner' }]);
+  await seedWorkspace(database, kept, [{ accountId, role: 'owner' }]);
+  const removed = await deleteWorkspace(
+    store,
+    memberActor(accountId, doomed),
+    doomed,
+  );
+  assert.equal(removed.ok, true, JSON.stringify(removed));
+
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  const broken = t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = args[0];
+      if (
+        typeof sql === 'string' &&
+        sql.includes('notesapp_erase_workspace_batch(')
+      )
+        args[0] = 'select 1/0 as done';
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const failures: { errorClass: string; attempts: number }[] = [];
+  await eraseQueued({
+    failed: (errorClass, attempts) => failures.push({ errorClass, attempts }),
+  });
+  broken.mock.restore();
+
+  assert.equal(failures.length, 1);
+  assert.equal(failures[0]?.attempts, 1);
+  assert.equal(JSON.stringify(failures).includes('division'), false);
+  assert.deepEqual(
+    await survivingWorkspaces([doomed, kept].sort()),
+    [doomed, kept].sort(),
+  );
+
+  await eraseQueued();
+  assert.deepEqual(await survivingWorkspaces([doomed, kept].sort()), [kept]);
+  assert.deepEqual(await rowsLeftIn(doomed), {});
 });
 
 await content.close();

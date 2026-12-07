@@ -36,6 +36,7 @@ import {
   createFile,
   createWorkspace,
   deleteFile,
+  deleteWorkspace,
   exportNote,
   exportWorkspace,
   finalizeAttachment,
@@ -270,6 +271,70 @@ await test('workspace export reports a database failure after authorization', as
       assert.equal(readProperty(result.error, 'code'), 'storage_unavailable');
     });
   }
+});
+
+await test('a workspace delete stops an export that is streaming and frees its reservation', async (t) => {
+  const made = await createWorkspace({
+    headers: browser(cookie),
+    body: { name: 'Exported then deleted' },
+  });
+  assert.ok(made.data);
+  const doomed = made.data.workspaceId;
+  // Large notes in several read batches, so the answer waits on the client
+  // before the server has read every note.
+  const body = `# Big\n\n${'export bytes '.repeat(40_000)}\n`;
+  for (let index = 0; index < 40; index += 1) {
+    const note = await createFile({
+      headers: browser(cookie),
+      path: { workspaceId: doomed },
+      body: {
+        fileId: randomUUID(),
+        revisionId: randomUUID(),
+        mutationId: randomUUID(),
+        deviceId: 'export-delete',
+        path: `big/${String(index)}.md`,
+        document: firstSave(body),
+      },
+    });
+    assert.equal(note.error, undefined, JSON.stringify(note.error));
+  }
+  const released = Promise.withResolvers<void>();
+  const release = coordination.releaseArchiveJob.bind(coordination);
+  t.mock.method(coordination, 'releaseArchiveJob', async (id: string) => {
+    await release(id);
+    released.resolve();
+  });
+
+  const result = await exportWorkspace({
+    headers: browser(cookie),
+    path: { workspaceId: doomed },
+    parseAs: 'stream',
+    signal: AbortSignal.timeout(20_000),
+  });
+  const response = responseOf(result.response);
+  assert.equal(response.status, 200);
+  const expectedBytes = Number(response.headers.get('content-length'));
+  const reader = response.body?.getReader();
+  assert.ok(reader);
+  const first = await reader.read();
+  assert.ok(first.value?.length);
+
+  const deleted = await deleteWorkspace({
+    headers: browser(cookie),
+    path: { workspaceId: doomed },
+  });
+  assert.equal(responseOf(deleted.response).status, 200);
+
+  let received = first.value.length;
+  await assert.rejects(async () => {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) return;
+      received += chunk.value.length;
+    }
+  });
+  assert.ok(received < expectedBytes);
+  await released.promise;
 });
 
 await test('a database disconnect aborts a workspace export after it starts streaming', async (t) => {
