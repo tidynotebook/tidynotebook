@@ -13,11 +13,13 @@ import {
 } from '../dist/ingest.js';
 
 type Item = {
+  readonly id: string;
   readonly name: string;
   readonly properties: Record<string, string>;
 };
 
 const item = (index: number): Item => ({
+  id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
   name: 'search.performed',
   properties: { results: String(index) },
 });
@@ -87,7 +89,11 @@ await test('a full batch goes at once, and a batch holds at most fifty items', a
 
 await test('a batch stays under the byte bound, and an item too large is dropped', async () => {
   const { transport, sent, drops } = harness([], { maxBytes: 200 });
-  transport.push({ name: 'x.y', properties: { results: 'z'.repeat(300) } });
+  transport.push({
+    id: 'big',
+    name: 'x.y',
+    properties: { results: 'z'.repeat(300) },
+  });
   for (let index = 0; index < 6; index += 1) transport.push(item(index));
   await transport.flush();
   assert.deepEqual(drops, [['too_large', 1]]);

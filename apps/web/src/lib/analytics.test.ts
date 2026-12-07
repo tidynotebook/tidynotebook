@@ -9,7 +9,11 @@ import {
   type AnalyticsClientOptions,
 } from './analytics.ts';
 
-type Pushed = { readonly name: string; readonly properties: unknown };
+type Pushed = {
+  readonly id: string;
+  readonly name: string;
+  readonly properties: unknown;
+};
 
 function fakeTransport() {
   const pushed: Pushed[] = [];
@@ -37,6 +41,7 @@ function client(overrides: Partial<AnalyticsClientOptions> = {}) {
     accountAllows: true,
     signals: {},
     transport: fake.transport,
+    newId: () => 'id-1',
     ...overrides,
   });
   return { analytics, ...fake };
@@ -46,7 +51,7 @@ await test('a client event goes to the transport', () => {
   const { analytics, pushed } = client();
   analytics.track('search.performed', { results: '2-10' });
   assert.deepEqual(pushed, [
-    { name: 'search.performed', properties: { results: '2-10' } },
+    { id: 'id-1', name: 'search.performed', properties: { results: '2-10' } },
   ]);
 });
 

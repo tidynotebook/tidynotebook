@@ -26,6 +26,8 @@ import {
 type ClientEvent = AnalyticsEventOf<'client'>;
 
 type QueuedEvent = {
+  /** A random id that the server uses to drop a repeat of the event. */
+  readonly id: string;
   readonly name: string;
   readonly properties: Readonly<Record<string, AnalyticsValue>>;
 };
@@ -65,6 +67,8 @@ export type AnalyticsClientOptions = {
   readonly page?: PageVisibility;
   /** A test passes its own transport. */
   readonly transport?: IngestTransport<QueuedEvent>;
+  /** Makes the id of each event. A test passes its own. */
+  readonly newId?: () => string;
 };
 
 export function createAnalyticsClient(
@@ -77,6 +81,7 @@ export function createAnalyticsClient(
     browserRefusesTracking(options.signals)
   )
     return silentAnalytics;
+  const newId = options.newId ?? (() => crypto.randomUUID());
   const transport =
     options.transport ??
     createIngestTransport<QueuedEvent>({
@@ -93,6 +98,7 @@ export function createAnalyticsClient(
       const check = checkAnalyticsEvent(name, properties);
       if (!check.ok || check.event.source !== 'client') return;
       transport.push({
+        id: newId(),
         name: check.event.name,
         properties: check.event.properties,
       });
