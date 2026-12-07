@@ -4159,6 +4159,10 @@ export type Workspace = {
      * Current number of members.
      */
     readonly memberCount?: number;
+    /**
+     * The custom mark of the workspace. A reader that gets no value draws the default mark.
+     */
+    readonly icon?: WorkspaceIcon;
 };
 
 /**
@@ -4282,6 +4286,25 @@ export type WorkspaceFileSummary = {
      */
     readonly updatedAt: string;
 };
+
+/**
+ * The custom mark of a workspace. A null member uses the default: the monogram of the workspace name, and a colour that the workspace identifier gives.
+ */
+export type WorkspaceIcon = {
+    /**
+     * One or two letters or digits, or one emoji. The server trims the text and stores it in upper case. Null shows the monogram of the name.
+     */
+    text: string | null;
+    /**
+     * Colour of the mark. Null shows the default colour.
+     */
+    color: WorkspaceIconColor | null;
+};
+
+/**
+ * Colour of a workspace mark. Each value is a colour token of the theme, with a light and a dark value. `neutral` is the plain surface colour.
+ */
+export type WorkspaceIconColor = 'neutral' | 'violet' | 'blue' | 'amber' | 'rose' | 'green' | 'indigo';
 
 /**
  * The bytes of one part of a portable workspace zip archive.
@@ -5136,6 +5159,20 @@ export type UpdateNotificationChannelInputWritable = {
 };
 
 /**
+ * One workspace as its member sees it.
+ */
+export type WorkspaceWritable = {
+    [key: string]: never;
+};
+
+/**
+ * One page of workspaces of the signed in account.
+ */
+export type WorkspaceListWritable = {
+    [key: string]: never;
+};
+
+/**
  * One workspace task, including its current reminders.
  */
 export type WorkspaceTaskWritable = {
@@ -5492,6 +5529,11 @@ export type TemplateSettingsUpdate = TemplateSettingsInput;
  * The name to give the workspace.
  */
 export type WorkspaceName = WorkspaceNameInput;
+
+/**
+ * The custom mark to give the workspace.
+ */
+export type WorkspaceIcon2 = WorkspaceIcon;
 
 /**
  * The identifiers, the path, and the first content of a new file.
@@ -12205,6 +12247,77 @@ export type RestoreRevisionResponses = {
 };
 
 export type RestoreRevisionResponse = RestoreRevisionResponses[keyof RestoreRevisionResponses];
+
+export type UpdateWorkspaceIconData = {
+    /**
+     * The custom mark to give the workspace.
+     */
+    body: WorkspaceIcon2;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/icon';
+};
+
+export type UpdateWorkspaceIconErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type UpdateWorkspaceIconError = UpdateWorkspaceIconErrors[keyof UpdateWorkspaceIconErrors];
+
+export type UpdateWorkspaceIconResponses = {
+    /**
+     * One workspace of the signed in account.
+     */
+    200: Workspace;
+};
+
+export type UpdateWorkspaceIconResponse = UpdateWorkspaceIconResponses[keyof UpdateWorkspaceIconResponses];
 
 export type StartWorkspaceImportData = {
     /**

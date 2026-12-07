@@ -502,6 +502,10 @@ export const workspaces = pgTable('workspaces', {
   name: text('name').notNull(),
   /** True for the workspace that was created together with its account. */
   personal: boolean('personal').notNull().default(false),
+  /** Custom letters of the workspace mark. Null shows the monogram of the name. */
+  iconText: text('icon_text'),
+  /** Colour of the workspace mark. Null shows the colour that the ID gives. */
+  iconColor: text('icon_color'),
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
     .defaultNow(),

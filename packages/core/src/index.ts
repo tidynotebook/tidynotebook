@@ -397,7 +397,22 @@ export {
   themeFamilyPattern,
   updatePreferences,
   updateWorkspace,
+  updateWorkspaceIcon,
 } from './workspaces/service.ts';
+export {
+  defaultWorkspaceIconColor,
+  isWorkspaceIconColor,
+  normalizeWorkspaceIconText,
+  workspaceIconColors,
+  workspaceIconTextMaximumLength,
+  workspaceMark,
+  workspaceMonogram,
+} from './workspaces/icon.ts';
+export type {
+  WorkspaceIcon,
+  WorkspaceIconColor,
+  WorkspaceMark,
+} from './workspaces/icon.ts';
 export {
   customThemeLimit,
   deleteTheme,

@@ -10,7 +10,11 @@
  * stored value, so the rules are tested without a browser. `app.tsx` owns the
  * browser storage and the state.
  */
-import type { Workspace } from '@notesapp/api-client';
+import type { Workspace, WorkspaceIcon } from '@notesapp/api-client';
+import {
+  isWorkspaceIconColor,
+  normalizeWorkspaceIconText,
+} from '@notesapp/core';
 
 /** The local settings key of the chosen workspace of one account. */
 export function workspaceChoiceKey(accountId: string): string {
@@ -116,12 +120,27 @@ function member(value: unknown, key: string): unknown {
  * that does not carry every member of a workspace is dropped whole: a partly
  * understood row must not become a workspace that then looks read.
  */
+/** The cached custom mark, or undefined when the cache holds none. */
+function parseIcon(value: unknown): WorkspaceIcon | undefined {
+  if (value === null || typeof value !== 'object') return undefined;
+  const text = member(value, 'text');
+  const color = member(value, 'color');
+  return {
+    text:
+      typeof text === 'string' && normalizeWorkspaceIconText(text) === text
+        ? text
+        : null,
+    color: isWorkspaceIconColor(color) ? color : null,
+  };
+}
+
 function parseWorkspace(value: unknown): Workspace | null {
   const workspaceId = member(value, 'workspaceId');
   const name = member(value, 'name');
   const role = member(value, 'role');
   const personal = member(value, 'personal');
   const memberCount = member(value, 'memberCount');
+  const icon = parseIcon(member(value, 'icon'));
   if (typeof workspaceId !== 'string' || workspaceId === '') return null;
   if (typeof name !== 'string' || name === '') return null;
   if (
@@ -142,6 +161,7 @@ function parseWorkspace(value: unknown): Workspace | null {
     memberCount > 1
       ? { memberCount }
       : {}),
+    ...(icon === undefined ? {} : { icon }),
   };
 }
 

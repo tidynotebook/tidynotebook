@@ -20,6 +20,7 @@ import {
   acceptWithDocuments,
   deleteWorkspace,
   listWorkspaces,
+  updateWorkspaceIcon,
 } from '@notesapp/core';
 import {
   createDocumentService,
@@ -226,6 +227,56 @@ await test('an owner deletes a workspace that holds a note with History', async 
   assert.equal(removed.ok, true, JSON.stringify(removed));
   assert.deepEqual(await rowsLeftIn(doomed), {});
   assert.deepEqual(await survivingWorkspaces([doomed, kept].sort()), [kept]);
+});
+
+await test('the mark of a workspace is stored, listed and cleared under the runtime role', async () => {
+  const accountId = randomUUID();
+  const workspaceId = randomUUID();
+  await seedWorkspace(database, workspaceId, [{ accountId, role: 'owner' }]);
+  const actor = memberActor(accountId, workspaceId);
+
+  const listedIcon = async () => {
+    const listed = await listWorkspaces(store, actor);
+    assert.equal(listed.ok, true);
+    return listed.ok
+      ? listed.value.workspaces.find(
+          (entry) => entry.workspaceId === workspaceId,
+        )?.icon
+      : undefined;
+  };
+  assert.deepEqual(await listedIcon(), { text: null, color: null });
+
+  const stored = await updateWorkspaceIcon(store, actor, workspaceId, {
+    text: 'RQ',
+    color: 'violet',
+  });
+  assert.equal(stored.ok, true, JSON.stringify(stored));
+  assert.deepEqual(await listedIcon(), { text: 'RQ', color: 'violet' });
+
+  await updateWorkspaceIcon(store, actor, workspaceId, {
+    text: null,
+    color: null,
+  });
+  assert.deepEqual(await listedIcon(), { text: null, color: null });
+});
+
+await test('the database refuses a mark colour that is not a theme token', async () => {
+  const accountId = randomUUID();
+  const workspaceId = randomUUID();
+  await seedWorkspace(database, workspaceId, [{ accountId, role: 'owner' }]);
+  const session = await openSession(database.migrationUrl);
+  try {
+    await assert.rejects(
+      () =>
+        session.query(
+          "update workspaces set icon_color = 'red' where id = $1",
+          [workspaceId],
+        ),
+      /workspaces_icon_color_check/,
+    );
+  } finally {
+    await session.close();
+  }
 });
 
 await content.close();

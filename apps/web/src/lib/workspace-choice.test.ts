@@ -83,6 +83,15 @@ await test('a cached list round trips', () => {
   assert.deepEqual(cached, [personal, work]);
 });
 
+await test('a cached list keeps a valid mark and drops an invalid part', () => {
+  const marked: Workspace = { ...work, icon: { text: 'WK', color: 'rose' } };
+  assert.deepEqual(parseCachedWorkspaces(JSON.stringify([marked])), [marked]);
+  const broken = { ...work, icon: { text: 'too long', color: 'red' } };
+  assert.deepEqual(parseCachedWorkspaces(JSON.stringify([broken])), [
+    { ...work, icon: { text: null, color: null } },
+  ]);
+});
+
 await test('a cached value that is not a workspace list answers nothing', () => {
   for (const source of [
     null,
