@@ -179,3 +179,15 @@ await test('an event with no property takes no member', () => {
   const extra: AnalyticsProperties<'account.signed_in'> = { title: 'x' };
   assert.deepEqual([none, extra.title], [{}, 'x']);
 });
+
+await test('a union of events takes the properties of any one of them', () => {
+  type Either = AnalyticsProperties<'account.active' | 'account.signed_in'>;
+  const active: Either = { client: 'web' };
+  const signedIn: Either = {};
+  // @ts-expect-error A property of no event in the union is refused.
+  const wrong: Either = { client: 'fax' };
+  assert.deepEqual(
+    [active, signedIn, wrong.client],
+    [{ client: 'web' }, {}, 'fax'],
+  );
+});
