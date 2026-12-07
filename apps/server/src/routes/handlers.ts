@@ -141,7 +141,6 @@ function missingArchiveJobs(): ArchiveJobs {
     preserveArchiveIntake: unavailable,
     runObjectCleanup: unavailable,
     queueOrphanedArchiveIntake: unavailable,
-    queueExpiredArchiveIntakes: unavailable,
     reserve: unavailable,
     serializeImportStart: unavailable,
   };
@@ -359,6 +358,7 @@ export function createHandlers(
       store,
       dependencies.attachments,
       dependencies.archiveJobs,
+      config.limits.requestTimeoutMs,
     ),
     ...createAdministrationHandlers({
       store,

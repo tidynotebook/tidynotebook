@@ -102,7 +102,11 @@ import {
 } from '@notesapp/storage-server';
 import { requireActor } from '../auth/actor.ts';
 import { inspectImage } from '../jobs/inspect-image.ts';
-import { drainArchiveDeletes } from '../jobs/object-cleanup.ts';
+import {
+  confirmArchiveAbort,
+  drainArchiveDeletes,
+  multipartAbortDelay,
+} from '../jobs/object-cleanup.ts';
 import { watchBodyIdle } from '../plugins/body-idle-timeout.ts';
 import {
   ArchiveJobLeaseLostError,
@@ -929,6 +933,7 @@ async function checkImportStartRoom(
   attachments: AttachmentStore,
   bytes: number,
   jobs: ArchiveJobs,
+  multipartDelayMs: number,
   reportFailure: () => void,
 ): Promise<void> {
   try {
@@ -946,6 +951,7 @@ async function checkImportStartRoom(
             signal,
             maxEntries: 16,
             reportFailure,
+            multipartDelayMs,
           }),
         undefined,
         signal,
@@ -1056,37 +1062,61 @@ async function removeRetiredIntake(
   jobs: ArchiveJobs,
   key: string,
   signal: AbortSignal,
-  checkStorage = false,
+  multipartDelayMs: number,
+  mode: 'retire' | 'cancel' | 'completed' = 'retire',
 ): Promise<void> {
-  await jobs.withArchiveDeleteClaim(key, signal, async (claim) => {
-    const sessionId = await jobs.readArchiveDeleteSession(
-      archiveDeleteDeadline(claim),
+  const removed = await jobs.withArchiveDeleteClaim(
+    key,
+    signal,
+    async (claim) => {
+      const deadline = archiveDeleteDeadline(claim);
+      const sessionId = await jobs.readArchiveDeleteSession(deadline);
+      claim.assertHeld();
+      if (mode === 'completed' && objects.kind === 's3') {
+        // The join already confirmed that S3 completed the multipart session.
+        await objects.removeUploadMarker(key, claim.signal);
+      } else if (jobs.archiveMultipart && objects.listArchiveMultipartPage) {
+        if (
+          !(await confirmArchiveAbort(
+            objects,
+            jobs.archiveMultipart,
+            key,
+            sessionId,
+            multipartDelayMs,
+            deadline,
+          ))
+        )
+          return false;
+      } else if (sessionId !== null || mode !== 'cancel') {
+        await objects.abortUploadSession(key, sessionId, claim.signal);
+        claim.assertHeld();
+        await objects.removeUploadMarker(key, claim.signal);
+      } else {
+        if (
+          (await objects.declaredSize(key)) === null &&
+          (await objects.size(key, claim.signal)) === null
+        )
+          return true;
+        // A legacy session has only a marker. This operation reads it and
+        // aborts the session before it removes the marker.
+        claim.assertHeld();
+        await objects.abortUpload(key, claim.signal);
+      }
+      claim.assertHeld();
+      await objects.remove(key, claim.signal);
+      for (const action of ['session', 'marker', 'object'] as const)
+        await jobs.finishArchiveDelete(
+          { key, action },
+          archiveDeleteDeadline(claim),
+        );
+      return true;
+    },
+  );
+  if (!removed && mode === 'cancel')
+    throw new OperationalError(
+      'unavailable',
+      'The object store has not confirmed removal of the upload parts.',
     );
-    claim.assertHeld();
-    if (sessionId !== null || !checkStorage) {
-      await objects.abortUploadSession(key, sessionId, claim.signal);
-      claim.assertHeld();
-      await objects.removeUploadMarker(key, claim.signal);
-    } else {
-      if (
-        (await objects.declaredSize(key)) === null &&
-        (await objects.size(key, claim.signal)) === null
-      )
-        return true;
-      // A legacy session has only a marker. This operation reads it and
-      // aborts the session before it removes the marker.
-      claim.assertHeld();
-      await objects.abortUpload(key, claim.signal);
-    }
-    claim.assertHeld();
-    await objects.remove(key, claim.signal);
-    for (const action of ['session', 'marker', 'object'] as const)
-      await jobs.finishArchiveDelete(
-        { key, action },
-        archiveDeleteDeadline(claim),
-      );
-    return true;
-  });
 }
 
 /** The answer to a part or a completion of an import that is not there. */
@@ -1192,6 +1222,7 @@ async function receivePart(
   partNumber: number,
   size: number,
   idleMs: number,
+  requestTimeoutMs: number,
 ): Promise<boolean> {
   // The request feeds `body` and is never destroyed by it, so a refusal of
   // the part still reaches the sender as an answer. A sender that fails or
@@ -1219,15 +1250,20 @@ async function receivePart(
       idleReject(stopped);
     },
   });
-  const written = attachments.objects.writePart(key, partNumber, body, size);
+  const { objects } = attachments;
+  const written =
+    objects.kind === 's3'
+      ? objects.writePart(
+          key,
+          partNumber,
+          body,
+          size,
+          AbortSignal.timeout(Math.min(requestTimeoutMs, 2_147_483_647)),
+        )
+      : objects.writePart(key, partNumber, body, size);
   written.catch(() => undefined);
   try {
-    const stored = await Promise.race([written, idle]);
-    if (!stored) {
-      request.raw.unpipe(body);
-      body.destroy();
-    }
-    return stored;
+    return await Promise.race([written, idle]);
   } catch (error) {
     // The write ends before the answer, so a stopped part leaves no file.
     await written.catch(() => undefined);
@@ -1242,6 +1278,8 @@ async function receivePart(
     throw error;
   } finally {
     watch.stop();
+    request.raw.unpipe(body);
+    body.destroy();
   }
 }
 
@@ -1264,10 +1302,12 @@ export function createImportHandlers(
     readonly attachmentBytes: number;
     readonly importPartBytes: number;
     readonly uploadIdleTimeoutMs: number;
+    readonly requestTimeoutMs: number;
   },
   scratch: string,
   archiveIntakeV2: boolean,
 ): HandlerMap {
+  const multipartDelayMs = multipartAbortDelay(limits.requestTimeoutMs);
   function closeImportIntake(
     actor: Actor,
     workspaceId: string,
@@ -1345,7 +1385,13 @@ export function createImportHandlers(
               queued = true;
               for (const { key: prior, attemptPrefix } of retired) {
                 lease.assertHeld();
-                await removeRetiredIntake(objects, jobs, prior, lease.signal);
+                await removeRetiredIntake(
+                  objects,
+                  jobs,
+                  prior,
+                  lease.signal,
+                  multipartDelayMs,
+                );
                 await removeImportObjects(
                   objects,
                   jobs,
@@ -1354,11 +1400,17 @@ export function createImportHandlers(
                   lease.assertHeld,
                 );
               }
-              await checkImportStartRoom(attachments, size, jobs, () => {
-                request.log.warn(
-                  'The server could not finish archive storage cleanup.',
-                );
-              });
+              await checkImportStartRoom(
+                attachments,
+                size,
+                jobs,
+                multipartDelayMs,
+                () => {
+                  request.log.warn(
+                    'The server could not finish archive storage cleanup.',
+                  );
+                },
+              );
               let sessionId: string | null = null;
               await lease.withFence(async (assertHeld) => {
                 assertHeld();
@@ -1490,6 +1542,7 @@ export function createImportHandlers(
           partNumber,
           stated,
           limits.uploadIdleTimeoutMs,
+          limits.requestTimeoutMs,
         ),
       );
       if (!stored) throw noImport();
@@ -1759,6 +1812,8 @@ export function createImportHandlers(
             jobs,
             key,
             AbortSignal.timeout(2_000),
+            multipartDelayMs,
+            committed ? 'completed' : 'retire',
           ).catch(() => {
             request.log.warn('The server could not remove the closed import.');
           });
@@ -1786,7 +1841,14 @@ export function createImportHandlers(
         async (lease) => {
           await closeImportIntake(actor, workspaceId, importId, lease, false);
           try {
-            await removeRetiredIntake(objects, jobs, key, lease.signal, true);
+            await removeRetiredIntake(
+              objects,
+              jobs,
+              key,
+              lease.signal,
+              multipartDelayMs,
+              'cancel',
+            );
             await removeImportObjects(
               objects,
               jobs,

@@ -423,13 +423,12 @@ const importResponseRules: Record<ImportStep, readonly ImportResponseRule[]> = {
     [otherwise, 'unknown', 'delete'],
   ],
   delete: [
+    [(answer) => accepted(answer) || missing(answer), 'closed', 'clear-retry'],
     [
-      (answer) =>
-        accepted(answer) ||
-        missing(answer) ||
-        importReason(answer.error) === 'import_closed',
+      ({ error, response }) =>
+        response?.status === 503 && importReason(error) === 'import_closed',
       'closed',
-      'clear-retry',
+      'retry',
     ],
     [statusIs(429), 'open', 'retry'],
     [statusIs(408, 507), 'unknown', 'retry'],

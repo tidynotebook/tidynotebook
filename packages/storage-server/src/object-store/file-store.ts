@@ -19,12 +19,14 @@ import {
   constants,
   link,
   mkdir,
+  mkdtemp,
   open,
   readdir,
   readFile,
   readlink,
   rename,
   rm,
+  rmdir,
   stat,
   statfs,
   symlink,
@@ -97,7 +99,7 @@ export function openFileObjectStore(
   const uploads = join(root, 'uploads');
   const completedUploads = join(root, 'completed-uploads');
   const archiveTrash = join(root, 'archive-trash');
-  const detachedName = /^(\d+)-[0-9a-f-]{36}$/;
+  const detachedName = /^(\d+)-[a-zA-Z0-9]{6}$/;
 
   function pathOf(key: string): string {
     if (!isObjectKey(key))
@@ -125,13 +127,14 @@ export function openFileObjectStore(
   ): Promise<boolean> {
     signal?.throwIfAborted();
     await mkdir(archiveTrash, { recursive: true });
-    const detached = join(archiveTrash, `${Date.now()}-${randomUUID()}`);
+    const detached = await mkdtemp(join(archiveTrash, `${Date.now()}-`));
     try {
       signal?.throwIfAborted();
       // Only one replica can move the live path. A delete that outlives its
       // claim removes only its private path, even after another replica retries.
-      await rename(path, detached);
+      await rename(path, join(detached, 'contents'));
     } catch (error) {
+      await rmdir(detached).catch(() => undefined);
       if (isMissing(error)) return false;
       throw error;
     }

@@ -136,14 +136,7 @@ await test('each import response rule states the upload state and browser action
     ],
     ['delete', 200, undefined, undefined, 'closed', 'clear-retry'],
     ['delete', 404, 'not_found', undefined, 'closed', 'clear-retry'],
-    [
-      'delete',
-      503,
-      'storage_unavailable',
-      'import_closed',
-      'closed',
-      'clear-retry',
-    ],
+    ['delete', 503, 'storage_unavailable', 'import_closed', 'closed', 'retry'],
     ['delete', 429, 'archive_job_running', undefined, 'open', 'retry'],
     ['delete', 507, 'storage_full', undefined, 'unknown', 'retry'],
     ['delete', 503, 'storage_unavailable', undefined, 'unknown', 'retry'],
@@ -220,12 +213,12 @@ for (const [step, closed] of [
       (error) =>
         error instanceof Error && !(error instanceof ResumableImportError),
     );
-    assert.equal(deletes.length, closed ? 1 : 2);
+    assert.equal(deletes.length, 2);
     assert.ok(deletes[0]?.endsWith(`/imports/${importId}`));
-    if (!closed) assert.equal(deletes[0], deletes[1]);
+    assert.equal(deletes[0], deletes[1]);
   });
 
-await test('a refused upload keeps cancellation available after both DELETE attempts are busy', async (t) => {
+await test('a refused upload keeps cancellation available while the closed upload awaits cleanup', async (t) => {
   configureClient('https://notes.invalid', undefined);
   const workspaceId = '10000000-0000-4000-8000-000000000000';
   const importId = '20000000-0000-4000-8000-000000000000';
@@ -242,10 +235,17 @@ await test('a refused upload keeps cancellation available after both DELETE atte
       );
     assert.equal(request.method, 'DELETE');
     deletes.push(request.url);
-    if (deletes.length > 2) return Response.json({ removed: true });
+    if (deletes.length > 4) return Response.json({ removed: true });
+    const busy = deletes.length <= 2;
+    const status = busy ? 429 : 503;
     return Response.json(
-      { status: 429, code: 'archive_job_running', requestId: 'cancel-busy' },
-      { status: 429, headers: { 'retry-after': '0' } },
+      {
+        status,
+        code: busy ? 'archive_job_running' : 'storage_unavailable',
+        ...(busy ? {} : { reason: 'import_closed' }),
+        requestId: 'cancel-pending',
+      },
+      { status, headers: { 'retry-after': '0' } },
     );
   });
   const failure: unknown = await importAll(
@@ -257,10 +257,16 @@ await test('a refused upload keeps cancellation available after both DELETE atte
   );
   assert.equal(deletes.length, 2);
   assert.ok(failure instanceof ImportCancellationPendingError);
-  await failure.retryCancellation();
+  const pending: unknown = await failure.retryCancellation().then(
+    () => assert.fail('The parts still need cleanup.'),
+    (error: unknown) => error,
+  );
+  assert.equal(deletes.length, 4);
+  assert.ok(pending instanceof ImportCancellationPendingError);
+  await pending.retryCancellation();
   assert.deepEqual(
     deletes,
-    Array(3).fill(
+    Array(5).fill(
       `https://notes.invalid/api/workspaces/${workspaceId}/imports/${importId}`,
     ),
   );

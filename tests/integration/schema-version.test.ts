@@ -136,6 +136,51 @@ await test('archive reservations keep the same interface across the schema 71 up
   }
 });
 
+await test('a schema 72 archive reservation renews after the multipart recovery migration', async (t) => {
+  const earlier = await migrationsBefore('0072_archive_multipart_recovery');
+  t.after(() => earlier.remove());
+  const rolling = await createDisposableDatabase({
+    migrationsFolder: earlier.folder,
+  });
+  t.after(() => rolling.destroy());
+  const legacy = await openSession(rolling.runtimeUrl);
+  const accountId = randomUUID();
+  const leaseId = randomUUID();
+  try {
+    await provisionAccounts(rolling.migrationUrl, [accountId]);
+    assert.deepEqual(
+      await legacy.query('select notesapp_schema_version() as version'),
+      [{ version: 72 }],
+    );
+    assert.deepEqual(
+      await legacy.query(
+        'select state from notesapp_reserve_archive_job($1, $2, 60000, 1, 2, 0)',
+        [leaseId, accountId],
+      ),
+      [{ state: 'reserved' }],
+    );
+    await runMigrations({
+      databaseUrl: rolling.migrationUrl,
+      documents: createDocumentService(),
+      runtimePassword: testRuntimePassword,
+      authPassword: testAuthPassword,
+    });
+    assert.deepEqual(
+      await legacy.query('select notesapp_schema_version() as version'),
+      [{ version: 73 }],
+    );
+    assert.deepEqual(
+      await legacy.query(
+        'select notesapp_renew_archive_job($1, 60000) as renewed',
+        [leaseId],
+      ),
+      [{ renewed: true }],
+    );
+  } finally {
+    await legacy.close();
+  }
+});
+
 await test('schema statements retain a longer configured server deadline', async (t) => {
   const upgrade = await createDisposableDatabase();
   t.after(() => upgrade.destroy());

@@ -18,7 +18,8 @@ import type { AttachmentStore } from '@notesapp/storage-server';
 import { requireActor } from '../auth/actor.ts';
 import {
   drainArchiveDeletes,
-  queueRemovedWorkspaceIntakes,
+  multipartAbortDelay,
+  recoverArchiveMultiparts,
 } from '../jobs/object-cleanup.ts';
 import { readParameter, readString, unwrap } from './accounts.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
@@ -64,6 +65,7 @@ export function createWorkspaceHandlers(
   store: WorkspaceAdminStore,
   attachments?: AttachmentStore,
   archiveJobs?: ArchiveJobs,
+  requestTimeoutMs = 60_000,
 ): HandlerMap {
   return {
     listWorkspaces: async (request): Promise<HandlerResult> => {
@@ -134,7 +136,7 @@ export function createWorkspaceHandlers(
     deleteWorkspace: async (request): Promise<HandlerResult> => {
       const resolved = requireActor(request);
       const workspaceId = readParameter(request, 'workspaceId');
-      const formerMembers = unwrap(
+      unwrap(
         await inWorkspace(() =>
           deleteWorkspace(store, resolved.actor, workspaceId),
         ),
@@ -148,35 +150,30 @@ export function createWorkspaceHandlers(
         const expiresAt = performance.now() + budgetMs;
         const signal = AbortSignal.timeout(budgetMs);
         const maxEntries = 16;
+        const multipartDelayMs = multipartAbortDelay(requestTimeoutMs);
         const { objects } = attachments;
         // The workspace is gone. A repeat of a delete for its intake keys is safe.
         const ran = await archiveJobs
           .runObjectCleanup(
             async () => {
-              const drain = () =>
-                drainArchiveDeletes(objects, archiveJobs, {
-                  now: new Date(),
-                  budgetMs,
-                  deadline: expiresAt,
-                  signal,
-                  maxEntries,
-                  workspaceId,
-                  reportFailure,
-                });
-              await drain();
-              if (
-                objects.kind === 's3' &&
-                !signal.aborted &&
-                (await queueRemovedWorkspaceIntakes(
-                  objects,
-                  archiveJobs,
-                  workspaceId,
-                  formerMembers,
-                  maxEntries,
-                  { signal, expiresAt },
-                ))
-              )
-                await drain();
+              await recoverArchiveMultiparts(
+                objects,
+                archiveJobs,
+                multipartDelayMs,
+                { signal, expiresAt },
+                workspaceId,
+                reportFailure,
+              ).catch(reportFailure);
+              await drainArchiveDeletes(objects, archiveJobs, {
+                now: new Date(),
+                budgetMs,
+                deadline: expiresAt,
+                signal,
+                maxEntries,
+                workspaceId,
+                reportFailure,
+                multipartDelayMs,
+              });
             },
             workspaceId,
             signal,

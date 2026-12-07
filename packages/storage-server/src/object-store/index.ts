@@ -27,7 +27,6 @@ export {
 } from './calls.ts';
 export {
   accountImportPrefix,
-  workspaceImportPrefix,
   archiveImportPrefix,
   attachmentKey,
   importIntakeFromKey,
@@ -51,6 +50,8 @@ export {
   type StaleObjectsRemoved,
 } from './cleanup.ts';
 export type {
+  MultipartCursor,
+  MultipartSession,
   ObjectStore,
   ObjectStoreKind,
   PendingUpload,

@@ -6,7 +6,7 @@
  * a maintenance job that both start must run once.
  */
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import crypto, { randomUUID } from 'node:crypto';
 import fs, { mkdtemp, rm } from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
 import type { AddressInfo } from 'node:net';
@@ -546,6 +546,53 @@ await test('scheduled object cleanup reclaims a file detached by an interrupted 
     uploads: 0,
   });
   assert.deepEqual(await fs.readdir(trash), []);
+});
+
+await test('a repeated deletion name cannot replace another detached archive', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'notesapp-detached-collision-'));
+  const store = openFileObjectStore(root);
+  const first = importKey(randomUUID(), randomUUID(), randomUUID());
+  const second = importKey(randomUUID(), randomUUID(), randomUUID());
+  const trash = join(root, 'archive-trash');
+  const remove = fs.rm;
+  t.after(async () => {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+    store.close();
+    await remove(root, { recursive: true, force: true });
+  });
+  await store.write(first, Readable.from(['first']), 5);
+  await store.write(second, Readable.from(['second']), 6);
+  const uuid = randomUUID();
+  const now = Date.now();
+  t.mock.method(crypto, 'randomUUID', () => uuid);
+  t.mock.method(Date, 'now', () => now);
+  let interrupted = false;
+  t.mock.method(
+    fs,
+    'rm',
+    async (
+      path: Parameters<typeof remove>[0],
+      options?: Parameters<typeof remove>[1],
+    ) => {
+      if (!interrupted && typeof path === 'string' && path.startsWith(trash)) {
+        interrupted = true;
+        throw new Error('The first delete stopped after detaching.');
+      }
+      await remove(path, options);
+    },
+  );
+  syncBuiltinESMExports();
+  await assert.rejects(store.remove(first), /first delete stopped/);
+  const [firstPath] = await fs.readdir(trash);
+  assert.ok(firstPath);
+  await store.remove(second);
+  assert.deepEqual(await fs.readdir(trash), [firstPath]);
+  assert.equal(
+    await fs.readFile(join(trash, firstPath, 'contents'), 'utf8'),
+    'first',
+  );
+  assert.equal(await store.size(second), null);
 });
 
 await one.app.close();

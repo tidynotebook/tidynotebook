@@ -263,7 +263,7 @@ function createFakeStore(): FakeStore {
       destroy: () => {
         value.destroyed = true;
         spaces.delete(workspaceId);
-        return Promise.resolve([...value.members.keys()]);
+        return Promise.resolve();
       },
       auditAccount: (input) => {
         const trail = accountAudit.get(actor.accountId) ?? [];
@@ -324,7 +324,7 @@ await test('only the owner deletes a workspace', async () => {
   const denied = await deleteWorkspace(store, actorFor(bob), space);
   assert.equal(denied.ok, false);
   const allowed = await deleteWorkspace(store, actorFor(alice), space);
-  assert.equal(allowed.ok, true);
+  assert.deepEqual(allowed, { ok: true, value: undefined });
   assert.equal(store.spaces.has(space), false);
   // The record of the deletion survives in the account trail, which is not
   // scoped by a workspace, so it is there even when the deleted workspace was

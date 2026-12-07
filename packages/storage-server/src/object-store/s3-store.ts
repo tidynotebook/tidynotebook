@@ -14,10 +14,8 @@
  * identifier of the multipart upload on its first line and the declared size
  * on its second. A part finds its upload with one read of
  * the marker, and the daily cleanup finds a stale upload with a listing of
- * objects, which every service answers for a prefix. A listing of the
- * multipart uploads is not needed: MinIO answers it for one exact key only,
- * and a listing costs more than a read. The marker goes when the upload
- * completes or aborts.
+ * objects, which every service answers for a prefix. Archive cleanup also
+ * lists sessions directly to recover uploads that lost their markers.
  *
  * Each call that the client sends passes one step of its middleware, which
  * tells the counter of record 0193 whether the call is a write or a read
@@ -35,6 +33,7 @@ import {
   GetObjectCommand,
   HeadBucketCommand,
   HeadObjectCommand,
+  ListMultipartUploadsCommand,
   ListObjectsV2Command,
   ListPartsCommand,
   PutObjectCommand,
@@ -47,6 +46,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { s3CallKind, type ObjectCallCounter } from './calls.ts';
 import { exactLength } from './exact-length.ts';
 import {
+  importIntakeFromKey,
   isObjectKey,
   isObjectPrefix,
   probeKey,
@@ -54,6 +54,7 @@ import {
 } from './keys.ts';
 import { createWriteProbe } from './write-probe.ts';
 import type {
+  MultipartSession,
   ObjectStore,
   PendingUpload,
   StoredObject,
@@ -622,10 +623,15 @@ export function openS3ObjectStore(
       }
     },
 
-    async writePart(key, partNumber, body, size) {
+    async writePart(key, partNumber, body, size, deadline) {
       const guarded = guardedBody(body, size);
+      const signal =
+        deadline === undefined
+          ? guarded.signal
+          : AbortSignal.any([guarded.signal, deadline]);
       try {
-        const uploadId = await uploadIdOf(checkedKey(key));
+        signal.throwIfAborted();
+        const uploadId = await uploadIdOf(checkedKey(key), signal);
         if (uploadId === null) {
           guarded.checked.destroy();
           return false;
@@ -639,12 +645,13 @@ export function openS3ObjectStore(
             Body: guarded.checked,
             ContentLength: size,
           }),
-          { abortSignal: guarded.signal },
+          { abortSignal: signal },
         );
         return true;
       } catch (error) {
         const failure = guarded.failure();
         if (failure !== null) throw failure;
+        deadline?.throwIfAborted();
         // The service removed the upload itself, for example by a rule of
         // its own for an upload that waits too long.
         if (isMissing(error)) return false;
@@ -755,6 +762,43 @@ export function openS3ObjectStore(
     },
 
     removeUploadMarker,
+
+    async listArchiveMultipartPage(cursor, signal, key) {
+      signal.throwIfAborted();
+      // MinIO accepts an exact key or a bucket-wide listing, but a directory
+      // prefix can return an empty page even when it contains uploads.
+      const page = await client.send(
+        new ListMultipartUploadsCommand({
+          Bucket,
+          Prefix: key === undefined ? undefined : checkedKey(key),
+          KeyMarker: cursor?.keyMarker,
+          UploadIdMarker: cursor?.uploadIdMarker ?? undefined,
+          MaxUploads: 32,
+        }),
+        { abortSignal: signal },
+      );
+      const sessions: MultipartSession[] = [];
+      for (const upload of page.Uploads ?? []) {
+        if (
+          upload.Key &&
+          upload.UploadId &&
+          (key === undefined
+            ? importIntakeFromKey(upload.Key)
+            : upload.Key === key)
+        )
+          sessions.push({ key: upload.Key, sessionId: upload.UploadId });
+      }
+      if (!page.IsTruncated) return { sessions, next: null };
+      const keyMarker = page.NextKeyMarker;
+      const uploadIdMarker = page.NextUploadIdMarker ?? null;
+      if (
+        !keyMarker ||
+        (keyMarker === cursor?.keyMarker &&
+          uploadIdMarker === cursor.uploadIdMarker)
+      )
+        throw new Error('The multipart listing did not advance.');
+      return { sessions, next: { keyMarker, uploadIdMarker } };
+    },
 
     async *listUploads(prefix, signal): AsyncGenerator<PendingUpload> {
       for await (const item of objectsUnder(checkedPrefix(prefix), signal))

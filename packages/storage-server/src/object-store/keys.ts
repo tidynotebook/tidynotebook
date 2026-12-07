@@ -53,13 +53,6 @@ export function accountImportPrefix(accountId: string): string {
   return `${archiveImportPrefix}${uuid(accountId)}/`;
 }
 
-export function workspaceImportPrefix(
-  workspaceId: string,
-  accountId: string,
-): string {
-  return `${accountImportPrefix(accountId)}${uuid(workspaceId)}/`;
-}
-
 /**
  * The key of the archive of one import, and of the upload of its parts.
  *
@@ -72,7 +65,7 @@ export function importKey(
   accountId: string,
   importId: string,
 ): string {
-  return `${workspaceImportPrefix(workspaceId, accountId)}${uuid(importId)}.zip`;
+  return `${accountImportPrefix(accountId)}${uuid(workspaceId)}/${uuid(importId)}.zip`;
 }
 
 export function importIntakeFromKey(key: string): {
@@ -102,7 +95,7 @@ export function importAttemptPrefix(
   accountId: string,
   importId: string,
 ): string {
-  return `${workspaceImportPrefix(workspaceId, accountId)}${uuid(importId)}/`;
+  return `${accountImportPrefix(accountId)}${uuid(workspaceId)}/${uuid(importId)}/`;
 }
 
 export function importAttemptKey(

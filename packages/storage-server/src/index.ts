@@ -61,7 +61,6 @@ export {
 } from './attachments.ts';
 export {
   accountImportPrefix,
-  workspaceImportPrefix,
   archiveImportPrefix,
   attachmentKey,
   BodyLengthError,
@@ -91,6 +90,8 @@ export {
   stagingPrefix,
   workspacePrefix,
   type ObjectStore,
+  type MultipartCursor,
+  type MultipartSession,
   type ObjectStoreKind,
   type ObjectStoreSettings,
   type PendingUpload,
@@ -154,6 +155,7 @@ export {
   openCoordination,
   CoordinationLockTimeoutError,
   type ArchiveCleanupDeadline,
+  type ArchiveMultipartQueue,
   type ArchiveDeleteClaim,
   type ArchiveJobReservation,
   type AttemptCount,

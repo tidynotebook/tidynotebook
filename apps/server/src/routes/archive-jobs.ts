@@ -74,6 +74,7 @@ export type ArchiveJobLease = ArchiveJobFence & {
  * body of an import, and nothing for an export.
  */
 export type ArchiveJobs = {
+  readonly archiveMultipart?: CoordinationHandle['archiveMultipart'];
   readonly dueArchiveDeletes: CoordinationHandle['dueArchiveDeletes'];
   readonly withArchiveDeleteClaim: CoordinationHandle['withArchiveDeleteClaim'];
   readonly readArchiveDeleteSession: CoordinationHandle['readArchiveDeleteSession'];
@@ -87,7 +88,6 @@ export type ArchiveJobs = {
     signal?: AbortSignal,
   ) => Promise<boolean>;
   readonly queueOrphanedArchiveIntake: CoordinationHandle['queueOrphanedArchiveIntake'];
-  readonly queueExpiredArchiveIntakes: CoordinationHandle['queueExpiredArchiveIntakes'];
   readonly reserve: (
     accountId: string,
     diskBytes: number,
@@ -109,6 +109,7 @@ export function coordinatedArchiveJobs(
     | 'releaseArchiveJob'
     | 'withArchiveJobFence'
     | 'dueArchiveDeletes'
+    | 'archiveMultipart'
     | 'withArchiveDeleteClaim'
     | 'readArchiveDeleteSession'
     | 'finishArchiveDelete'
@@ -117,11 +118,11 @@ export function coordinatedArchiveJobs(
     | 'preserveArchiveIntake'
     | 'runExclusive'
     | 'queueOrphanedArchiveIntake'
-    | 'queueExpiredArchiveIntakes'
     | 'runSerialized'
   >,
 ): ArchiveJobs {
   return {
+    archiveMultipart: coordination.archiveMultipart,
     dueArchiveDeletes: (...args) => coordination.dueArchiveDeletes(...args),
     withArchiveDeleteClaim: (...args) =>
       coordination.withArchiveDeleteClaim(...args),
@@ -141,8 +142,6 @@ export function coordinatedArchiveJobs(
       ),
     queueOrphanedArchiveIntake: (...args) =>
       coordination.queueOrphanedArchiveIntake(...args),
-    queueExpiredArchiveIntakes: (...args) =>
-      coordination.queueExpiredArchiveIntakes(...args),
     async serializeImportStart(accountId, run) {
       try {
         return await coordination.runSerialized(

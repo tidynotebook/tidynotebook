@@ -245,8 +245,8 @@ export type WorkspaceAdminTransaction = {
   accountWorkspaceCount(): Promise<number>;
   /** Renames the workspace. */
   rename(name: string): Promise<void>;
-  /** Deletes the workspace and returns its former member IDs for cleanup. */
-  destroy(): Promise<readonly string[]>;
+  /** Deletes the workspace and every record that belongs to it. */
+  destroy(): Promise<void>;
   /**
    * Appends one audit record to the account trail of the actor.
    *

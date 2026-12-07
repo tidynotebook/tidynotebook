@@ -27,6 +27,16 @@ export type PendingUpload = {
   readonly startedAt: Date;
 };
 
+export type MultipartCursor = {
+  readonly keyMarker: string;
+  readonly uploadIdMarker: string | null;
+};
+
+export type MultipartSession = {
+  readonly key: string;
+  readonly sessionId: string;
+};
+
 /** One part of an upload that the store holds. */
 export type StoredPart = {
   readonly partNumber: number;
@@ -129,6 +139,7 @@ export type ObjectStore = {
     partNumber: number,
     body: Readable,
     size: number,
+    signal?: AbortSignal,
   ): Promise<boolean>;
 
   /** The parts of the open upload of `key`, or `null` when none is open. */
@@ -167,6 +178,16 @@ export type ObjectStore = {
     prefix: string,
     signal?: AbortSignal,
   ): AsyncIterable<PendingUpload>;
+
+  /** Lists multipart sessions independently of their upload markers. */
+  listArchiveMultipartPage?(
+    cursor: MultipartCursor | null,
+    signal: AbortSignal,
+    key?: string,
+  ): Promise<{
+    readonly sessions: readonly MultipartSession[];
+    readonly next: MultipartCursor | null;
+  }>;
 
   /** The latest stored part activity, including parts sent by older replicas. */
   lastUploadActivity(key: string, signal?: AbortSignal): Promise<Date | null>;
