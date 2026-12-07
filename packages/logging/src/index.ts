@@ -41,6 +41,16 @@ export type MaintenanceJob =
   | 'usage';
 
 /** Fields accepted by each event. */
+/** A cleanup step of an import that can fail after the import answered. */
+export type ImportCleanupStep =
+  | 'release_reservation'
+  | 'storage_cleanup'
+  | 'remove_unconfirmed_upload'
+  | 'remove_object'
+  | 'confirm_object_removal'
+  | 'close_scratch_file'
+  | 'remove_closed_import';
+
 export type LogEventFields = {
   readonly 'http.request.completed': {
     readonly method: string;
@@ -80,6 +90,8 @@ export type LogEventFields = {
     readonly waitMs: number;
     readonly cause: string;
   };
+  /** One cleanup step of an import failed. The step is a closed name. */
+  readonly 'import.cleanup_failed': { readonly step: ImportCleanupStep };
   /** One run of a maintenance job completed. It feeds the job metrics. */
   readonly 'maintenance.completed': {
     readonly job: MaintenanceJob;
@@ -169,6 +181,7 @@ export const logEventCatalog = {
     level: 'warn',
     fields: ['pool', 'waitMs', 'cause'],
   },
+  'import.cleanup_failed': { level: 'warn', fields: ['step'] },
   'notifications.health': {
     level: 'info',
     fields: [

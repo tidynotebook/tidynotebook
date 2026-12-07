@@ -57,6 +57,19 @@ export function redactUrl(rawUrl: string): string {
   return path;
 }
 
+/**
+ * The route template of a request, such as `/api/workspaces/:workspaceId`.
+ * A raw path can hold an encoded address or note text in any segment, so a
+ * record names the route and never the path. A request with no route is
+ * `unmatched`.
+ */
+export function routeTemplate(request: FastifyRequest): string {
+  const template = request.routeOptions.url;
+  return typeof template === 'string' && template !== ''
+    ? template
+    : 'unmatched';
+}
+
 /** Attaches the content-free request log hooks to the Fastify application. */
 export function attachRequestLogging(app: FastifyInstance): void {
   const logger = createServerLogger(app.log);
@@ -79,7 +92,7 @@ export function attachRequestLogging(app: FastifyInstance): void {
 
       logger.bind(requestLogContext(request)).emit('http.request.completed', {
         method: request.method,
-        url: redactUrl(request.url),
+        url: routeTemplate(request),
         statusCode: reply.statusCode,
         durationMs: Math.round(durationMs * 100) / 100,
       });

@@ -7,6 +7,7 @@
  * value passes that schema, so a wrong value is dropped and never logged.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { randomUUID } from 'node:crypto';
 import { trace } from '@opentelemetry/api';
 import {
   contextAttributes,
@@ -163,6 +164,18 @@ function workspaceOf(request: FastifyRequest): string | undefined {
     : undefined;
 }
 
+const uuidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The request id of a log record. The answer echoes a caller's id by
+ * contract, but a caller can put words in it, so a record keeps only an id of
+ * the UUID form and a new UUID for any other value.
+ */
+export function logRequestId(id: string): string {
+  return uuidPattern.test(id) ? id.toLowerCase() : randomUUID();
+}
+
 /**
  * Starts the context of each request.
  *
@@ -175,7 +188,7 @@ export function attachLogContext(app: FastifyInstance): void {
     const operationId = request.routeOptions.config.operationId;
     const store: MutableContext = {
       ...parseLogContext({
-        requestId: request.id,
+        requestId: logRequestId(request.id),
         routeGroup: routeGroupOf(request.method, request.routeOptions.url),
         operationId,
       }),

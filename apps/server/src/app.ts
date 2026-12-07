@@ -127,11 +127,7 @@ import {
   servesBrowserAssets,
   statFile,
 } from './plugins/static-assets.ts';
-import {
-  attachRequestLogging,
-  problemInstance,
-  redactUrl,
-} from './request-log.ts';
+import { attachRequestLogging, problemInstance } from './request-log.ts';
 import { createAttachmentCleanup } from './jobs/attachment-cleanup.ts';
 import {
   createObjectCleanup,
@@ -418,8 +414,6 @@ export async function createAppWithHandlers(
               }) => ({
                 method:
                   typeof request.method === 'string' ? request.method : '',
-                url:
-                  typeof request.url === 'string' ? redactUrl(request.url) : '',
                 hostname:
                   typeof request.hostname === 'string' ? request.hostname : '',
               }),
