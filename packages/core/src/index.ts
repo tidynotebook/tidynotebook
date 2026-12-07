@@ -861,6 +861,7 @@ export {
 export {
   analyticsFeatures,
   analyticsPriorities,
+  analyticsOwners,
   analyticsSources,
   countBucket,
   countBuckets,
@@ -868,6 +869,7 @@ export {
   sizeBuckets,
   type AnalyticsFeature,
   type AnalyticsPriority,
+  type AnalyticsOwner,
   type AnalyticsSource,
   type AnalyticsValue,
   type CountBucket,
@@ -890,4 +892,3 @@ export {
   type AnalyticsPolicy,
   type DisabledEventsRead,
 } from './analytics/policy.ts';
-export { analyticsEventTable } from './analytics/docs-table.ts';

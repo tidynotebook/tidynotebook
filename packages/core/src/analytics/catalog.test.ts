@@ -9,6 +9,7 @@ import {
 import {
   analyticsFeatures,
   analyticsPriorities,
+  analyticsOwners,
   analyticsSources,
   countBucket,
   sizeBucket,
@@ -32,19 +33,23 @@ await test('every entry names a known feature, priority and source', () => {
     assert.ok(analyticsFeatures.includes(spec.feature), name);
     assert.ok(analyticsPriorities.includes(spec.priority), name);
     assert.ok(analyticsSources.includes(spec.source), name);
+    assert.ok(analyticsOwners.includes(spec.owner), name);
     assert.notEqual(spec.description, '', name);
   }
 });
 
-// The privacy rule of the catalog: no property can hold free text.
 await test('no property accepts free text', () => {
   for (const name of analyticsEventNames)
     for (const [key, spec] of Object.entries(analyticsSpec(name).properties)) {
       assert.match(key, /^[a-z_]+$/, `${name}.${key}`);
+      assert.ok(
+        ['enum', 'boolean', 'integer'].includes(spec.kind),
+        `${name}.${key}`,
+      );
       if (spec.kind === 'enum') {
         assert.ok(spec.values.length > 0, `${name}.${key}`);
         for (const value of spec.values)
-          assert.ok(value.length <= 32, `${name}.${key}`);
+          assert.match(value, /^[a-z0-9_<>+.-]{1,32}$/i, `${name}.${key}`);
       } else if (spec.kind === 'integer') {
         assert.ok(Number.isInteger(spec.min), `${name}.${key}`);
         assert.ok(spec.max >= spec.min, `${name}.${key}`);
@@ -90,7 +95,7 @@ await test('each kind of bad event fails with its problem', () => {
       { client: 'web', has_due: 'yes', has_assignee: false },
       'invalid_value',
     ],
-    ['user.active', { client: 'someone@example.com' }, 'invalid_value'],
+    ['account.active', { client: 'someone@example.com' }, 'invalid_value'],
     [
       'subscription.started',
       { plan: 'pro', interval: 'month', seats: 1.5 },
@@ -121,19 +126,19 @@ await test('the policy drops events below the minimum and disabled events', () =
   );
   const policy = {
     minPriority: 'p1',
-    disabledEvents: ['user.active'],
+    disabledEvents: ['account.active'],
   } as const;
   assert.equal(analyticsAllows(policy, 'note.edited'), false);
-  assert.equal(analyticsAllows(policy, 'user.active'), false);
+  assert.equal(analyticsAllows(policy, 'account.active'), false);
   assert.equal(analyticsAllows(policy, 'note.created'), true);
 });
 
 await test('a disabled event list names only catalog events', () => {
   assert.deepEqual(
-    readDisabledEvents(' note.edited, ,note.edited,user.active'),
+    readDisabledEvents(' note.edited, ,note.edited,account.active'),
     {
       ok: true,
-      events: ['note.edited', 'user.active'],
+      events: ['note.edited', 'account.active'],
     },
   );
   assert.deepEqual(readDisabledEvents(''), { ok: true, events: [] });
@@ -157,4 +162,19 @@ await test('buckets hide exact counts and sizes', () => {
     [0, 99_999, 100_000, 999_999, 1_000_000, 10_000_000].map(sizeBucket),
     ['<100KB', '<100KB', '<1MB', '<1MB', '<10MB', '10MB+'],
   );
+});
+
+await test('a count or a size that is not a finite number gets the lowest range', () => {
+  assert.equal(countBucket(Number.NaN), '0');
+  assert.equal(countBucket(Number.POSITIVE_INFINITY), '0');
+  assert.equal(countBucket(5), '2-10');
+  assert.equal(sizeBucket(Number.NaN), '<100KB');
+  assert.equal(sizeBucket(2_000_000), '<10MB');
+});
+
+await test('an event with no property takes no member', () => {
+  const none: AnalyticsProperties<'account.signed_in'> = {};
+  // @ts-expect-error An event with no property takes no member.
+  const extra: AnalyticsProperties<'account.signed_in'> = { title: 'x' };
+  assert.deepEqual([none, extra.title], [{}, 'x']);
 });

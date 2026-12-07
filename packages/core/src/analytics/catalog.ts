@@ -21,9 +21,10 @@ const seats = { kind: 'integer', min: 1, max: 10_000 } as const;
 const clients = { kind: 'enum', values: ['web', 'mcp', 'api'] } as const;
 const counts = { kind: 'enum', values: countBuckets } as const;
 const flag = { kind: 'boolean' } as const;
-const memberRoles = {
+/** The roles that an invitation gives, as in `WorkspaceInviteRole`. */
+const inviteRoles = {
   kind: 'enum',
-  values: ['owner', 'admin', 'editor', 'viewer'],
+  values: ['admin', 'editor', 'viewer'],
 } as const;
 
 /** The tools of the MCP server. A new tool reports `other` until it is added. */
@@ -58,6 +59,7 @@ export const analyticsCatalog = {
     feature: 'account',
     priority: 'p0',
     source: 'server',
+    owner: 'core',
     description:
       'A new account was made: an open sign-up proved its address, or an invited person registered.',
     properties: {
@@ -68,6 +70,7 @@ export const analyticsCatalog = {
     feature: 'billing',
     priority: 'p0',
     source: 'server',
+    owner: 'core',
     description: 'A new account started a timed trial.',
     properties: {},
   },
@@ -75,6 +78,7 @@ export const analyticsCatalog = {
     feature: 'billing',
     priority: 'p0',
     source: 'server',
+    owner: 'core',
     description: 'A timed trial ended.',
     properties: { converted: flag },
   },
@@ -82,6 +86,7 @@ export const analyticsCatalog = {
     feature: 'billing',
     priority: 'p0',
     source: 'billing',
+    owner: 'billing',
     description: 'A paid subscription became active for the first time.',
     properties: { plan: paidPlans, interval: intervals, seats },
   },
@@ -89,6 +94,7 @@ export const analyticsCatalog = {
     feature: 'billing',
     priority: 'p0',
     source: 'billing',
+    owner: 'billing',
     description: 'A recurring payment of a subscription completed.',
     properties: { plan: paidPlans, interval: intervals, seats },
   },
@@ -96,6 +102,7 @@ export const analyticsCatalog = {
     feature: 'billing',
     priority: 'p0',
     source: 'billing',
+    owner: 'billing',
     description: 'A subscription changed its plan, interval or seats.',
     properties: {
       from_plan: paidPlans,
@@ -108,6 +115,7 @@ export const analyticsCatalog = {
     feature: 'billing',
     priority: 'p0',
     source: 'billing',
+    owner: 'billing',
     description: 'The billing owner scheduled a cancellation.',
     properties: { plan: paidPlans },
   },
@@ -115,6 +123,7 @@ export const analyticsCatalog = {
     feature: 'billing',
     priority: 'p0',
     source: 'billing',
+    owner: 'billing',
     description: 'A subscription stopped covering its accounts.',
     properties: {
       plan: paidPlans,
@@ -125,20 +134,23 @@ export const analyticsCatalog = {
     feature: 'billing',
     priority: 'p0',
     source: 'billing',
+    owner: 'billing',
     description: 'A payment of a subscription failed.',
     properties: { plan: paidPlans },
   },
   'checkout.opened': {
     feature: 'billing',
     priority: 'p1',
-    source: 'billing',
-    description: 'A person opened the checkout.',
+    source: 'client',
+    owner: 'web',
+    description: 'A person opened the checkout in the web application.',
     properties: { plan: paidPlans, interval: intervals },
   },
-  'user.active': {
+  'account.active': {
     feature: 'account',
     priority: 'p1',
     source: 'server',
+    owner: 'core',
     description:
       'The first authenticated request of an account on one UTC day. DAU and MAU count this event.',
     properties: { client: clients },
@@ -147,6 +159,7 @@ export const analyticsCatalog = {
     feature: 'account',
     priority: 'p1',
     source: 'server',
+    owner: 'core',
     description: 'A person signed in.',
     properties: {},
   },
@@ -154,16 +167,18 @@ export const analyticsCatalog = {
     feature: 'notes',
     priority: 'p1',
     source: 'server',
+    owner: 'core',
     description:
       'A person made a note. The welcome note of a new workspace does not count.',
     properties: {
-      source: { kind: 'enum', values: ['editor', 'mcp', 'api'] },
+      origin: { kind: 'enum', values: ['editor', 'mcp', 'api'] },
     },
   },
   'note.trashed': {
     feature: 'notes',
     priority: 'p1',
     source: 'server',
+    owner: 'core',
     description: 'A person moved a note to Trash.',
     properties: { client: clients },
   },
@@ -171,6 +186,7 @@ export const analyticsCatalog = {
     feature: 'tasks',
     priority: 'p1',
     source: 'server',
+    owner: 'core',
     description: 'A person made a task.',
     properties: { client: clients, has_due: flag, has_assignee: flag },
   },
@@ -178,6 +194,7 @@ export const analyticsCatalog = {
     feature: 'tasks',
     priority: 'p1',
     source: 'server',
+    owner: 'core',
     description: 'A person completed a task.',
     properties: { client: clients },
   },
@@ -185,6 +202,7 @@ export const analyticsCatalog = {
     feature: 'workspaces',
     priority: 'p1',
     source: 'server',
+    owner: 'core',
     description: 'A person made a workspace.',
     properties: {},
   },
@@ -192,20 +210,23 @@ export const analyticsCatalog = {
     feature: 'workspaces',
     priority: 'p1',
     source: 'server',
+    owner: 'core',
     description: 'A person invited someone to a workspace.',
-    properties: { role: memberRoles },
+    properties: { role: inviteRoles },
   },
   'workspace.member_joined': {
     feature: 'workspaces',
     priority: 'p1',
     source: 'server',
+    owner: 'core',
     description: 'A person joined a workspace.',
-    properties: { role: memberRoles },
+    properties: { role: inviteRoles },
   },
   'note.published': {
     feature: 'publishing',
     priority: 'p1',
     source: 'server',
+    owner: 'core',
     description: 'A person published a note as a link.',
     properties: { client: clients, password: flag },
   },
@@ -213,15 +234,17 @@ export const analyticsCatalog = {
     feature: 'assistants',
     priority: 'p1',
     source: 'server',
+    owner: 'core',
     description: 'A person connected an assistant app.',
     properties: {
       provider: { kind: 'enum', values: ['claude', 'chatgpt', 'other'] },
     },
   },
   'note.edited': {
-    feature: 'editor',
+    feature: 'notes',
     priority: 'p2',
     source: 'server',
+    owner: 'core',
     description:
       'A person changed a note. At most one event per note each hour.',
     properties: { client: clients },
@@ -230,6 +253,7 @@ export const analyticsCatalog = {
     feature: 'assistants',
     priority: 'p2',
     source: 'server',
+    owner: 'core',
     description: 'A connected assistant called an MCP tool.',
     properties: {
       tool: { kind: 'enum', values: analyticsToolNames },
@@ -240,6 +264,7 @@ export const analyticsCatalog = {
     feature: 'search',
     priority: 'p2',
     source: 'client',
+    owner: 'web',
     description: 'A person searched the notes. The query is never sent.',
     properties: { results: counts },
   },
@@ -247,6 +272,7 @@ export const analyticsCatalog = {
     feature: 'daily_notes',
     priority: 'p2',
     source: 'client',
+    owner: 'web',
     description: 'A person opened a daily note.',
     properties: {},
   },
@@ -254,6 +280,7 @@ export const analyticsCatalog = {
     feature: 'templates',
     priority: 'p2',
     source: 'client',
+    owner: 'web',
     description: 'A person made a note from a template.',
     properties: {},
   },
@@ -261,6 +288,7 @@ export const analyticsCatalog = {
     feature: 'history',
     priority: 'p2',
     source: 'server',
+    owner: 'core',
     description: 'A person restored an earlier version of a note.',
     properties: {},
   },
@@ -268,6 +296,7 @@ export const analyticsCatalog = {
     feature: 'export_import',
     priority: 'p2',
     source: 'server',
+    owner: 'core',
     description: 'A person started an export.',
     properties: {
       scope: { kind: 'enum', values: ['note', 'workspace'] },
@@ -277,6 +306,7 @@ export const analyticsCatalog = {
     feature: 'export_import',
     priority: 'p2',
     source: 'server',
+    owner: 'core',
     description: 'An import completed.',
     properties: { notes: counts },
   },
@@ -284,6 +314,7 @@ export const analyticsCatalog = {
     feature: 'attachments',
     priority: 'p2',
     source: 'server',
+    owner: 'core',
     description: 'A person uploaded a file into a note.',
     properties: {
       kind: { kind: 'enum', values: ['image', 'pdf', 'other'] },
@@ -294,6 +325,7 @@ export const analyticsCatalog = {
     feature: 'reminders',
     priority: 'p2',
     source: 'server',
+    owner: 'core',
     description: 'A person set a reminder on a task.',
     properties: {},
   },
@@ -301,6 +333,7 @@ export const analyticsCatalog = {
     feature: 'api',
     priority: 'p2',
     source: 'server',
+    owner: 'core',
     description: 'A person made an API key.',
     properties: {},
   },
@@ -308,6 +341,7 @@ export const analyticsCatalog = {
     feature: 'settings',
     priority: 'p3',
     source: 'client',
+    owner: 'web',
     description: 'A person changed a setting.',
     properties: {
       setting: {
@@ -329,6 +363,7 @@ export const analyticsCatalog = {
     feature: 'navigation',
     priority: 'p3',
     source: 'client',
+    owner: 'web',
     description: 'A person opened another main view.',
     properties: {
       view: {
