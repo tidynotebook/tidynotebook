@@ -164,6 +164,7 @@ const accountId = account.data?.accountId ?? '';
 const search = () =>
   ({
     id: randomUUID(),
+    at: new Date().toISOString(),
     name: 'search.performed',
     properties: { results: '2-10' },
   }) as const;
@@ -175,9 +176,15 @@ await test('a browser event reaches the sink with a pseudonym', async () => {
       kind: 'analytics',
       events: [
         search(),
-        { id: randomUUID(), name: 'account.signed_in', properties: {} },
         {
           id: randomUUID(),
+          at: new Date().toISOString(),
+          name: 'account.signed_in',
+          properties: {},
+        },
+        {
+          id: randomUUID(),
+          at: new Date().toISOString(),
           name: 'search.performed',
           properties: { results: 'my query' },
         },

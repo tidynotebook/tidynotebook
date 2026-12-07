@@ -9,6 +9,8 @@ import { SinkError, type OutgoingEvent } from './sinks.ts';
 const idKey = 'k'.repeat(32);
 const alice = '00000000-0000-4000-8000-000000000001';
 const bob = '00000000-0000-4000-8000-000000000002';
+/** A client time just before the clock of the harness. */
+const clientTime = '2026-12-08T10:14:00.000Z';
 
 function harness(
   overrides: Partial<RecorderOptions> & {
@@ -114,11 +116,18 @@ await test('a client event passes ingest, and a server event from a client fails
       'search.performed',
       { results: '2-10' },
       'c1',
+      clientTime,
     ),
     'accepted',
   );
   assert.equal(
-    recorder.ingest({ accountId: alice }, 'account.signed_in', {}, 'c2'),
+    recorder.ingest(
+      { accountId: alice },
+      'account.signed_in',
+      {},
+      'c2',
+      clientTime,
+    ),
     'dropped',
   );
   assert.equal(
@@ -127,6 +136,7 @@ await test('a client event passes ingest, and a server event from a client fails
       'search.performed',
       { results: 'my secret query' },
       'c3',
+      clientTime,
     ),
     'dropped',
   );
@@ -339,10 +349,58 @@ await test('a client event id gives the same outgoing id on every replica', asyn
       'search.performed',
       { results: '0' },
       '6f1c3b2a-0000-4000-8000-000000000001',
+      clientTime,
     );
   await first.recorder.flush();
   await second.recorder.flush();
   assert.equal(first.sent.flat()[0]?.uuid, second.sent.flat()[0]?.uuid);
   await first.recorder.close();
   await second.recorder.close();
+});
+
+await test('a replay after UTC midnight keeps the id and the time of the event', async () => {
+  const happenedAt = '2026-03-01T23:59:30.000Z';
+  const clock = (iso: string) => () => new Date(iso);
+  const before = harness({ now: clock('2026-03-01T23:59:31.000Z') });
+  const after = harness({ now: clock('2026-03-02T00:03:00.000Z') });
+  for (const { recorder } of [before, after])
+    recorder.ingest(
+      { accountId: alice },
+      'search.performed',
+      { results: '0' },
+      '6f1c3b2a-0000-4000-8000-000000000002',
+      happenedAt,
+    );
+  await before.recorder.flush();
+  await after.recorder.flush();
+  const [first] = before.sent.flat();
+  const [second] = after.sent.flat();
+  assert.equal(first?.uuid, second?.uuid);
+  assert.equal(first?.timestamp, happenedAt);
+  assert.equal(second?.timestamp, happenedAt);
+  await before.recorder.close();
+  await after.recorder.close();
+});
+
+await test('a client time that is too old drops the event, and one too far ahead takes the server time', async () => {
+  const serverTime = '2026-03-02T12:00:00.000Z';
+  const { recorder, sent } = harness({ now: () => new Date(serverTime) });
+  const send = (id: string, at: string) =>
+    recorder.ingest(
+      { accountId: alice },
+      'search.performed',
+      { results: '0' },
+      id,
+      at,
+    );
+  assert.equal(send('old', '2026-03-01T11:59:59.000Z'), 'dropped');
+  assert.equal(send('bad', 'not a time'), 'dropped');
+  assert.equal(send('ahead', '2026-03-02T12:30:00.000Z'), 'accepted');
+  assert.equal(send('near', '2026-03-02T12:05:00.000Z'), 'accepted');
+  await recorder.flush();
+  assert.deepEqual(
+    sent.flat().map((event) => event.timestamp),
+    [serverTime, '2026-03-02T12:05:00.000Z'],
+  );
+  await recorder.close();
 });

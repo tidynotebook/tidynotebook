@@ -44,6 +44,15 @@ export type CaptureRequest = {
 
 export type IngestOutcome = 'accepted' | 'dropped';
 
+/** The oldest client event that the recorder takes. */
+export const clientEventMaxAgeMs = 24 * 60 * 60 * 1000;
+
+/**
+ * How far ahead of the server a client clock may be. A later time is the
+ * time of a wrong clock, and the event takes the time of the server.
+ */
+export const clientClockSkewMs = 10 * 60 * 1000;
+
 export type Analytics = {
   /** The policy that the client must follow, or `null` when analytics is off. */
   readonly policy: AnalyticsPolicy | null;
@@ -56,14 +65,16 @@ export type Analytics = {
   record(context: CaptureContext, event: CaptureRequest): void;
   /**
    * Checks and queues one event that a client sent. The client id of the
-   * event makes its outgoing id, so a replay on any replica gets the same id
-   * and the service keeps one event.
+   * event makes its outgoing id, and the client time of the event is its
+   * outgoing time, so a replay on any replica and on any day gets the same
+   * id and time, and the service keeps one event.
    */
   ingest(
     context: CaptureContext,
     name: string,
     properties: unknown,
     clientEventId: string,
+    happenedAt: string,
   ): IngestOutcome;
   /** Queues `account.active` once per account and UTC day in this process. */
   markActive(context: CaptureContext, client: ActiveClient): void;
@@ -289,9 +300,22 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
       if (event === null) return;
       enqueue(context, event, randomUUID(), now().toISOString());
     },
-    ingest(context, name, properties, clientEventId): IngestOutcome {
+    ingest(
+      context,
+      name,
+      properties,
+      clientEventId,
+      happenedAt,
+    ): IngestOutcome {
       const event = checked(name, properties, 'client');
       if (event === null) return 'dropped';
+      const current = now();
+      const happened = Date.parse(happenedAt);
+      if (
+        !Number.isFinite(happened) ||
+        happened < current.getTime() - clientEventMaxAgeMs
+      )
+        return 'dropped';
       return enqueue(
         context,
         event,
@@ -299,7 +323,9 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
           options.idKey,
           `client:${context.accountId}:${clientEventId}`,
         ),
-        now().toISOString(),
+        happened > current.getTime() + clientClockSkewMs
+          ? current.toISOString()
+          : new Date(happened).toISOString(),
       );
     },
     markActive(context, client): void {

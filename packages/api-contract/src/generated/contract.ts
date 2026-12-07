@@ -15397,6 +15397,7 @@ export const operations: readonly OperationEntry[] = [
               "additionalProperties": false,
               "required": [
                 "id",
+                "at",
                 "name",
                 "properties"
               ],
@@ -15405,6 +15406,12 @@ export const operations: readonly OperationEntry[] = [
                   "type": "string",
                   "format": "uuid",
                   "description": "A random id that the client gives the event once. The server drops a repeat of an id, and a repeat on another replica gets the same outgoing id."
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "maxLength": 40,
+                  "description": "When the event happened, which the client gives with the id and keeps for every retry, so a replay on a later day carries the same time. The server drops an event older than one day and uses its own time for an event that is more than ten minutes ahead."
                 },
                 "name": {
                   "type": "string",

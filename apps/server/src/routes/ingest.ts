@@ -64,8 +64,9 @@ export function analyticsKind(analytics: Analytics): IngestKind {
     items: (body) => arrayOf(readProperty(body, 'events')),
     accept: (context, item, id) => {
       const name = readProperty(item, 'name');
-      if (typeof name !== 'string') return;
-      analytics.ingest(context, name, readProperty(item, 'properties'), id);
+      const at = readProperty(item, 'at');
+      if (typeof name !== 'string' || typeof at !== 'string') return;
+      analytics.ingest(context, name, readProperty(item, 'properties'), id, at);
     },
   };
 }
