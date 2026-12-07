@@ -16,6 +16,7 @@ import {
   type Task,
   type TaskCompletion,
 } from '@notesapp/core';
+import { sourceAddress, sourceHost } from './source-link.ts';
 import { deadlineLabel } from './date-labels.ts';
 
 export { deadlineLabel } from './date-labels.ts';
@@ -129,7 +130,7 @@ export function TaskFacts({
 }) {
   const due = completion ? completion.due : task.due;
   const state = completion ? undefined : taskDueState(task, now, zone);
-  const source = task.source?.url && URL.parse(task.source.url);
+  const source = sourceAddress(task.source?.url);
   return (
     <Inline gap={2} wrap className="text-secondary text-muted">
       {task.priority !== 4 && (
@@ -179,7 +180,7 @@ export function TaskFacts({
       {source && (
         <Inline as="span" gap={1} className="min-w-0">
           <LinkIcon className="size-icon-property shrink-0" />
-          <span className="truncate">{source.hostname}</span>
+          <span className="truncate">{sourceHost(source)}</span>
         </Inline>
       )}
       {workspace && <span className="min-w-0 truncate">{workspace}</span>}

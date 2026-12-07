@@ -16,12 +16,17 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
+- Show the source link of a task as a **Source** row in the task details, with the site name and an external link icon. Edit or remove the link with its edit button, or add one with **Add source link** in the task actions.
+- Remove the item count beside the page title of task lists and **All notes**, and beside task section headings.
 - Move **Time zone** from the Tasks settings to the new **General** page, next to **Open first**.
 - Remove the **Open today's note when the app opens** switch from the Daily notes settings. **Open first** replaces it. An account that has not chosen a start view keeps the stored switch value of each workspace.
 
 ### Fixed
 
 - Tidy the **Add reminder** popover: the two modes have equal width, each choice shows the time the reminder fires, the Custom fields share one row, and the buttons are compact.
+- Draw the edges of the sidebar and the side region with the line colour, so they stay visible on light themes such as Gruvbox.
+- Pad the hover background of the task name and description in the task details.
+- Close the docked task details with **Escape**.
 
 ### Operator changes
 

@@ -113,7 +113,6 @@ export const PageBackProvider = PageBackContext.Provider;
  */
 export function PageHeader({
   title,
-  count,
   description,
   actions,
   actionLayout = 'cluster',
@@ -121,7 +120,6 @@ export function PageHeader({
   id,
 }: {
   readonly title: string;
-  readonly count?: number | undefined;
   readonly description?: string | undefined;
   readonly actions?: ReactNode | undefined;
   readonly actionLayout?: PageHeaderActionLayout | undefined;
@@ -149,17 +147,12 @@ export function PageHeader({
             {back}
           </span>
           <Stack gap={1} className="min-w-0 flex-1">
-            <Inline gap={1} align="baseline" className="min-w-0">
-              <h1
-                className="m-0 min-w-0 text-title-page tracking-heading text-strong"
-                id={id}
-              >
-                {title}
-              </h1>
-              {count === undefined ? null : (
-                <span className="text-body text-muted">{count}</span>
-              )}
-            </Inline>
+            <h1
+              className="m-0 min-w-0 text-title-page tracking-heading text-strong"
+              id={id}
+            >
+              {title}
+            </h1>
             {description === undefined || description === '' ? null : (
               <p className="text-secondary text-muted">{description}</p>
             )}
