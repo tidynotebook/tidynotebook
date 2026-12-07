@@ -304,31 +304,25 @@ export async function recoverArchiveMultiparts(
       );
     }
   }
-  const scanPages = workspaceId === undefined ? 4 : 1;
-  for (
-    let pageNumber = 0;
-    pageNumber < scanPages && !signal.aborted;
-    pageNumber += 1
-  ) {
-    const scan = await queue.nextScan(workspaceId, deadline);
-    if (!scan) return;
-    const cursor =
-      scan.keyMarker === null
-        ? null
-        : {
-            keyMarker: scan.keyMarker,
-            uploadIdMarker: scan.uploadIdMarker,
-            ...(scan.clientOrder ? { clientOrder: true as const } : {}),
-          };
-    const page = await objects.listArchiveMultipartPage?.(cursor, signal);
-    await queue.savePage(
-      scan,
-      page?.sessions ?? [],
-      page?.next ?? null,
-      delayMs,
-      deadline,
-    );
-  }
+  if (signal.aborted) return;
+  const scan = await queue.nextScan(workspaceId, deadline);
+  if (!scan) return;
+  const cursor =
+    scan.keyMarker === null
+      ? null
+      : {
+          keyMarker: scan.keyMarker,
+          uploadIdMarker: scan.uploadIdMarker,
+          ...(scan.clientOrder ? { clientOrder: true as const } : {}),
+        };
+  const page = await objects.listArchiveMultipartPage?.(cursor, signal);
+  await queue.savePage(
+    scan,
+    page?.sessions ?? [],
+    page?.next ?? null,
+    delayMs,
+    deadline,
+  );
 }
 
 async function* listArchiveIntakes(

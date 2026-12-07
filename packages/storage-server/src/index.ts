@@ -91,6 +91,7 @@ export {
   workspacePrefix,
   type ObjectStore,
   type MultipartCursor,
+  archiveMultipartPageSize,
   type MultipartSession,
   type ObjectStoreKind,
   type ObjectStoreSettings,

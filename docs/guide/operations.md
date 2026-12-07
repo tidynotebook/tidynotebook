@@ -359,7 +359,9 @@ If the store denies `ListMultipartUploads`, readiness reports
 and removes one small object under `probe/` at most once in ten minutes.
 
 Each day, the server removes an upload that nobody finished and an import that
-nobody completed, when they are older than one day. Also add a lifecycle rule
+nobody completed, when they are older than one day. Each hourly archive
+recovery run scans one page of up to 32 multipart sessions. The next run
+continues from the saved position. Also add a lifecycle rule
 to the bucket that aborts an incomplete multipart upload after one day. The
 rule removes an upload that the server can no longer find, for example after a
 stop in the middle of a start. R2, MinIO and AWS each have such a rule.

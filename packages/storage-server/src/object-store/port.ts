@@ -27,6 +27,9 @@ export type PendingUpload = {
   readonly startedAt: Date;
 };
 
+/** The most multipart sessions in one archive recovery page. */
+export const archiveMultipartPageSize = 32;
+
 export type MultipartCursor = {
   readonly keyMarker: string;
   readonly uploadIdMarker: string | null;
@@ -180,7 +183,7 @@ export type ObjectStore = {
     signal?: AbortSignal,
   ): AsyncIterable<PendingUpload>;
 
-  /** Lists multipart sessions independently of their upload markers. */
+  /** Lists at most one archive recovery page independently of the upload markers. */
   listArchiveMultipartPage?(
     cursor: MultipartCursor | null,
     signal: AbortSignal,

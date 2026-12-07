@@ -57,6 +57,7 @@ import {
   failedWriteCheckMs,
   writeCheckMs,
 } from './write-probe.ts';
+import { archiveMultipartPageSize } from './port.ts';
 import type {
   MultipartCursor,
   MultipartSession,
@@ -108,7 +109,6 @@ export type S3StoreSettings = {
 
 /** The most keys that one call of DeleteObjects takes. */
 const deleteBatch = 1000;
-const multipartPageSize = 32;
 
 function multipartOrder(
   left: MultipartSession,
@@ -136,16 +136,16 @@ function localMultipartPage(
     const last = sorted.at(-1);
     if (
       last &&
-      sorted.length > multipartPageSize &&
+      sorted.length > archiveMultipartPageSize &&
       multipartOrder(session, last) >= 0
     )
       continue;
     const index = sorted.findIndex((item) => multipartOrder(session, item) < 0);
     if (index >= 0) sorted.splice(index, 0, session);
-    else if (sorted.length <= multipartPageSize) sorted.push(session);
-    if (sorted.length > multipartPageSize + 1) sorted.pop();
+    else if (sorted.length <= archiveMultipartPageSize) sorted.push(session);
+    if (sorted.length > archiveMultipartPageSize + 1) sorted.pop();
   }
-  if (sorted.length <= multipartPageSize)
+  if (sorted.length <= archiveMultipartPageSize)
     return { sessions: sorted, next: null };
   sorted.pop();
   const last = sorted.at(-1);
@@ -862,7 +862,7 @@ export function openS3ObjectStore(
           UploadIdMarker: cursor?.clientOrder
             ? undefined
             : (cursor?.uploadIdMarker ?? undefined),
-          MaxUploads: multipartPageSize,
+          MaxUploads: archiveMultipartPageSize,
         }),
         { abortSignal: signal },
       );
@@ -885,12 +885,12 @@ export function openS3ObjectStore(
       // the markers. Keep only one page in a stable order on those servers.
       if (
         cursor?.clientOrder ||
-        (!page.IsTruncated && uploads.length > multipartPageSize)
+        (!page.IsTruncated && uploads.length > archiveMultipartPageSize)
       )
         return localMultipartPage(archiveSessions(Infinity), cursor);
-      const sessions = [...archiveSessions(multipartPageSize)];
-      const overflow = uploads.length > multipartPageSize;
-      const last = uploads[multipartPageSize - 1];
+      const sessions = [...archiveSessions(archiveMultipartPageSize)];
+      const overflow = uploads.length > archiveMultipartPageSize;
+      const last = uploads[archiveMultipartPageSize - 1];
       if (overflow && last?.Key && last.UploadId)
         return {
           sessions,
