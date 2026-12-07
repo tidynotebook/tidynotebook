@@ -83,14 +83,16 @@ export function ApiKeySettings(): ReactNode {
       description="Let a program read and change your account and notes. Each key has all your current access. Keep it as safe as your password."
       action={
         phone || keys === null ? undefined : (
-          <SectionAddAction
-            label="Create API key"
-            buttonRef={createButton}
-            disabled={keys.length >= maxApiKeys}
-            onClick={() => setCreating(true)}
-          >
-            Create API key
-          </SectionAddAction>
+          <Inline className="grow" justify="end">
+            <SectionAddAction
+              label="Create API key"
+              buttonRef={createButton}
+              disabled={keys.length >= maxApiKeys}
+              onClick={() => setCreating(true)}
+            >
+              Create API key
+            </SectionAddAction>
+          </Inline>
         )
       }
     >
