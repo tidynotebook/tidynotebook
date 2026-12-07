@@ -175,10 +175,16 @@ export {
   transitionSurface,
 } from './motion.ts';
 export {
-  DialogList,
-  DialogListGroup,
-  useDialogListInset,
-} from './dialog-list.tsx';
+  CommandFooter,
+  CommandFrame,
+  CommandGroupLabel,
+  CommandHeader,
+  CommandList,
+  CommandMessage,
+  CommandResults,
+  commandLayoutClasses,
+  useCommandSheet,
+} from './command-layout.tsx';
 export type { DialogWidth } from './dialog.tsx';
 export {
   Dialog,

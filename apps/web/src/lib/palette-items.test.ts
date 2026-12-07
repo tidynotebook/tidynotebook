@@ -306,8 +306,10 @@ await test('the marked row is always a row of the list', () => {
 });
 
 await test('an unselected suggestion does not become the default action', () => {
-  assert.equal(activeRowIndex(-1, 1, false), -1);
-  assert.equal(activeRowIndex(0, 1, false), 0);
+  assert.equal(activeRowIndex(-1, 1, -1), -1);
+  assert.equal(activeRowIndex(0, 1, -1), 0);
+  // A suggestion above the notes leaves the mark on the first note.
+  assert.equal(activeRowIndex(-1, 3, 1), 1);
 });
 
 await test('a note row names the note once and its folder once', () => {

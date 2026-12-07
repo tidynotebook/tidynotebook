@@ -21,8 +21,8 @@ import { fixedRegionClasses } from './scroll-classes.ts';
 /**
  * How wide a dialog panel is.
  *
- * `command` keeps the medium width. Its content frame owns the block inset
- * and gaps. Regions own the same side inset, so rows keep their optical fill.
+ * `command` keeps the medium width on the overlay plane. Its content frame
+ * owns every inset (`command-layout.tsx`).
  *
  * `screen` is no panel at all: the content fills the screen over a deeper
  * scrim, with no fill, edge or radius of its own. It is for content that a
@@ -72,7 +72,13 @@ export function dialogPanelClassName(
       : width === 'large'
         ? 'max-w-3xl'
         : 'max-w-xl';
-  return `state-overlay relative flex w-full flex-col ${width === 'command' ? '' : 'gap-6 p-6'} ${measure} max-h-full overflow-hidden overscroll-contain rounded-xl border border-edge-subtle bg-card text-strong shadow-modal outline-none`;
+  // The command palette floats over the page like a menu, so it takes the
+  // overlay plane and its edge, with the shadow of a modal.
+  const surface =
+    width === 'command'
+      ? 'border-overlay-edge bg-overlay'
+      : 'gap-6 p-6 border-edge-subtle bg-card';
+  return `state-overlay relative flex w-full flex-col ${surface} ${measure} max-h-full overflow-hidden overscroll-contain rounded-xl border text-strong shadow-modal outline-none`;
 }
 
 /** The title of a dialog, as classes. */

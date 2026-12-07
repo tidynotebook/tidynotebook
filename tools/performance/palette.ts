@@ -1,0 +1,388 @@
+/**
+ * Measures the command palette: the time to open it, the time from a key to
+ * the next frame, and the time from the last key of a query to its complete
+ * results.
+ *
+ * Usage: `pnpm perf:palette`. Pass `--extra <n>` to add `n` notes of 2 KB to
+ * the corpus of `samples.ts`, for a large workspace, and `--rounds <n>` to
+ * run the query set more times.
+ *
+ * The run starts the built application on a new database, seeds the corpus,
+ * opens one device and waits until it holds every note. Then, for each CPU
+ * rate:
+ *
+ * - open is the time from the `keydown` of `Control+P` to the task after the
+ *   first animation frame that shows the field with the focus and at least
+ *   one option. The first open of the page is reported apart, because it
+ *   loads the code of the palette;
+ * - key is the time from the `keydown` of each key of a query to the task
+ *   after the next animation frame, which is when the frame that shows the
+ *   key is done. Keys are typed 80 ms apart;
+ * - first content is the time from the `keydown` of the last key of a query
+ *   to the first frame that shows a content match (a marked excerpt), for
+ *   the queries that have one;
+ * - results is the time from the `keydown` of the last key of a query to
+ *   the first frame that shows options and no `Searching...` status;
+ * - mutations counts the DOM mutation records inside the dialog from the
+ *   first key of a query to its results, which follows the render work;
+ * - worker bytes is the size of every message that the page posts to a
+ *   worker during a query, as JSON;
+ * - long tasks counts tasks over 50 ms during the queries;
+ * - 4x CPU is the throttle of Chromium, which stands for a mid-range phone.
+ *
+ * Every number it prints is a measured result for the report of the run.
+ */
+import process from 'node:process';
+import {
+  awaitNoteCount,
+  launchChromium,
+  notesBeforeSeed,
+  openDevice,
+  pause,
+  report,
+  seedCorpus,
+  signInApi,
+  startApplication,
+  type Device,
+} from './browser.ts';
+import {
+  corpusPlan,
+  distribution,
+  markdownOfSize,
+  type PlannedNote,
+} from './samples.ts';
+
+/** The queries of one round: few and many results, actions and no match. */
+const queries = [
+  'plan',
+  'note',
+  'owner writes',
+  'folder-07',
+  'huge',
+  'copy',
+  'new note',
+  'zzqx',
+] as const;
+
+const keyGapMs = 80;
+const opensPerRate = 10;
+
+type PaletteProbe = {
+  keyLatencies: number[];
+  pendingKeys: number;
+  mutations: number;
+  workerBytes: number;
+  longTasks: number[];
+  lastKeyAt: number;
+  stop: () => void;
+};
+
+declare global {
+  interface Window {
+    notesappPaletteProbe?: PaletteProbe;
+    notesappWorkerBytes?: number;
+    notesappOpen?: Promise<number>;
+  }
+}
+
+/** Counts the bytes that the page posts to any worker, from the first load. */
+function watchWorkers(): void {
+  window.notesappWorkerBytes = 0;
+  const post: unknown = Object.getOwnPropertyDescriptor(
+    Worker.prototype,
+    'postMessage',
+  )?.value;
+  if (typeof post !== 'function') return;
+  Object.defineProperty(Worker.prototype, 'postMessage', {
+    configurable: true,
+    writable: true,
+    value: function (this: Worker, message: unknown, options?: unknown) {
+      try {
+        window.notesappWorkerBytes =
+          (window.notesappWorkerBytes ?? 0) +
+          new Blob([JSON.stringify(message) ?? '']).size;
+      } catch {
+        // A message that JSON cannot hold is not counted.
+      }
+      Reflect.apply(post, this, [message, options]);
+    },
+  });
+}
+
+/** Resolves on the task after the next animation frame. */
+function afterNextFrame(): Promise<number> {
+  return new Promise((done) =>
+    requestAnimationFrame(() => setTimeout(() => done(performance.now()), 0)),
+  );
+}
+
+/** The time from `Control+P` to the first frame of an open palette. */
+function armOpen(): void {
+  window.notesappOpen = new Promise((done, fail) => {
+    setTimeout(() => fail(new Error('The palette did not open.')), 20_000);
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key.toLowerCase() !== 'p') return;
+      document.removeEventListener('keydown', onKey, true);
+      const started = performance.now();
+      const check = (): void => {
+        const field = document.querySelector('[role=dialog] input');
+        const option = document.querySelector(
+          '#command-palette-list [role=option]',
+        );
+        if (field !== null && field === document.activeElement && option) {
+          setTimeout(() => done(performance.now() - started), 0);
+          return;
+        }
+        requestAnimationFrame(check);
+      };
+      requestAnimationFrame(check);
+    };
+    document.addEventListener('keydown', onKey, true);
+  });
+}
+
+/** The time of the open that `armOpen` watches. */
+function awaitOpen(): Promise<number> {
+  const opened = window.notesappOpen;
+  if (opened === undefined) throw new Error('The open is not armed.');
+  delete window.notesappOpen;
+  return opened;
+}
+
+/** Records the key latency, mutations and long tasks of one query. */
+function installProbe(): void {
+  const dialog = document.querySelector('[role=dialog]');
+  if (dialog === null) throw new Error('The palette is not open.');
+  const probe: PaletteProbe = {
+    keyLatencies: [],
+    pendingKeys: 0,
+    mutations: 0,
+    workerBytes: window.notesappWorkerBytes ?? 0,
+    longTasks: [],
+    lastKeyAt: 0,
+    stop: () => {},
+  };
+  const onKey = (): void => {
+    const started = performance.now();
+    probe.lastKeyAt = started;
+    probe.pendingKeys += 1;
+    requestAnimationFrame(() =>
+      setTimeout(() => {
+        probe.keyLatencies.push(performance.now() - started);
+        probe.pendingKeys -= 1;
+      }, 0),
+    );
+  };
+  document.addEventListener('keydown', onKey, true);
+  const mutations = new MutationObserver((records) => {
+    probe.mutations += records.length;
+  });
+  mutations.observe(dialog, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    characterData: true,
+  });
+  const tasks = new PerformanceObserver((list) => {
+    for (const entry of list.getEntries()) probe.longTasks.push(entry.duration);
+  });
+  tasks.observe({ type: 'longtask' });
+  probe.stop = () => {
+    document.removeEventListener('keydown', onKey, true);
+    mutations.disconnect();
+    tasks.disconnect();
+  };
+  window.notesappPaletteProbe = probe;
+}
+
+/** Waits for the complete results of the query in the field. */
+function awaitResults(): Promise<{
+  readonly resultsMs: number;
+  readonly firstContentMs: number | null;
+  readonly keyLatencies: readonly number[];
+  readonly mutations: number;
+  readonly workerBytes: number;
+  readonly longTasks: readonly number[];
+  readonly options: number;
+}> {
+  const probe = window.notesappPaletteProbe;
+  if (probe === undefined) throw new Error('The palette probe is missing.');
+  return new Promise((done, fail) => {
+    const deadline = performance.now() + 60_000;
+    let firstContentMs: number | null = null;
+    const check = (): void => {
+      if (
+        firstContentMs === null &&
+        probe.pendingKeys === 0 &&
+        document.querySelector('#command-palette-list mark') !== null
+      )
+        firstContentMs = performance.now() - probe.lastKeyAt;
+      const searching = [
+        ...document.querySelectorAll('[role=dialog] [role=status]'),
+      ].some((node) => node.textContent?.includes('Searching') === true);
+      const options = document.querySelectorAll(
+        '#command-palette-list [role=option]',
+      ).length;
+      if (!searching && options > 0 && probe.pendingKeys === 0) {
+        const resultsMs = performance.now() - probe.lastKeyAt;
+        // Mutations and long tasks of the frame that ends the query count.
+        setTimeout(() => {
+          probe.stop();
+          delete window.notesappPaletteProbe;
+          done({
+            resultsMs,
+            firstContentMs,
+            keyLatencies: probe.keyLatencies,
+            mutations: probe.mutations,
+            workerBytes: (window.notesappWorkerBytes ?? 0) - probe.workerBytes,
+            longTasks: probe.longTasks,
+            options,
+          });
+        }, 0);
+        return;
+      }
+      if (performance.now() > deadline) {
+        fail(new Error('The query did not finish.'));
+        return;
+      }
+      requestAnimationFrame(check);
+    };
+    requestAnimationFrame(check);
+  });
+}
+
+/** Opens the palette and measures the open. */
+async function openPalette(device: Device): Promise<number> {
+  await device.page.evaluate(armOpen, undefined);
+  await device.page.keyboard.press('Control+P');
+  return device.page.evaluate(awaitOpen, undefined);
+}
+
+/** Closes the palette and waits until the dialog went. */
+async function closePalette(device: Device): Promise<void> {
+  await device.page.keyboard.press('Escape');
+  await device.page.waitForFunction(
+    () => document.querySelector('[role=dialog]') === null,
+    undefined,
+    { timeout: 10_000 },
+  );
+  await device.page.evaluate(afterNextFrame, undefined);
+}
+
+/** Types one query, a key every `keyGapMs`. */
+async function typeQuery(device: Device, query: string): Promise<void> {
+  const started = performance.now();
+  for (let index = 0; index < query.length; index += 1) {
+    const wait = started + index * keyGapMs - performance.now();
+    if (wait > 0) await pause(wait);
+    await device.page.keyboard.type(query[index] ?? '');
+  }
+}
+
+/** Runs the opens and the query set at one CPU rate. */
+async function runRate(device: Device, cpuRate: number, rounds: number) {
+  process.stderr.write(`rate ${String(cpuRate)}\n`);
+  const cdp = await device.context.newCDPSession(device.page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpuRate });
+  const opens: number[] = [];
+  for (let index = 0; index < opensPerRate; index += 1) {
+    opens.push(await openPalette(device));
+    await closePalette(device);
+  }
+  const keys: number[] = [];
+  const results: number[] = [];
+  const firstContent: number[] = [];
+  const mutations: number[] = [];
+  const workerBytes: number[] = [];
+  const longTasks: number[] = [];
+  const byQuery: Record<string, number[]> = {};
+  for (let round = 0; round < rounds; round += 1)
+    for (const query of queries) {
+      process.stderr.write(`query ${query}\n`);
+      await openPalette(device);
+      await device.page.evaluate(installProbe, undefined);
+      await typeQuery(device, query);
+      const answer = await device.page.evaluate(awaitResults, undefined);
+      keys.push(...answer.keyLatencies);
+      results.push(answer.resultsMs);
+      if (answer.firstContentMs !== null)
+        firstContent.push(answer.firstContentMs);
+      mutations.push(answer.mutations);
+      workerBytes.push(answer.workerBytes);
+      longTasks.push(...answer.longTasks);
+      (byQuery[query] ??= []).push(answer.resultsMs);
+      await closePalette(device);
+    }
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  return {
+    cpuRate,
+    openMs: distribution(opens),
+    keyToFrameMs: distribution(keys),
+    lastKeyToFirstContentMs: distribution(firstContent),
+    lastKeyToResultsMs: distribution(results),
+    resultsByQueryP50Ms: Object.fromEntries(
+      Object.entries(byQuery).map(([query, values]) => [
+        query,
+        distribution(values).p50,
+      ]),
+    ),
+    dialogMutationsPerQuery: distribution(mutations),
+    workerBytesPerQuery: distribution(workerBytes),
+    longTasks: {
+      count: longTasks.length,
+      totalMs: Math.round(longTasks.reduce((sum, value) => sum + value, 0)),
+    },
+  };
+}
+
+function numberArgument(name: string, fallback: number): number {
+  const at = process.argv.indexOf(name);
+  if (at === -1) return fallback;
+  const value = Number(process.argv[at + 1]);
+  if (!Number.isSafeInteger(value) || value < 0)
+    throw new Error(`${name} needs a whole number.`);
+  return value;
+}
+
+const extra = numberArgument('--extra', 0);
+const rounds = numberArgument('--rounds', 3);
+const plan: PlannedNote[] = [
+  ...corpusPlan(),
+  ...Array.from({ length: extra }, (_, index) => ({
+    path: `extra-${String(index % 40).padStart(2, '0')}/extra-${String(index).padStart(5, '0')}.md`,
+    text: markdownOfSize(`Extra ${String(index)}`, 2 * 1024, index + 5000),
+  })),
+];
+
+const app = await startApplication();
+try {
+  const session = await signInApi(app);
+  const before = await notesBeforeSeed(app, session);
+  const notes = await seedCorpus(app, session, plan);
+  const browser = await launchChromium();
+  try {
+    const device = await openDevice(browser, app);
+    await device.context.addInitScript(watchWorkers, undefined);
+    process.stderr.write(`seeded ${String(notes.length)} notes\n`);
+    await awaitNoteCount(device, before + notes.length);
+    process.stderr.write('device holds every note\n');
+    const firstOpenMs = Math.round(await openPalette(device));
+    await closePalette(device);
+    const rates = [];
+    for (const cpuRate of [1, 4])
+      rates.push(await runRate(device, cpuRate, rounds));
+    report({
+      notes: before + notes.length,
+      rounds,
+      queries,
+      keyGapMs,
+      firstOpenMs,
+      rates,
+      problems: device.problems,
+    });
+  } finally {
+    await browser.close();
+  }
+} finally {
+  await app.stop();
+}

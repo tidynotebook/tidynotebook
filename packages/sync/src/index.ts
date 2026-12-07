@@ -148,7 +148,11 @@ export { createSyncEngine } from './engine.ts';
 export type { LocalBacklink } from './local-backlinks.ts';
 export { localBacklinks } from './local-backlinks.ts';
 export type { LocalSearchFile } from './local-search.ts';
-export { searchLocal } from './local-search.ts';
+export {
+  createReadableCache,
+  searchLocal,
+  type ReadableCache,
+} from './local-search.ts';
 
 export { base64, bytesOfBase64 } from './bytes.ts';
 
