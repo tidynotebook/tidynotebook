@@ -93,6 +93,7 @@ export {
   fieldClassName,
   inlineFieldClassName,
   inlineTextAreaClassName,
+  inlineTaskEditBleed,
   inlineTaskEditTarget,
   railBadgeClassName,
   selectClassName,

@@ -13,6 +13,7 @@ export function TaskActionMenu({
   row,
   copy,
   trash,
+  addSource,
   reportLink,
 }: {
   task: Task;
@@ -21,6 +22,7 @@ export function TaskActionMenu({
   row?: boolean;
   copy: () => void;
   trash: () => void;
+  addSource?: (() => void) | undefined;
   reportLink: (message: string) => void;
 }) {
   return (
@@ -45,6 +47,15 @@ export function TaskActionMenu({
         },
         ...(!readOnly
           ? [
+              ...(addSource
+                ? [
+                    {
+                      id: 'source',
+                      label: 'Add source link',
+                      onSelect: addSource,
+                    },
+                  ]
+                : []),
               { id: 'copy', label: 'Make a copy', onSelect: copy },
               {
                 id: 'trash',

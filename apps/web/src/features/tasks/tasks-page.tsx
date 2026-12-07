@@ -37,7 +37,6 @@ import {
   EmptyState,
   FrameSide,
   FrameSideTarget,
-  Inline,
   LoadingState,
   Notice,
   Page,
@@ -819,9 +818,6 @@ function TaskListContent({
       <PageHeader
         title={list.label}
         description={list.id === 'today' ? dayLabel(today, true) : undefined}
-        count={
-          view.loading || openRows.length === 0 ? undefined : openRows.length
-        }
         actionAlignment="center"
         actionLayout="inline"
         actions={
@@ -927,14 +923,9 @@ function TaskListContent({
                     <SectionHeading
                       divider
                       label={
-                        <Inline as="span" gap={2}>
-                          {/^\d{4}-\d{2}-\d{2}$/.test(group)
-                            ? dayLabel(group, true)
-                            : group}
-                          <span className="text-secondary text-muted">
-                            {inGroup.length}
-                          </span>
-                        </Inline>
+                        /^\d{4}-\d{2}-\d{2}$/.test(group)
+                          ? dayLabel(group, true)
+                          : group
                       }
                       action={
                         group === 'Overdue' && !readOnly ? (

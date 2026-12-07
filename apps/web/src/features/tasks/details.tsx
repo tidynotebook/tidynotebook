@@ -1,5 +1,11 @@
 import { taskMemberName } from '../../lib/task-member-name.ts';
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import {
   floatingTimeAt,
@@ -26,6 +32,8 @@ import { TaskCheck } from './task-facts.tsx';
 import { dayLabel } from './date-labels.ts';
 import { TaskRepeatChoice } from './repeat-fields.tsx';
 import { TaskReminders } from './reminders.tsx';
+import { TaskSource } from './source.tsx';
+import { sourceAddress } from './source-link.ts';
 import { useSession } from '../../app.tsx';
 import { TaskDetailText } from './detail-text.tsx';
 import { TaskDeadline } from './deadline.tsx';
@@ -152,6 +160,20 @@ export function TaskDetails({
       });
     else close();
   });
+  useEffect(() => {
+    if (phone || overlay) return;
+    function escape(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      const target = event.target;
+      if (
+        target === document.body ||
+        (target instanceof Element && target.closest('main, #frame-side'))
+      )
+        close();
+    }
+    window.addEventListener('keydown', escape);
+    return () => window.removeEventListener('keydown', escape);
+  }, [phone, overlay, close]);
   const { account } = useSession();
   const minutes = account?.preferences.tasks?.automaticReminderMinutes;
   const automaticMinutes =
@@ -214,6 +236,7 @@ export function TaskDetails({
         : dayLabel(finished))
     : 'Completed';
   const [linkMessage, setLinkMessage] = useState('');
+  const [sourceEdit, requestSourceEdit] = useState(0);
   const actions = (
     <TaskActionMenu
       task={task}
@@ -221,6 +244,11 @@ export function TaskDetails({
       readOnly={readOnly}
       copy={copy}
       trash={trash}
+      addSource={
+        sourceAddress(task.source?.url)
+          ? undefined
+          : () => requestSourceEdit((count) => count + 1)
+      }
       reportLink={setLinkMessage}
     />
   );
@@ -258,7 +286,7 @@ export function TaskDetails({
       {phone && <DialogHeaderAction>{actions}</DialogHeaderAction>}
       {linkMessage && <Notice message={linkMessage} />}
       <Stack gap={1}>
-        <Inline gap={2} align="start">
+        <Inline gap={3} align="start">
           {(!phone || done || checking) && (
             <TaskCheck
               task={task}
@@ -336,6 +364,12 @@ export function TaskDetails({
               }}
             />
           )}
+          <TaskSource
+            url={task.source?.url ?? null}
+            readOnly={readOnly}
+            editRequest={sourceEdit}
+            save={(url) => edit({ source: { url } })}
+          />
         </Stack>
       </fieldset>
       <span className="text-secondary text-muted">
@@ -354,11 +388,6 @@ export function TaskDetails({
         .
       </span>
       {!phone && done && completionAction}
-      {task.source?.url && /^https?:\/\//i.test(task.source.url) && (
-        <a href={task.source.url} target="_blank" rel="noreferrer">
-          Open source
-        </a>
-      )}
     </Stack>
   );
   return phone ? (

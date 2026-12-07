@@ -1,0 +1,165 @@
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  Button,
+  CloseIcon,
+  ExternalLinkIcon,
+  FieldValue,
+  IconSlot,
+  Inline,
+  LinkIcon,
+  PencilIcon,
+  Stack,
+  TextField,
+  buttonClassName,
+} from '@notesapp/ui';
+import { TaskFieldRow } from './task-choices.tsx';
+import { sourceAddress, sourceHost } from './source-link.ts';
+
+/**
+ * The link to the place a task came from. An app sets it through the API;
+ * a person can open it, change it, or remove it here.
+ */
+export function TaskSource({
+  url,
+  readOnly,
+  editRequest,
+  save,
+}: {
+  url: string | null;
+  readOnly: boolean;
+  editRequest: number;
+  save: (url: string | null) => Promise<boolean>;
+}) {
+  const id = useId();
+  const [draft, setDraft] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const handledRequest = useRef(editRequest);
+  const address = sourceAddress(url);
+  const editing = draft !== null;
+  useLayoutEffect(() => {
+    if (readOnly || editRequest === handledRequest.current) return;
+    handledRequest.current = editRequest;
+    setError('');
+    setDraft(url ?? '');
+  }, [editRequest, readOnly, url]);
+  useLayoutEffect(() => {
+    if (editing) input.current?.focus();
+  }, [editing]);
+
+  function stop(restoreFocus: boolean) {
+    setDraft(null);
+    setError('');
+    if (restoreFocus) requestAnimationFrame(() => editButton.current?.focus());
+  }
+  async function commit() {
+    if (draft === null || busy) return;
+    const text = draft.trim();
+    if (text === (url ?? '')) return stop(true);
+    if (text && !sourceAddress(text)) {
+      setError('Enter a link that starts with https:// or http://.');
+      return;
+    }
+    setBusy(true);
+    const saved = await save(text || null);
+    setBusy(false);
+    if (saved) stop(true);
+    else setError('The link did not change. Try again.');
+  }
+
+  if (editing)
+    return (
+      <TaskFieldRow label="Source">
+        <Stack gap={2}>
+          <TextField
+            id={id}
+            inputRef={input}
+            label="Source link"
+            hideLabel
+            placeholder="https://"
+            value={draft}
+            error={error || undefined}
+            onChange={setDraft}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                void commit();
+              } else if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                stop(true);
+              }
+            }}
+          />
+          <Inline gap={2} justify="end">
+            <Button
+              variant="ghost"
+              size="compact"
+              disabled={busy}
+              onClick={() => stop(true)}
+            >
+              Cancel
+            </Button>
+            <Button
+              size="compact"
+              disabled={busy}
+              onClick={() => void commit()}
+            >
+              Save
+            </Button>
+          </Inline>
+        </Stack>
+      </TaskFieldRow>
+    );
+  if (!address) return null;
+  const host = sourceHost(address);
+  return (
+    <TaskFieldRow label="Source">
+      <Inline gap={0} justify="between">
+        <a
+          href={address.href}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={'Open source, ' + host + ', opens in a new tab'}
+          data-tooltip={address.href}
+          data-button-role="field"
+          className={`${buttonClassName({ variant: 'ghost', size: 'field' })} min-w-0`}
+        >
+          <FieldValue icon={<LinkIcon />}>
+            <span className="text-accent">{host}</span>
+          </FieldValue>
+          <span aria-hidden="true" className="inline-flex shrink-0 text-muted">
+            <IconSlot className="glyph:size-icon-property">
+              <ExternalLinkIcon />
+            </IconSlot>
+          </span>
+        </a>
+        {!readOnly && (
+          <Inline gap={0}>
+            <Button
+              buttonRef={editButton}
+              variant="ghost"
+              iconSize="row"
+              icon={<PencilIcon />}
+              label="Edit source link"
+              onClick={() => {
+                setError('');
+                setDraft(url ?? '');
+              }}
+            />
+            <Button
+              variant="ghost"
+              iconSize="row"
+              icon={<CloseIcon />}
+              label="Remove source link"
+              onClick={() => void save(null)}
+            />
+          </Inline>
+        )}
+      </Inline>
+    </TaskFieldRow>
+  );
+}

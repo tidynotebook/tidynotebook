@@ -7,6 +7,17 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Changed
+
+- Show the source link of a task as a **Source** row in the task details, with the site name and an external link icon. Edit or remove the link there, or add one with **Add source link** in the task actions.
+- Remove the item count beside the page title of task lists and **All notes**, and beside task section headings.
+
+### Fixed
+
+- Draw the edge of the side region in the same colour as the other frame edges.
+- Pad the hover background of the task name and description in the task details.
+- Close the docked task details with **Escape**.
+
 ## 0.35.11 - 2026-12-07
 
 ### Fixed
