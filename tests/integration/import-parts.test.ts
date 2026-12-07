@@ -42,7 +42,6 @@ import {
   listFiles,
   listWorkspaces,
   sendWorkspaceImportPart,
-  signInWithPassword,
   startWorkspaceImport,
   updateFile,
 } from '@notesapp/api-client';
@@ -79,6 +78,11 @@ import {
   openSession,
 } from './support/database.ts';
 import { firstSave } from './support/documents.ts';
+import {
+  setupDiagnostics,
+  setupRequest,
+  signInForSetup,
+} from './support/session.ts';
 import { startTestServer } from './support/server.ts';
 import { readArchive, storedArchive } from './support/zip.ts';
 
@@ -93,15 +97,13 @@ function readProperty(value: unknown, key: string): unknown {
   return Object.fromEntries(Object.entries(value))[key];
 }
 
-function cookieHeader(values: readonly string[]): string {
-  return values
-    .map((entry) => (entry.split(';')[0] ?? '').trim())
-    .filter((entry) => entry !== '' && !entry.endsWith('='))
-    .join('; ');
-}
-
+// Each resource registers its cleanup as it opens, so a setup that fails
+// still drops the database and removes the storage directory.
+await using cleanup = new AsyncDisposableStack();
 const database = await createDisposableDatabase();
+cleanup.defer(() => database.destroy());
 const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-import-parts-'));
+cleanup.defer(() => rm(storageRoot, { recursive: true, force: true }));
 
 /** The room that the store states, which each test sets. */
 let statedRoom = Number.MAX_SAFE_INTEGER;
@@ -113,25 +115,29 @@ const objects: ObjectStore = {
 };
 
 const identity = openIdentityStore(database.runtimeUrl);
+cleanup.defer(() => identity.close());
 const content = openWorkspaceStore(
   database.runtimeUrl,
   createDocumentService(),
   { poolSize: 4 },
 );
+cleanup.defer(() => content.close());
 const attachments = openAttachmentStore(database.runtimeUrl, objects, {
   poolSize: 4,
 });
+cleanup.defer(() => attachments.close());
 const coordination = openCoordination(database.runtimeUrl, {
   poolSize: 2,
   archiveInactivityCleanup: true,
 });
+cleanup.defer(() => coordination.close());
 const environment: Record<string, string> = {
   NOTESAPP_ORIGIN: 'http://127.0.0.1',
   NOTESAPP_DATABASE_URL: database.runtimeUrl,
   NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
   NOTESAPP_STORAGE_ROOT: storageRoot,
   NOTESAPP_AUTH_SECRET: 'import-parts-test-secret-0123456789abcdef',
-  NOTESAPP_LOG_LEVEL: 'silent',
+  NOTESAPP_LOG_LEVEL: setupDiagnostics ? 'warn' : 'silent',
   NOTESAPP_MAX_BODY_BYTES: '1048576',
   NOTESAPP_MAX_HEADER_BYTES: '16384',
   NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
@@ -139,11 +145,13 @@ const environment: Record<string, string> = {
 };
 const config = loadServerConfig(environment);
 const authPool = createAuthPool(config);
+cleanup.defer(() => authPool.end());
 const auth = await createAuth(
   config,
   { mail: null, sessionAllowed: sessionAllowedBy(identity) },
   authPool,
 );
+cleanup.defer(() => auth.close());
 const adapter = createIdentityAdapter({
   auth: auth.auth,
   identity,
@@ -161,6 +169,7 @@ const server = await startTestServer({
   identity: adapter.resolver,
   protocols: [createAuthProtocol(config, auth.auth)],
 });
+cleanup.defer(() => server.close());
 configureClient(server.baseUrl, undefined);
 
 await bootstrapOwner({
@@ -169,21 +178,23 @@ await bootstrapOwner({
   name: 'PartsOwner',
   password: 'a-strong-parts-password',
 });
-const signedIn = await signInWithPassword({
-  headers: { origin: 'http://127.0.0.1' },
-  body: {
-    email: 'parts-owner@notes.invalid',
-    password: 'a-strong-parts-password',
-  },
-});
 const headers = {
   origin: 'http://127.0.0.1',
-  cookie: cookieHeader(responseOf(signedIn.response).headers.getSetCookie()),
+  cookie: await signInForSetup({
+    email: 'parts-owner@notes.invalid',
+    password: 'a-strong-parts-password',
+  }),
 };
-const accountId =
-  (await getAccount({ headers })).data?.accountId ?? randomUUID();
-const workspaceId =
-  (await listWorkspaces({ headers })).data?.workspaces[0]?.workspaceId ?? '';
+const account = await setupRequest('account', () => getAccount({ headers }));
+const accountId = account.data?.accountId ?? '';
+if (accountId === '')
+  throw new Error('Integration setup failed at account: no account ID.');
+const workspaces = await setupRequest('workspaces', () =>
+  listWorkspaces({ headers }),
+);
+const workspaceId = workspaces.data?.workspaces[0]?.workspaceId ?? '';
+if (workspaceId === '')
+  throw new Error('Integration setup failed at workspaces: no workspace.');
 
 /** Starts an import of `size` bytes, and answers the generated answer. */
 function start(size: number, scope = workspaceId) {
@@ -3544,10 +3555,16 @@ await test('the scheduled archive cleanup drains more than one batch per run', a
   const sample = `${prefix}125.zip`;
   await files.write(sample, Readable.from([Buffer.from('late')]), 4);
   const remove = t.mock.method(objects, 'remove');
+  // A step that fails is queued again an hour later. The count names that
+  // cause when a row stays, in place of a bare difference of rows.
+  let failedSteps = 0;
   const cleanup = createObjectCleanup(
     objects,
     join(storageRoot, 'tmp'),
     coordination,
+    () => {
+      failedSteps += 1;
+    },
   );
   await cleanup();
   const calls = remove.mock.calls.filter(({ arguments: [key] }) =>
@@ -3559,7 +3576,11 @@ await test('the scheduled archive cleanup drains more than one batch per run', a
     'select object_key from archive_import_deletes where starts_with(object_key, $1)',
     [prefix],
   );
-  assert.deepEqual(rows, []);
+  assert.deepEqual(
+    rows,
+    [],
+    `${String(failedSteps)} cleanup steps failed and were queued again`,
+  );
 });
 
 await test('a cleanup run leaves entries due if its deadline passes before the retry can be recorded', async (t) => {
@@ -4230,14 +4251,3 @@ await test('a writable repeatable-read transaction can take the archive fence', 
   );
   assert.equal(seen, 'owner');
 });
-
-// Teardown
-await server.close();
-await auth.close();
-await authPool.end();
-await attachments.close();
-await coordination.close();
-await content.close();
-await identity.close();
-await rm(storageRoot, { recursive: true, force: true });
-await database.destroy();

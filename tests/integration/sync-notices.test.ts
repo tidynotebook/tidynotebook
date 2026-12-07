@@ -35,7 +35,6 @@ import {
   listSessions,
   listWorkspaces,
   purgeFiles,
-  signInWithPassword,
   revokeSession,
   syncNoticesProtocol,
   updateFile,
@@ -64,18 +63,12 @@ import {
   waitBoundMs,
   type TestStream,
 } from './support/notices.ts';
+import { signInForSetup } from './support/session.ts';
 
 function responseOf(response: Response | undefined): Response {
   if (response === undefined)
     throw new Error('The generated client returned no HTTP response.');
   return response;
-}
-
-function cookieHeader(values: readonly string[]): string {
-  return values
-    .map((value) => (value.split(';')[0] ?? '').trim())
-    .filter((value) => value !== '' && !value.endsWith('='))
-    .join('; ');
 }
 
 const origin = 'http://127.0.0.1';
@@ -217,14 +210,13 @@ assert.equal(responseOf(created.response).status, 201);
 
 /** Signs in once more and answers the request headers of that session. */
 async function signIn(): Promise<{ origin: string; cookie: string }> {
-  const signed = await signInWithPassword({
-    headers: { origin },
-    body: { email: ownerEmail, password: ownerPassword },
-  });
-  assert.equal(responseOf(signed.response).status, 200);
   return {
     origin,
-    cookie: cookieHeader(responseOf(signed.response).headers.getSetCookie()),
+    cookie: await signInForSetup({
+      email: ownerEmail,
+      password: ownerPassword,
+      origin,
+    }),
   };
 }
 
