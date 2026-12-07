@@ -41,6 +41,26 @@ export function analyticsAllows(
   );
 }
 
+/**
+ * Reads the policy that the server states, or `null` when analytics is off
+ * or the value is not a policy. A name that this catalog does not know is
+ * left out, so a newer server cannot stop an older browser.
+ */
+export function readAnalyticsPolicy(value: unknown): AnalyticsPolicy | null {
+  if (value === null || typeof value !== 'object') return null;
+  const minPriority: unknown = Reflect.get(value, 'minPriority');
+  const disabled: unknown = Reflect.get(value, 'disabledEvents');
+  const priority = analyticsPriorities.find((entry) => entry === minPriority);
+  if (priority === undefined || !Array.isArray(disabled)) return null;
+  return {
+    minPriority: priority,
+    disabledEvents: disabled.filter(
+      (entry): entry is AnalyticsEventName =>
+        typeof entry === 'string' && isAnalyticsEventName(entry),
+    ),
+  };
+}
+
 export type DisabledEventsRead =
   | { readonly ok: true; readonly events: readonly AnalyticsEventName[] }
   | { readonly ok: false; readonly unknown: readonly string[] };

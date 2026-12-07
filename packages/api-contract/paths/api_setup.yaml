@@ -19,6 +19,7 @@ get:
               - passwordReset
               - newAccountTrialSeconds
               - legalDocuments
+              - analytics
             properties:
               newAccountTrialSeconds:
                 oneOf:
@@ -53,6 +54,13 @@ get:
                 description: >-
                   The terms and the privacy notice, or null when the
                   installation names none (record 0120).
+              analytics:
+                oneOf:
+                  - $ref: '../components/schemas/AnalyticsPolicy.yaml'
+                  - type: 'null'
+                description: >-
+                  The product analytics policy that the browser follows, or
+                  null when the operator did not turn analytics on.
     '400':
       $ref: '../components/responses/BadRequest.yaml'
     '429':

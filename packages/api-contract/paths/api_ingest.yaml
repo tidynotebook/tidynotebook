@@ -14,6 +14,8 @@ post:
     - accounts
   security:
     - sessionCookie: []
+  # The last batch of a page that closes goes with navigator.sendBeacon.
+  x-notesapp-beacon: true
   parameters:
     - $ref: '../components/parameters/RequestId.yaml'
   requestBody:
