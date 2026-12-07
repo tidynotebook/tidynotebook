@@ -46,7 +46,6 @@ import {
   completeWorkspaceImport,
   inspectWorkspaceExport,
   listWorkspaces,
-  signInWithPassword,
   updateFile,
   uploadAttachment,
 } from '@notesapp/api-client';
@@ -97,20 +96,13 @@ import {
 import { importArchive } from './support/import.ts';
 import { readArchive, storedArchive } from './support/zip.ts';
 import { startTestServer } from './support/server.ts';
+import { signInForSetup } from './support/session.ts';
 
 /** The HTTP response of a generated call, or a clear test failure. */
 function responseOf(response: Response | undefined): Response {
   if (response === undefined)
     throw new Error('The generated client returned no HTTP response.');
   return response;
-}
-
-/** Turns the Set-Cookie values of an answer into a Cookie request header. */
-function cookieHeader(values: readonly string[]): string {
-  return values
-    .map((entry) => (entry.split(';')[0] ?? '').trim())
-    .filter((entry) => entry !== '' && !entry.endsWith('='))
-    .join('; ');
 }
 
 /** The headers of a browser request. A write also names the origin. */
@@ -210,14 +202,10 @@ await bootstrapOwner({
   name: 'ExportOwner',
   password: ownerPassword,
 });
-const signedIn = await signInWithPassword({
-  headers: { origin: 'http://127.0.0.1' },
-  body: { email: ownerEmail, password: ownerPassword },
+const cookie = await signInForSetup({
+  email: ownerEmail,
+  password: ownerPassword,
 });
-const cookie = cookieHeader(
-  responseOf(signedIn.response).headers.getSetCookie(),
-);
-assert.ok(cookie.length > 0, 'the test needs a session cookie');
 
 useDocumentHeaders(browser(cookie));
 const account = await getAccount({ headers: browser(cookie) });

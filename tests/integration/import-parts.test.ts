@@ -42,7 +42,6 @@ import {
   listFiles,
   listWorkspaces,
   sendWorkspaceImportPart,
-  signInWithPassword,
   startWorkspaceImport,
   updateFile,
 } from '@notesapp/api-client';
@@ -79,6 +78,12 @@ import {
   openSession,
 } from './support/database.ts';
 import { firstSave } from './support/documents.ts';
+import {
+  requireSetup,
+  setupDiagnostics,
+  setupStep,
+  signInForSetup,
+} from './support/session.ts';
 import { startTestServer } from './support/server.ts';
 import { readArchive, storedArchive } from './support/zip.ts';
 
@@ -91,61 +96,6 @@ function responseOf(response: Response | undefined): Response {
 function readProperty(value: unknown, key: string): unknown {
   if (value === null || typeof value !== 'object') return undefined;
   return Object.fromEntries(Object.entries(value))[key];
-}
-
-function cookieHeader(values: readonly string[]): string {
-  return values
-    .map((entry) => (entry.split(';')[0] ?? '').trim())
-    .filter((entry) => entry !== '' && !entry.endsWith('='))
-    .join('; ');
-}
-
-/**
- * `NOTESAPP_TEST_DIAGNOSTICS=1` prints the time and the answer of each setup
- * step and keeps the server log at `warn`, for a loop run that hunts a flaky
- * setup. Cookie values are never printed.
- */
-const diagnostics = process.env.NOTESAPP_TEST_DIAGNOSTICS === '1';
-
-function diagnose(message: string): void {
-  if (diagnostics)
-    process.stderr.write(
-      `[import-parts ${new Date().toISOString()}] ${message}\n`,
-    );
-}
-
-async function setupStep<T>(step: string, run: () => Promise<T>): Promise<T> {
-  const started = performance.now();
-  try {
-    return await run();
-  } finally {
-    diagnose(`${step} took ${(performance.now() - started).toFixed(0)} ms`);
-  }
-}
-
-/** Stops the file when a setup request did not succeed, so no test runs as nobody. */
-function setupAnswered(
-  step: string,
-  answer: { readonly response?: Response; readonly error?: unknown },
-  cookies?: readonly string[],
-): void {
-  const response = responseOf(answer.response);
-  const cookieNames = (cookies ?? []).map((entry) =>
-    (entry.split('=')[0] ?? '').trim(),
-  );
-  diagnose(
-    `${step} answered ${String(response.status)}` +
-      (cookies === undefined
-        ? ''
-        : ` with cookies [${cookieNames.join(', ')}]`),
-  );
-  if (!response.ok || (cookies !== undefined && cookieHeader(cookies) === ''))
-    throw new Error(
-      `import-parts setup: ${step} answered ${String(response.status)} ${JSON.stringify(answer.error)}` +
-        (cookies === undefined
-          ? ''
-          : ` with cookies [${cookieNames.join(', ')}]`),
-    );
 }
 
 const database = await createDisposableDatabase();
@@ -179,7 +129,7 @@ const environment: Record<string, string> = {
   NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
   NOTESAPP_STORAGE_ROOT: storageRoot,
   NOTESAPP_AUTH_SECRET: 'import-parts-test-secret-0123456789abcdef',
-  NOTESAPP_LOG_LEVEL: diagnostics ? 'warn' : 'silent',
+  NOTESAPP_LOG_LEVEL: setupDiagnostics ? 'warn' : 'silent',
   NOTESAPP_MAX_BODY_BYTES: '1048576',
   NOTESAPP_MAX_HEADER_BYTES: '16384',
   NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
@@ -219,32 +169,24 @@ await setupStep('bootstrap', () =>
     password: 'a-strong-parts-password',
   }),
 );
-const signedIn = await setupStep('sign-in', () =>
-  signInWithPassword({
-    headers: { origin: 'http://127.0.0.1' },
-    body: {
-      email: 'parts-owner@notes.invalid',
-      password: 'a-strong-parts-password',
-    },
-  }),
-);
-const sessionCookies = responseOf(signedIn.response).headers.getSetCookie();
-setupAnswered('sign-in', signedIn, sessionCookies);
 const headers = {
   origin: 'http://127.0.0.1',
-  cookie: cookieHeader(sessionCookies),
+  cookie: await signInForSetup({
+    email: 'parts-owner@notes.invalid',
+    password: 'a-strong-parts-password',
+  }),
 };
 const account = await setupStep('account', () => getAccount({ headers }));
-setupAnswered('account', account);
-const accountId = account.data?.accountId ?? '';
+requireSetup('account', account);
 const workspaces = await setupStep('workspaces', () =>
   listWorkspaces({ headers }),
 );
-setupAnswered('workspaces', workspaces);
+requireSetup('workspaces', workspaces);
+const accountId = account.data?.accountId ?? '';
 const workspaceId = workspaces.data?.workspaces[0]?.workspaceId ?? '';
 if (accountId === '' || workspaceId === '')
   throw new Error(
-    `import-parts setup: the owner has no account or workspace (account ${JSON.stringify(account.data)}, workspaces ${JSON.stringify(workspaces.data)}).`,
+    'Integration setup: the owner has no account or no workspace.',
   );
 
 /** Starts an import of `size` bytes, and answers the generated answer. */

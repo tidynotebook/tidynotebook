@@ -33,11 +33,11 @@ import {
   createPublishedLink,
   listWorkspaces,
   openPublishedPage,
-  signInWithPassword,
   unlockPublishedLink,
 } from '@notesapp/api-client';
 import { bootstrapOwner, createApp, loadServerConfig } from '@notesapp/server';
 import { createDisposableDatabase } from './support/database.ts';
+import { signInForSetup } from './support/session.ts';
 
 /** The HTTP response of a generated call, or a clear test failure. */
 function responseOf(response: Response | undefined): Response {
@@ -50,14 +50,6 @@ function responseOf(response: Response | undefined): Response {
 function readProperty(value: unknown, key: string): unknown {
   if (value === null || typeof value !== 'object') return undefined;
   return Object.fromEntries(Object.entries(value))[key];
-}
-
-/** Turns the Set-Cookie values of an answer into a Cookie request header. */
-function cookieHeader(values: readonly string[]): string {
-  return values
-    .map((entry) => (entry.split(';')[0] ?? '').trim())
-    .filter((entry) => entry !== '' && !entry.endsWith('='))
-    .join('; ');
 }
 
 const database = await createDisposableDatabase();
@@ -92,14 +84,10 @@ if (address === null || typeof address === 'string')
   throw new Error('The attempt limit server did not bind a TCP port.');
 configureClient(`http://127.0.0.1:${String(address.port)}`, undefined);
 
-const signedIn = await signInWithPassword({
-  headers: { origin: 'http://127.0.0.1' },
-  body: { email: ownerEmail, password: ownerPassword },
+const cookie = await signInForSetup({
+  email: ownerEmail,
+  password: ownerPassword,
 });
-const cookie = cookieHeader(
-  responseOf(signedIn.response).headers.getSetCookie(),
-);
-assert.ok(cookie.length > 0, 'the test needs a session cookie');
 const owner = { origin: 'http://127.0.0.1', cookie };
 
 const listed = await listWorkspaces({ headers: owner });

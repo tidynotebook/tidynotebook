@@ -27,7 +27,6 @@ import {
   getFile,
   getSyncProtocol,
   listWorkspaces,
-  signInWithPassword,
   syncNoticesProtocol,
 } from '@notesapp/api-client';
 import { createApp, loadServerConfig } from '@notesapp/server';
@@ -51,18 +50,12 @@ import {
 import { createDisposableDatabase, openSession } from './support/database.ts';
 import { firstSave } from './support/documents.ts';
 import { socketClassWith } from './support/notices.ts';
+import { requireSetup, signInForSetup } from './support/session.ts';
 
 function responseOf(response: Response | undefined): Response {
   if (response === undefined)
     throw new Error('The generated client returned no HTTP response.');
   return response;
-}
-
-function cookieHeader(values: readonly string[]): string {
-  return values
-    .map((value) => (value.split(';')[0] ?? '').trim())
-    .filter((value) => value !== '' && !value.endsWith('='))
-    .join('; ');
 }
 
 /** Waits until a condition holds, failing loudly after a long bound. */
@@ -136,15 +129,22 @@ const made = await createOwner({
   body: { email: ownerEmail, password: ownerPassword },
 });
 assert.equal(responseOf(made.response).status, 201);
-const signed = await signInWithPassword({
-  headers: { origin },
-  body: { email: ownerEmail, password: ownerPassword },
+const cookie = await signInForSetup({
+  email: ownerEmail,
+  password: ownerPassword,
+  origin,
 });
-const cookie = cookieHeader(responseOf(signed.response).headers.getSetCookie());
 const headers = { origin, cookie };
-const accountId = (await getAccount({ headers })).data?.accountId ?? '';
-const workspaceId =
-  (await listWorkspaces({ headers })).data?.workspaces[0]?.workspaceId ?? '';
+const account = await getAccount({ headers });
+requireSetup('account', account);
+const workspaces = await listWorkspaces({ headers });
+requireSetup('workspaces', workspaces);
+const accountId = account.data?.accountId ?? '';
+const workspaceId = workspaces.data?.workspaces[0]?.workspaceId ?? '';
+if (accountId === '' || workspaceId === '')
+  throw new Error(
+    'Integration setup: the owner has no account or no workspace.',
+  );
 
 /** One device: its store, lease keeper, coordinator and engine. */
 type Device = {
