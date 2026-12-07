@@ -24,9 +24,11 @@ import {
   ChoiceRow,
   CloseIcon,
   FieldValue,
+  Grid,
   Inline,
   PlusIcon,
   Picker,
+  Segment,
   SegmentedControl,
   Stack,
   TextField,
@@ -35,7 +37,7 @@ import {
 import { dayLabel } from './date-labels.ts';
 import { moveTaskChoiceFocus, TaskFieldRow } from './task-choices.tsx';
 import { TaskCalendar } from './task-calendar.tsx';
-import { absoluteReminderTime } from './reminder-time.ts';
+import { absoluteReminderTime, timeBeforeDeadline } from './reminder-time.ts';
 
 type Write = (command: UpdateTaskInput['command']) => Promise<void>;
 
@@ -214,6 +216,12 @@ function AddReminder({
             spent: false,
           }
         : undefined;
+  function firesAt(before: number) {
+    const at = due ? timeBeforeDeadline(due, before, zone) : null;
+    if (!at) return null;
+    const time = 'offset' in at ? at.time + ' ' + at.offset : at.time;
+    return at.date === due?.date ? time : dayLabel(at.date) + ', ' + time;
+  }
   async function add() {
     if (!fields || busy) return;
     setBusy(true);
@@ -233,10 +241,14 @@ function AddReminder({
       actions={
         canAdd && (
           <>
-            <Button variant="secondary" onClick={close}>
+            <Button variant="secondary" size="compact" onClick={close}>
               Cancel
             </Button>
-            <Button disabled={!fields || busy} onClick={() => void add()}>
+            <Button
+              size="compact"
+              disabled={!fields || busy}
+              onClick={() => void add()}
+            >
               Add reminder
             </Button>
           </>
@@ -247,25 +259,19 @@ function AddReminder({
       {canAdd && (
         <Stack gap={2}>
           <SegmentedControl label="Reminder time">
-            <Button
-              variant="ghost"
-              className="flex-1 aria-pressed:bg-active aria-pressed:text-strong aria-pressed:inset-ring-1 aria-pressed:inset-ring-edge-line aria-pressed:hover:bg-active"
-              size="segment"
+            <Segment
               disabled={!due?.time}
-              ariaPressed={kind === 'relative'}
+              pressed={kind === 'relative'}
               onClick={() => setKind('relative')}
             >
-              Before the deadline
-            </Button>
-            <Button
-              variant="ghost"
-              className="flex-1 aria-pressed:bg-active aria-pressed:text-strong aria-pressed:inset-ring-1 aria-pressed:inset-ring-edge-line aria-pressed:hover:bg-active"
-              size="segment"
-              ariaPressed={kind === 'absolute'}
+              Before deadline
+            </Segment>
+            <Segment
+              pressed={kind === 'absolute'}
               onClick={() => setKind('absolute')}
             >
               At a time
-            </Button>
+            </Segment>
           </SegmentedControl>
           {kind === 'relative' ? (
             <>
@@ -281,14 +287,23 @@ function AddReminder({
                   ...[0, 10, 60, 1440].map((value) => ({
                     id: String(value),
                     label: offsetLabel(value),
+                    hint: firesAt(value),
                   })),
-                  { id: 'custom', label: 'Custom' },
-                ].map(({ id: value, label }) => (
+                  {
+                    id: 'custom',
+                    label: 'Custom',
+                    hint:
+                      offset === 'custom' && relativeValid
+                        ? firesAt(Number(minutes))
+                        : null,
+                  },
+                ].map(({ id: value, label, hint }) => (
                   <ChoiceRow
                     key={value}
                     item={{
                       id: value,
                       label,
+                      hint: hint ?? undefined,
                       selected: offset === value,
                       onSelect: () => setOffset(value),
                     }}
@@ -296,7 +311,7 @@ function AddReminder({
                 ))}
               </Stack>
               {offset === 'custom' && (
-                <Stack gap={1}>
+                <Grid gap={2} className="grid-cols-2">
                   <TextField
                     id={id + '-minutes'}
                     label="Amount before"
@@ -314,7 +329,7 @@ function AddReminder({
                       { value: 'hours', label: 'Hours' },
                     ]}
                   />
-                </Stack>
+                </Grid>
               )}
             </>
           ) : (
