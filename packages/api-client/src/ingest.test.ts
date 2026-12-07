@@ -270,6 +270,33 @@ await test('clear drops what waits and keeps the transport running', async () =>
   assert.deepEqual(sent.at(-1), { kind: 'analytics', events: [item(3)] });
 });
 
+await test('a batch that is sending when the transport clears never comes back', async () => {
+  let answer: ((outcome: SendOutcome) => void) | undefined;
+  const sent: IngestBatch[] = [];
+  const { transport, drops, advance } = harness([], {
+    send: (batch) => {
+      sent.push(batch);
+      return new Promise((resolve) => {
+        answer = resolve;
+      });
+    },
+  });
+  transport.push(item(1));
+  const first = transport.flush();
+  await Promise.resolve();
+  // The account opts out while the batch is on the way, and the server then
+  // asks for a retry.
+  transport.clear();
+  answer?.({ kind: 'retry', waitMs: null });
+  await first;
+  assert.deepEqual(drops, [['cleared', 1]]);
+  advance(600_000);
+  void transport.flush();
+  await Promise.resolve();
+  transport.flushWithBeacon();
+  assert.equal(sent.length, 1);
+});
+
 await test('an answer of the route says what happens to its batch', () => {
   const now = Date.parse('2026-12-08T10:00:00.000Z');
   assert.deepEqual(readIngestAnswer(202, null, now), { kind: 'sent' });

@@ -141,6 +141,11 @@ export function createIngestTransport<T>(
   } | null = null;
   /** The items of the batch that is sending now. */
   let sending = 0;
+  /**
+   * Goes up on each `clear`. A batch that was sending when it changed is
+   * dropped when its answer comes, so it can never come back for a retry.
+   */
+  let generation = 0;
   let pausedUntil = 0;
   let stopped = false;
   let running: Promise<void> | null = null;
@@ -218,6 +223,7 @@ export function createIngestTransport<T>(
       const next = takeNext();
       if (next === null) return;
       let outcome: SendOutcome;
+      const sentIn = generation;
       sending = next.items.length;
       try {
         outcome = await send(next.batch);
@@ -227,6 +233,10 @@ export function createIngestTransport<T>(
         sending = 0;
       }
       if (stopped) return;
+      if (sentIn !== generation) {
+        if (outcome.kind !== 'sent') drop('cleared', next.items.length);
+        continue;
+      }
       if (outcome.kind === 'sent') continue;
       if (outcome.kind === 'off') {
         drop('off', next.items.length + held());
@@ -285,6 +295,7 @@ export function createIngestTransport<T>(
       }
     },
     clear(): void {
+      generation += 1;
       drop('cleared', queue.length + (retry?.items.length ?? 0));
       queue.length = 0;
       retry = null;
