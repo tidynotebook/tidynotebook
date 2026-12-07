@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import {
   deleteNotificationChannel,
   getPushKey,
@@ -32,7 +32,10 @@ import {
   pushSupported,
   syncPushChannel,
 } from '../../pwa/push.ts';
-import { setChannelAttention } from '../../pwa/channel-attention.ts';
+import {
+  setChannelAttention,
+  startChannelRead,
+} from '../../pwa/channel-attention.ts';
 import { notificationService, notificationServices } from '@notesapp/core';
 import {
   ServiceChannelSettings,
@@ -67,7 +70,18 @@ export function NotificationSettings() {
   const addButton = useRef<HTMLButtonElement>(null);
   const currentId = account && deviceChannelId(account.accountId);
   const showName = account?.preferences.tasks?.showTaskName;
+  // The browser permission can change in its settings while the tab is away.
+  const [, readPermission] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => {
+    window.addEventListener('focus', readPermission);
+    document.addEventListener('visibilitychange', readPermission);
+    return () => {
+      window.removeEventListener('focus', readPermission);
+      document.removeEventListener('visibilitychange', readPermission);
+    };
+  }, []);
   const load = useCallback(async () => {
+    const read = startChannelRead();
     const [list, push] = await Promise.all([
       listNotificationChannels({
         headers: { 'x-notesapp-notification-services': '1' },
@@ -76,7 +90,7 @@ export function NotificationSettings() {
     ]);
     if (!list.data || !push.data)
       throw new Error('The notification channels did not load.');
-    if (accountId) setChannelAttention(accountId, list.data.channels);
+    if (accountId) setChannelAttention(accountId, list.data.channels, read);
     setChannels(list.data.channels);
     setLegacy(list.data.serviceChannels !== true);
     setKey(push.data.publicKey);

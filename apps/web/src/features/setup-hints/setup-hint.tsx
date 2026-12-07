@@ -27,6 +27,26 @@ function dismiss(key: string): void {
   }
 }
 
+const headingRegions = 'section, [role="dialog"], aside, main';
+
+/**
+ * The nearest heading that a person can see, so focus does not move to a
+ * hidden dialog title when the hint goes away.
+ */
+function visibleHeading(from: Element): HTMLElement | null {
+  for (
+    let region = from.closest(headingRegions);
+    region;
+    region = region.parentElement?.closest(headingRegions) ?? null
+  ) {
+    const heading = Array.from(
+      region.querySelectorAll<HTMLElement>('h1, h2, h3'),
+    ).find((item) => !item.closest('.sr-only'));
+    if (heading) return heading;
+  }
+  return null;
+}
+
 /**
  * A short hint about a setting that a feature needs. It has one primary link
  * to the setting and, when the guide has a page for the topic, a link to it.
@@ -94,10 +114,9 @@ export function SetupHint({
         glyph={<CloseIcon />}
         label="Dismiss hint"
         onClick={(event) => {
-          const heading = event.currentTarget
-            .closest('[role="dialog"], aside, main')
-            ?.querySelector<HTMLElement>('h1, h2');
-          heading?.setAttribute('tabindex', '-1');
+          const heading = visibleHeading(event.currentTarget);
+          if (heading && !heading.hasAttribute('tabindex'))
+            heading.setAttribute('tabindex', '-1');
           heading?.focus({ preventScroll: true });
           dismiss(key);
           setClosed(true);
@@ -109,6 +128,6 @@ export function SetupHint({
 
 /** The guide section about notification channels. */
 export const reminderChannelsGuide = {
-  path: 'tasks/#send-reminders-to-a-notification-service',
+  path: 'tasks/#user-content-send-reminders-to-a-notification-service',
   label: 'How reminders reach you',
 } as const;

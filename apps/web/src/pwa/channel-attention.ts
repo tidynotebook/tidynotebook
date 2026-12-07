@@ -6,7 +6,13 @@ let snapshot: {
   channels: readonly NotificationChannel[];
   reachable: boolean;
 } | null = null;
+/** Reads start in order. A result applies only if no later read applied. */
+let issued = 0,
+  applied = 0;
 const listeners = new Set<() => void>();
+function notifyAll() {
+  for (const notify of listeners) notify();
+}
 function subscribe(fn: () => void) {
   listeners.add(fn);
   return () => {
@@ -21,10 +27,29 @@ export function remindersCanReach(
   return channels.some((c) => c.enabled && c.disabledReason === null);
 }
 
+/** Starts a read of the channel list and returns its place in the order. */
+export function startChannelRead(): number {
+  return ++issued;
+}
+
+/**
+ * Forgets the channels when the session ends or changes, and drops the
+ * results of the reads that are still in progress.
+ */
+export function clearChannelAttention(): void {
+  applied = startChannelRead();
+  if (snapshot === null) return;
+  snapshot = null;
+  notifyAll();
+}
+
 export function setChannelAttention(
   account: string,
   channels: readonly NotificationChannel[],
+  read = startChannelRead(),
 ) {
+  if (read <= applied) return;
+  applied = read;
   const disabled = channels.filter((c) => c.disabledReason !== null);
   const reachable = remindersCanReach(channels);
   if (
@@ -39,7 +64,11 @@ export function setChannelAttention(
   )
     return;
   snapshot = { account, channels: disabled, reachable };
-  for (const notify of listeners) notify();
+  notifyAll();
+}
+
+export function channelReach(account: string | null): boolean | null {
+  return snapshot?.account === account ? snapshot.reachable : null;
 }
 export function useChannelAttention(account: string | null) {
   return useSyncExternalStore(
@@ -56,7 +85,7 @@ export function useChannelAttention(account: string | null) {
 export function useReminderReach(account: string | null): boolean | null {
   return useSyncExternalStore(
     subscribe,
-    () => (snapshot?.account === account ? snapshot.reachable : null),
+    () => channelReach(account),
     () => null,
   );
 }
