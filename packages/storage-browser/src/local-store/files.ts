@@ -293,7 +293,9 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
       accountId: string,
       workspaceId: string,
       draftsOnly = false,
+      fileIds?: readonly string[],
     ) {
+      const only = fileIds === undefined ? null : new Set(fileIds);
       return guard('reading local search content', () =>
         db.transaction(
           'r',
@@ -309,23 +311,22 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
             const latest = new Map<string, DraftRow>();
             for (const raw of drafts) {
               const draft = validateDraft(raw);
+              if (only !== null && !only.has(draft.fileId)) continue;
               const seen = latest.get(draft.fileId);
               if (seen === undefined || seen.sequence < draft.sequence)
                 latest.set(draft.fileId, draft);
             }
-            const acceptedRows: unknown[] = draftsOnly
-              ? await tables.acceptedFiles.bulkGet(
-                  [...latest.keys()].map((id) => [
-                    serverOrigin,
-                    accountId,
-                    workspaceId,
-                    id,
-                  ]),
-                )
-              : await tables.acceptedFiles
-                  .where('[serverOrigin+accountId+workspaceId+fileId]')
-                  .between(range.lower, range.upper, true, true)
-                  .toArray();
+            const acceptedRows: unknown[] =
+              draftsOnly || only !== null
+                ? await tables.acceptedFiles.bulkGet(
+                    [...(draftsOnly ? latest.keys() : (only ?? []))].map(
+                      (id) => [serverOrigin, accountId, workspaceId, id],
+                    ),
+                  )
+                : await tables.acceptedFiles
+                    .where('[serverOrigin+accountId+workspaceId+fileId]')
+                    .between(range.lower, range.upper, true, true)
+                    .toArray();
             const result = new Map<
               string,
               {

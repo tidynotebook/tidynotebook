@@ -45,13 +45,19 @@ export default function handleDeviceSearch(
     // A replace keeps the parsed texts: the cache knows a note by its
     // revision and its text, so only a changed note is parsed again.
     if (message.reset) files.clear();
+    for (const fileId of message.removes) files.delete(fileId);
     for (const file of message.upserts) files.set(file.fileId, file);
     ordered = [...files.values()];
     if (warming !== null) clearTimeout(warming);
     warm(0);
     return null;
   }
-  return { id: message.id, hits: searchLocal(message.query, ordered, cache) };
+  // A parse here does not block the page, so a query reads every note that
+  // the warm up did not reach yet, and a first query misses none.
+  return {
+    id: message.id,
+    hits: searchLocal(message.query, ordered, cache, Number.POSITIVE_INFINITY),
+  };
 }
 
 self.onmessage = (event: MessageEvent<DeviceSearchMessage>): void => {

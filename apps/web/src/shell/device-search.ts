@@ -11,8 +11,8 @@ import DeviceSearchWorker from './device-search-worker.ts?worker';
  * The search of this device: a worker that holds the notes of one workspace.
  *
  * The page keeps no text of a note. It listens to the committed changes of
- * the device and, when the palette opens, reads only what they made stale:
- * the drafts after an edit, every note after a change of the accepted notes.
+ * the device and, when the palette opens, reads only the notes that they
+ * changed; only a change with no note, or a reset, reads every note.
  * A query then posts its text alone, so a keystroke copies no note between
  * the threads and reads nothing from storage.
  */
@@ -23,18 +23,22 @@ export type DeviceNotes = {
   readonly accountId: string;
   readonly workspaceId: string;
   readonly subscribe: (listener: (change: LocalChange) => void) => () => void;
-  /** Every searchable note, with the current drafts applied. */
-  readonly readAll: () => Promise<readonly LocalSearchFile[]>;
-  /** The notes that have a draft, with the draft text. */
-  readonly readDrafts: () => Promise<readonly LocalSearchFile[]>;
+  /**
+   * Every searchable note, or the searchable notes of `fileIds`, with the
+   * current drafts applied.
+   */
+  readonly read: (
+    fileIds?: readonly string[],
+  ) => Promise<readonly LocalSearchFile[]>;
 };
 
 type Held = {
   readonly source: DeviceNotes;
   unsubscribe: () => void;
-  stale: 'none' | 'drafts' | 'all';
-  /** The notes whose draft text the worker holds. */
-  drafts: ReadonlySet<string>;
+  /** True when every note is stale, such as before the first read. */
+  all: boolean;
+  /** The notes that changed since the worker took them. */
+  changed: Set<string>;
 };
 
 let held: Held | null = null;
@@ -65,8 +69,8 @@ function post(message: DeviceSearchMessage): boolean {
   if (worker === null) {
     // A new worker holds no note, so a query without a replace before it
     // has nothing to search; the next prepare reads every note again.
-    if (message.type === 'query' && held !== null && held.stale !== 'all') {
-      held.stale = 'all';
+    if (message.type === 'query' && held !== null && !held.all) {
+      held.all = true;
       return false;
     }
     worker = new DeviceSearchWorker();
@@ -101,8 +105,8 @@ function follow(source: DeviceNotes): Held {
   const state: Held = {
     source,
     unsubscribe: () => {},
-    stale: 'all',
-    drafts: new Set(),
+    all: true,
+    changed: new Set(),
   };
   state.unsubscribe = source.subscribe((change) => {
     if (
@@ -110,9 +114,10 @@ function follow(source: DeviceNotes): Held {
       (change.workspaceId !== source.workspaceId && change.kind !== 'reset')
     )
       return;
-    const made = staleness(change.kind);
-    if (made === 'all' || (made === 'drafts' && state.stale === 'none'))
-      state.stale = made;
+    const made = staleness(change);
+    if (made === 'all') state.all = true;
+    else if (made === 'note' && change.fileId !== null)
+      state.changed.add(change.fileId);
   });
   held = state;
   return state;
@@ -121,38 +126,46 @@ function follow(source: DeviceNotes): Held {
 /**
  * Brings the notes of the worker up to date with the notes of the device.
  *
- * It reads only what a change of the device made stale since the last call,
- * so an open after no change reads nothing, and an open after an edit reads
- * the drafts alone. A draft that went, such as one that a save froze, reads
- * every note, because the accepted text takes its place.
+ * It reads only the notes that a change of the device touched since the
+ * last call, so an open after no change reads nothing and an open after an
+ * edit or a save reads that note alone.
  */
 export function prepareDeviceSearch(source: DeviceNotes): Promise<void> {
   const step = ready.then(async () => {
     const state = follow(source);
-    if (state.stale === 'none' || workerFailed) return;
-    let stale = state.stale;
-    state.stale = 'none';
-    if (stale === 'drafts') {
-      const drafts = await source.readDrafts();
-      const ids = new Set(drafts.map((file) => file.fileId));
-      if ([...state.drafts].some((fileId) => !ids.has(fileId))) stale = 'all';
-      else {
-        state.drafts = ids;
-        if (!post({ type: 'sync', reset: false, upserts: drafts }))
-          state.stale = 'all';
+    if (workerFailed || (!state.all && state.changed.size === 0)) return;
+    const all = state.all;
+    const changed = [...state.changed];
+    state.all = false;
+    state.changed = new Set();
+    try {
+      if (all) {
+        post({
+          type: 'sync',
+          reset: true,
+          upserts: await source.read(),
+          removes: [],
+        });
         return;
       }
+      const files = await source.read(changed);
+      const found = new Set(files.map((file) => file.fileId));
+      if (
+        !post({
+          type: 'sync',
+          reset: false,
+          upserts: files,
+          removes: changed.filter((fileId) => !found.has(fileId)),
+        })
+      )
+        state.all = true;
+    } catch (failure) {
+      if (all) state.all = true;
+      else for (const fileId of changed) state.changed.add(fileId);
+      throw failure;
     }
-    const [files, drafts] = await Promise.all([
-      source.readAll(),
-      source.readDrafts(),
-    ]);
-    state.drafts = new Set(drafts.map((file) => file.fileId));
-    post({ type: 'sync', reset: true, upserts: files });
   });
-  ready = step.catch(() => {
-    if (held !== null) held.stale = 'all';
-  });
+  ready = step.catch(() => {});
   return step;
 }
 
@@ -182,7 +195,7 @@ export async function searchDevice(
   // the notes for the query and parses a bounded number of them.
   const [{ searchLocal }, files] = await Promise.all([
     import('./device-search-local.ts'),
-    source.readAll(),
+    source.read(),
   ]);
   signal.throwIfAborted();
   return searchLocal(query, files);

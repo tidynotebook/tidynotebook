@@ -1960,6 +1960,23 @@ await test('a draft-only search reads leading drafts from this workspace', async
       [{ fileId: localId, text: 'Local work' }],
     );
     assert.equal((await store.listSearchFiles(account, workspace)).length, 2);
+    // A read of named notes gives those notes, drafts applied, and leaves
+    // out a name that is not searchable.
+    const named = await store.listSearchFiles(account, workspace, false, [
+      localId,
+      'absent-file',
+    ]);
+    assert.deepEqual(
+      named.map(({ fileId, text }) => ({ fileId, text })),
+      [{ fileId: localId, text: 'Local work' }],
+    );
+    const accepted = await store.listSearchFiles(account, workspace, false, [
+      fileId,
+    ]);
+    assert.deepEqual(
+      accepted.map(({ fileId, text }) => ({ fileId, text })),
+      [{ fileId, text }],
+    );
   } finally {
     await store.close();
   }

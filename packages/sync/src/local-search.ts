@@ -178,13 +178,15 @@ const deviceCache = createReadableCache();
  * mark inside it is found here as it is there. The notes are read in the
  * order of the answer, a note whose name matches first and then by path, and
  * the read stops at `localSearchLimit` hits. A note that the cache does not
- * hold costs a parse, and one query makes `maxParsesPerQuery` of them at the
- * most.
+ * hold costs a parse, and one query makes `maxParses` of them at the most.
+ * A caller off the main thread can pass no bound, so its first query finds
+ * every note.
  */
 export function searchLocal(
   query: string,
   files: readonly LocalSearchFile[],
   cache: ReadableCache = deviceCache,
+  maxParses: number = maxParsesPerQuery,
 ): readonly SearchHit[] {
   const queryWords = words(query);
   if (queryWords.length === 0) return [];
@@ -208,7 +210,7 @@ export function searchLocal(
     if (hits.length >= localSearchLimit) break;
     let text = cache.cached(file);
     if (text === null) {
-      if (parses >= maxParsesPerQuery) continue;
+      if (parses >= maxParses) continue;
       parses += 1;
       text = cache.read(file);
     }

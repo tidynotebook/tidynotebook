@@ -7,6 +7,8 @@ export type DeviceSearchSync = {
   /** True when the notes replace every note that the worker holds. */
   readonly reset: boolean;
   readonly upserts: readonly LocalSearchFile[];
+  /** Notes that are no longer searchable, such as a deleted note. */
+  readonly removes: readonly string[];
 };
 
 /** One query over the notes that the worker holds. */
@@ -26,16 +28,22 @@ export type DeviceSearchReply = {
 /**
  * What one committed change of the device makes stale in the worker.
  *
- * A draft or the work of an editor changes the text of one note, which the
- * drafts alone hold, so a read of the drafts brings it. A file, a purge or a
- * reset changes the accepted notes, which only a read of every note brings.
- * A task, a review or a cursor changes no text.
+ * A change of one note, its draft, its editor work, its save or its
+ * accepted file, makes that note stale, and a read of that note brings it.
+ * A change with no note, or a reset, makes every note stale. A task, a
+ * review, a conflict or a cursor changes no text.
  */
 export function staleness(
-  kind: LocalChange['kind'],
-): 'none' | 'drafts' | 'all' {
-  if (kind === 'draft' || kind === 'document' || kind === 'queue')
-    return 'drafts';
-  if (kind === 'file' || kind === 'purge' || kind === 'reset') return 'all';
-  return 'none';
+  change: Pick<LocalChange, 'kind' | 'fileId'>,
+): 'none' | 'note' | 'all' {
+  if (change.kind === 'reset') return 'all';
+  if (
+    change.kind !== 'draft' &&
+    change.kind !== 'document' &&
+    change.kind !== 'queue' &&
+    change.kind !== 'file' &&
+    change.kind !== 'purge'
+  )
+    return 'none';
+  return change.fileId === null ? 'all' : 'note';
 }

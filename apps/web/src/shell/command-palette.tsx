@@ -493,8 +493,9 @@ function PaletteDialog({
     workspaceId,
   );
 
-  // The worker takes what the changes of the device made stale when the
-  // palette opens, so a query copies no note and reads nothing from storage.
+  // The worker takes the notes that the changes of the device touched when
+  // the palette opens, so a query copies no note and reads nothing from
+  // storage.
   useEffect(() => {
     if (store === null || accountId === null) return;
     void loadDeviceSearch().then(({ prepareDeviceSearch }) =>
@@ -503,8 +504,8 @@ function PaletteDialog({
         accountId,
         workspaceId,
         subscribe: (listener) => store.subscribe(listener),
-        readAll: () => store.listSearchFiles(accountId, workspaceId),
-        readDrafts: () => store.listSearchFiles(accountId, workspaceId, true),
+        read: (fileIds) =>
+          store.listSearchFiles(accountId, workspaceId, false, fileIds),
       }).catch(() => {}),
     );
   }, [store, accountId, workspaceId]);
