@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { defaultAnalyticsPolicy, verifyActor } from '@notesapp/core';
+import {
+  analyticsToolNames,
+  defaultAnalyticsPolicy,
+  verifyActor,
+} from '@notesapp/core';
+import { createMcpTools } from '../mcp/registry.ts';
 import type { ResolvedActor } from '../auth/actor.ts';
 import {
   analyticsObserver,
@@ -81,7 +86,7 @@ await test('a successful operation marks the account active and records its even
     name: 'workspace.created',
     properties: {},
   });
-  assert.equal(calls[1]?.context.doNotTrack, false);
+  assert.deepEqual(calls[1]?.context, { accountId });
 });
 
 await test('a failed, anonymous or passive operation records nothing', () => {
@@ -104,14 +109,73 @@ await test('a failed, anonymous or passive operation records nothing', () => {
   assert.deepEqual(calls, []);
 });
 
-await test('the observer passes Do Not Track to the recorder', () => {
+await test('a request with DNT or GPC records nothing and uses no allowance', () => {
+  const { analytics, calls } = fakeAnalytics();
+  let time = 0;
+  const observe = analyticsObserver(analytics, {
+    actorOf: () => resolved(),
+    now: () => time,
+  });
+  const answer = { status: 200, mediaType: 'application/json', body: {} };
+  for (const header of [{ dnt: '1' }, { 'sec-gpc': '1' }]) {
+    observe('createWorkspace', request(header), answer);
+    observe('updateFile', request(header, {}, { fileId: 'n1' }), answer);
+  }
+  assert.equal(calls.length, 0);
+  // The tracked edit of the same hour still counts.
+  time = 1;
+  observe('updateFile', request({}, {}, { fileId: 'n1' }), answer);
+  assert.deepEqual(
+    calls.map((call: Call) => call.kind),
+    ['active', 'capture'],
+  );
+});
+
+await test('a replayed mutation records its events once, with stable keys', () => {
+  const keys: (string | undefined)[] = [];
+  const { analytics, calls } = fakeAnalytics();
+  const observe = analyticsObserver(
+    {
+      ...analytics,
+      record: (context, event, key) => {
+        keys.push(key);
+        analytics.record(context, event, key);
+      },
+    },
+    { actorOf: () => resolved() },
+  );
+  const body = {
+    mutationId: 'm1',
+    task: { id: 't1' },
+  };
+  const answer = { status: 200, mediaType: 'application/json', body: {} };
+  observe('createTask', request({}, body), answer);
+  observe('createTask', request({}, body), answer);
+  assert.equal(calls.filter((call) => call.kind === 'record').length, 1);
+  assert.deepEqual(keys, ['createTask:m1:0']);
+});
+
+await test('an invite batch counts only the invitations it made', () => {
   const { analytics, calls } = fakeAnalytics();
   analyticsObserver(analytics, { actorOf: () => resolved() })(
-    'createWorkspace',
-    request({ 'sec-gpc': '1' }),
-    { status: 201, mediaType: 'application/json', body: {} },
+    'createWorkspaceInvites',
+    request({}, { role: 'editor', emails: ['a', 'b', 'c'] }),
+    {
+      status: 200,
+      mediaType: 'application/json',
+      body: {
+        results: [
+          { email: 'a', outcome: 'created' },
+          { email: 'b', outcome: 'already_member' },
+          { email: 'c', outcome: 'pending_limit' },
+        ],
+      },
+    },
   );
-  assert.ok(calls.every((call) => call.context.doNotTrack === true));
+  assert.deepEqual(
+    calls.filter((call) => call.kind === 'record').map((call) => call.value),
+    [{ name: 'workspace.member_invited', properties: { role: 'editor' } }],
+  );
 });
 
 await test('a note edit is reported once per note and hour', () => {
@@ -159,8 +223,9 @@ await test('an installation with analytics off observes nothing', () => {
 await test('a tool call names a known tool or other', () => {
   const { analytics, calls } = fakeAnalytics();
   const listen = toolCallListener(analytics);
-  listen(accountId, 'search_notes', 'ok');
-  listen(accountId, 'made_up_tool', 'refused');
+  listen(accountId, 'search_notes', 'ok', false);
+  listen(accountId, 'made_up_tool', 'refused', false);
+  listen(accountId, 'search_notes', 'ok', true);
   assert.deepEqual(
     calls.map((call) => call.value),
     [
@@ -197,4 +262,14 @@ await test('a sign-in is reported for its account unless the browser asks not to
       value: { name: 'account.signed_in', properties: {} },
     },
   ]);
+});
+
+await test('the catalog names every tool of the live MCP registry', () => {
+  const live = createMcpTools('https://notes.example.org')
+    .map((tool) => tool.definition.name)
+    .sort();
+  const catalog = analyticsToolNames
+    .filter((name) => name !== 'other')
+    .toSorted();
+  assert.deepEqual(catalog, live);
 });

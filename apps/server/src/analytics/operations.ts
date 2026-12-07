@@ -29,15 +29,19 @@ function noteSource(client: ActiveClient): 'editor' | 'mcp' | 'api' {
   return client === 'web' ? 'editor' : client;
 }
 
-function memberRole(
-  value: unknown,
-): 'owner' | 'admin' | 'editor' | 'viewer' | null {
-  return value === 'owner' ||
-    value === 'admin' ||
-    value === 'editor' ||
-    value === 'viewer'
+function inviteRole(value: unknown): 'admin' | 'editor' | 'viewer' | null {
+  return value === 'admin' || value === 'editor' || value === 'viewer'
     ? value
     : null;
+}
+
+/** The invitations that a request made, from its answer, not its body. */
+function madeInvitations(answer: unknown): number {
+  const results = readProperty(answer, 'results');
+  return Array.isArray(results)
+    ? results.filter((result) => readProperty(result, 'outcome') === 'created')
+        .length
+    : 0;
 }
 
 function attachmentKind(mediaType: unknown): 'image' | 'pdf' | 'other' {
@@ -112,13 +116,16 @@ export function operationEvents(
     case 'createWorkspace':
       return [{ name: 'workspace.created', properties: {} }];
     case 'createWorkspaceInvites': {
-      const role = memberRole(readProperty(body, 'role'));
+      const role = inviteRole(readProperty(body, 'role'));
       return role === null
         ? []
-        : [{ name: 'workspace.member_invited', properties: { role } }];
+        : repeat(madeInvitations(answer), {
+            name: 'workspace.member_invited',
+            properties: { role },
+          });
     }
     case 'acceptWorkspaceInvite': {
-      const role = memberRole(readProperty(answer, 'role'));
+      const role = inviteRole(readProperty(answer, 'role'));
       return role === null
         ? []
         : [{ name: 'workspace.member_joined', properties: { role } }];
@@ -186,7 +193,7 @@ export function operationEvents(
       return [
         {
           name: 'note.created',
-          properties: { source: noteSource(client) },
+          properties: { origin: noteSource(client) },
         },
       ];
     case 'deleteFile':
@@ -196,7 +203,7 @@ export function operationEvents(
       return [
         ...repeat(changes.created, {
           name: 'note.created',
-          properties: { source: noteSource(client) },
+          properties: { origin: noteSource(client) },
         }),
         ...repeat(changes.trashed, {
           name: 'note.trashed',
@@ -211,6 +218,17 @@ export function operationEvents(
     default:
       return [];
   }
+}
+
+/**
+ * The id that makes a retry of one accepted mutation the same mutation.
+ * A client sends the same `mutationId` again when it did not see the first
+ * answer, and the server answers the stored outcome. Events with this key
+ * get one outgoing id, so a replay counts once.
+ */
+export function mutationKey(body: unknown): string | null {
+  const id = readProperty(body, 'mutationId');
+  return typeof id === 'string' && id !== '' ? id : null;
 }
 
 /** The notes that an operation changed, for `note.edited`. */

@@ -30,6 +30,7 @@ import {
 } from '@modelcontextprotocol/server';
 import { bearerToken, withToolDelegation } from '../auth/actor.ts';
 import { secretDigest } from '../auth/publication-secrets.ts';
+import { asksNotToTrack } from '../analytics/privacy.ts';
 import type { ServerConfig } from '../config.ts';
 import type { AttemptCounter } from '../plugins/attempt-store.ts';
 import type { ProtocolAdapter, ProtocolResult } from '../plugins/register.ts';
@@ -122,6 +123,8 @@ export type ToolCallListener = (
   accountId: string,
   tool: string,
   outcome: ToolCallOutcome,
+  /** Whether the MCP request asked not to be tracked. */
+  doNotTrack: boolean,
 ) => void;
 
 const methods: Readonly<
@@ -143,6 +146,7 @@ const methods: Readonly<
 function contractCall(
   app: () => FastifyInstance,
   origin: string,
+  doNotTrack: boolean,
 ): ContractCall {
   return async (id, input = {}) => {
     const operation = findOperation(id);
@@ -173,6 +177,9 @@ function contractCall(
       url: `${path}${query.size === 0 ? '' : `?${query.toString()}`}`,
       headers: {
         host: new URL(origin).host,
+        // The internal request carries the privacy choice of the MCP request,
+        // so the operation it runs records no analytics event either.
+        ...(doNotTrack ? { 'sec-gpc': '1' } : {}),
         ...(input.expectedVersion === undefined
           ? {}
           : { 'if-match': `"${input.expectedVersion}"` }),
@@ -196,7 +203,8 @@ export function createMcpProtocol(
   const readerOrigin = publishedOrigin(config.servedOrigins) ?? config.origin;
   const tools = dependencies.tools ?? createMcpTools(readerOrigin);
   checkToolRegistry(tools);
-  const call = contractCall(dependencies.app, config.origin);
+  const callFor = (doNotTrack: boolean): ContractCall =>
+    contractCall(dependencies.app, config.origin, doNotTrack);
   return {
     protocol: 'mcp',
     routes: mcpRoutes,
@@ -266,7 +274,7 @@ export function createMcpProtocol(
         origin,
         grant,
         tools,
-        call,
+        callFor(asksNotToTrack(request.headers)),
         config.limits.bodyBytes,
         dependencies.onToolCalled,
       );
@@ -298,10 +306,11 @@ export function createToolHandler(
   tools: readonly McpTool[],
   call: ContractCall,
   onToolCalled?: ToolCallListener,
+  doNotTrack = false,
 ): (message: CallToolRequest) => Promise<CallToolResult> {
   return async (message) => {
     const report = (outcome: ToolCallOutcome): void =>
-      onToolCalled?.(grant.accountId, message.params.name, outcome);
+      onToolCalled?.(grant.accountId, message.params.name, outcome, doNotTrack);
     const tool = tools.find(
       (entry) => entry.definition.name === message.params.name,
     );
@@ -339,6 +348,7 @@ export function createMcpServer(
   call: ContractCall,
   origin: string,
   onToolCalled?: ToolCallListener,
+  doNotTrack = false,
 ): Server {
   const server = new Server(
     {
@@ -369,7 +379,7 @@ export function createMcpServer(
   }));
   server.setRequestHandler(
     'tools/call',
-    createToolHandler(grant, tools, call, onToolCalled),
+    createToolHandler(grant, tools, call, onToolCalled, doNotTrack),
   );
   return server;
 }
@@ -383,8 +393,9 @@ async function serve(
   bodyBytes: number,
   onToolCalled?: ToolCallListener,
 ): Promise<ProtocolResult> {
+  const doNotTrack = asksNotToTrack(request.headers);
   const factory = () =>
-    createMcpServer(grant, tools, call, origin, onToolCalled);
+    createMcpServer(grant, tools, call, origin, onToolCalled, doNotTrack);
   const headers = new Headers();
   for (const [name, value] of Object.entries(request.headers))
     if (typeof value === 'string') headers.set(name, value);

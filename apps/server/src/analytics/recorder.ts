@@ -52,8 +52,12 @@ export type Analytics = {
     name: N,
     properties: AnalyticsProperties<N>,
   ): void;
-  /** Queues one server event that a table of events produced. */
-  record(context: CaptureContext, event: CaptureRequest): void;
+  /**
+   * Queues one server event that a table of events produced. A `key` names
+   * the fact once, so a replay of the same fact on any replica gets the same
+   * outgoing id and the service keeps one event.
+   */
+  record(context: CaptureContext, event: CaptureRequest, key?: string): void;
   /**
    * Checks and queues one event that a client sent. The client id of the
    * event makes its outgoing id, so a replay on any replica gets the same id
@@ -284,10 +288,17 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
       if (event === null) return;
       enqueue(context, event, randomUUID(), now().toISOString());
     },
-    record(context, request): void {
+    record(context, request, key): void {
       const event = checked(request.name, request.properties, 'server');
       if (event === null) return;
-      enqueue(context, event, randomUUID(), now().toISOString());
+      enqueue(
+        context,
+        event,
+        key === undefined
+          ? randomUUID()
+          : stableEventId(options.idKey, `fact:${context.accountId}:${key}`),
+        now().toISOString(),
+      );
     },
     ingest(context, name, properties, clientEventId): IngestOutcome {
       const event = checked(name, properties, 'client');
