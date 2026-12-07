@@ -1,6 +1,7 @@
 import type { Task } from '@notesapp/core';
 import { Menu, MoreIcon } from '@notesapp/ui';
 import { copyText } from '../../platform.ts';
+import { KeyHint } from '../../shell/key-hint.tsx';
 
 export function taskPath(workspaceId: string, list: string, taskId: string) {
   return '/w/' + workspaceId + '/tasks/' + list + '/' + taskId;
@@ -13,6 +14,7 @@ export function TaskActionMenu({
   row,
   copy,
   trash,
+  edit,
   addSource,
   reportLink,
 }: {
@@ -22,6 +24,7 @@ export function TaskActionMenu({
   row?: boolean;
   copy: () => void;
   trash: () => void;
+  edit?: (() => void) | undefined;
   addSource?: (() => void) | undefined;
   reportLink: (message: string) => void;
 }) {
@@ -33,6 +36,16 @@ export function TaskActionMenu({
       phoneSheet
       sheetTitle="Task actions"
       items={[
+        ...(edit && !readOnly
+          ? [
+              {
+                id: 'edit',
+                label: 'Edit',
+                hint: <KeyHint keys="F2" />,
+                onSelect: edit,
+              },
+            ]
+          : []),
         {
           id: 'link',
           label: 'Copy link to task',

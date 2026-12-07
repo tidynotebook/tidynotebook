@@ -44,10 +44,18 @@ the app shows where to find it.
 
 ## Change a task
 
+To change a task in the list, double-click it, press **F2** on it, or select
+**Edit** in its actions. The task opens in the same editor as a new task. Type
+words such as `tomorrow 5pm`, `p1` or `every Monday` to change the deadline,
+priority or repeat rule. Words that were already in the name stay part of the
+name. Press **Enter** to save or **Escape** to cancel. A click outside the
+editor saves the changes.
+
 Open its details to change the deadline or repeat rule. For a reminder, select
 **Add reminder**. Choose **Before the deadline** for a task that has a deadline
 time, or **At a time** for one occurrence. You can add more than one reminder.
-Press **Escape** or select the close button to close the details.
+Press **Escape**, select the close button, or click an empty part of the list
+to close the details.
 
 An app that creates a task through the API or MCP can attach a link to the
 place the task came from, such as an email or an issue. The details show it as

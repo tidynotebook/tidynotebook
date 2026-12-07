@@ -7,6 +7,11 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Added
+
+- Edit a task in the list: double-click it, press **F2**, or select **Edit** in its actions. Natural language input sets the deadline, priority, assignee and repeat rule, as for a new task.
+- Close the docked task details with a click on an empty part of the task list.
+
 ### Changed
 
 - Show the source link of a task as a **Source** row in the task details, with the site name and an external link icon. Edit or remove the link there, or add one with **Add source link** in the task actions.

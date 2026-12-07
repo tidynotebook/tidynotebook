@@ -61,6 +61,7 @@ import {
 } from './lists.ts';
 import { taskPath } from './action-menu.tsx';
 import { TaskListRow } from './task-list-row.tsx';
+import { closesDetails } from './details-dismiss.ts';
 import { TaskSortMenu } from './sort-menu.tsx';
 import { useTaskListSort } from './use-list-sort.ts';
 import { FirstNoteInvitation } from '../notes/first-note-invitation.tsx';
@@ -75,6 +76,9 @@ import {
 import { TaskCompletionToast } from './completion-toast.tsx';
 const TaskComposer = lazy(async () => ({
   default: (await import('./editor.tsx')).TaskComposer,
+}));
+const TaskInlineEditor = lazy(async () => ({
+  default: (await import('./editor.tsx')).TaskInlineEditor,
 }));
 const TaskDetails = lazy(async () => ({
   default: (await import('./details.tsx')).TaskDetails,
@@ -213,6 +217,18 @@ function TaskListContent({
     addButton.current?.focus();
   }, [adding]);
   const detailOpener = useRef<HTMLElement | null>(null);
+  const [editingRow, setEditingRow] = useState<string | null>(null);
+  const restoreRowFocus = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const key = restoreRowFocus.current;
+    if (editingRow !== null || key === null) return;
+    restoreRowFocus.current = null;
+    document
+      .querySelector<HTMLButtonElement>(
+        `[data-task-row="${CSS.escape(key)}"] button[data-task-list-row]`,
+      )
+      ?.focus();
+  }, [editingRow]);
   const completionContext = useMemo<TaskCompletionContext>(
     () => ({ intent: null, flush: null }),
     [location.key],
@@ -667,6 +683,9 @@ function TaskListContent({
           replace: !!requestedTask,
         });
     },
+    edit(task: Task) {
+      setEditingRow(task.workspaceId + task.id);
+    },
     copy: copyTask,
     trash: trashTask,
   };
@@ -674,6 +693,38 @@ function TaskListContent({
   useLayoutEffect(() => {
     actions.current = rowActions;
   });
+  const docked = !!selected && !side.drawer && !side.overlay;
+  const closeOnEmptyClick = useRef(closeDetails);
+  closeOnEmptyClick.current = closeDetails;
+  useEffect(() => {
+    if (!docked) return;
+    let press: { x: number; y: number } | null = null;
+    function down(event: PointerEvent) {
+      press =
+        event.button === 0 && event.isPrimary
+          ? { x: event.clientX, y: event.clientY }
+          : null;
+    }
+    function click(event: MouseEvent) {
+      const start = press;
+      press = null;
+      if (
+        !start ||
+        event.detail === 0 ||
+        Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4 ||
+        !(event.target instanceof Element) ||
+        !window.getSelection()?.isCollapsed
+      )
+        return;
+      if (closesDetails(event.target)) closeOnEmptyClick.current();
+    }
+    document.addEventListener('pointerdown', down, true);
+    document.addEventListener('click', click);
+    return () => {
+      document.removeEventListener('pointerdown', down, true);
+      document.removeEventListener('click', click);
+    };
+  }, [docked]);
   const details = selected ? (
     <TaskDetails
       list={list.id}
@@ -946,6 +997,59 @@ function TaskListContent({
                   const { task, completion } = item;
                   const phase = motionOf(item);
                   const leaving = phase === 'leaving';
+                  const rowKey = task.workspaceId + task.id;
+                  if (
+                    !completion &&
+                    editingRow === rowKey &&
+                    view.store &&
+                    !taskReadOnly(task)
+                  ) {
+                    const closeEditor = (restoreFocus: boolean) => {
+                      restoreRowFocus.current = restoreFocus ? rowKey : null;
+                      setEditingRow(null);
+                    };
+                    return (
+                      <Suspense
+                        key={rowKey}
+                        fallback={
+                          <LoadingState
+                            shape="list"
+                            rows={1}
+                            label="Loading task editor"
+                          />
+                        }
+                      >
+                        <TaskInlineEditor
+                          accountId={accountId}
+                          deviceId={view.store.deviceId}
+                          self={{
+                            accountId,
+                            name:
+                              view.account?.name || view.account?.email || 'Me',
+                            timeZone: view.zone,
+                          }}
+                          zone={view.zone}
+                          workspaceId={task.workspaceId}
+                          close={closeEditor}
+                          existing={{
+                            task,
+                            update: (fields, revision) =>
+                              update(
+                                task,
+                                {
+                                  kind: 'edit',
+                                  fields,
+                                  ...(fields.due !== undefined
+                                    ? { nextOccurrenceId: generateUUID() }
+                                    : {}),
+                                },
+                                revision,
+                              ),
+                          }}
+                        />
+                      </Suspense>
+                    );
+                  }
                   return (
                     <TaskRowMotion
                       key={task.workspaceId + (completion?.id ?? task.id)}

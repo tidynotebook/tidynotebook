@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import {
   floatingTimeAt,
   generateUUID,
+  type Task,
   type TaskMember,
   type TaskParseContext,
   type TaskPart,
@@ -13,6 +14,7 @@ import type {
   CreateTaskInput,
   TaskRepeat,
   TaskReminder,
+  UpdateTaskInput,
 } from '@notesapp/api-client';
 import {
   Button,
@@ -40,6 +42,18 @@ import { TaskDeadline } from './deadline.tsx';
 import { useTaskParser, localDateOrder } from './parser.ts';
 import { TaskTitleField } from './title-field.tsx';
 import { writableRepeat, type newTaskDestination } from './input.ts';
+import { taskEditFields, typedParts } from './inline-edit.ts';
+
+type EditFields = Extract<
+  UpdateTaskInput['command'],
+  { kind: 'edit' }
+>['fields'];
+
+/** The task that the editor changes in place of a new task. */
+type ExistingTask = {
+  task: Task;
+  update: (fields: EditFields, revision: number) => Promise<boolean>;
+};
 
 function TaskEditor({
   accountId,
@@ -53,6 +67,7 @@ function TaskEditor({
   created,
   save,
   close,
+  existing,
 }: {
   accountId: string;
   deviceId: string;
@@ -65,9 +80,11 @@ function TaskEditor({
   created: () => void;
   save: (workspace: string, body: CreateTaskInput) => Promise<void>;
   close: (restoreFocus: boolean) => void;
+  existing?: ExistingTask | undefined;
 }) {
-  const [line, setLine] = useState(initialTitle),
-    [description, setDescription] = useState('');
+  const original = existing?.task;
+  const [line, setLine] = useState(original?.title ?? initialTitle),
+    [description, setDescription] = useState(original?.description ?? '');
   const [date, setDate] = useState<string | null>(null),
     [time, setTime] = useState<string | null>(null),
     [assignee, setAssignee] = useState<string | null>(null),
@@ -85,13 +102,17 @@ function TaskEditor({
   const [manualRepeat, setRepeat] = useState<TaskRepeat | null | undefined>();
   const [occurrenceId] = useState(generateUUID);
   const [reminders, setReminders] = useState<TaskReminder[]>([]);
-  const [workspace, setWorkspace] = useState(workspaceId);
+  const [workspace, setWorkspace] = useState(
+    original?.workspaceId ?? workspaceId,
+  );
+  const [revision] = useState(original?.revision ?? 0);
   const directory = useTaskDirectory();
   const members = directory.get(workspace);
   const people = members?.length ? members : [self];
   const pressInsideEditor = useRef(false);
+  const finishOutside = useRef<() => void>(() => close(false));
   useEffect(() => {
-    if (line || description) return;
+    if (!existing && (line || description)) return;
     function startPress() {
       pressInsideEditor.current = false;
     }
@@ -104,7 +125,7 @@ function TaskEditor({
           event.target.closest('[aria-controls="task-line"], #task-add-notice')
         )
       )
-        close(false);
+        finishOutside.current();
     }
     // By click capture the target is fixed, and the form can close before a row navigates.
     document.addEventListener('pointerdown', startPress, true);
@@ -113,11 +134,11 @@ function TaskEditor({
       document.removeEventListener('pointerdown', startPress, true);
       document.removeEventListener('click', outside, true);
     };
-  }, [line, description, close]);
+  }, [existing, line, description, close]);
   const order = localDateOrder(instant);
   const selectedZone =
     people.find((member) => member.accountId === assignee)?.timeZone ?? zone;
-  const parsed = parser?.parseTaskInput(line, {
+  const parseContext: TaskParseContext = {
     instant,
     timeZone: selectedZone,
     dateOrder: order,
@@ -126,7 +147,17 @@ function TaskEditor({
       assignee === null
         ? people
         : people.map((member) => ({ ...member, timeZone: selectedZone })),
-  });
+  };
+  const typed = parser?.parseTaskInput(line, parseContext);
+  const parsed =
+    typed && parser && original
+      ? typedParts(
+          typed,
+          line,
+          parser.parseTaskInput(original.title, parseContext),
+          original.title,
+        )
+      : typed;
   const ambiguous = parsed?.issues.find(
     (issue) => issue.reason === 'ambiguous_member',
   );
@@ -136,13 +167,17 @@ function TaskEditor({
     repeat = parts.find((part) => part.kind === 'repeat');
   const word = (kind: 'date' | 'time' | 'assignee') =>
     parts.flatMap((part) => (part.kind === kind ? [part.value] : []))[0];
-  const timed = time ?? relative?.value.time ?? word('time') ?? '';
+  const parsedDay =
+    relative?.value.date ?? word('date') ?? repeat?.value.anchor;
+  const timed =
+    time ??
+    relative?.value.time ??
+    word('time') ??
+    (parsedDay ? '' : (original?.due?.time ?? ''));
   const day =
     date ??
-    relative?.value.date ??
-    word('date') ??
-    repeat?.value.anchor ??
-    (initialDate ||
+    parsedDay ??
+    ((original ? (original.due?.date ?? '') : initialDate) ||
       (timed
         ? floatingTimeAt(
             instant,
@@ -155,11 +190,19 @@ function TaskEditor({
     manualRepeat === undefined
       ? repeat
         ? writableRepeat(repeat.value)
-        : null
+        : original?.repeat
+          ? writableRepeat(original.repeat)
+          : null
       : manualRepeat;
   const level =
-    priority ?? parts.find((part) => part.kind === 'priority')?.value ?? 4;
-  const person = assignee ?? word('assignee') ?? accountId;
+    priority ??
+    parts.find((part) => part.kind === 'priority')?.value ??
+    original?.priority ??
+    4;
+  const person =
+    assignee ??
+    word('assignee') ??
+    (original ? (original.assigneeId ?? '') : accountId);
   const name = (id: string) =>
     taskMemberName(people.find((m) => m.accountId === id)?.name ?? 'You');
   const due = day ? { date: day, ...(timed ? { time: timed } : {}) } : null;
@@ -196,6 +239,7 @@ function TaskEditor({
   async function add() {
     if (!parsed || !canAdd) return;
     setFailure('');
+    if (existing) return saveChanges(existing, parsed.title, true);
     setBusy(true);
     try {
       const body: CreateTaskInput = {
@@ -228,7 +272,54 @@ function TaskEditor({
       setBusy(false);
     }
   }
+  async function saveChanges(
+    { task, update }: ExistingTask,
+    title: string,
+    restoreFocus: boolean,
+  ) {
+    if ((timed || repeatRule) && !day) {
+      setFailure('Set a deadline date.');
+      return;
+    }
+    if (!timed && task.reminders.some((r) => r.kind !== 'absolute')) {
+      setFailure('Set a deadline time for this reminder.');
+      return;
+    }
+    const fields = taskEditFields(task, {
+      title,
+      description,
+      due,
+      priority: level,
+      assigneeId: person || null,
+      repeat: repeatRule,
+    });
+    if (!fields) {
+      close(restoreFocus);
+      return;
+    }
+    setBusy(true);
+    try {
+      if (await update(fields, revision)) close(restoreFocus);
+      else setFailure('The task could not be saved on this device. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  finishOutside.current = () => {
+    if (!existing) close(false);
+    else if (!busy && parsed && canAdd) {
+      setFailure('');
+      void saveChanges(existing, parsed.title, false);
+    }
+  };
   const editor = useRef<HTMLFormElement>(null);
+  const placedCaret = useRef(false);
+  useEffect(() => {
+    const field = titleField.current;
+    if (!existing || placedCaret.current || !field) return;
+    placedCaret.current = true;
+    field.setSelectionRange(field.value.length, field.value.length);
+  });
   useEffect(() => {
     const root = editor.current;
     if (!root) return;
@@ -252,8 +343,8 @@ function TaskEditor({
   return (
     <Card
       as="form"
-      id="task-line"
-      aria-label="New task"
+      id={existing ? undefined : 'task-line'}
+      aria-label={existing ? 'Edit task' : 'New task'}
       ref={editor}
       className="data-text-focus:outline-offset-0 data-text-focus:outline-edge-line md:flex-row md:flex-wrap"
       onFocus={(event) => {
@@ -320,6 +411,7 @@ function TaskEditor({
     >
       <Stack gap={0.5} padX={3} padY={1} className="min-w-0 md:basis-full">
         <TaskTitleField
+          id={existing ? 'task-edit-title' : 'task-title'}
           field={titleField}
           line={line}
           parts={parts}
@@ -433,21 +525,23 @@ function TaskEditor({
             setPriority={setPriority}
             setAssignee={setAssignee}
           >
-            <ReminderButton
-              draft={{
-                reminders,
-                remove: (id) =>
-                  setReminders((values) => values.filter((r) => r.id !== id)),
-              }}
-              due={due}
-              zone={dueZone}
-              occurrenceId={occurrenceId}
-              save={async (reminder) =>
-                setReminders((values) => [...values, reminder])
-              }
-            />
+            {!existing && (
+              <ReminderButton
+                draft={{
+                  reminders,
+                  remove: (id) =>
+                    setReminders((values) => values.filter((r) => r.id !== id)),
+                }}
+                due={due}
+                zone={dueZone}
+                occurrenceId={occurrenceId}
+                save={async (reminder) =>
+                  setReminders((values) => [...values, reminder])
+                }
+              />
+            )}
           </TaskChoices>
-          {workspaces.length > 0 && (
+          {!existing && workspaces.length > 0 && (
             <Menu
               trigger="property"
               label={'Workspace, ' + workspaceName}
@@ -479,7 +573,7 @@ function TaskEditor({
           Cancel
         </Button>
         <Button type="submit" disabled={!canAdd}>
-          Add task
+          {existing ? 'Save' : 'Add task'}
         </Button>
       </Inline>
     </Card>
@@ -517,5 +611,24 @@ export function TaskComposer({
         )}
       </div>
     </Stack>
+  );
+}
+
+/** The editor of one task row, with the same input rules as a new task. */
+export function TaskInlineEditor(
+  props: Omit<
+    ComponentProps<typeof TaskEditor>,
+    'initialDate' | 'initialTitle' | 'workspaces' | 'created' | 'save'
+  > & { existing: ExistingTask },
+) {
+  return (
+    <TaskEditor
+      {...props}
+      initialDate=""
+      initialTitle=""
+      workspaces={[]}
+      created={() => undefined}
+      save={async () => undefined}
+    />
   );
 }

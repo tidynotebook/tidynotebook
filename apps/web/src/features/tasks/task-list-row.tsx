@@ -15,6 +15,7 @@ type RowActions = {
     trigger: HTMLButtonElement,
   ): Promise<boolean>;
   open(task: Task, opener: HTMLButtonElement): void;
+  edit(task: Task): void;
   copy(task: Task, opener: Element | null): Promise<void>;
   trash(task: Task, opener: Element | null): Promise<void>;
 };
@@ -55,6 +56,7 @@ export const TaskListRow = memo(function TaskListRow({
   reportLink: (message: string) => void;
 }) {
   const assigneeName = taskMemberName(assignee?.name ?? 'Assigned member');
+  const editable = !readOnly && !completion && task.state === 'open';
   function change(trigger: HTMLButtonElement) {
     if (canComplete) void actions.current.complete(task, completion, trigger);
   }
@@ -97,9 +99,15 @@ export const TaskListRow = memo(function TaskListRow({
           } else if (event.key === ' ' && !event.repeat) {
             event.preventDefault();
             change(event.currentTarget);
+          } else if (event.key === 'F2' && editable) {
+            event.preventDefault();
+            actions.current.edit(task);
           }
         }}
         onClick={(event) => actions.current.open(task, event.currentTarget)}
+        onDoubleClick={() => {
+          if (editable) actions.current.edit(task);
+        }}
       >
         <Stack gap={0.5} className="min-w-0">
           <span className="overflow-hidden text-ellipsis text-body text-strong">
@@ -133,6 +141,7 @@ export const TaskListRow = memo(function TaskListRow({
         readOnly={readOnly}
         copy={() => void actions.current.copy(task, document.activeElement)}
         trash={() => void actions.current.trash(task, document.activeElement)}
+        edit={editable ? () => actions.current.edit(task) : undefined}
         reportLink={reportLink}
       />
     </Inline>
