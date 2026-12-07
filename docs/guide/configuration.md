@@ -164,7 +164,7 @@ gives each of them a default value.
 | `NOTESAPP_UPLOAD_IDLE_TIMEOUT_MS` | The longest pause between two parts of an upload, in milliseconds. It must be shorter than the request timeout.                                          |
 | `NOTESAPP_RATE_LIMIT_WINDOW_S`    | The window of the attempt limit, in seconds. See the note below this table.                                                                              |
 | `NOTESAPP_RATE_LIMIT_MAX`         | How many attempts one client makes in one window.                                                                                                        |
-| `NOTESAPP_INGEST_RATE_LIMIT_MAX`  | How many batches of first-party client data, such as analytics events, one client address sends in one window. Compose gives 30.                         |
+| `NOTESAPP_INGEST_RATE_LIMIT_MAX`  | How many batches of first-party client data, such as analytics events, one client address, and also one account, sends in one window. Compose gives 30.  |
 | `NOTESAPP_SESSION_MAX_AGE_S`      | How long a session that nobody uses lasts, in seconds. A browser that uses its session keeps it longer, so a person who works every day stays signed in. |
 
 The attempt limit counts the attempts of one client at the screens and actions
