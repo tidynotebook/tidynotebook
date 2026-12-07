@@ -42,7 +42,7 @@ import { TaskDeadline } from './deadline.tsx';
 import { useTaskParser, localDateOrder } from './parser.ts';
 import { TaskTitleField } from './title-field.tsx';
 import { writableRepeat, type newTaskDestination } from './input.ts';
-import { taskEditFields, typedParts } from './inline-edit.ts';
+import { rollPastWeekday, taskEditFields, typedParts } from './inline-edit.ts';
 
 type EditFields = Extract<
   UpdateTaskInput['command'],
@@ -65,6 +65,8 @@ export type RowDraft = {
 /** The task that the editor changes in place of a new task. */
 type ExistingTask = {
   task: Task;
+  /** The time zone of the task in the list: its assignee's, or its creator's. */
+  zone: string;
   update: (fields: EditFields, revision: number) => Promise<boolean>;
   /**
    * Keeps the draft outside the editor, so a sync change that moves the row
@@ -193,9 +195,10 @@ function TaskEditor({
   }, [existing, line, description, close]);
   const order = localDateOrder(instant);
   const selectedZone =
-    people.find(
-      (member) => member.accountId === (assignee ?? original?.assigneeId),
-    )?.timeZone ?? zone;
+    assignee === null
+      ? (existing?.zone ?? zone)
+      : (people.find((member) => member.accountId === assignee)?.timeZone ??
+        zone);
   const parseContext: TaskParseContext = {
     instant,
     timeZone: selectedZone,
@@ -225,8 +228,24 @@ function TaskEditor({
     repeat = parts.find((part) => part.kind === 'repeat');
   const word = (kind: 'date' | 'time' | 'assignee') =>
     parts.flatMap((part) => (part.kind === kind ? [part.value] : []))[0];
+  const [datePart] = parts.flatMap((part) =>
+    part.kind === 'date' ? [part] : [],
+  );
+  const inheritedTime =
+    time === null && !relative && word('time') === undefined
+      ? original?.due?.time
+      : undefined;
   const parsedDay =
-    relative?.value.date ?? word('date') ?? repeat?.value.anchor;
+    relative?.value.date ??
+    (datePart && inheritedTime
+      ? rollPastWeekday(
+          line.slice(datePart.start, datePart.end),
+          datePart.value,
+          inheritedTime,
+          floatingTimeAt(instant, selectedZone),
+        )
+      : datePart?.value) ??
+    repeat?.value.anchor;
   const timed =
     time ?? relative?.value.time ?? word('time') ?? original?.due?.time ?? '';
   const day =
@@ -262,7 +281,10 @@ function TaskEditor({
     taskMemberName(people.find((m) => m.accountId === id)?.name ?? 'You');
   const due = day ? { date: day, ...(timed ? { time: timed } : {}) } : null;
   const dueZone =
-    people.find((member) => member.accountId === person)?.timeZone ?? zone;
+    existing && assignee === null && word('assignee') === undefined
+      ? existing.zone
+      : (people.find((member) => member.accountId === person)?.timeZone ??
+        zone);
   const workspaceName =
     workspaces.find((item) => item.id === workspace)?.name ?? 'Workspace';
   function changeTitle(value: string) {
@@ -340,8 +362,10 @@ function TaskEditor({
       setFailure('Set a deadline time for this reminder.');
       return;
     }
-    const fields = taskEditFields(original ?? task, {
-      title,
+    const base = original ?? task;
+    const fields = taskEditFields(base, {
+      // An untouched title is sent as saved, so a property edit leaves it.
+      title: line === base.title ? base.title : title,
       description,
       due,
       priority: level,
@@ -552,7 +576,9 @@ function TaskEditor({
         >
           <TaskDeadline
             due={due}
-            needsTime={reminders.some((r) => r.kind !== 'absolute')}
+            needsTime={(existing?.task.reminders ?? reminders).some(
+              (r) => r.kind !== 'absolute',
+            )}
             repeat={repeatRule}
             zone={dueZone}
             displayZone={zone}

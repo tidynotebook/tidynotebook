@@ -75,6 +75,7 @@ import {
 } from './completion-feedback.ts';
 import { TaskCompletionToast } from './completion-toast.tsx';
 import type { RowDraft } from './editor.tsx';
+import { editAnchor, keepEditedRow, type EditAnchor } from './edit-anchor.ts';
 const TaskComposer = lazy(async () => ({
   default: (await import('./editor.tsx')).TaskComposer,
 }));
@@ -108,6 +109,13 @@ function TaskRowMotion({
     </div>
   );
 }
+
+/** The key of an open row in the edit anchor; a completion is never edited. */
+const editRowKey = ({ task, completion }: TaskRow) =>
+  completion ? '' : task.workspaceId + task.id;
+
+/** A menu or a picker that is open over the page. */
+const openPopup = '[aria-haspopup][aria-expanded="true"], [role="menu"]';
 
 export function TasksView() {
   const params = useParams(),
@@ -219,6 +227,7 @@ function TaskListContent({
   }, [adding]);
   const detailOpener = useRef<HTMLElement | null>(null);
   const [editingRow, setEditingRow] = useState<string | null>(null);
+  const [editStart, setEditStart] = useState<EditAnchor<TaskRow> | null>(null);
   const rowDraft = useRef<{ key: string; draft: RowDraft } | null>(null);
   useEffect(() => {
     if (rowDraft.current?.key !== editingRow) rowDraft.current = null;
@@ -363,6 +372,11 @@ function TaskListContent({
       : listRows(tasksDuringCompletion(knownTasks, feedback.attempts));
   const today = floatingTimeAt(now, view.zone).date;
   const groups = groupTaskRows(list.id, rows, now, view.zone, view.zoneOf);
+  const shownGroups = keepEditedRow(
+    groups,
+    editingRow !== null && editStart?.key === editingRow ? editStart : null,
+    editRowKey,
+  );
   const openGroups =
     rows === openRows
       ? null
@@ -694,7 +708,14 @@ function TaskListContent({
     },
     opensSheet: () => !!side.drawer,
     edit(task: Task) {
-      setEditingRow(task.workspaceId + task.id);
+      const key = task.workspaceId + task.id;
+      // An open edit stays until Save or Cancel, so its draft is not lost.
+      if (editingRow !== null && editingRow !== key) {
+        document.getElementById('task-edit-title')?.focus();
+        return;
+      }
+      setEditStart(editAnchor(groups, key, editRowKey));
+      setEditingRow(key);
     },
     copy: copyTask,
     trash: trashTask,
@@ -710,8 +731,11 @@ function TaskListContent({
     if (!docked) return;
     let press: { x: number; y: number } | null = null;
     function down(event: PointerEvent) {
+      // The first press outside an open popup only closes the popup.
       press =
-        event.button === 0 && event.isPrimary
+        event.button === 0 &&
+        event.isPrimary &&
+        !document.querySelector(openPopup)
           ? { x: event.clientX, y: event.clientY }
           : null;
     }
@@ -960,9 +984,12 @@ function TaskListContent({
       {view.loading && (
         <LoadingState shape="list" rows={4} label="Loading tasks" />
       )}
-      {groups.length > 0 && (
-        <Stack gap={0} data-task-groups={groups[0]?.[0] ? 'sections' : 'rows'}>
-          {groups.map(([group, items]) => {
+      {shownGroups.length > 0 && (
+        <Stack
+          gap={0}
+          data-task-groups={shownGroups[0]?.[0] ? 'sections' : 'rows'}
+        >
+          {shownGroups.map(([group, items]) => {
             const motionOf = ({ task }: TaskRow) => {
               if (completedList) return undefined;
               const attempt = feedback.attempts.get(taskKey(task));
@@ -1023,7 +1050,9 @@ function TaskListContent({
                         : left
                           ? ''
                           : rowKey;
-                      setEditingRow(null);
+                      setEditingRow((current) =>
+                        current === rowKey ? null : current,
+                      );
                     };
                     return (
                       <Suspense
@@ -1050,6 +1079,7 @@ function TaskListContent({
                           close={closeEditor}
                           existing={{
                             task,
+                            zone: view.zoneOf(task),
                             draft: {
                               read: () =>
                                 rowDraft.current?.key === rowKey

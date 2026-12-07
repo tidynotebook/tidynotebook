@@ -1,4 +1,10 @@
-import type { Task, TaskFields } from '@notesapp/core';
+import {
+  addDays,
+  formatCalendarDate,
+  parseCalendarDate,
+  type Task,
+  type TaskFields,
+} from '@notesapp/core';
 import type { TaskDue, TaskRepeat } from '@notesapp/api-client';
 import { writableRepeat } from './input.ts';
 
@@ -59,33 +65,79 @@ type Parse<P extends Range & { readonly kind: string }, I extends Range> = {
   readonly issues: readonly I[];
 };
 
+/** Longer lines compare by their common prefix and suffix only. */
+const alignLimit = 250_000;
+
+/**
+ * For each character of `before`, its place in `after` when a longest common
+ * subsequence keeps it, or -1. Lines past the limit keep only their common
+ * prefix and suffix.
+ */
+function alignment(before: string, after: string): Int32Array {
+  const n = before.length,
+    m = after.length;
+  const place = new Int32Array(n).fill(-1);
+  if (n * m > alignLimit) {
+    let prefix = 0;
+    while (prefix < Math.min(n, m) && before[prefix] === after[prefix]) {
+      place[prefix] = prefix;
+      prefix += 1;
+    }
+    for (
+      let suffix = 1;
+      suffix <= Math.min(n, m) - prefix &&
+      before[n - suffix] === after[m - suffix];
+      suffix += 1
+    )
+      place[n - suffix] = m - suffix;
+    return place;
+  }
+  const lengths = new Int32Array((n + 1) * (m + 1));
+  for (let a = n - 1; a >= 0; a -= 1)
+    for (let b = m - 1; b >= 0; b -= 1)
+      lengths[a * (m + 1) + b] =
+        before[a] === after[b]
+          ? (lengths[(a + 1) * (m + 1) + b + 1] ?? 0) + 1
+          : Math.max(
+              lengths[(a + 1) * (m + 1) + b] ?? 0,
+              lengths[a * (m + 1) + b + 1] ?? 0,
+            );
+  let a = 0,
+    b = 0;
+  while (a < n && b < m) {
+    if (before[a] === after[b]) {
+      place[a] = b;
+      a += 1;
+      b += 1;
+    } else if (
+      (lengths[(a + 1) * (m + 1) + b] ?? 0) >=
+      (lengths[a * (m + 1) + b + 1] ?? 0)
+    )
+      a += 1;
+    else b += 1;
+  }
+  return place;
+}
+
 /**
  * The ranges of `base` in `baseLine` that the edit left unchanged, at their
- * place in `line`. The edit is the text between the common prefix and the
- * common suffix.
+ * place in `line`. A range is unchanged when every character keeps its place
+ * next to its neighbours, even when the person changed other parts of the
+ * line.
  */
 function unchanged(
   base: readonly Range[],
   line: string,
   baseLine: string,
 ): Range[] {
-  const shortest = Math.min(line.length, baseLine.length);
-  let prefix = 0;
-  while (prefix < shortest && line[prefix] === baseLine[prefix]) prefix += 1;
-  let suffix = 0;
-  while (
-    suffix < shortest - prefix &&
-    line[line.length - 1 - suffix] === baseLine[baseLine.length - 1 - suffix]
-  )
-    suffix += 1;
-  const shift = line.length - baseLine.length;
-  return base.flatMap((range) =>
-    range.end <= prefix
-      ? [{ start: range.start, end: range.end }]
-      : range.start >= baseLine.length - suffix
-        ? [{ start: range.start + shift, end: range.end + shift }]
-        : [],
-  );
+  const place = alignment(baseLine, line);
+  return base.flatMap((range) => {
+    const start = place[range.start] ?? -1;
+    if (start < 0) return [];
+    for (let index = range.start + 1; index < range.end; index += 1)
+      if (place[index] !== start + index - range.start) return [];
+    return [{ start, end: start + range.end - range.start }];
+  });
 }
 
 /**
@@ -119,4 +171,23 @@ export function typedParts<
       ),
   );
   return literal.length ? parse(line, literal) : first;
+}
+
+const weekdayPhrase = /^(?:this\s+)?(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*$/i;
+
+/**
+ * The date of a typed weekday with the deadline time that the task keeps. On
+ * that weekday, after the time, the deadline moves on a week, as it does
+ * for a weekday typed with a time.
+ */
+export function rollPastWeekday(
+  text: string,
+  date: string,
+  time: string,
+  now: { readonly date: string; readonly time: string },
+): string {
+  if (!weekdayPhrase.test(text.trim()) || date !== now.date || time > now.time)
+    return date;
+  const day = parseCalendarDate(date);
+  return day ? formatCalendarDate(addDays(day, 7)) : date;
 }

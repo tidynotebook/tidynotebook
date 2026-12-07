@@ -7,6 +7,7 @@ import {
   type TaskParseContext,
 } from '@notesapp/core';
 import {
+  rollPastWeekday,
   taskEditFields,
   typedParts,
   type TaskRowFields,
@@ -136,5 +137,36 @@ await test('a typed word before a saved word of the same kind is a new part', ()
   assert.deepEqual(
     extended.parts.map((part) => part.kind),
     ['date'],
+  );
+});
+
+await test('a saved word stays title text when the person changes text on both sides', () => {
+  const saved = 'Call tomorrow';
+  const parsed = typedParts(parse, 'Please Call tomorrow now', saved);
+  assert.equal(parsed.title, 'Please Call tomorrow now');
+  assert.deepEqual(parsed.parts, []);
+});
+
+await test('a typed weekday with a kept time that passed moves on a week', () => {
+  const now = { date: '2026-12-04', time: '18:00' };
+  assert.equal(
+    rollPastWeekday('this Friday', '2026-12-04', '17:00', now),
+    '2026-12-11',
+  );
+  assert.equal(
+    rollPastWeekday('Friday', '2026-12-04', '18:00', now),
+    '2026-12-11',
+  );
+  assert.equal(
+    rollPastWeekday('Friday', '2026-12-04', '19:00', now),
+    '2026-12-04',
+  );
+  assert.equal(
+    rollPastWeekday('next Friday', '2026-12-11', '17:00', now),
+    '2026-12-11',
+  );
+  assert.equal(
+    rollPastWeekday('today', '2026-12-04', '17:00', now),
+    '2026-12-04',
   );
 });
