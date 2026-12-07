@@ -14,7 +14,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
-- Draw the edge of the side region in the same colour as the other frame edges.
+- Draw the edges of the sidebar and the side region with the line colour, so they stay visible on light themes such as Gruvbox.
 - Pad the hover background of the task name and description in the task details.
 - Close the docked task details with **Escape**.
 
