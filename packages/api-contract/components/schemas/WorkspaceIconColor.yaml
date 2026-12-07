@@ -1,0 +1,12 @@
+type: string
+description: >-
+  Colour of a workspace mark. Each value is a colour token of the theme, with
+  a light and a dark value. `neutral` is the plain surface colour.
+enum:
+  - neutral
+  - violet
+  - blue
+  - amber
+  - rose
+  - green
+  - indigo

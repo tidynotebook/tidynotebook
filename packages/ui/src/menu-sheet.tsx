@@ -16,6 +16,13 @@ import {
 import { menuButtons, MenuRow, type MenuItem } from './menu-row.tsx';
 import { Divider, Inset, Stack } from './primitives.tsx';
 import { Region } from './scroll-region.tsx';
+import { isComposingKey } from './composition.ts';
+import { filterMenuItems, type MenuSearch } from './menu-search.ts';
+import {
+  MenuSearchField,
+  MenuSearchStatus,
+  onMenuSearchKey,
+} from './menu-search-field.tsx';
 
 export default function MenuSheet({
   id,
@@ -23,6 +30,7 @@ export default function MenuSheet({
   items,
   pinned,
   header,
+  search,
   information,
   onClose,
 }: {
@@ -31,6 +39,7 @@ export default function MenuSheet({
   readonly items: readonly MenuItem[];
   readonly pinned: readonly MenuItem[];
   readonly header?: ReactNode;
+  readonly search?: MenuSearch | undefined;
   readonly information?: ReactNode;
   readonly onClose: (restoreFocus: boolean) => void;
 }): ReactNode {
@@ -44,7 +53,11 @@ export default function MenuSheet({
   if (current.navigation !== navigation) setNavigation(current.navigation);
   const { submenu } = current;
   const title = submenu?.label ?? label;
-  const choices = submenu?.submenu ?? items;
+  const [query, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+  const searching = search !== undefined && submenu === undefined;
+  const choices =
+    submenu?.submenu ?? (searching ? filterMenuItems(items, query) : items);
   const actions = submenu ? [] : pinned;
   const leadingSlot = [...choices, ...actions].some(
     (item) => item.icon !== undefined,
@@ -76,8 +89,25 @@ export default function MenuSheet({
   const pointer = () => setShowFocus(false);
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {
     setShowFocus(true);
+    if (event.target === searchRef.current) return;
+    if (
+      searching &&
+      query !== '' &&
+      event.key === 'Escape' &&
+      !isComposingKey(event.nativeEvent)
+    ) {
+      event.preventDefault();
+      setQuery('');
+      searchRef.current?.focus();
+      return;
+    }
     const buttons = menuButtons(event.currentTarget);
     const index = buttons.findIndex((button) => button === event.target);
+    if (searching && index === 0 && event.key === 'ArrowUp') {
+      event.preventDefault();
+      searchRef.current?.focus();
+      return;
+    }
     const next = menuSheetKeyIndex(event.key, index, buttons.length);
     if (next < 0) return;
     event.preventDefault();
@@ -97,11 +127,36 @@ export default function MenuSheet({
         ref={menu}
         role="menu"
         aria-labelledby={id + '-title'}
+        // The Dialog closes on Escape before this list reads it. A query
+        // marks the list as a local popup, so the first Escape clears it.
+        data-dialog-escape={searching && query !== '' ? 'local' : undefined}
         className="min-h-0"
         tabIndex={-1}
         onPointerDown={pointer}
         onKeyDown={keys}
       >
+        {searching ? (
+          <Inset padX={{ fine: 2, coarse: 3 }} padY={1} role="presentation">
+            <MenuSearchField
+              id={id}
+              search={search}
+              query={query}
+              inputRef={searchRef}
+              onQuery={setQuery}
+              onKeyDown={(event) =>
+                onMenuSearchKey(event, {
+                  rows: menu,
+                  query,
+                  onQuery: setQuery,
+                  runFirst: () => {
+                    const first = choices.find((item) => !item.disabled);
+                    if (first) run(first);
+                  },
+                })
+              }
+            />
+          </Inset>
+        ) : null}
         <Region pad={1}>
           {submenu === undefined && header !== undefined ? (
             <Inset padX={{ fine: 2, coarse: 3 }} padY={1}>
@@ -124,6 +179,13 @@ export default function MenuSheet({
               />
             </Fragment>
           ))}
+          {searching ? (
+            <MenuSearchStatus
+              search={search}
+              query={query}
+              empty={choices.length === 0}
+            />
+          ) : null}
         </Region>
         {actions.length === 0 ? null : (
           <Region

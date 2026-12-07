@@ -424,10 +424,19 @@ export function rowClassName(
     readonly inset?: boolean | undefined;
     readonly interactive?: boolean | undefined;
     readonly danger?: boolean | undefined;
+    /**
+     * Keeps the body weight on a marked row. A list whose mark follows the
+     * pointer or the arrow keys, such as the command palette, changes the
+     * mark on every move, and a heavier weight changed the width of the
+     * text and the height of a row that wraps.
+     */
+    readonly steadyWeight?: boolean | undefined;
     readonly className?: string | undefined;
   } = {},
 ): string {
   const marked = options.selected === true || options.current === true;
+  const weight =
+    marked && options.steadyWeight !== true ? 'text-label' : 'text-body';
   const interactive = options.interactive ?? true;
   // A row with a tone keeps that tone in every state, so the mark and the
   // hover of a toned row change the fill alone. One colour utility for one
@@ -454,7 +463,7 @@ export function rowClassName(
       : 'disabled:cursor-not-allowed disabled:text-muted disabled:hover:bg-transparent disabled:hover:text-muted'
     : '';
   return [
-    `${options.layout === false ? '' : 'ui-tree-row flex items-center gap-2 rounded-md coarse:rounded-lg ' + rowPadding[options.density ?? 'compact'] + ' ' + (options.flush === true || options.contentEdge ? 'px-0' : 'px-2 narrow-coarse:px-3')} ${marked ? 'text-label' : 'text-body'} ${colour} no-underline ${transitionSurface}`,
+    `${options.layout === false ? '' : 'ui-tree-row flex items-center gap-2 rounded-md coarse:rounded-lg ' + rowPadding[options.density ?? 'compact'] + ' ' + (options.flush === true || options.contentEdge ? 'px-0' : 'px-2 narrow-coarse:px-3')} ${weight} ${colour} no-underline ${transitionSurface}`,
     options.contentEdge ? contentEdgeRowClassName : '',
     options.divider
       ? 'relative after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:border-t after:border-edge-subtle last:after:hidden'
