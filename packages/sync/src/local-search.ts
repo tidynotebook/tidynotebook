@@ -116,6 +116,8 @@ export type ReadableCache = {
   readonly parses: () => number;
   /** The cached readable text of a file, or `null` when it holds none. */
   readonly cached: (file: LocalSearchFile) => string | null;
+  /** True when the cache holds this text of the file. It keeps the order. */
+  readonly holds: (file: LocalSearchFile) => boolean;
   /** Parses one note and keeps its readable text. */
   readonly read: (file: LocalSearchFile) => string;
 };
@@ -138,6 +140,7 @@ export function createReadableCache(
       entries.set(key, entry);
       return entry.text;
     },
+    holds: (file) => entries.get(keyOf(file))?.source === file.text,
     read: (file) => {
       parses += 1;
       const title = noteTitle(file.path);
