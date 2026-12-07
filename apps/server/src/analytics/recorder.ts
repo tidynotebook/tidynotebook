@@ -65,9 +65,16 @@ export type Analytics = {
   /**
    * Queues one server event that a table of events produced. A `key` names
    * the fact once, so a replay of the same fact on any replica gets the same
-   * outgoing id and the service keeps one event.
+   * outgoing id and the service keeps one event. A caller that made the key
+   * from a clock reading gives the same reading as `at`, so the key and the
+   * event time cannot fall in different periods.
    */
-  record(context: CaptureContext, event: CaptureRequest, key?: string): void;
+  record(
+    context: CaptureContext,
+    event: CaptureRequest,
+    key?: string,
+    at?: Date,
+  ): void;
   /**
    * Checks and queues one event that a client sent. The client id of the
    * event makes its outgoing id, and the client time of the event is its
@@ -388,7 +395,7 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
       if (event === null) return;
       enqueue(context, event, randomUUID(), now().toISOString());
     },
-    record(context, request, key): void {
+    record(context, request, key, at): void {
       const event = checked(request.name, request.properties, 'server');
       if (event === null) return;
       enqueue(
@@ -397,7 +404,7 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
         key === undefined
           ? randomUUID()
           : stableEventId(options.idKey, `fact:${context.accountId}:${key}`),
-        now().toISOString(),
+        (at ?? now()).toISOString(),
       );
     },
     ingest(

@@ -27,6 +27,7 @@ type Call = {
   context: CaptureContext;
   value: unknown;
   key?: string | undefined;
+  at?: Date | undefined;
 };
 
 function fakeAnalytics(): { analytics: Analytics; calls: Call[] } {
@@ -37,8 +38,8 @@ function fakeAnalytics(): { analytics: Analytics; calls: Call[] } {
     capture: (context, name, properties) => {
       calls.push({ kind: 'capture', context, value: { name, properties } });
     },
-    record: (context, event, key) => {
-      calls.push({ kind: 'record', context, value: event, key });
+    record: (context, event, key, at) => {
+      calls.push({ kind: 'record', context, value: event, key, at });
     },
     markActive: (context, client) => {
       calls.push({ kind: 'active', context, value: client });
@@ -250,6 +251,21 @@ await test('a note edit is reported once per note and hour, with one id on every
     name: 'note.edited',
     properties: { client: 'web' },
   });
+});
+
+await test('the hour key and the time of a note edit come from one clock reading', () => {
+  const answer = { status: 200, mediaType: 'application/json', body: {} };
+  const update = request({}, {}, { workspaceId: 'w1', fileId: 'n1' });
+  const readings = [3_599_999, 3_600_000];
+  const fake = fakeAnalytics();
+  const observe = analyticsObserver(fake.analytics, {
+    actorOf: () => resolved(),
+    now: () => readings.shift() ?? 7_200_000,
+  });
+  observe('updateFile', update, answer);
+  const edit = fake.calls.find((call) => call.kind === 'record');
+  assert.equal(edit?.key, 'edit:w1:n1:0');
+  assert.equal(edit?.at?.getTime(), 3_599_999);
 });
 
 await test('an installation with analytics off observes nothing', () => {

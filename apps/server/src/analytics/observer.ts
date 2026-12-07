@@ -94,7 +94,8 @@ export function analyticsObserver<R extends ObservedRequest>(
         key === null ? undefined : `${id}:${key}:${String(index)}`,
       );
     });
-    const hour = Math.floor(now() / 3_600_000);
+    const nowMs = now();
+    const hour = Math.floor(nowMs / 3_600_000);
     if (edits.size > 50_000) edits.clear();
     const workspace = typeof workspaceId === 'string' ? workspaceId : '';
     for (const fileId of editedNotes(id, facts)) {
@@ -108,6 +109,7 @@ export function analyticsObserver<R extends ObservedRequest>(
         context,
         { name: 'note.edited', properties: { client } },
         `edit:${workspace}:${fileId}:${String(hour)}`,
+        new Date(nowMs),
       );
     }
   };
