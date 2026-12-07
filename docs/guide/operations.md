@@ -69,6 +69,10 @@ a connection from that network that carries no edge proof. Every other request
 gets the answer of an unknown address. A request from that network with no
 edge proof also needs no proof for the other operations.
 
+Name only the network of your own services. Do not name a range that holds the
+address from which the platform edge connects to the application. A caller
+that skips the edge would then count as internal.
+
 ### The TLS profile
 
 The Compose file has an optional Caddy service in the `tls` profile. It ends
