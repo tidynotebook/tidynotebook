@@ -97,10 +97,9 @@ To try a daily note, open the calendar view of the sidebar and select
 **Open today's note**, or use the same action in Search. Return to that action to open the same note today.
 
 To link notes, type `[[` in a note and select a note from the list.
-To start with saved text, select **From template** beside note creation.
-Choose a template, read its preview, then select **Create note**. With no
-templates, select **Create a template** and write a note in the stated template
-folder. No sample text is added without your choice.
+To reuse saved text, open a note, open **Search** and select **Insert from
+template**. With no templates, the palette offers **New template**. No sample
+text is added without your choice.
 
 To find body text, write a phrase such as `blue umbrella` in a note. Open
 **Search**, check the workspace name, and type that phrase. Search shows a

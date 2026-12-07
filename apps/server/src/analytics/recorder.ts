@@ -44,6 +44,15 @@ export type CaptureRequest = {
 
 export type IngestOutcome = 'accepted' | 'dropped';
 
+/** The oldest client event that the recorder takes. */
+export const clientEventMaxAgeMs = 24 * 60 * 60 * 1000;
+
+/**
+ * How far ahead of the server a client clock may be. A later time is the
+ * time of a wrong clock, and the event takes the time of the server.
+ */
+export const clientClockSkewMs = 10 * 60 * 1000;
+
 export type Analytics = {
   /** The policy that the client must follow, or `null` when analytics is off. */
   readonly policy: AnalyticsPolicy | null;
@@ -60,14 +69,16 @@ export type Analytics = {
   record(context: CaptureContext, event: CaptureRequest, key?: string): void;
   /**
    * Checks and queues one event that a client sent. The client id of the
-   * event makes its outgoing id, so a replay on any replica gets the same id
-   * and the service keeps one event.
+   * event makes its outgoing id, and the client time of the event is its
+   * outgoing time, so a replay on any replica and on any day gets the same
+   * id and time, and the service keeps one event.
    */
   ingest(
     context: CaptureContext,
     name: string,
     properties: unknown,
     clientEventId: string,
+    happenedAt: string,
   ): IngestOutcome;
   /** Queues `account.active` once per account and UTC day in this process. */
   markActive(context: CaptureContext, client: ActiveClient): void;
@@ -124,6 +135,27 @@ type Pending = {
   readonly attempts: number;
 };
 
+/** Answers the work, or refuses when the signal aborts first. */
+function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(new Error('Aborted.'));
+  return new Promise<T>((resolve, reject) => {
+    const abort = (): void => {
+      reject(new Error('Aborted.'));
+    };
+    signal.addEventListener('abort', abort, { once: true });
+    work.then(
+      (value) => {
+        signal.removeEventListener('abort', abort);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', abort);
+        reject(error instanceof Error ? error : new Error('Failed.'));
+      },
+    );
+  });
+}
+
 export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
   const now = options.now ?? (() => new Date());
   const batchSize = options.batchSize ?? 50;
@@ -136,10 +168,14 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
   const stop = new AbortController();
   let running: Promise<void> | null = null;
   let closed = false;
+  /** The events of the attempt that runs now. They keep their place in the bound. */
+  let sending = 0;
 
+  /** Every event that the recorder holds: queued, sending, or waiting to retry. */
   function waiting(): number {
     return (
       queue.length +
+      sending +
       retries.reduce((total, pending) => total + pending.items.length, 0)
     );
   }
@@ -233,36 +269,59 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
   /**
    * One send attempt. It reads the current choice of each account first, so
    * an account that turned analytics off since the event was queued, or
-   * since the last failed attempt, sends nothing.
+   * since the last failed attempt, sends nothing. The events stay counted
+   * while the attempt runs, so a batch that comes back for a retry has its
+   * room. Shutdown cuts the consent read and the delivery at its deadline.
    */
   async function attempt(pending: Pending): Promise<void> {
-    let permitted: ReadonlySet<string>;
+    sending += pending.items.length;
+    let failure: {
+      readonly pending: Pending;
+      readonly reason: string;
+      readonly retry: boolean;
+    } | null = null;
     try {
-      permitted = await options.allowed([
-        ...new Set(pending.items.map((item) => item.accountId)),
-      ]);
-    } catch {
-      failed(pending, 'consent_unknown', true);
-      return;
-    }
-    const items = pending.items.filter((item) => permitted.has(item.accountId));
-    if (items.length === 0) return;
-    try {
-      await options.sink.send(items.map(outgoing), stop.signal);
-    } catch (error) {
-      failed(
-        { items, attempts: pending.attempts },
-        error instanceof SinkError ? error.reason : 'unknown',
-        error instanceof SinkError ? error.retry : true,
+      let permitted: ReadonlySet<string>;
+      try {
+        permitted = await untilAborted(
+          options.allowed([
+            ...new Set(pending.items.map((item) => item.accountId)),
+          ]),
+          stop.signal,
+        );
+      } catch {
+        failure = { pending, reason: 'consent_unknown', retry: true };
+        return;
+      }
+      const items = pending.items.filter((item) =>
+        permitted.has(item.accountId),
       );
+      if (items.length === 0) return;
+      try {
+        await options.sink.send(items.map(outgoing), stop.signal);
+      } catch (error) {
+        failure = {
+          pending: { items, attempts: pending.attempts },
+          reason: error instanceof SinkError ? error.reason : 'unknown',
+          retry: error instanceof SinkError ? error.retry : true,
+        };
+      }
+    } finally {
+      sending -= pending.items.length;
+      if (failure !== null) {
+        if (stop.signal.aborted) drop('closed', failure.pending.items.length);
+        else failed(failure.pending, failure.reason, failure.retry);
+      }
     }
   }
 
   async function flushOnce(): Promise<void> {
-    const waitingRetries = retries.splice(0);
-    for (const pending of waitingRetries) {
-      if (stop.signal.aborted) drop('closed', pending.items.length);
-      else await attempt(pending);
+    // A batch that fails in this run waits for the next run.
+    let due = retries.length;
+    while (due > 0 && !stop.signal.aborted) {
+      due -= 1;
+      const pending = retries.shift();
+      if (pending !== undefined) await attempt(pending);
     }
     while (queue.length > 0 && !stop.signal.aborted)
       await attempt({ items: queue.splice(0, batchSize), attempts: 0 });
@@ -300,9 +359,22 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
         now().toISOString(),
       );
     },
-    ingest(context, name, properties, clientEventId): IngestOutcome {
+    ingest(
+      context,
+      name,
+      properties,
+      clientEventId,
+      happenedAt,
+    ): IngestOutcome {
       const event = checked(name, properties, 'client');
       if (event === null) return 'dropped';
+      const current = now();
+      const happened = Date.parse(happenedAt);
+      if (
+        !Number.isFinite(happened) ||
+        happened < current.getTime() - clientEventMaxAgeMs
+      )
+        return 'dropped';
       return enqueue(
         context,
         event,
@@ -310,7 +382,9 @@ export function createAnalyticsRecorder(options: RecorderOptions): Analytics {
           options.idKey,
           `client:${context.accountId}:${clientEventId}`,
         ),
-        now().toISOString(),
+        happened > current.getTime() + clientClockSkewMs
+          ? current.toISOString()
+          : new Date(happened).toISOString(),
       );
     },
     markActive(context, client): void {

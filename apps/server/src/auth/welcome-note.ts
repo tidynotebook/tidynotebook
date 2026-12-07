@@ -22,7 +22,7 @@ Select **New note** to start with a blank note. Start with a Markdown heading
 to give it a name. The app saves your changes as you write.
 
 - Type \`[[\` and select a note to link to it.
-- Select **From template** on **All notes** to preview and reuse saved text.
+- Open **Search** and select **Insert from template** to reuse saved text.
 - In **Calendar**, select **Open today's note** to write or add to today's note.
 - Open **Search** (Ctrl or Cmd and P) to find words inside your notes.
 `;
