@@ -16,9 +16,12 @@ await test('a source link opens only a web address', () => {
 });
 
 await test('the source host leaves out www', () => {
-  assert.equal(sourceHost(new URL('https://www.example.com/x')), 'example.com');
-  assert.equal(
-    sourceHost(new URL('https://mail.google.com/')),
-    'mail.google.com',
-  );
+  for (const [link, host] of [
+    ['https://www.example.com/x', 'example.com'],
+    ['https://mail.google.com/', 'mail.google.com'],
+  ] as const) {
+    const address = sourceAddress(link);
+    assert.ok(address);
+    assert.equal(sourceHost(address), host);
+  }
 });
