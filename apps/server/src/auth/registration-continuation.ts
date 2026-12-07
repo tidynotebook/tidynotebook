@@ -32,11 +32,23 @@ function userIndexOf(userId: string): string {
 
 const proofPattern = /^[A-Za-z0-9_-]{43}$/;
 
+/** Whether a host name names this computer, which no other host reaches. */
+function loopbackHost(hostname: string): boolean {
+  return (
+    hostname === 'localhost' ||
+    hostname.endsWith('.localhost') ||
+    hostname === '[::1]' ||
+    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(hostname)
+  );
+}
+
 /**
- * The cookie of the proof. Over HTTPS it has the `__Host-` prefix, so the
- * browser takes it only from this exact host, with `Path=/` and no `Domain`,
- * and a sibling host cannot plant one. A cookie of an older name counts as
- * absent.
+ * The cookie of the proof, or `null` when this origin cannot keep one safe.
+ * Over HTTPS it has the `__Host-` prefix, so the browser takes it only from
+ * this exact host, with `Path=/` and no `Domain`, and a sibling host cannot
+ * plant one. A cookie of an older name counts as absent. A named host over
+ * plain HTTP gets no cookie, so a link always asks for a password there. A
+ * loopback host keeps the cookie for a local installation.
  */
 function continuationCookie(ctx: GenericEndpointContext) {
   const made = ctx.context.createAuthCookie('registration_continuation', {
@@ -47,6 +59,8 @@ function continuationCookie(ctx: GenericEndpointContext) {
   });
   const { domain: _domain, ...attributes } = made.attributes;
   const secure = attributes.secure === true;
+  if (!secure && !loopbackHost(new URL(ctx.context.baseURL).hostname))
+    return null;
   return {
     name: secure ? `__Host-${made.name.replace(/^__Secure-/, '')}` : made.name,
     attributes: { ...attributes, path: '/' },
@@ -69,6 +83,7 @@ export function registrationContinuationPlugin() {
           );
           // Every accepted signup, including a known address, does the same
           // storage and cookie work. The public answer cannot expose existence.
+          // An empty user names a proof that no verification matches.
           await ctx.context.internalAdapter.createVerificationValue({
             identifier: identifierOf(proof),
             value: userId,
@@ -81,7 +96,8 @@ export function registrationContinuationPlugin() {
             value: identifierOf(proof),
             expiresAt,
           });
-          ctx.setCookie(cookie.name, proof, cookie.attributes);
+          if (cookie !== null)
+            ctx.setCookie(cookie.name, proof, cookie.attributes);
           return ctx.json({ accepted: true });
         },
       ),
@@ -90,7 +106,9 @@ export function registrationContinuationPlugin() {
       checkRegistrationContinuation: createAuthEndpoint(
         { method: 'POST' },
         async (ctx) => {
-          const proof = ctx.getCookie(continuationCookie(ctx).name);
+          const cookie = continuationCookie(ctx);
+          if (cookie === null) return ctx.json({ matches: false });
+          const proof = ctx.getCookie(cookie.name);
           const userId = ctx.headers?.get(verifiedRegistrationUserHeader);
           if (!proof || !proofPattern.test(proof) || !userId)
             return ctx.json({ matches: false });
@@ -110,6 +128,7 @@ export function registrationContinuationPlugin() {
         { method: 'POST' },
         async (ctx) => {
           const cookie = continuationCookie(ctx);
+          if (cookie === null) return ctx.json({ signedIn: false });
           const proof = ctx.getCookie(cookie.name);
           const userId = ctx.headers?.get(verifiedRegistrationUserHeader);
           if (!proof || !proofPattern.test(proof) || !userId)

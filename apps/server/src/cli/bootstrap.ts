@@ -13,6 +13,7 @@
 import process from 'node:process';
 import {
   createDocumentService,
+  openCoordination,
   openIdentityStore,
   openWorkspaceStore,
 } from '@notesapp/storage-server';
@@ -58,6 +59,9 @@ export async function bootstrapOwner(
     createDocumentService(),
     { poolSize: 2 },
   );
+  const coordination = openCoordination(input.config.databaseUrl, {
+    poolSize: 1,
+  });
   // The command starts no session, so the hook refuses every one.
   let auth: AuthHandle | undefined;
   try {
@@ -71,13 +75,18 @@ export async function bootstrapOwner(
     // The check above runs outside the write, so it can only report early.
     // The registration function decides: it takes the installation lock and
     // makes the first account only while no account exists.
-    const made = await registerIdentity(auth.auth, identity, {
-      email: input.email,
-      name: input.name,
-      password: input.password,
-      ground: { kind: 'first-run' },
-      newAccount: input.config.accounts,
-    });
+    const made = await registerIdentity(
+      auth.auth,
+      identity,
+      {
+        email: input.email,
+        name: input.name,
+        password: input.password,
+        ground: { kind: 'first-run' },
+        newAccount: input.config.accounts,
+      },
+      (key, run) => coordination.runSerialized(key, run),
+    );
     if (!made.ok)
       throw new Error(
         made.error.code === 'password_breached'
@@ -103,6 +112,7 @@ export async function bootstrapOwner(
     };
   } finally {
     await auth?.close();
+    await coordination.close();
     await content.close();
     await identity.close();
   }

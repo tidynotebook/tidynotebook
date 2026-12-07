@@ -30922,12 +30922,10 @@ export const operations: readonly OperationEntry[] = [
             "pattern": "^[A-Za-z0-9_.-]+$"
           },
           "password": {
-            "allOf": [
-              {
-                "$ref": "https://notesapp.invalid/contract-definitions#/$defs/Password"
-              }
-            ],
-            "description": "A new password for the account. It replaces the password of the sign-up. A browser that did not start the sign-up must give it."
+            "type": "string",
+            "writeOnly": true,
+            "maxLength": 4096,
+            "description": "A new password for the account. It replaces the password of the sign-up. A browser that did not start the sign-up must give it. A password outside the bounds of a new password gets the same answer as no password."
           }
         }
       },

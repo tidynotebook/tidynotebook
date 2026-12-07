@@ -32,7 +32,7 @@
  *   * SMTP password recovery when a transport is configured, and the operator
  *     recovery command when none is.
  */
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { betterAuth, type BetterAuthPlugin } from 'better-auth';
 import {
@@ -790,10 +790,53 @@ export function breachGuard(
       : options.breachQuery;
   return async (password) => {
     if (query === null) return false;
+    const answers = recentBreachAnswers(query);
+    const key = createHmac('sha256', breachAnswerKey)
+      .update(password)
+      .digest('base64url');
+    const now = Date.now();
+    const known = answers.get(key);
+    if (known !== undefined && known.until > now) return known.breached;
     const outcome = await checkBreach(password, query);
     if (outcome === 'unavailable') options.onBreachUnavailable?.();
-    return outcome === 'breached';
+    const breached = outcome === 'breached';
+    answers.delete(key);
+    answers.set(key, { breached, until: now + breachAnswerMs });
+    while (answers.size > breachAnswerLimit) {
+      const oldest = answers.keys().next();
+      if (oldest.done === true) break;
+      answers.delete(oldest.value);
+    }
+    return breached;
   };
+}
+
+/**
+ * A sign-up asks the breach service before it reads the address, and the
+ * library asks again when it makes the identity user. The second question
+ * reads this short-lived answer, so only the first one takes the time of the
+ * service and the time of the answer does not show the branch. The key is a
+ * keyed digest, so the memory holds no password.
+ */
+const breachAnswerMs = 30_000;
+const breachAnswerLimit = 1024;
+const breachAnswerKey = randomBytes(32);
+const breachAnswers = new WeakMap<
+  RangeQuery,
+  Map<string, { readonly breached: boolean; readonly until: number }>
+>();
+
+function recentBreachAnswers(
+  query: RangeQuery,
+): Map<string, { readonly breached: boolean; readonly until: number }> {
+  const found = breachAnswers.get(query);
+  if (found !== undefined) return found;
+  const made = new Map<
+    string,
+    { readonly breached: boolean; readonly until: number }
+  >();
+  breachAnswers.set(query, made);
+  return made;
 }
 
 /** One Better Auth instance and the pool it owns. */

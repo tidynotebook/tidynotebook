@@ -78,17 +78,22 @@ function suffixOf(password: string): string {
 
 /** Registers the first account with one password. */
 function registerWith(password: string, email: string) {
-  return registerIdentity(auth.auth, identity, {
-    email,
-    name: email,
-    password,
-    ground: { kind: 'first-run' },
-    newAccount: {
-      limitBytes: defaultAccountLimitBytes,
-      standing: 'active',
-      removeAfterSeconds: null,
+  return registerIdentity(
+    auth.auth,
+    identity,
+    {
+      email,
+      name: email,
+      password,
+      ground: { kind: 'first-run' },
+      newAccount: {
+        limitBytes: defaultAccountLimitBytes,
+        standing: 'active',
+        removeAfterSeconds: null,
+      },
     },
-  });
+    (_key, run) => run(),
+  );
 }
 
 /** Whether an identity user of one address exists. */

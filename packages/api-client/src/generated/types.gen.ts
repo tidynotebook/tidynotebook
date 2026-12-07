@@ -516,10 +516,6 @@ export type AddressVerificationInput = {
      * The token of the verification link.
      */
     token: string;
-    /**
-     * A new password for the account. It replaces the password of the sign-up. A browser that did not start the sign-up must give it.
-     */
-    password?: unknown;
 };
 
 /**
@@ -4580,9 +4576,9 @@ export type AddressVerificationInputWritable = {
      */
     token: string;
     /**
-     * A new password for the account. It replaces the password of the sign-up. A browser that did not start the sign-up must give it.
+     * A new password for the account. It replaces the password of the sign-up. A browser that did not start the sign-up must give it. A password outside the bounds of a new password gets the same answer as no password.
      */
-    password?: Password;
+    password?: string;
 };
 
 /**

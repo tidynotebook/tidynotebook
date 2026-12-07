@@ -180,16 +180,8 @@ await test('an installation with every part opens registration', async () => {
   assert.equal(opened.data?.registrationPolicy, 'open');
 });
 
-await test('a sign-up needs consent, and the new account keeps it', async () => {
-  const email = `consent-${randomUUID()}@notes.invalid`;
-  const password = 'consent-password-12345';
-  const refused = await signUpAccount({
-    headers: origin,
-    body: { email, password, proof: await proof() },
-  });
-  assert.equal(responseOf(refused.response).status, 409);
-  assert.equal(memberOf(refused.error, 'code'), 'consent_required');
-  assert.equal(sent.filter((message) => message.to === email).length, 0);
+/** Signs up with consent, and answers the cookies of the sign-up browser and the link. */
+async function signUpWithConsent(email: string, password: string) {
   const taken = await signUpAccount({
     headers: origin,
     body: {
@@ -204,11 +196,14 @@ await test('a sign-up needs consent, and the new account keeps it', async () => 
     .filter((message) => message.to === email)
     .flatMap((message) => message.text.split('\n'))
     .find((line) => line.includes('/verify#'));
-  const verified = await verifyAddress({
-    headers: origin,
-    body: { token: new URL(link ?? 'http://x/').hash.slice(1), password },
-  });
-  assert.equal(responseOf(verified.response).status, 200);
+  return {
+    browser: cookieHeader(responseOf(taken.response).headers.getSetCookie()),
+    token: new URL(link ?? 'http://x/').hash.slice(1),
+  };
+}
+
+/** The account of one address after a sign-in with its password. */
+async function accountAfterSignIn(email: string, password: string) {
   const signed = await signInWithPassword({
     headers: origin,
     body: { email, password },
@@ -217,11 +212,47 @@ await test('a sign-up needs consent, and the new account keeps it', async () => 
     ...origin,
     cookie: cookieHeader(responseOf(signed.response).headers.getSetCookie()),
   };
-  const account = await getAccount({ headers });
-  assert.equal(account.data?.consentRequired, false);
-  assert.deepEqual(await storedConsent(account.data?.accountId ?? ''), [
+  return (await getAccount({ headers })).data;
+}
+
+await test('a sign-up needs consent, and the new account keeps it', async () => {
+  const email = `consent-${randomUUID()}@notes.invalid`;
+  const password = 'consent-password-12345';
+  const refused = await signUpAccount({
+    headers: origin,
+    body: { email, password, proof: await proof() },
+  });
+  assert.equal(responseOf(refused.response).status, 409);
+  assert.equal(memberOf(refused.error, 'code'), 'consent_required');
+  assert.equal(sent.filter((message) => message.to === email).length, 0);
+  const { browser, token } = await signUpWithConsent(email, password);
+  const verified = await verifyAddress({
+    headers: { ...origin, cookie: browser },
+    body: { token },
+  });
+  assert.equal(responseOf(verified.response).status, 200);
+  const account = await accountAfterSignIn(email, password);
+  assert.equal(account?.consentRequired, false);
+  assert.deepEqual(await storedConsent(account?.accountId ?? ''), [
     { terms_version: 't1', privacy_version: 'p1' },
   ]);
+});
+
+await test('a link opened in another browser asks for consent at the first sign-in', async () => {
+  const email = `consent-other-${randomUUID()}@notes.invalid`;
+  const password = 'consent-other-password-12345';
+  const { token } = await signUpWithConsent(
+    email,
+    'consent-sign-up-password-1',
+  );
+  const verified = await verifyAddress({
+    headers: origin,
+    body: { token, password },
+  });
+  assert.equal(responseOf(verified.response).status, 200);
+  const account = await accountAfterSignIn(email, password);
+  assert.equal(account?.consentRequired, true);
+  assert.deepEqual(await storedConsent(account?.accountId ?? ''), []);
 });
 
 await test('an invited person accepts the documents, and the account keeps it', async () => {

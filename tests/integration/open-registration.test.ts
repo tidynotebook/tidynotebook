@@ -564,12 +564,56 @@ await test('a password that sign-in would refuse as too long is asked again', as
     headers: origin,
     body: { token, password: '\u{1F600}'.repeat(300) },
   });
+  assert.equal(responseOf(asked.response).status, 409);
   assert.equal(problemCode(asked.error), 'verification_password_required');
+  // The handler, not the contract, refuses a password of the wrong length, so
+  // every length gets the same answer as no password.
+  for (const password of ['a'.repeat(14), 'a'.repeat(513)]) {
+    const refused = await verifyAddress({
+      headers: origin,
+      body: { token, password },
+    });
+    assert.equal(responseOf(refused.response).status, 409);
+    assert.equal(problemCode(refused.error), 'verification_password_required');
+  }
   const verified = await verifyAddress({
     headers: origin,
     body: { token, password: 'link-chosen-password-1234567' },
   });
   assert.deepEqual(verified.data, { email });
+});
+
+await test('a sign-up password of the wrong length gets one answer for every address', async () => {
+  const known = `long-known-${randomUUID()}@notes.invalid`;
+  await signUp(known, 'sign-up-chosen-password-123');
+  assert.deepEqual(
+    (
+      await verifyAddress({
+        headers: origin,
+        body: {
+          token: lastToken(known),
+          password: 'link-chosen-password-1234567',
+        },
+      })
+    ).data,
+    { email: known },
+  );
+  const fresh = `long-new-${randomUUID()}@notes.invalid`;
+  const before = sent.length;
+  // 300 characters outside the basic plane pass the contract and are too long
+  // for the library.
+  const answers = await Promise.all(
+    [known, fresh].map(async (email) => {
+      const taken = await signUp(email, '\u{1F600}'.repeat(300));
+      return {
+        status: responseOf(taken.response).status,
+        code: problemCode(taken.error),
+      };
+    }),
+  );
+  assert.deepEqual(answers[0], answers[1]);
+  assert.equal(answers[0]?.status, 400);
+  assert.equal(sent.length, before);
 });
 
 await test('a used challenge makes no second account, and a forged one none', async () => {
@@ -826,6 +870,20 @@ async function sessionCount(email: string): Promise<number> {
   }
 }
 
+/** The browser proofs that name the identity user of one address. */
+async function continuationProofs(email: string): Promise<number> {
+  const db = await openSession(database.migrationUrl);
+  try {
+    const result = await db.query<{ count: string }>(
+      "select count(*)::text as count from auth_verification v join auth_user u on u.id = v.value where v.identifier like 'notesapp-registration:%' and u.email = $1",
+      [email],
+    );
+    return Number(result[0]?.count ?? '-1');
+  } finally {
+    await db.close();
+  }
+}
+
 await test('the signup browser continues once after verification without storing its password', async () => {
   await setPolicy('open');
   const email = `continue-${randomUUID()}@notes.invalid`;
@@ -1055,26 +1113,42 @@ await test('the normal disabled-account session hook also refuses automatic cont
     cookie: cookieHeader(responseOf(signup.response).headers.getSetCookie()),
   };
   const token = lastToken(email);
-  assert.deepEqual(
-    (
-      await verifyAddress({
-        headers: origin,
-        body: { token, password: 'continue-password-123456' },
-      })
-    ).data,
-    { email },
-  );
+  // The account is disabled as the verification makes it, so the browser of
+  // the sign-up reaches the session step with a disabled account.
   const db = await openSession(database.migrationUrl);
   try {
-    await db.query(
-      "update accounts set state = 'disabled' where id = (select account_id from account_identities where auth_user_id = (select id from auth_user where email = $1))",
-      [email],
-    );
+    await db.query(`
+      create function disable_new_account() returns trigger
+      language plpgsql as $$
+      begin
+        new.state := 'disabled';
+        return new;
+      end;
+      $$;
+    `);
+    await db.query(`
+      create trigger disable_new_account before insert on accounts
+      for each row execute function disable_new_account();
+    `);
   } finally {
     await db.close();
   }
-  const verified = await verifyAddress({ headers: browser, body: { token } });
+  let verified;
+  try {
+    verified = await verifyAddress({ headers: browser, body: { token } });
+  } finally {
+    const cleanup = await openSession(database.migrationUrl);
+    try {
+      await cleanup.query('drop trigger disable_new_account on accounts');
+      await cleanup.query('drop function disable_new_account()');
+    } finally {
+      await cleanup.close();
+    }
+  }
   assert.deepEqual(verified.data, { email });
+  // The proof is used up, so the continuation reached the session step, and
+  // the session hook refused the disabled account there.
+  assert.equal(await continuationProofs(email), 0);
   assert.equal(await sessionCount(email), 0);
   const replay = await verifyAddress({ headers: browser, body: { token } });
   assert.deepEqual(replay.data, { email });
@@ -1218,6 +1292,35 @@ await test('production continuation cookies are secure and internal calls have n
     });
   } finally {
     await secure.close();
+  }
+  const plain = await createAuth(
+    loadServerConfig({
+      ...environment(database.runtimeUrl, database.authUrl, storageRoot),
+      NOTESAPP_ORIGIN: 'http://notes.example.test',
+    }),
+    { mail: null, allowSignUp: false, sessionAllowed: async () => false },
+  );
+  try {
+    const userId = randomUUID();
+    const response = await plain.auth.api.beginRegistrationContinuation({
+      headers: new Headers({ 'x-notesapp-pending-registration-user': userId }),
+      asResponse: true,
+    });
+    // A named host over plain HTTP keeps no proof, so a link asks for a
+    // password there.
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.headers.getSetCookie(), []);
+    assert.deepEqual(
+      await plain.auth.api.checkRegistrationContinuation({
+        headers: new Headers({
+          cookie: `better-auth.registration_continuation=${'a'.repeat(43)}`,
+          'x-notesapp-verified-registration-user': userId,
+        }),
+      }),
+      { matches: false },
+    );
+  } finally {
+    await plain.close();
   }
   for (const path of [
     'beginRegistrationContinuation',

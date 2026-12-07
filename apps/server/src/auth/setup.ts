@@ -17,10 +17,19 @@ import type {
   NewAccountSettings,
   WelcomeNoteStore,
 } from '@notesapp/core';
-import { consentMatches, readInvitation, verifyActor } from '@notesapp/core';
+import {
+  consentMatches,
+  passwordProblem,
+  readInvitation,
+  verifyActor,
+} from '@notesapp/core';
 import type { IdentityStoreHandle } from '@notesapp/storage-server';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
-import { DomainProblemError, ForbiddenError } from '../plugins/problem.ts';
+import {
+  DomainProblemError,
+  ForbiddenError,
+  RequestContractError,
+} from '../plugins/problem.ts';
 import { readProperty } from '../values.ts';
 import { requireWriteOrigin } from './actor.ts';
 import { createServerLogger } from '../logging.ts';
@@ -152,13 +161,18 @@ export function createSetupHandlers(
         throw new ForbiddenError('The first account already exists.');
       const email = text(request.body, 'email');
       const password = text(request.body, 'password');
-      const made = await registerIdentity(auth, identity, {
-        email,
-        name: email,
-        password,
-        ground: { kind: 'first-run' },
-        newAccount: dependencies.newAccount,
-      });
+      const made = await registerIdentity(
+        auth,
+        identity,
+        {
+          email,
+          name: email,
+          password,
+          ground: { kind: 'first-run' },
+          newAccount: dependencies.newAccount,
+        },
+        open.serialize,
+      );
       if (!made.ok) {
         if (made.error.code === 'password_breached')
           throw new DomainProblemError(made.error);
@@ -214,13 +228,18 @@ export function createSetupHandlers(
           fileIds: [],
         });
       const name = readProperty(request.body, 'name');
-      const made = await registerIdentity(auth, identity, {
-        email: address.value,
-        name: typeof name === 'string' && name !== '' ? name : address.value,
-        password,
-        ground: { kind: 'invitation', tokenDigest: digest },
-        newAccount: dependencies.newAccount,
-      });
+      const made = await registerIdentity(
+        auth,
+        identity,
+        {
+          email: address.value,
+          name: typeof name === 'string' && name !== '' ? name : address.value,
+          password,
+          ground: { kind: 'invitation', tokenDigest: digest },
+          newAccount: dependencies.newAccount,
+        },
+        open.serialize,
+      );
       if (!made.ok) {
         if (
           made.error.code === 'password_breached' ||
@@ -262,29 +281,48 @@ export function createSetupHandlers(
       requireWriteOrigin(servedOrigins, request);
       const name = readProperty(request.body, 'name');
       const proof = readProperty(request.body, 'proof');
-      const taken = await signUpOpen(open, {
-        email: text(request.body, 'email'),
-        password: text(request.body, 'password'),
-        name: typeof name === 'string' && name !== '' ? name : null,
-        proof: {
-          challenge: text(proof, 'challenge'),
-          solution: text(proof, 'solution'),
+      const password = text(request.body, 'password');
+      // The contract counts characters and the library counts code units, so
+      // a password of many emoji passes one and fails the other. It is refused
+      // here, before the address is read, with the same answer for every
+      // address.
+      if (passwordProblem(password) !== null)
+        throw new RequestContractError('body', [
+          { path: '/password', message: 'use 15 to 512 characters' },
+        ]);
+      const failure = () =>
+        createServerLogger(request.log)
+          .bind({ requestId: request.id })
+          .emit('auth.failed', { source: 'better-auth' });
+      let cookies: readonly string[] = [];
+      const taken = await signUpOpen(
+        open,
+        {
+          email: text(request.body, 'email'),
+          password,
+          name: typeof name === 'string' && name !== '' ? name : null,
+          proof: {
+            challenge: text(proof, 'challenge'),
+            solution: text(proof, 'solution'),
+          },
+          consent: consentOf(request.body),
         },
-        consent: consentOf(request.body),
-      });
-      if (!taken.ok) throw new DomainProblemError(taken.error);
-      const headers = toRequestHeaders(request);
-      headers.set(pendingRegistrationUserHeader, taken.value ?? '');
-      const continuation = await tryRegistrationContinuation(
-        () =>
-          auth.api.beginRegistrationContinuation({ headers, asResponse: true }),
-        () =>
-          createServerLogger(request.log)
-            .bind({ requestId: request.id })
-            .emit('auth.failed', { source: 'better-auth' }),
+        async (authUserId) => {
+          const headers = toRequestHeaders(request);
+          headers.set(pendingRegistrationUserHeader, authUserId ?? '');
+          const continuation = await tryRegistrationContinuation(
+            () =>
+              auth.api.beginRegistrationContinuation({
+                headers,
+                asResponse: true,
+              }),
+            failure,
+          );
+          cookies = continuation?.cookies ?? [];
+        },
       );
-      if (continuation !== null && continuation.cookies.length > 0)
-        reply.header('set-cookie', continuation.cookies);
+      if (!taken.ok) throw new DomainProblemError(taken.error);
+      if (cookies.length > 0) reply.header('set-cookie', [...cookies]);
       return {
         status: 202,
         mediaType: jsonMediaType,

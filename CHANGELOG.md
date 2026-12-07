@@ -10,10 +10,12 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Changed
 
 - A verification link that opens in a different browser than the sign-up asks for the password of the account. The browser of the sign-up then signs in with that password.
+- After a verification link opens in a different browser, the first sign-in asks the person to accept the current terms and privacy notice.
 
 ### Operator changes
 
 - Do not run this version beside an older one for the verification step. An older server does not ask for the password, and an older page cannot show the new password step. Update every server, then reload open sign-up pages.
+- An installation that serves a host name over plain HTTP always asks for the password at a verification link. Serve it over HTTPS to let the browser of the sign-up continue without the password step. A loopback address such as `localhost` keeps the direct step.
 
 ## 0.35.12 - 2026-12-08
 
