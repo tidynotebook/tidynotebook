@@ -17,6 +17,7 @@
  * closed. Every pool of this server comes from here, so no pool can forget
  * either rule.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import pg from 'pg';
 import { parseIntoClientConfig } from 'pg-connection-string';
 import {
@@ -38,6 +39,7 @@ import {
   untrackPool,
   type CheckoutOutcome,
   type PoolName,
+  type QueryFaultKind,
 } from './pool-observer.ts';
 
 const connectionFailures = new WeakSet<Error>();
@@ -358,7 +360,19 @@ class DeadlineClient extends pg.Client {
     cleanup: DeadlineCleanup | undefined,
   ): void {
     let expired = false;
-    const ended = poolObserver().queryStart(this.#poolName, queryVerb(args[0]));
+    // The driver answers on the socket of the connection, so its callback
+    // runs in the context of the request that opened the connection. The
+    // report runs in the context of the request that sent this query.
+    const inCaller = AsyncLocalStorage.snapshot();
+    const started = poolObserver().queryStart(
+      this.#poolName,
+      queryVerb(args[0]),
+    );
+    const ended = (fault: QueryFaultKind | null): void => {
+      inCaller(() => {
+        started(fault);
+      });
+    };
     const cancel =
       timeoutMs === 0
         ? undefined
@@ -523,10 +537,15 @@ class ClosingPool extends pg.Pool {
   override connect(callback?: ConnectCallback): Promise<pg.PoolClient> | void {
     const started = performance.now();
     const queued = this.idleCount === 0 && this.totalCount >= this.#max;
+    // A queued checkout ends when another request releases its client, so
+    // the report goes back to the context of this caller.
+    const inCaller = AsyncLocalStorage.snapshot();
     const report = (outcome: CheckoutOutcome): void => {
       const waitMs = performance.now() - started;
       recordCheckout(this.#name, waitMs, outcome, queued);
-      poolObserver().checkout(this.#name, waitMs, outcome);
+      inCaller(() => {
+        poolObserver().checkout(this.#name, waitMs, outcome);
+      });
     };
     if (callback === undefined)
       return super.connect().then(

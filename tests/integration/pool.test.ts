@@ -7,6 +7,7 @@
  * pool open their pool there, so this file drives each of them too.
  */
 import assert from 'node:assert/strict';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { EventEmitter, once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -27,6 +28,7 @@ import {
   openPool,
   openWorkspaceStore,
   runtimeRole,
+  setPoolObserver,
 } from '@notesapp/storage-server';
 import {
   createDisposableDatabase,
@@ -646,6 +648,83 @@ await test('every pool of the server survives the end of its idle connections', 
     await auth.end();
     await content.close();
     await identity.close();
+  }
+});
+
+await test('a report of a reused connection names the request that used it', async () => {
+  // One client serves both requests. Its socket belongs to the first one,
+  // and the driver answers there, so a report without the caller's context
+  // would name the first request.
+  const requests = new AsyncLocalStorage<string>();
+  const reports: { kind: string; request: string | undefined }[] = [];
+  setPoolObserver({
+    checkout: () => {
+      reports.push({ kind: 'checkout', request: requests.getStore() });
+    },
+    queryStart: () => (fault) => {
+      reports.push({
+        kind: fault ?? 'ok',
+        request: requests.getStore(),
+      });
+    },
+  });
+  const pool = openPool({
+    connectionString: database.runtimeUrl,
+    poolName: 'identity',
+    max: 1,
+  });
+  try {
+    const held = await requests.run('first', () => pool.connect());
+    await requests.run('first', () => held.query('select 1'));
+    const waiting = requests.run('second', () => pool.connect());
+    held.release();
+    const client = await waiting;
+    reports.length = 0;
+    await requests.run('second', () =>
+      assert.rejects(client.query('select 1 / 0')),
+    );
+    client.release();
+    assert.deepEqual(reports, [{ kind: 'other', request: 'second' }]);
+    reports.length = 0;
+    await requests.run('third', () =>
+      assert.rejects(pool.query('select 1 / 0')),
+    );
+    assert.deepEqual(
+      reports.map((report) => report.request),
+      reports.map(() => 'third'),
+    );
+    assert.deepEqual(
+      reports.map((report) => report.kind),
+      ['checkout', 'other'],
+    );
+  } finally {
+    setPoolObserver(null);
+    await pool.end();
+  }
+});
+
+await test('a queued checkout reports in the context of its caller', async () => {
+  const requests = new AsyncLocalStorage<string>();
+  const checkouts: (string | undefined)[] = [];
+  setPoolObserver({
+    checkout: () => checkouts.push(requests.getStore()),
+    queryStart: () => () => {},
+  });
+  const pool = openPool({
+    connectionString: database.runtimeUrl,
+    poolName: 'identity',
+    max: 1,
+  });
+  try {
+    const held = await requests.run('first', () => pool.connect());
+    const waiting = requests.run('second', () => pool.connect());
+    // The release of the first request hands its client to the second.
+    held.release();
+    (await waiting).release();
+    assert.deepEqual(checkouts, ['first', 'second']);
+  } finally {
+    setPoolObserver(null);
+    await pool.end();
   }
 });
 
