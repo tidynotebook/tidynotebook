@@ -119,6 +119,7 @@ function preferencesBody(
     usageAnalytics: preferences.usageAnalytics,
     usageAnalyticsPeriod:
       preferences.usageAnalyticsPeriod ?? analyticsConsentPeriod(null),
+    startView: preferences.startView,
     tasks: preferences.tasks,
     themes: preferences.themes.map((theme) => ({
       themeId: theme.themeId,

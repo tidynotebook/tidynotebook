@@ -72,6 +72,7 @@ export function readCachedAccount(source: string): Account | null {
     const themeFamily = readProperty(row['preferences'], 'themeFamily');
     const spellCheck = readProperty(row['preferences'], 'spellCheck');
     const usageAnalytics = readProperty(row['preferences'], 'usageAnalytics');
+    const startView = readProperty(row['preferences'], 'startView');
     const listSorts = readProperty(
       readProperty(row['preferences'], 'tasks'),
       'listSorts',
@@ -118,6 +119,12 @@ export function readCachedAccount(source: string): Account | null {
         // It counts as no until the next read of the account answers it, so
         // a cache can never send an event that the account refused.
         usageAnalytics: usageAnalytics === true,
+        startView:
+          startView === 'tasks' ||
+          startView === 'daily-note' ||
+          startView === 'notes'
+            ? startView
+            : null,
         // Each cached theme passes the reader of a theme file again (0143).
         themes: cachedThemes(readProperty(row['preferences'], 'themes')),
         ...(isTaskListSorts(listSorts) && {

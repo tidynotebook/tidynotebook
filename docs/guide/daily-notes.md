@@ -38,13 +38,14 @@ today has an edge around it.
 Open **Settings** and go to **Daily notes**. The settings apply to the open
 workspace, and they follow your account to every device.
 
+To open the note of today when the app opens, open **Settings**, go to
+**General** and set **Open first** to **Today's daily note**. This choice
+belongs to your account and applies in every workspace.
+
 - **Template** is a note whose text a new daily note starts with. The text is
   copied once, when the daily note is made. A later change to the template does
   not change the daily notes that already exist. Select **No template** to start
   each daily note empty.
-- **Open today's note when the app opens** opens the note of today each time the
-  app starts on the note list. If you open the app with the address of a note or
-  of another page, that page opens instead.
 - **Folder** is the folder that holds the daily notes. Leave it empty to keep
   them at the top of the workspace.
 - **Name format** is the name of each daily note, written with date tokens. The

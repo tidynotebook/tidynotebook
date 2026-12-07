@@ -46,6 +46,15 @@ properties:
     maxItems: 20
     items:
       $ref: './ImportedTheme.yaml'
+  startView:
+    oneOf:
+      - $ref: './StartView.yaml'
+      - type: 'null'
+    readOnly: true
+    description: >-
+      The stored start view of the account. Null means no choice yet: the
+      client opens the daily note when the old daily note setting of the
+      workspace asks for it, and Today otherwise.
   tasks:
     allOf:
       - $ref: './TaskPreferences.yaml'

@@ -1,0 +1,8 @@
+type: string
+description: >-
+  The page that opens when the app opens. The value tasks opens Today,
+  daily-note opens the daily note of today, and notes opens All notes.
+enum:
+  - tasks
+  - daily-note
+  - notes
