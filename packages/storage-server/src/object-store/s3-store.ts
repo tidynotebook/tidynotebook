@@ -43,7 +43,6 @@ import {
   type Part,
   UploadPartCommand,
 } from '@aws-sdk/client-s3';
-import { OperationalError } from '@notesapp/core';
 import { createHash, randomUUID } from 'node:crypto';
 import { s3CallKind, type ObjectCallCounter } from './calls.ts';
 import { exactLength } from './exact-length.ts';
@@ -190,7 +189,10 @@ const temporaryS3Names = new Set([
   'ServiceUnavailableException',
 ]);
 
+class UnconfirmedMultipartAbort extends Error {}
+
 export function isTemporaryObjectError(error: unknown): boolean {
+  if (error instanceof UnconfirmedMultipartAbort) return true;
   if (error instanceof S3ServiceException) {
     const status = error.$metadata.httpStatusCode ?? 0;
     return (
@@ -359,8 +361,7 @@ export function openS3ObjectStore(
         throw error;
       }
     }
-    throw new OperationalError(
-      'unavailable',
+    throw new UnconfirmedMultipartAbort(
       'The object store still holds parts of the aborted upload.',
     );
   }
