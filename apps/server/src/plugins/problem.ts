@@ -467,6 +467,16 @@ export class ImportIncompleteError extends Error {
   }
 }
 
+export class ImportStateError extends Error {
+  readonly reason: 'import_retained' | 'import_replaced';
+
+  constructor(cause: unknown, reason: ImportStateError['reason']) {
+    super('The server knows the state of the import archive.', { cause });
+    this.name = 'ImportStateError';
+    this.reason = reason;
+  }
+}
+
 /**
  * What a person reads when the grammar refuses one note of an import.
  *
@@ -535,13 +545,11 @@ export class ExportPartChangedError extends Error {
  */
 export class DomainProblemError extends Error {
   readonly domain: DomainError;
-  readonly reason: 'import_retained' | undefined;
 
-  constructor(error: DomainError, reason?: 'import_retained') {
+  constructor(error: DomainError) {
     super(domainTitles[error.code]);
     this.name = 'DomainProblemError';
     this.domain = error;
-    this.reason = reason;
   }
 }
 
@@ -942,6 +950,8 @@ export function classifyError(error: unknown): {
   limit?: UsageLimit;
   freePlaces?: number;
 } {
+  if (error instanceof ImportStateError)
+    return { ...classifyError(error.cause), reason: error.reason };
   if (error instanceof LegalDocumentUnfinishedError)
     return {
       status: 422,
@@ -973,7 +983,6 @@ export function classifyError(error: unknown): {
       code: mapped.code,
       detail: domainTitles[error.domain.code],
       issues: [],
-      ...(error.reason === undefined ? {} : { reason: error.reason }),
       ...(error.domain.fileIds.length > 0
         ? { fileIds: error.domain.fileIds }
         : {}),

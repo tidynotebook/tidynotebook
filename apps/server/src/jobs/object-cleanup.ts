@@ -29,14 +29,16 @@ const archiveActivityWaitMs = 10_000;
 const archiveActivityReadMs = 30_000;
 const archiveActivityConcurrency = 4;
 const archiveScanEntries = 100;
-const archiveDeletesInFlight = new Set<string>();
 // Older replicas publish activity when a part finishes. Leave an hour for an
 // in-flight part before treating storage that has reached its expiry as idle.
 const archiveInactivityMs = stagingLifetimeMs + 60 * 60 * 1000;
 
 export type ArchiveDeleteQueue = Pick<
   CoordinationHandle,
-  'dueArchiveDeletes' | 'finishArchiveDelete' | 'retryArchiveDelete'
+  | 'dueArchiveDeletes'
+  | 'withArchiveDeleteClaim'
+  | 'finishArchiveDelete'
+  | 'retryArchiveDelete'
 > &
   Partial<
     Pick<
@@ -81,6 +83,7 @@ export async function drainArchiveDeletes(
     : signal;
   const deadline = options.deadline ?? performance.now() + budgetMs;
   const databaseDeadline = { signal: deletionSignal, expiresAt: deadline };
+  const skipped = new Set<string>();
   let remaining = maxEntries;
   const withinBudget = () =>
     !deletionSignal.aborted && performance.now() < deadline;
@@ -92,68 +95,72 @@ export async function drainArchiveDeletes(
         options.workspaceId,
         databaseDeadline,
       )
-    ).filter((entry) => !archiveDeletesInFlight.has(entry.key));
+    ).filter((entry) => !skipped.has(entry.key));
     if (due.length === 0) return;
     for (const entry of due) {
       if (!canRun()) return;
       remaining -= 1;
-      try {
-        if (
-          entry.retirementObservedAt !== undefined &&
-          !entry.retirementDeleteStarted
-        ) {
-          const check = AbortSignal.any([
-            deletionSignal,
-            AbortSignal.timeout(archiveActivityReadMs),
-          ]);
-          const latestPart = await beforeAbort(
-            check,
-            objects.lastUploadPartActivity(entry.key, check),
-          );
-          if (!withinBudget()) return;
-          if (latestPart === undefined)
-            throw new Error('The archive part activity check did not finish.');
-          if (latestPart !== null && latestPart > entry.retirementObservedAt) {
+      const ran = await beforeAbort(
+        deletionSignal,
+        pending.withArchiveDeleteClaim(entry.key, deletionSignal, async () => {
+          try {
             if (
-              await pending.preserveArchiveIntake?.(
+              entry.retirementObservedAt !== undefined &&
+              !entry.retirementDeleteStarted
+            ) {
+              const check = AbortSignal.any([
+                deletionSignal,
+                AbortSignal.timeout(archiveActivityReadMs),
+              ]);
+              const latestPart = await beforeAbort(
+                check,
+                objects.lastUploadPartActivity(entry.key, check),
+              );
+              if (!withinBudget()) return false;
+              if (latestPart === undefined)
+                throw new Error(
+                  'The archive part activity check did not finish.',
+                );
+              if (
+                latestPart !== null &&
+                latestPart > entry.retirementObservedAt
+              ) {
+                if (
+                  await pending.preserveArchiveIntake?.(
+                    entry,
+                    latestPart,
+                    databaseDeadline,
+                  )
+                )
+                  return true;
+                throw new Error(
+                  'The archive intake received another part before cleanup.',
+                );
+              }
+            }
+            if (
+              entry.retirementObservedAt !== undefined &&
+              !(await pending.claimArchiveRetirementDelete?.(
                 entry,
-                latestPart,
+                now,
                 databaseDeadline,
-              )
+              ))
             )
-              continue;
-            throw new Error(
-              'The archive intake received another part before cleanup.',
-            );
+              return false;
+            if (!withinBudget()) return false;
+            await deleteArchiveObject(objects, entry, deletionSignal);
+            if (!withinBudget()) return false;
+            await pending.finishArchiveDelete(entry, databaseDeadline);
+          } catch {
+            if (!withinBudget()) return false;
+            reportFailure?.();
+            await pending.retryArchiveDelete(entry, now, databaseDeadline);
           }
-        }
-        if (archiveDeletesInFlight.has(entry.key)) continue;
-        archiveDeletesInFlight.add(entry.key);
-        const deletion = (async () => {
-          if (
-            entry.retirementObservedAt !== undefined &&
-            !(await pending.claimArchiveRetirementDelete?.(
-              entry,
-              now,
-              databaseDeadline,
-            ))
-          )
-            return false;
-          if (!withinBudget()) return false;
-          await deleteArchiveObject(objects, entry, deletionSignal);
           return true;
-        })().finally(() => {
-          archiveDeletesInFlight.delete(entry.key);
-        });
-        const removed = await beforeAbort(deletionSignal, deletion);
-        if (deletionSignal.aborted) return;
-        if (removed && withinBudget())
-          await pending.finishArchiveDelete(entry, databaseDeadline);
-      } catch {
-        if (!withinBudget()) return;
-        reportFailure?.();
-        await pending.retryArchiveDelete(entry, now, databaseDeadline);
-      }
+        }),
+      );
+      if (!withinBudget()) return;
+      if (!ran) skipped.add(entry.key);
     }
   }
 }

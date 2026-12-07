@@ -35,6 +35,7 @@ import {
   openPool,
   poolSizes,
   restoreQueryWorkload,
+  setQueryDeadline,
   setQueryWorkload,
 } from './pool.ts';
 import { storedUsageOf, usageArrays, usageSubjectOf } from './usage-rows.ts';
@@ -143,6 +144,12 @@ export type CoordinationHandle = MonthlyUsageStore & {
     workspaceId?: string,
     deadline?: ArchiveCleanupDeadline,
   ): Promise<readonly ArchiveDelete[]>;
+  withArchiveDeleteClaim(
+    key: string,
+    signal: AbortSignal,
+    run: () => Promise<boolean>,
+  ): Promise<boolean>;
+  waitForArchiveDeletes(): Promise<void>;
   queueExpiredArchiveIntakes(
     intakes: readonly ArchiveIntakeCandidate[],
     now: Date,
@@ -246,14 +253,14 @@ async function finishArchiveDeleteOn(
 
 async function withCoordinationClient<T>(
   pool: pg.Pool,
-  run: (client: pg.PoolClient) => Promise<T>,
+  run: (client: pg.PoolClient, retainOnAbort: () => void) => Promise<T>,
   signal?: AbortSignal,
 ): Promise<T> {
   signal?.throwIfAborted();
   let client: pg.PoolClient | undefined;
   let discard = false;
   const aborted = Promise.withResolvers<never>();
-  using _cancel =
+  using cancel =
     signal &&
     addAbortListener(signal, () => {
       client?.release(true);
@@ -266,7 +273,10 @@ async function withCoordinationClient<T>(
       signal.throwIfAborted();
     }
     client = checkedOut;
-    return run(checkedOut);
+    return run(checkedOut, () => {
+      signal?.throwIfAborted();
+      cancel?.[Symbol.dispose]();
+    });
   });
   try {
     return await (signal ? Promise.race([work, aborted.promise]) : work);
@@ -276,6 +286,36 @@ async function withCoordinationClient<T>(
   } finally {
     client?.release(discard);
   }
+}
+
+async function withJobLock<T>(
+  pool: pg.Pool,
+  key: string,
+  run: () => Promise<T>,
+  signal?: AbortSignal,
+  retainOnAbort = false,
+): Promise<T | undefined> {
+  return withCoordinationClient(
+    pool,
+    async (client, retainClient) => {
+      const taken = await client.query<{ taken: boolean }>(
+        'select pg_try_advisory_lock(hashtext($1)::bigint) as taken',
+        [key],
+      );
+      if (taken.rows[0]?.taken !== true) return;
+      if (retainOnAbort) retainClient();
+      try {
+        return await run();
+      } finally {
+        if (retainOnAbort || !signal?.aborted)
+          await client.query(
+            'select pg_advisory_unlock(hashtext($1)::bigint)',
+            [key],
+          );
+      }
+    },
+    signal,
+  );
 }
 
 /** How long a serialized work waits for the work before it. */
@@ -321,6 +361,7 @@ export function openCoordination(
     connectionTimeoutMillis: defaultConnectionTimeoutMs,
     idleTimeoutMillis: 1000,
   });
+  const archiveDeletes = new Set<Promise<boolean>>();
 
   async function query<Row extends pg.QueryResultRow>(
     text: string,
@@ -333,13 +374,7 @@ export function openCoordination(
         pool,
         async (client) => {
           await client.query('begin');
-          const remaining = Math.ceil(deadline.expiresAt - performance.now());
-          if (remaining <= 0)
-            throw new Error('The archive cleanup deadline passed.');
-          await client.query(
-            "select set_config('statement_timeout', $1, true), set_config('lock_timeout', $1, true)",
-            [`${String(remaining)}ms`],
-          );
+          await setQueryDeadline(client, deadline.expiresAt);
           deadline.signal.throwIfAborted();
           const result = await client.query<Row>(text, values);
           await client.query('commit');
@@ -396,31 +431,37 @@ export function openCoordination(
       return result.rows[0]?.claimed ?? false;
     },
 
-    runExclusive(job, run, signal) {
-      return withCoordinationClient(
-        pool,
-        async (client) => {
-          // A session lock, because a job runs many transactions of its own on
-          // other pools. It lasts until the unlock below or the end of this
-          // connection, so a process that dies mid-run frees the job.
-          const taken = await client.query<{ taken: boolean }>(
-            'select pg_try_advisory_lock(hashtext($1)::bigint) as taken',
-            [jobLockName(job)],
-          );
-          if (taken.rows[0]?.taken !== true) return false;
-          try {
+    async runExclusive(job, run, signal) {
+      return (
+        (await withJobLock(
+          pool,
+          jobLockName(job),
+          async () => {
             await run();
             return true;
-          } finally {
-            if (!signal?.aborted)
-              await client.query(
-                'select pg_advisory_unlock(hashtext($1)::bigint)',
-                [jobLockName(job)],
-              );
-          }
-        },
-        signal,
+          },
+          signal,
+        )) ?? false
       );
+    },
+
+    withArchiveDeleteClaim(key, signal, run) {
+      // The request can stop waiting while an object store delete still runs.
+      const work = withJobLock(
+        importLocks,
+        `notesapp:archive-delete:${key}`,
+        run,
+        signal,
+        true,
+      ).then((ran) => ran ?? false);
+      archiveDeletes.add(work);
+      return work.finally(() => {
+        archiveDeletes.delete(work);
+      });
+    },
+
+    async waitForArchiveDeletes() {
+      await Promise.allSettled(archiveDeletes);
     },
 
     async runSerialized(key, run) {

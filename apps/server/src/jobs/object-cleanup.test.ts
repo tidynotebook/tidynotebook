@@ -179,6 +179,7 @@ await test('the intake sweep queues entries read before a listing failure', asyn
         return [];
       },
       dueArchiveDeletes: async () => [],
+      withArchiveDeleteClaim: (_key, _signal, run) => run(),
       finishArchiveDelete: async () => undefined,
       retryArchiveDelete: async () => undefined,
     },
@@ -233,6 +234,7 @@ await test(
           return [];
         },
         dueArchiveDeletes: async () => [],
+        withArchiveDeleteClaim: (_key, _signal, run) => run(),
         finishArchiveDelete: async () => undefined,
         retryArchiveDelete: async () => undefined,
       },
@@ -300,6 +302,7 @@ await test(
           return [];
         },
         dueArchiveDeletes: async () => [],
+        withArchiveDeleteClaim: (_key, _signal, run) => run(),
         finishArchiveDelete: async () => undefined,
         retryArchiveDelete: async () => undefined,
       },

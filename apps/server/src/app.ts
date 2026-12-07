@@ -1405,6 +1405,7 @@ async function composeApp(
           (async () => {
             await cleanupObjects.close();
             await cleanupRunning;
+            await coordination.waitForArchiveDeletes();
           })(),
           (async () => {
             await gateway.close();

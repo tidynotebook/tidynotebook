@@ -2164,11 +2164,11 @@ await test('phone admin draft forms keep one frame and return focus without a sa
   }
 });
 
-for (const replace of [false, true])
+for (const replacementStatus of [null, 413, 507] as const)
   await test(
-    replace
-      ? 'Settings clears the old archive retry after a replacement start fails'
-      : 'Settings keeps the same archive retry after the modal closes',
+    replacementStatus === null
+      ? 'Settings keeps the same archive retry after the modal closes'
+      : `Settings follows the upload state after replacement returns ${replacementStatus}`,
     async (t) => {
       finishSettingsPlaceholderLoad();
       finishSettingsLoad();
@@ -2182,14 +2182,17 @@ for (const replace of [false, true])
         const path = new URL(request.url).pathname;
         requests.push(path);
         if (path.endsWith('/imports')) {
-          if (requests.length > 1)
+          if (requests.length > 1 && replacementStatus !== null)
             return Response.json(
               {
-                title: 'The server has insufficient space.',
-                status: 507,
-                code: 'insufficient_storage',
+                title: 'The server refused the replacement.',
+                status: replacementStatus,
+                code:
+                  replacementStatus === 413
+                    ? 'payload_too_large'
+                    : 'storage_full',
               },
-              { status: 507 },
+              { status: replacementStatus },
             );
           return Response.json({ importId, partBytes: 1 });
         }
@@ -2242,7 +2245,7 @@ for (const replace of [false, true])
       await settle();
       assert.match(dialog()?.textContent ?? '', /One file was saved/);
       assert.ok(button('Choose a different ZIP'));
-      if (replace) {
+      if (replacementStatus !== null) {
         const replacement =
           dialog()?.querySelector<HTMLInputElement>('input[type=file]');
         assert.ok(replacement);
@@ -2257,13 +2260,15 @@ for (const replace of [false, true])
         await settle();
         assert.equal(requests[3], requests[0]);
         assert.equal(requests.length, 4);
-        assert.doesNotMatch(dialog()?.textContent ?? '', /Retry import/);
-        assert.ok(button('Import'));
-        return;
+        if (replacementStatus === 507) {
+          assert.doesNotMatch(dialog()?.textContent ?? '', /Retry import/);
+          assert.ok(button('Import'));
+          return;
+        }
       }
       await click(button('Retry import'));
-      assert.equal(requests.length, 4);
-      assert.equal(requests[2], requests[3]);
+      assert.equal(requests.length, replacementStatus === null ? 4 : 5);
+      assert.equal(requests[2], requests.at(-1));
       assert.ok(button('Import'));
     },
   );

@@ -3,7 +3,6 @@ import test from 'node:test';
 import { configureClient } from '@notesapp/api-client';
 import {
   completeWithRetries,
-  completionRefusalPasses,
   completionRetryDelaysMs,
   downloadName,
   downloadRefusalMessage,
@@ -11,10 +10,104 @@ import {
   exportCheckMessage,
   importAll,
   importRefusalMessage,
+  importResponse,
   ResumableImportError,
   resumeImport,
   transferFailureMessage,
 } from './export.ts';
+
+await test('each import response rule states the upload state and browser action', () => {
+  const cases = [
+    ['start', 201, undefined, undefined, 'open', 'accepted'],
+    [
+      'start',
+      413,
+      'payload_too_large',
+      undefined,
+      'previous-open',
+      'keep-previous',
+    ],
+    [
+      'start',
+      507,
+      'storage_full',
+      undefined,
+      'previous-closed',
+      'clear-previous',
+    ],
+    [
+      'start',
+      503,
+      'storage_unavailable',
+      'import_replaced',
+      'previous-closed',
+      'clear-previous',
+    ],
+    [
+      'start',
+      429,
+      'archive_job_running',
+      undefined,
+      'unknown',
+      'keep-previous',
+    ],
+    ['part', 200, undefined, undefined, 'open', 'accepted'],
+    ['part', 404, 'not_found', undefined, 'closed', 'show-error'],
+    ['part', 503, 'storage_unavailable', undefined, 'unknown', 'retry'],
+    ['part', 400, 'invalid_request', undefined, 'open', 'delete'],
+    ['complete', 200, undefined, undefined, 'closed', 'accepted'],
+    ['complete', 429, 'archive_job_running', undefined, 'open', 'retry'],
+    [
+      'complete',
+      422,
+      'archive_invalid',
+      'import_retained',
+      'open',
+      'offer-retry',
+    ],
+    ['complete', 507, 'storage_full', undefined, 'open', 'offer-retry'],
+    ['complete', 404, 'not_found', undefined, 'closed', 'show-error'],
+    [
+      'complete',
+      504,
+      'unexpected_response',
+      undefined,
+      'unknown',
+      'offer-retry',
+    ],
+    ['complete', 422, 'archive_invalid', undefined, 'unknown', 'delete'],
+  ] as const;
+  for (const [step, status, code, reason, state, action] of cases)
+    assert.deepEqual(
+      importResponse(step, {
+        response: new Response(null, { status }),
+        ...(code === undefined ? {} : { error: { code, reason } }),
+      }),
+      { state, action },
+      `${step} ${status} ${code ?? ''} ${reason ?? ''}`,
+    );
+});
+
+await test('a terminal completion refusal deletes a staged upload', async (t) => {
+  configureClient('https://notes.invalid', undefined);
+  const workspaceId = '10000000-0000-4000-8000-000000000000';
+  const importId = '20000000-0000-4000-8000-000000000000';
+  const requests: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    requests.push(request.method);
+    if (request.method === 'DELETE') return Response.json({ removed: true });
+    return Response.json(
+      { status: 422, code: 'archive_invalid', requestId: 'completion-refused' },
+      { status: 422 },
+    );
+  });
+  await assert.rejects(
+    resumeImport(workspaceId, importId),
+    (error) =>
+      error instanceof Error && !(error instanceof ResumableImportError),
+  );
+  assert.deepEqual(requests, ['POST', 'DELETE']);
+});
 
 await test('a transient part error retries that part without restarting the upload', async (t) => {
   configureClient('https://notes.invalid', undefined);
@@ -496,7 +589,10 @@ await test('a completion stops trying after the last wait, and at a final refusa
     assert.equal(readCode(answer.error), code);
     assert.equal(calls, 1);
     assert.deepEqual(waits, []);
-    assert.equal(completionRefusalPasses({ code }), false);
+    assert.notEqual(
+      importResponse('complete', { error: { code } }).action,
+      'retry',
+    );
   }
 });
 

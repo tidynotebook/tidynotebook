@@ -8,6 +8,7 @@
  * filling a disk.
  */
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import fs, { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
@@ -16,6 +17,7 @@ import { dirname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import test, { type TestContext } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import { promisify } from 'node:util';
 import pg from 'pg';
 import sharp from 'sharp';
 import { S3ServiceException } from '@aws-sdk/client-s3';
@@ -264,6 +266,9 @@ await test('the parts keep to the size that the start declared', async () => {
   });
   assert.equal(responseOf(empty.response).status, 422);
   assert.equal(readProperty(empty.error, 'code'), 'archive_invalid');
+  assert.equal(await partsOf(declared), null);
+  const refused = await part(declared, 1, new Uint8Array(10));
+  assert.equal(responseOf(refused.response).status, 404);
 });
 
 for (const [role, writes] of [
@@ -896,15 +901,35 @@ await test('starting another import reclaims an intake after the account becomes
   assert.equal(await files.listParts(key), null);
 });
 
+function whenArchiveDeleteClaimEnds(
+  t: TestContext,
+  key: string,
+): Promise<void> {
+  const released = Promise.withResolvers<void>();
+  const claim = coordination.withArchiveDeleteClaim.bind(coordination);
+  t.mock.method(
+    coordination,
+    'withArchiveDeleteClaim',
+    async (...args: Parameters<typeof claim>) => {
+      try {
+        return await claim(...args);
+      } finally {
+        if (args[0] === key) released.resolve();
+      }
+    },
+  );
+  return released.promise;
+}
+
 await test(
-  'a slow delete releases the cleanup lock at the start deadline and stays queued',
-  { timeout: 8_000 },
+  'a slow delete releases the run lock but blocks another replica until it settles',
+  { timeout: 12_000 },
   async (t) => {
     const [key] = await uploadsOfRemovedOwner(t, 1, true);
     assert.ok(key);
     const entered = Promise.withResolvers<AbortSignal | undefined>();
     const proceed = Promise.withResolvers<void>();
-    const finished = Promise.withResolvers<void>();
+    const released = whenArchiveDeleteClaimEnds(t, key);
     const abort = objects.abortUploadSession.bind(objects);
     t.after(() => proceed.resolve());
     const deletion = t.mock.method(
@@ -914,12 +939,6 @@ await test(
         if (args[0] === key) {
           entered.resolve(args[2]);
           await proceed.promise;
-          try {
-            await abort(...args);
-          } finally {
-            finished.resolve();
-          }
-          return;
         }
         return abort(...args);
       },
@@ -927,6 +946,34 @@ await test(
     t.mock.method(objects, 'room', () =>
       Promise.resolve(archiveDiskReserveBytes),
     );
+    const runReplica = () =>
+      promisify(execFile)(
+        process.execPath,
+        [
+          '--input-type=module',
+          '--eval',
+          `
+        import { join } from 'node:path';
+        import { createObjectCleanup } from '@notesapp/server';
+        import { openCoordination, openFileObjectStore } from '@notesapp/storage-server';
+        const [url, root] = process.argv.slice(1);
+        const jobs = openCoordination(url);
+        const files = openFileObjectStore(root);
+        const cleanup = createObjectCleanup(files, join(root, 'tmp'), jobs);
+        try {
+          const ran = await jobs.runExclusive('objects', async () => { await cleanup(); });
+          if (!ran) throw new Error('The replica could not run cleanup.');
+        } finally {
+          await cleanup.close();
+          await jobs.close();
+        }
+      `,
+          '--',
+          database.runtimeUrl,
+          storageRoot,
+        ],
+        { timeout: 4_000 },
+      );
     const opening = start(1);
     const signal = await entered.promise;
     assert.equal(responseOf((await opening).response).status, 507);
@@ -935,8 +982,10 @@ await test(
       await coordination.runExclusive('objects', () => Promise.resolve()),
       true,
     );
+    await runReplica();
+    assert.equal((await files.listParts(key))?.length, 1);
     proceed.resolve();
-    await finished.promise;
+    await released;
     deletion.mock.restore();
     assert.equal((await files.listParts(key))?.length, 1);
     assert.ok(
@@ -944,6 +993,8 @@ await test(
         (entry) => entry.key === key,
       ),
     );
+    await runReplica();
+    assert.equal(await files.listParts(key), null);
   },
 );
 
@@ -1582,7 +1633,7 @@ await test(
     assert.ok(stale?.retirementObservedAt);
     const started = Promise.withResolvers<void>();
     const resume = Promise.withResolvers<void>();
-    const stored = Promise.withResolvers<void>();
+    const released = whenArchiveDeleteClaimEnds(t, key);
     let deletes = 0;
     t.mock.method(
       objects,
@@ -1592,11 +1643,7 @@ await test(
         deletes += 1;
         started.resolve();
         await resume.promise;
-        try {
-          await files.abortUploadSession(entry, session);
-        } finally {
-          stored.resolve();
-        }
+        await files.abortUploadSession(entry, session);
       },
     );
     const budget = new AbortController();
@@ -1648,7 +1695,7 @@ await test(
       );
       assert.equal((await files.listParts(key))?.length, 1);
       resume.resolve();
-      await stored.promise;
+      await released;
       await retry(later);
       assert.equal(await files.listParts(key), null);
       const admin = await openSession(database.migrationUrl);
@@ -1828,6 +1875,42 @@ await test('a closed upload refuses parts even when its storage cleanup failed',
   assert.equal(write.mock.callCount(), 0);
   const completion = await completeWorkspaceImport({ headers, path });
   assert.equal(responseOf(completion.response).status, 404);
+});
+
+await test('a cancel closes and queues the intake before its storage lookup', async (t) => {
+  const archive = storedArchive([['cancel-lookup.md', '# Cancel\n']]);
+  const path = await stageArchive(archive);
+  const key = importKey(path.workspaceId, accountId, path.importId);
+  const rollout = openCoordination(database.runtimeUrl);
+  const cleanup = createObjectCleanup(
+    objects,
+    join(storageRoot, 'tmp'),
+    rollout,
+  );
+  t.after(async () => {
+    await cleanup.close();
+    await rollout.close();
+  });
+  const lookup = t.mock.method(objects, 'declaredSize', async () => {
+    throw Object.assign(new Error('The marker lookup timed out.'), {
+      code: 'ETIMEDOUT',
+    });
+  });
+  try {
+    const aborted = await abortWorkspaceImport({ headers, path });
+    assert.equal(responseOf(aborted.response).status, 503);
+    assert.equal(readProperty(aborted.error, 'code'), 'storage_unavailable');
+    assert.ok(aborted.response?.headers.has('retry-after'));
+  } finally {
+    lookup.mock.restore();
+  }
+  assert.equal((await files.listParts(key))?.length, 1);
+  assert.equal(
+    responseOf((await part(path.importId, 1, archive)).response).status,
+    404,
+  );
+  await cleanup(new Date(Date.now() + 2 * 60 * 60_000));
+  assert.equal(await files.listParts(key), null);
 });
 
 await test('starting an import preserves the ZIP of a completion in progress', async (t) => {
@@ -2935,6 +3018,7 @@ await test('a checkpoint rejects a replaced legacy ZIP of the same size and file
     const response = responseOf(refused.response);
     assert.equal(response.status, 422);
     assert.equal(readProperty(refused.error, 'code'), 'archive_invalid');
+    assert.equal(readProperty(refused.error, 'reason'), 'import_retained');
     assert.equal(response.headers.has('retry-after'), false);
     for (const filePath of [originalImage, replacedImage]) {
       const listed = await listFiles({
@@ -3833,6 +3917,7 @@ await test('a stale import cannot clean the archive after takeover', async (t) =
   });
   assert.equal(responseOf(conflict.response).status, 409);
   assert.equal(readProperty(conflict.error, 'code'), 'path_conflict');
+  assert.equal(readProperty(conflict.error, 'reason'), 'import_retained');
   assert.equal(await files.size(key), archive.length);
   assert.equal(await files.declaredSize(key), archive.length);
 });

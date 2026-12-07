@@ -14,6 +14,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import fs, { mkdtemp, rm } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { syncBuiltinESMExports } from 'node:module';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -707,18 +708,41 @@ await test(
         return interval(callback, ms, ...args);
       },
     );
+    const entered = Promise.withResolvers<void>();
+    const disconnected = Promise.withResolvers<void>();
+    const storage = createServer((request, response) => {
+      if (request.method === 'DELETE' && request.url?.includes(key)) {
+        response.once('close', () => disconnected.resolve());
+        entered.resolve();
+        return;
+      }
+      response.writeHead(404, { 'content-type': 'application/xml' });
+      response.end('<Error><Code>NoSuchKey</Code></Error>');
+    });
+    await new Promise<void>((resolve) =>
+      storage.listen(0, '127.0.0.1', resolve),
+    );
+    t.after(async () => {
+      storage.closeAllConnections();
+      await new Promise<void>((resolve) => storage.close(() => resolve()));
+    });
+    const address = storage.address();
+    assert.ok(address && typeof address === 'object');
     const target = await instance(
       environment(await folder('s3-shutdown'), {
         ...bucket.environment,
+        NOTESAPP_S3_ENDPOINT: `http://127.0.0.1:${String(address.port)}`,
         NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP: 'on',
       }),
     );
     intervalMock.mock.restore();
-    const entered = Promise.withResolvers<void>();
-    const release = Promise.withResolvers<void>();
     const send: unknown = Reflect.get(S3Client.prototype, 'send');
+    const destroy: unknown = Reflect.get(S3Client.prototype, 'destroy');
     assert.ok(typeof send === 'function');
+    assert.ok(typeof destroy === 'function');
     let abortSignal: AbortSignal | undefined;
+    let deleteSettled = false;
+    let settledAtDestroy: boolean | undefined;
     t.mock.method(
       S3Client.prototype,
       'send',
@@ -736,10 +760,17 @@ await test(
           options.abortSignal instanceof AbortSignal
         )
           abortSignal = options.abortSignal;
-        entered.resolve();
-        return release.promise;
+        const result: unknown = Reflect.apply(send, this, args);
+        assert.ok(result instanceof Promise);
+        return result.finally(() => {
+          deleteSettled = true;
+        });
       },
     );
+    t.mock.method(S3Client.prototype, 'destroy', function (this: S3Client) {
+      if (abortSignal) settledAtDestroy = deleteSettled;
+      return Reflect.apply(destroy, this, []);
+    });
     let closing: Promise<void> | undefined;
     try {
       assert.ok(tick);
@@ -756,12 +787,13 @@ await test(
       ]);
       closing = target.app.close();
       await Promise.race([
-        closing,
+        Promise.all([closing, disconnected.promise]),
         delay(500).then(() =>
           assert.fail('Shutdown waited for the stalled S3 delete.'),
         ),
       ]);
       assert.equal(abortSignal?.aborted, true);
+      assert.equal(settledAtDestroy, true);
       assert.ok(
         (
           await coordination.dueArchiveDeletes(
@@ -770,7 +802,7 @@ await test(
         ).some((entry) => entry.key === key),
       );
     } finally {
-      release.resolve();
+      storage.closeAllConnections();
       await (closing ?? target.app.close());
     }
   },

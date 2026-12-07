@@ -396,8 +396,9 @@ does not report ready, so the platform sends it no traffic. It reports ready
 when the migrations are complete, with no restart.
 
 Each serving replica can open up to 42 PostgreSQL connections. Four of
-these slots are for import locks. An import lock connection closes after
-one second idle. One slot is for stopping timed-out export cursors.
+these slots are for import start and archive cleanup locks. A connection
+in this pool closes after one second idle. One slot is for stopping
+timed-out export cursors.
 
 During the schema migration, each database lock has a timeout of 250
 milliseconds. You can set a PostgreSQL `statement_timeout` for schema

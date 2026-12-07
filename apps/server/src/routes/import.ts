@@ -104,12 +104,14 @@ import { inspectImage } from '../jobs/inspect-image.ts';
 import { drainArchiveDeletes } from '../jobs/object-cleanup.ts';
 import { watchBodyIdle } from '../plugins/body-idle-timeout.ts';
 import {
+  ArchiveJobLeaseLostError,
   ArchiveRefusedError,
   classifyError,
   DomainProblemError,
   ForbiddenError,
   ImportIncompleteError,
   ImportNoteRefusedError,
+  ImportStateError,
   InvalidContentError,
   NotFoundError,
   PayloadTooLargeError,
@@ -1090,7 +1092,6 @@ async function joinImportUpload(
   upload: ArchiveImportUpload | null,
   record:
     ((parts: readonly ArchiveImportPart[] | null) => Promise<void>) | undefined,
-  rejectCorrupt: () => never,
 ): Promise<void> {
   const { signal } = lease;
   const previousParts = [...(upload?.previousParts ?? [])];
@@ -1120,7 +1121,7 @@ async function joinImportUpload(
     );
     if (joined === 'completed') return;
     if (joined === 'missing') throw noImport();
-    if (joined === 'corrupt') rejectCorrupt();
+    if (joined === 'corrupt') throw partsRefused();
     if (record === undefined) throw partsRefused();
     // A previous request can still publish the intake after its response
     // timed out. Retain its manifest while retrying with replacement parts.
@@ -1230,6 +1231,31 @@ export function createImportHandlers(
   scratch: string,
   archiveIntakeV2: boolean,
 ): HandlerMap {
+  function closeImportIntake(
+    actor: Actor,
+    workspaceId: string,
+    importId: string,
+    lease: ArchiveJobLease,
+    preserveProgress: boolean,
+  ): Promise<boolean> {
+    return store.transact(
+      actor,
+      workspaceId,
+      async (tx) => {
+        const archive = tx.archiveImports();
+        if (preserveProgress) {
+          if (await archive.closeUnstarted(importId)) return true;
+          const { upload, result } = await archive.status(importId);
+          if (upload || result) return false;
+        }
+        // A v0.35.9 upload can exist in the object store without an upload row.
+        await archive.retire(importId, null);
+        return true;
+      },
+      { archiveFence: lease },
+    );
+  }
+
   async function changeImportUpload(
     request: FastifyRequest,
     reply: FastifyReply,
@@ -1269,14 +1295,17 @@ export function createImportHandlers(
               actor,
               lease,
             );
-            await store.transact(
-              actor,
-              workspaceId,
-              (tx) => tx.archiveImports().queueUploadDelete(importId, lease.id),
-              { archiveFence: lease },
-            );
+            let queued = false;
             let starting = false;
             try {
+              await store.transact(
+                actor,
+                workspaceId,
+                (tx) =>
+                  tx.archiveImports().queueUploadDelete(importId, lease.id),
+                { archiveFence: lease },
+              );
+              queued = true;
               if (retired.length > 0) {
                 await lease.withFence(async (assertHeld, finishDelete) => {
                   for (const { key: prior, attemptPrefix } of retired) {
@@ -1330,8 +1359,13 @@ export function createImportHandlers(
                     'The server could not remove the unconfirmed import upload.',
                   );
                 });
-              } else
+              } else if (queued)
                 await jobs.finishArchiveDelete(entry).catch(() => undefined);
+              if (retired.length > 0)
+                throw new ImportStateError(
+                  importStorageFailure(error),
+                  'import_replaced',
+                );
               throw error;
             }
           }),
@@ -1484,12 +1518,9 @@ export function createImportHandlers(
             'The server could not confirm removal of an import object.',
           );
         });
-      let copiedArchive = false;
-      let legacyArchive = false;
       let startedCopy = false;
       let copySettled = false;
       let committed = false;
-      let terminal = false;
       let closedIntake = false;
       let sessionId: string | null = null;
       try {
@@ -1529,10 +1560,6 @@ export function createImportHandlers(
                   { archiveFence: lease },
                 )
             : undefined,
-          () => {
-            terminal = useIntake;
-            throw partsRefused();
-          },
         );
         if (useIntake) {
           await store.transact(
@@ -1546,9 +1573,8 @@ export function createImportHandlers(
           const copy = await withImportStorage(() =>
             attachments.objects.copy(key, attemptKey, lease.signal),
           );
-          copiedArchive = copy.copied;
           copySettled = copy.settled;
-          if (!copiedArchive) throw noImport();
+          if (!copy.copied) throw noImport();
           const generation = await store.transact(
             actor,
             workspaceId,
@@ -1567,7 +1593,6 @@ export function createImportHandlers(
           );
         }
         lease.assertHeld();
-        legacyArchive = !useIntake;
         const sourceKey = useIntake ? attemptKey : key;
         const objects = attachments.objects;
         const openLocalArchive = useIntake
@@ -1616,7 +1641,7 @@ export function createImportHandlers(
           const result = await commitArchive(source, plan, context, {
             id: importId,
             digest,
-            legacy: legacyArchive,
+            legacy: !useIntake,
           });
           committed = true;
           return {
@@ -1632,39 +1657,36 @@ export function createImportHandlers(
           });
         }
       } catch (error) {
-        if (error instanceof NotFoundError) return await savedOrNotFound();
+        if (error instanceof NotFoundError) {
+          const { result } = await importStatus();
+          if (result)
+            return { status: 200, mediaType: 'application/json', body: result };
+        }
         if (error instanceof ArchiveCommitUnknownError) throw error;
-        lease.assertHeld();
         const failure = importStorageFailure(
           error instanceof ArchiveSourceReadError ? error.cause : error,
         );
-        terminal ||=
-          (copiedArchive || legacyArchive) &&
-          classifyError(failure).status < 500;
-        if (terminal) {
-          const retention = await store
-            .transact(
+        const { status } = classifyError(failure);
+        if (
+          status >= 400 &&
+          status < 500 &&
+          ![408, 423, 429].includes(status)
+        ) {
+          try {
+            lease.assertHeld();
+            closedIntake = await closeImportIntake(
               actor,
               workspaceId,
-              async (tx) => {
-                const archive = tx.archiveImports();
-                if (await archive.closeUnstarted(importId)) return 'closed';
-                const { upload } = await archive.status(importId);
-                return upload?.progress && !upload.closed
-                  ? 'retained'
-                  : undefined;
-              },
-              { archiveFence: lease },
-            )
-            .catch(() => {
-              request.log.warn(
-                'The server could not queue removal of the import intake.',
-              );
-            });
-          closedIntake = retention === 'closed';
-          if (retention === 'retained' && failure instanceof DomainProblemError)
-            throw new DomainProblemError(failure.domain, 'import_retained');
-        }
+              importId,
+              lease,
+              true,
+            );
+          } catch (error) {
+            if (!(error instanceof ArchiveJobLeaseLostError)) throw error;
+          }
+          if (!closedIntake)
+            throw new ImportStateError(failure, 'import_retained');
+        } else lease.assertHeld();
         throw failure;
       } finally {
         const removeAttempt = async () => {
@@ -1725,20 +1747,10 @@ export function createImportHandlers(
         reply,
         actor.accountId,
         async (lease) => {
+          await closeImportIntake(actor, workspaceId, importId, lease, false);
           const hasIntake =
             (await objects.declaredSize(key)) !== null ||
             (await objects.size(key, lease.signal)) !== null;
-          if (hasIntake) {
-            const sessionId = await objects.uploadSession(key, lease.signal);
-            await store.transact(
-              actor,
-              workspaceId,
-              (tx) => tx.archiveImports().retire(importId, sessionId),
-              {
-                archiveFence: lease,
-              },
-            );
-          }
           await lease.withFence(async (assertHeld, finishDelete) => {
             if (hasIntake)
               await removeRetiredIntake(objects, key, assertHeld, finishDelete);

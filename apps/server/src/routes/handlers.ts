@@ -133,6 +133,7 @@ function missingArchiveJobs(): ArchiveJobs {
     );
   return {
     dueArchiveDeletes: unavailable,
+    withArchiveDeleteClaim: unavailable,
     finishArchiveDelete: unavailable,
     retryArchiveDelete: unavailable,
     claimArchiveRetirementDelete: unavailable,
