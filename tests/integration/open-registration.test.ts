@@ -929,7 +929,7 @@ await test('a verification in the sign-up browser and one in another browser at 
 await test('a sign-up for the address during its verification keeps the account whole', async () => {
   for (let round = 0; round < 4; round += 1) {
     const email = `race-signup-${String(round)}-${randomUUID()}@notes.invalid`;
-    await signUp(email, 'sign-up-chosen-password-123');
+    await signUpForContinuation(email, 'sign-up-chosen-password-123');
     const token = lastToken(email);
     const linkPassword = 'link-chosen-password-1234567';
     const [verified] = await Promise.all([
