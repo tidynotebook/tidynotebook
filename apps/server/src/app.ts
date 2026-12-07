@@ -143,8 +143,10 @@ import { createAccountRemoval } from './jobs/account-removal.ts';
 import { createTrialExpiry } from './jobs/trials.ts';
 import { createSyncCleanup } from './jobs/sync-cleanup.ts';
 import { createServerLogger, errorName } from './logging.ts';
+import { telemetry } from './telemetry.ts';
 import {
   attachLogContext,
+  currentLogContext,
   requestLogContext,
   setProcessLogContext,
   withJobContext,
@@ -684,9 +686,10 @@ export async function createAppWithHandlers(
     // the client never sees in detail would otherwise leave no trace at all.
     // Record server faults and storage outages under the caller's request id.
     if (code === 'internal_error' || code === 'storage_unavailable')
-      logger.bind(requestLogContext(request)).emit('http.request.failed', {
-        errorName: errorName(error),
-      });
+      telemetry().reportFault(error, requestLogContext(request));
+    logger.bind(requestLogContext(request)).emit('http.request.failed', {
+      errorName: errorName(error),
+    });
     if (code === 'storage_unavailable')
       reply.header('retry-after', storageRetryAfterSeconds);
     if (await answerProtocolError(request, reply, status)) return;
@@ -1367,6 +1370,20 @@ async function composeApp(
       run: () => expireOAuthClients(authPool),
     });
   const runCleanup = async (): Promise<void> => {
+    const runId = telemetry().checkIn('core-maintenance', 'in_progress');
+    let failed = false;
+    try {
+      await runCleanupJobs((failure) => {
+        failed = true;
+        telemetry().reportFault(failure, currentLogContext());
+      });
+    } finally {
+      telemetry().checkIn('core-maintenance', failed ? 'error' : 'ok', runId);
+    }
+  };
+  const runCleanupJobs = async (
+    reportFailure: (failure: unknown) => void,
+  ): Promise<void> => {
     for (const job of jobs) {
       if (cleanupStopped) return;
       await withJobContext(job.name, async () => {
@@ -1379,8 +1396,9 @@ async function composeApp(
             job: job.name,
             durationMs: Math.round(performance.now() - started),
           });
-        } catch {
+        } catch (failure) {
           logger.emit('maintenance.failed', { job: job.name });
+          reportFailure(failure);
         }
       });
     }

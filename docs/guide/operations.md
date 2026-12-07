@@ -600,6 +600,28 @@ one file and the number of files that are kept.
 This release serves no metrics route. Watch the readiness result, the
 container log, and the age of the newest backup archive.
 
+## Telemetry
+
+The server sends nothing to a telemetry service until you set
+`NOTESAPP_SENTRY_DSN`. With a DSN, the server sends these items to that Sentry
+project:
+
+- Each internal server error, with the error type and the stack. The error
+  message is removed, because it can hold note text.
+- A share of the request traces, with the route, the duration and the
+  database query statements. A statement with a literal value keeps only its
+  first keyword. Health checks send no trace.
+- The log records at `info` level and above, with the context fields of
+  [Logs](#logs). A successful request record stays in the container log only.
+- Metrics: the duration of each request by route group, the counts of each
+  connection pool, database faults, and the duration and failures of each
+  maintenance job.
+- A check-in of each hourly maintenance run.
+
+No item holds a header, a cookie, a request body, a query value, an email
+address, a client address, a tool argument or note text. The user of an item
+is the account identifier only.
+
 ### Reminder delivery diagnostics
 
 The server commits the reminder schedule with the task write. Workers claim

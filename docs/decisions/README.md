@@ -5,9 +5,10 @@ Migration comments with a relative file path still resolve in this tree.
 
 ## Index
 
-| Record                                                | Decision                       |
-| ----------------------------------------------------- | ------------------------------ |
-| [0051](0051-an-account-always-keeps-one-workspace.md) | An account keeps one workspace |
-| [0056](0056-the-default-theme-has-no-opinion.md)      | The default theme family       |
-| [0258](0258-managed-accounts-carry-plan-limits.md)    | Managed account plan limits    |
-| [0259](0259-log-records-carry-a-typed-context.md)     | Log records carry a context    |
+| Record                                                      | Decision                       |
+| ----------------------------------------------------------- | ------------------------------ |
+| [0051](0051-an-account-always-keeps-one-workspace.md)       | An account keeps one workspace |
+| [0056](0056-the-default-theme-has-no-opinion.md)            | The default theme family       |
+| [0258](0258-managed-accounts-carry-plan-limits.md)          | Managed account plan limits    |
+| [0259](0259-log-records-carry-a-typed-context.md)           | Log records carry a context    |
+| [0260](0260-optional-sentry-telemetry-is-off-by-default.md) | Optional Sentry telemetry      |
