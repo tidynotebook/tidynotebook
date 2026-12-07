@@ -37,7 +37,6 @@ import {
   purgeFiles,
   revokeSession,
   syncNoticesProtocol,
-  type SyncNoticesServerMessage,
   updateFile,
 } from '@notesapp/api-client';
 import {
@@ -48,6 +47,7 @@ import {
 import {
   deferHintsSetting,
   openSyncListener,
+  provisionWorkspace,
   syncHintsSetting,
   syncListenerName,
   type SyncHint,
@@ -659,39 +659,24 @@ await test('a workspace outside the account is refused, and a lost one is silent
     generation: 1,
     reason: 'forbidden',
   });
-  const made = await createWorkspace({
-    headers: owner,
-    body: { name: 'Lost' },
-  });
-  const lost = made.data?.workspaceId ?? '';
+  // Provisioned workspaces write no feed change, so no hint of their
+  // creation can reach the stream later than the checks below.
+  const kept = randomUUID();
+  const lost = randomUUID();
+  for (const workspace of [
+    { workspaceId: kept, name: 'Kept' },
+    { workspaceId: lost, name: 'Lost' },
+  ])
+    await provisionWorkspace(database.migrationUrl, {
+      ...workspace,
+      members: [{ accountId, role: 'owner' }],
+    });
   stream.send({
     kind: 'subscribe',
     generation: 2,
-    workspaceIds: [workspaceId, lost],
+    workspaceIds: [kept, lost],
   });
-  await stream.waitFor((m) => m.kind === 'subscribed');
-  const hintLost = async (): Promise<void> => {
-    const session = await openSession(database.migrationUrl);
-    try {
-      await session.query("select pg_notify('notesapp_sync', $1)", [
-        `w:${lost}`,
-      ]);
-    } finally {
-      await session.close();
-    }
-  };
-  const changedAfter =
-    (mark: number, id: string) => (m: SyncNoticesServerMessage) =>
-      m.kind === 'changed' &&
-      m.workspaceId === id &&
-      stream.messages.indexOf(m) >= mark;
-  // The creation of the workspace sent a hint that the listener can still
-  // hold, and it may be answered while the workspace exists (record 0124).
-  // PostgreSQL delivers notifications in commit order, so a notice for this
-  // later marker means that no earlier hint is still pending.
-  const marker = stream.messages.length;
-  await hintLost();
-  await stream.waitFor(changedAfter(marker, lost));
+  await stream.waitFor((m) => m.kind === 'subscribed' && m.generation === 2);
   // The account loses the workspace, and a late hint for it still arrives.
   const beforeLoss = stream.messages.length;
   const removed = await deleteWorkspace({
@@ -699,14 +684,30 @@ await test('a workspace outside the account is refused, and a lost one is silent
     path: { workspaceId: lost },
   });
   assert.equal(removed.error, undefined, JSON.stringify(removed.error));
-  await hintLost();
-  await newNote('lost/after.md');
-  await stream.waitFor(changedAfter(beforeLoss, workspaceId));
-  assert.equal(
+  // PostgreSQL delivers the two hints in commit order, so the notice of the
+  // kept workspace comes after the gateway queued its work for the lost one.
+  const session = await openSession(database.migrationUrl);
+  try {
+    for (const id of [lost, kept])
+      await session.query("select pg_notify('notesapp_sync', $1)", [`w:${id}`]);
+  } finally {
+    await session.close();
+  }
+  await stream.waitFor(
+    (m) =>
+      m.kind === 'changed' &&
+      m.workspaceId === kept &&
+      stream.messages.indexOf(m) >= beforeLoss,
+  );
+  // The gateway answers a subscription after every batch queued before it,
+  // so its reply follows each frame that the late hint could cause.
+  stream.send({ kind: 'subscribe', generation: 3, workspaceIds: [kept] });
+  await stream.waitFor((m) => m.kind === 'subscribed' && m.generation === 3);
+  assert.deepEqual(
     stream.messages
       .slice(beforeLoss)
-      .some((m) => m.kind === 'changed' && m.workspaceId === lost),
-    false,
+      .flatMap((m) => (m.kind === 'changed' ? [m.workspaceId] : [])),
+    [kept],
   );
   stream.close();
   await stream.closed;
