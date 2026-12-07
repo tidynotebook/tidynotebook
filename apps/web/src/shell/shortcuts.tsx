@@ -3,8 +3,9 @@ import { Stack, Inline, Dialog, DialogBody, TextField } from '@notesapp/ui';
  * The keyboard shortcuts dialog.
  *
  * The rows come from `shortcuts` in `packages/editor`, which is the same
- * table the key maps are built from, so a shortcut the code registers and a
- * shortcut the dialog shows cannot drift apart.
+ * table the key maps are built from, and then from `treeShortcuts`, which the
+ * tree key test checks against the tree key rule. So a shortcut the code
+ * registers and a shortcut the dialog shows cannot drift apart.
  *
  * That table names both platforms in one string. `KeyHint` shows the caps of
  * this device instead, so the person reads the keys that are on the keyboard
@@ -23,6 +24,9 @@ import { shortcuts } from '@notesapp/editor';
 
 import { KeyHint } from './key-hint.tsx';
 import { filterShortcuts } from './shortcut-search.ts';
+import { treeShortcuts } from '../lib/tree-keys.ts';
+
+const dialogShortcuts = [...shortcuts, ...treeShortcuts];
 
 /** The dialog that lists every shortcut. */
 export function ShortcutsDialog({
@@ -33,7 +37,7 @@ export function ShortcutsDialog({
   readonly onClose: () => void;
 }): ReactNode {
   const [query, setQuery] = useState('');
-  const matching = filterShortcuts(shortcuts, query);
+  const matching = filterShortcuts(dialogShortcuts, query);
   const searching = query.trim() !== '';
   return (
     <Dialog
@@ -65,7 +69,7 @@ export function ShortcutsDialog({
             className={searching ? 'text-secondary text-muted' : 'sr-only'}
           >
             {searching
-              ? `${String(matching.length)} of ${String(shortcuts.length)} shortcuts`
+              ? `${String(matching.length)} of ${String(dialogShortcuts.length)} shortcuts`
               : ''}
           </p>
         </Stack>
@@ -81,7 +85,7 @@ export function ShortcutsDialog({
                 align="center"
                 justify="between"
                 as="div"
-                key={shortcut.keys}
+                key={`${shortcut.keys}:${shortcut.description}`}
               >
                 <dt className="min-w-0 text-strong">{shortcut.description}</dt>
                 <dd className="m-0 shrink-0">

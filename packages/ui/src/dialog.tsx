@@ -247,6 +247,9 @@ export function Dialog({
         if (foreground !== root) return;
       }
       if (event.key === 'Escape') {
+        // Escape during input method composition cancels the composition,
+        // and the dialog stays open with the text the person was typing.
+        if (event.isComposing) return;
         // A popup inside the dialog, such as a folder tree under a field,
         // closes itself first, and the dialog stays open.
         if (
