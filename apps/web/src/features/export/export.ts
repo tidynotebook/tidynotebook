@@ -382,30 +382,51 @@ function waitFor(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-async function sendPartWithRetries<
-  T extends { readonly error?: unknown; readonly response?: Response },
->(send: () => Promise<T>): Promise<T> {
-  let answer = await send();
+type ImportPartAnswer = {
+  readonly error?: unknown;
+  readonly response?: Response;
+};
+
+function partCanRetry({ error, response }: ImportPartAnswer): boolean {
+  if (error === undefined) return false;
+  const status = response?.status;
+  return (
+    status === undefined || status === 408 || status === 429 || status >= 500
+  );
+}
+
+async function sendPartWithRetries(
+  send: () => Promise<ImportPartAnswer>,
+): Promise<ImportPartAnswer> {
+  const attempt = () =>
+    send().catch((error: unknown): ImportPartAnswer => ({ error }));
+  let answer = await attempt();
   for (const delay of [1_000, 2_000, 4_000]) {
-    if (problemCode(answer.error) !== 'storage_unavailable') return answer;
+    if (!partCanRetry(answer)) return answer;
     const retry = answer.response?.headers.get('retry-after');
     await waitFor(
       retry && /^\d+$/.test(retry)
         ? Math.min(Number(retry) * 1000, 30_000)
         : delay,
     );
-    answer = await send();
+    answer = await attempt();
   }
   return answer;
 }
 
 export class ResumableImportError extends Error {
   readonly importId: string;
+  readonly retry: (() => Promise<ImportResult>) | undefined;
 
-  constructor(importId: string, message: string) {
+  constructor(
+    importId: string,
+    message: string,
+    retry?: () => Promise<ImportResult>,
+  ) {
     super(message);
     this.name = 'ResumableImportError';
     this.importId = importId;
+    this.retry = retry;
   }
 }
 
@@ -454,8 +475,8 @@ export async function resumeImport(
  * a proxy in front of the server refuses a large body (record 0192). Each
  * part is a slice of the file, so the browser never holds the whole archive
  * in memory, and the completion reads it on the server. A completion that a
- * busy server refused tries again. A temporary storage error retries the same
- * part. Other part errors abandon the upload.
+ * busy server refused tries again. A temporary part failure keeps the upload
+ * so a retry can continue from that part.
  */
 export async function importAll(
   workspaceId: string,
@@ -468,23 +489,29 @@ export async function importAll(
   if (started.error !== undefined || started.data === undefined)
     throw refuseImport(started.error);
   const { importId, partBytes } = started.data;
-  const abandon = async (error: unknown): Promise<never> => {
-    // The removal is a courtesy: the daily cleanup of the server takes an
-    // import that it leaves, so its own failure changes no answer.
-    await abortWorkspaceImport({ path: { workspaceId, importId } }).catch(
-      () => undefined,
-    );
-    throw refuseImport(error);
-  };
-  for (const part of importPartRanges(file.size, partBytes)) {
-    const body = file.slice(part.start, part.end);
-    const sent = await sendPartWithRetries(() =>
-      sendWorkspaceImportPart({
-        path: { workspaceId, importId, partNumber: part.partNumber },
-        body,
-      }),
-    ).catch((failure: unknown) => ({ error: failure }));
-    if (sent.error !== undefined) return abandon(sent.error);
+  const parts = importPartRanges(file.size, partBytes);
+  async function sendFrom(partNumber: number): Promise<ImportResult> {
+    for (const part of parts.slice(partNumber - 1)) {
+      const body = file.slice(part.start, part.end);
+      const sent = await sendPartWithRetries(() =>
+        sendWorkspaceImportPart({
+          path: { workspaceId, importId, partNumber: part.partNumber },
+          body,
+        }),
+      );
+      if (sent.error === undefined) continue;
+      if (partCanRetry(sent))
+        throw new ResumableImportError(
+          importId,
+          'The ZIP upload stopped. Retry the import to continue the upload.',
+          () => sendFrom(part.partNumber),
+        );
+      await abortWorkspaceImport({ path: { workspaceId, importId } }).catch(
+        () => undefined,
+      );
+      throw refuseImport(sent.error);
+    }
+    return resumeImport(workspaceId, importId);
   }
-  return resumeImport(workspaceId, importId);
+  return sendFrom(1);
 }

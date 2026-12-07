@@ -458,6 +458,42 @@ await test('workspace deletion clears its upload before another import starts', 
 });
 
 await test(
+  'workspace deletion drains its uploads while scheduled cleanup holds the objects lock',
+  { timeout: 5_000 },
+  async (t) => {
+    const workspace = await createWorkspace({
+      headers,
+      body: { name: 'Workspace with a pending upload' },
+    });
+    assert.ok(workspace.data);
+    const scope = workspace.data.workspaceId;
+    const archive = storedArchive([['removed.md', '# Import\n']]);
+    const path = await stageArchive(archive, scope);
+    const key = importKey(scope, accountId, path.importId);
+    const observer = openCoordination(database.runtimeUrl);
+    t.after(() => observer.close());
+    const held = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const scheduled = observer.runExclusive('objects', async () => {
+      held.resolve();
+      await release.promise;
+    });
+    try {
+      await held.promise;
+      const deleted = await deleteWorkspace({
+        headers,
+        path: { workspaceId: scope },
+      });
+      assert.equal(responseOf(deleted.response).status, 200);
+      assert.equal(await files.listParts(key), null);
+    } finally {
+      release.resolve();
+      await scheduled;
+    }
+  },
+);
+
+await test(
   'workspace deletion releases the cleanup lock at its storage deadline',
   { timeout: 8_000 },
   async (t) => {
@@ -499,7 +535,7 @@ await test(
       assert.equal(responseOf(deleted.response).status, 200);
       assert.equal(signal?.aborted, true);
       assert.equal(
-        await observer.runExclusive('objects', async () => undefined),
+        await observer.runExclusive(`objects:${scope}`, async () => undefined),
         true,
       );
       assert.ok(
@@ -1371,6 +1407,108 @@ await test('the sweep rechecks parts published by an older server after the acti
     await files.abortUpload(key);
   }
 });
+
+await test(
+  'a timed-out retirement delete keeps its claim while the storage call runs',
+  { timeout: 8_000 },
+  async (t) => {
+    const importId = randomUUID();
+    const key = importKey(workspaceId, accountId, importId);
+    const now = new Date();
+    const old = new Date(now.getTime() - 26 * 60 * 60_000);
+    await files.startUpload(key, 1);
+    await coordination.queueExpiredArchiveIntakes(
+      [
+        {
+          workspaceId,
+          accountId,
+          importId,
+          observedAt: old,
+          activityVerified: true,
+        },
+      ],
+      now,
+      new Date(now.getTime() - 25 * 60 * 60_000),
+    );
+    const stale = (await coordination.dueArchiveDeletes(now)).find(
+      (entry) => entry.key === key,
+    );
+    assert.ok(stale?.retirementObservedAt);
+    const started = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    const stored = Promise.withResolvers<void>();
+    let deletes = 0;
+    t.mock.method(
+      objects,
+      'abortUploadSession',
+      async (entry: string, session: string | null) => {
+        if (entry !== key) return files.abortUploadSession(entry, session);
+        deletes += 1;
+        started.resolve();
+        await resume.promise;
+        try {
+          await files.abortUploadSession(entry, session);
+        } finally {
+          stored.resolve();
+        }
+      },
+    );
+    const budget = new AbortController();
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    let firstBudget = true;
+    t.mock.method(AbortSignal, 'timeout', (ms: number) => {
+      if (ms !== 60_000 || !firstBudget) return timeout(ms);
+      firstBudget = false;
+      return budget.signal;
+    });
+    const observer = openCoordination(database.runtimeUrl, {
+      archiveInactivityCleanup: true,
+    });
+    const scratch = join(storageRoot, 'tmp');
+    const cleanup = createObjectCleanup(objects, scratch, coordination);
+    const retry = createObjectCleanup(objects, scratch, observer);
+    const first = cleanup(now);
+    t.after(async () => {
+      await cleanup.close();
+      await retry.close();
+      await observer.close();
+    });
+    try {
+      await Promise.race([
+        started.promise,
+        first.then(() => assert.fail('The claimed delete did not start.')),
+      ]);
+      assert.equal(
+        await files.writePart(key, 1, Readable.from(['x']), 1),
+        true,
+      );
+      budget.abort();
+      await first;
+      assert.equal(
+        (await observer.dueArchiveDeletes(now)).some(
+          (entry) => entry.key === key,
+        ),
+        false,
+      );
+      const later = new Date(now.getTime() + 2 * 60 * 60_000);
+      await retry(later);
+      assert.equal(deletes, 1);
+      assert.equal(
+        await observer.preserveArchiveIntake(stale, new Date()),
+        false,
+      );
+      assert.equal((await files.listParts(key))?.length, 1);
+      resume.resolve();
+      await stored.promise;
+      await retry(later);
+      assert.equal(await files.listParts(key), null);
+    } finally {
+      budget.abort();
+      resume.resolve();
+      await first;
+    }
+  },
+);
 
 for (const recorded of [false, true])
   await test(`the outbox keeps a legacy part written after retirement when the intake is ${recorded ? 'recorded' : 'unrecorded'}`, async (t) => {

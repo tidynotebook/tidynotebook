@@ -2232,4 +2232,64 @@ await test('Settings keeps the same archive retry after the modal closes', async
   assert.ok(button('Import'));
 });
 
+await test('Settings retries a stopped ZIP from the failed part', async (t) => {
+  finishSettingsPlaceholderLoad();
+  finishSettingsLoad();
+  configureClient('http://localhost', undefined);
+  const importId = '20000000-0000-4000-8000-000000000000';
+  const requests: string[] = [];
+  let partFailures = 0;
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    const path = new URL(request.url).pathname;
+    const action = path.split('/').at(-1);
+    requests.push(`${request.method} ${action}`);
+    if (action === 'imports') return Response.json({ importId, partBytes: 1 });
+    assert.ok(path.includes(`/imports/${importId}/`));
+    if (action === '1') return Response.json({ partNumber: 1, size: 1 });
+    if (action === '2') {
+      assert.equal(await request.text(), 'b');
+      return ++partFailures > 4
+        ? Response.json({ partNumber: 2, size: 1 })
+        : Response.json(
+            {
+              type: 'about:blank',
+              title: 'Storage unavailable',
+              status: 503,
+              code: 'storage_unavailable',
+              requestId: 'settings-part-retry',
+            },
+            { status: 503, headers: { 'retry-after': '0' } },
+          );
+    }
+    if (action !== 'complete') return refuseNetwork();
+    return Response.json({
+      notes: 1,
+      attachments: 0,
+      skipped: { files: 0, kinds: [] },
+    });
+  });
+  await show('/w/one/notes/start?settings=export-import');
+  const file = dialog()?.querySelector<HTMLInputElement>('input[type=file]');
+  assert.ok(file);
+  Object.defineProperty(file, 'files', {
+    value: [new File(['ab'], 'notes.zip')],
+  });
+  await act(async () =>
+    file.dispatchEvent(new window.Event('change', { bubbles: true })),
+  );
+  await settle();
+  await click(button('Retry import'));
+  assert.deepEqual(requests, [
+    'POST imports',
+    'PUT 1',
+    'PUT 2',
+    'PUT 2',
+    'PUT 2',
+    'PUT 2',
+    'PUT 2',
+    'POST complete',
+  ]);
+  assert.ok(button('Import'));
+});
+
 await release();

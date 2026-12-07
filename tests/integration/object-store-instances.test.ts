@@ -763,9 +763,11 @@ await test(
       ]);
       assert.equal(abortSignal?.aborted, true);
       assert.ok(
-        (await coordination.dueArchiveDeletes(new Date())).some(
-          (entry) => entry.key === key,
-        ),
+        (
+          await coordination.dueArchiveDeletes(
+            new Date(now.getTime() + 2 * 60 * 60_000),
+          )
+        ).some((entry) => entry.key === key),
       );
     } finally {
       release.resolve();

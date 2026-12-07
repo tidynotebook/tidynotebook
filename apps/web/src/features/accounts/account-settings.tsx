@@ -713,7 +713,7 @@ function settingsFocusShown(element: HTMLElement): boolean {
 
 /** The Settings modal over the current page. */
 export type SettingsImportOutcome = {
-  readonly retryImportId: string | null;
+  readonly retry: (() => ReturnType<typeof importAll>) | null;
   readonly notice: string;
   readonly error: string;
 };
@@ -761,7 +761,7 @@ export function SettingsModal({
     exportPart?.workspaceId === workspaceId ? exportPart : null;
   const nextExportPart = workspaceExport?.next ?? null;
   const {
-    retryImportId = null,
+    retry = null,
     notice: importNotice = '',
     error: importError = '',
   } = importOutcome ?? {};
@@ -782,23 +782,24 @@ export function SettingsModal({
   const requestSync = useRequestSync();
   function runImport(
     run: () => ReturnType<typeof importAll>,
-    previousImportId: string | null = null,
+    previousRetry: SettingsImportOutcome['retry'] = null,
   ): void {
     onImport(async () => {
       try {
         const result = await run();
         requestSync();
         return {
-          retryImportId: null,
+          retry: null,
           notice: importResultSentence(result),
           error: '',
         };
       } catch (failure) {
         return {
-          retryImportId:
+          retry:
             failure instanceof ResumableImportError
-              ? failure.importId
-              : previousImportId,
+              ? (failure.retry ??
+                (() => resumeImport(workspaceId, failure.importId)))
+              : previousRetry,
           notice: '',
           error: transferFailureMessage(failure),
         };
@@ -1074,10 +1075,10 @@ export function SettingsModal({
             const file = event.target.files?.[0];
             if (file === undefined) return;
             event.target.value = '';
-            runImport(() => importAll(workspaceId, file), retryImportId);
+            runImport(() => importAll(workspaceId, file), retry);
           }}
         />
-        {retryImportId ? (
+        {retry ? (
           <SettingActionRow
             label="Replace the current upload"
             actionLabel="Choose a different ZIP"
@@ -1087,16 +1088,15 @@ export function SettingsModal({
         ) : null}
         <SettingActionRow
           label="Import workspace…"
-          actionLabel={retryImportId ? 'Retry import' : 'Import'}
+          actionLabel={retry ? 'Retry import' : 'Import'}
           help={
-            retryImportId
-              ? 'Continue the ZIP already uploaded.'
+            retry
+              ? 'Continue the current upload.'
               : 'A zip of Markdown files and images. Paths and links are kept.'
           }
           disabled={importing}
           onClick={() => {
-            if (retryImportId)
-              runImport(() => resumeImport(workspaceId, retryImportId));
+            if (retry) runImport(retry);
             else importInput.current?.click();
           }}
         />

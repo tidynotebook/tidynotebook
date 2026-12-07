@@ -1,6 +1,7 @@
 ALTER TABLE public.archive_import_deletes ADD COLUMN intake_confirmed boolean NOT NULL DEFAULT false,
   ADD COLUMN retirement_observed_at timestamptz,
-  ADD COLUMN retirement_had_upload boolean NOT NULL DEFAULT false;
+  ADD COLUMN retirement_had_upload boolean NOT NULL DEFAULT false,
+  ADD COLUMN retirement_delete_started boolean NOT NULL DEFAULT false;
 --> statement-breakpoint
 CREATE FUNCTION public.notesapp_hold_task_archive_job(p_id uuid, p_account_id uuid)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -120,7 +121,8 @@ RETURNS void LANGUAGE sql SET search_path = pg_catalog, pg_temp AS $$
   ON CONFLICT (object_key, action) DO UPDATE SET
     session_id = coalesce(excluded.session_id, queued.session_id),
     generation = coalesce(excluded.generation, queued.generation),
-    due_at = least(excluded.due_at, queued.due_at),
+    due_at = CASE WHEN queued.retirement_delete_started THEN queued.due_at
+      ELSE least(excluded.due_at, queued.due_at) END,
     retirement_observed_at = excluded.retirement_observed_at,
     retirement_had_upload = excluded.retirement_had_upload
 $$;
@@ -453,6 +455,7 @@ BEGIN
   IF NOT pg_try_advisory_xact_lock(hashtext(p_workspace::text)::bigint) THEN RETURN false; END IF;
   SELECT * INTO queued_session FROM public.archive_import_deletes d
     WHERE d.object_key = intake_key AND d.action = 'session' AND d.retirement_observed_at = p_observed_at
+      AND NOT d.retirement_delete_started
     FOR UPDATE;
   IF NOT FOUND OR p_latest <= p_observed_at OR NOT EXISTS (
     SELECT 1 FROM public.memberships m JOIN public.accounts a ON a.id = m.account_id
@@ -483,17 +486,32 @@ REVOKE ALL ON FUNCTION public.notesapp_keep_archive_intake(uuid, uuid, uuid, tim
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.notesapp_keep_archive_intake(uuid, uuid, uuid, timestamptz, timestamptz, text[]) TO notesapp_app;
 --> statement-breakpoint
+CREATE FUNCTION public.notesapp_claim_archive_retirement_delete(p_key text, p_observed_at timestamptz, p_now timestamptz)
+RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  -- A claimed retirement cannot be reopened, even if the process loses the delete result.
+  WITH claimed AS (
+    UPDATE public.archive_import_deletes d
+      SET retirement_delete_started = true, due_at = greatest(p_now, clock_timestamp()) + interval '1 hour'
+      WHERE d.object_key = p_key AND d.action = 'session' AND d.retirement_observed_at = p_observed_at
+        AND d.due_at <= p_now
+      RETURNING 1
+  )
+  SELECT EXISTS (SELECT 1 FROM claimed)
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_claim_archive_retirement_delete(text, timestamptz, timestamptz) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.notesapp_claim_archive_retirement_delete(text, timestamptz, timestamptz) TO notesapp_app;
+--> statement-breakpoint
 CREATE FUNCTION public.notesapp_queue_archive_marker_after_session()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM public.archive_import_deletes d
-             WHERE d.object_key = OLD.object_key AND d.action = 'object'
-               AND d.due_at <= clock_timestamp()) THEN
-    INSERT INTO public.archive_import_deletes AS queued
-      (workspace_id, account_id, object_key, action, due_at)
-      VALUES (OLD.workspace_id, OLD.account_id, OLD.object_key, 'marker', OLD.due_at)
-      ON CONFLICT (object_key, action) DO UPDATE SET due_at = least(excluded.due_at, queued.due_at);
-  END IF;
+  INSERT INTO public.archive_import_deletes AS queued
+    (workspace_id, account_id, object_key, action, due_at)
+  SELECT OLD.workspace_id, OLD.account_id, OLD.object_key, 'marker', least(OLD.due_at, d.due_at)
+    FROM public.archive_import_deletes d
+    WHERE d.object_key = OLD.object_key AND d.action = 'object' AND d.due_at <= clock_timestamp()
+  ON CONFLICT (object_key, action) DO UPDATE SET due_at = least(excluded.due_at, queued.due_at);
   RETURN OLD;
 END
 $$;
@@ -508,7 +526,7 @@ REVOKE ALL ON FUNCTION public.notesapp_queue_expired_archive_intakes(jsonb, time
 GRANT EXECUTE ON FUNCTION public.notesapp_queue_expired_archive_intakes(jsonb, timestamptz, timestamptz, text[], boolean) TO notesapp_app;
 --> statement-breakpoint
 CREATE FUNCTION public.notesapp_due_archive_import_deletes(p_now timestamptz, p_workspace uuid, p_verify_activity boolean DEFAULT true)
-RETURNS TABLE (object_key text, action text, session_id text, retirement_observed_at timestamptz)
+RETURNS TABLE (object_key text, action text, session_id text, retirement_observed_at timestamptz, retirement_delete_started boolean)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
   -- Share the reservation lock so a completion cannot start before retirement commits.
@@ -548,7 +566,8 @@ BEGIN
           SET closed = true, parts = NULL, previous_parts = '[]', generation = NULL
     )
     SELECT e.object_key, e.action, e.session_id,
-      CASE WHEN e.action = 'session' THEN e.retirement_observed_at END FROM eligible e
+      CASE WHEN e.action = 'session' THEN e.retirement_observed_at END,
+      e.retirement_delete_started FROM eligible e
       ORDER BY e.due_at, e.object_key, e.action;
 END
 $$;

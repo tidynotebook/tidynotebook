@@ -19,6 +19,7 @@ export type ArchiveDelete = {
   readonly action: 'object' | 'session' | 'marker';
   readonly sessionId?: string | null;
   readonly retirementObservedAt?: Date;
+  readonly retirementDeleteStarted?: true;
 };
 
 export type ArchiveIntakeCandidate = {

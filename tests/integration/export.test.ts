@@ -787,16 +787,9 @@ for (const confirmed of [true, false])
   );
 
 await test(
-  'a replacement archive recovery worker stops an expired PostgreSQL reader',
-  { timeout: 8_000 },
+  'an archive reader keeps its slot across a recovery restart during a partition',
+  { timeout: 12_000 },
   async (t) => {
-    const old = openAttachmentStore(database.runtimeUrl, attachments.objects, {
-      reclaimExpiredArchiveReads: true,
-    });
-    let oldClosed = false;
-    t.after(async () => {
-      if (!oldClosed) await old.close();
-    });
     const backend = new pg.Client({ connectionString: database.runtimeUrl });
     backend.on('error', () => undefined);
     await backend.connect();
@@ -851,8 +844,6 @@ await test(
         ).length === 1,
       'the abandoned archive read is active',
     );
-    await old.close();
-    oldClosed = true;
     await admin.query(
       "update archive_jobs set expires_at = clock_timestamp() - interval '1 second' where id = $1",
       [id],
@@ -871,6 +862,46 @@ await test(
         headers: browser(cookie),
         path: { workspaceId },
       });
+    const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+    assert.ok(typeof query === 'function');
+    const oldControlFailed = Promise.withResolvers<void>();
+    const newControlFailed = Promise.withResolvers<void>();
+    let partitioned = true;
+    let controlFailures = 0;
+    t.mock.method(
+      pg.Client.prototype,
+      'query',
+      function (this: pg.Client, ...args: unknown[]) {
+        const [sql] = args;
+        if (
+          partitioned &&
+          typeof sql === 'string' &&
+          sql.startsWith(
+            'select reader.id, reader.pid, activity.backend_start::text',
+          )
+        ) {
+          const callback = args.at(-1);
+          assert.ok(typeof callback === 'function');
+          queueMicrotask(() => {
+            Reflect.apply(callback, undefined, [
+              new Error('The archive control connection is unavailable.'),
+            ]);
+            if (++controlFailures === 1) oldControlFailed.resolve();
+            else newControlFailed.resolve();
+          });
+          return undefined;
+        }
+        return Reflect.apply(query, this, args);
+      },
+    );
+    const old = openAttachmentStore(database.runtimeUrl, attachments.objects, {
+      reclaimExpiredArchiveReads: true,
+    });
+    try {
+      await oldControlFailed.promise;
+    } finally {
+      await old.close();
+    }
     assert.equal(responseOf((await inspect()).response).status, 429);
     const replacement = openAttachmentStore(
       database.runtimeUrl,
@@ -878,6 +909,16 @@ await test(
       { reclaimExpiredArchiveReads: true },
     );
     t.after(() => replacement.close());
+    await newControlFailed.promise;
+    assert.equal(responseOf((await inspect()).response).status, 429);
+    assert.deepEqual(
+      await observer.query(
+        'select pid from pg_stat_activity where pid = $1 and state = $2',
+        [registered.pid, 'active'],
+      ),
+      [{ pid: registered.pid }],
+    );
+    partitioned = false;
     await until(
       async () =>
         (await admin.query('select id from archive_jobs where id = $1', [id]))

@@ -146,6 +146,10 @@ export type CoordinationHandle = MonthlyUsageStore & {
   ): Promise<boolean>;
   finishArchiveDelete(entry: ArchiveDelete): Promise<void>;
   retryArchiveDelete(entry: ArchiveDelete, now: Date): Promise<void>;
+  claimArchiveRetirementDelete(
+    entry: ArchiveDelete,
+    now: Date,
+  ): Promise<boolean>;
   preserveArchiveIntake(
     entry: ArchiveDelete,
     latestPart: Date,
@@ -507,17 +511,27 @@ export function openCoordination(
 
     async dueArchiveDeletes(now, workspaceId) {
       const result = await query<
-        Omit<ArchiveDelete, 'retirementObservedAt'> & {
+        Omit<
+          ArchiveDelete,
+          'retirementObservedAt' | 'retirementDeleteStarted'
+        > & {
           observedAt: Date | null;
+          deleteStarted: boolean;
         }
       >(
-        'select object_key as key, action, session_id as "sessionId", retirement_observed_at as "observedAt" from notesapp_due_archive_import_deletes($1, $2, $3)',
+        'select object_key as key, action, session_id as "sessionId", retirement_observed_at as "observedAt", retirement_delete_started as "deleteStarted" from notesapp_due_archive_import_deletes($1, $2, $3)',
         [now, workspaceId ?? null, archiveInactivityCleanup],
       );
-      return result.rows.map(({ observedAt, ...entry }) =>
+      return result.rows.map(({ observedAt, deleteStarted, ...entry }) =>
         observedAt === null
           ? entry
-          : { ...entry, retirementObservedAt: observedAt },
+          : {
+              ...entry,
+              retirementObservedAt: observedAt,
+              ...(deleteStarted
+                ? { retirementDeleteStarted: true as const }
+                : {}),
+            },
       );
     },
 
@@ -569,6 +583,15 @@ export function openCoordination(
         action,
         now,
       ]);
+    },
+
+    async claimArchiveRetirementDelete({ key, retirementObservedAt }, now) {
+      if (retirementObservedAt === undefined) return false;
+      const { rows } = await query<{ claimed: boolean }>(
+        'select public.notesapp_claim_archive_retirement_delete($1, $2, $3) as claimed',
+        [key, retirementObservedAt, now],
+      );
+      return rows[0]?.claimed === true;
     },
 
     async preserveArchiveIntake({ key, retirementObservedAt }, latestPart) {

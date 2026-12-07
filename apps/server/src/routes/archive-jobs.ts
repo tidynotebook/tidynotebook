@@ -77,8 +77,12 @@ export type ArchiveJobs = {
   readonly dueArchiveDeletes: CoordinationHandle['dueArchiveDeletes'];
   readonly finishArchiveDelete: (entry: ArchiveDelete) => Promise<void>;
   readonly retryArchiveDelete: CoordinationHandle['retryArchiveDelete'];
+  readonly claimArchiveRetirementDelete: CoordinationHandle['claimArchiveRetirementDelete'];
   readonly preserveArchiveIntake: CoordinationHandle['preserveArchiveIntake'];
-  readonly runObjectCleanup: (run: () => Promise<void>) => Promise<boolean>;
+  readonly runObjectCleanup: (
+    run: () => Promise<void>,
+    workspaceId?: string,
+  ) => Promise<boolean>;
   readonly queueOrphanedArchiveIntake: CoordinationHandle['queueOrphanedArchiveIntake'];
   readonly reserve: (
     accountId: string,
@@ -103,6 +107,7 @@ export function coordinatedArchiveJobs(
     | 'dueArchiveDeletes'
     | 'finishArchiveDelete'
     | 'retryArchiveDelete'
+    | 'claimArchiveRetirementDelete'
     | 'preserveArchiveIntake'
     | 'runExclusive'
     | 'queueOrphanedArchiveIntake'
@@ -115,9 +120,15 @@ export function coordinatedArchiveJobs(
     finishArchiveDelete: (entry) => coordination.finishArchiveDelete(entry),
     retryArchiveDelete: (entry, now) =>
       coordination.retryArchiveDelete(entry, now),
+    claimArchiveRetirementDelete: (entry, now) =>
+      coordination.claimArchiveRetirementDelete(entry, now),
     preserveArchiveIntake: (entry, latestPart) =>
       coordination.preserveArchiveIntake(entry, latestPart),
-    runObjectCleanup: (run) => coordination.runExclusive('objects', run),
+    runObjectCleanup: (run, workspaceId) =>
+      coordination.runExclusive(
+        workspaceId === undefined ? 'objects' : `objects:${workspaceId}`,
+        run,
+      ),
     queueOrphanedArchiveIntake: (...args) =>
       coordination.queueOrphanedArchiveIntake(...args),
     async serializeImportStart(accountId, run) {

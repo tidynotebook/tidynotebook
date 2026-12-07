@@ -63,6 +63,64 @@ await test('a transient part error retries that part without restarting the uplo
   assert.deepEqual(parts, ['a', 'b', 'b']);
 });
 
+await test('part retry exhaustion resumes at the failed part on the same upload', async (t) => {
+  configureClient('https://notes.invalid', undefined);
+  const workspaceId = '10000000-0000-4000-8000-000000000000';
+  const importId = '20000000-0000-4000-8000-000000000000';
+  const requests: string[] = [];
+  let partFailures = 0;
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    const action = request.url.split('/').at(-1);
+    requests.push(`${request.method} ${action}`);
+    if (action === 'imports') return Response.json({ importId, partBytes: 1 });
+    assert.ok(request.url.includes(`/imports/${importId}/`));
+    if (action === 'complete')
+      return Response.json({
+        notes: 1,
+        attachments: 0,
+        skipped: { files: 0, kinds: [] },
+      });
+    const bytes = await request.text();
+    if (action === '2' && ++partFailures <= 4) {
+      assert.equal(bytes, 'b');
+      return Response.json(
+        {
+          type: 'about:blank',
+          title: 'Storage unavailable',
+          status: 503,
+          code: 'storage_unavailable',
+          requestId: 'retry-exhausted',
+        },
+        { status: 503, headers: { 'retry-after': '0' } },
+      );
+    }
+    return Response.json({ partNumber: Number(action), size: 1 });
+  });
+  let retry: ResumableImportError['retry'];
+  await assert.rejects(
+    importAll(workspaceId, new File(['abc'], 'archive.zip')),
+    (error: unknown) => {
+      assert.ok(error instanceof ResumableImportError);
+      assert.equal(error.importId, importId);
+      retry = error.retry;
+      return true;
+    },
+  );
+  assert.ok(retry);
+  assert.equal((await retry()).notes, 1);
+  assert.deepEqual(requests, [
+    'POST imports',
+    'PUT 1',
+    'PUT 2',
+    'PUT 2',
+    'PUT 2',
+    'PUT 2',
+    'PUT 2',
+    'PUT 3',
+    'POST complete',
+  ]);
+});
+
 for (const retained of [false, true])
   await test(`a path conflict offers a retry only for a retained upload (${String(retained)})`, async (t) => {
     configureClient('https://notes.invalid', undefined);

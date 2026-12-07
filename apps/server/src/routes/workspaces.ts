@@ -143,18 +143,22 @@ export function createWorkspaceHandlers(
           );
         const budgetMs = 2_000;
         const signal = AbortSignal.timeout(budgetMs);
-        await archiveJobs
-          .runObjectCleanup(() =>
-            drainArchiveDeletes(attachments.objects, archiveJobs, {
-              now: new Date(),
-              budgetMs,
-              signal,
-              maxEntries: 16,
-              workspaceId,
-              reportFailure,
-            }),
+        // The workspace is gone. A repeat of a delete for its intake keys is safe.
+        const ran = await archiveJobs
+          .runObjectCleanup(
+            () =>
+              drainArchiveDeletes(attachments.objects, archiveJobs, {
+                now: new Date(),
+                budgetMs,
+                signal,
+                maxEntries: 16,
+                workspaceId,
+                reportFailure,
+              }),
+            workspaceId,
           )
-          .catch(reportFailure);
+          .catch(() => false);
+        if (!ran) reportFailure();
       }
       return {
         status: 200,

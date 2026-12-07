@@ -29,6 +29,7 @@ const archiveActivityWaitMs = 10_000;
 const archiveActivityReadMs = 30_000;
 const archiveActivityConcurrency = 4;
 const archiveScanEntries = 100;
+const archiveDeletesInFlight = new Set<string>();
 // Older replicas publish activity when a part finishes. Leave an hour for an
 // in-flight part before treating storage that has reached its expiry as idle.
 const archiveInactivityMs = stagingLifetimeMs + 60 * 60 * 1000;
@@ -37,7 +38,12 @@ export type ArchiveDeleteQueue = Pick<
   CoordinationHandle,
   'dueArchiveDeletes' | 'finishArchiveDelete' | 'retryArchiveDelete'
 > &
-  Partial<Pick<CoordinationHandle, 'preserveArchiveIntake'>>;
+  Partial<
+    Pick<
+      CoordinationHandle,
+      'claimArchiveRetirementDelete' | 'preserveArchiveIntake'
+    >
+  >;
 
 export async function beforeAbort<T>(
   signal: AbortSignal,
@@ -79,13 +85,18 @@ export async function drainArchiveDeletes(
     !deletionSignal.aborted && performance.now() < deadline;
   const canRun = () => remaining > 0 && withinBudget();
   while (canRun()) {
-    const due = await pending.dueArchiveDeletes(now, options.workspaceId);
+    const due = (
+      await pending.dueArchiveDeletes(now, options.workspaceId)
+    ).filter((entry) => !archiveDeletesInFlight.has(entry.key));
     if (due.length === 0) return;
     for (const entry of due) {
       if (!canRun()) return;
       remaining -= 1;
       try {
-        if (entry.retirementObservedAt !== undefined) {
+        if (
+          entry.retirementObservedAt !== undefined &&
+          !entry.retirementDeleteStarted
+        ) {
           const check = AbortSignal.any([
             deletionSignal,
             AbortSignal.timeout(archiveActivityReadMs),
@@ -105,10 +116,23 @@ export async function drainArchiveDeletes(
             );
           }
         }
-        const deletion = deleteArchiveObject(objects, entry, deletionSignal);
-        await beforeAbort(deletionSignal, deletion);
+        if (archiveDeletesInFlight.has(entry.key)) continue;
+        archiveDeletesInFlight.add(entry.key);
+        const deletion = (async () => {
+          if (
+            entry.retirementObservedAt !== undefined &&
+            !(await pending.claimArchiveRetirementDelete?.(entry, now))
+          )
+            return false;
+          if (!withinBudget()) return false;
+          await deleteArchiveObject(objects, entry, deletionSignal);
+          return true;
+        })().finally(() => {
+          archiveDeletesInFlight.delete(entry.key);
+        });
+        const removed = await beforeAbort(deletionSignal, deletion);
         if (deletionSignal.aborted) return;
-        await pending.finishArchiveDelete(entry);
+        if (removed) await pending.finishArchiveDelete(entry);
       } catch {
         if (deletionSignal.aborted) return;
         reportFailure?.();
