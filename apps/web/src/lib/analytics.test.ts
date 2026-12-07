@@ -9,6 +9,9 @@ import {
   type AnalyticsClientOptions,
 } from './analytics.ts';
 
+const firstPeriod = '7c0e1a52-5d8e-4f1e-9a43-0b6f2d1c9e01';
+const secondPeriod = '0f9d4b37-2c6a-4b8e-8e15-6a3c7d2e4f10';
+
 type Pushed = {
   readonly id: string;
   readonly at: string;
@@ -51,7 +54,7 @@ function client(overrides: Partial<AnalyticsClientOptions> = {}) {
   const analytics = createAnalyticsClient({
     policy: defaultAnalyticsPolicy,
     accountAllows: true,
-    consentPeriod: 'initial',
+    consentPeriod: firstPeriod,
     signals: {},
     transport: fake.transport,
     newId: () => 'id-1',
@@ -68,7 +71,7 @@ await test('a client event goes to the transport', () => {
     {
       id: 'id-1',
       at: '2026-12-08T10:00:00.000Z',
-      consent: 'initial',
+      consent: firstPeriod,
       name: 'search.performed',
       properties: { results: '2-10' },
     },
@@ -103,15 +106,15 @@ await test('the current choice of the account gates each event', () => {
 await test('each event carries the consent period, and a new period drops what waits', () => {
   const { analytics, pushed, clearCount } = client();
   analytics.track('search.performed', { results: '0' });
-  analytics.setAccountAllows(true, 'initial');
+  analytics.setAccountAllows(true, firstPeriod);
   assert.equal(clearCount(), 0);
-  assert.equal(pushed[0]?.consent, 'initial');
-  analytics.setAccountAllows(true, 'since-1797300000000');
+  assert.equal(pushed[0]?.consent, firstPeriod);
+  analytics.setAccountAllows(true, secondPeriod);
   assert.equal(clearCount(), 1);
   analytics.track('search.performed', { results: '1' });
   assert.deepEqual(
     pushed.map((event) => event.consent),
-    ['since-1797300000000'],
+    [secondPeriod],
   );
 });
 
@@ -129,7 +132,7 @@ await test('the default id works where crypto.randomUUID is missing', () => {
     createAnalyticsClient({
       policy: defaultAnalyticsPolicy,
       accountAllows: true,
-      consentPeriod: 'initial',
+      consentPeriod: firstPeriod,
       signals: {},
       transport: fake.transport,
     }).track('search.performed', { results: '0' });
