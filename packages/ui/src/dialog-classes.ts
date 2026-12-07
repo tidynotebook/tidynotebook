@@ -16,6 +16,11 @@ import { fixedRegionClasses } from './scroll-classes.ts';
  * The title and the action row take the card fill, so the text that scrolls
  * under them is covered. They separate by that fill and not by a rule, as the
  * three parts of a dialog always do (decision 0063).
+ *
+ * A reading panel has a 24 px inset and one 16 px gap between its title, body
+ * and action row. The panel gap is the only space between the parts, so the
+ * title and the action row add no padding of their own and the gaps stay
+ * equal.
  */
 
 /**
@@ -34,7 +39,7 @@ import { fixedRegionClasses } from './scroll-classes.ts';
  * scroll on their own, so the panel itself does not scroll.
  */
 export type DialogWidth =
-  'small' | 'medium' | 'large' | 'template' | 'settings' | 'screen' | 'command';
+  'small' | 'medium' | 'large' | 'settings' | 'screen' | 'command';
 
 /** Where a dialog panel sits on the screen. */
 export type DialogAlign = 'top' | 'center' | 'sheet';
@@ -52,6 +57,9 @@ export function dialogRootClassName(
   return 'bg-scrim/40 px-6 py-6 items-center';
 }
 
+/** The inset and the gap between the parts of a reading panel. */
+export const dialogPanelSpacing = 'gap-4 p-6';
+
 /** The panel of a dialog, as classes. */
 export function dialogPanelClassName(
   width: DialogWidth,
@@ -59,13 +67,11 @@ export function dialogPanelClassName(
   fillSheet = false,
 ): string {
   if (phone && width !== 'screen')
-    return `${width === 'settings' ? '' : 'state-overlay'} phone-sheet not-data-sheet-ready:opacity-0 relative flex max-h-sheet w-full flex-col overflow-hidden rounded-t-xl border-y border-edge-subtle bg-card text-strong shadow-modal outline-none ${width === 'settings' || width === 'template' ? 'h-full max-h-full' : fillSheet ? 'phone-sheet-fill content-tree:max-h-none' : ''}`;
+    return `${width === 'settings' ? '' : 'state-overlay'} phone-sheet not-data-sheet-ready:opacity-0 relative flex max-h-sheet w-full flex-col overflow-hidden rounded-t-xl border-y border-edge-subtle bg-card text-strong shadow-modal outline-none ${width === 'settings' ? 'h-full max-h-full' : fillSheet ? 'phone-sheet-fill content-tree:max-h-none' : ''}`;
   if (width === 'screen')
     return 'relative h-full w-full text-strong outline-none';
   if (width === 'settings')
     return 'flex h-full max-h-full w-full flex-col overflow-hidden bg-card text-strong outline-none lg:h-settings lg:max-w-settings lg:rounded-xl lg:border lg:border-edge-subtle lg:shadow-modal';
-  if (width === 'template')
-    return `state-overlay flex h-full max-h-full w-full flex-col overflow-hidden p-6 rounded-t-xl border border-edge-subtle bg-card text-strong shadow-modal outline-none lg:h-template lg:max-w-3xl lg:rounded-xl`;
   const measure =
     width === 'small'
       ? 'max-w-md'
@@ -77,7 +83,7 @@ export function dialogPanelClassName(
   const surface =
     width === 'command'
       ? 'border-overlay-edge bg-overlay'
-      : 'gap-6 p-6 border-edge-subtle bg-card';
+      : `${dialogPanelSpacing} border-edge-subtle bg-card`;
   return `state-overlay relative flex w-full flex-col ${surface} ${measure} max-h-full overflow-hidden overscroll-contain rounded-xl border text-strong shadow-modal outline-none`;
 }
 
@@ -85,12 +91,12 @@ export function dialogPanelClassName(
 export function dialogTitleClassName(hidden: boolean): string {
   return hidden
     ? 'sr-only'
-    : `${fixedRegionClasses('bottom')} pb-2 bg-card text-title-header text-strong`;
+    : `${fixedRegionClasses('bottom')} bg-card text-title-header text-strong`;
 }
 
 /** The title row of a dialog that has controls next to its title. */
 export function dialogHeaderClassName(): string {
-  return `${fixedRegionClasses('bottom')} flex items-center gap-2 pb-2 bg-card`;
+  return `${fixedRegionClasses('bottom')} flex items-center gap-2 bg-card`;
 }
 
 /** The title inside the title row of {@link dialogHeaderClassName}. */

@@ -16,6 +16,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import pg from 'pg';
 import {
   acceptWithDocuments,
   deleteWorkspace,
@@ -155,6 +156,45 @@ await test('an owner deletes a workspace while a second one remains', async () =
     listed.ok ? listed.value.workspaces.map((entry) => entry.workspaceId) : [],
     [second],
   );
+});
+
+// The delete function removes every row of the workspace in one statement,
+// so a large workspace can pass the 850 ms limit of a standard request.
+await test('a workspace delete that takes longer than a standard statement completes', async (t) => {
+  const accountId = randomUUID();
+  const doomed = randomUUID();
+  const kept = randomUUID();
+  await seedWorkspace(database, doomed, [{ accountId, role: 'owner' }]);
+  await seedWorkspace(database, kept, [{ accountId, role: 'owner' }]);
+
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let slowed = false;
+  const slowDelete = t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = args[0];
+      if (
+        typeof sql === 'string' &&
+        sql.includes('notesapp_delete_workspace(')
+      ) {
+        slowed = true;
+        args[0] = `${sql}, pg_sleep(1.1)`;
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const removed = await deleteWorkspace(
+    store,
+    memberActor(accountId, doomed),
+    doomed,
+  );
+  slowDelete.mock.restore();
+
+  assert.equal(slowed, true);
+  assert.equal(removed.ok, true, JSON.stringify(removed));
+  assert.deepEqual(await survivingWorkspaces([doomed, kept].sort()), [kept]);
 });
 
 await test('the count reads this account and not the workspace table', async () => {

@@ -469,7 +469,6 @@ await test('the first screen meets the shared CI budget and defers action implem
     'features/daily-notes/calendar.tsx',
     'features/folders/folder-dialogs.tsx',
     'shell/workspace-dialogs.tsx',
-    'features/templates/new-from-template-dialog.tsx',
     'features/publishing/publish-dialog.tsx',
     'features/history/history.tsx',
     'features/tasks/editor.tsx',

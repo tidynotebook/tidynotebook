@@ -247,6 +247,13 @@ export function Dialog({
         if (foreground !== root) return;
       }
       if (event.key === 'Escape') {
+        // Escape during input method composition cancels the composition.
+        // The input method keeps its default action, and no overlay behind
+        // the dialog reads the key, so everything stays open.
+        if (event.isComposing) {
+          event.stopImmediatePropagation();
+          return;
+        }
         // A popup inside the dialog, such as a folder tree under a field,
         // closes itself first, and the dialog stays open.
         if (
@@ -308,11 +315,7 @@ export function Dialog({
     const root = rootRef.current;
     const panel = panelRef.current;
     if (!open || !phone || width === 'screen' || !root || !panel) return;
-    return followPhoneSheetViewport(
-      root,
-      panel,
-      width === 'settings' || width === 'template',
-    );
+    return followPhoneSheetViewport(root, panel, width === 'settings');
   }, [open, phone, width]);
 
   useLayoutEffect(() => {
