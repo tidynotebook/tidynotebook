@@ -308,11 +308,7 @@ export function Dialog({
     const root = rootRef.current;
     const panel = panelRef.current;
     if (!open || !phone || width === 'screen' || !root || !panel) return;
-    return followPhoneSheetViewport(
-      root,
-      panel,
-      width === 'settings' || width === 'template',
-    );
+    return followPhoneSheetViewport(root, panel, width === 'settings');
   }, [open, phone, width]);
 
   useLayoutEffect(() => {

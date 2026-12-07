@@ -104,13 +104,7 @@ await test('a picture on the scrim keeps the whole screen', () => {
 });
 
 await test('phone forms share a bottom sheet with a bounded scroll area', () => {
-  for (const width of [
-    'small',
-    'medium',
-    'large',
-    'template',
-    'settings',
-  ] as const) {
+  for (const width of ['small', 'medium', 'large', 'settings'] as const) {
     const root = dialogRootClassName(width, 'center', true).split(' ');
     assert.ok(root.includes('items-end'));
     assert.ok(root.includes('h-viewport'));

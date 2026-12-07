@@ -374,24 +374,6 @@ try {
       await field.press('Enter');
       await shot('move-draft');
       await page.keyboard.press('Escape');
-      await page.goto(home);
-      if (phone)
-        await page
-          .getByRole('button', { name: 'Open navigation', exact: true })
-          .click();
-      await page
-        .locator('#notes-sidebar')
-        .getByRole('button', { name: 'New note from template', exact: true })
-        .click();
-      await dialog()
-        .getByRole('button', { name: 'Meeting', exact: true })
-        .filter({ visible: true })
-        .click();
-      await dialog().locator('#template-note-folder').click();
-      field = await startDraft();
-      await field.fill('Template destination draft');
-      await field.press('Enter');
-      await shot('template-destination');
       if (phone) {
         await page.goto(`${home}?settings=daily-notes`);
         await dialog()
