@@ -49,10 +49,31 @@ type EditFields = Extract<
   { kind: 'edit' }
 >['fields'];
 
+/** The unsaved state of a row editor. */
+export type RowDraft = {
+  original: Task;
+  line: string;
+  description: string;
+  date: string | null;
+  time: string | null;
+  assignee: string | null;
+  priority: Priority | null;
+  assigneeChoices: NonNullable<TaskParseContext['assigneeChoices']>;
+  repeat: TaskRepeat | null | undefined;
+};
+
 /** The task that the editor changes in place of a new task. */
 type ExistingTask = {
   task: Task;
   update: (fields: EditFields, revision: number) => Promise<boolean>;
+  /**
+   * Keeps the draft outside the editor, so a sync change that moves the row
+   * to another group and mounts a new editor keeps it.
+   */
+  draft?: {
+    read: () => RowDraft | undefined;
+    write: (draft: RowDraft) => void;
+  };
 };
 
 function TaskEditor({
@@ -82,16 +103,23 @@ function TaskEditor({
   close: (restoreFocus: boolean) => void;
   existing?: ExistingTask | undefined;
 }) {
-  const original = existing?.task;
-  const [line, setLine] = useState(original?.title ?? initialTitle),
-    [description, setDescription] = useState(original?.description ?? '');
-  const [date, setDate] = useState<string | null>(null),
-    [time, setTime] = useState<string | null>(null),
-    [assignee, setAssignee] = useState<string | null>(null),
-    [priority, setPriority] = useState<Priority | null>(null);
+  // The task as the edit started. Save sends only the fields that the person
+  // changed from it, so a change from another device is not overwritten.
+  const [kept] = useState(() => existing?.draft?.read());
+  const [original] = useState(kept?.original ?? existing?.task);
+  const [line, setLine] = useState(
+      kept?.line ?? original?.title ?? initialTitle,
+    ),
+    [description, setDescription] = useState(
+      kept?.description ?? original?.description ?? '',
+    );
+  const [date, setDate] = useState<string | null>(kept?.date ?? null),
+    [time, setTime] = useState<string | null>(kept?.time ?? null),
+    [assignee, setAssignee] = useState<string | null>(kept?.assignee ?? null),
+    [priority, setPriority] = useState<Priority | null>(kept?.priority ?? null);
   const [assigneeChoices, setAssigneeChoices] = useState<
     NonNullable<TaskParseContext['assigneeChoices']>
-  >([]);
+  >(kept?.assigneeChoices ?? []);
   const [hideChoices, setHideChoices] = useState(false);
   const choiceList = useRef<HTMLDivElement>(null);
   const titleField = useRef<HTMLTextAreaElement>(null);
@@ -99,7 +127,35 @@ function TaskEditor({
     [busy, setBusy] = useState(false),
     [failure, setFailure] = useState('');
   const { parser, failed: parserFailed } = useTaskParser();
-  const [manualRepeat, setRepeat] = useState<TaskRepeat | null | undefined>();
+  const [manualRepeat, setRepeat] = useState<TaskRepeat | null | undefined>(
+    kept?.repeat,
+  );
+  const writeDraft = existing?.draft?.write;
+  useEffect(() => {
+    if (!writeDraft || !original) return;
+    writeDraft({
+      original,
+      line,
+      description,
+      date,
+      time,
+      assignee,
+      priority,
+      assigneeChoices,
+      repeat: manualRepeat,
+    });
+  }, [
+    writeDraft,
+    original,
+    line,
+    description,
+    date,
+    time,
+    assignee,
+    priority,
+    assigneeChoices,
+    manualRepeat,
+  ]);
   const [occurrenceId] = useState(generateUUID);
   const [reminders, setReminders] = useState<TaskReminder[]>([]);
   const [workspace, setWorkspace] = useState(
@@ -137,7 +193,9 @@ function TaskEditor({
   }, [existing, line, description, close]);
   const order = localDateOrder(instant);
   const selectedZone =
-    people.find((member) => member.accountId === assignee)?.timeZone ?? zone;
+    people.find(
+      (member) => member.accountId === (assignee ?? original?.assigneeId),
+    )?.timeZone ?? zone;
   const parseContext: TaskParseContext = {
     instant,
     timeZone: selectedZone,
@@ -170,10 +228,7 @@ function TaskEditor({
   const parsedDay =
     relative?.value.date ?? word('date') ?? repeat?.value.anchor;
   const timed =
-    time ??
-    relative?.value.time ??
-    word('time') ??
-    (parsedDay ? '' : (original?.due?.time ?? ''));
+    time ?? relative?.value.time ?? word('time') ?? original?.due?.time ?? '';
   const day =
     date ??
     parsedDay ??
@@ -285,7 +340,7 @@ function TaskEditor({
       setFailure('Set a deadline time for this reminder.');
       return;
     }
-    const fields = taskEditFields(task, {
+    const fields = taskEditFields(original ?? task, {
       title,
       description,
       due,

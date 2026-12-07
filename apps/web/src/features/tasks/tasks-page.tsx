@@ -74,6 +74,7 @@ import {
   type CompletionFeedback,
 } from './completion-feedback.ts';
 import { TaskCompletionToast } from './completion-toast.tsx';
+import type { RowDraft } from './editor.tsx';
 const TaskComposer = lazy(async () => ({
   default: (await import('./editor.tsx')).TaskComposer,
 }));
@@ -218,6 +219,10 @@ function TaskListContent({
   }, [adding]);
   const detailOpener = useRef<HTMLElement | null>(null);
   const [editingRow, setEditingRow] = useState<string | null>(null);
+  const rowDraft = useRef<{ key: string; draft: RowDraft } | null>(null);
+  useEffect(() => {
+    if (rowDraft.current?.key !== editingRow) rowDraft.current = null;
+  }, [editingRow]);
   const restoreRowFocus = useRef<string | null>(null);
   useLayoutEffect(() => {
     const key = restoreRowFocus.current;
@@ -687,6 +692,7 @@ function TaskListContent({
           replace: !!requestedTask,
         });
     },
+    opensSheet: () => !!side.drawer,
     edit(task: Task) {
       setEditingRow(task.workspaceId + task.id);
     },
@@ -1044,6 +1050,15 @@ function TaskListContent({
                           close={closeEditor}
                           existing={{
                             task,
+                            draft: {
+                              read: () =>
+                                rowDraft.current?.key === rowKey
+                                  ? rowDraft.current.draft
+                                  : undefined,
+                              write: (draft) => {
+                                rowDraft.current = { key: rowKey, draft };
+                              },
+                            },
                             update: async (fields, revision) => {
                               const saved = await update(
                                 task,

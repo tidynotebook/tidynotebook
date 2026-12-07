@@ -123,3 +123,18 @@ await test('a saved word does not block a newly typed part', () => {
     ['conflict'],
   );
 });
+
+await test('a typed word before a saved word of the same kind is a new part', () => {
+  const saved = 'Call today';
+  const parsed = typedParts(parse, 'today ' + saved, saved);
+  assert.equal(parsed.title, saved);
+  assert.deepEqual(parsed.parts, [
+    { kind: 'date', start: 0, end: 5, value: '2026-11-30' },
+  ]);
+  const extended = typedParts(parse, 'Call next friday', 'Call friday');
+  assert.equal(extended.title, 'Call');
+  assert.deepEqual(
+    extended.parts.map((part) => part.kind),
+    ['date'],
+  );
+});

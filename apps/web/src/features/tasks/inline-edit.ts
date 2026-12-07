@@ -59,32 +59,41 @@ type Parse<P extends Range & { readonly kind: string }, I extends Range> = {
   readonly issues: readonly I[];
 };
 
-function claimed<T extends Range>(
-  items: readonly T[],
+/**
+ * The ranges of `base` in `baseLine` that the edit left unchanged, at their
+ * place in `line`. The edit is the text between the common prefix and the
+ * common suffix.
+ */
+function unchanged(
+  base: readonly Range[],
   line: string,
-  base: readonly T[],
   baseLine: string,
-  tag: (item: T) => string,
 ): Range[] {
-  const left = new Map<string, number>();
-  for (const item of base) {
-    const key = tag(item) + baseLine.slice(item.start, item.end).toLowerCase();
-    left.set(key, (left.get(key) ?? 0) + 1);
-  }
-  return items.flatMap((item) => {
-    const key = tag(item) + line.slice(item.start, item.end).toLowerCase();
-    const count = left.get(key) ?? 0;
-    if (count === 0) return [];
-    left.set(key, count - 1);
-    return [{ start: item.start, end: item.end }];
-  });
+  const shortest = Math.min(line.length, baseLine.length);
+  let prefix = 0;
+  while (prefix < shortest && line[prefix] === baseLine[prefix]) prefix += 1;
+  let suffix = 0;
+  while (
+    suffix < shortest - prefix &&
+    line[line.length - 1 - suffix] === baseLine[baseLine.length - 1 - suffix]
+  )
+    suffix += 1;
+  const shift = line.length - baseLine.length;
+  return base.flatMap((range) =>
+    range.end <= prefix
+      ? [{ start: range.start, end: range.end }]
+      : range.start >= baseLine.length - suffix
+        ? [{ start: range.start + shift, end: range.end + shift }]
+        : [],
+  );
 }
 
 /**
  * Parses the parts that the person typed while editing. Words that were
  * already in the saved title, such as "today" in "Take a walk today", stay
  * title text: they change no field and do not block a new part, so the
- * second parse reads them as literal ranges.
+ * second parse reads them as literal ranges. A word that the person extends,
+ * such as "friday" to "next friday", is read again.
  */
 export function typedParts<
   P extends Range & { readonly kind: string },
@@ -96,15 +105,18 @@ export function typedParts<
 ): Parse<P, I> {
   const first = parse(line, []);
   const saved = parse(savedLine, []);
-  const literal = [
-    ...claimed(first.parts, line, saved.parts, savedLine, (p) => p.kind + ':'),
-    ...claimed(
-      first.issues,
-      line,
-      saved.issues,
-      savedLine,
-      (issue) => issue.reason + ':',
-    ),
-  ];
+  const literal = unchanged(
+    [...saved.parts, ...saved.issues],
+    line,
+    savedLine,
+  ).filter(
+    (range) =>
+      !first.parts.some(
+        (part) =>
+          part.start <= range.start &&
+          part.end >= range.end &&
+          part.end - part.start > range.end - range.start,
+      ),
+  );
   return literal.length ? parse(line, literal) : first;
 }

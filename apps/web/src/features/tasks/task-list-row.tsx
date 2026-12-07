@@ -1,4 +1,4 @@
-import { memo, type RefObject } from 'react';
+import { memo, useEffect, useRef, type RefObject } from 'react';
 import type { Task, TaskCompletion } from '@notesapp/core';
 import type { TaskDirectoryMember } from '@notesapp/sync';
 import { Inline, Stack, rowClassName } from '@notesapp/ui';
@@ -15,10 +15,14 @@ type RowActions = {
     trigger: HTMLButtonElement,
   ): Promise<boolean>;
   open(task: Task, opener: HTMLButtonElement): void;
+  /** Whether the details open as a sheet over the list. */
+  opensSheet(): boolean;
   edit(task: Task): void;
   copy(task: Task, opener: Element | null): Promise<void>;
   trash(task: Task, opener: Element | null): Promise<void>;
 };
+
+const doubleClickDelay = 300;
 
 export const TaskListRow = memo(function TaskListRow({
   task,
@@ -57,6 +61,8 @@ export const TaskListRow = memo(function TaskListRow({
 }) {
   const assigneeName = taskMemberName(assignee?.name ?? 'Assigned member');
   const editable = !readOnly && !completion && task.state === 'open';
+  const pendingOpen = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(pendingOpen.current), []);
   function change(trigger: HTMLButtonElement) {
     if (canComplete) void actions.current.complete(task, completion, trigger);
   }
@@ -104,8 +110,20 @@ export const TaskListRow = memo(function TaskListRow({
             actions.current.edit(task);
           }
         }}
-        onClick={(event) => actions.current.open(task, event.currentTarget)}
+        onClick={(event) => {
+          const opener = event.currentTarget;
+          window.clearTimeout(pendingOpen.current);
+          if (event.detail > 1) return;
+          // A sheet covers the row, so wait until a double click is ruled out.
+          if (editable && event.detail === 1 && actions.current.opensSheet())
+            pendingOpen.current = window.setTimeout(
+              () => actions.current.open(task, opener),
+              doubleClickDelay,
+            );
+          else actions.current.open(task, opener);
+        }}
         onDoubleClick={() => {
+          window.clearTimeout(pendingOpen.current);
           if (editable) actions.current.edit(task);
         }}
       >
