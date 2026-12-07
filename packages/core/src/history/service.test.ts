@@ -28,11 +28,11 @@ import type {
   HistoryPage,
   HistoryRevision,
   MutationReceipt,
-  TransactOptions,
   PageRequest,
   PurgePreview,
   PurgedFilesResult,
   RevisionRecord,
+  TransactOptions,
   WorkspaceStore,
   WorkspaceTransaction,
 } from '../files/ports.ts';

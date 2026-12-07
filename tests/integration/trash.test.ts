@@ -19,6 +19,7 @@ import {
   listDeletedFiles,
   listFiles,
   listWorkspaces,
+  previewPurge,
   purgeFiles,
   restoreFile,
   signInWithPassword,
@@ -397,6 +398,38 @@ await test('a purge that takes longer than a standard statement still deletes th
     ),
     false,
   );
+});
+
+await test('a purge preview that takes longer than a standard statement still answers', async (t) => {
+  const note = await makeNote(`trash/${randomUUID()}.md`, '# Slow preview\n');
+  await removeNote(note.fileId, note.tag);
+
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let slowed = false;
+  const slowPreview = t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...args: unknown[]) {
+      const sql = args[0];
+      if (typeof sql === 'string' && sql.includes('notesapp_preview_purge(')) {
+        slowed = true;
+        args[0] = `${sql}, pg_sleep(1.1)`;
+      }
+      return Reflect.apply(query, this, args);
+    },
+  );
+  const preview = await previewPurge({
+    headers,
+    path: { workspaceId },
+    body: { fileIds: [note.fileId] },
+  });
+  slowPreview.mock.restore();
+
+  assert.equal(slowed, true);
+  assert.equal(preview.error, undefined, JSON.stringify(preview.error));
+  assert.deepEqual(preview.data?.fileIds, [note.fileId]);
+  assert.equal(preview.data?.canPurge, true);
 });
 
 await test('a live note cannot be restored', async () => {
