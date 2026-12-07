@@ -1,4 +1,5 @@
 import { WorkspaceMembers } from './workspace-members.tsx';
+import { WorkspaceMark } from '../../shell/workspace-mark.tsx';
 import { HostedPlanSettings } from './hosted-plan-settings.tsx';
 import {
   Form,
@@ -1256,8 +1257,10 @@ export function SettingsModal({
                       >
                         <NavigationHeading>
                           {group}
-                          {group === 'Workspace' && workspaceName !== '' ? (
+                          {group === 'Workspace' &&
+                          currentWorkspace !== undefined ? (
                             <Pill shrink>
+                              <WorkspaceMark workspace={currentWorkspace} />
                               <span
                                 className="truncate"
                                 data-settings-workspace-name=""

@@ -7,6 +7,21 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Added
+
+- Give each workspace a mark: one or two letters from its name on a colour from the theme. Owners and admins can set other letters, an emoji, or another colour in **Edit workspace**. The workspace switcher shows a search field when the account has six or more workspaces. ([PR 856](https://github.com/tidynotebook/tidynotebook/pull/856))
+
+### Fixed
+
+- Answer a workspace delete or an account removal at once, also for a large workspace. The workspace, its invitations, its published links and the access of its members, API keys and connected apps end in the request. A background job then erases the rows in small batches within 24 hours. ([PR 867](https://github.com/tidynotebook/tidynotebook/pull/867))
+
+### Operator changes
+
+- Apply migration `0074` to reach schema 75 before starting the new Core replicas. The migration adds two nullable columns to `workspaces` and changes no existing row. Core v0.35.12 can continue to serve on schema 75 during the rollout. To roll back, redeploy the v0.35.12 image and leave the database on schema 75. ([PR 856](https://github.com/tidynotebook/tidynotebook/pull/856))
+- Migration `0076` adds the workspace erase queue. During the rollout, an older replica still answers a delete and queues the workspace, and a new replica erases it. Each replica runs the erase job each minute under a coordination lock. The `workspace.erasure.queue` event reports the queue age as the metric `workspace_erasure_queue_age_seconds`, and `workspace.erasure.overdue` reports an erase older than 24 hours. ([PR 867](https://github.com/tidynotebook/tidynotebook/pull/867))
+
+## 0.35.12 - 2026-12-08
+
 ### Changed
 
 - Show one heading for each section in Settings > **API keys and apps**. **Create API key** is on the **API keys** heading. ([PR 855](https://github.com/tidynotebook/tidynotebook/pull/855))
@@ -17,13 +32,12 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Fixed
 
 - Make **Empty Trash** take time in proportion to the deleted notes, not to the size of the workspace. A large workspace no longer gets "The server had a problem" when the trash is emptied. ([PR 859](https://github.com/tidynotebook/tidynotebook/pull/859))
-- Answer a workspace delete or an account removal at once, also for a large workspace. The workspace, its invitations, its published links and the access of its members, API keys and connected apps end in the request. A background job then erases the rows in small batches within 24 hours. ([PR 867](https://github.com/tidynotebook/tidynotebook/pull/867))
+- Give **Empty Trash** and workspace delete the longer database time limit of a save, so a slow call finishes and does not fail with "The server had a problem". ([PR 857](https://github.com/tidynotebook/tidynotebook/pull/857))
 
 ### Operator changes
 
 - Apply migration `0073` to reach schema 74 before starting the new Core replicas. Core v0.35.11 can continue to serve on schema 74 during the rollout. To roll back, redeploy the v0.35.11 image and leave the database on schema 74. ([PR 859](https://github.com/tidynotebook/tidynotebook/pull/859))
 - Migration `0073` adds four indexes, on `revisions`, `contents`, `search_index` and `note_links`. A plain build blocks writes to these tables while it runs and counts against the migration statement timeout. On a large installation, build the indexes first with `CREATE INDEX CONCURRENTLY` and the same names. Before the rollout, check that each one is valid in `pg_index.indisvalid`, because the migration keeps an existing index, even an invalid one. ([PR 859](https://github.com/tidynotebook/tidynotebook/pull/859))
-- Migration `0076` adds the workspace erase queue. During the rollout, an older replica still answers a delete and queues the workspace, and a new replica erases it. Each replica runs the erase job each minute under a coordination lock. The `workspace.erasure.queue` event reports the queue age as the metric `workspace_erasure_queue_age_seconds`, and `workspace.erasure.overdue` reports an erase older than 24 hours. ([PR 867](https://github.com/tidynotebook/tidynotebook/pull/867))
 
 ## 0.35.11 - 2026-12-07
 

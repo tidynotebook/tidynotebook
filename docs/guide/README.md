@@ -61,6 +61,8 @@ For the person who runs the server. If you are new, do the pages in this order.
 - [Published images](published-images.md) - choose an official image by its
   fixed digest.
 - [Configuration reference](configuration.md) - look up a setting by name.
+- [Product analytics](analytics.md) - see the usage events that the server
+  can send. They are off by default.
 - [Backup and restore](backup-and-restore.md) - make encrypted backups, and
   test that you can restore them.
 - [Upgrade](upgrade.md) - move to a new build, and go back if it fails.
