@@ -147,6 +147,7 @@ await test('an account that never chose has its spelling checked', async () => {
     appearance: 'system',
     themeFamily: 'default',
     spellCheck: true,
+    usageAnalytics: true,
     themes: [],
     tasks: defaultTaskPreferences,
   });
@@ -162,6 +163,7 @@ await test('a write keeps every setting that it does not name', async () => {
     appearance: 'system',
     themeFamily: 'default',
     spellCheck: false,
+    usageAnalytics: true,
     themes: [],
     tasks: defaultTaskPreferences,
   });
@@ -176,6 +178,7 @@ await test('a write keeps every setting that it does not name', async () => {
     appearance: 'dark',
     themeFamily: 'ink',
     spellCheck: false,
+    usageAnalytics: true,
     themes: [],
     tasks: defaultTaskPreferences,
   });
@@ -186,9 +189,25 @@ await test('a write keeps every setting that it does not name', async () => {
     appearance: 'dark',
     themeFamily: 'ink',
     spellCheck: true,
+    usageAnalytics: true,
     themes: [],
     tasks: defaultTaskPreferences,
   });
+});
+
+await test('the analytics choice is stored alone', async () => {
+  const off = await updatePreferences({
+    headers,
+    body: { usageAnalytics: false },
+  });
+  assert.equal(off.error, undefined, JSON.stringify(off.error));
+  assert.equal(off.data?.usageAnalytics, false);
+  assert.equal(off.data?.spellCheck, true);
+  const on = await updatePreferences({
+    headers,
+    body: { usageAnalytics: true },
+  });
+  assert.equal(on.data?.usageAnalytics, true);
 });
 
 await test('a refused write changes nothing', async () => {
@@ -203,6 +222,7 @@ await test('a refused write changes nothing', async () => {
     appearance: 'dark',
     themeFamily: 'ink',
     spellCheck: true,
+    usageAnalytics: true,
     themes: [],
     tasks: defaultTaskPreferences,
   });

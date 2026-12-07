@@ -5,6 +5,7 @@ required:
   - appearance
   - themeFamily
   - spellCheck
+  - usageAnalytics
   - themes
 properties:
   appearance:
@@ -23,6 +24,12 @@ properties:
     description: >-
       True when the editor asks the browser to check the spelling of a
       note.
+  usageAnalytics:
+    type: boolean
+    readOnly: true
+    description: >-
+      True when the account allows product analytics events. The server sends
+      events only when its operator turns analytics on too.
   themes:
     type: array
     readOnly: true

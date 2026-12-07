@@ -1629,6 +1629,8 @@ export const accountAuditEvents = pgTable(
  * the registry is browser code. `spell_check` states whether the editor asks
  * the browser to check the spelling of a note (record 0103). Its default is
  * `defaultSpellCheck` of `@notesapp/core`, which SQL cannot read.
+ * `usage_analytics` states whether the account allows product analytics. Its
+ * default is `defaultUsageAnalytics` of `@notesapp/core`.
  */
 /**
  * The legal documents that one account accepted (record 0120): the version
@@ -1663,6 +1665,7 @@ export const accountPreferences = pgTable('account_preferences', {
   theme: text('theme').notNull().default('system'),
   themeFamily: text('theme_family').notNull().default('default'),
   spellCheck: boolean('spell_check').notNull().default(true),
+  usageAnalytics: boolean('usage_analytics').notNull().default(true),
   updatedAt: timestamp('updated_at', { withTimezone: true })
     .notNull()
     .defaultNow(),

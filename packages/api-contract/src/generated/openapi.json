@@ -1786,6 +1786,122 @@
         }
       }
     },
+    "/api/analytics/events": {
+      "post": {
+        "operationId": "recordAnalyticsEvents",
+        "summary": "Send product analytics events of the signed in account.",
+        "description": "The web application sends a batch of usage events here. The server checks each event against the analytics catalog, drops an event that the catalog does not hold, that the installation turned off, or that the account or the browser refused, and sends the rest to the sink of the installation. An event holds only fixed choices, true or false, and bounded numbers. The operation answers 404 when the operator did not turn analytics on.",
+        "tags": [
+          "accounts"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Up to 50 events from the analytics catalog.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "events"
+                ],
+                "properties": {
+                  "events": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "name",
+                        "properties"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "description": "The catalog name of the event.",
+                          "maxLength": 64,
+                          "pattern": "^[a-z_]+\\.[a-z_]+$"
+                        },
+                        "properties": {
+                          "type": "object",
+                          "description": "The catalog properties of the event.",
+                          "maxProperties": 16,
+                          "propertyNames": {
+                            "maxLength": 32,
+                            "pattern": "^[a-z_]+$"
+                          },
+                          "additionalProperties": {
+                            "oneOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 32
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "boolean"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The server took the batch. Some events can still be dropped by the checks above, and the answer does not say which."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
     "/api/auth/get-session": {
       "get": {
         "operationId": "getAuthSession",
@@ -18171,6 +18287,7 @@
           "appearance",
           "themeFamily",
           "spellCheck",
+          "usageAnalytics",
           "themes"
         ],
         "properties": {
@@ -18196,6 +18313,11 @@
             "type": "boolean",
             "readOnly": true,
             "description": "True when the editor asks the browser to check the spelling of a note."
+          },
+          "usageAnalytics": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "True when the account allows product analytics events. The server sends events only when its operator turns analytics on too."
           },
           "themes": {
             "type": "array",
@@ -18242,6 +18364,10 @@
           "spellCheck": {
             "type": "boolean",
             "description": "Whether the editor checks the spelling of a note."
+          },
+          "usageAnalytics": {
+            "type": "boolean",
+            "description": "Whether the account allows product analytics events. The server sends events only when its operator turns analytics on too."
           },
           "tasks": {
             "oneOf": [

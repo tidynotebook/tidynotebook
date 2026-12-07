@@ -17,6 +17,11 @@ properties:
   spellCheck:
     type: boolean
     description: Whether the editor checks the spelling of a note.
+  usageAnalytics:
+    type: boolean
+    description: >-
+      Whether the account allows product analytics events. The server sends
+      events only when its operator turns analytics on too.
   tasks:
     oneOf:
       - $ref: './TaskPreferencesChange.yaml'

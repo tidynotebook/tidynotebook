@@ -217,3 +217,12 @@ export { emailPalettes } from './auth/email-template.ts';
 export { createLiveCluster } from './notices/live-cluster.ts';
 export { liveBounds } from './notices/live-bounds.ts';
 export { createLiveRelaySeal } from './auth/seal.ts';
+export {
+  analyticsOffRecorder,
+  createAnalyticsRecorder,
+  type Analytics,
+  type CaptureContext,
+  type RecorderOptions,
+} from './analytics/recorder.ts';
+export type { AnalyticsSink, OutgoingEvent } from './analytics/sinks.ts';
+export { pseudonymOf } from './analytics/pseudonym.ts';

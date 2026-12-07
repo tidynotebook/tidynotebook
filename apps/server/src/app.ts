@@ -142,6 +142,7 @@ import { createAccountRemoval } from './jobs/account-removal.ts';
 import { createTrialExpiry } from './jobs/trials.ts';
 import { createSyncCleanup } from './jobs/sync-cleanup.ts';
 import { createServerLogger, errorName } from './logging.ts';
+import { createAnalytics, laterLogger } from './analytics/index.ts';
 import {
   linkPreviewBlock,
   linkPreviewCardHref,
@@ -1094,9 +1095,15 @@ async function composeApp(
       max: config.rateLimit.max,
     },
   });
+  const analytics = createAnalytics(config.analytics, {
+    allowed: (accountId) => identity.usageAnalyticsAllowed(accountId),
+    logger: laterLogger(noticeLog),
+  });
+  opened.push(() => analytics.close());
   const app: FastifyInstance = await createAppWithHandlers(config, {
     handlers: {
       ...createHandlers(config, probes, {
+        analytics,
         channelProviders: notifications.providers,
         recordNotificationReceipt: (id) => notificationWork.recordReceipt(id),
         store: identity,
@@ -1419,6 +1426,9 @@ async function composeApp(
             await notificationWork.close();
           })(),
         ]);
+        // The last analytics batch reads the choice of each account, so it
+        // leaves before the identity store closes.
+        await analytics.close();
         await auth.close();
         await authPool.end();
         await attachments.close();

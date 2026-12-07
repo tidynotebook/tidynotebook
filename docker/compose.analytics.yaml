@@ -1,0 +1,16 @@
+# Product analytics. Without this file the server sends no usage event.
+# The pseudonym key is a secret, so it is a file in NOTESAPP_SECRETS_DIR.
+# Add docker/compose.analytics-posthog.yaml too for the PostHog sink.
+services:
+  app:
+    environment:
+      NOTESAPP_ANALYTICS: ${NOTESAPP_ANALYTICS:-off}
+      NOTESAPP_ANALYTICS_ID_KEY_FILE: /run/secrets/analytics_id_key
+      NOTESAPP_ANALYTICS_MIN_PRIORITY: ${NOTESAPP_ANALYTICS_MIN_PRIORITY:-}
+      NOTESAPP_ANALYTICS_DISABLED_EVENTS: ${NOTESAPP_ANALYTICS_DISABLED_EVENTS:-}
+      NOTESAPP_ANALYTICS_RATE_LIMIT_MAX: ${NOTESAPP_ANALYTICS_RATE_LIMIT_MAX:-}
+    secrets:
+      - analytics_id_key
+secrets:
+  analytics_id_key:
+    file: ${NOTESAPP_SECRETS_DIR:?Set NOTESAPP_SECRETS_DIR in .env.}/analytics_id_key

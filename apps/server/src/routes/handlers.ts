@@ -7,6 +7,9 @@ import type { PublicFooterOptions } from '@notesapp/ui/public-footer';
  * handler never has to repeat the contract shape. The body of each handler
  * lives in the file of its area, and this file only assembles the map.
  */
+import { analyticsOffRecorder, type Analytics } from '../analytics/recorder.ts';
+import { createAnalyticsHandlers } from './analytics.ts';
+import { requireActor } from '../auth/actor.ts';
 import type {
   HostedPlanStore,
   InstallationStore,
@@ -254,6 +257,11 @@ export type HandlerDependencies = {
   readonly usage?: UsageMeter;
   readonly channelProviders?: ChannelProviders;
   readonly recordNotificationReceipt?: (id: string) => Promise<void>;
+  /**
+   * The product analytics recorder. A server with analytics off leaves it
+   * out, and the ingest operation answers 404.
+   */
+  readonly analytics?: Analytics;
 };
 
 /**
@@ -284,19 +292,34 @@ export function createHandlers(
   const lifecycle = dependencies.lifecycle ?? runningLifecycle;
   const published = dependencies.publications;
   const usage = dependencies.usage ?? unmeteredUsage();
+  const analytics = dependencies.analytics ?? analyticsOffRecorder;
+  const accountHandlers = createAccountHandlers(
+    store,
+    async () => (await settings.legal()).documents,
+    config.accountPortal,
+    usage,
+    config.mcpOrigin !== null,
+    config.hostedPlanDisplay ? dependencies.hostedPlans : undefined,
+  );
+  const storePreferences = accountHandlers.updatePreferences;
   // A report keeps the address of its link sealed with a key of this server
   // (record 0123). The address names the published origin when there is one.
   const seal = createAddressSeal(config.authSecret);
   const readerOrigin = publishedOrigin(config.servedOrigins) ?? config.origin;
   return {
-    ...createAccountHandlers(
-      store,
-      async () => (await settings.legal()).documents,
-      config.accountPortal,
-      usage,
-      config.mcpOrigin !== null,
-      config.hostedPlanDisplay ? dependencies.hostedPlans : undefined,
-    ),
+    ...accountHandlers,
+    // A changed analytics choice applies to the next flush of this process.
+    // Another replica reads it again when its cached choice expires.
+    ...(storePreferences === undefined
+      ? {}
+      : {
+          updatePreferences: async (request, reply, check) => {
+            const result = await storePreferences(request, reply, check);
+            analytics.forget(requireActor(request).actor.accountId);
+            return result;
+          },
+        }),
+    ...createAnalyticsHandlers(analytics),
     ...createOperatorHandlers({
       store: dependencies.operator ?? missingOperatorStore(),
       identity: config.hostedPlanWriterIdentity,

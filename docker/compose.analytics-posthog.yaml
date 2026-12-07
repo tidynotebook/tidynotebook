@@ -1,0 +1,13 @@
+# The PostHog sink of product analytics. Use it with
+# docker/compose.analytics.yaml and NOTESAPP_ANALYTICS=posthog. The project
+# key is a file in NOTESAPP_SECRETS_DIR.
+services:
+  app:
+    environment:
+      NOTESAPP_ANALYTICS_POSTHOG_HOST: ${NOTESAPP_ANALYTICS_POSTHOG_HOST:-}
+      NOTESAPP_ANALYTICS_POSTHOG_KEY_FILE: /run/secrets/analytics_posthog_key
+    secrets:
+      - analytics_posthog_key
+secrets:
+  analytics_posthog_key:
+    file: ${NOTESAPP_SECRETS_DIR:?Set NOTESAPP_SECRETS_DIR in .env.}/analytics_posthog_key

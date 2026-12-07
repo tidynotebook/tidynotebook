@@ -115,6 +115,7 @@ function preferencesBody(
     appearance: preferences.appearance,
     themeFamily: preferences.themeFamily,
     spellCheck: preferences.spellCheck,
+    usageAnalytics: preferences.usageAnalytics,
     tasks: preferences.tasks,
     themes: preferences.themes.map((theme) => ({
       themeId: theme.themeId,

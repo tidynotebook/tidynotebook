@@ -1,0 +1,245 @@
+/**
+ * The product analytics ingest, against a real server and database.
+ *
+ * It proves that a browser event reaches the sink with a pseudonym, that the
+ * account choice and the Do Not Track header stop events, that the stored
+ * choice is read through its database function, and that a server with
+ * analytics off answers 404.
+ *
+ * Start the service first:
+ *
+ * ```sh
+ * sudo -n docker compose -f compose.test.yaml up -d --wait
+ * ```
+ */
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import {
+  configureClient,
+  getAccount,
+  recordAnalyticsEvents,
+  signInWithPassword,
+  updatePreferences,
+} from '@notesapp/api-client';
+import { defaultAnalyticsPolicy } from '@notesapp/core';
+import {
+  bootstrapOwner,
+  createAnalyticsRecorder,
+  createAuth,
+  createAuthPool,
+  createAuthProtocol,
+  createHandlers,
+  createIdentityAdapter,
+  loadServerConfig,
+  pseudonymOf,
+  sessionAllowedBy,
+  type OutgoingEvent,
+  type RecorderOptions,
+  type ServerConfig,
+} from '@notesapp/server';
+import {
+  createDocumentService,
+  openAttachmentStore,
+  openFileObjectStore,
+  openIdentityStore,
+  openWorkspaceStore,
+} from '@notesapp/storage-server';
+import { createDisposableDatabase } from './support/database.ts';
+import { startTestServer } from './support/server.ts';
+
+function responseOf(response: Response | undefined): Response {
+  if (response === undefined)
+    throw new Error('The generated client returned no HTTP response.');
+  return response;
+}
+
+function cookieHeader(values: readonly string[]): string {
+  return values
+    .map((value) => (value.split(';')[0] ?? '').trim())
+    .filter((value) => value !== '' && !value.endsWith('='))
+    .join('; ');
+}
+
+const idKey = 'analytics-test-pseudonym-key-0123456789';
+const database = await createDisposableDatabase();
+const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-analytics-'));
+const environment = (): Record<string, string> => ({
+  NOTESAPP_ORIGIN: 'http://127.0.0.1',
+  NOTESAPP_DATABASE_URL: database.runtimeUrl,
+  NOTESAPP_AUTH_DATABASE_URL: database.authUrl,
+  NOTESAPP_STORAGE_ROOT: storageRoot,
+  NOTESAPP_AUTH_SECRET: 'analytics-test-secret-value-0123456789',
+  NOTESAPP_LOG_LEVEL: 'error',
+  NOTESAPP_MAX_BODY_BYTES: '1048576',
+  NOTESAPP_MAX_HEADER_BYTES: '16384',
+  NOTESAPP_REQUEST_TIMEOUT_MS: '60000',
+});
+const config: ServerConfig = loadServerConfig(environment());
+const identity = openIdentityStore(database.runtimeUrl);
+const content = openWorkspaceStore(
+  database.runtimeUrl,
+  createDocumentService(),
+  { poolSize: 2 },
+);
+const attachments = openAttachmentStore(
+  database.runtimeUrl,
+  openFileObjectStore(storageRoot),
+  { poolSize: 2 },
+);
+const quiet: RecorderOptions['logger'] = {
+  bind: () => quiet,
+  emit: () => undefined,
+};
+const sent: OutgoingEvent[] = [];
+const analytics = createAnalyticsRecorder({
+  policy: defaultAnalyticsPolicy,
+  idKey,
+  sink: {
+    name: 'test',
+    send: (batch) => {
+      sent.push(...batch);
+      return Promise.resolve();
+    },
+  },
+  allowed: (accountId) => identity.usageAnalyticsAllowed(accountId),
+  logger: quiet,
+  flushIntervalMs: 60_000,
+});
+const authPool = createAuthPool(config);
+const auth = await createAuth(
+  config,
+  { mail: null, sessionAllowed: sessionAllowedBy(identity) },
+  authPool,
+);
+const adapter = createIdentityAdapter({
+  auth: auth.auth,
+  identity,
+  servedOrigins: config.servedOrigins,
+});
+const start = (withAnalytics: boolean) =>
+  startTestServer({
+    environment: environment(),
+    handlers: (value) =>
+      createHandlers(value, undefined, {
+        store: identity,
+        content,
+        attachments,
+        ...(withAnalytics ? { analytics } : {}),
+      }),
+    identity: adapter.resolver,
+    protocols: [createAuthProtocol(config, auth.auth)],
+  });
+const server = await start(true);
+const offServer = await start(false);
+configureClient(server.baseUrl, undefined);
+
+const email = 'analytics-owner@notes.invalid';
+const password = 'owner-password-123456';
+await bootstrapOwner({ config, email, name: 'Analytics Owner', password });
+const signedIn = await signInWithPassword({
+  headers: { origin: 'http://127.0.0.1' },
+  body: { email, password },
+});
+const cookie = cookieHeader(
+  responseOf(signedIn.response).headers.getSetCookie(),
+);
+const headers = { origin: 'http://127.0.0.1', cookie };
+const account = await getAccount({ headers });
+const accountId = account.data?.accountId ?? '';
+
+const search = {
+  name: 'search.performed',
+  properties: { results: '2-10' },
+} as const;
+
+await test('a browser event reaches the sink with a pseudonym', async () => {
+  const answer = await recordAnalyticsEvents({
+    headers,
+    body: {
+      events: [
+        search,
+        { name: 'account.verified', properties: {} },
+        { name: 'search.performed', properties: { results: 'my query' } },
+      ],
+    },
+  });
+  assert.equal(responseOf(answer.response).status, 202);
+  await analytics.flush();
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0]?.name, 'search.performed');
+  assert.equal(sent[0]?.distinctId, pseudonymOf(idKey, accountId));
+  assert.ok(!JSON.stringify(sent).includes(accountId));
+  assert.ok(!JSON.stringify(sent).includes(email));
+});
+
+await test('Do Not Track and Global Privacy Control stop every event', async () => {
+  sent.length = 0;
+  for (const header of [{ dnt: '1' }, { 'sec-gpc': '1' }]) {
+    const answer = await recordAnalyticsEvents({
+      headers: { ...headers, ...header },
+      body: { events: [search] },
+    });
+    assert.equal(responseOf(answer.response).status, 202);
+  }
+  await analytics.flush();
+  assert.deepEqual(sent, []);
+});
+
+await test('an account that turns analytics off sends nothing', async () => {
+  sent.length = 0;
+  const off = await updatePreferences({
+    headers,
+    body: { usageAnalytics: false },
+  });
+  assert.equal(off.data?.usageAnalytics, false);
+  analytics.forget(accountId);
+  assert.equal(await identity.usageAnalyticsAllowed(accountId), false);
+  await recordAnalyticsEvents({ headers, body: { events: [search] } });
+  await analytics.flush();
+  assert.deepEqual(sent, []);
+  await updatePreferences({ headers, body: { usageAnalytics: true } });
+  assert.equal(await identity.usageAnalyticsAllowed(accountId), true);
+});
+
+await test('an unknown account allows nothing', async () => {
+  assert.equal(
+    await identity.usageAnalyticsAllowed(
+      '00000000-0000-4000-8000-0000000000ff',
+    ),
+    false,
+  );
+});
+
+await test('a request with no session is refused', async () => {
+  const answer = await recordAnalyticsEvents({
+    headers: { origin: 'http://127.0.0.1' },
+    body: { events: [search] },
+  });
+  assert.equal(responseOf(answer.response).status, 401);
+});
+
+await test('a server with analytics off answers 404', async () => {
+  configureClient(offServer.baseUrl, undefined);
+  try {
+    const answer = await recordAnalyticsEvents({
+      headers,
+      body: { events: [search] },
+    });
+    assert.equal(responseOf(answer.response).status, 404);
+  } finally {
+    configureClient(server.baseUrl, undefined);
+  }
+});
+
+await analytics.close();
+await server.close();
+await offServer.close();
+await auth.close();
+await authPool.end();
+await attachments.close();
+await content.close();
+await identity.close();
+await rm(storageRoot, { recursive: true, force: true });

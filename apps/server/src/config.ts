@@ -55,6 +55,12 @@ import {
   type ServedOrigin,
 } from './served-origins.ts';
 import { readTrustedProxies } from './trusted-proxies.ts';
+import {
+  analyticsSchemaProperties,
+  analyticsVariables,
+  readAnalyticsConfig,
+  type AnalyticsConfig,
+} from './analytics/config.ts';
 
 const logLevels = [
   'fatal',
@@ -220,6 +226,8 @@ export type ServerConfig = {
   readonly rateLimit: {
     readonly windowSeconds: number;
     readonly max: number;
+    /** The maximum of the analytics ingest in one window. */
+    readonly analyticsMax: number;
   };
   /**
    * Mail transport of local password recovery, or `null`.
@@ -306,6 +314,12 @@ export type ServerConfig = {
    * With no cap and no limit of an account, nothing is checked.
    */
   readonly usageCaps: UsageCaps;
+  /**
+   * The product analytics sink and its policy. It is off unless
+   * `NOTESAPP_ANALYTICS` names a sink, so a self-hosted installation sends
+   * no usage event unless its operator chooses to.
+   */
+  readonly analytics: AnalyticsConfig;
   /**
    * The stop of this process.
    *
@@ -465,6 +479,7 @@ export const optionalVariables = [
   'NOTESAPP_DOWNLOAD_CAP_BYTES',
   'NOTESAPP_OBJECT_WRITE_CAP',
   'NOTESAPP_OBJECT_READ_CAP',
+  ...analyticsVariables,
 ] as const;
 
 /**
@@ -486,6 +501,8 @@ export const protectedFiles = {
   NOTESAPP_S3_SECRET_ACCESS_KEY: 'NOTESAPP_S3_SECRET_ACCESS_KEY_FILE',
   NOTESAPP_OPERATOR_TOKEN: 'NOTESAPP_OPERATOR_TOKEN_FILE',
   NOTESAPP_PUSH_VAPID_PRIVATE_KEY: 'NOTESAPP_PUSH_VAPID_PRIVATE_KEY_FILE',
+  NOTESAPP_ANALYTICS_POSTHOG_KEY: 'NOTESAPP_ANALYTICS_POSTHOG_KEY_FILE',
+  NOTESAPP_ANALYTICS_ID_KEY: 'NOTESAPP_ANALYTICS_ID_KEY_FILE',
 } as const;
 
 /** The name of one secret of the server. */
@@ -807,6 +824,7 @@ const configSchema: SchemaObject = {
     NOTESAPP_DOWNLOAD_CAP_BYTES: monthlyCap,
     NOTESAPP_OBJECT_WRITE_CAP: monthlyCap,
     NOTESAPP_OBJECT_READ_CAP: monthlyCap,
+    ...analyticsSchemaProperties,
   },
 };
 
@@ -949,6 +967,11 @@ export function loadServerConfig(
     throw new ConfigError([
       'NOTESAPP_HOSTED_PLAN_DISPLAY: the hosted plan display needs NOTESAPP_ACCOUNT_PORTAL_URL.',
     ]);
+  const analytics = readAnalyticsConfig(raw, {
+    projectKey: secretSource(environment, 'NOTESAPP_ANALYTICS_POSTHOG_KEY'),
+    idKey: secretSource(environment, 'NOTESAPP_ANALYTICS_ID_KEY'),
+  });
+  if (!analytics.ok) throw new ConfigError([...analytics.issues]);
   const legal = readLegalDocuments(raw, canonical);
   const registrationPolicy = readRegistrationPolicy(
     raw,
@@ -992,6 +1015,12 @@ export function loadServerConfig(
         raw.NOTESAPP_RATE_LIMIT_MAX === undefined
           ? 100
           : Number(raw.NOTESAPP_RATE_LIMIT_MAX),
+      // A client sends one batch each ten seconds, so 30 in a minute leaves
+      // room for a few tabs of one address.
+      analyticsMax:
+        raw.NOTESAPP_ANALYTICS_RATE_LIMIT_MAX === undefined
+          ? 30
+          : Number(raw.NOTESAPP_ANALYTICS_RATE_LIMIT_MAX),
     },
     mail: mail.mail,
     sessionMaxAgeSeconds:
@@ -1019,6 +1048,7 @@ export function loadServerConfig(
     hostedPlanDisplay,
     registrationPolicy,
     usageCaps: readUsageCaps(raw),
+    analytics: analytics.config,
     ...legal,
   };
 }

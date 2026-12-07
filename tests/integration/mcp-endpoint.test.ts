@@ -810,7 +810,10 @@ try {
       });
   });
   await test('grant and account limits each hold across two app instances', async () => {
-    const limited = { ...config, rateLimit: { windowSeconds: 3600, max: 2 } };
+    const limited = {
+      ...config,
+      rateLimit: { ...config.rateLimit, windowSeconds: 3600, max: 2 },
+    };
     const first = await createApp(limited);
     const second = await createApp(limited);
     try {

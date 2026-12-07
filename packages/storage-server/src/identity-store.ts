@@ -84,6 +84,7 @@ import {
   WorkspaceMemberLimitExceeded,
   accountStates,
   defaultSpellCheck,
+  defaultUsageAnalytics,
   defaultTaskPreferences,
   importedFamilyOf,
   installationRoles,
@@ -324,6 +325,7 @@ type PreferenceRow = {
   theme: string | null;
   theme_family: string | null;
   spell_check: boolean | null;
+  usage_analytics: boolean | null;
   time_zone: string | null;
   time_zone_automatic: boolean | null;
   automatic_reminder_minutes: number | null;
@@ -333,7 +335,8 @@ type PreferenceRow = {
   task_preference_version: number | null;
 };
 
-const preferenceColumns = `p.theme, p.theme_family, p.spell_check, p.time_zone,
+const preferenceColumns = `p.theme, p.theme_family, p.spell_check,
+  p.usage_analytics, p.time_zone,
   p.time_zone_automatic, p.automatic_reminder_minutes, p.task_all_workspaces,
   p.task_list_sorts, p.task_show_name, p.task_preference_version`;
 
@@ -342,6 +345,7 @@ function storedPreferences(row: PreferenceRow | undefined): Preferences {
     appearance: asAppearance(row?.theme ?? 'system'),
     themeFamily: asThemeFamily(row?.theme_family ?? defaultThemeFamily),
     spellCheck: row?.spell_check ?? defaultSpellCheck,
+    usageAnalytics: row?.usage_analytics ?? defaultUsageAnalytics,
     tasks:
       row?.task_preference_version == null
         ? defaultTaskPreferences
@@ -422,6 +426,11 @@ export type IdentityStoreHandle = CollaborationStore &
       sessionId: string,
       accountId: string,
     ): Promise<readonly string[] | null>;
+    /**
+     * Whether an account allows product analytics now. A removed or unknown
+     * account allows nothing.
+     */
+    usageAnalyticsAllowed(accountId: string): Promise<boolean>;
     /**
      * Stores one invitation of the operator command `pnpm account:invite`.
      * Answers `null` when an account already signs in with the address.
@@ -929,7 +938,7 @@ export function openIdentityStore(
           `update account_preferences set theme=$2, theme_family=$3, spell_check=$4,
             time_zone=$5, time_zone_automatic=$6, automatic_reminder_minutes=$7,
             task_all_workspaces=$8, task_show_name=$9, task_list_sorts=$10,
-            updated_at=now() where account_id=$1`,
+            usage_analytics=$11, updated_at=now() where account_id=$1`,
           [
             accountId,
             preferences.appearance,
@@ -941,6 +950,7 @@ export function openIdentityStore(
             preferences.tasks.allWorkspaces,
             preferences.tasks.showTaskName,
             preferences.tasks.listSorts,
+            preferences.usageAnalytics,
           ],
         );
         return true;
@@ -1799,6 +1809,17 @@ export function openIdentityStore(
           [sessionId, accountId],
         );
         return rows.rows[0]?.workspaces ?? null;
+      });
+    },
+
+    async usageAnalyticsAllowed(accountId: string): Promise<boolean> {
+      assertUuid(accountId, 'the account');
+      return inTransaction(null, null, async (client) => {
+        const rows = await client.query<{ allowed: boolean | null }>(
+          'select notesapp_usage_analytics_allowed($1) as allowed',
+          [accountId],
+        );
+        return rows.rows[0]?.allowed === true;
       });
     },
 

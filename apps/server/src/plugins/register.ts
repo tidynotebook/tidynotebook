@@ -551,6 +551,9 @@ function throttleGroup(id: OperationId): string | null {
     return 'archive';
   // A report counts per client address and per /64 prefix (record 0119).
   if (id === 'reportPublishedLink') return 'report';
+  // The analytics ingest has its own bucket and maximum, so a busy client
+  // cannot use up the budget of another operation.
+  if (id === 'recordAnalyticsEvents') return 'analytics';
   // A sign-up and its verification count the same way (record 0115).
   if (
     id === 'signUpAccount' ||
@@ -589,6 +592,9 @@ export type RouteBodyLimits = {
  *
  * The instance applies its default body limit to routes without a specific bound.
  */
+/** 50 events of the catalog fit in far less than this. */
+export const analyticsBodyBytes = 32 * 1024;
+
 export function routeBodyLimit(
   id: string,
   limits: RouteBodyLimits,
@@ -596,6 +602,7 @@ export function routeBodyLimit(
   if (id === 'uploadAttachment') return limits.uploadBodyBytes;
   if (id === 'sendWorkspaceImportPart') return limits.importPartBytes;
   if (id === 'recordNotificationReceipt') return 256;
+  if (id === 'recordAnalyticsEvents') return analyticsBodyBytes;
   return null;
 }
 
@@ -617,6 +624,8 @@ export function registerOperations(
   rateLimit: {
     readonly windowSeconds: number;
     readonly max: number;
+    /** The maximum of the analytics group. Absent means `max`. */
+    readonly analyticsMax?: number;
   },
   limits: RouteBodyLimits,
   answered?: AnswerHook,
@@ -847,7 +856,10 @@ export function registerOperations(
           : {
               rateLimit: {
                 groupId: throttleGroup(operation.id) ?? '',
-                max: rateLimit.max,
+                max:
+                  throttleGroup(operation.id) === 'analytics'
+                    ? (rateLimit.analyticsMax ?? rateLimit.max)
+                    : rateLimit.max,
                 timeWindow: rateLimit.windowSeconds * 1000,
                 ...(prefixGroups.has(throttleGroup(operation.id) ?? '')
                   ? {

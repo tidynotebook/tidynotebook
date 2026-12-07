@@ -71,6 +71,13 @@ export function isThemeFamilyId(value: string): boolean {
 export const defaultSpellCheck = true;
 
 /**
+ * Whether an account that never chose allows product analytics. The
+ * installation default is off, so this applies only where the operator turns
+ * analytics on. The migration that adds the column states the same default.
+ */
+export const defaultUsageAnalytics = true;
+
+/**
  * Both permission checks of one workspace action.
  *
  * The role comes from storage inside the open transaction. The grants come
@@ -249,7 +256,9 @@ export function updatePreferences(
       tasks === current.tasks &&
       appearance === current.appearance &&
       themeFamily === current.themeFamily &&
-      (change.spellCheck ?? current.spellCheck) === current.spellCheck
+      (change.spellCheck ?? current.spellCheck) === current.spellCheck &&
+      (change.usageAnalytics ?? current.usageAnalytics) ===
+        current.usageAnalytics
     )
       return ok(await settingsOf(tx));
     const checked: Preferences = {
@@ -257,6 +266,7 @@ export function updatePreferences(
       appearance,
       themeFamily,
       spellCheck: change.spellCheck ?? current.spellCheck,
+      usageAnalytics: change.usageAnalytics ?? current.usageAnalytics,
     };
     if (!(await tx.savePreferences(checked)))
       return fail<AccountSettings>('forbidden');

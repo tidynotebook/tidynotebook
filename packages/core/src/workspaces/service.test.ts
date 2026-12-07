@@ -177,6 +177,7 @@ function createFakeStore(): FakeStore {
             themeFamily: 'tokyo-night',
             tasks: defaultTaskPreferences,
             spellCheck: defaultSpellCheck,
+            usageAnalytics: true,
           },
         ),
       savePreferences: (value: Preferences) => {
@@ -195,6 +196,7 @@ function createFakeStore(): FakeStore {
             themeFamily: 'tokyo-night',
             tasks: defaultTaskPreferences,
             spellCheck: defaultSpellCheck,
+            usageAnalytics: true,
           }),
           themes: [...(themes.get(actor.accountId) ?? [])],
         });
@@ -412,6 +414,7 @@ await test('an appearance outside the union is rejected', async () => {
     themeFamily: 'nord',
     tasks: defaultTaskPreferences,
     spellCheck: true,
+    usageAnalytics: true,
   });
 });
 
@@ -419,6 +422,7 @@ await test('a change keeps every setting that it does not name', async () => {
   const store = createFakeStore();
   const off = await updatePreferences(store, actorFor(alice), {
     spellCheck: false,
+    usageAnalytics: true,
   });
   assert.equal(off.ok, true);
   assert.deepEqual(store.preferences.get(alice), {
@@ -426,6 +430,7 @@ await test('a change keeps every setting that it does not name', async () => {
     themeFamily: 'tokyo-night',
     tasks: defaultTaskPreferences,
     spellCheck: false,
+    usageAnalytics: true,
   });
   // A theme write that does not know the spell check leaves it off.
   const theme = await updatePreferences(store, actorFor(alice), {
@@ -438,9 +443,11 @@ await test('a change keeps every setting that it does not name', async () => {
     themeFamily: 'nord',
     tasks: defaultTaskPreferences,
     spellCheck: false,
+    usageAnalytics: true,
   });
   const on = await updatePreferences(store, actorFor(alice), {
     spellCheck: true,
+    usageAnalytics: true,
   });
   assert.equal(on.ok, true);
   assert.deepEqual(store.preferences.get(alice), {
@@ -448,6 +455,7 @@ await test('a change keeps every setting that it does not name', async () => {
     themeFamily: 'nord',
     tasks: defaultTaskPreferences,
     spellCheck: true,
+    usageAnalytics: true,
   });
 });
 
@@ -456,6 +464,7 @@ await test('a refused member stores no other member', async () => {
   const result = await updatePreferences(store, actorFor(alice), {
     appearance: 'neon',
     spellCheck: false,
+    usageAnalytics: true,
   });
   assert.equal(result.ok, false);
   assert.equal(result.ok ? '' : result.error.code, 'forbidden');
@@ -686,6 +695,7 @@ await test('a setting names an imported theme only while the account holds it', 
     themeFamily: 'default',
     tasks: defaultTaskPreferences,
     spellCheck: true,
+    usageAnalytics: true,
   });
   const stale = await updatePreferences(store, actorFor(alice), {
     appearance: 'dark',

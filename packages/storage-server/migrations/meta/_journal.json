@@ -512,6 +512,13 @@
       "when": 1796670000000,
       "tag": "0072_archive_multipart_recovery",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796760000000,
+      "tag": "0073_usage_analytics",
+      "breakpoints": true
     }
   ]
 }

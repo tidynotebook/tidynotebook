@@ -388,6 +388,7 @@ export {
   appearanceChoices,
   createWorkspace,
   defaultSpellCheck,
+  defaultUsageAnalytics,
   deleteWorkspace,
   isThemeFamilyId,
   listWorkspaces,

@@ -21,6 +21,35 @@ or stop single events.
 - **P2**: secondary features.
 - **P3**: interface detail with a high volume.
 
+## Turn it on
+
+1. Make a pseudonym key of at least 32 random characters. With Compose, put
+   it in the file `analytics_id_key` in your secrets directory:
+
+   ```sh
+   openssl rand -base64 48 > "$NOTESAPP_SECRETS_DIR/analytics_id_key"
+   ```
+
+2. Add `docker/compose.analytics.yaml` to `COMPOSE_FILE` in `.env`, and set
+   `NOTESAPP_ANALYTICS=log` to check the events in the server log.
+3. To send the events to PostHog, also add
+   `docker/compose.analytics-posthog.yaml`, put the project API key in the
+   file `analytics_posthog_key`, and set `NOTESAPP_ANALYTICS=posthog` and
+   `NOTESAPP_ANALYTICS_POSTHOG_HOST`.
+4. Optional: set `NOTESAPP_ANALYTICS_MIN_PRIORITY` or
+   `NOTESAPP_ANALYTICS_DISABLED_EVENTS` to send fewer events.
+5. Restart the server.
+
+The [configuration reference](configuration.md#product-analytics) describes
+each setting. If you turn analytics on for other people, tell them in your
+privacy notice.
+
+## What a person can stop
+
+Each account has a setting that stops all of its events. A browser that
+sends Do Not Track or Global Privacy Control sends no event either. The
+server checks both before it sends an event.
+
 ## Events
 
 The source `billing` is the hosted billing service. A self-hosted
