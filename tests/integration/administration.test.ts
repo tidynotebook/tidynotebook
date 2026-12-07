@@ -493,6 +493,25 @@ await test('the operator invites by mail or prints the link, and promotes', asyn
   });
   assert.equal(read.data?.email, mailed.email);
 
+  // The shell flag prints the link and sends no mail, also with a transport.
+  const forced = await inviteAccount({
+    config,
+    email: `forced-${randomUUID()}@notes.invalid`,
+    mail: {
+      send: (message) => {
+        sent.push(message);
+        return Promise.resolve();
+      },
+    },
+    printLink: true,
+  });
+  assert.equal(sent.length, 1);
+  const forcedRead = await readInvitation({
+    headers: origin,
+    body: { invitation: tokenOf(forced.link) },
+  });
+  assert.equal(forcedRead.data?.email, forced.email);
+
   const printed = await inviteAccount({
     config,
     email: `printed-${randomUUID()}@notes.invalid`,

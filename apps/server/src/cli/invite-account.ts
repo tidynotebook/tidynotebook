@@ -6,7 +6,9 @@
  * link goes by mail when the installation has a mail transport, from the
  * environment or from the settings of the application (record 0148), and the
  * command prints it otherwise. The invited person opens the link, chooses a
- * password, and the account exists.
+ * password, and the account exists. With `--print-link`, the command sends no
+ * mail and prints the link also on an installation with mail, so an operator
+ * can set up an account whose mailbox the operator cannot read.
  */
 import process from 'node:process';
 import { normalizeEmail } from '@notesapp/core';
@@ -36,6 +38,11 @@ export async function inviteAccount(input: {
    * not given. Without one, the settings of the application decide.
    */
   readonly mail?: MailTransport | null;
+  /**
+   * Sends no mail and answers the link, also when the installation has a
+   * mail transport. Only the shell command sets it.
+   */
+  readonly printLink?: boolean;
   readonly now?: Date;
 }): Promise<InviteResult> {
   const email = normalizeEmail(input.email);
@@ -54,7 +61,8 @@ export async function inviteAccount(input: {
       environmentTexts: { terms: null, privacy: null },
       passwordSeal: createMailPasswordSeal(input.config.authSecret),
     });
-    const transport = await settings.mailer.current();
+    const transport =
+      input.printLink === true ? null : await settings.mailer.current();
     const mailed = transport !== null;
     const issued = issueInvitation({
       origin: input.config.origin,
@@ -85,22 +93,34 @@ export async function inviteAccount(input: {
   }
 }
 
-/** The command entry point. */
-export async function main(argv: readonly string[]): Promise<void> {
+/** The arguments of the command. `--print-link` is off by default. */
+export function readInviteArguments(argv: readonly string[]): {
+  readonly email: string;
+  readonly printLink: boolean;
+} {
   const email = readArgument(argv, 'email');
   if (email === null)
     throw new Error(
       'Tidy Notebook: pass --email <address> of the person to invite.',
     );
+  return { email, printLink: argv.includes('--print-link') };
+}
+
+/** The text that the command writes to standard output. */
+export function inviteMessage(result: InviteResult): string {
+  return result.link === null
+    ? `Tidy Notebook: mailed an invitation to ${result.email}. It expires at ${result.expiresAt}.\n`
+    : `Tidy Notebook: invited ${result.email}. Send this link to the person. It expires at ${result.expiresAt}.\n${result.link}\n`;
+}
+
+/** The command entry point. */
+export async function main(argv: readonly string[]): Promise<void> {
+  const { email, printLink } = readInviteArguments(argv);
   const config = loadServerConfig(await loadProtectedEnvironment(process.env));
-  const result = await inviteAccount({ config, email });
+  const result = await inviteAccount({ config, email, printLink });
   // The link is the secret of the invitation. It goes to standard output
   // once, for the operator to pass on, and to no log.
-  process.stdout.write(
-    result.link === null
-      ? `Tidy Notebook: mailed an invitation to ${result.email}. It expires at ${result.expiresAt}.\n`
-      : `Tidy Notebook: invited ${result.email}. Send this link to the person. It expires at ${result.expiresAt}.\n${result.link}\n`,
-  );
+  process.stdout.write(inviteMessage(result));
 }
 
 if (import.meta.main) {
