@@ -58,24 +58,11 @@ export const analyticsCatalog = {
     feature: 'account',
     priority: 'p0',
     source: 'server',
-    description: 'A person asked for an account.',
+    description:
+      'A new account was made: an open sign-up proved its address, or an invited person registered.',
     properties: {
       method: { kind: 'enum', values: ['open', 'invitation'] },
     },
-  },
-  'account.verified': {
-    feature: 'account',
-    priority: 'p0',
-    source: 'server',
-    description: 'A new account proved its address and can sign in.',
-    properties: {},
-  },
-  'account.removed': {
-    feature: 'account',
-    priority: 'p0',
-    source: 'server',
-    description: 'An account was removed.',
-    properties: {},
   },
   'trial.started': {
     feature: 'billing',
@@ -170,11 +157,7 @@ export const analyticsCatalog = {
     description:
       'A person made a note. The welcome note of a new workspace does not count.',
     properties: {
-      source: {
-        kind: 'enum',
-        values: ['editor', 'daily', 'template', 'import', 'mcp', 'api'],
-      },
-      shared_workspace: flag,
+      source: { kind: 'enum', values: ['editor', 'mcp', 'api'] },
     },
   },
   'note.trashed': {
@@ -196,7 +179,7 @@ export const analyticsCatalog = {
     priority: 'p1',
     source: 'server',
     description: 'A person completed a task.',
-    properties: { client: clients, overdue: flag },
+    properties: { client: clients },
   },
   'workspace.created': {
     feature: 'workspaces',
@@ -270,7 +253,7 @@ export const analyticsCatalog = {
   'template.applied': {
     feature: 'templates',
     priority: 'p2',
-    source: 'server',
+    source: 'client',
     description: 'A person made a note from a template.',
     properties: {},
   },
@@ -287,7 +270,7 @@ export const analyticsCatalog = {
     source: 'server',
     description: 'A person started an export.',
     properties: {
-      scope: { kind: 'enum', values: ['note', 'workspace', 'all'] },
+      scope: { kind: 'enum', values: ['note', 'workspace'] },
     },
   },
   'import.completed': {

@@ -81,11 +81,15 @@ await test('each kind of bad event fails with its problem', () => {
   const cases: readonly [string, unknown, string][] = [
     ['note.read_title', {}, 'unknown_event'],
     ['__proto__', {}, 'unknown_event'],
-    ['account.verified', null, 'not_an_object'],
-    ['account.verified', [], 'not_an_object'],
-    ['account.verified', { title: 'Secret plan' }, 'unknown_property'],
-    ['task.completed', { client: 'web' }, 'missing_property'],
-    ['task.completed', { client: 'web', overdue: 'yes' }, 'invalid_value'],
+    ['account.signed_in', null, 'not_an_object'],
+    ['account.signed_in', [], 'not_an_object'],
+    ['account.signed_in', { title: 'Secret plan' }, 'unknown_property'],
+    ['task.created', { client: 'web' }, 'missing_property'],
+    [
+      'task.created',
+      { client: 'web', has_due: 'yes', has_assignee: false },
+      'invalid_value',
+    ],
     ['user.active', { client: 'someone@example.com' }, 'invalid_value'],
     [
       'subscription.started',
