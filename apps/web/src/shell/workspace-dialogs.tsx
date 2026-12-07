@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Form,
   Inset,
@@ -23,14 +23,16 @@ import {
   type WorkspaceIconColor,
 } from '@notesapp/api-client';
 import {
-  normalizeWorkspaceIconText,
+  customIconPart,
   workspaceIconColors,
   workspaceMonogram,
+  type WorkspaceIcon,
 } from '@notesapp/core';
 import { WorkspaceMark } from './workspace-mark.tsx';
 import { problemMessage } from '../app.tsx';
 import { HostedPlanUpgrade } from '../features/accounts/hosted-plan-action.tsx';
-import { problemCode } from '../lib/problem-text.ts';
+import { problemCode, problemStatus } from '../lib/problem-text.ts';
+import { workspaceIconDraft } from '../lib/workspace-icon-draft.ts';
 const nameLimit = 200;
 /** What a workspace name has to be before the dialog sends it. */
 function nameProblem(name: string, taken: readonly string[]): string | null {
@@ -153,6 +155,16 @@ function colorLabel(color: WorkspaceIconColor | null): string {
     : color.charAt(0).toUpperCase() + color.slice(1);
 }
 
+/** One opening of the Edit workspace dialog for one workspace. */
+type EditSession = {
+  /** Unique to this opening, so a result of an earlier one is ignored. */
+  readonly token: symbol;
+  readonly open: boolean;
+  readonly workspaceId: string;
+  /** The last name and mark that the server confirmed. */
+  readonly stored: { readonly name: string; readonly icon?: WorkspaceIcon };
+};
+
 /**
  * Renames the open workspace and sets its mark.
  *
@@ -173,6 +185,21 @@ export function EditWorkspaceDialog({
   readonly workspaces: readonly Workspace[];
   readonly onSaved: () => void;
 }): ReactNode {
+  /**
+   * The fields belong to the workspace that the dialog opened for. Browser
+   * Back can move the shell to another workspace while the dialog is open,
+   * and the dialog then starts a new session for that workspace instead of
+   * applying one draft to the other. `stored` is the last name and mark the
+   * server confirmed, so a retry after a partial save sends only what the
+   * server does not hold yet, even before the list reloads.
+   */
+  const startSession = (): EditSession => ({
+    token: Symbol('edit-workspace'),
+    open,
+    workspaceId: workspace.workspaceId,
+    stored: { name: workspace.name, ...customIconPart(workspace.icon) },
+  });
+  const [session, setSession] = useState<EditSession>(startSession);
   const [name, setName] = useState(workspace.name);
   const [letters, setLetters] = useState(workspace.icon?.text ?? '');
   const [color, setColor] = useState<WorkspaceIconColor | null>(
@@ -181,82 +208,89 @@ export function EditWorkspaceDialog({
   const [error, setError] = useState<string | null>(null);
   const [lettersError, setLettersError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const activeSession = useRef(session);
+  useEffect(() => {
+    activeSession.current = session;
+  }, [session]);
 
-  // The fields reset when the dialog opens and not when the workspace
-  // changes. A rename that succeeds before the mark fails reloads the list,
-  // and the person keeps the mark they chose and its error for a retry.
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) {
-      setName(workspace.name);
-      setLetters(workspace.icon?.text ?? '');
-      setColor(workspace.icon?.color ?? null);
-      setError(null);
-      setLettersError(null);
-      setSaving(false);
-    }
+  if (open !== session.open || workspace.workspaceId !== session.workspaceId) {
+    setSession(startSession());
+    setName(workspace.name);
+    setLetters(workspace.icon?.text ?? '');
+    setColor(workspace.icon?.color ?? null);
+    setError(null);
+    setLettersError(null);
+    setSaving(false);
   }
 
-  const monogram = workspaceMonogram(name.trim() || workspace.name);
+  const monogram = workspaceMonogram(name.trim() || session.stored.name);
+  const typedLetters = letters.trim();
   const preview = {
-    workspaceId: workspace.workspaceId,
-    name: name.trim() || workspace.name,
-    icon: { text: normalizeWorkspaceIconText(letters), color },
+    workspaceId: session.workspaceId,
+    name: name.trim() || session.stored.name,
+    icon: {
+      text: typedLetters === '' ? null : typedLetters.toUpperCase(),
+      color,
+    },
   };
 
   const save = (): void => {
     if (saving) return;
+    const current = session;
     const wanted = name.trim();
     const problem =
-      wanted === workspace.name
+      wanted === current.stored.name
         ? null
         : nameProblem(
             wanted,
             workspaces
-              .filter((one) => one.workspaceId !== workspace.workspaceId)
+              .filter((one) => one.workspaceId !== current.workspaceId)
               .map((one) => one.name),
           );
-    const text =
-      letters.trim() === '' ? null : normalizeWorkspaceIconText(letters);
-    const lettersProblem =
-      letters.trim() !== '' && text === null
-        ? 'Use one or two letters or digits, or one emoji.'
-        : null;
     setError(problem);
-    setLettersError(lettersProblem);
-    if (problem !== null || lettersProblem !== null) return;
-    const renames = wanted !== workspace.name;
-    const marks =
-      text !== (workspace.icon?.text ?? null) ||
-      color !== (workspace.icon?.color ?? null);
-    if (!renames && !marks) {
+    setLettersError(null);
+    if (problem !== null) return;
+    const renames = wanted !== current.stored.name;
+    const draft = workspaceIconDraft(current.stored.icon, letters, color);
+    if (!renames && !draft.changed) {
       onClose();
       return;
     }
     setSaving(true);
+    const live = (): boolean => activeSession.current.token === current.token;
     void (async (): Promise<void> => {
-      const renamed = renames
-        ? await updateWorkspace({
-            path: { workspaceId: workspace.workspaceId },
-            body: { name: wanted },
-          })
-        : null;
-      if (renamed?.error !== undefined) {
-        setSaving(false);
-        setError(problemMessage(renamed.error));
-        return;
+      let stored = current.stored;
+      if (renames) {
+        const renamed = await updateWorkspace({
+          path: { workspaceId: current.workspaceId },
+          body: { name: wanted },
+        });
+        if (!live()) return;
+        if (renamed.error !== undefined) {
+          setSaving(false);
+          setError(problemMessage(renamed.error));
+          return;
+        }
+        stored = { ...stored, name: renamed.data.name };
+        const confirmed = { ...current, stored };
+        activeSession.current = confirmed;
+        setSession(confirmed);
       }
-      const marked = marks
+      const marked = draft.changed
         ? await updateWorkspaceIcon({
-            path: { workspaceId: workspace.workspaceId },
-            body: { text, color },
+            path: { workspaceId: current.workspaceId },
+            body: draft.icon,
           })
         : null;
+      if (!live()) return;
       setSaving(false);
       if (marked?.error !== undefined) {
         if (renames) onSaved();
-        setLettersError(problemMessage(marked.error));
+        setLettersError(
+          problemStatus(marked.error) === 400
+            ? 'Use one or two letters or digits, or one emoji.'
+            : problemMessage(marked.error),
+        );
         return;
       }
       onSaved();

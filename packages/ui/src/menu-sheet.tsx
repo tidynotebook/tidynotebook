@@ -16,6 +16,7 @@ import {
 import { menuButtons, MenuRow, type MenuItem } from './menu-row.tsx';
 import { Divider, Inset, Stack } from './primitives.tsx';
 import { Region } from './scroll-region.tsx';
+import { isComposingKey } from './composition.ts';
 import { filterMenuItems, type MenuSearch } from './menu-search.ts';
 import {
   MenuSearchField,
@@ -89,6 +90,17 @@ export default function MenuSheet({
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {
     setShowFocus(true);
     if (event.target === searchRef.current) return;
+    if (
+      searching &&
+      query !== '' &&
+      event.key === 'Escape' &&
+      !isComposingKey(event.nativeEvent)
+    ) {
+      event.preventDefault();
+      setQuery('');
+      searchRef.current?.focus();
+      return;
+    }
     const buttons = menuButtons(event.currentTarget);
     const index = buttons.findIndex((button) => button === event.target);
     if (searching && index === 0 && event.key === 'ArrowUp') {
@@ -115,6 +127,9 @@ export default function MenuSheet({
         ref={menu}
         role="menu"
         aria-labelledby={id + '-title'}
+        // The Dialog closes on Escape before this list reads it. A query
+        // marks the list as a local popup, so the first Escape clears it.
+        data-dialog-escape={searching && query !== '' ? 'local' : undefined}
         className="min-h-0"
         tabIndex={-1}
         onPointerDown={pointer}

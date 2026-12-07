@@ -957,7 +957,7 @@ export function SettingsModal({
     templates: (
       <SettingsSection
         section={settingsSection('templates')}
-        description="Notes in this folder show in New note from template."
+        description="Notes in this folder show in Insert from template."
       >
         <TemplateSettingsFields />
       </SettingsSection>

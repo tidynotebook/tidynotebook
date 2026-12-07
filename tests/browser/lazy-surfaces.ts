@@ -69,7 +69,7 @@ try {
           .waitFor();
         await page.locator('.ui-list-row').first().waitFor();
         const earlyActions = requests.filter((url) =>
-          /\/(account-settings|administration|installation-settings|calendar(?!-entry)|folder-dialogs|workspace-dialogs|new-from-template-dialog|publish-dialog(?!-entry)|history)-[^/]+\.js/.test(
+          /\/(account-settings|administration|installation-settings|calendar(?!-entry)|folder-dialogs|workspace-dialogs|publish-dialog(?!-entry)|history)-[^/]+\.js/.test(
             url,
           ),
         );

@@ -9,6 +9,9 @@ const rows = [
   { id: 'd', label: '東京チーム' },
   { id: 'e', label: 'ΟΣ' },
   { id: 'f', label: 'Straße' },
+  { id: 'g', label: 'Sık' },
+  { id: 'h', label: 'İstanbul' },
+  { id: 'i', label: 'Ofﬁce' },
 ];
 
 await test('the filter matches part of a name, ignoring case and accents', () => {
@@ -20,9 +23,14 @@ await test('the filter matches part of a name, ignoring case and accents', () =>
   assert.deepEqual(ids('Σ'), ['e']);
   assert.deepEqual(ids('ος'), ['e']);
   assert.deepEqual(ids('strasse'), ['f']);
+  assert.deepEqual(ids('STRAẞE'), ['f']);
+  assert.deepEqual(ids('sık'), ['g']);
+  assert.deepEqual(ids('sik'), []);
+  assert.deepEqual(ids('istanbul'), ['h']);
+  assert.deepEqual(ids('office'), ['i']);
   assert.deepEqual(ids('QUEST'), ['b']);
   assert.deepEqual(ids('equipe cafe'), ['c']);
   assert.deepEqual(ids('東京'), ['d']);
-  assert.deepEqual(ids('e'), ['a', 'b', 'c', 'f']);
+  assert.deepEqual(ids('e'), ['a', 'b', 'c', 'f', 'i']);
   assert.deepEqual(ids('zzz'), []);
 });

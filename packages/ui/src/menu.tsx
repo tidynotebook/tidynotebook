@@ -55,6 +55,7 @@ import {
 } from './control-classes.ts';
 import { ChevronLeftIcon } from './icons.tsx';
 import { menuButtons, MenuRow, type MenuItem } from './menu-row.tsx';
+import { isComposingKey } from './composition.ts';
 import { filterMenuItems, type MenuSearch } from './menu-search.ts';
 import {
   MenuSearchField,
@@ -194,7 +195,7 @@ function MenuList({
     const onKeyDown = (event: KeyboardEvent): void => {
       if (
         event.key !== 'Escape' ||
-        event.isComposing ||
+        isComposingKey(event) ||
         listRef.current === null
       )
         return;

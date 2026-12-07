@@ -11,6 +11,13 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - Give each workspace a mark: one or two letters from its name on a colour from the theme. Owners and admins can set other letters, an emoji, or another colour in **Edit workspace**. The workspace switcher shows a search field when the account has six or more workspaces. ([PR 856](https://github.com/tidynotebook/tidynotebook/pull/856))
 
+### Changed
+
+- Show one heading for each section in Settings > **API keys and apps**. **Create API key** is on the **API keys** heading. ([PR 855](https://github.com/tidynotebook/tidynotebook/pull/855))
+- Remove the **From template** button from **All notes**, and the **New note from template** button and menu item from the sidebar. To reuse a template, open a note and use **Insert from template** in the command palette. ([PR 855](https://github.com/tidynotebook/tidynotebook/pull/855))
+- Add a search field to **Keyboard shortcuts**. It finds a shortcut by its action or its keys. The list now also shows the keys of the sidebar tree, such as **F2** to rename. ([PR 855](https://github.com/tidynotebook/tidynotebook/pull/855))
+- Use one smaller gap between the title, text and buttons of a dialog. ([PR 855](https://github.com/tidynotebook/tidynotebook/pull/855))
+
 ### Operator changes
 
 - Apply migration `0073` to reach schema 74 before starting the new Core replicas. The migration adds two nullable columns to `workspaces` and changes no existing row. The previous Core can continue to serve on schema 74 during the rollout. To roll back, redeploy the previous image and leave the database on schema 74. ([PR 856](https://github.com/tidynotebook/tidynotebook/pull/856))

@@ -1,4 +1,5 @@
 import type { KeyboardEvent, ReactNode, RefObject } from 'react';
+import { isComposingKey } from './composition.ts';
 import { TextField } from './controls.tsx';
 import { menuButtons } from './menu-row.tsx';
 import type { MenuSearch } from './menu-search.ts';
@@ -25,7 +26,7 @@ export function onMenuSearchKey(
     readonly onQuery: (query: string) => void;
   },
 ): void {
-  if (event.nativeEvent.isComposing) return;
+  if (isComposingKey(event.nativeEvent)) return;
   if (event.key === 'Escape' && query !== '') {
     event.preventDefault();
     event.stopPropagation();
@@ -57,24 +58,20 @@ export function MenuSearchField({
   readonly onQuery: (query: string) => void;
   readonly onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
 }): ReactNode {
-  // A dialog closes on Escape before the field sees it. A query marks the
-  // field as a local popup, so the first Escape clears the query.
   return (
-    <div data-dialog-escape={query === '' ? undefined : 'local'}>
-      <TextField
-        id={`${id}-search`}
-        label={search.label}
-        hideLabel
-        listSearch
-        inputType="search"
-        autoComplete="off"
-        placeholder={search.placeholder ?? search.label}
-        value={query}
-        inputRef={inputRef}
-        onChange={onQuery}
-        onKeyDown={onKeyDown}
-      />
-    </div>
+    <TextField
+      id={`${id}-search`}
+      label={search.label}
+      hideLabel
+      listSearch
+      inputType="search"
+      autoComplete="off"
+      placeholder={search.placeholder ?? search.label}
+      value={query}
+      inputRef={inputRef}
+      onChange={onQuery}
+      onKeyDown={onKeyDown}
+    />
   );
 }
 

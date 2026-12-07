@@ -13,7 +13,7 @@
 import type { Workspace, WorkspaceIcon } from '@notesapp/api-client';
 import {
   isWorkspaceIconColor,
-  normalizeWorkspaceIconText,
+  workspaceIconTextMaximumLength,
 } from '@notesapp/core';
 
 /** The local settings key of the chosen workspace of one account. */
@@ -120,14 +120,21 @@ function member(value: unknown, key: string): unknown {
  * that does not carry every member of a workspace is dropped whole: a partly
  * understood row must not become a workspace that then looks read.
  */
-/** The cached custom mark, or undefined when the cache holds none. */
+/**
+ * The cached custom mark, or undefined when the cache holds none.
+ *
+ * The server checked the letters, and this browser may hold other Unicode
+ * data, so only the stored length limit applies here.
+ */
 function parseIcon(value: unknown): WorkspaceIcon | undefined {
   if (value === null || typeof value !== 'object') return undefined;
   const text = member(value, 'text');
   const color = member(value, 'color');
   return {
     text:
-      typeof text === 'string' && normalizeWorkspaceIconText(text) === text
+      typeof text === 'string' &&
+      text.length > 0 &&
+      text.length <= workspaceIconTextMaximumLength
         ? text
         : null,
     color: isWorkspaceIconColor(color) ? color : null,

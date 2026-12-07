@@ -9,7 +9,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   dialogFooterClassName,
+  dialogHeaderClassName,
   dialogPanelClassName,
+  dialogPanelSpacing,
   dialogRootClassName,
   dialogTitleClassName,
   type DialogWidth,
@@ -63,6 +65,22 @@ await test('the title and the action row stay in view on the card fill', () => {
     assert.ok(!parts.some((part) => part.startsWith('border')));
 });
 
+await test('the title, body and action row have one equal gap', () => {
+  assert.deepEqual(dialogPanelSpacing.split(' '), ['gap-4', 'p-6']);
+  for (const width of panels) {
+    const parts = dialogPanelClassName(width).split(' ');
+    assert.ok(parts.includes('gap-4'), width);
+    assert.ok(parts.includes('p-6'), width);
+  }
+  // Padding on the title or the action row would make one gap larger.
+  for (const parts of [
+    dialogTitleClassName(false),
+    dialogHeaderClassName(),
+    dialogFooterClassName(),
+  ])
+    assert.ok(!parts.split(' ').some((part) => /^p[tby]?-/.test(part)));
+});
+
 await test('a hidden title is for assistive technology only', () => {
   assert.equal(dialogTitleClassName(true), 'sr-only');
 });
@@ -86,13 +104,7 @@ await test('a picture on the scrim keeps the whole screen', () => {
 });
 
 await test('phone forms share a bottom sheet with a bounded scroll area', () => {
-  for (const width of [
-    'small',
-    'medium',
-    'large',
-    'template',
-    'settings',
-  ] as const) {
+  for (const width of ['small', 'medium', 'large', 'settings'] as const) {
     const root = dialogRootClassName(width, 'center', true).split(' ');
     assert.ok(root.includes('items-end'));
     assert.ok(root.includes('h-viewport'));
