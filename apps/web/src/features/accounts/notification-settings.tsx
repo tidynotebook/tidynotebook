@@ -33,6 +33,7 @@ import {
   syncPushChannel,
 } from '../../pwa/push.ts';
 import {
+  channelSession,
   setChannelAttention,
   startChannelRead,
 } from '../../pwa/channel-attention.ts';
@@ -80,33 +81,39 @@ export function NotificationSettings() {
       document.removeEventListener('visibilitychange', readPermission);
     };
   }, []);
-  const load = useCallback(async () => {
-    const read = startChannelRead();
-    const [list, push] = await Promise.all([
-      listNotificationChannels({
-        headers: { 'x-notesapp-notification-services': '1' },
-      }),
-      getPushKey(),
-    ]);
-    if (!list.data || !push.data)
-      throw new Error('The notification channels did not load.');
-    if (accountId) setChannelAttention(accountId, list.data.channels, read);
-    setChannels(list.data.channels);
-    setLegacy(list.data.serviceChannels !== true);
-    setKey(push.data.publicKey);
-  }, [accountId]);
+  const load = useCallback(
+    async (from = channelSession()) => {
+      const read = startChannelRead();
+      const [list, push] = await Promise.all([
+        listNotificationChannels({
+          headers: { 'x-notesapp-notification-services': '1' },
+        }),
+        getPushKey(),
+      ]);
+      if (!list.data || !push.data)
+        throw new Error('The notification channels did not load.');
+      if (accountId)
+        setChannelAttention(accountId, list.data.channels, read, from);
+      setChannels(list.data.channels);
+      setLegacy(list.data.serviceChannels !== true);
+      setKey(push.data.publicKey);
+    },
+    [accountId],
+  );
   useEffect(() => {
     void load().catch(() =>
       setProblem('The notification channels did not load.'),
     );
   }, [load, showName]);
   async function act(f: () => Promise<void>) {
+    // The read after the action belongs to the session that started it.
+    const from = channelSession();
     setMessage('');
     setProblem('');
     setBusy(true);
     try {
       await f();
-      await load();
+      await load(from);
     } catch (error) {
       setProblem(
         error instanceof Error

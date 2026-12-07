@@ -3,6 +3,7 @@ import test from 'node:test';
 import type { NotificationChannel } from '@notesapp/api-client';
 import {
   channelReach,
+  channelSession,
   clearChannelAttention,
   remindersCanReach,
   setChannelAttention,
@@ -74,4 +75,14 @@ await test('a new session of the same account starts with no channel result', ()
   assert.equal(channelReach('a'), null);
   setChannelAttention('a', [channel('push')]);
   assert.equal(channelReach('a'), true);
+});
+
+await test('a channel action from an ended session does not reach the new session', () => {
+  clearChannelAttention();
+  const from = channelSession();
+  clearChannelAttention();
+  setChannelAttention('a', []);
+  assert.equal(channelReach('a'), false);
+  setChannelAttention('a', [channel('push')], startChannelRead(), from);
+  assert.equal(channelReach('a'), false);
 });

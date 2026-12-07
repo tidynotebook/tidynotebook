@@ -44,7 +44,12 @@ function visibleHeading(from: Element): HTMLElement | null {
     ).find((item) => !item.closest('.sr-only'));
     if (heading) return heading;
   }
-  return null;
+  // The docked task panel has no heading: the task list heading takes focus.
+  return (
+    Array.from(document.querySelectorAll<HTMLElement>('main h1, main h2')).find(
+      (item) => !item.closest('.sr-only'),
+    ) ?? null
+  );
 }
 
 /**

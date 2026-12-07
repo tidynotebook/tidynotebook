@@ -97,9 +97,11 @@ export default function TaskNotifications() {
       60_000,
     );
     window.addEventListener('online', renew);
+    window.addEventListener('focus', renew);
     document.addEventListener('visibilitychange', renew);
     return () => {
       controller.abort();
+      window.removeEventListener('focus', renew);
       window.clearInterval(timer);
       window.removeEventListener('online', renew);
       document.removeEventListener('visibilitychange', renew);

@@ -8,7 +8,8 @@ let snapshot: {
 } | null = null;
 /** Reads start in order. A result applies only if no later read applied. */
 let issued = 0,
-  applied = 0;
+  applied = 0,
+  session = 0;
 const listeners = new Set<() => void>();
 function notifyAll() {
   for (const notify of listeners) notify();
@@ -27,6 +28,11 @@ export function remindersCanReach(
   return channels.some((c) => c.enabled && c.disabledReason === null);
 }
 
+/** The session of the channel results, which ends when they are cleared. */
+export function channelSession(): number {
+  return session;
+}
+
 /** Starts a read of the channel list and returns its place in the order. */
 export function startChannelRead(): number {
   return ++issued;
@@ -37,6 +43,7 @@ export function startChannelRead(): number {
  * results of the reads that are still in progress.
  */
 export function clearChannelAttention(): void {
+  session += 1;
   applied = startChannelRead();
   if (snapshot === null) return;
   snapshot = null;
@@ -47,8 +54,9 @@ export function setChannelAttention(
   account: string,
   channels: readonly NotificationChannel[],
   read = startChannelRead(),
+  from = session,
 ) {
-  if (read <= applied) return;
+  if (from !== session || read <= applied) return;
   applied = read;
   const disabled = channels.filter((c) => c.disabledReason !== null);
   const reachable = remindersCanReach(channels);

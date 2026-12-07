@@ -41,3 +41,22 @@ await test('the time before a deadline follows the task time zone and the day ch
   );
   assert.equal(timeBeforeDeadline({ date: '2026-12-01' }, 60, 'UTC'), null);
 });
+
+await test('a repeated local time shows its UTC offset', () => {
+  const due = { date: '2026-11-01', time: '03:00' };
+  const zone = 'America/New_York';
+  assert.deepEqual(timeBeforeDeadline(due, 90, zone), {
+    date: '2026-11-01',
+    time: '01:30',
+    offset: 'GMT-5',
+  });
+  assert.deepEqual(timeBeforeDeadline(due, 150, zone), {
+    date: '2026-11-01',
+    time: '01:30',
+    offset: 'GMT-4',
+  });
+  assert.deepEqual(timeBeforeDeadline(due, 30, zone), {
+    date: '2026-11-01',
+    time: '02:30',
+  });
+});

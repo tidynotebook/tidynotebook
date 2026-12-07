@@ -218,10 +218,9 @@ function AddReminder({
         : undefined;
   function firesAt(before: number) {
     const at = due ? timeBeforeDeadline(due, before, zone) : null;
-    return (
-      at &&
-      (at.date === due?.date ? at.time : dayLabel(at.date) + ', ' + at.time)
-    );
+    if (!at) return null;
+    const time = 'offset' in at ? at.time + ' ' + at.offset : at.time;
+    return at.date === due?.date ? time : dayLabel(at.date) + ', ' + time;
   }
   async function add() {
     if (!fields || busy) return;
