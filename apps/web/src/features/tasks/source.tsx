@@ -88,57 +88,66 @@ export function TaskSource({
   if (editing)
     return (
       <TaskFieldRow label="Source">
-        <Stack gap={2}>
-          <TextField
-            id={id}
-            inputRef={input}
-            label="Source link"
-            hideLabel
-            placeholder="https://"
-            value={draft}
-            error={error || undefined}
-            onChange={setDraft}
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return;
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                void commit();
-              } else if (event.key === 'Escape') {
-                event.preventDefault();
-                event.stopPropagation();
-                stop();
-              }
-            }}
-          />
-          <Inline gap={2} justify="end">
-            {url && (
+        {/* The editor owns Escape, so the details sheet or panel stays open. */}
+        <div
+          role="group"
+          aria-label="Edit source link"
+          data-dialog-escape="local"
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            event.stopPropagation();
+            stop();
+          }}
+        >
+          <Stack gap={2}>
+            <TextField
+              id={id}
+              inputRef={input}
+              label="Source link"
+              hideLabel
+              placeholder="https://"
+              value={draft}
+              error={error || undefined}
+              onChange={setDraft}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  void commit();
+                }
+              }}
+            />
+            <Inline gap={2} justify="end">
+              {url && (
+                <Button
+                  variant="ghost"
+                  size="compact"
+                  tone="danger"
+                  disabled={busy}
+                  onClick={() => void remove()}
+                >
+                  Remove
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="compact"
-                tone="danger"
                 disabled={busy}
-                onClick={() => void remove()}
+                onClick={() => stop()}
               >
-                Remove
+                Cancel
               </Button>
-            )}
-            <Button
-              variant="ghost"
-              size="compact"
-              disabled={busy}
-              onClick={() => stop()}
-            >
-              Cancel
-            </Button>
-            <Button
-              size="compact"
-              disabled={busy}
-              onClick={() => void commit()}
-            >
-              Save
-            </Button>
-          </Inline>
-        </Stack>
+              <Button
+                size="compact"
+                disabled={busy}
+                onClick={() => void commit()}
+              >
+                Save
+              </Button>
+            </Inline>
+          </Stack>
+        </div>
       </TaskFieldRow>
     );
   if (!address) return null;
