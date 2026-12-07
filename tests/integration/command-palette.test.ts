@@ -661,6 +661,37 @@ await test('the actual command palette exposes its list and keeps its interactio
       },
     );
     await t.test(
+      'an Enter before the list follows the field runs a row of the field',
+      async () => {
+        await render();
+        await open();
+        const input = field();
+        const setter = Object.getOwnPropertyDescriptor(
+          browser.HTMLInputElement.prototype,
+          'value',
+        )?.set?.bind(input);
+        assert.ok(setter);
+        // The key and Enter land in one turn, before the deferred list of
+        // the new query renders.
+        await act(async () => {
+          setter('Beta');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.dispatchEvent(
+            new KeyboardEvent('keydown', {
+              key: 'Enter',
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+        });
+        assert.equal(document.querySelector('[role="dialog"]'), null);
+        assert.equal(
+          container.querySelector('#route')?.textContent,
+          '/w/synthetic/notes/beta',
+        );
+      },
+    );
+    await t.test(
       'a read completed after close cannot leak into a new open',
       async () => {
         await render();

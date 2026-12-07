@@ -42,8 +42,9 @@ export default function handleDeviceSearch(
   message: DeviceSearchMessage,
 ): DeviceSearchReply | null {
   if (message.type === 'sync') {
+    // A replace keeps the parsed texts: the cache knows a note by its
+    // revision and its text, so only a changed note is parsed again.
     if (message.reset) files.clear();
-    for (const fileId of message.removes) files.delete(fileId);
     for (const file of message.upserts) files.set(file.fileId, file);
     ordered = [...files.values()];
     if (warming !== null) clearTimeout(warming);

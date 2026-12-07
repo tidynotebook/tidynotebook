@@ -26,7 +26,11 @@
  * - mutations counts the DOM mutation records inside the dialog from the
  *   first key of a query to its results, which follows the render work;
  * - worker bytes is the size of every message that the page posts to a
- *   worker during a query, as JSON;
+ *   worker during a query, as JSON, and open and query bytes counts from the
+ *   key that opens the palette, so a sync that the open starts counts too;
+ * - edit then search types a new word into a note, waits for the draft,
+ *   opens the palette and searches the word: it states whether the device
+ *   found it and how long it took, which a stale copy of the notes fails;
  * - long tasks counts tasks over 50 ms during the queries;
  * - 4x CPU is the throttle of Chromium, which stands for a mid-range phone.
  *
@@ -44,6 +48,7 @@ import {
   signInApi,
   startApplication,
   type Device,
+  type SeededNote,
 } from './browser.ts';
 import {
   corpusPlan,
@@ -294,11 +299,13 @@ async function runRate(device: Device, cpuRate: number, rounds: number) {
   const firstContent: number[] = [];
   const mutations: number[] = [];
   const workerBytes: number[] = [];
+  const openAndQueryBytes: number[] = [];
   const longTasks: number[] = [];
   const byQuery: Record<string, number[]> = {};
   for (let round = 0; round < rounds; round += 1)
     for (const query of queries) {
       process.stderr.write(`query ${query}\n`);
+      const bytesBefore = await device.page.evaluate(workerBytesNow, undefined);
       await openPalette(device);
       await device.page.evaluate(installProbe, undefined);
       await typeQuery(device, query);
@@ -309,6 +316,9 @@ async function runRate(device: Device, cpuRate: number, rounds: number) {
         firstContent.push(answer.firstContentMs);
       mutations.push(answer.mutations);
       workerBytes.push(answer.workerBytes);
+      openAndQueryBytes.push(
+        (await device.page.evaluate(workerBytesNow, undefined)) - bytesBefore,
+      );
       longTasks.push(...answer.longTasks);
       (byQuery[query] ??= []).push(answer.resultsMs);
       await closePalette(device);
@@ -328,10 +338,67 @@ async function runRate(device: Device, cpuRate: number, rounds: number) {
     ),
     dialogMutationsPerQuery: distribution(mutations),
     workerBytesPerQuery: distribution(workerBytes),
+    workerBytesPerOpenAndQuery: distribution(openAndQueryBytes),
     longTasks: {
       count: longTasks.length,
       totalMs: Math.round(longTasks.reduce((sum, value) => sum + value, 0)),
     },
+  };
+}
+
+/** The bytes that the page posted to workers so far. */
+function workerBytesNow(): number {
+  return window.notesappWorkerBytes ?? 0;
+}
+
+/** Puts the caret at the end of the text of the open note. */
+function focusEditor(): void {
+  const content = document.querySelector('.cm-content');
+  if (!(content instanceof HTMLElement))
+    throw new Error('The note shows no editor.');
+  content.focus();
+}
+
+/** Types a new word into a note, then searches it from the palette. */
+async function editThenSearch(device: Device, note: SeededNote, times: number) {
+  process.stderr.write('edit then search\n');
+  await device.page.goto(
+    new URL(`/w/${device.workspaceId}/notes/${note.fileId}`, device.page.url())
+      .href,
+  );
+  await device.page.locator('.cm-content').waitFor({ timeout: 60_000 });
+  await pause(2000);
+  const found: boolean[] = [];
+  const firstContent: number[] = [];
+  const results: number[] = [];
+  const bytes: number[] = [];
+  for (let index = 0; index < times; index += 1) {
+    const word = `zqedit${'abcdefghij'[index] ?? 'z'}word`;
+    await device.page.evaluate(focusEditor, undefined);
+    await device.page.keyboard.press('Control+End');
+    await device.page.keyboard.type(` ${word}`);
+    // The editor writes its draft within 150 ms of a key.
+    await pause(1000);
+    const bytesBefore = await device.page.evaluate(workerBytesNow, undefined);
+    await openPalette(device);
+    await device.page.evaluate(installProbe, undefined);
+    await typeQuery(device, word);
+    const answer = await device.page.evaluate(awaitResults, undefined);
+    found.push(answer.firstContentMs !== null);
+    if (answer.firstContentMs !== null)
+      firstContent.push(answer.firstContentMs);
+    results.push(answer.resultsMs);
+    bytes.push(
+      (await device.page.evaluate(workerBytesNow, undefined)) - bytesBefore,
+    );
+    await closePalette(device);
+  }
+  return {
+    edits: times,
+    found: found.filter(Boolean).length,
+    lastKeyToFirstContentMs: distribution(firstContent),
+    lastKeyToResultsMs: distribution(results),
+    workerBytesPerOpenAndQuery: distribution(bytes),
   };
 }
 
@@ -371,6 +438,9 @@ try {
     const rates = [];
     for (const cpuRate of [1, 4])
       rates.push(await runRate(device, cpuRate, rounds));
+    const edited = notes.find((note) => note.path.endsWith('note-0001.md'));
+    if (edited === undefined) throw new Error('The corpus lacks note 1.');
+    const editCase = await editThenSearch(device, edited, 5);
     report({
       notes: before + notes.length,
       rounds,
@@ -378,6 +448,7 @@ try {
       keyGapMs,
       firstOpenMs,
       rates,
+      editThenSearch: editCase,
       problems: device.problems,
     });
   } finally {

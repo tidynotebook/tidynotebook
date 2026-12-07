@@ -105,8 +105,10 @@ import {
  * Markdown parser, which the first screen does not need, so it loads with
  * the first open of the palette (record 0177).
  */
+let deviceSearch: Promise<typeof import('./device-search.ts')> | null = null;
 function loadDeviceSearch(): Promise<typeof import('./device-search.ts')> {
-  return import('./device-search.ts');
+  deviceSearch ??= import('./device-search.ts');
+  return deviceSearch;
 }
 
 /** How many notes the list can hold at once. */
@@ -268,6 +270,15 @@ export function CommandPalette({
     setChosen(null);
     chosen.run();
   }, [open, chosen]);
+
+  // The notes of the device stay in the worker only while the shell that
+  // owns the palette lives, so a sign out leaves no text of a note behind.
+  useEffect(
+    () => () => {
+      void deviceSearch?.then((loaded) => loaded.closeDeviceSearch());
+    },
+    [],
+  );
 
   if (!open) return null;
   return (
@@ -459,8 +470,9 @@ function PaletteDialog({
   // The field shows each key at once; the list follows in a render that a
   // newer key can interrupt, so a large workspace never holds a key back.
   const listQuery = useDeferredValue(query);
+  // The title of a new task is what the field shows, not what the list shows.
   const taskTitle =
-    listQuery.trim().toLowerCase() === 'add task' ? '' : listQuery.trim();
+    query.trim().toLowerCase() === 'add task' ? '' : query.trim();
   const [selected, setSelected] = useState<string | null>(null);
   // The action whose choices the palette lists, by its identifier, so the
   // step reads the newest choices of that action at every render: the list
@@ -481,88 +493,97 @@ function PaletteDialog({
     workspaceId,
   );
 
-  // The worker takes the notes of the device when the palette opens and
-  // the list of notes changed, so a query copies no note and reads nothing
-  // from storage.
+  // The worker takes what the changes of the device made stale when the
+  // palette opens, so a query copies no note and reads nothing from storage.
   useEffect(() => {
     if (store === null || accountId === null) return;
     void loadDeviceSearch().then(({ prepareDeviceSearch }) =>
-      prepareDeviceSearch(`${accountId}\u0000${workspaceId}`, notes, () =>
-        store.listSearchFiles(accountId, workspaceId),
-      ).catch(() => {}),
+      prepareDeviceSearch({
+        key: `${accountId}\u0000${workspaceId}`,
+        accountId,
+        workspaceId,
+        subscribe: (listener) => store.subscribe(listener),
+        readAll: () => store.listSearchFiles(accountId, workspaceId),
+        readDrafts: () => store.listSearchFiles(accountId, workspaceId, true),
+      }).catch(() => {}),
     );
-  }, [store, accountId, workspaceId, notes]);
+  }, [store, accountId, workspaceId]);
 
-  const rows = useMemo<readonly Row[]>(() => {
-    if (stepChoices !== null)
-      return stepChoices.status === 'ready'
-        ? rankChoices(listQuery, stepChoices.choices).map((choice): Row => ({
-            kind: 'choice',
-            id: `palette-choice-${choice.id}`,
-            choice,
-          }))
-        : [];
-    const title = listQuery.trim();
-    const matched = rankActions(listQuery, actions);
-    const actionRows = (
-      title === '' ? matched.slice(0, emptyActionLimit) : matched
-    ).map((action): Row => ({
-      kind: 'action',
-      id: `palette-action-${action.id}`,
-      action,
-    }));
-    const addTask = actions.find((action) => action.id === 'add-task');
-    if (
-      title &&
-      addTask &&
-      !actionRows.some((row) => row.id === 'palette-action-add-task')
-    ) {
-      actionRows.push({
+  const buildRows = useCallback(
+    (text: string, hits: readonly PaletteHit[]): readonly Row[] => {
+      if (stepChoices !== null)
+        return stepChoices.status === 'ready'
+          ? rankChoices(text, stepChoices.choices).map((choice): Row => ({
+              kind: 'choice',
+              id: `palette-choice-${choice.id}`,
+              choice,
+            }))
+          : [];
+      const title = text.trim();
+      const matched = rankActions(text, actions);
+      const actionRows = (
+        title === '' ? matched.slice(0, emptyActionLimit) : matched
+      ).map((action): Row => ({
         kind: 'action',
-        id: 'palette-action-add-task',
-        action: addTask,
-        suggested: true,
-      });
-    }
-    const noteRows = rankNotes(listQuery, notes, content.hits, noteLimit).map(
-      (match): Row => ({
-        kind: 'note',
-        id: `palette-note-${match.fileId}`,
-        match,
-      }),
-    );
-    const now = Date.now();
-    const taskRows = taskView.role
-      ? rankTasks(listQuery, taskView.tasks, noteLimit).map(
-          ({ task, excerpt }): Row => {
-            const zone = taskView.zoneOf(task);
-            const list =
-              task.state === 'completed'
-                ? 'completed'
-                : taskDeadlineList(task, now, zone);
-            return {
-              kind: 'task',
-              id: 'palette-task-' + task.id,
-              to: `/w/${workspaceId}/tasks/${list}/${encodeURIComponent(task.id)}`,
-              title: task.title,
-              excerpt,
-              due: task.due ? deadlineLabel(task.due, now, zone) : '',
-            };
-          },
-        )
-      : [];
-    return [...actionRows, ...noteRows, ...taskRows];
-  }, [
-    stepChoices,
-    listQuery,
-    notes,
-    content.hits,
-    actions,
-    workspaceId,
-    taskView.role,
-    taskView.tasks,
-    taskView.zoneOf,
-  ]);
+        id: `palette-action-${action.id}`,
+        action,
+      }));
+      const addTask = actions.find((action) => action.id === 'add-task');
+      if (
+        title &&
+        addTask &&
+        !actionRows.some((row) => row.id === 'palette-action-add-task')
+      ) {
+        actionRows.push({
+          kind: 'action',
+          id: 'palette-action-add-task',
+          action: addTask,
+          suggested: true,
+        });
+      }
+      const noteRows = rankNotes(text, notes, hits, noteLimit).map(
+        (match): Row => ({
+          kind: 'note',
+          id: `palette-note-${match.fileId}`,
+          match,
+        }),
+      );
+      const now = Date.now();
+      const taskRows = taskView.role
+        ? rankTasks(text, taskView.tasks, noteLimit).map(
+            ({ task, excerpt }): Row => {
+              const zone = taskView.zoneOf(task);
+              const list =
+                task.state === 'completed'
+                  ? 'completed'
+                  : taskDeadlineList(task, now, zone);
+              return {
+                kind: 'task',
+                id: 'palette-task-' + task.id,
+                to: `/w/${workspaceId}/tasks/${list}/${encodeURIComponent(task.id)}`,
+                title: task.title,
+                excerpt,
+                due: task.due ? deadlineLabel(task.due, now, zone) : '',
+              };
+            },
+          )
+        : [];
+      return [...actionRows, ...noteRows, ...taskRows];
+    },
+    [
+      stepChoices,
+      notes,
+      actions,
+      workspaceId,
+      taskView.role,
+      taskView.tasks,
+      taskView.zoneOf,
+    ],
+  );
+  const rows = useMemo(
+    () => buildRows(listQuery, content.hits),
+    [buildRows, listQuery, content.hits],
+  );
 
   useEffect(() => {
     setSelected(null);
@@ -636,11 +657,13 @@ function PaletteDialog({
 
   // A suggested task needs a selection before Enter can open it, so the mark
   // starts on the first row that is not a suggestion.
-  const active = activeRowIndex(
-    rows.findIndex((row) => row.id === selected),
-    rows.length,
-    rows.findIndex((row) => row.kind !== 'action' || row.suggested !== true),
-  );
+  const markOf = (list: readonly Row[], chosen: string | null): number =>
+    activeRowIndex(
+      list.findIndex((row) => row.id === chosen),
+      list.length,
+      list.findIndex((row) => row.kind !== 'action' || row.suggested !== true),
+    );
+  const active = markOf(rows, selected);
   const activeId = rows[active]?.id;
   const select = (index: number): void => setSelected(rows[index]?.id ?? null);
   const hasMatches = rows.some(
@@ -713,7 +736,13 @@ function PaletteDialog({
               select(event.key === 'Home' ? 0 : rows.length - 1);
             } else if (event.key === 'Enter') {
               event.preventDefault();
-              run(rows[active]);
+              // A fast Enter can come before the list follows the field; it
+              // runs a row of the query that the field shows.
+              if (query === listQuery) run(rows[active]);
+              else {
+                const current = buildRows(query, []);
+                run(current[markOf(current, null)]);
+              }
             } else if (
               event.key === 'Backspace' &&
               stepId !== null &&
