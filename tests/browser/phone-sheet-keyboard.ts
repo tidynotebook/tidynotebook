@@ -291,7 +291,7 @@ try {
       await shot('template-folder-draft');
       await page.goto(home);
       await page
-        .getByRole('button', { name: 'From template', exact: true })
+        .getByRole('heading', { name: 'All notes', exact: true })
         .waitFor();
       if (phone)
         await page
@@ -375,8 +375,13 @@ try {
       await shot('move-draft');
       await page.keyboard.press('Escape');
       await page.goto(home);
+      if (phone)
+        await page
+          .getByRole('button', { name: 'Open navigation', exact: true })
+          .click();
       await page
-        .getByRole('button', { name: 'From template', exact: true })
+        .locator('#notes-sidebar')
+        .getByRole('button', { name: 'New note from template', exact: true })
         .click();
       await dialog()
         .getByRole('button', { name: 'Meeting', exact: true })

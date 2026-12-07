@@ -16,6 +16,11 @@ import { fixedRegionClasses } from './scroll-classes.ts';
  * The title and the action row take the card fill, so the text that scrolls
  * under them is covered. They separate by that fill and not by a rule, as the
  * three parts of a dialog always do (decision 0063).
+ *
+ * A reading panel has a 24 px inset and one 16 px gap between its title, body
+ * and action row. The panel gap is the only space between the parts, so the
+ * title and the action row add no padding of their own and the gaps stay
+ * equal.
  */
 
 /**
@@ -52,6 +57,9 @@ export function dialogRootClassName(
   return 'bg-scrim/40 px-6 py-6 items-center';
 }
 
+/** The inset and the gap between the parts of a reading panel. */
+export const dialogPanelSpacing = 'gap-4 p-6';
+
 /** The panel of a dialog, as classes. */
 export function dialogPanelClassName(
   width: DialogWidth,
@@ -72,19 +80,19 @@ export function dialogPanelClassName(
       : width === 'large'
         ? 'max-w-3xl'
         : 'max-w-xl';
-  return `state-overlay relative flex w-full flex-col ${width === 'command' ? '' : 'gap-6 p-6'} ${measure} max-h-full overflow-hidden overscroll-contain rounded-xl border border-edge-subtle bg-card text-strong shadow-modal outline-none`;
+  return `state-overlay relative flex w-full flex-col ${width === 'command' ? '' : dialogPanelSpacing} ${measure} max-h-full overflow-hidden overscroll-contain rounded-xl border border-edge-subtle bg-card text-strong shadow-modal outline-none`;
 }
 
 /** The title of a dialog, as classes. */
 export function dialogTitleClassName(hidden: boolean): string {
   return hidden
     ? 'sr-only'
-    : `${fixedRegionClasses('bottom')} pb-2 bg-card text-title-header text-strong`;
+    : `${fixedRegionClasses('bottom')} bg-card text-title-header text-strong`;
 }
 
 /** The title row of a dialog that has controls next to its title. */
 export function dialogHeaderClassName(): string {
-  return `${fixedRegionClasses('bottom')} flex items-center gap-2 pb-2 bg-card`;
+  return `${fixedRegionClasses('bottom')} flex items-center gap-2 bg-card`;
 }
 
 /** The title inside the title row of {@link dialogHeaderClassName}. */

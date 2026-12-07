@@ -1,4 +1,4 @@
-import { Stack, Inline, Dialog, DialogBody } from '@notesapp/ui';
+import { Stack, Inline, Dialog, DialogBody, TextField } from '@notesapp/ui';
 /**
  * The keyboard shortcuts dialog.
  *
@@ -14,11 +14,15 @@ import { Stack, Inline, Dialog, DialogBody } from '@notesapp/ui';
  * The list is two columns: the description takes the free width and the caps
  * sit at the end of the row. One flex row for each shortcut states that, so
  * the dialog needs no grid with a column value of its own.
+ *
+ * The search field stays at the top of the scrolling body, so a person can
+ * change the query after they scroll a long list.
  */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { shortcuts } from '@notesapp/editor';
 
 import { KeyHint } from './key-hint.tsx';
+import { filterShortcuts } from './shortcut-search.ts';
 
 /** The dialog that lists every shortcut. */
 export function ShortcutsDialog({
@@ -28,35 +32,69 @@ export function ShortcutsDialog({
   readonly open: boolean;
   readonly onClose: () => void;
 }): ReactNode {
+  const [query, setQuery] = useState('');
+  const matching = filterShortcuts(shortcuts, query);
+  const searching = query.trim() !== '';
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={() => {
+        setQuery('');
+        onClose();
+      }}
       title="Keyboard shortcuts"
       titleId="keyboard-shortcuts-title"
       width="medium"
     >
       <DialogBody>
-        <Stack gap={2} as="dl" className="text-body">
-          {shortcuts.map((shortcut) => (
-            <Inline
-              gap={4}
-              align="center"
-              justify="between"
-              as="div"
-              key={shortcut.keys}
-            >
-              <dt className="min-w-0 text-strong">{shortcut.description}</dt>
-              <dd className="m-0 shrink-0">
-                <KeyHint
-                  keys={shortcut.keys}
-                  apple={shortcut.apple}
-                  reference
-                />
-              </dd>
-            </Inline>
-          ))}
+        <Stack gap={1} className="sticky top-0 z-10 bg-card">
+          <TextField
+            id="search-shortcuts"
+            listSearch
+            autoFocus
+            hideLabel
+            label="Search shortcuts"
+            placeholder="Search shortcuts"
+            describedBy="shortcuts-match-count"
+            value={query}
+            onChange={setQuery}
+          />
+          <p
+            id="shortcuts-match-count"
+            role="status"
+            className={searching ? 'text-secondary text-muted' : 'sr-only'}
+          >
+            {searching
+              ? `${String(matching.length)} of ${String(shortcuts.length)} shortcuts`
+              : ''}
+          </p>
         </Stack>
+        {matching.length === 0 ? (
+          <p className="text-body text-muted">
+            No shortcut matches "{query.trim()}".
+          </p>
+        ) : (
+          <Stack gap={2} as="dl" className="text-body">
+            {matching.map((shortcut) => (
+              <Inline
+                gap={4}
+                align="center"
+                justify="between"
+                as="div"
+                key={shortcut.keys}
+              >
+                <dt className="min-w-0 text-strong">{shortcut.description}</dt>
+                <dd className="m-0 shrink-0">
+                  <KeyHint
+                    keys={shortcut.keys}
+                    apple={shortcut.apple}
+                    reference
+                  />
+                </dd>
+              </Inline>
+            ))}
+          </Stack>
+        )}
       </DialogBody>
     </Dialog>
   );

@@ -4,7 +4,6 @@ import {
   Inset,
   Stack,
   Inline,
-  SectionHeading,
   Button,
   DialogBody,
   DialogFooter,
@@ -82,6 +81,18 @@ export function ApiKeySettings(): ReactNode {
     <SettingsSection
       section={sectionOf(settingsSections, 'api-keys')}
       description="Let a program read and change your account and notes. Each key has all your current access. Keep it as safe as your password."
+      action={
+        phone || keys === null ? undefined : (
+          <SectionAddAction
+            label="Create API key"
+            buttonRef={createButton}
+            disabled={keys.length >= maxApiKeys}
+            onClick={() => setCreating(true)}
+          >
+            Create API key
+          </SectionAddAction>
+        )
+      }
     >
       {newKey === null ? null : (
         <CreatedKey
@@ -106,22 +117,6 @@ export function ApiKeySettings(): ReactNode {
         )
       ) : (
         <>
-          {phone ? null : (
-            <SectionHeading
-              label="Keys"
-              divider
-              action={
-                <SectionAddAction
-                  label="Create API key"
-                  buttonRef={createButton}
-                  disabled={keys.length >= maxApiKeys}
-                  onClick={() => setCreating(true)}
-                >
-                  Create API key
-                </SectionAddAction>
-              }
-            />
-          )}
           {keys.length === 0 ? (
             <SettingMessage>No API keys yet.</SettingMessage>
           ) : (
