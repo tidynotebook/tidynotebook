@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.35.12 - 2026-12-08
+
 ### Changed
 
 - Show one heading for each section in Settings > **API keys and apps**. **Create API key** is on the **API keys** heading. ([PR 855](https://github.com/tidynotebook/tidynotebook/pull/855))
@@ -17,6 +19,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Fixed
 
 - Make **Empty Trash** take time in proportion to the deleted notes, not to the size of the workspace. A large workspace no longer gets "The server had a problem" when the trash is emptied. ([PR 859](https://github.com/tidynotebook/tidynotebook/pull/859))
+- Give **Empty Trash** and workspace delete the longer database time limit of a save, so a slow call finishes and does not fail with "The server had a problem". ([PR 857](https://github.com/tidynotebook/tidynotebook/pull/857))
 
 ### Operator changes
 
