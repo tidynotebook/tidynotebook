@@ -88,7 +88,9 @@ export function readSentrySettings(
       'NOTESAPP_SENTRY_ENVIRONMENT: use up to 32 lowercase letters, digits and hyphens.',
     );
   const sampleRate = set(rate) ? Number(rate) : defaultTracesSampleRate;
-  if (!/^(0(\.\d{1,4})?|1(\.0{1,4})?)$/.test(rate ?? '0'))
+  // Compose passes an unset variable as an empty value, so an empty rate is
+  // the default rate.
+  if (set(rate) && !/^(0(\.\d{1,4})?|1(\.0{1,4})?)$/.test(rate))
     issues.push(
       'NOTESAPP_SENTRY_TRACES_SAMPLE_RATE: name a number from 0 to 1, such as 0.05.',
     );

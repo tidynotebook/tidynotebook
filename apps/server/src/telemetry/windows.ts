@@ -69,7 +69,8 @@ export type CpuReading = {
 
 function cpuCores(text: string | null): number | null {
   const [quota, period] = (text ?? '').trim().split(/\s+/);
-  if (quota === undefined || period === undefined || quota === 'max') return null;
+  if (quota === undefined || period === undefined || quota === 'max')
+    return null;
   const cores = Number(quota) / Number(period);
   return Number.isFinite(cores) && cores > 0 ? cores : null;
 }
@@ -82,7 +83,10 @@ export async function containerSaturation(
   files: CgroupFiles,
   last: CpuReading | null,
   nowMillis: number,
-): Promise<{ readonly reading: CpuReading | null; readonly ratio: number | null }> {
+): Promise<{
+  readonly reading: CpuReading | null;
+  readonly ratio: number | null;
+}> {
   const [stat, cpuMax, current, memoryMax] = await Promise.all([
     files.read('cpu.stat'),
     files.read('cpu.max'),
@@ -92,14 +96,31 @@ export async function containerSaturation(
   const shares: number[] = [];
   const used = Number((current ?? '').trim());
   const limit = Number((memoryMax ?? '').trim());
-  if (current !== null && Number.isFinite(used) && Number.isFinite(limit) && limit > 0)
+  if (
+    current !== null &&
+    Number.isFinite(used) &&
+    Number.isFinite(limit) &&
+    limit > 0
+  )
     shares.push(used / limit);
   const usage = /^usage_usec (\d+)$/m.exec(stat ?? '')?.[1];
-  const reading = usage === undefined ? null : { usageMicros: Number(usage), atMillis: nowMillis };
+  const reading =
+    usage === undefined
+      ? null
+      : { usageMicros: Number(usage), atMillis: nowMillis };
   const cores = cpuCores(cpuMax);
-  if (reading !== null && last !== null && cores !== null && nowMillis > last.atMillis)
+  if (
+    reading !== null &&
+    last !== null &&
+    cores !== null &&
+    nowMillis > last.atMillis
+  )
     shares.push(
-      Math.max(0, (reading.usageMicros - last.usageMicros) / ((nowMillis - last.atMillis) * 1000 * cores)),
+      Math.max(
+        0,
+        (reading.usageMicros - last.usageMicros) /
+          ((nowMillis - last.atMillis) * 1000 * cores),
+      ),
     );
   return { reading, ratio: shares.length === 0 ? null : Math.max(...shares) };
 }

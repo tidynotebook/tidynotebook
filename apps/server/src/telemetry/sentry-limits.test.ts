@@ -11,38 +11,45 @@ import {
   createTracesSampler,
 } from './sentry.ts';
 
-await test('a health check is never traced, also when its span has no path', () => {
-  const sample = createTracesSampler(0.05);
+await test('a probe is never traced, also when its span has no path', () => {
+  const sample = createTracesSampler(1);
+  for (const path of ['/api/health', '/api/ready', '/health', '/ready'])
+    assert.equal(
+      sample({
+        name: 'GET',
+        attributes: {},
+        normalizedRequest: { url: `http://localhost${path}` },
+      }),
+      false,
+      path,
+    );
   assert.equal(
-    sample({
-      name: 'GET',
-      attributes: {},
-      normalizedRequest: { url: 'http://localhost/api/health' },
-    }),
-    0,
-  );
-  assert.equal(
-    sample({ name: 'GET', attributes: { 'url.path': '/api/ready' } }),
-    0,
+    sample({ name: 'GET', attributes: { 'url.path': '/health/live' } }),
+    false,
   );
   assert.equal(
     sample({ name: 'GET', attributes: { 'url.path': '/api/notes' } }),
-    0.05,
+    true,
+  );
+  assert.equal(
+    sample({ name: 'GET', attributes: { 'url.path': '/healthy' } }),
+    true,
   );
 });
 
-await test('an incoming trace header never raises the local rate', () => {
-  const sample = createTracesSampler(0.05);
-  assert.equal(
-    sample({
-      name: 'POST',
-      attributes: {},
-      normalizedRequest: { url: '/api/workspaces' },
-      parentSampled: true,
-      parentSampleRate: 1,
-    }),
-    0.05,
-  );
+await test('the local random value decides, never an incoming trace', () => {
+  let next = 0.5;
+  const sample = createTracesSampler(0.05, () => next);
+  const incoming = {
+    name: 'POST',
+    attributes: {},
+    normalizedRequest: { url: '/api/workspaces' },
+    parentSampled: true,
+    parentSampleRate: 1,
+  };
+  assert.equal(sample(incoming), false);
+  next = 0.01;
+  assert.equal(sample({ ...incoming, parentSampled: false }), true);
 });
 
 await test('the error budget refuses the events over its limit in a window', () => {
@@ -73,12 +80,15 @@ await test('an export to a stalled endpoint ends at its deadline', async () => {
     });
     const started = performance.now();
     await transport
-      .send([{}, [
+      .send([
+        {},
+        [
           [
             { type: 'check_in' },
             { check_in_id: 'a', monitor_slug: 'job', status: 'ok' },
           ],
-        ]])
+        ],
+      ])
       .then(
         () => undefined,
         () => undefined,
@@ -99,18 +109,24 @@ await test('the stop cancels an export that has not ended', async () => {
     const address = server.address();
     assert.ok(address !== null && typeof address === 'object');
     const stop = new AbortController();
-    const transport = createDeadlineTransport(60_000, stop.signal)({
+    const transport = createDeadlineTransport(
+      60_000,
+      stop.signal,
+    )({
       url: `http://127.0.0.1:${String(address.port)}/api/42/envelope/`,
       recordDroppedEvent: () => {},
     });
     const started = performance.now();
     const sending = transport
-      .send([{}, [
+      .send([
+        {},
+        [
           [
             { type: 'check_in' },
             { check_in_id: 'a', monitor_slug: 'job', status: 'ok' },
           ],
-        ]])
+        ],
+      ])
       .then(
         () => undefined,
         () => undefined,

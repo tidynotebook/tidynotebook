@@ -154,3 +154,51 @@ await test('a listening server sends route templates and no path value', async (
   assert.match(all, /"name":"GET \/api\/workspaces\/:workspaceId\/notes"/);
   assert.match(all, /"handled":true/);
 });
+
+await test('a span status and the probes send no text and no trace', async () => {
+  sent.length = 0;
+  const app = Fastify();
+  app.get('/api/notes/:noteId', async () => {
+    Sentry.startSpan({ name: 'db query' }, (span) => {
+      // A driver span sets the text of its error as the status message.
+      span.setStatus({ code: 2, message: 'value "secret-param-41" refused' });
+    });
+    return { ok: true };
+  });
+  app.get('/api/missing/:noteId', async () => {
+    throw Object.assign(new Error('handled-secret-42 is not here'), {
+      statusCode: 404,
+    });
+  });
+  for (const probe of ['/health', '/ready', '/api/health', '/api/ready'])
+    app.get(probe, async () => ({ ok: true }));
+  app.setErrorHandler(async (_error, _request, reply) => {
+    await reply.status(404).send({});
+  });
+  await app.listen({ host: '127.0.0.1', port: 0 });
+  try {
+    const address = app.server.address();
+    assert.ok(address !== null && typeof address === 'object');
+    await get(address.port, '/api/notes/n1');
+    await get(address.port, '/api/missing/n2');
+    for (const probe of ['/health', '/ready', '/api/health', '/api/ready'])
+      await get(address.port, probe);
+  } finally {
+    await app.close();
+  }
+  await Sentry.flush(2000);
+  const all = sent.join('\n');
+  for (const secret of [
+    'secret-param-41',
+    'handled-secret-42',
+    'status.message',
+  ])
+    assert.equal(all.includes(secret), false, `sent: ${secret}`);
+  assert.match(all, /GET \/api\/notes\/:noteId/);
+  assert.match(
+    all,
+    /"name":"db query"[^}]*"status":"error"|"status":"error"[^}]*"name":"db query"/,
+  );
+  for (const probe of ['/health', '/ready', '/api/health', '/api/ready'])
+    assert.equal(all.includes(`GET ${probe}"`), false, `traced: ${probe}`);
+});

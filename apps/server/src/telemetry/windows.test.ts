@@ -40,7 +40,11 @@ void test('the saturation is the larger share of the CPU and memory limits', asy
     });
   const first = await containerSaturation(cgroup(1_000_000), null, 0);
   assert.equal(first.ratio, 0.25);
-  const second = await containerSaturation(cgroup(2_600_000), first.reading, 1_000);
+  const second = await containerSaturation(
+    cgroup(2_600_000),
+    first.reading,
+    1_000,
+  );
   assert.equal(second.ratio, 0.8);
 });
 
@@ -48,7 +52,11 @@ void test('a workstation without a cgroup sends no saturation', async () => {
   const result = await containerSaturation(files({}), null, 0);
   assert.deepEqual(result, { reading: null, ratio: null });
   const unlimited = await containerSaturation(
-    files({ 'memory.current': '5\n', 'memory.max': 'max\n', 'cpu.max': 'max 100000\n' }),
+    files({
+      'memory.current': '5\n',
+      'memory.max': 'max\n',
+      'cpu.max': 'max 100000\n',
+    }),
     null,
     0,
   );

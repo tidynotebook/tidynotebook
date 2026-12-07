@@ -71,14 +71,21 @@ await test('an error event keeps the type and the route, and loses content', () 
           value: removedMessage,
           stacktrace: {
             frames: [
-              { filename: '/app/server/dist/app.js', function: 'save', lineno: 3 },
+              {
+                filename: '/app/server/dist/app.js',
+                function: 'save',
+                lineno: 3,
+              },
             ],
           },
         },
       ],
     },
     breadcrumbs: [
-      { category: 'http', data: { url: '/published/[redacted]', method: 'GET' } },
+      {
+        category: 'http',
+        data: { url: '/published/[redacted]', method: 'GET' },
+      },
     ],
   });
 });
@@ -130,13 +137,22 @@ await test('a span name keeps a route template and never a path value', () => {
     }),
     'GET /api/workspaces/:workspaceId',
   );
-  assert.equal(scrubSpanName('GET /api/workspaces/:workspaceId'), 'GET /api/workspaces/:workspaceId');
+  assert.equal(
+    scrubSpanName('GET /api/workspaces/:workspaceId'),
+    'GET /api/workspaces/:workspaceId',
+  );
   assert.equal(scrubSpanName('GET /api/workspaces/ws%20private'), 'GET');
   assert.equal(scrubSpanName('GET /api/notes/n1'), 'GET');
-  assert.equal(scrubSpanName('GET /published/token-1'), 'GET /published/[redacted]');
+  assert.equal(
+    scrubSpanName('GET /published/token-1'),
+    'GET /published/[redacted]',
+  );
   assert.equal(scrubSpanName('POST mail.example:587'), 'POST mail.example:587');
   assert.equal(scrubSpanName('/api/x/abc123'), removedMessage);
-  assert.equal(scrubSpanName('pg.query:SELECT notesapp'), 'pg.query:SELECT notesapp');
+  assert.equal(
+    scrubSpanName('pg.query:SELECT notesapp'),
+    'pg.query:SELECT notesapp',
+  );
 });
 
 await test('a span keeps a template name and the listed attributes', () => {
@@ -172,4 +188,29 @@ await test('a parameterized statement keeps its text', () => {
 
 await test('a console breadcrumb is dropped', () => {
   assert.equal(scrubBreadcrumb({ category: 'console', message: 'x' }), null);
+});
+
+await test('a free text span status becomes a status code', () => {
+  const span = scrubSpan({
+    name: 'db query',
+    status: 'value "secret" refused',
+    attributes: {
+      'sentry.status.message': 'value "secret" refused',
+      'sentry.op': 'db',
+      'sentry.custom_span_name': 'secret',
+    },
+  });
+  assert.equal(span.status, 'error');
+  assert.deepEqual(span.attributes, { 'sentry.op': 'db' });
+  const event = scrubEvent({
+    contexts: { trace: { status: 'value "secret" refused', op: 'db' } },
+  });
+  assert.deepEqual(event.contexts?.['trace'], {
+    status: 'internal_error',
+    op: 'db',
+  });
+  assert.deepEqual(
+    scrubEvent({ contexts: { trace: { status: 'not_found' } } }).contexts,
+    { trace: { status: 'not_found' } },
+  );
 });

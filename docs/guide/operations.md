@@ -624,10 +624,15 @@ by its route template, such as `/api/workspaces/:workspaceId`, and never by
 the path that the client sent. The user of an item is the account identifier
 only.
 
-One server sends at most 20 errors to Sentry in one hour. The container log
-keeps every error. This limit keeps a fault that repeats from using the error
-quota of a small Sentry plan. Each export has a 5-second deadline, and a stop
-gives the pending exports 2 seconds before it drops them.
+One server process sends at most 20 errors to Sentry in one hour and 150 in
+one day. The container log keeps every error. With one process, a fault that
+never stops uses at most 4,500 errors in a month of 30 days, which is under the
+5,000 errors of the free Sentry plan. Each replica has its own limit. Each
+export has a 5-second deadline, and a stop ends within 2 seconds and drops the
+exports that are still pending.
+
+The server makes its own trace sampling decision. A trace header from a
+client does not change it. The health and readiness probes are never traced.
 
 ### Reminder delivery diagnostics
 

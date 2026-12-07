@@ -51,14 +51,60 @@ const keptAttributes: ReadonlySet<string> = new Set([
   ),
 ]);
 
-// The SDK attributes that describe the host and not the work, so they stay
-// out with the hardware and the network details.
-const droppedSdkAttributes = new Set(['sentry.sdk.integrations']);
+// The SDK attributes that leave. Each other `sentry.` attribute stays out,
+// because an SDK release can add one that holds a value, as
+// `sentry.status.message` holds the text of an error.
+const keptSdkAttributes = new Set([
+  'sentry.op',
+  'sentry.origin',
+  'sentry.source',
+  'sentry.environment',
+  'sentry.release',
+  'sentry.sample_rate',
+  'sentry.segment.id',
+  'sentry.segment.name',
+  'sentry.sdk.name',
+  'sentry.sdk.version',
+  'sentry.exclusive_time',
+  'sentry.parent_span_already_sent',
+  'sentry.idle_span_finish_reason',
+  'sentry.link.type',
+  'sentry.measurement_unit',
+  'sentry.measurement_value',
+]);
 
 function isKeptAttribute(name: string): boolean {
-  return name.startsWith('sentry.')
-    ? !droppedSdkAttributes.has(name)
-    : keptAttributes.has(name);
+  return keptSdkAttributes.has(name) || keptAttributes.has(name);
+}
+
+// The status codes of a span. A status can also be free text, such as the
+// message of an error, so any other value becomes the general error code.
+const spanStatusCodes = new Set([
+  'ok',
+  'error',
+  'cancelled',
+  'unknown',
+  'unknown_error',
+  'invalid_argument',
+  'deadline_exceeded',
+  'not_found',
+  'already_exists',
+  'permission_denied',
+  'resource_exhausted',
+  'failed_precondition',
+  'aborted',
+  'out_of_range',
+  'unimplemented',
+  'internal_error',
+  'unavailable',
+  'data_loss',
+  'unauthenticated',
+]);
+
+function statusCode(status: unknown): string {
+  return typeof status === 'string' && spanStatusCodes.has(status)
+    ? status
+    : 'internal_error';
 }
 
 /**
@@ -156,6 +202,7 @@ export function scrubAttributes(
 /** The shape of a streamed span that this module reads and writes. */
 export type ScrubbableSpan = {
   name: string;
+  status?: string;
   attributes: Record<string, unknown>;
   links?: { attributes?: Record<string, unknown> }[];
 };
@@ -165,6 +212,8 @@ export function scrubSpan<Span extends ScrubbableSpan>(span: Span): Span {
   const scrubbed: Span = { ...span };
   scrubbed.name = scrubSpanName(span.name, span.attributes);
   scrubbed.attributes = scrubAttributes(span.attributes);
+  if (span.status !== undefined)
+    scrubbed.status = span.status === 'ok' ? 'ok' : 'error';
   if (scrubbed.links !== undefined)
     scrubbed.links = scrubbed.links.map((link) => ({
       ...link,
@@ -322,7 +371,10 @@ export function scrubEvent<Event extends ScrubbableEvent>(event: Event): Event {
     const contexts: Record<string, Record<string, unknown>> = {};
     for (const [name, kept] of Object.entries(keptContexts)) {
       const context = scrubbed.contexts[name];
-      if (context !== undefined) contexts[name] = pick(context, kept);
+      if (context === undefined) continue;
+      const picked = pick(context, kept);
+      if ('status' in picked) picked['status'] = statusCode(picked['status']);
+      contexts[name] = picked;
     }
     scrubbed.contexts = contexts;
   }

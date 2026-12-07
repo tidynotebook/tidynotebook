@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { readSentrySettings, SentrySettingsError } from './settings.ts';
 
@@ -56,4 +57,38 @@ await test('a wrong value names its variable and never the value', () => {
         !error.message.includes(value),
     );
   }
+});
+
+await test('the Compose values of a DSN-only start read as the defaults', () => {
+  const settings = readSentrySettings({
+    NOTESAPP_SENTRY_DSN: 'https://public@o1.ingest.de.sentry.io/42',
+    NOTESAPP_SENTRY_ENVIRONMENT: '',
+    NOTESAPP_SENTRY_TRACES_SAMPLE_RATE: '',
+  });
+  assert.equal(settings?.environment, null);
+  assert.equal(settings?.tracesSampleRate, 0.05);
+});
+
+await test('the real preload starts with the Compose values of a DSN-only start', () => {
+  const result = spawnSync(
+    process.execPath,
+    [
+      '--import',
+      new URL('./instrument.ts', import.meta.url).href,
+      '-e',
+      'process.stdout.write("started")',
+    ],
+    {
+      env: {
+        PATH: process.env['PATH'] ?? '',
+        NOTESAPP_SENTRY_DSN: 'https://public@127.0.0.1:9/42',
+        NOTESAPP_SENTRY_ENVIRONMENT: '',
+        NOTESAPP_SENTRY_TRACES_SAMPLE_RATE: '',
+      },
+      encoding: 'utf8',
+      timeout: 30_000,
+    },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, 'started');
 });

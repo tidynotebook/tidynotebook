@@ -37,7 +37,7 @@ const minimumWindowRequests = 20;
 const apiRequests = createRequestWindow(minimumWindowRequests);
 
 /** A path whose request trace is never kept. */
-const untracedPath = /^\/(api\/health|api\/ready|health\/)/;
+const untracedPath = /^\/(api\/)?(health|ready)(\/|$)/;
 
 /** The longest time that one export to Sentry may take. */
 const exportDeadlineMs = 5_000;
@@ -49,7 +49,7 @@ const closeDeadlineMs = 2_000;
  * Counts the error events of one process and refuses those over the limit.
  *
  * The Developer plan holds 5,000 errors a month. A fault that repeats in a
- * loop would use the month in an hour, so the rest of that hour stays on
+ * loop would use the month in an hour, so the rest of that window stays on
  * stdout only.
  */
 export function createErrorBudget(
@@ -68,7 +68,12 @@ export function createErrorBudget(
   };
 }
 
-const withinErrorBudget = createErrorBudget(20, 3_600_000);
+// 20 an hour stops a burst. 150 a day keeps one process under 4,500 events
+// in a month of 30 days, also when a fault never stops.
+const withinHourlyBudget = createErrorBudget(20, 3_600_000);
+const withinDailyBudget = createErrorBudget(150, 86_400_000);
+const withinErrorBudget = (now: number): boolean =>
+  withinHourlyBudget(now) && withinDailyBudget(now);
 
 type SamplingContext = {
   readonly name: string;
@@ -103,13 +108,16 @@ function sampledPath(context: SamplingContext): string {
  *
  * A streamed request span is named by its method alone when it starts, so
  * the filter reads the path of the request. Every caller is outside this
- * installation, so a sampling decision in an incoming trace header never
- * overrides the local rate.
+ * installation, so neither the decision nor the random value of an incoming
+ * trace header counts: a rate that the sampler answers is compared with the
+ * random value of the incoming trace, so the sampler decides itself.
  */
 export function createTracesSampler(
   rate: number,
-): (context: SamplingContext) => number {
-  return (context) => (untracedPath.test(sampledPath(context)) ? 0 : rate);
+  random: () => number = Math.random,
+): (context: SamplingContext) => boolean {
+  return (context) =>
+    !untracedPath.test(sampledPath(context)) && random() < rate;
 }
 
 type TransportFactory = NonNullable<Sentry.NodeOptions['transport']>;
@@ -329,7 +337,10 @@ const adapter: Telemetry = {
         ...contextAttributes(context),
         ...(request === undefined
           ? {}
-          : { 'http.route': request.route, 'http.request.method': request.method }),
+          : {
+              'http.route': request.route,
+              'http.request.method': request.method,
+            }),
       },
       ...(context.accountId === undefined
         ? {}
@@ -358,10 +369,22 @@ const adapter: Telemetry = {
       attributes,
     });
   },
+  // The SDK applies its limit to the event processing and to the flush
+  // apart, so one deadline covers the whole stop.
   close: async () => {
     clearInterval(poolTimer);
-    await Sentry.close(closeDeadlineMs);
-    pendingExports.abort();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        Sentry.close(closeDeadlineMs).catch(() => false),
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, closeDeadlineMs);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+      pendingExports.abort();
+    }
   },
 };
 
