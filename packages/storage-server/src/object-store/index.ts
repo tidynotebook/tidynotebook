@@ -14,7 +14,7 @@ import {
 export { openFileObjectStore, type FileStoreOptions } from './file-store.ts';
 export {
   defaultS3Timeouts,
-  isTemporaryObjectReadError,
+  isTemporaryObjectError,
   openS3ObjectStore,
   type S3StoreSettings,
   type S3Timeouts,
@@ -27,8 +27,11 @@ export {
 } from './calls.ts';
 export {
   accountImportPrefix,
+  archiveImportPrefix,
   attachmentKey,
+  importIntakeFromKey,
   importKey,
+  importAttachmentKey,
   importAttemptKey,
   importAttemptPrefix,
   legacyStagingKey,
@@ -42,6 +45,7 @@ export {
   removeStaleObjects,
   deleteArchiveObject,
   type ArchiveDelete,
+  type ArchiveIntakeCandidate,
   stagingLifetimeMs,
   type StaleObjectsRemoved,
 } from './cleanup.ts';

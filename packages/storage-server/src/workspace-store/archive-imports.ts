@@ -3,7 +3,11 @@ import type {
   ArchiveImportResult,
   ArchiveImportUpload,
 } from '@notesapp/core';
-import { importAttemptKey, importKey } from '../object-store/keys.ts';
+import {
+  importAttachmentKey,
+  importAttemptKey,
+  importKey,
+} from '../object-store/keys.ts';
 import type { RepositoryContext } from './context.ts';
 
 export function archiveImportRepository({
@@ -11,6 +15,20 @@ export function archiveImportRepository({
   actor,
   workspaceId,
 }: RepositoryContext): ArchiveImportRepository {
+  async function queueDelete(
+    key: string,
+    generation: string,
+    action: 'object' | 'session',
+  ): Promise<void> {
+    // A provider can finish a write after the request and its immediate
+    // delete end. Keep the queued delete for the scheduled recheck.
+    await client.query(
+      `insert into public.archive_import_deletes (workspace_id, account_id, object_key, action, generation, due_at)
+       values ($1, $2, $3, $4, $5, clock_timestamp() + interval '1 hour') on conflict do nothing`,
+      [workspaceId, actor.accountId, key, action, generation],
+    );
+  }
+
   async function close(
     importId: string,
     unstartedOnly: boolean,
@@ -39,6 +57,12 @@ export function archiveImportRepository({
   }
 
   return {
+    async recordPartActivity(importId) {
+      await client.query(
+        'select public.notesapp_record_archive_part_activity($1, $2)',
+        [workspaceId, importId],
+      );
+    },
     async status(importId) {
       const { rows } = await client.query<{
         result: ArchiveImportResult | null;
@@ -72,19 +96,42 @@ export function archiveImportRepository({
         ],
       );
     },
-    async queueAttemptDelete(importId, generation) {
-      // A provider can finish a copy after its request and immediate delete
-      // have ended. Keep the queued delete for the scheduled recheck.
-      await client.query(
-        `insert into public.archive_import_deletes (workspace_id, account_id, object_key, action, generation, due_at)
-         values ($1, $2, $3, 'object', $4, clock_timestamp() + interval '1 hour') on conflict do nothing`,
-        [
-          workspaceId,
-          actor.accountId,
-          importAttemptKey(workspaceId, actor.accountId, importId, generation),
-          generation,
-        ],
+    async queueAttemptDelete(importId, generation, attachmentId) {
+      const key =
+        attachmentId === undefined
+          ? importAttemptKey(workspaceId, actor.accountId, importId, generation)
+          : importAttachmentKey(
+              workspaceId,
+              actor.accountId,
+              importId,
+              generation,
+              attachmentId,
+            );
+      await queueDelete(key, generation, 'object');
+    },
+    queueUploadDelete(importId, generation) {
+      return queueDelete(
+        importKey(workspaceId, actor.accountId, importId),
+        generation,
+        'session',
       );
+    },
+    async confirmUpload(importId, generation, sessionId) {
+      const { rows } = await client.query<{ confirmed: boolean }>(
+        'select public.notesapp_confirm_archive_upload($1, $2, $3, $4) as confirmed',
+        [workspaceId, importId, generation, sessionId],
+      );
+      return rows[0]?.confirmed === true;
+    },
+    async retire(importId, sessionId) {
+      await client.query(
+        `insert into public.archive_import_uploads as existing (workspace_id, account_id, import_id, session_id, closed)
+         values ($1, $2, $3, $4, true)
+         on conflict (workspace_id, account_id, import_id) do update set
+           session_id = coalesce(existing.session_id, excluded.session_id)`,
+        [workspaceId, actor.accountId, importId, sessionId],
+      );
+      await close(importId, false);
     },
     async publish(importId, generation) {
       const { rows } = await client.query<{ generation: string }>(

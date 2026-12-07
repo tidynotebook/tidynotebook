@@ -6,6 +6,7 @@
  * a maintenance job that both start must run once.
  */
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -14,7 +15,6 @@ import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import { getSetupStatus, signInWithPassword } from '@notesapp/api-client';
-import { OperationalError } from '@notesapp/core';
 import { createApp, loadServerConfig } from '@notesapp/server';
 import { openCoordination } from '@notesapp/storage-server';
 import { createDisposableDatabase, openSession } from './support/database.ts';
@@ -217,7 +217,7 @@ await test('serialized work of one key waits for the work before it in another p
   }
 });
 
-await test('serialized work reports a failed unlock and preserves earlier errors', async (t) => {
+await test('serialized work preserves its result and earlier errors after a failed unlock', async (t) => {
   const coordination = openCoordination(database.runtimeUrl, { poolSize: 1 });
   t.after(() => coordination.close());
   const query: unknown = Reflect.get(pg.Client.prototype, 'query');
@@ -239,10 +239,9 @@ await test('serialized work reports a failed unlock and preserves earlier errors
     coordination.runSerialized(name, () => Promise.reject(first)),
     (error) => error === first,
   );
-  await assert.rejects(
-    coordination.runSerialized(name, () => Promise.resolve(true)),
-    (error) =>
-      error instanceof OperationalError && error.kind === 'unavailable',
+  assert.equal(
+    await coordination.runSerialized(name, () => Promise.resolve(true)),
+    true,
   );
   stopped.mock.restore();
   assert.equal(
@@ -273,6 +272,141 @@ await test('an import lock connection closes promptly when it becomes idle', asy
     await Promise.race([closed.promise, delay(3000, false, { ref: false })]),
     true,
     'the import lock connection stayed open after the start ended',
+  );
+});
+
+await test(
+  'four stalled deletes release database connections and renew their claims',
+  { timeout: 8_000 },
+  async (t) => {
+    const jobs = openCoordination(database.runtimeUrl);
+    const replica = openCoordination(database.runtimeUrl);
+    const deadline = new AbortController();
+    const storage = Promise.withResolvers<void>();
+    const started = Array.from({ length: 4 }, () =>
+      Promise.withResolvers<string>(),
+    );
+    const renewed = Promise.withResolvers<void>();
+    const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+    assert.ok(typeof query === 'function');
+    const key = (index: number) => `stalled-archive-delete-${index}`;
+    t.mock.method(
+      pg.Client.prototype,
+      'query',
+      function (this: pg.Client, ...args: unknown[]) {
+        if (
+          args[0] !==
+            'select public.notesapp_renew_archive_delete_claim($1, $2, $3) as held' ||
+          !Array.isArray(args[1]) ||
+          args[1][0] !== key(0)
+        )
+          return Reflect.apply(query, this, args);
+        const callback = args.at(-1);
+        assert.ok(typeof callback === 'function');
+        return Reflect.apply(query, this, [
+          ...args.slice(0, -1),
+          (error: unknown, result: unknown) => {
+            if (!error) renewed.resolve();
+            return Reflect.apply(callback, undefined, [error, result]);
+          },
+        ]);
+      },
+    );
+    t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+    const deletes = started.map((entered, index) =>
+      jobs.withArchiveDeleteClaim(
+        key(index),
+        deadline.signal,
+        async (claim) => {
+          entered.resolve(claim.owner);
+          await storage.promise;
+          return true;
+        },
+      ),
+    );
+    const settled = Promise.allSettled(deletes);
+    const admin = await openSession(database.migrationUrl);
+    try {
+      const [owner] = await Promise.all(
+        started.map((entered) => entered.promise),
+      );
+      const expiry = () =>
+        admin.query<{ expiry: Date }>(
+          'select expires_at as expiry from archive_delete_claims where object_key = $1 and owner = $2',
+          [key(0), owner],
+        );
+      const [before] = await expiry();
+      deadline.abort();
+      assert.equal(
+        await jobs.runSerialized('import-start:unrelated', () =>
+          Promise.resolve(true),
+        ),
+        true,
+      );
+      assert.equal(
+        await replica.withArchiveDeleteClaim(
+          key(0),
+          new AbortController().signal,
+          () => Promise.resolve(true),
+        ),
+        false,
+      );
+      t.mock.timers.tick(10_000);
+      await renewed.promise;
+      const [after] = await expiry();
+      assert.ok(before && after && after.expiry > before.expiry);
+    } finally {
+      storage.resolve();
+      await settled;
+      t.mock.timers.reset();
+      await jobs.close();
+      await replica.close();
+      await admin.close();
+    }
+  },
+);
+
+await test('a new owner can take over an expired archive delete claim', async (t) => {
+  const admin = await openSession(database.migrationUrl);
+  const jobs = openCoordination(database.runtimeUrl);
+  t.after(async () => {
+    await jobs.close();
+    await admin.close();
+  });
+  const key = 'abandoned-archive-delete';
+  const oldOwner = randomUUID();
+  await admin.query(
+    "insert into archive_delete_claims (object_key, owner, expires_at) values ($1, $2, clock_timestamp() - interval '1 second')",
+    [key, oldOwner],
+  );
+  assert.equal(
+    await jobs.withArchiveDeleteClaim(
+      key,
+      new AbortController().signal,
+      async (claim) => {
+        assert.notEqual(claim.owner, oldOwner);
+        await admin.query(
+          'select public.notesapp_release_archive_delete_claim($1, $2)',
+          [key, oldOwner],
+        );
+        assert.deepEqual(
+          await admin.query(
+            'select owner from archive_delete_claims where object_key = $1',
+            [key],
+          ),
+          [{ owner: claim.owner }],
+        );
+        return true;
+      },
+    ),
+    true,
+  );
+  assert.deepEqual(
+    await admin.query(
+      'select owner from archive_delete_claims where object_key = $1',
+      [key],
+    ),
+    [],
   );
 });
 

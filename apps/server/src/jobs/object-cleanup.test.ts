@@ -1,20 +1,62 @@
 /** Checks the daily cleanup of the object store (record 0192). */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type {
-  ObjectStore,
-  PendingUpload,
-  StoredObject,
+import {
+  archiveImportPrefix,
+  importKey,
+  type ArchiveIntakeCandidate,
+  type ObjectStore,
+  type PendingUpload,
+  type StoredObject,
 } from '@notesapp/storage-server';
-import { mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import fs, { mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import {
+  setImmediate as nextTurn,
+  setTimeout as delay,
+} from 'node:timers/promises';
 import {
   createObjectCleanup,
   objectCleanupIntervalMs,
 } from './object-cleanup.ts';
 
 const day = 24 * 60 * 60 * 1000;
+
+await test('shutdown returns while a scratch directory read is stalled', async (t) => {
+  const scratch = await mkdtemp(join(tmpdir(), 'notesapp-cleanup-stalled-'));
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const reading = fs.readdir;
+  t.mock.method(fs, 'readdir', async (...args: Parameters<typeof reading>) => {
+    if (args[0] === scratch) {
+      started.resolve();
+      await release.promise;
+    }
+    return Reflect.apply(reading, fs, args);
+  });
+  syncBuiltinESMExports();
+  const cleanup = createObjectCleanup(memoryStore([], []).store, scratch);
+  const work = cleanup();
+  try {
+    await started.promise;
+    assert.equal(
+      await Promise.race([cleanup.close().then(() => true), delay(300, false)]),
+      true,
+    );
+    assert.equal(await work, null);
+  } finally {
+    release.resolve();
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+    await Promise.all([
+      cleanup.close(),
+      rm(scratch, { recursive: true, force: true }),
+    ]);
+  }
+});
 
 /** A store that holds listed objects and uploads in memory. */
 function memoryStore(
@@ -37,6 +79,8 @@ function memoryStore(
     declaredSize: refuse,
     writePart: refuse,
     listParts: refuse,
+    lastUploadActivity: refuse,
+    lastUploadPartActivity: refuse,
     completeUpload: refuse,
     uploadSession: refuse,
     abortUploadSession: refuse,
@@ -110,6 +154,194 @@ await test('one process lists the store once a day, though the run is hourly', a
   );
   assert.equal(lists(), 2);
 });
+
+await test('the intake sweep queues entries read before a listing failure', async (t) => {
+  const now = new Date();
+  const [workspaceId, accountId, importId] = [
+    randomUUID(),
+    randomUUID(),
+    randomUUID(),
+  ];
+  const { store } = memoryStore([], []);
+  t.mock.method(store, 'listUploads', async function* (prefix: string) {
+    if (prefix !== archiveImportPrefix) return;
+    yield { key: importKey(workspaceId, accountId, importId), startedAt: now };
+    throw new Error('The second listing page failed.');
+  });
+  const queued: ArchiveIntakeCandidate[] = [];
+  const report = t.mock.fn();
+  const run = createObjectCleanup(
+    store,
+    join(tmpdir(), 'notesapp-no-folder'),
+    {
+      queueExpiredArchiveIntakes: async (entries) => {
+        queued.push(...entries);
+        return [];
+      },
+      dueArchiveDeletes: async () => [],
+      withArchiveDeleteClaim: (key, signal, run) =>
+        run({
+          key,
+          owner: 'test',
+          signal,
+          assertHeld: () => signal.throwIfAborted(),
+        }),
+      finishArchiveDelete: async () => undefined,
+      retryArchiveDelete: async () => undefined,
+    },
+    report,
+  );
+  await run(now);
+  assert.equal(report.mock.callCount(), 1);
+  assert.deepEqual(queued, [
+    { workspaceId, accountId, importId, observedAt: now },
+  ]);
+});
+
+await test(
+  'cleanup shutdown aborts a stalled read and waits for an outbox write',
+  { timeout: 5_000 },
+  async (t) => {
+    const now = new Date();
+    const old = new Date(now.getTime() - 2 * day);
+    const [slow, fast] = [randomUUID(), randomUUID()];
+    const scope = { workspaceId: randomUUID(), accountId: randomUUID() };
+    const key = (id: string) =>
+      importKey(scope.workspaceId, scope.accountId, id);
+    const { store } = memoryStore(
+      [],
+      [slow, fast].map((id) => ({ key: key(id), startedAt: old })),
+    );
+    const started = Promise.withResolvers<AbortSignal>();
+    const reading = Promise.withResolvers<Date>();
+    const writing = Promise.withResolvers<void>();
+    const written = Promise.withResolvers<void>();
+    t.mock.method(
+      store,
+      'lastUploadActivity',
+      async (objectKey: string, signal?: AbortSignal) => {
+        if (objectKey !== key(slow)) return old;
+        assert.ok(signal);
+        started.resolve(signal);
+        return reading.promise;
+      },
+    );
+    const queued: string[] = [];
+    const run = createObjectCleanup(
+      store,
+      join(tmpdir(), 'notesapp-no-folder'),
+      {
+        async queueExpiredArchiveIntakes(entries) {
+          queued.push(...entries.map((entry) => entry.importId));
+          if (entries.some((entry) => entry.importId === fast)) {
+            writing.resolve();
+            await written.promise;
+          }
+          return [];
+        },
+        dueArchiveDeletes: async () => [],
+        withArchiveDeleteClaim: (key, signal, run) =>
+          run({
+            key,
+            owner: 'test',
+            signal,
+            assertHeld: () => signal.throwIfAborted(),
+          }),
+        finishArchiveDelete: async () => undefined,
+        retryArchiveDelete: async () => undefined,
+      },
+    );
+    const sweep = run(now);
+    try {
+      const signal = await started.promise;
+      await writing.promise;
+      let closed = false;
+      const closing = run.close().then(() => {
+        closed = true;
+      });
+      await nextTurn();
+      assert.equal(signal.aborted, true);
+      assert.equal(closed, false);
+      written.resolve();
+      await closing;
+      await sweep;
+      reading.resolve(old);
+      await nextTurn();
+      assert.deepEqual(queued, [fast]);
+    } finally {
+      written.resolve();
+      reading.resolve(old);
+      await run.close();
+    }
+  },
+);
+
+await test(
+  'a timed-out activity read keeps its upload slot until the read settles',
+  { timeout: 5_000 },
+  async (t) => {
+    const now = new Date();
+    const old = new Date(now.getTime() - 2 * day);
+    const key = importKey(randomUUID(), randomUUID(), randomUUID());
+    const { store } = memoryStore([], [{ key, startedAt: old }]);
+    const result = Promise.withResolvers<Date>();
+    const recorded = Promise.withResolvers<void>();
+    const deadline = new AbortController();
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    let first = true;
+    t.mock.method(AbortSignal, 'timeout', (ms: number) => {
+      if (ms === 30_000 && first) {
+        first = false;
+        return deadline.signal;
+      }
+      if (ms !== 10_000) return timeout(ms);
+      const elapsed = new AbortController();
+      setImmediate(() => elapsed.abort());
+      return elapsed.signal;
+    });
+    const activity = t.mock.method(
+      store,
+      'lastUploadActivity',
+      () => result.promise,
+    );
+    const run = createObjectCleanup(
+      store,
+      join(tmpdir(), 'notesapp-no-folder'),
+      {
+        async queueExpiredArchiveIntakes(entries) {
+          if (entries.some((entry) => entry.activityReadFailed))
+            recorded.resolve();
+          return [];
+        },
+        dueArchiveDeletes: async () => [],
+        withArchiveDeleteClaim: (key, signal, run) =>
+          run({
+            key,
+            owner: 'test',
+            signal,
+            assertHeld: () => signal.throwIfAborted(),
+          }),
+        finishArchiveDelete: async () => undefined,
+        retryArchiveDelete: async () => undefined,
+      },
+    );
+    try {
+      await run(now);
+      assert.equal(activity.mock.callCount(), 1);
+      deadline.abort();
+      await recorded.promise;
+      await run(new Date(now.getTime() + 60 * 60_000));
+      assert.equal(activity.mock.callCount(), 1);
+      result.resolve(old);
+      await nextTurn();
+      await run(new Date(now.getTime() + 2 * 60 * 60_000));
+      assert.equal(activity.mock.callCount(), 2);
+    } finally {
+      result.resolve(old);
+      await run.close();
+    }
+  },
+);
 
 await test('the cleanup removes the files that a stopped request left behind', async () => {
   // Review of record 0192. The file store writes a file of tmp/ before it

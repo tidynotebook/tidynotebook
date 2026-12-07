@@ -1633,7 +1633,7 @@ export const exportWorkspace = <ThrowOnError extends boolean = false>(options: O
 /**
  * Check that the workspace can be exported now.
  *
- * Plans the archive of exportWorkspace and answers its headers with no body: the exact length and the download name. It runs no export job, and includes the sizes of the manifest and task data in the plan. A client checks it before it hands the address of exportWorkspace to the browser, so a workspace that one archive cannot hold, a missing workspace and a missing session reach the person as a sentence (record 0178). A HEAD answer has no body, so the status names the cause.
+ * Plans the archive of exportWorkspace and answers its headers with no body: the exact length and the download name. It holds an archive job slot while planning, including the sizes of the manifest and task data. A client checks it before it hands the address of exportWorkspace to the browser, so a workspace that one archive cannot hold, a missing workspace and a missing session reach the person as a sentence (record 0178). A HEAD answer has no body, so the status names the cause.
  */
 export const inspectWorkspaceExport = <ThrowOnError extends boolean = false>(options: Options<InspectWorkspaceExportData, ThrowOnError>): RequestResult<InspectWorkspaceExportResponses, InspectWorkspaceExportErrors, ThrowOnError> => (options.client ?? client).head<InspectWorkspaceExportResponses, InspectWorkspaceExportErrors, ThrowOnError>({
     security: [{
@@ -1839,7 +1839,7 @@ export const restoreRevision = <ThrowOnError extends boolean = false>(options: O
 /**
  * Start the upload of a portable workspace zip archive in parts.
  *
- * An import sends its archive in parts, because a proxy in front of the server refuses a large request body (record 0192). This operation starts the upload and answers its identifier and the size of each part. The client then sends every part with sendWorkspaceImportPart and ends with completeWorkspaceImport. The stated size is checked against the bound of one archive, up to 4 GiB without ZIP64, so a zip file that is too large is refused before a part is sent. An account has one open import: a start removes every earlier import of the account that is still open. When the server keeps the parts on its own disk, a size that its free space cannot hold answers 507 storage_full. Any server instance of the installation takes the next request of the upload. An upload that nobody completes is removed after one day.
+ * An import sends its archive in parts, because a proxy in front of the server refuses a large request body (record 0192). This operation starts the upload and answers its identifier and the size of each part. The client then sends every part with sendWorkspaceImportPart and ends with completeWorkspaceImport. The stated size is checked against the bound of one archive, up to 4 GiB without ZIP64, so a zip file that is too large is refused before a part is sent. An account has one open import: a start removes every earlier import of the account that is still open. An active archive job for the account causes the start to return 429 with Retry-After. When the server keeps the parts on its own disk, a size that its free space cannot hold answers 507 storage_full. Any server instance of the installation takes the next request of the upload. An upload that nobody completes is removed after one day.
  */
 export const startWorkspaceImport = <ThrowOnError extends boolean = false>(options: Options<StartWorkspaceImportData, ThrowOnError>): RequestResult<StartWorkspaceImportResponses, StartWorkspaceImportErrors, ThrowOnError> => (options.client ?? client).post<StartWorkspaceImportResponses, StartWorkspaceImportErrors, ThrowOnError>({
     security: [{
@@ -1862,7 +1862,7 @@ export const startWorkspaceImport = <ThrowOnError extends boolean = false>(optio
 /**
  * Remove an import upload and every part that it holds.
  *
- * Removes one import that startWorkspaceImport started, with its parts and with the archive of a completion that a refusal stopped (record 0192). A client calls it when a part or the completion fails, so the parts do not hold the storage of the server for a day. An import that is not there, or that another account started, answers removed as well, so a second call changes nothing.
+ * Removes one import that startWorkspaceImport started, with its parts and with the archive of a completion that a refusal stopped (record 0192). A client calls it when a part or the completion fails, so the parts do not hold the storage of the server for a day. An import that is not there, or that another account started, answers removed as well, so a second call changes nothing. An active archive job for the account causes this operation to return 429 with Retry-After. The upload stays available for completion.
  */
 export const abortWorkspaceImport = <ThrowOnError extends boolean = false>(options: Options<AbortWorkspaceImportData, ThrowOnError>): RequestResult<AbortWorkspaceImportResponses, AbortWorkspaceImportErrors, ThrowOnError> => (options.client ?? client).delete<AbortWorkspaceImportResponses, AbortWorkspaceImportErrors, ThrowOnError>({
     security: [{

@@ -114,6 +114,7 @@ function missingAttachmentStore(): AttachmentStore {
     readAttachmentRevision: fail,
     readPublishedAttachmentRevision: fail,
     archivePlan: fail,
+    permitArchiveRead: fail,
     taskArchive: fail,
     readArchiveNotes: fail,
     workspaceRoom: fail,
@@ -126,19 +127,22 @@ function missingAttachmentStore(): AttachmentStore {
 }
 
 function missingArchiveJobs(): ArchiveJobs {
+  const unavailable = () =>
+    Promise.reject(
+      new Error('Tidy Notebook: the server was built without archive jobs.'),
+    );
   return {
-    finishArchiveDelete: () =>
-      Promise.reject(
-        new Error('Tidy Notebook: the server was built without archive jobs.'),
-      ),
-    reserve: () =>
-      Promise.reject(
-        new Error('Tidy Notebook: the server was built without archive jobs.'),
-      ),
-    serializeImportStart: () =>
-      Promise.reject(
-        new Error('Tidy Notebook: the server was built without archive jobs.'),
-      ),
+    dueArchiveDeletes: unavailable,
+    withArchiveDeleteClaim: unavailable,
+    readArchiveDeleteSession: unavailable,
+    finishArchiveDelete: unavailable,
+    retryArchiveDelete: unavailable,
+    claimArchiveRetirementDelete: unavailable,
+    preserveArchiveIntake: unavailable,
+    runObjectCleanup: unavailable,
+    queueOrphanedArchiveIntake: unavailable,
+    reserve: unavailable,
+    serializeImportStart: unavailable,
   };
 }
 
@@ -350,7 +354,11 @@ export function createHandlers(
       scratchFolder(config.storageRoot),
       config.archiveIntakeV2,
     ),
-    ...createWorkspaceHandlers(store),
+    ...createWorkspaceHandlers(
+      store,
+      dependencies.attachments,
+      dependencies.archiveJobs,
+    ),
     ...createAdministrationHandlers({
       store,
       settings,

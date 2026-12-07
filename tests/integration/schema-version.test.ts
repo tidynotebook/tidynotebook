@@ -96,7 +96,7 @@ await test('archive reservations keep the same interface across the schema 71 up
     });
     assert.deepEqual(
       await legacy.query('select notesapp_schema_version() as version'),
-      [{ version: 71 }],
+      [{ version: requiredSchemaVersion }],
     );
     await admin.query(
       'update archive_jobs set expires_at = clock_timestamp() where id = $1',

@@ -24,8 +24,10 @@ import { OperationalError } from '@notesapp/core';
 import {
   authRole,
   createDocumentService,
+  openCoordination,
   openPool,
   openWorkspaceStore,
+  provisionAccounts,
   runMigrations,
   runtimeRole,
   testAuthPassword,
@@ -37,7 +39,11 @@ import {
   databaseWorkloads,
   type ServerQueryLimits,
 } from '../../packages/storage-server/dist/database-workloads.js';
-import { openTaskArchive } from '../../packages/storage-server/dist/task-archive.js';
+import {
+  ArchiveBackendUnconfirmedError,
+  createTaskArchiveRecovery,
+  openTaskArchive,
+} from '../../packages/storage-server/dist/task-archive.js';
 import { memberActor, openSession, testServerUrl } from './support/database.ts';
 import { testEnvironment } from './support/server.ts';
 
@@ -281,12 +287,228 @@ await test(
         },
       );
     }
+
+    await t.test(
+      'a partitioned cursor keeps its reservation across recovery restart until PostgreSQL stops it',
+      async (subtest) => {
+        const db = new URL(url);
+        db.pathname = '/notesapp_test_archive_fence';
+        await observer.query('create database notesapp_test_archive_fence');
+        await runMigrations({
+          databaseUrl: db.href,
+          runtimePassword: testRuntimePassword,
+          authPassword: testAuthPassword,
+          documents: createDocumentService(),
+        });
+        const accountId = randomUUID();
+        const otherAccount = randomUUID();
+        await provisionAccounts(db.href, [accountId, otherAccount]);
+        const admin = await openSession(db.href);
+        const proxy = await databaseProxy(Number(db.port));
+        const controlProxy = await databaseProxy(Number(db.port));
+        const direct = withCredentials(
+          db.href,
+          runtimeRole,
+          testRuntimePassword,
+        );
+        const behindProxy = atPort(direct, proxy.port);
+        const coordination = openCoordination(direct);
+        const pool = openPool({ connectionString: behindProxy, max: 1 });
+        const control = openPool({
+          connectionString: atPort(direct, controlProxy.port),
+          max: 1,
+          connectionTimeoutMillis: 700,
+        });
+        const recovery = createTaskArchiveRecovery(control);
+        const restartRoot = await mkdtemp(
+          resolve(tmpdir(), 'notesapp-cursor-restart-'),
+        );
+        let replacement: Awaited<ReturnType<typeof createApp>> | undefined;
+        const controller = new AbortController();
+        subtest.after(async () => {
+          controller.abort();
+          await recovery.close();
+          await replacement?.close();
+          await Promise.all([proxy.close(), controlProxy.close()]);
+          await Promise.all([
+            pool.end(),
+            control.end(),
+            coordination.close(),
+            admin.close(),
+            rm(restartRoot, { recursive: true, force: true }),
+          ]);
+        });
+
+        const job = randomUUID();
+        const limits = { account: 1, installation: 1 };
+        const reserve = (id: string, account: string) =>
+          coordination.reserveArchiveJob(id, account, 60_000, limits, 0);
+        const expire = () =>
+          admin.query(
+            "update archive_jobs set expires_at = clock_timestamp() - interval '1 second' where id = $1",
+            [job],
+          );
+        assert.equal((await reserve(job, accountId)).state, 'reserved');
+        await admin.query('select pg_advisory_lock(927241)');
+        const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+        assert.ok(typeof query === 'function');
+        subtest.mock.method(
+          pg.Client.prototype,
+          'query',
+          function (this: pg.Client, ...args: unknown[]) {
+            const sql = args[0];
+            if (
+              typeof sql !== 'string' ||
+              !sql.startsWith('declare export_tasks')
+            )
+              return Reflect.apply(query, this, args);
+            return Reflect.apply(query, this, [
+              `declare export_tasks scroll cursor with hold for
+           select 1 as section, '{}'::text as value from pg_advisory_xact_lock(927241)
+           where $1::uuid is not null`,
+              ...args.slice(1),
+            ]);
+          },
+        );
+        const activeCommit = async () =>
+          (
+            await admin.query(
+              "select 1 from pg_stat_activity where datname = current_database() and usename = $1 and state = 'active' and query = 'commit' and wait_event_type = 'Lock'",
+              [runtimeRole],
+            )
+          ).length === 1;
+        const workspaceId = randomUUID();
+        const opening = openTaskArchive(
+          pool,
+          control,
+          memberActor(accountId, workspaceId),
+          workspaceId,
+          controller.signal,
+          {
+            id: job,
+            lost: () => assert.fail('The export lost its archive reservation.'),
+          },
+          recovery.start,
+        );
+        const failure = opening.then(
+          () => assert.fail('The export unexpectedly finished.'),
+          (error: unknown) => {
+            assert.ok(error instanceof ArchiveBackendUnconfirmedError);
+            return error;
+          },
+        );
+        void failure.catch(() => undefined);
+        try {
+          await until(
+            'cursor materialization to reach the database lock',
+            activeCommit,
+          );
+          const [backend] = await admin.query<{ pid: number; started: string }>(
+            "select pid, backend_start::text as started from pg_stat_activity where datname = current_database() and usename = $1 and query = 'commit' and state = 'active'",
+            [runtimeRole],
+          );
+          assert.ok(backend);
+          assert.equal(await coordination.renewArchiveJob(job, 60_000), true);
+          proxy.partition();
+          controlProxy.stall();
+          controller.abort();
+          const refused = await failure;
+          await expire();
+          await coordination.releaseArchiveJob(job);
+          await coordination.dueArchiveDeletes(new Date());
+          assert.equal(await activeCommit(), true);
+          assert.equal(
+            (await reserve(randomUUID(), accountId)).state,
+            'account',
+          );
+          assert.equal(
+            (await reserve(randomUUID(), otherAccount)).state,
+            'installation',
+          );
+          const renewed = Promise.withResolvers<boolean>();
+          let originalReleased = false;
+          assert.ok(refused.recover);
+          refused.recover({
+            renew: async () => {
+              const result = await coordination.renewArchiveJob(job, 60_000);
+              renewed.resolve(result);
+              return result;
+            },
+            release: async () => {
+              originalReleased = true;
+              await coordination.releaseArchiveJob(job);
+            },
+          });
+          assert.equal(await renewed.promise, true);
+          await until(
+            'the termination retry to encounter the partition',
+            () => controlProxy.stalled() >= 2,
+          );
+          assert.equal(await activeCommit(), true);
+          await recovery.close();
+          assert.equal(originalReleased, false);
+          // Simulate the lease reaching its expiry while the control path is still cut.
+          await expire();
+          const stalledBeforeRestart = controlProxy.stalled();
+          replacement = await createApp(
+            loadServerConfig({
+              ...testEnvironment(restartRoot),
+              NOTESAPP_DATABASE_URL: atPort(direct, controlProxy.port),
+              NOTESAPP_AUTH_DATABASE_URL: withCredentials(
+                db.href,
+                authRole,
+                testAuthPassword,
+              ),
+            }),
+          );
+          await until(
+            'the replacement recovery owner to reach the partition',
+            () => controlProxy.stalled() > stalledBeforeRestart,
+          );
+          assert.equal(await activeCommit(), true);
+          assert.equal(
+            (await reserve(randomUUID(), accountId)).state,
+            'account',
+          );
+          assert.equal(
+            (await reserve(randomUUID(), otherAccount)).state,
+            'installation',
+          );
+          controlProxy.restore();
+          await until(
+            'the replacement to release the original reservation',
+            async () =>
+              (
+                await admin.query('select id from archive_jobs where id = $1', [
+                  job,
+                ])
+              ).length === 0,
+          );
+          assert.deepEqual(
+            await admin.query(
+              'select pid from pg_stat_activity where pid = $1 and backend_start = $2::timestamptz',
+              [backend.pid, backend.started],
+            ),
+            [],
+          );
+        } finally {
+          await admin.query('select pg_advisory_unlock(927241)');
+        }
+        const successor = randomUUID();
+        assert.equal(
+          (await reserve(successor, otherAccount)).state,
+          'reserved',
+        );
+        await coordination.releaseArchiveJob(successor);
+      },
+    );
   },
 );
 
 async function databaseProxy(port: number) {
   const sockets = new Set<Socket>();
   const forwarded = new Map<Socket, Socket>();
+  const partitioned = new WeakSet<Socket>();
   let stallNewConnections = false;
   let stalled = 0;
   const track = (socket: Socket) => {
@@ -306,7 +528,9 @@ async function databaseProxy(port: number) {
     const upstream = createConnection({ host, port });
     track(upstream);
     forwarded.set(upstream, incoming);
-    incoming.once('close', () => upstream.destroy());
+    incoming.once('close', () => {
+      if (!partitioned.has(upstream)) upstream.destroy();
+    });
     upstream.once('close', () => {
       forwarded.delete(upstream);
       incoming.destroy();
@@ -326,6 +550,16 @@ async function databaseProxy(port: number) {
       stallNewConnections = false;
     },
     stalled: () => stalled,
+    partition: () => {
+      stallNewConnections = true;
+      for (const [upstream, incoming] of forwarded) {
+        partitioned.add(upstream);
+        incoming.unpipe(upstream);
+        upstream.unpipe(incoming);
+        incoming.resume();
+        upstream.resume();
+      }
+    },
     stallReplies: () => {
       const blocked = [...forwarded];
       for (const [upstream, incoming] of blocked) {

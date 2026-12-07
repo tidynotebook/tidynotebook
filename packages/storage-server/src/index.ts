@@ -10,6 +10,10 @@ export { createDocumentService } from './document-service.ts';
 export { openPool, poolSizes, processConnectionLimit } from './pool.ts';
 export { ArchiveCommitUnknownError } from './archive-job-fence.ts';
 export {
+  ArchiveBackendUnconfirmedError,
+  taskArchiveRecoveryMs,
+} from './task-archive.ts';
+export {
   listenerRetryMs,
   listenerTimerSchedule,
   openSyncListener,
@@ -57,9 +61,12 @@ export {
 } from './attachments.ts';
 export {
   accountImportPrefix,
+  archiveImportPrefix,
   attachmentKey,
   BodyLengthError,
+  importIntakeFromKey,
   importKey,
+  importAttachmentKey,
   importAttemptKey,
   importAttemptPrefix,
   legacyStagingKey,
@@ -69,7 +76,7 @@ export {
   type FileStoreOptions,
   openObjectStore,
   openS3ObjectStore,
-  isTemporaryObjectReadError,
+  isTemporaryObjectError,
   defaultS3Timeouts,
   s3CallKind,
   type ObjectCallCounter,
@@ -77,6 +84,7 @@ export {
   removeStaleObjects,
   deleteArchiveObject,
   type ArchiveDelete,
+  type ArchiveIntakeCandidate,
   stagingKey,
   stagingLifetimeMs,
   stagingPrefix,
@@ -144,6 +152,7 @@ export {
   maxAttemptKeyLength,
   openCoordination,
   CoordinationLockTimeoutError,
+  type ArchiveDeleteClaim,
   type ArchiveJobReservation,
   type AttemptCount,
   type CoordinationHandle,

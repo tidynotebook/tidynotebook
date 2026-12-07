@@ -11,14 +11,23 @@
  * job runs under a session advisory lock that one process takes and the other
  * cannot, so one run happens once.
  */
+import { randomUUID } from 'node:crypto';
+import { addAbortListener } from 'node:events';
 import {
+  actionsForRole,
   monthFirstDay,
   OperationalError,
+  workspaceRoles,
+  type ArchiveJobFence,
   type MonthlyUsageStore,
 } from '@notesapp/core';
 import pg from 'pg';
-import { holdArchiveJob } from './archive-job-fence.ts';
-import type { ArchiveDelete } from './object-store/cleanup.ts';
+import { assertArchiveJobFence } from './archive-job-fence.ts';
+import type {
+  ArchiveDelete,
+  ArchiveIntakeCandidate,
+} from './object-store/cleanup.ts';
+import { importIntakeFromKey } from './object-store/keys.ts';
 import {
   databaseWorkloads,
   type ServerQueryLimits,
@@ -27,11 +36,32 @@ import {
   openPool,
   poolSizes,
   restoreQueryWorkload,
+  setQueryDeadline,
   setQueryWorkload,
 } from './pool.ts';
 import { storedUsageOf, usageArrays, usageSubjectOf } from './usage-rows.ts';
 import { operational } from './workspace-store/errors.ts';
 import { defaultConnectionTimeoutMs } from './workspace-store/index.ts';
+
+const archiveWriteRoles = workspaceRoles.filter((role) =>
+  actionsForRole(role).includes('write'),
+);
+
+export type ArchiveCleanupDeadline = {
+  readonly signal: AbortSignal;
+  readonly expiresAt: number;
+  readonly claim?: ArchiveDeleteClaim;
+};
+
+export type ArchiveDeleteClaim = {
+  readonly key: string;
+  readonly owner: string;
+  readonly signal: AbortSignal;
+  readonly assertHeld: () => void;
+};
+
+const archiveDeleteLeaseMs = 60_000;
+const archiveDeleteRenewMs = 10_000;
 
 /** The count of one key and the milliseconds left in its window. */
 export type AttemptCount = {
@@ -57,7 +87,11 @@ export type CoordinationHandle = MonthlyUsageStore & {
    * Runs `run` when no other process runs the job of this name, and answers
    * whether it ran. A process that finds the job running skips this run.
    */
-  runExclusive(job: string, run: () => Promise<void>): Promise<boolean>;
+  runExclusive(
+    job: string,
+    run: () => Promise<void>,
+    signal?: AbortSignal,
+  ): Promise<boolean>;
   /**
    * Runs `run` while no other process runs work of the same `key`, and
    * waits for such work to end first. It answers what `run` answers, and
@@ -107,15 +141,61 @@ export type CoordinationHandle = MonthlyUsageStore & {
   renewArchiveJob(id: string, ttlMs: number): Promise<boolean>;
   /** Ends a job. Ending one that is gone does nothing. */
   releaseArchiveJob(id: string): Promise<void>;
-  /** Runs cleanup while the matching reservation still owns the archive. */
-  cleanArchiveJob(
-    id: string,
+  /** Holds the matching reservation while the caller changes archive storage. */
+  withArchiveJobFence(
+    fence: ArchiveJobFence,
     accountId: string,
-    run: () => Promise<void>,
+    run: (connection: {
+      readonly signal: AbortSignal;
+      readonly renew: (ttlMs: number) => Promise<boolean>;
+      readonly finishDelete: (entry: ArchiveDelete) => Promise<void>;
+    }) => Promise<void>,
   ): Promise<void>;
-  dueArchiveDeletes(now: Date): Promise<readonly ArchiveDelete[]>;
-  finishArchiveDelete(entry: ArchiveDelete): Promise<void>;
-  retryArchiveDelete(entry: ArchiveDelete, now: Date): Promise<void>;
+  dueArchiveDeletes(
+    now: Date,
+    workspaceId?: string,
+    deadline?: ArchiveCleanupDeadline,
+  ): Promise<readonly ArchiveDelete[]>;
+  withArchiveDeleteClaim(
+    key: string,
+    signal: AbortSignal,
+    run: (claim: ArchiveDeleteClaim) => Promise<boolean>,
+  ): Promise<boolean>;
+  readArchiveDeleteSession(
+    deadline: ArchiveCleanupDeadline & { readonly claim: ArchiveDeleteClaim },
+  ): Promise<string | null>;
+  waitForArchiveDeletes(): Promise<void>;
+  queueExpiredArchiveIntakes(
+    intakes: readonly ArchiveIntakeCandidate[],
+    now: Date,
+    inactiveBefore: Date,
+  ): Promise<readonly string[]>;
+  queueOrphanedArchiveIntake(
+    accountId: string,
+    workspaceId: string,
+    importId: string,
+    generation: string,
+    sessionId: string | null,
+  ): Promise<boolean>;
+  finishArchiveDelete(
+    entry: ArchiveDelete,
+    deadline?: ArchiveCleanupDeadline,
+  ): Promise<void>;
+  retryArchiveDelete(
+    entry: ArchiveDelete,
+    now: Date,
+    deadline?: ArchiveCleanupDeadline,
+  ): Promise<void>;
+  claimArchiveRetirementDelete(
+    entry: ArchiveDelete,
+    now: Date,
+    deadline?: ArchiveCleanupDeadline,
+  ): Promise<boolean>;
+  preserveArchiveIntake(
+    entry: ArchiveDelete,
+    latestPart: Date,
+    deadline?: ArchiveCleanupDeadline,
+  ): Promise<boolean>;
   /** Closes every pooled connection. */
   close(): Promise<void>;
 };
@@ -164,6 +244,90 @@ function serialLockName(key: string): string {
   return `notesapp:serial:${key}`;
 }
 
+async function renewArchiveReservation(
+  client: pg.Pool | pg.PoolClient,
+  id: string,
+  ttlMs: number,
+): Promise<boolean> {
+  const result = await client.query<{ renewed: boolean }>(
+    'select notesapp_renew_archive_job($1, $2) as renewed',
+    [id, Math.max(1, Math.round(ttlMs))],
+  );
+  return result.rows[0]?.renewed === true;
+}
+
+async function finishArchiveDeleteOn(
+  client: pg.Pool | pg.PoolClient,
+  { key, action }: ArchiveDelete,
+): Promise<void> {
+  await client.query('select notesapp_finish_archive_import_delete($1, $2)', [
+    key,
+    action,
+  ]);
+}
+
+async function withCoordinationClient<T>(
+  pool: pg.Pool,
+  run: (client: pg.PoolClient) => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  signal?.throwIfAborted();
+  let client: pg.PoolClient | undefined;
+  let discard = false;
+  const aborted = Promise.withResolvers<never>();
+  using _cancel =
+    signal &&
+    addAbortListener(signal, () => {
+      client?.release(true);
+      client = undefined;
+      aborted.reject(signal.reason);
+    });
+  const work = pool.connect().then((checkedOut) => {
+    if (signal?.aborted) {
+      checkedOut.release(true);
+      signal.throwIfAborted();
+    }
+    client = checkedOut;
+    return run(checkedOut);
+  });
+  try {
+    return await (signal ? Promise.race([work, aborted.promise]) : work);
+  } catch (error) {
+    discard = true;
+    throw error;
+  } finally {
+    client?.release(discard);
+  }
+}
+
+async function withJobLock<T>(
+  pool: pg.Pool,
+  key: string,
+  run: () => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T | undefined> {
+  return withCoordinationClient(
+    pool,
+    async (client) => {
+      const taken = await client.query<{ taken: boolean }>(
+        'select pg_try_advisory_lock(hashtext($1)::bigint) as taken',
+        [key],
+      );
+      if (taken.rows[0]?.taken !== true) return;
+      try {
+        return await run();
+      } finally {
+        if (!signal?.aborted)
+          await client.query(
+            'select pg_advisory_unlock(hashtext($1)::bigint)',
+            [key],
+          );
+      }
+    },
+    signal,
+  );
+}
+
 /** How long a serialized work waits for the work before it. */
 export const serialWaitTimeoutMs = databaseWorkloads.importStart.lockTimeoutMs;
 
@@ -190,8 +354,12 @@ function countOf(
 /** Opens the shared state of one installation over the runtime role. */
 export function openCoordination(
   databaseUrl: string,
-  options: { readonly poolSize?: number } = {},
+  options: {
+    readonly poolSize?: number;
+    readonly archiveInactivityCleanup?: boolean;
+  } = {},
 ): CoordinationHandle {
+  const archiveInactivityCleanup = options.archiveInactivityCleanup === true;
   const pool = openPool({
     connectionString: databaseUrl,
     max: options.poolSize ?? poolSizes.coordination,
@@ -203,15 +371,129 @@ export function openCoordination(
     connectionTimeoutMillis: defaultConnectionTimeoutMs,
     idleTimeoutMillis: 1000,
   });
+  const archiveDeletes = new Set<Promise<boolean>>();
 
   async function query<Row extends pg.QueryResultRow>(
     text: string,
     values?: unknown[],
+    deadline?: ArchiveCleanupDeadline,
   ): Promise<pg.QueryResult<Row>> {
     try {
-      return await pool.query<Row>(text, values);
+      if (!deadline) return await pool.query<Row>(text, values);
+      return await withCoordinationClient(
+        pool,
+        async (client) => {
+          await client.query('begin');
+          await setQueryDeadline(client, deadline.expiresAt);
+          deadline.signal.throwIfAborted();
+          if (deadline.claim) {
+            const { rows } = await client.query<{ held: boolean }>(
+              'select public.notesapp_hold_archive_delete_claim($1, $2) as held',
+              [deadline.claim.key, deadline.claim.owner],
+            );
+            if (rows[0]?.held !== true) throw lostArchiveDeleteClaim();
+          }
+          deadline.signal.throwIfAborted();
+          const result = await client.query<Row>(text, values);
+          await client.query('commit');
+          return result;
+        },
+        deadline.signal,
+      );
     } catch (error) {
       throw operational(error);
+    }
+  }
+
+  function lostArchiveDeleteClaim(): OperationalError {
+    return new OperationalError(
+      'unavailable',
+      'The archive cleanup claim expired.',
+    );
+  }
+
+  async function runArchiveDelete(
+    key: string,
+    signal: AbortSignal,
+    run: (claim: ArchiveDeleteClaim) => Promise<boolean>,
+  ): Promise<boolean> {
+    const owner = randomUUID();
+    const values = [key, owner, archiveDeleteLeaseMs];
+    const started = performance.now();
+    const acquired = await withCoordinationClient(
+      pool,
+      (client) =>
+        client.query<{ held: boolean }>(
+          'select public.notesapp_acquire_archive_delete_claim($1, $2, $3) as held',
+          values,
+        ),
+      signal,
+    );
+    if (acquired.rows[0]?.held !== true) return false;
+
+    const stopped = new AbortController();
+    const lost = new AbortController();
+    const renewSignal = AbortSignal.any([stopped.signal, lost.signal]);
+    const claimSignal = AbortSignal.any([signal, lost.signal]);
+    const expire = () => lost.abort(lostArchiveDeleteClaim());
+    let confirmedUntil = started + archiveDeleteLeaseMs;
+    const claim: ArchiveDeleteClaim = {
+      key,
+      owner,
+      signal: claimSignal,
+      assertHeld: () => {
+        if (performance.now() >= confirmedUntil) expire();
+        claimSignal.throwIfAborted();
+      },
+    };
+    let expiry: NodeJS.Timeout | undefined;
+    const armExpiry = (requestedAt: number) => {
+      clearTimeout(expiry);
+      confirmedUntil = requestedAt + archiveDeleteLeaseMs;
+      const remaining = confirmedUntil - performance.now();
+      if (remaining <= 0) expire();
+      else expiry = setTimeout(expire, Math.ceil(remaining)).unref();
+    };
+    armExpiry(started);
+    // Keep renewing after the request stops waiting, until storage settles.
+    let renewing: Promise<void> | undefined;
+    const renew = async () => {
+      const renewalStarted = performance.now();
+      try {
+        const result = await withCoordinationClient(
+          pool,
+          (client) =>
+            client.query<{ held: boolean }>(
+              'select public.notesapp_renew_archive_delete_claim($1, $2, $3) as held',
+              values,
+            ),
+          renewSignal,
+        );
+        if (renewSignal.aborted) return;
+        if (result.rows[0]?.held !== true) expire();
+        else armExpiry(renewalStarted);
+      } catch {
+        // The last confirmed expiry still bounds the claim.
+      }
+    };
+    const heartbeat = setInterval(() => {
+      if (!renewSignal.aborted && !renewing)
+        renewing = renew().finally(() => {
+          renewing = undefined;
+        });
+    }, archiveDeleteRenewMs).unref();
+    try {
+      claim.assertHeld();
+      return await run(claim);
+    } finally {
+      stopped.abort();
+      clearTimeout(expiry);
+      clearInterval(heartbeat);
+      await renewing;
+      await query(
+        'select public.notesapp_release_archive_delete_claim($1, $2)',
+        [key, owner],
+      ).catch(() => undefined);
     }
   }
 
@@ -259,34 +541,39 @@ export function openCoordination(
       return result.rows[0]?.claimed ?? false;
     },
 
-    async runExclusive(job, run) {
-      let client: pg.PoolClient;
-      try {
-        client = await pool.connect();
-      } catch (error) {
-        throw operational(error);
-      }
-      try {
-        // A session lock, because a job runs many transactions of its own on
-        // other pools. It lasts until the unlock below or the end of this
-        // connection, so a process that dies mid-run frees the job.
-        const taken = await client.query<{ taken: boolean }>(
-          'select pg_try_advisory_lock(hashtext($1)::bigint) as taken',
-          [jobLockName(job)],
-        );
-        if (taken.rows[0]?.taken !== true) return false;
-        try {
-          await run();
-          return true;
-        } finally {
-          await client.query(
-            'select pg_advisory_unlock(hashtext($1)::bigint)',
-            [jobLockName(job)],
-          );
-        }
-      } finally {
-        client.release();
-      }
+    async runExclusive(job, run, signal) {
+      return (
+        (await withJobLock(
+          pool,
+          jobLockName(job),
+          async () => {
+            await run();
+            return true;
+          },
+          signal,
+        )) ?? false
+      );
+    },
+
+    withArchiveDeleteClaim(key, signal, run) {
+      const work = runArchiveDelete(key, signal, run);
+      archiveDeletes.add(work);
+      return work.finally(() => {
+        archiveDeletes.delete(work);
+      });
+    },
+
+    async readArchiveDeleteSession(deadline) {
+      const { rows } = await query<{ sessionId: string | null }>(
+        'select public.notesapp_archive_delete_session($1) as "sessionId"',
+        [deadline.claim.key],
+        deadline,
+      );
+      return rows[0]?.sessionId ?? null;
+    },
+
+    async waitForArchiveDeletes() {
+      await Promise.allSettled(archiveDeletes);
     },
 
     async runSerialized(key, run) {
@@ -320,20 +607,18 @@ export function openCoordination(
             ? new CoordinationLockTimeoutError(failure)
             : failure;
         }
-        let completed = false;
         try {
-          const value = await run();
-          completed = true;
-          return value;
+          return await run();
         } finally {
-          await client
-            .query('select pg_advisory_unlock(hashtext($1)::bigint)', [
-              serialLockName(key),
-            ])
-            .catch((error: unknown) => {
-              failed = true;
-              if (completed) throw operational(error);
-            });
+          try {
+            await client.query(
+              'select pg_advisory_unlock(hashtext($1)::bigint)',
+              [serialLockName(key)],
+            );
+          } catch {
+            // Closing the session releases the lock without changing the result of the work.
+            failed = true;
+          }
         }
       } finally {
         if (!failed)
@@ -392,67 +677,174 @@ export function openCoordination(
     },
 
     async renewArchiveJob(id, ttlMs) {
-      const result = await query<{ renewed: boolean }>(
-        'select notesapp_renew_archive_job($1, $2) as renewed',
-        [id, Math.max(1, Math.round(ttlMs))],
+      return renewArchiveReservation(pool, id, ttlMs).catch(
+        (error: unknown) => {
+          throw operational(error);
+        },
       );
-      return result.rows[0]?.renewed === true;
     },
 
     async releaseArchiveJob(id) {
       await query('select notesapp_release_archive_job($1)', [id]);
     },
 
-    async cleanArchiveJob(id, accountId, run) {
+    async withArchiveJobFence(fence, accountId, run) {
       const client = await pool.connect().catch((error: unknown) => {
         throw operational(error);
       });
       let discard = false;
-      // Deletion waits on the object store while the database client is idle.
+      const connection = new AbortController();
+      // Object storage calls can run while the database client is idle.
       const disconnected = () => {
         discard = true;
+        connection.abort();
       };
       client.on('error', disconnected);
       try {
         await client.query('begin');
-        const result = await client.query<{ held: boolean }>(holdArchiveJob, [
-          id,
-          accountId,
-        ]);
-        if (result.rows[0]?.held === true) await run();
-        await client.query('commit');
+        await assertArchiveJobFence(client, accountId, fence);
+        await run({
+          signal: connection.signal,
+          renew: (ttlMs) =>
+            renewArchiveReservation(client, fence.id, ttlMs).catch(
+              (error: unknown) => {
+                connection.abort();
+                throw error;
+              },
+            ),
+          finishDelete: (entry) => finishArchiveDeleteOn(client, entry),
+        });
+        const { command } = await client.query('commit');
+        if (command !== 'COMMIT')
+          throw new OperationalError(
+            'unavailable',
+            'The server could not confirm the archive job transaction.',
+          );
       } catch (error) {
         await client.query('rollback').catch(() => {
           discard = true;
         });
-        throw operational(error);
+        const failure = operational(error);
+        throw failure.kind === 'unavailable' ? failure : error;
       } finally {
         client.off('error', disconnected);
         client.release(discard);
       }
     },
 
-    async dueArchiveDeletes(now) {
-      const result = await query<ArchiveDelete>(
-        'select object_key as key, action, session_id as "sessionId" from notesapp_due_archive_import_deletes($1)',
-        [now],
+    async dueArchiveDeletes(now, workspaceId, deadline) {
+      const result = await query<
+        Omit<
+          ArchiveDelete,
+          'retirementObservedAt' | 'retirementDeleteStarted'
+        > & {
+          observedAt: Date | null;
+          deleteStarted: boolean;
+        }
+      >(
+        'select object_key as key, action, session_id as "sessionId", retirement_observed_at as "observedAt", retirement_delete_started as "deleteStarted" from notesapp_due_archive_import_deletes($1, $2, $3)',
+        [now, workspaceId ?? null, archiveInactivityCleanup],
+        deadline,
       );
-      return result.rows;
+      return result.rows.map(({ observedAt, deleteStarted, ...entry }) =>
+        observedAt === null
+          ? entry
+          : {
+              ...entry,
+              retirementObservedAt: observedAt,
+              ...(deleteStarted
+                ? { retirementDeleteStarted: true as const }
+                : {}),
+            },
+      );
     },
 
-    async finishArchiveDelete({ key, action }) {
-      await query('select notesapp_finish_archive_import_delete($1, $2)', [
-        key,
-        action,
-      ]);
+    async queueExpiredArchiveIntakes(intakes, now, inactiveBefore) {
+      if (intakes.length === 0) return [];
+      const { rows } = await query<{ key: string }>(
+        'select public.notesapp_queue_expired_archive_intakes($1, $2, $3, $4, $5) as key',
+        [
+          JSON.stringify(intakes),
+          now,
+          inactiveBefore,
+          archiveWriteRoles,
+          archiveInactivityCleanup,
+        ],
+      );
+      return rows.map(({ key }) => key);
     },
 
-    async retryArchiveDelete({ key, action }, now) {
-      await query('select notesapp_retry_archive_import_delete($1, $2, $3)', [
-        key,
-        action,
-        now,
-      ]);
+    async queueOrphanedArchiveIntake(
+      accountId,
+      workspaceId,
+      importId,
+      generation,
+      sessionId,
+    ) {
+      const result = await query<{ queued: boolean }>(
+        'select public.notesapp_queue_orphaned_archive_intake($1, $2, $3, $4, $5, $6) as queued',
+        [
+          accountId,
+          workspaceId,
+          importId,
+          generation,
+          sessionId,
+          archiveWriteRoles,
+        ],
+      );
+      return result.rows[0]?.queued === true;
+    },
+
+    async finishArchiveDelete({ key, action }, deadline) {
+      await query(
+        'select notesapp_finish_archive_import_delete($1, $2)',
+        [key, action],
+        deadline,
+      );
+    },
+
+    async retryArchiveDelete({ key, action }, now, deadline) {
+      await query(
+        'select notesapp_retry_archive_import_delete($1, $2, $3)',
+        [key, action, now],
+        deadline,
+      );
+    },
+
+    async claimArchiveRetirementDelete(
+      { key, retirementObservedAt },
+      now,
+      deadline,
+    ) {
+      if (retirementObservedAt === undefined) return false;
+      const { rows } = await query<{ claimed: boolean }>(
+        'select public.notesapp_claim_archive_retirement_delete($1, $2, $3) as claimed',
+        [key, retirementObservedAt, now],
+        deadline,
+      );
+      return rows[0]?.claimed === true;
+    },
+
+    async preserveArchiveIntake(
+      { key, retirementObservedAt },
+      latestPart,
+      deadline,
+    ) {
+      const intake = importIntakeFromKey(key);
+      if (intake === null || retirementObservedAt === undefined) return false;
+      const { rows } = await query<{ kept: boolean }>(
+        'select public.notesapp_keep_archive_intake($1, $2, $3, $4, $5, $6) as kept',
+        [
+          intake.workspaceId,
+          intake.accountId,
+          intake.importId,
+          retirementObservedAt,
+          latestPart,
+          archiveWriteRoles,
+        ],
+        deadline,
+      );
+      return rows[0]?.kept === true;
     },
 
     async addUsage(entries) {

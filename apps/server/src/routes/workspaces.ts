@@ -14,11 +14,14 @@ import {
   updateWorkspace,
 } from '@notesapp/core';
 import { WorkspaceUnavailableError } from '@notesapp/storage-server';
+import type { AttachmentStore } from '@notesapp/storage-server';
 import { requireActor } from '../auth/actor.ts';
+import { drainArchiveDeletes } from '../jobs/object-cleanup.ts';
 import { readParameter, readString, unwrap } from './accounts.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import { NotFoundError, RequestContractError } from '../plugins/problem.ts';
 import { readProperty } from '../values.ts';
+import type { ArchiveJobs } from './archive-jobs.ts';
 import {
   decodeWorkspaceCursor,
   encodeWorkspaceCursor,
@@ -56,6 +59,8 @@ function workspaceBody(summary: WorkspaceSummary): Record<string, unknown> {
 /** Builds the workspace handlers. */
 export function createWorkspaceHandlers(
   store: WorkspaceAdminStore,
+  attachments?: AttachmentStore,
+  archiveJobs?: ArchiveJobs,
 ): HandlerMap {
   return {
     listWorkspaces: async (request): Promise<HandlerResult> => {
@@ -125,15 +130,37 @@ export function createWorkspaceHandlers(
 
     deleteWorkspace: async (request): Promise<HandlerResult> => {
       const resolved = requireActor(request);
+      const workspaceId = readParameter(request, 'workspaceId');
       unwrap(
         await inWorkspace(() =>
-          deleteWorkspace(
-            store,
-            resolved.actor,
-            readParameter(request, 'workspaceId'),
-          ),
+          deleteWorkspace(store, resolved.actor, workspaceId),
         ),
       );
+      if (attachments && archiveJobs) {
+        const reportFailure = () =>
+          request.log.warn(
+            'The server could not remove queued archive objects after workspace deletion.',
+          );
+        const budgetMs = 2_000;
+        const signal = AbortSignal.timeout(budgetMs);
+        // The workspace is gone. A repeat of a delete for its intake keys is safe.
+        const ran = await archiveJobs
+          .runObjectCleanup(
+            () =>
+              drainArchiveDeletes(attachments.objects, archiveJobs, {
+                now: new Date(),
+                budgetMs,
+                signal,
+                maxEntries: 16,
+                workspaceId,
+                reportFailure,
+              }),
+            workspaceId,
+            signal,
+          )
+          .catch(() => false);
+        if (!ran) reportFailure();
+      }
       return {
         status: 200,
         mediaType: jsonMediaType,

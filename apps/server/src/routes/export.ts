@@ -21,17 +21,20 @@ import { addAbortListener } from 'node:events';
 import { addAbortSignal, PassThrough, type Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { crc32 } from 'node:zlib';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Actor, WorkspaceStore } from '@notesapp/core';
 import {
   archiveBytesAllowed,
   archiveNamesAllowed,
-  permitRead,
   maxArchiveBytes,
   maxArchiveEntries,
   readFile,
 } from '@notesapp/core';
 import type { ArchivePlanRow, AttachmentStore } from '@notesapp/storage-server';
+import {
+  ArchiveBackendUnconfirmedError,
+  taskArchiveRecoveryMs,
+} from '@notesapp/storage-server';
 import {
   manifestPath,
   tasksPath,
@@ -46,6 +49,7 @@ import {
   ForbiddenError,
   NotFoundError,
   RequestContractError,
+  RequestTimeoutError,
   unwrapDomain,
 } from '../plugins/problem.ts';
 import {
@@ -229,15 +233,21 @@ export function createExportHandlers(
   async function planArchive(
     actor: Actor,
     workspaceId: string,
+    signal: AbortSignal,
+    lease: ArchiveJobLease,
   ): Promise<readonly ArchivePlanRow[]> {
     const rows: ArchivePlanRow[] = [];
     let after: string | null = null;
     for (;;) {
+      signal.throwIfAborted();
       const page = await attachments.archivePlan(
         actor,
         workspaceId,
         after,
         planPageSize,
+        'path',
+        signal,
+        lease,
       );
       rows.push(...page);
       // One more file than the format holds is enough to refuse the export.
@@ -251,6 +261,8 @@ export function createExportHandlers(
     actor: Actor,
     workspaceId: string,
     part: NonNullable<ReturnType<typeof readPart>>,
+    signal: AbortSignal,
+    lease: ArchiveJobLease,
   ) {
     const page = await attachments.archivePlan(
       actor,
@@ -258,6 +270,8 @@ export function createExportHandlers(
       part.after,
       planPageSize + 1,
       'id',
+      signal,
+      lease,
     );
     let bytes = 0;
     const files: ArchivePlanRow[] = [];
@@ -290,26 +304,37 @@ export function createExportHandlers(
     workspaceId: string,
     plan: readonly ArchivePlanRow[],
     lease: ArchiveJobLease,
+    signal: AbortSignal,
+    trackRead: <T>(read: Promise<T>) => Promise<T>,
   ): AsyncGenerator<ZipEntry> {
     for (let offset = 0; offset < plan.length; offset += exportReadBatchSize) {
+      signal.throwIfAborted();
       lease.assertHeld();
       const batch = plan.slice(offset, offset + exportReadBatchSize);
-      const notes = await attachments.readArchiveNotes(
-        actor,
-        workspaceId,
-        batch
-          .filter((row) => row.kind === 'note')
-          .map((row) => row.headRevisionId),
+      const notes = await trackRead(
+        attachments.readArchiveNotes(
+          actor,
+          workspaceId,
+          batch
+            .filter((row) => row.kind === 'note')
+            .map((row) => row.headRevisionId),
+          signal,
+          lease,
+        ),
       );
       for (const row of batch) {
+        signal.throwIfAborted();
         lease.assertHeld();
         let bytes: Buffer;
         if (row.kind === 'attachment') {
-          const found = await attachments.readAttachmentRevision(
-            actor,
-            workspaceId,
-            row.headRevisionId,
-            lease.signal,
+          const found = await trackRead(
+            attachments.readAttachmentRevision(
+              actor,
+              workspaceId,
+              row.headRevisionId,
+              signal,
+              lease,
+            ),
           );
           if (found === null)
             throw new Error(
@@ -333,22 +358,30 @@ export function createExportHandlers(
     }
   }
 
-  async function planRequest(request: FastifyRequest) {
-    const actor = requireActor(request).actor;
+  async function planRequest(
+    request: FastifyRequest,
+    actor: Actor,
+    lease: ArchiveJobLease,
+    signal: AbortSignal,
+  ) {
     const workspaceId = readText(request.params, 'workspaceId');
+    signal.throwIfAborted();
+    lease.assertHeld();
     unwrapDomain(
-      await store.transact(actor, workspaceId, (tx) =>
-        permitRead(tx, actor, workspaceId),
-      ),
+      await attachments.permitArchiveRead(actor, workspaceId, signal, lease),
     );
     const areas = readableAreas(request);
     const part = readPart(readOptionalText(request.query, 'part'));
     const includeTasks = areas.tasks && (part === null || part.after === null);
+    signal.throwIfAborted();
+    lease.assertHeld();
     const { files, next } =
       areas.notes && part !== null
-        ? await planPart(actor, workspaceId, part)
+        ? await planPart(actor, workspaceId, part, signal, lease)
         : {
-            files: areas.notes ? await planArchive(actor, workspaceId) : [],
+            files: areas.notes
+              ? await planArchive(actor, workspaceId, signal, lease)
+              : [],
             next: null,
           };
     // HEAD and the native download are separate requests. The checked cursor
@@ -395,15 +428,17 @@ export function createExportHandlers(
     if (includeTasks) entries.push({ path: tasksPath, size: 0 });
     const refusal = exportRefusal(entries);
     if (refusal) throw refusal;
+    signal.throwIfAborted();
+    lease.assertHeld();
     const taskArchive = includeTasks
-      ? await attachments.taskArchive(actor, workspaceId)
+      ? await attachments.taskArchive(actor, workspaceId, signal, lease)
       : null;
     try {
       let size = 0;
       let checksum = 0;
       const room = maxArchiveBytes - archiveLength(entries);
       if (taskArchive) {
-        for await (const chunk of taskArchive.read()) {
+        for await (const chunk of taskArchive.read(signal)) {
           size += chunk.length;
           if (size > room)
             throw new ExportTooLargeError(
@@ -412,10 +447,26 @@ export function createExportHandlers(
           checksum = crc32(chunk, checksum);
         }
       }
+      signal.throwIfAborted();
+      lease.assertHeld();
       const modified = new Date();
-      async function* content(
-        lease: ArchiveJobLease,
-      ): AsyncGenerator<ZipEntry> {
+      let reading: Promise<unknown> | undefined;
+      let readFailure: ArchiveBackendUnconfirmedError | undefined;
+      function trackRead<T>(read: Promise<T>): Promise<T> {
+        const work = read
+          .catch((error: unknown) => {
+            if (error instanceof ArchiveBackendUnconfirmedError)
+              readFailure = error;
+            throw error;
+          })
+          .finally(() => {
+            reading = undefined;
+          });
+        reading = work;
+        return work;
+      }
+      async function* content(): AsyncGenerator<ZipEntry> {
+        signal.throwIfAborted();
         lease.assertHeld();
         yield { path: manifestPath, bytes: manifest, modified };
         if (taskArchive) {
@@ -423,12 +474,19 @@ export function createExportHandlers(
             path: tasksPath,
             size,
             checksum,
-            chunks: taskArchive.read(lease.signal),
+            chunks: taskArchive.read(signal),
             modified,
           };
           await taskArchive.close();
         }
-        yield* plannedEntries(actor, workspaceId, files, lease);
+        yield* plannedEntries(
+          actor,
+          workspaceId,
+          files,
+          lease,
+          signal,
+          trackRead,
+        );
       }
       return {
         length: archiveLength(entries) + size,
@@ -436,11 +494,69 @@ export function createExportHandlers(
         checkedPart,
         next,
         content,
-        close: () => taskArchive?.close(),
+        close: async () => {
+          await reading?.catch(() => undefined);
+          await taskArchive?.close();
+          if (readFailure) throw readFailure;
+        },
       };
     } catch (error) {
-      await taskArchive?.close().catch(() => undefined);
+      await taskArchive?.close().catch((failure: unknown) => {
+        if (failure instanceof ArchiveBackendUnconfirmedError) throw failure;
+      });
       throw error;
+    }
+  }
+
+  function release(lease: ArchiveJobLease, failure?: unknown) {
+    return lease
+      .release(
+        failure instanceof ArchiveBackendUnconfirmedError ? failure : undefined,
+      )
+      .catch(() => undefined);
+  }
+
+  async function closeAndRelease(
+    close: () => Promise<void> | undefined,
+    lease: ArchiveJobLease,
+  ) {
+    let failure: unknown;
+    try {
+      await close();
+    } catch (error) {
+      failure = error;
+      throw error;
+    } finally {
+      await release(lease, failure);
+    }
+  }
+
+  async function reserveExport(request: FastifyRequest, reply: FastifyReply) {
+    refuseCrossSite(request);
+    const actor = requireActor(request).actor;
+    const client = new AbortController();
+    const disconnect = () =>
+      client.abort(new RequestTimeoutError('The export connection closed.'));
+    reply.raw.once('close', disconnect);
+    if (reply.raw.destroyed || reply.raw.closed) disconnect();
+    try {
+      const lease = await reserveArchiveJob(
+        jobs,
+        reply,
+        actor.accountId,
+        0,
+        taskArchiveRecoveryMs,
+      );
+      try {
+        const signal = AbortSignal.any([client.signal, lease.signal]);
+        const plan = await planRequest(request, actor, lease, signal);
+        return { lease, plan, disconnect };
+      } catch (error) {
+        await release(lease, error);
+        throw error;
+      }
+    } finally {
+      reply.raw.off('close', disconnect);
     }
   }
 
@@ -472,10 +588,9 @@ export function createExportHandlers(
       };
     },
 
-    inspectWorkspaceExport: async (request): Promise<HandlerResult> => {
-      refuseCrossSite(request);
-      const plan = await planRequest(request);
-      await plan.close();
+    inspectWorkspaceExport: async (request, reply): Promise<HandlerResult> => {
+      const { lease, plan } = await reserveExport(request, reply);
+      await closeAndRelease(plan.close, lease);
       return {
         ...noContent(200),
         headers: archiveHeaders(
@@ -488,22 +603,9 @@ export function createExportHandlers(
     },
 
     exportWorkspace: async (request, reply): Promise<HandlerResult> => {
-      refuseCrossSite(request);
-      const plan = await planRequest(request);
-      let lease: ArchiveJobLease;
-      try {
-        lease = await reserveArchiveJob(
-          jobs,
-          reply,
-          requireActor(request).actor.accountId,
-          0,
-        );
-      } catch (error) {
-        await plan.close()?.catch(() => undefined);
-        throw error;
-      }
+      const { lease, plan, disconnect } = await reserveExport(request, reply);
       // Fastify destroys the HTTP response if the archive stream fails after headers.
-      const { signal, release } = lease;
+      const { signal } = lease;
       const body = new PassThrough();
       const disconnected = addAbortListener(signal, () => {
         if (reply.raw.headersSent) reply.raw.destroy();
@@ -512,8 +614,9 @@ export function createExportHandlers(
       function releaseExport(): Promise<unknown> {
         if (cleanup) return cleanup;
         disconnected[Symbol.dispose]();
+        disconnect();
         body.destroy();
-        cleanup = Promise.allSettled([plan.close(), release()]);
+        cleanup = closeAndRelease(plan.close, lease).catch(() => undefined);
         return cleanup;
       }
       reply.raw.once('close', () => void releaseExport());
@@ -526,7 +629,7 @@ export function createExportHandlers(
           throw error;
         }
         addAbortSignal(signal, body);
-        void pipeline(zipArchive(plan.content(lease)), body, { signal }).catch(
+        void pipeline(zipArchive(plan.content()), body, { signal }).catch(
           () => undefined,
         );
       }

@@ -14,18 +14,23 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import fs, { mkdtemp, rm } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { syncBuiltinESMExports } from 'node:module';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
+  AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
+  DeleteObjectCommand,
   S3Client,
   S3ServiceException,
 } from '@aws-sdk/client-s3';
 import {
+  abortWorkspaceImport,
   completeWorkspaceImport,
   createWorkspace,
   finalizeAttachment,
@@ -44,6 +49,7 @@ import {
   attachmentKey,
   createDocumentService,
   importKey,
+  openCoordination,
   openFileObjectStore,
   provisionWorkspace,
   runMigrations,
@@ -451,7 +457,8 @@ for (const pair of pairs) {
       headers,
       path,
     });
-    assert.equal(responseOf(repeated.response).status, 404);
+    assert.equal(responseOf(repeated.response).status, 200);
+    assert.deepEqual(repeated.data, completed.data);
 
     const current = await importArchive({
       headers,
@@ -668,6 +675,225 @@ for (const pair of pairs) {
     assert.equal(open.length, 1, open.join(', '));
   });
 }
+
+await test(
+  'server shutdown cancels a stalled S3 delete and leaves it in the outbox',
+  { timeout: 8_000 },
+  async (t) => {
+    const coordination = openCoordination(database.runtimeUrl, {
+      archiveInactivityCleanup: true,
+    });
+    t.after(() => coordination.close());
+    const importId = randomUUID();
+    const key = importKey(legacyWorkspaceId, ownerId, importId);
+    const now = new Date();
+    await coordination.queueExpiredArchiveIntakes(
+      [
+        {
+          workspaceId: legacyWorkspaceId,
+          accountId: ownerId,
+          importId,
+          observedAt: new Date(now.getTime() - 26 * 60 * 60_000),
+          activityVerified: true,
+        },
+      ],
+      now,
+      new Date(now.getTime() - 25 * 60 * 60_000),
+    );
+    let tick: (() => void) | undefined;
+    const interval = globalThis.setInterval;
+    const intervalMock = t.mock.method(
+      globalThis,
+      'setInterval',
+      (...[callback, ms, ...args]: Parameters<typeof interval>) => {
+        if (ms === 60 * 60_000) tick = () => callback(...args);
+        return interval(callback, ms, ...args);
+      },
+    );
+    const entered = Promise.withResolvers<void>();
+    const disconnected = Promise.withResolvers<void>();
+    const storage = createServer((request, response) => {
+      if (request.method === 'DELETE' && request.url?.includes(key)) {
+        response.once('close', () => disconnected.resolve());
+        entered.resolve();
+        return;
+      }
+      response.writeHead(404, { 'content-type': 'application/xml' });
+      response.end('<Error><Code>NoSuchKey</Code></Error>');
+    });
+    await new Promise<void>((resolve) =>
+      storage.listen(0, '127.0.0.1', resolve),
+    );
+    t.after(async () => {
+      storage.closeAllConnections();
+      await new Promise<void>((resolve) => storage.close(() => resolve()));
+    });
+    const address = storage.address();
+    assert.ok(address && typeof address === 'object');
+    const target = await instance(
+      environment(await folder('s3-shutdown'), {
+        ...bucket.environment,
+        NOTESAPP_S3_ENDPOINT: `http://127.0.0.1:${String(address.port)}`,
+        NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP: 'on',
+      }),
+    );
+    intervalMock.mock.restore();
+    const send: unknown = Reflect.get(S3Client.prototype, 'send');
+    const destroy: unknown = Reflect.get(S3Client.prototype, 'destroy');
+    assert.ok(typeof send === 'function');
+    assert.ok(typeof destroy === 'function');
+    let abortSignal: AbortSignal | undefined;
+    let deleteSettled = false;
+    let settledAtDestroy: boolean | undefined;
+    t.mock.method(
+      S3Client.prototype,
+      'send',
+      function (this: S3Client, ...args: unknown[]) {
+        const [command, options] = args;
+        if (
+          !(command instanceof DeleteObjectCommand) ||
+          !command.input.Key?.startsWith(key)
+        )
+          return Reflect.apply(send, this, args);
+        if (
+          options &&
+          typeof options === 'object' &&
+          'abortSignal' in options &&
+          options.abortSignal instanceof AbortSignal
+        )
+          abortSignal = options.abortSignal;
+        const result: unknown = Reflect.apply(send, this, args);
+        assert.ok(result instanceof Promise);
+        return result.finally(() => {
+          deleteSettled = true;
+        });
+      },
+    );
+    t.mock.method(S3Client.prototype, 'destroy', function (this: S3Client) {
+      if (abortSignal) settledAtDestroy = deleteSettled;
+      return Reflect.apply(destroy, this, []);
+    });
+    let closing: Promise<void> | undefined;
+    try {
+      assert.ok(tick);
+      const queued = await coordination.dueArchiveDeletes(new Date());
+      assert.ok(
+        queued.some((entry) => entry.key === key && entry.action === 'session'),
+      );
+      tick();
+      await Promise.race([
+        entered.promise,
+        delay(3_000, undefined, { ref: false }).then(() =>
+          assert.fail('The queued S3 delete did not start.'),
+        ),
+      ]);
+      closing = target.app.close();
+      await Promise.race([
+        Promise.all([closing, disconnected.promise]),
+        delay(500).then(() =>
+          assert.fail('Shutdown waited for the stalled S3 delete.'),
+        ),
+      ]);
+      assert.equal(abortSignal?.aborted, true);
+      assert.equal(settledAtDestroy, true);
+      assert.ok(
+        (
+          await coordination.dueArchiveDeletes(
+            new Date(now.getTime() + 2 * 60 * 60_000),
+          )
+        ).some((entry) => entry.key === key),
+      );
+    } finally {
+      storage.closeAllConnections();
+      await (closing ?? target.app.close());
+    }
+  },
+);
+
+await test('a legacy completion refusal aborts multipart storage before deleting its marker', async (t) => {
+  const target = await instance(
+    environment(await folder('legacy-refusal'), {
+      ...bucket.environment,
+      NOTESAPP_ARCHIVE_INTAKE_V2: 'off',
+    }),
+  );
+  t.after(() => target.app.close());
+  const workspaceId = await newWorkspace(
+    target.baseUrl,
+    'Legacy refusal order',
+  );
+  const importId = randomUUID();
+  const key = importKey(workspaceId, ownerId, importId);
+  const size = importPartBytes;
+  await bucket.store.startUpload(key, size * 2);
+  assert.equal(
+    await bucket.store.writePart(
+      key,
+      1,
+      Readable.from([Buffer.alloc(size)]),
+      size,
+    ),
+    true,
+  );
+  assert.equal((await bucket.uploadsOf(key)).length, 1);
+  const calls: string[] = [];
+  const send: unknown = Reflect.get(S3Client.prototype, 'send');
+  assert.ok(typeof send === 'function');
+  t.mock.method(
+    S3Client.prototype,
+    'send',
+    function (this: S3Client, ...args: unknown[]) {
+      const [command] = args;
+      if (
+        command instanceof AbortMultipartUploadCommand &&
+        command.input.Key === key
+      )
+        calls.push('abort');
+      if (
+        command instanceof DeleteObjectCommand &&
+        command.input.Key === `${key}.upload`
+      )
+        calls.push('marker');
+      return Reflect.apply(send, this, args);
+    },
+  );
+  const refused = await completeWorkspaceImport({
+    baseUrl: target.baseUrl,
+    headers,
+    path: { workspaceId, importId },
+  });
+  assert.equal(responseOf(refused.response).status, 422);
+  assert.deepEqual(calls.slice(0, 2), ['abort', 'marker']);
+  assert.equal(await bucket.store.declaredSize(key), null);
+  assert.deepEqual(await bucket.uploadsOf(key), []);
+});
+
+await test('cancel aborts the recorded multipart session even when its S3 marker is gone', async () => {
+  const target = pairs[1].one;
+  const workspaceId = await newWorkspace(
+    target.baseUrl,
+    'Cancel without marker',
+  );
+  const started = await startWorkspaceImport({
+    baseUrl: target.baseUrl,
+    headers,
+    path: { workspaceId },
+    body: { size: 1 },
+  });
+  assert.equal(responseOf(started.response).status, 201);
+  assert.ok(started.data);
+  const path = { workspaceId, importId: started.data.importId };
+  const key = importKey(workspaceId, ownerId, path.importId);
+  assert.equal((await bucket.uploadsOf(key)).length, 1);
+  await bucket.store.removeUploadMarker(key);
+  const cancelled = await abortWorkspaceImport({
+    baseUrl: target.baseUrl,
+    headers,
+    path,
+  });
+  assert.equal(responseOf(cancelled.response).status, 200);
+  assert.deepEqual(await bucket.uploadsOf(key), []);
+});
 
 // Teardown
 for (const pair of pairs) {

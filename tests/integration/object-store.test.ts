@@ -24,6 +24,7 @@ import { join } from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import { Worker } from 'node:worker_threads';
 import { CompleteMultipartUploadCommand, S3Client } from '@aws-sdk/client-s3';
 import {
   accountImportPrefix,
@@ -246,6 +247,8 @@ async function portContract(
         await store.writePart(key, 1, Readable.from([first]), first.length),
         true,
       );
+      const activity = await store.lastUploadActivity(key);
+      assert.ok(activity && activity.getTime() > Date.now() - 60_000);
       // A part that stops early is not a part.
       await assert.rejects(
         store.writePart(key, 3, cutBody(Buffer.from('x')), 9),
@@ -344,6 +347,21 @@ async function portContract(
     // An abort of an upload that is not open needs nothing.
     await store.abortUpload(key);
   });
+
+  await t.test(
+    'a queued session delete can find the upload without a session ID',
+    async () => {
+      const key = importKey(workspaceId, randomUUID(), randomUUID());
+      await store.startUpload(key, 1);
+      assert.equal(
+        await store.writePart(key, 1, Readable.from([Buffer.from('p')]), 1),
+        true,
+      );
+      await store.abortUploadSession(key, null);
+      assert.equal(await store.declaredSize(key), null);
+      assert.equal(await store.listParts(key), null);
+    },
+  );
 
   await t.test(
     'the cleanup takes what nobody finished after a day, and nothing else',
@@ -668,6 +686,72 @@ await test('an aborted local join keeps the parts for the next attempt', async (
   }
 });
 
+await test(
+  'a filesystem activity check stops its worker when aborted',
+  { timeout: 5_000 },
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), 'notesapp-activity-'));
+    try {
+      const store = openFileObjectStore(root);
+      const key = importKey(randomUUID(), randomUUID(), randomUUID());
+      await store.startUpload(key, 1);
+      assert.ok(
+        await store.lastUploadActivity(key, new AbortController().signal),
+      );
+      const controller = new AbortController();
+      const reason = new Error('The activity check was cancelled.');
+      const pending = store.lastUploadActivity(key, controller.signal);
+      controller.abort(reason);
+      await assert.rejects(pending, (error) => error === reason);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
+await test(
+  'a filesystem activity check releases its caller while the worker stops',
+  { timeout: 5_000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), 'notesapp-activity-'));
+    const stop = Promise.withResolvers<void>();
+    const terminate: unknown = Reflect.get(Worker.prototype, 'terminate');
+    assert.ok(typeof terminate === 'function');
+    const stopWorker = (worker: Worker): Promise<number> => {
+      const result: unknown = Reflect.apply(terminate, worker, []);
+      assert.ok(result instanceof Promise);
+      return result;
+    };
+    let waiting = false;
+    let stopping: Promise<number> | undefined;
+    t.mock.method(Worker.prototype, 'terminate', function (this: Worker) {
+      if (waiting) return stopWorker(this);
+      waiting = true;
+      return (stopping = stop.promise.then(() => stopWorker(this)));
+    });
+    try {
+      const store = openFileObjectStore(root);
+      const first = importKey(randomUUID(), randomUUID(), randomUUID());
+      const next = importKey(randomUUID(), randomUUID(), randomUUID());
+      await store.startUpload(first, 1);
+      await store.startUpload(next, 1);
+      const controller = new AbortController();
+      const reason = new Error('The activity check was cancelled.');
+      const pending = store.lastUploadActivity(first, controller.signal);
+      controller.abort(reason);
+      await assert.rejects(pending, (error) => error === reason);
+      assert.equal(waiting, true);
+      assert.ok(
+        await store.lastUploadActivity(next, new AbortController().signal),
+      );
+    } finally {
+      stop.resolve();
+      await stopping;
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
 await test('the S3 store keeps the contract of the port', async (t) => {
   const bucket = await createTestBucket();
   try {
@@ -772,6 +856,20 @@ await test('the S3 store keeps the contract of the port', async (t) => {
       assert.equal(await bucket.store.probe(), true);
       assert.deepEqual(await keysOf(bucket.store.list(probePrefix)), []);
     });
+    await t.test(
+      'cleanup without a session ID aborts the native S3 upload',
+      async () => {
+        const key = importKey(randomUUID(), randomUUID(), randomUUID());
+        await bucket.store.startUpload(key, 1);
+        assert.equal(
+          await bucket.store.writePart(key, 1, Readable.from(['x']), 1),
+          true,
+        );
+        assert.equal((await bucket.uploadsOf(key)).length, 1);
+        await bucket.store.abortUploadSession(key, null);
+        assert.deepEqual(await bucket.uploadsOf(key), []);
+      },
+    );
     await t.test('the S3 store states no bound of its room', async () => {
       assert.equal(await bucket.store.room(), null);
     });

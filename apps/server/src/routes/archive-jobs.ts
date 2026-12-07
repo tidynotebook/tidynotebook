@@ -19,6 +19,7 @@ import type { ArchiveJobFence } from '@notesapp/core';
 import type { FastifyReply } from 'fastify';
 import {
   CoordinationLockTimeoutError,
+  type ArchiveBackendUnconfirmedError,
   type ArchiveDelete,
   type CoordinationHandle,
 } from '@notesapp/storage-server';
@@ -55,8 +56,15 @@ export type ArchiveJobLease = ArchiveJobFence & {
   readonly otherDiskBytes: number;
   readonly signal: AbortSignal;
   readonly assertHeld: () => void;
-  readonly clean: (run: () => Promise<void>) => Promise<void>;
-  readonly release: () => Promise<void>;
+  readonly withFence: (
+    run: (
+      assertHeld: () => void,
+      finishDelete: (entry: ArchiveDelete) => Promise<void>,
+    ) => Promise<void>,
+  ) => Promise<void>;
+  readonly release: (
+    unconfirmed?: ArchiveBackendUnconfirmedError,
+  ) => Promise<void>;
 };
 
 /**
@@ -66,16 +74,25 @@ export type ArchiveJobLease = ArchiveJobFence & {
  * body of an import, and nothing for an export.
  */
 export type ArchiveJobs = {
-  readonly finishArchiveDelete: (entry: ArchiveDelete) => Promise<void>;
+  readonly dueArchiveDeletes: CoordinationHandle['dueArchiveDeletes'];
+  readonly withArchiveDeleteClaim: CoordinationHandle['withArchiveDeleteClaim'];
+  readonly readArchiveDeleteSession: CoordinationHandle['readArchiveDeleteSession'];
+  readonly finishArchiveDelete: CoordinationHandle['finishArchiveDelete'];
+  readonly retryArchiveDelete: CoordinationHandle['retryArchiveDelete'];
+  readonly claimArchiveRetirementDelete: CoordinationHandle['claimArchiveRetirementDelete'];
+  readonly preserveArchiveIntake: CoordinationHandle['preserveArchiveIntake'];
+  readonly runObjectCleanup: (
+    run: () => Promise<void>,
+    workspaceId?: string,
+    signal?: AbortSignal,
+  ) => Promise<boolean>;
+  readonly queueOrphanedArchiveIntake: CoordinationHandle['queueOrphanedArchiveIntake'];
   readonly reserve: (
     accountId: string,
     diskBytes: number,
+    recoveryMs?: number,
   ) => Promise<ArchiveJobLease>;
-  /**
-   * Runs `run` while no other process starts an import of the same account,
-   * so the removal of the earlier imports and the start of the new one are
-   * one step for every process (record 0192).
-   */
+  /** Orders concurrent starts before they try to reserve the archive job. */
   readonly serializeImportStart: <T>(
     accountId: string,
     run: () => Promise<T>,
@@ -89,13 +106,39 @@ export function coordinatedArchiveJobs(
     | 'reserveArchiveJob'
     | 'renewArchiveJob'
     | 'releaseArchiveJob'
-    | 'cleanArchiveJob'
+    | 'withArchiveJobFence'
+    | 'dueArchiveDeletes'
+    | 'withArchiveDeleteClaim'
+    | 'readArchiveDeleteSession'
     | 'finishArchiveDelete'
+    | 'retryArchiveDelete'
+    | 'claimArchiveRetirementDelete'
+    | 'preserveArchiveIntake'
+    | 'runExclusive'
+    | 'queueOrphanedArchiveIntake'
     | 'runSerialized'
   >,
 ): ArchiveJobs {
   return {
-    finishArchiveDelete: (entry) => coordination.finishArchiveDelete(entry),
+    dueArchiveDeletes: (...args) => coordination.dueArchiveDeletes(...args),
+    withArchiveDeleteClaim: (...args) =>
+      coordination.withArchiveDeleteClaim(...args),
+    readArchiveDeleteSession: (...args) =>
+      coordination.readArchiveDeleteSession(...args),
+    finishArchiveDelete: (...args) => coordination.finishArchiveDelete(...args),
+    retryArchiveDelete: (...args) => coordination.retryArchiveDelete(...args),
+    claimArchiveRetirementDelete: (...args) =>
+      coordination.claimArchiveRetirementDelete(...args),
+    preserveArchiveIntake: (...args) =>
+      coordination.preserveArchiveIntake(...args),
+    runObjectCleanup: (run, workspaceId, signal) =>
+      coordination.runExclusive(
+        workspaceId === undefined ? 'objects' : `objects:${workspaceId}`,
+        run,
+        signal,
+      ),
+    queueOrphanedArchiveIntake: (...args) =>
+      coordination.queueOrphanedArchiveIntake(...args),
     async serializeImportStart(accountId, run) {
       try {
         return await coordination.runSerialized(
@@ -111,13 +154,15 @@ export function coordinatedArchiveJobs(
         throw error;
       }
     },
-    reserve: async (accountId, diskBytes) => {
+    reserve: async (accountId, diskBytes, recoveryMs = 0) => {
       const id = randomUUID();
       const requestedAt = performance.now();
+      // A task cursor can run past the local deadline if cancellation fails.
+      const databaseTtlMs = reservationTtlMs + recoveryMs;
       const reservation = await coordination.reserveArchiveJob(
         id,
         accountId,
-        reservationTtlMs,
+        databaseTtlMs,
         {
           account: archiveJobsPerAccount,
           installation: archiveJobsPerInstallation,
@@ -138,9 +183,13 @@ export function coordinatedArchiveJobs(
       const { signal } = controller;
       let confirmedUntil = requestedAt + reservationTtlMs;
       let renewal: NodeJS.Timeout | undefined;
+      let renewing: Promise<void> | undefined;
       let expiry: NodeJS.Timeout | undefined;
       let released = false;
       let retryMs = renewalRetryMs;
+      const renewReservation = () =>
+        coordination.renewArchiveJob(id, databaseTtlMs);
+      let renewCurrent = renewReservation;
 
       function stopTimers(): void {
         clearTimeout(renewal);
@@ -168,10 +217,7 @@ export function coordinatedArchiveJobs(
         const startedAt = performance.now();
         try {
           assertHeld();
-          const renewed = await coordination.renewArchiveJob(
-            id,
-            reservationTtlMs,
-          );
+          const renewed = await renewCurrent();
           if (released || signal.aborted) return;
           assertHeld();
           if (!renewed) {
@@ -182,28 +228,54 @@ export function coordinatedArchiveJobs(
           schedule(startedAt);
         } catch {
           if (released || signal.aborted) return;
-          renewal = setTimeout(() => void renew(), retryMs).unref();
+          scheduleRenewal(retryMs);
           retryMs = Math.min(retryMs * 2, 5_000);
         }
       }
 
-      function schedule(startedAt: number): void {
+      function scheduleRenewal(delay: number): void {
+        renewal = setTimeout(
+          () => {
+            renewing = renew().finally(() => {
+              renewing = undefined;
+            });
+          },
+          Math.max(0, delay),
+        ).unref();
+      }
+
+      async function pauseRenewal(): Promise<void> {
+        clearTimeout(renewal);
+        await renewing;
+        clearTimeout(renewal);
+      }
+
+      function resumeRenewal(): void {
+        if (!released && !signal.aborted)
+          scheduleRenewal(
+            confirmedUntil - reservationTtlMs + renewalMs - performance.now(),
+          );
+      }
+
+      function setExpiry(startedAt: number): boolean {
         // PostgreSQL can start the lease before its answer reaches this server.
         confirmedUntil = startedAt + reservationTtlMs;
         const elapsed = performance.now() - startedAt;
         if (elapsed >= reservationTtlMs) {
           abortLease();
-          return;
+          return false;
         }
         clearTimeout(expiry);
         expiry = setTimeout(
           abortLease,
           Math.ceil(reservationTtlMs - elapsed),
         ).unref();
-        renewal = setTimeout(
-          () => void renew(),
-          Math.max(0, renewalMs - elapsed),
-        ).unref();
+        return true;
+      }
+
+      function schedule(startedAt: number): void {
+        if (setExpiry(startedAt))
+          scheduleRenewal(renewalMs - (performance.now() - startedAt));
       }
 
       schedule(requestedAt);
@@ -213,12 +285,49 @@ export function coordinatedArchiveJobs(
         signal,
         assertHeld,
         lost,
-        clean: (run) => coordination.cleanArchiveJob(id, accountId, run),
-        release: async () => {
+        async withFence(run) {
+          assertHeld();
+          // A renewal from another session waits for this transaction's lock.
+          await pauseRenewal();
+          const priorExpiry = confirmedUntil;
+          try {
+            assertHeld();
+            await coordination.withArchiveJobFence(
+              { id, lost },
+              accountId,
+              async (connection) => {
+                const assertFenced = () => {
+                  if (connection.signal.aborted) lost();
+                  assertHeld();
+                };
+                assertFenced();
+                renewCurrent = () => connection.renew(databaseTtlMs);
+                resumeRenewal();
+                try {
+                  await run(assertFenced, connection.finishDelete);
+                } finally {
+                  await pauseRenewal();
+                  renewCurrent = renewReservation;
+                }
+                assertFenced();
+              },
+            );
+          } catch (error) {
+            if (!released && !signal.aborted && confirmedUntil !== priorExpiry)
+              setExpiry(priorExpiry - reservationTtlMs);
+            throw error;
+          } finally {
+            resumeRenewal();
+          }
+        },
+        release: async (unconfirmed) => {
           if (released) return;
           released = true;
           stopTimers();
-          await coordination.releaseArchiveJob(id);
+          const release = () => coordination.releaseArchiveJob(id);
+          if (unconfirmed)
+            unconfirmed.recover?.({ renew: renewReservation, release });
+          else await release();
         },
       };
     },
@@ -234,9 +343,10 @@ export function reserveArchiveJob(
   reply: FastifyReply,
   accountId: string,
   diskBytes: number,
+  recoveryMs?: number,
 ): Promise<ArchiveJobLease> {
   return withArchiveJobRetryAfter(reply, () =>
-    jobs.reserve(accountId, diskBytes),
+    jobs.reserve(accountId, diskBytes, recoveryMs),
   );
 }
 

@@ -7,26 +7,47 @@
  * adapter. The reclaim of `attachments.ts` takes the row of an abandoned
  * upload after the same day, so the two agree about what is abandoned.
  */
-import { stagingPrefix } from './keys.ts';
+import {
+  importIntakeFromKey,
+  stagingPrefix,
+  uploadMarkerSuffix,
+} from './keys.ts';
 import type { ObjectStore } from './port.ts';
 
 export type ArchiveDelete = {
   readonly key: string;
   readonly action: 'object' | 'session' | 'marker';
   readonly sessionId?: string | null;
+  readonly retirementObservedAt?: Date;
+  readonly retirementDeleteStarted?: true;
+};
+
+export type ArchiveIntakeCandidate = {
+  readonly accountId: string;
+  readonly workspaceId: string;
+  readonly importId: string;
+  readonly observedAt: Date;
+  readonly activityReadFailed?: true;
+  readonly activityVerified?: true;
 };
 
 export async function deleteArchiveObject(
   store: ObjectStore,
   { key, action, sessionId }: ArchiveDelete,
+  signal?: AbortSignal,
 ): Promise<void> {
+  signal?.throwIfAborted();
   switch (action) {
     case 'object':
-      return store.remove(key);
+      return signal ? store.remove(key, signal) : store.remove(key);
     case 'session':
-      return store.abortUploadSession(key, sessionId ?? null);
+      return signal
+        ? store.abortUploadSession(key, sessionId ?? null, signal)
+        : store.abortUploadSession(key, sessionId ?? null);
     case 'marker':
-      return store.removeUploadMarker(key);
+      return signal
+        ? store.removeUploadMarker(key, signal)
+        : store.removeUploadMarker(key);
   }
 }
 
@@ -43,17 +64,40 @@ export type StaleObjectsRemoved = {
 export async function removeStaleObjects(
   store: ObjectStore,
   now: Date,
+  deferArchiveIntakes = false,
+  signal?: AbortSignal,
 ): Promise<StaleObjectsRemoved> {
   const cutoff = now.getTime() - stagingLifetimeMs;
   // Each list is read whole before the first removal, so a store that pages
   // its list never skips an entry that a removal moved.
   const uploads: string[] = [];
-  for await (const upload of store.listUploads(stagingPrefix))
-    if (upload.startedAt.getTime() < cutoff) uploads.push(upload.key);
-  for (const key of uploads) await store.abortUpload(key);
+  for await (const upload of store.listUploads(stagingPrefix, signal)) {
+    signal?.throwIfAborted();
+    if (
+      upload.startedAt.getTime() < cutoff &&
+      (!deferArchiveIntakes || importIntakeFromKey(upload.key) === null)
+    )
+      uploads.push(upload.key);
+  }
+  for (const key of uploads) {
+    signal?.throwIfAborted();
+    await store.abortUpload(key, signal);
+  }
   const objects: string[] = [];
-  for await (const item of store.list(stagingPrefix))
-    if (item.modifiedAt.getTime() < cutoff) objects.push(item.key);
-  for (const key of objects) await store.remove(key);
+  for await (const item of store.list(stagingPrefix, signal)) {
+    signal?.throwIfAborted();
+    const key = item.key.endsWith(uploadMarkerSuffix)
+      ? item.key.slice(0, -uploadMarkerSuffix.length)
+      : item.key;
+    if (
+      item.modifiedAt.getTime() < cutoff &&
+      (!deferArchiveIntakes || importIntakeFromKey(key) === null)
+    )
+      objects.push(item.key);
+  }
+  for (const key of objects) {
+    signal?.throwIfAborted();
+    await store.remove(key, signal);
+  }
   return { objects: objects.length, uploads: uploads.length };
 }

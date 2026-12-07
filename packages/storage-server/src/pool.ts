@@ -125,6 +125,22 @@ export async function restoreQueryWorkload(
   if (previous !== undefined) await applyQueryLimits(client, previous, local);
 }
 
+export async function setQueryDeadline(
+  client: pg.PoolClient,
+  expiresAt: number,
+): Promise<void> {
+  const remaining = Math.ceil(expiresAt - performance.now());
+  if (remaining <= 0) throw new Error('The database query deadline passed.');
+  await applyQueryLimits(
+    client,
+    {
+      lockTimeoutMs: Math.max(1, remaining - 1),
+      statementTimeoutMs: remaining,
+    },
+    true,
+  );
+}
+
 async function applyQueryLimits(
   client: pg.PoolClient,
   limits: ServerQueryLimits,

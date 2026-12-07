@@ -8,6 +8,8 @@ delete:
     hold the storage of the server for a day. An import that is not there,
     or that another account started, answers removed as well, so a second
     call changes nothing.
+    An active archive job for the account causes this operation to return 429
+    with Retry-After. The upload stays available for completion.
   tags:
     - files
   parameters:
@@ -25,5 +27,9 @@ delete:
       $ref: '../components/responses/Forbidden.yaml'
     '423':
       $ref: '../components/responses/AccountLocked.yaml'
+    '429':
+      $ref: '../components/responses/RateLimited.yaml'
     '500':
       $ref: '../components/responses/ServerError.yaml'
+    '503':
+      $ref: '../components/responses/ServiceBusy.yaml'

@@ -455,9 +455,25 @@ export class StorageFullError extends Error {
  * (record 0170). The detail states how many files came in.
  */
 export class ImportIncompleteError extends Error {
-  constructor(detail: string) {
+  readonly code: 'import_incomplete' | 'storage_unavailable';
+
+  constructor(
+    detail: string,
+    code: ImportIncompleteError['code'] = 'import_incomplete',
+  ) {
     super(detail);
     this.name = 'ImportIncompleteError';
+    this.code = code;
+  }
+}
+
+export class ImportStateError extends Error {
+  readonly reason: 'import_retained' | 'import_replaced' | 'import_closed';
+
+  constructor(cause: unknown, reason: ImportStateError['reason']) {
+    super('The server knows the state of the import archive.', { cause });
+    this.name = 'ImportStateError';
+    this.reason = reason;
   }
 }
 
@@ -934,6 +950,8 @@ export function classifyError(error: unknown): {
   limit?: UsageLimit;
   freePlaces?: number;
 } {
+  if (error instanceof ImportStateError)
+    return { ...classifyError(error.cause), reason: error.reason };
   if (error instanceof LegalDocumentUnfinishedError)
     return {
       status: 422,
@@ -1157,8 +1175,9 @@ export function classifyError(error: unknown): {
   if (error instanceof ImportIncompleteError)
     return {
       status: 503,
-      code: 'import_incomplete',
+      code: error.code,
       detail: error.message,
+      reason: 'import_retained',
       issues: [],
     };
   if (error instanceof ArchiveCommitUnknownError)

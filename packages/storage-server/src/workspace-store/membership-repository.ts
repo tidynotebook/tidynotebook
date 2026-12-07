@@ -11,7 +11,7 @@ import type { RepositoryContext } from './context.ts';
 
 /** Builds the membership slice of the port over one open transaction. */
 export function membershipRepository(
-  context: RepositoryContext,
+  context: Pick<RepositoryContext, 'db' | 'workspaceId'>,
 ): Pick<WorkspaceTransaction, 'role'> {
   const { db, workspaceId } = context;
   return {

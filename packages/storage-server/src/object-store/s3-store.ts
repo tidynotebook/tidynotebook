@@ -40,12 +40,18 @@ import {
   PutObjectCommand,
   S3Client,
   S3ServiceException,
+  type Part,
   UploadPartCommand,
 } from '@aws-sdk/client-s3';
 import { createHash, randomUUID } from 'node:crypto';
 import { s3CallKind, type ObjectCallCounter } from './calls.ts';
 import { exactLength } from './exact-length.ts';
-import { isObjectKey, isObjectPrefix, probeKey } from './keys.ts';
+import {
+  isObjectKey,
+  isObjectPrefix,
+  probeKey,
+  uploadMarkerSuffix,
+} from './keys.ts';
 import { createWriteProbe } from './write-probe.ts';
 import type {
   ObjectStore,
@@ -106,7 +112,6 @@ const silentLogger = {
 };
 
 /** The suffix of the marker of an open upload. */
-const uploadMarker = '.upload';
 
 function multipartTag(parts: readonly StoredPart[]): string | null {
   const digest = createHash('md5');
@@ -153,7 +158,7 @@ function isMissing(error: unknown): boolean {
   );
 }
 
-const temporaryReadCodes = new Set([
+const temporaryObjectCodes = new Set([
   'EAGAIN',
   'EBUSY',
   'ECONNABORTED',
@@ -184,7 +189,7 @@ const temporaryS3Names = new Set([
   'ServiceUnavailableException',
 ]);
 
-export function isTemporaryObjectReadError(error: unknown): boolean {
+export function isTemporaryObjectError(error: unknown): boolean {
   if (error instanceof S3ServiceException) {
     const status = error.$metadata.httpStatusCode ?? 0;
     return (
@@ -200,7 +205,7 @@ export function isTemporaryObjectReadError(error: unknown): boolean {
     (error.name === 'TimeoutError' ||
       ('code' in error &&
         typeof error.code === 'string' &&
-        temporaryReadCodes.has(error.code)))
+        temporaryObjectCodes.has(error.code)))
   );
 }
 
@@ -304,7 +309,7 @@ export function openS3ObjectStore(
     let text: string;
     try {
       const answer = await client.send(
-        new GetObjectCommand({ Bucket, Key: `${key}${uploadMarker}` }),
+        new GetObjectCommand({ Bucket, Key: `${key}${uploadMarkerSuffix}` }),
         signal && { abortSignal: signal },
       );
       if (signal && answer.Body instanceof Readable)
@@ -328,7 +333,12 @@ export function openS3ObjectStore(
     return (await markerOf(key, signal))?.uploadId ?? null;
   }
 
-  async function abortSession(key: string, uploadId: string): Promise<void> {
+  async function abortSession(
+    key: string,
+    uploadId: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    signal?.throwIfAborted();
     try {
       await client.send(
         new AbortMultipartUploadCommand({
@@ -336,6 +346,7 @@ export function openS3ObjectStore(
           Key: key,
           UploadId: uploadId,
         }),
+        signal && { abortSignal: signal },
       );
     } catch (error) {
       if (!isMissing(error)) throw error;
@@ -346,22 +357,21 @@ export function openS3ObjectStore(
     key: string,
     signal?: AbortSignal,
   ): Promise<void> {
+    signal?.throwIfAborted();
     await client.send(
       new DeleteObjectCommand({
         Bucket,
-        Key: `${checkedKey(key)}${uploadMarker}`,
+        Key: `${checkedKey(key)}${uploadMarkerSuffix}`,
       }),
       signal && { abortSignal: signal },
     );
   }
 
-  /** Every part of one open upload, with the tag that completes it. */
-  async function partsOf(
+  async function* uploadParts(
     key: string,
     uploadId: string,
     signal?: AbortSignal,
-  ): Promise<readonly StoredPart[]> {
-    const parts: StoredPart[] = [];
+  ): AsyncGenerator<Part> {
     let marker: string | undefined;
     for (;;) {
       const page = await client.send(
@@ -373,28 +383,43 @@ export function openS3ObjectStore(
         }),
         signal && { abortSignal: signal },
       );
-      for (const part of page.Parts ?? [])
-        if (part.PartNumber !== undefined && part.ETag !== undefined)
-          parts.push({
-            partNumber: part.PartNumber,
-            size: part.Size ?? 0,
-            tag: part.ETag,
-          });
-      if (page.IsTruncated !== true)
-        return parts.sort((a, b) => a.partNumber - b.partNumber);
+      yield* page.Parts ?? [];
+      if (page.IsTruncated !== true) return;
       marker = page.NextPartNumberMarker;
     }
   }
 
-  async function* objectsUnder(prefix: string): AsyncGenerator<StoredObject> {
+  /** Every part of one open upload, with the tag that completes it. */
+  async function partsOf(
+    key: string,
+    uploadId: string,
+    signal?: AbortSignal,
+  ): Promise<readonly StoredPart[]> {
+    const parts: StoredPart[] = [];
+    for await (const part of uploadParts(key, uploadId, signal))
+      if (part.PartNumber !== undefined && part.ETag !== undefined)
+        parts.push({
+          partNumber: part.PartNumber,
+          size: part.Size ?? 0,
+          tag: part.ETag,
+        });
+    return parts.sort((a, b) => a.partNumber - b.partNumber);
+  }
+
+  async function* objectsUnder(
+    prefix: string,
+    signal?: AbortSignal,
+  ): AsyncGenerator<StoredObject> {
     let token: string | undefined;
     for (;;) {
+      signal?.throwIfAborted();
       const page = await client.send(
         new ListObjectsV2Command({
           Bucket,
           Prefix: prefix,
           ContinuationToken: token,
         }),
+        signal && { abortSignal: signal },
       );
       for (const item of page.Contents ?? [])
         if (item.Key !== undefined)
@@ -457,6 +482,25 @@ export function openS3ObjectStore(
     }
   }
 
+  async function lastUploadPartActivity(
+    key: string,
+    signal?: AbortSignal,
+  ): Promise<Date | null> {
+    const uploadId = await uploadIdOf(checkedKey(key), signal);
+    if (uploadId === null) return null;
+    let latest: Date | null = null;
+    try {
+      for await (const { LastModified } of uploadParts(key, uploadId, signal)) {
+        if (LastModified === undefined)
+          throw new Error('An upload part has no modification time.');
+        if (latest === null || LastModified > latest) latest = LastModified;
+      }
+    } catch (error) {
+      if (!isMissing(error)) throw error;
+    }
+    return latest;
+  }
+
   return {
     kind: 's3',
 
@@ -504,9 +548,11 @@ export function openS3ObjectStore(
       return true;
     },
 
-    async remove(key) {
+    async remove(key, signal) {
+      signal?.throwIfAborted();
       await client.send(
         new DeleteObjectCommand({ Bucket, Key: checkedKey(key) }),
+        signal && { abortSignal: signal },
       );
     },
 
@@ -522,8 +568,8 @@ export function openS3ObjectStore(
       await removeKeys(batch);
     },
 
-    list(prefix) {
-      return objectsUnder(checkedPrefix(prefix));
+    list(prefix, signal) {
+      return objectsUnder(checkedPrefix(prefix), signal);
     },
 
     async declaredSize(key) {
@@ -542,7 +588,7 @@ export function openS3ObjectStore(
         await client.send(
           new PutObjectCommand({
             Bucket,
-            Key: `${key}${uploadMarker}`,
+            Key: `${key}${uploadMarkerSuffix}`,
             Body: marker,
             ContentLength: Buffer.byteLength(marker),
           }),
@@ -678,28 +724,36 @@ export function openS3ObjectStore(
       return 'completed';
     },
 
-    async abortUpload(key) {
-      const uploadId = await uploadIdOf(checkedKey(key));
-      if (uploadId !== null) await abortSession(key, uploadId);
-      await removeUploadMarker(key);
+    async abortUpload(key, signal) {
+      signal?.throwIfAborted();
+      const uploadId = await uploadIdOf(checkedKey(key), signal);
+      if (uploadId !== null) await abortSession(key, uploadId, signal);
+      await removeUploadMarker(key, signal);
     },
 
     uploadSession: (key, signal) => uploadIdOf(checkedKey(key), signal),
 
-    async abortUploadSession(key, sessionId) {
-      if (sessionId !== null) await abortSession(checkedKey(key), sessionId);
+    async abortUploadSession(key, sessionId, signal) {
+      checkedKey(key);
+      signal?.throwIfAborted();
+      const uploadId = sessionId ?? (await uploadIdOf(key, signal));
+      if (uploadId !== null) await abortSession(key, uploadId, signal);
+      if (sessionId === null) await removeUploadMarker(key, signal);
     },
 
     removeUploadMarker,
 
-    async *listUploads(prefix): AsyncGenerator<PendingUpload> {
-      for await (const item of objectsUnder(checkedPrefix(prefix)))
-        if (item.key.endsWith(uploadMarker))
+    async *listUploads(prefix, signal): AsyncGenerator<PendingUpload> {
+      for await (const item of objectsUnder(checkedPrefix(prefix), signal))
+        if (item.key.endsWith(uploadMarkerSuffix))
           yield {
-            key: item.key.slice(0, -uploadMarker.length),
+            key: item.key.slice(0, -uploadMarkerSuffix.length),
             startedAt: item.modifiedAt,
           };
     },
+
+    lastUploadActivity: lastUploadPartActivity,
+    lastUploadPartActivity,
 
     probe,
 

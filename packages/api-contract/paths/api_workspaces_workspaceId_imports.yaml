@@ -10,7 +10,8 @@ post:
     against the bound of one archive, up to 4 GiB without ZIP64, so a
     zip file that is too large is refused before a part is sent. An account
     has one open import: a start removes every earlier import of the
-    account that is still open. When the server keeps the parts on its own
+    account that is still open. An active archive job for the account causes
+    the start to return 429 with Retry-After. When the server keeps the parts on its own
     disk, a size that its free space cannot hold answers 507 storage_full.
     Any server instance of the installation takes the next request of the
     upload. An upload that nobody completes is removed after one day.

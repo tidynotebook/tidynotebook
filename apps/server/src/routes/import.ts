@@ -54,9 +54,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, statfs, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { addAbortSignal, finished, PassThrough, Readable } from 'node:stream';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
   attachmentMediaTypeOf,
+  authorize,
   commitChangeset,
   createAttachmentChangeset,
   createFileChangeset,
@@ -86,26 +87,32 @@ import {
   ArchiveCommitUnknownError,
   BodyLengthError,
   deleteArchiveObject,
+  importAttachmentKey,
+  importIntakeFromKey,
   importKey,
   importAttemptKey,
   importAttemptPrefix,
-  isTemporaryObjectReadError,
+  isTemporaryObjectError,
   markdownLimitCode,
   writeChargeBytes,
+  type ArchiveDeleteClaim,
   type AttachmentStore,
   type ArchiveDelete,
   type ObjectStore,
 } from '@notesapp/storage-server';
 import { requireActor } from '../auth/actor.ts';
 import { inspectImage } from '../jobs/inspect-image.ts';
+import { drainArchiveDeletes } from '../jobs/object-cleanup.ts';
 import { watchBodyIdle } from '../plugins/body-idle-timeout.ts';
 import {
+  ArchiveJobLeaseLostError,
   ArchiveRefusedError,
   classifyError,
   DomainProblemError,
   ForbiddenError,
   ImportIncompleteError,
   ImportNoteRefusedError,
+  ImportStateError,
   InvalidContentError,
   NotFoundError,
   PayloadTooLargeError,
@@ -207,8 +214,10 @@ async function checkBodyRoom(
   bodyBytes: number,
   otherJobBytes: number,
 ): Promise<void> {
-  await mkdir(folder, { recursive: true });
-  const volume = await statfs(folder);
+  const volume = await withImportStorage(async () => {
+    await mkdir(folder, { recursive: true });
+    return statfs(folder);
+  });
   const refusal = bodyRoomRefusal(
     statedBytes,
     bodyBytes,
@@ -334,7 +343,7 @@ async function importAttachment(
   context: ImportContext,
   checkpoint?: ImportCheckpoint,
 ): Promise<void> {
-  const { actor, workspaceId, attachments, lease } = context;
+  const { actor, workspaceId, attachments, lease, store, importId } = context;
   const bytes = await readArchiveEntry(source, image.entry);
   const digest = createHash('sha256').update(bytes).digest('hex');
   if (digest !== image.digest)
@@ -342,34 +351,65 @@ async function importAttachment(
       'Tidy Notebook: an image of the import changed in its file.',
     );
   const objectId = randomUUID();
-  lease.assertHeld();
-  await attachments.stageAttachmentBytes(
+  const key = importAttachmentKey(
+    workspaceId,
+    actor.accountId,
+    importId,
+    lease.id,
     objectId,
-    addAbortSignal(lease.signal, Readable.from([bytes])),
-    bytes.length,
   );
-  await attachments.saveTemporaryAttachment(
+  const entry = { key, action: 'object' } as const;
+  await store.transact(
     actor,
     workspaceId,
-    {
-      id: objectId,
-      digest,
-      size: BigInt(bytes.length),
-      mediaType: image.mediaType,
-      width: image.width,
-      height: image.height,
-    },
-    lease,
+    (tx) =>
+      tx.archiveImports().queueAttemptDelete(importId, lease.id, objectId),
+    { archiveFence: lease },
   );
-  const finalized = await attachments.finalizeAttachmentObject(
-    actor,
-    workspaceId,
-    objectId,
-    digest,
-    lease,
-  );
-  if (!finalized.ok)
-    throw new InvalidContentError('The imported image did not finalize.');
+  let written = false;
+  try {
+    lease.assertHeld();
+    await withImportStorage(() =>
+      attachments.objects.write(
+        key,
+        addAbortSignal(lease.signal, Readable.from([bytes])),
+        bytes.length,
+      ),
+    );
+    written = true;
+    await attachments.saveTemporaryAttachment(
+      actor,
+      workspaceId,
+      {
+        id: objectId,
+        digest,
+        size: BigInt(bytes.length),
+        mediaType: image.mediaType,
+        width: image.width,
+        height: image.height,
+      },
+      lease,
+    );
+    const finalized = await withImportStorage(() =>
+      attachments.finalizeAttachmentObject(
+        actor,
+        workspaceId,
+        objectId,
+        digest,
+        {
+          importId,
+          fence: lease,
+        },
+      ),
+    );
+    if (!finalized.ok)
+      throw new InvalidContentError('The imported image did not finalize.');
+  } catch (error) {
+    // An unconfirmed write can appear after immediate cleanup.
+    await context.runDelete(entry, written);
+    throw error;
+  }
+  await context.acknowledge(entry);
   const input = createAttachmentChangeset({
     workspaceId,
     fileId: randomUUID(),
@@ -597,6 +637,9 @@ type ImportContext = {
   readonly store: WorkspaceStore;
   readonly attachments: AttachmentStore;
   readonly lease: ArchiveJobLease;
+  readonly importId: string;
+  readonly runDelete: (entry: ArchiveDelete, confirm: boolean) => Promise<void>;
+  readonly acknowledge: (entry: ArchiveDelete) => Promise<void>;
   /** The folder of the files of this request, from `scratch.ts`. */
   readonly scratch: string;
 };
@@ -756,35 +799,21 @@ async function checkArchive(
   };
 }
 
-/** The phrase of a count of files, for example `1 file` and `3 files`. */
-function filePhrase(count: number): string {
-  return count === 1 ? '1 file' : `${String(count)} files`;
-}
-
-function incompleteImport({
-  files,
-  total,
-}: Pick<ArchiveImportProgress, 'files' | 'total'>): ImportIncompleteError {
-  return new ImportIncompleteError(
-    `${filePhrase(files)} of ${String(total)} came in before the import stopped, and they stay in the workspace. Import a zip file of the other files to finish.`,
-  );
-}
-
-/**
- * Commits a checked archive, and names what came in when the service stops
- * it on the way.
- */
+/** Commits a checked archive with a checkpoint in each changeset. */
 async function commitArchive(
   source: ArchiveSource,
   plan: ImportPlan,
   context: ImportContext,
-  intake?: { readonly id: string; readonly digest: string },
+  intake: {
+    readonly id: string;
+    readonly digest: string;
+    readonly legacy: boolean;
+  },
 ): Promise<ArchiveImportResult> {
   const { result } = plan;
   const total = result.notes + result.attachments;
   const { store, lease, actor, workspaceId } = context;
   if (total === 0) {
-    if (intake === undefined) return result;
     try {
       await store.transact(
         actor,
@@ -805,14 +834,12 @@ async function commitArchive(
     return result;
   }
   let done = plan.committed;
-  function checkpoint(batchSize: number): ImportCheckpoint | undefined {
-    if (intake === undefined) return undefined;
+  function checkpoint(batchSize: number): ImportCheckpoint {
     const { id, digest } = intake;
     const files = done + batchSize;
     const base = { id, previousFiles: done, archiveDigest: digest };
-    return files === total
-      ? { ...base, result }
-      : { ...base, progress: { files, total, digest } };
+    if (files < total) return { ...base, progress: { files, total, digest } };
+    return { ...base, result };
   }
   try {
     for (const batch of noteBatches(plan.notes)) {
@@ -832,13 +859,25 @@ async function commitArchive(
       done += 1;
     }
   } catch (error) {
+    if (error instanceof ArchiveCommitUnknownError) throw error;
+    const refusal = classifyError(
+      importStorageFailure(
+        error instanceof ArchiveSourceReadError ? error.cause : error,
+      ),
+    );
     if (
-      intake !== undefined ||
-      done === 0 ||
-      error instanceof ArchiveCommitUnknownError
+      done > 0 &&
+      (refusal.code === 'storage_unavailable' ||
+        refusal.code === 'internal_error' ||
+        (intake.legacy && refusal.status < 500))
     )
-      throw error;
-    throw incompleteImport({ files: done, total });
+      throw new ImportIncompleteError(
+        `${String(done)} of ${String(total)} files were saved. ${refusal.detail} Retry this import to continue from the saved files.`,
+        refusal.code === 'storage_unavailable'
+          ? refusal.code
+          : 'import_incomplete',
+      );
+    throw error;
   }
   return result;
 }
@@ -882,28 +921,172 @@ async function checkStoreRoom(
   attachments: AttachmentStore,
   bytes: number,
 ): Promise<void> {
-  const room = await attachments.objects.room();
+  const room = await withImportStorage(() => attachments.objects.room());
   if (room !== null && room - archiveDiskReserveBytes < bytes) throw noRoom();
 }
 
-/**
- * Removes every open import of an account and the archive of every
- * completion of it that a refusal stopped, so one account holds the room of
- * one import at most.
- */
-async function removeAccountImports(
+async function checkImportStartRoom(
   attachments: AttachmentStore,
-  accountId: string,
+  bytes: number,
+  jobs: ArchiveJobs,
+  reportFailure: () => void,
 ): Promise<void> {
+  try {
+    await checkStoreRoom(attachments, bytes);
+  } catch (error) {
+    if (!(error instanceof StorageFullError)) throw error;
+    const budgetMs = 2_000;
+    const signal = AbortSignal.timeout(budgetMs);
+    await jobs
+      .runObjectCleanup(
+        () =>
+          drainArchiveDeletes(attachments.objects, jobs, {
+            now: new Date(),
+            budgetMs,
+            signal,
+            maxEntries: 16,
+            reportFailure,
+          }),
+        undefined,
+        signal,
+      )
+      .catch(reportFailure);
+    await checkStoreRoom(attachments, bytes);
+  }
+}
+
+async function retireAccountImports(
+  store: WorkspaceStore,
+  objects: ObjectStore,
+  jobs: ArchiveJobs,
+  actor: Actor,
+  lease: ArchiveJobLease,
+): Promise<readonly { key: string; attemptPrefix: string }[]> {
+  const { accountId } = actor;
   const prefix = accountImportPrefix(accountId);
-  const uploads: string[] = [];
-  for await (const upload of attachments.objects.listUploads(prefix))
-    uploads.push(upload.key);
-  for (const key of uploads) await attachments.objects.abortUpload(key);
+  const keys = new Set<string>();
+  lease.assertHeld();
+  for await (const upload of objects.listUploads(prefix)) {
+    lease.assertHeld();
+    keys.add(upload.key);
+  }
+  for await (const item of objects.list(prefix)) {
+    lease.assertHeld();
+    keys.add(item.key);
+  }
+  const retired: { key: string; attemptPrefix: string }[] = [];
+  for (const key of keys) {
+    const intake = importIntakeFromKey(key);
+    if (intake === null || intake.accountId !== accountId) continue;
+    const { workspaceId, importId } = intake;
+    lease.assertHeld();
+    const sessionId = await objects.uploadSession(key, lease.signal);
+    let closed = false;
+    if (
+      actor.grants.some(
+        (grant) =>
+          grant.workspaceId === workspaceId && grant.actions.includes('write'),
+      )
+    ) {
+      try {
+        await store.transact(
+          actor,
+          workspaceId,
+          (tx) => tx.archiveImports().retire(importId, sessionId),
+          { archiveFence: lease },
+        );
+        closed = true;
+      } catch (error) {
+        const { status } = classifyError(error);
+        if (status !== 403 && status !== 404 && status !== 423) throw error;
+      }
+    }
+    if (
+      !closed &&
+      !(await jobs.queueOrphanedArchiveIntake(
+        accountId,
+        workspaceId,
+        importId,
+        lease.id,
+        sessionId,
+      ))
+    )
+      continue;
+    retired.push({
+      key,
+      attemptPrefix: importAttemptPrefix(workspaceId, accountId, importId),
+    });
+  }
+  return retired;
+}
+
+async function removeImportObjects(
+  objects: ObjectStore,
+  jobs: ArchiveJobs,
+  prefix: string,
+  signal: AbortSignal,
+  assertHeld: () => void,
+): Promise<void> {
+  assertHeld();
   const joined: string[] = [];
-  for await (const item of attachments.objects.list(prefix))
+  for await (const item of objects.list(prefix, signal)) {
+    assertHeld();
     joined.push(item.key);
-  for (const key of joined) await attachments.objects.remove(key);
+  }
+  for (const key of joined) {
+    assertHeld();
+    await jobs.withArchiveDeleteClaim(key, signal, async (claim) => {
+      await objects.remove(key, claim.signal);
+      return true;
+    });
+  }
+}
+
+function archiveDeleteDeadline(claim: ArchiveDeleteClaim) {
+  const budgetMs = 2_000;
+  return {
+    signal: AbortSignal.any([claim.signal, AbortSignal.timeout(budgetMs)]),
+    expiresAt: performance.now() + budgetMs,
+    claim,
+  };
+}
+
+async function removeRetiredIntake(
+  objects: ObjectStore,
+  jobs: ArchiveJobs,
+  key: string,
+  signal: AbortSignal,
+  checkStorage = false,
+): Promise<void> {
+  await jobs.withArchiveDeleteClaim(key, signal, async (claim) => {
+    const sessionId = await jobs.readArchiveDeleteSession(
+      archiveDeleteDeadline(claim),
+    );
+    claim.assertHeld();
+    if (sessionId !== null || !checkStorage) {
+      await objects.abortUploadSession(key, sessionId, claim.signal);
+      claim.assertHeld();
+      await objects.removeUploadMarker(key, claim.signal);
+    } else {
+      if (
+        (await objects.declaredSize(key)) === null &&
+        (await objects.size(key, claim.signal)) === null
+      )
+        return true;
+      // A legacy session has only a marker. This operation reads it and
+      // aborts the session before it removes the marker.
+      claim.assertHeld();
+      await objects.abortUpload(key, claim.signal);
+    }
+    claim.assertHeld();
+    await objects.remove(key, claim.signal);
+    for (const action of ['session', 'marker', 'object'] as const)
+      await jobs.finishArchiveDelete(
+        { key, action },
+        archiveDeleteDeadline(claim),
+      );
+    return true;
+  });
 }
 
 /** The answer to a part or a completion of an import that is not there. */
@@ -921,7 +1104,7 @@ function partsRefused(): ArchiveRefusedError {
   );
 }
 
-async function readImportStorage<T>(run: () => Promise<T>): Promise<T> {
+async function withImportStorage<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
@@ -930,10 +1113,10 @@ async function readImportStorage<T>(run: () => Promise<T>): Promise<T> {
 }
 
 function importStorageFailure(error: unknown): unknown {
-  return isTemporaryObjectReadError(error)
+  return isTemporaryObjectError(error)
     ? new OperationalError(
         'unavailable',
-        'The archive object is temporarily unavailable.',
+        'The object store is temporarily unavailable.',
       )
     : error;
 }
@@ -946,16 +1129,15 @@ async function joinImportUpload(
   upload: ArchiveImportUpload | null,
   record:
     ((parts: readonly ArchiveImportPart[] | null) => Promise<void>) | undefined,
-  rejectCorrupt: () => never,
 ): Promise<void> {
   const { signal } = lease;
   const previousParts = [...(upload?.previousParts ?? [])];
   let parts =
     upload === null
-      ? await readImportStorage(() => objects.listParts(key, signal))
+      ? await withImportStorage(() => objects.listParts(key, signal))
       : upload.parts;
   if (parts === null) {
-    const joined = await readImportStorage(() => objects.size(key, signal));
+    const joined = await withImportStorage(() => objects.size(key, signal));
     if (joined === null) throw noImport();
     if (joined !== size) throw partsRefused();
     if (upload === null) await record?.(null);
@@ -968,7 +1150,7 @@ async function joinImportUpload(
     const expected = parts;
     await record?.(expected);
     lease.assertHeld();
-    const joined = await readImportStorage(() =>
+    const joined = await withImportStorage(() =>
       objects.completeUpload(key, expected, signal, {
         legacy: record === undefined,
         previousParts,
@@ -976,11 +1158,11 @@ async function joinImportUpload(
     );
     if (joined === 'completed') return;
     if (joined === 'missing') throw noImport();
-    if (joined === 'corrupt') rejectCorrupt();
+    if (joined === 'corrupt') throw partsRefused();
     if (record === undefined) throw partsRefused();
     // A previous request can still publish the intake after its response
     // timed out. Retain its manifest while retrying with replacement parts.
-    const refreshed = await readImportStorage(() =>
+    const refreshed = await withImportStorage(() =>
       objects.listParts(key, signal),
     );
     if (refreshed !== null) {
@@ -1050,7 +1232,10 @@ async function receivePart(
     // The write ends before the answer, so a stopped part leaves no file.
     await written.catch(() => undefined);
     if (error instanceof RequestTimeoutError) throw error;
-    if (error instanceof BodyLengthError || request.raw.destroyed)
+    if (
+      error instanceof BodyLengthError ||
+      (request.raw.destroyed && !request.raw.complete)
+    )
       throw new RequestTimeoutError(
         'The part ended before all its bytes came. Send the zip file again.',
       );
@@ -1083,24 +1268,148 @@ export function createImportHandlers(
   scratch: string,
   archiveIntakeV2: boolean,
 ): HandlerMap {
+  function closeImportIntake(
+    actor: Actor,
+    workspaceId: string,
+    importId: string,
+    lease: ArchiveJobLease,
+    preserveProgress: boolean,
+  ): Promise<boolean> {
+    return store.transact(
+      actor,
+      workspaceId,
+      async (tx) => {
+        const archive = tx.archiveImports();
+        if (preserveProgress) {
+          if (await archive.closeUnstarted(importId)) return true;
+          const { upload, result } = await archive.status(importId);
+          if (upload || result) return false;
+        }
+        // A v0.35.9 upload can exist in the object store without an upload row.
+        await archive.retire(importId, null);
+        return true;
+      },
+      { archiveFence: lease },
+    );
+  }
+
+  async function changeImportUpload(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    accountId: string,
+    run: (lease: ArchiveJobLease) => Promise<void>,
+  ): Promise<void> {
+    const lease = await reserveArchiveJob(jobs, reply, accountId, 0);
+    try {
+      await withImportStorage(() => run(lease));
+    } finally {
+      await lease.release().catch(() => {
+        request.log.warn(
+          'The server could not release the import reservation.',
+        );
+      });
+    }
+  }
+
   return {
     startWorkspaceImport: async (request, reply): Promise<HandlerResult> => {
       const { actor, workspaceId } = writer(request);
       const size = readCount(request.body, 'size');
       if (size > maxArchiveBytes) throw archiveTooLarge();
       const importId = randomUUID();
-      // The earlier imports of the account go first, so their room counts
-      // for this one. Two starts of one account on two processes run one
-      // after the other, so neither keeps an import that the other opened.
+      const { objects } = attachments;
+      const key = importKey(workspaceId, actor.accountId, importId);
+      const entry = { key, action: 'session' } as const;
       await withArchiveJobRetryAfter(reply, () =>
-        jobs.serializeImportStart(actor.accountId, async () => {
-          await removeAccountImports(attachments, actor.accountId);
-          await checkStoreRoom(attachments, size);
-          await attachments.objects.startUpload(
-            importKey(workspaceId, actor.accountId, importId),
-            size,
-          );
-        }),
+        jobs.serializeImportStart(actor.accountId, () =>
+          changeImportUpload(request, reply, actor.accountId, async (lease) => {
+            // A committed retirement keeps a successor from reopening a ZIP
+            // while an earlier delete is still in flight.
+            const retired = await retireAccountImports(
+              store,
+              objects,
+              jobs,
+              actor,
+              lease,
+            );
+            let queued = false;
+            let starting = false;
+            try {
+              await store.transact(
+                actor,
+                workspaceId,
+                (tx) =>
+                  tx.archiveImports().queueUploadDelete(importId, lease.id),
+                { archiveFence: lease },
+              );
+              queued = true;
+              for (const { key: prior, attemptPrefix } of retired) {
+                lease.assertHeld();
+                await removeRetiredIntake(objects, jobs, prior, lease.signal);
+                await removeImportObjects(
+                  objects,
+                  jobs,
+                  attemptPrefix,
+                  lease.signal,
+                  lease.assertHeld,
+                );
+              }
+              await checkImportStartRoom(attachments, size, jobs, () => {
+                request.log.warn(
+                  'The server could not finish archive storage cleanup.',
+                );
+              });
+              let sessionId: string | null = null;
+              await lease.withFence(async (assertHeld) => {
+                assertHeld();
+                starting = true;
+                await objects.startUpload(key, size);
+                sessionId = await objects.uploadSession(key, lease.signal);
+              });
+              lease.assertHeld();
+              // Workspace deletion and this confirmation use the same write lock.
+              // A delete that wins leaves the queued cleanup due.
+              const confirmed = await store.transact(
+                actor,
+                workspaceId,
+                async (tx) => {
+                  const role = await tx.role(actor.accountId);
+                  if (!role || !authorize(actor, workspaceId, role, 'write').ok)
+                    throw new ForbiddenError();
+                  return tx
+                    .archiveImports()
+                    .confirmUpload(importId, lease.id, sessionId);
+                },
+                { archiveFence: lease },
+              );
+              if (!confirmed) lease.lost();
+            } catch (error) {
+              if (starting) {
+                await jobs
+                  .withArchiveDeleteClaim(
+                    key,
+                    AbortSignal.timeout(2_000),
+                    async (claim) => {
+                      await deleteArchiveObject(objects, entry, claim.signal);
+                      return true;
+                    },
+                  )
+                  .catch(() => {
+                    request.log.warn(
+                      'The server could not remove the unconfirmed import upload.',
+                    );
+                  });
+              } else if (queued)
+                await jobs.finishArchiveDelete(entry).catch(() => undefined);
+              if (retired.length > 0)
+                throw new ImportStateError(
+                  importStorageFailure(error),
+                  'import_replaced',
+                );
+              throw error;
+            }
+          }),
+        ),
       );
       return {
         status: 201,
@@ -1133,9 +1442,24 @@ export function createImportHandlers(
           },
         ]);
       const key = importKey(workspaceId, actor.accountId, importId);
+      // Order the check with retirement and workspace deletion. The sender's
+      // stream stays outside the workspace write lock.
+      const assertOpen = (recordActivity = false) =>
+        store.transact(actor, workspaceId, async (tx) => {
+          const imports = tx.archiveImports();
+          const { upload, result } = await imports.status(importId);
+          if (upload?.closed || result) throw noImport();
+          const role = await tx.role(actor.accountId);
+          if (!role || !authorize(actor, workspaceId, role, 'write').ok)
+            throw new ForbiddenError();
+          if (recordActivity) await imports.recordPartActivity(importId);
+        });
+      await assertOpen();
       // A part holds the bytes of its place in the archive that the start
       // declared, and no part lies past that archive.
-      const declared = await attachments.objects.declaredSize(key);
+      const declared = await withImportStorage(() =>
+        attachments.objects.declaredSize(key),
+      );
       if (declared === null) throw noImport();
       const expected = importPartSize(declared, partNumber);
       if (expected === null)
@@ -1157,15 +1481,20 @@ export function createImportHandlers(
           },
         ]);
       await checkStoreRoom(attachments, stated);
-      const stored = await receivePart(
-        request,
-        attachments,
-        key,
-        partNumber,
-        stated,
-        limits.uploadIdleTimeoutMs,
+      await assertOpen(true);
+      const stored = await withImportStorage(() =>
+        receivePart(
+          request,
+          attachments,
+          key,
+          partNumber,
+          stated,
+          limits.uploadIdleTimeoutMs,
+        ),
       );
       if (!stored) throw noImport();
+      // Retirement can happen while the sender streams the body.
+      await assertOpen(true);
       return {
         status: 200,
         mediaType: 'application/json',
@@ -1201,7 +1530,7 @@ export function createImportHandlers(
       // An open upload states its parts. An upload that a refusal below
       // stopped after the join is one object of the store already.
       // The parts make the archive that the start declared, or nothing.
-      const size = await readImportStorage(
+      const size = await withImportStorage(
         async () =>
           (await attachments.objects.declaredSize(key)) ??
           (await attachments.objects.size(key)),
@@ -1214,11 +1543,42 @@ export function createImportHandlers(
         importId,
         lease.id,
       );
-      let copiedArchive = false;
+      const runDelete = async (
+        entry: ArchiveDelete,
+        confirm: boolean,
+      ): Promise<void> => {
+        try {
+          await jobs.withArchiveDeleteClaim(
+            entry.key,
+            AbortSignal.timeout(2_000),
+            async (claim) => {
+              await deleteArchiveObject(
+                attachments.objects,
+                entry,
+                claim.signal,
+              );
+              if (confirm)
+                await jobs.finishArchiveDelete(
+                  entry,
+                  archiveDeleteDeadline(claim),
+                );
+              return true;
+            },
+          );
+        } catch {
+          request.log.warn('The server could not remove an import object.');
+        }
+      };
+      const acknowledge = (entry: ArchiveDelete) =>
+        jobs.finishArchiveDelete(entry).catch(() => {
+          request.log.warn(
+            'The server could not confirm removal of an import object.',
+          );
+        });
       let startedCopy = false;
       let copySettled = false;
       let committed = false;
-      let terminal = false;
+      let closedIntake = false;
       let sessionId: string | null = null;
       try {
         const { result: saved, upload } = await importStatus();
@@ -1230,7 +1590,7 @@ export function createImportHandlers(
         if (useIntake)
           sessionId =
             upload === null
-              ? await readImportStorage(() =>
+              ? await withImportStorage(() =>
                   attachments.objects.uploadSession(key, lease.signal),
                 )
               : upload.sessionId;
@@ -1257,10 +1617,6 @@ export function createImportHandlers(
                   { archiveFence: lease },
                 )
             : undefined,
-          () => {
-            terminal = useIntake;
-            throw partsRefused();
-          },
         );
         if (useIntake) {
           await store.transact(
@@ -1271,12 +1627,11 @@ export function createImportHandlers(
           );
           lease.assertHeld();
           startedCopy = true;
-          const copy = await readImportStorage(() =>
+          const copy = await withImportStorage(() =>
             attachments.objects.copy(key, attemptKey, lease.signal),
           );
-          copiedArchive = copy.copied;
           copySettled = copy.settled;
-          if (!copiedArchive) throw noImport();
+          if (!copy.copied) throw noImport();
           const generation = await store.transact(
             actor,
             workspaceId,
@@ -1284,6 +1639,15 @@ export function createImportHandlers(
             { archiveFence: lease },
           );
           if (generation !== lease.id) lease.lost();
+        } else {
+          // Keep the existing join format during rollout and track the joined
+          // ZIP so a later request can resume after a committed changeset.
+          await store.transact(
+            actor,
+            workspaceId,
+            (tx) => tx.archiveImports().recordParts(importId, null, null),
+            { archiveFence: lease },
+          );
         }
         lease.assertHeld();
         const sourceKey = useIntake ? attemptKey : key;
@@ -1292,28 +1656,24 @@ export function createImportHandlers(
           ? objects.openLocalArchive
           : undefined;
         const handle = openLocalArchive
-          ? await readImportStorage(() =>
+          ? await withImportStorage(() =>
               openLocalArchive(sourceKey, lease.signal),
             )
           : await openArchiveFile(scratch, 'import');
         if (handle === null) throw noImport();
         try {
           const written = openLocalArchive
-            ? (await readImportStorage(() => handle.stat())).size
-            : await readImportStorage(async () => {
+            ? (await withImportStorage(() => handle.stat())).size
+            : await withImportStorage(async () => {
                 const stream = await objects.read(sourceKey, lease.signal);
                 if (stream === null) throw noImport();
                 return writeArchiveFile(handle, stream, lease);
               });
-          if (!useIntake)
-            await readImportStorage(() => attachments.objects.remove(key));
           lease.assertHeld();
           if (written !== size) throw partsRefused();
           const source = fileSource(handle, size);
           const entries = await readDirectory(source);
-          const digest = useIntake
-            ? await archiveDigest(source, lease)
-            : undefined;
+          const digest = await archiveDigest(source, lease);
           const progress = upload?.progress ?? null;
           if (progress && progress.digest !== digest) throw changedArchive();
           const context = {
@@ -1323,6 +1683,9 @@ export function createImportHandlers(
             attachments,
             scratch,
             lease,
+            importId,
+            runDelete,
+            acknowledge,
           };
           const plan = await checkArchive(
             source,
@@ -1332,13 +1695,12 @@ export function createImportHandlers(
             progress,
           );
           lease.assertHeld();
-          const result = await commitArchive(
-            source,
-            plan,
-            context,
-            digest === undefined ? undefined : { id: importId, digest },
-          );
-          committed = useIntake;
+          const result = await commitArchive(source, plan, context, {
+            id: importId,
+            digest,
+            legacy: !useIntake,
+          });
+          committed = true;
           return {
             status: 200,
             mediaType: 'application/json',
@@ -1352,90 +1714,54 @@ export function createImportHandlers(
           });
         }
       } catch (error) {
-        if (error instanceof NotFoundError) return await savedOrNotFound();
+        if (error instanceof NotFoundError) {
+          const { result } = await importStatus();
+          if (result)
+            return { status: 200, mediaType: 'application/json', body: result };
+        }
         if (error instanceof ArchiveCommitUnknownError) throw error;
-        if (!(error instanceof ImportIncompleteError)) lease.assertHeld();
-        const failure =
-          error instanceof ArchiveSourceReadError
-            ? importStorageFailure(error.cause)
-            : error;
-        terminal ||=
-          copiedArchive &&
-          (failure instanceof ImportIncompleteError ||
-            classifyError(failure).status < 500);
+        const failure = importStorageFailure(
+          error instanceof ArchiveSourceReadError ? error.cause : error,
+        );
+        const { status } = classifyError(failure);
+        if (
+          status >= 400 &&
+          status < 500 &&
+          ![408, 423, 429].includes(status)
+        ) {
+          try {
+            lease.assertHeld();
+            closedIntake = await closeImportIntake(
+              actor,
+              workspaceId,
+              importId,
+              lease,
+              true,
+            );
+          } catch (error) {
+            if (!(error instanceof ArchiveJobLeaseLostError)) throw error;
+          }
+          if (!closedIntake)
+            throw new ImportStateError(failure, 'import_retained');
+        } else lease.assertHeld();
         throw failure;
       } finally {
-        const runDelete = async (entry: ArchiveDelete): Promise<boolean> => {
-          try {
-            await deleteArchiveObject(attachments.objects, entry);
-            return true;
-          } catch {
-            request.log.warn(
-              'The server could not remove the imported archive.',
-            );
-            return false;
-          }
-        };
-        const acknowledge = (entry: ArchiveDelete) =>
-          jobs.finishArchiveDelete(entry).catch(() => {
-            request.log.warn(
-              'The server could not confirm removal of the imported archive.',
-            );
-          });
         const removeAttempt = async () => {
           if (!startedCopy) return;
           const entry = { key: attemptKey, action: 'object' } as const;
-          let removed: boolean | undefined;
-          if (!committed) {
-            await lease
-              .clean(async () => {
-                removed = await runDelete(entry);
-              })
-              .catch(() => {
-                request.log.warn(
-                  'The server could not finish archive cleanup under the lease.',
-                );
-              });
-          }
-          removed ??= await runDelete(entry);
           // An unconfirmed copy can appear after this delete succeeds.
-          if (copySettled && removed) await acknowledge(entry);
+          await runDelete(entry, copySettled);
         };
         const removeIntake = async () => {
-          if (terminal) {
-            try {
-              const closed = await store.transact(
-                actor,
-                workspaceId,
-                (tx) => tx.archiveImports().closeUnstarted(importId),
-                {
-                  archiveFence: lease,
-                },
-              );
-              if (!closed) return;
-            } catch {
-              request.log.warn(
-                'The server could not queue removal of the import intake.',
-              );
-              return;
-            }
-          }
-          if (!committed && !terminal) return;
-          const session = { key, action: 'session', sessionId } as const;
-          const marker = { key, action: 'marker' } as const;
-          const intake = { key, action: 'object' } as const;
-          const [sessionRemoved, markerRemoved] = await Promise.all([
-            runDelete(session),
-            runDelete(marker),
-          ]);
-          const finished: Promise<void>[] = [];
-          if (markerRemoved) finished.push(acknowledge(marker));
-          if (sessionRemoved) {
-            // A native completion can publish the ZIP until the session ends.
-            finished.push(acknowledge(session));
-            if (await runDelete(intake)) finished.push(acknowledge(intake));
-          }
-          await Promise.all(finished);
+          if (!committed && !closedIntake) return;
+          await removeRetiredIntake(
+            attachments.objects,
+            jobs,
+            key,
+            AbortSignal.timeout(2_000),
+          ).catch(() => {
+            request.log.warn('The server could not remove the closed import.');
+          });
         };
         await Promise.allSettled([removeAttempt(), removeIntake()]);
         const released = lease.release().catch(() => {
@@ -1448,14 +1774,33 @@ export function createImportHandlers(
       }
     },
 
-    abortWorkspaceImport: async (request): Promise<HandlerResult> => {
+    abortWorkspaceImport: async (request, reply): Promise<HandlerResult> => {
       const { actor, workspaceId } = writer(request);
       const importId = readText(request.params, 'importId');
       const key = importKey(workspaceId, actor.accountId, importId);
-      await attachments.objects.abortUpload(key);
-      await attachments.objects.remove(key);
-      await attachments.objects.removePrefix(
-        importAttemptPrefix(workspaceId, actor.accountId, importId),
+      const { objects } = attachments;
+      await changeImportUpload(
+        request,
+        reply,
+        actor.accountId,
+        async (lease) => {
+          await closeImportIntake(actor, workspaceId, importId, lease, false);
+          try {
+            await removeRetiredIntake(objects, jobs, key, lease.signal, true);
+            await removeImportObjects(
+              objects,
+              jobs,
+              importAttemptPrefix(workspaceId, actor.accountId, importId),
+              lease.signal,
+              lease.assertHeld,
+            );
+          } catch (error) {
+            throw new ImportStateError(
+              importStorageFailure(error),
+              'import_closed',
+            );
+          }
+        },
       );
       return {
         status: 200,

@@ -25,6 +25,7 @@ export type LogEventFields = {
     readonly mediaType: string;
     readonly reason: string;
   };
+  readonly 'archive.backend_recovery': { readonly pending: number };
   readonly 'maintenance.failed': {
     readonly job:
       | 'sync'
@@ -121,6 +122,7 @@ export const logEventCatalog = {
     level: 'error',
     fields: ['operationId', 'statusCode', 'mediaType', 'reason'],
   },
+  'archive.backend_recovery': { level: 'warn', fields: ['pending'] },
   'maintenance.failed': { level: 'error', fields: ['job'] },
   'notifications.health': {
     level: 'info',

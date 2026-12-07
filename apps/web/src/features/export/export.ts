@@ -116,15 +116,23 @@ const importRefusals: Readonly<Record<string, string>> = {
     'The server no longer holds this import. Import the zip file again.',
 };
 
+function importReason(error: unknown): unknown {
+  return error !== null && typeof error === 'object' && 'reason' in error
+    ? error.reason
+    : undefined;
+}
+
 /** The message of a refused import. */
 export function importRefusalMessage(error: unknown): string {
   const code = problemCode(error);
+  const retained = importReason(error) === 'import_retained';
   // The server states how many files came in, or which note it refused and
   // why, which only it knows.
   if (
     (code === 'import_incomplete' ||
       code === 'import_commit_unknown' ||
-      code === 'unrenderable_note') &&
+      code === 'unrenderable_note' ||
+      (code === 'storage_unavailable' && retained)) &&
     problemDetail(error) !== ''
   )
     return problemDetail(error);
@@ -257,8 +265,8 @@ export async function downloadOwnedWorkspaces(): Promise<void> {
  * The browser reads the export address itself, so it saves the archive to
  * the disk of the device as it arrives, in every browser and at any size
  * (record 0178). The address comes from the generated builder, so no code
- * here writes it. The check before it plans the archive and runs no job, so
- * a refusal reaches the person as a sentence instead of a failed download.
+ * here writes it. The check plans the archive without streaming it, so a
+ * refusal reaches the person as a sentence instead of a failed download.
  */
 export async function downloadAll(
   workspaceId: string,
@@ -338,14 +346,108 @@ export const completionRetryDelaysMs: readonly number[] = [
   5_000, 10_000, 20_000,
 ];
 
-/** Whether the server keeps the upload for another completion. */
-export function completionRefusalPasses(error: unknown): boolean {
-  const code = problemCode(error);
-  return (
-    code === 'archive_job_running' ||
-    code === 'archive_jobs_busy' ||
-    code === 'storage_unavailable'
-  );
+type ImportAnswer = {
+  readonly error?: unknown;
+  readonly response?: Response;
+};
+
+type ImportStep = 'start' | 'part' | 'complete' | 'delete';
+type ImportAction =
+  | 'accepted'
+  | 'keep-previous'
+  | 'clear-previous'
+  | 'retry'
+  | 'offer-retry'
+  | 'delete'
+  | 'clear-retry'
+  | 'show-error';
+type ImportResponseRule = readonly [
+  matches: (answer: ImportAnswer) => boolean,
+  state: 'open' | 'closed' | 'previous-open' | 'previous-closed' | 'unknown',
+  action: ImportAction,
+];
+
+const accepted = ({ error }: ImportAnswer) => error === undefined;
+const otherwise = () => true;
+const missing = ({ error }: ImportAnswer) => problemCode(error) === 'not_found';
+const statusIs =
+  (...statuses: readonly number[]) =>
+  ({ response }: ImportAnswer) =>
+    response !== undefined && statuses.includes(response.status);
+const unconfirmed = ({ response }: ImportAnswer) =>
+  response === undefined || response.status < 400 || response.status >= 500;
+
+const importResponseRules: Record<ImportStep, readonly ImportResponseRule[]> = {
+  start: [
+    [accepted, 'open', 'accepted'],
+    [
+      ({ error, response }) =>
+        importReason(error) === 'import_replaced' || response?.status === 507,
+      'previous-closed',
+      'clear-previous',
+    ],
+    [statusIs(400, 401, 413, 415, 429), 'previous-open', 'keep-previous'],
+    [statusIs(403, 404, 423), 'unknown', 'keep-previous'],
+    [otherwise, 'unknown', 'keep-previous'],
+  ],
+  part: [
+    [accepted, 'open', 'accepted'],
+    [missing, 'closed', 'show-error'],
+    [statusIs(408, 423, 429, 507), 'open', 'retry'],
+    [unconfirmed, 'unknown', 'retry'],
+    [statusIs(400, 413, 415, 422), 'open', 'delete'],
+    [otherwise, 'unknown', 'delete'],
+  ],
+  complete: [
+    [accepted, 'closed', 'accepted'],
+    [
+      ({ error }) =>
+        [
+          'archive_job_running',
+          'archive_jobs_busy',
+          'storage_unavailable',
+        ].includes(problemCode(error)),
+      'open',
+      'retry',
+    ],
+    [
+      ({ error }) =>
+        importReason(error) === 'import_retained' ||
+        ['import_incomplete', 'storage_full'].includes(problemCode(error)),
+      'open',
+      'offer-retry',
+    ],
+    [missing, 'closed', 'show-error'],
+    [statusIs(408, 423, 429, 507), 'open', 'offer-retry'],
+    [unconfirmed, 'unknown', 'offer-retry'],
+    [otherwise, 'unknown', 'delete'],
+  ],
+  delete: [
+    [
+      (answer) =>
+        accepted(answer) ||
+        missing(answer) ||
+        importReason(answer.error) === 'import_closed',
+      'closed',
+      'clear-retry',
+    ],
+    [statusIs(429), 'open', 'retry'],
+    [statusIs(408, 507), 'unknown', 'retry'],
+    [unconfirmed, 'unknown', 'retry'],
+    [otherwise, 'unknown', 'show-error'],
+  ],
+};
+
+export function importResponse(
+  step: ImportStep,
+  answer: ImportAnswer,
+): {
+  readonly state: ImportResponseRule[1];
+  readonly action: ImportAction;
+} {
+  const rule = importResponseRules[step].find(([matches]) => matches(answer));
+  if (!rule) throw new Error('The import response table has no matching rule.');
+  return { state: rule[1], action: rule[2] };
 }
 
 /**
@@ -354,17 +456,14 @@ export function completionRefusalPasses(error: unknown): boolean {
  *
  * @param wait the clock of the waits, which a test replaces.
  */
-export async function completeWithRetries<
-  T extends { readonly error?: unknown },
->(
+export async function completeWithRetries<T extends ImportAnswer>(
   complete: () => Promise<T>,
   wait: (milliseconds: number) => Promise<void>,
   delays: readonly number[] = completionRetryDelaysMs,
 ): Promise<T> {
   let answer = await complete();
   for (const delay of delays) {
-    if (answer.error === undefined || !completionRefusalPasses(answer.error))
-      return answer;
+    if (importResponse('complete', answer).action !== 'retry') return answer;
     await wait(delay);
     answer = await complete();
   }
@@ -376,6 +475,84 @@ function waitFor(milliseconds: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
+async function sendImportWithRetries(
+  step: 'part' | 'delete',
+  send: () => Promise<ImportAnswer>,
+  delays: readonly number[],
+): Promise<ImportAnswer> {
+  const attempt = () =>
+    send().catch((error: unknown): ImportAnswer => ({ error }));
+  let answer = await attempt();
+  for (const delay of delays) {
+    if (importResponse(step, answer).action !== 'retry') return answer;
+    const retry = answer.response?.headers.get('retry-after');
+    await waitFor(
+      retry && /^\d+$/.test(retry)
+        ? Math.min(Number(retry) * 1000, 30_000)
+        : delay,
+    );
+    answer = await attempt();
+  }
+  return answer;
+}
+
+export class ResumableImportError extends Error {
+  readonly importId: string;
+  readonly retry: (() => Promise<ImportResult>) | undefined;
+
+  constructor(
+    importId: string,
+    message: string,
+    retry?: () => Promise<ImportResult>,
+  ) {
+    super(message);
+    this.name = 'ResumableImportError';
+    this.importId = importId;
+    this.retry = retry;
+  }
+}
+
+export class ReplacementImportError extends Error {
+  constructor(error: unknown) {
+    super(importRefusalMessage(error));
+    this.name = 'ReplacementImportError';
+  }
+}
+
+async function discardImport(
+  workspaceId: string,
+  importId: string,
+): Promise<void> {
+  await sendImportWithRetries(
+    'delete',
+    () => abortWorkspaceImport({ path: { workspaceId, importId } }),
+    [1_000],
+  );
+}
+
+/** Retries completion with the upload that already holds the ZIP. */
+export async function resumeImport(
+  workspaceId: string,
+  importId: string,
+): Promise<ImportResult> {
+  const complete = () =>
+    completeWorkspaceImport({ path: { workspaceId, importId } }).catch(
+      (error: unknown) => ({ error, data: undefined }),
+    );
+  const answer = await completeWithRetries(complete, waitFor);
+  if (answer.error !== undefined || answer.data === undefined) {
+    const { action } = importResponse('complete', answer);
+    if (action === 'retry' || action === 'offer-retry')
+      throw new ResumableImportError(
+        importId,
+        importRefusalMessage(answer.error),
+      );
+    if (action === 'delete') await discardImport(workspaceId, importId);
+    throw refuseImport(answer.error);
+  }
+  return answer.data;
+}
+
 /**
  * Imports one portable workspace archive. The server moves a picture into
  * the attachments folder and turns a wiki link into a standard link, and
@@ -385,8 +562,8 @@ function waitFor(milliseconds: number): Promise<void> {
  * a proxy in front of the server refuses a large body (record 0192). Each
  * part is a slice of the file, so the browser never holds the whole archive
  * in memory, and the completion reads it on the server. A completion that a
- * busy server refused tries again, by `completeWithRetries`. A failed part
- * abandons the upload. The server keeps the staged ZIP for retries after join.
+ * busy server refused tries again. A temporary part failure keeps the upload
+ * so a retry can continue from that part.
  */
 export async function importAll(
   workspaceId: string,
@@ -395,30 +572,38 @@ export async function importAll(
   const started = await startWorkspaceImport({
     path: { workspaceId },
     body: { size: file.size },
-  });
-  if (started.error !== undefined || started.data === undefined)
+  }).catch((error: unknown) => ({ error, data: undefined }));
+  if (started.error !== undefined || started.data === undefined) {
+    if (importResponse('start', started).action === 'keep-previous')
+      throw new ReplacementImportError(started.error);
     throw refuseImport(started.error);
-  const { importId, partBytes } = started.data;
-  const abandon = async (error: unknown): Promise<never> => {
-    // The removal is a courtesy: the daily cleanup of the server takes an
-    // import that it leaves, so its own failure changes no answer.
-    await abortWorkspaceImport({ path: { workspaceId, importId } }).catch(
-      () => undefined,
-    );
-    throw refuseImport(error);
-  };
-  for (const part of importPartRanges(file.size, partBytes)) {
-    const sent = await sendWorkspaceImportPart({
-      path: { workspaceId, importId, partNumber: part.partNumber },
-      body: file.slice(part.start, part.end),
-    }).catch((failure: unknown) => ({ error: failure }));
-    if (sent.error !== undefined) return abandon(sent.error);
   }
-  const answer = await completeWithRetries(
-    () => completeWorkspaceImport({ path: { workspaceId, importId } }),
-    waitFor,
-  );
-  if (answer.error !== undefined || answer.data === undefined)
-    throw refuseImport(answer.error);
-  return answer.data;
+  const { importId, partBytes } = started.data;
+  const parts = importPartRanges(file.size, partBytes);
+  async function sendFrom(partNumber: number): Promise<ImportResult> {
+    for (const part of parts.slice(partNumber - 1)) {
+      const body = file.slice(part.start, part.end);
+      const sent = await sendImportWithRetries(
+        'part',
+        () =>
+          sendWorkspaceImportPart({
+            path: { workspaceId, importId, partNumber: part.partNumber },
+            body,
+          }),
+        [1_000, 2_000, 4_000],
+      );
+      const { action } = importResponse('part', sent);
+      if (action === 'accepted') continue;
+      if (action === 'retry')
+        throw new ResumableImportError(
+          importId,
+          'The ZIP upload stopped. Retry the import to continue the upload.',
+          () => sendFrom(part.partNumber),
+        );
+      if (action === 'delete') await discardImport(workspaceId, importId);
+      throw refuseImport(sent.error);
+    }
+    return resumeImport(workspaceId, importId);
+  }
+  return sendFrom(1);
 }

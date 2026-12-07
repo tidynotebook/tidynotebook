@@ -1,16 +1,467 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { configureClient } from '@notesapp/api-client';
 import {
   completeWithRetries,
-  completionRefusalPasses,
   completionRetryDelaysMs,
   downloadName,
   downloadRefusalMessage,
   exportCheckCause,
   exportCheckMessage,
+  importAll,
   importRefusalMessage,
+  importResponse,
+  ResumableImportError,
+  resumeImport,
   transferFailureMessage,
 } from './export.ts';
+
+await test('each import response rule states the upload state and browser action', () => {
+  const cases = [
+    ['start', 201, undefined, undefined, 'open', 'accepted'],
+    [
+      'start',
+      413,
+      'payload_too_large',
+      undefined,
+      'previous-open',
+      'keep-previous',
+    ],
+    [
+      'start',
+      507,
+      'storage_full',
+      undefined,
+      'previous-closed',
+      'clear-previous',
+    ],
+    [
+      'start',
+      503,
+      'storage_unavailable',
+      'import_replaced',
+      'previous-closed',
+      'clear-previous',
+    ],
+    [
+      'start',
+      400,
+      'invalid_request',
+      undefined,
+      'previous-open',
+      'keep-previous',
+    ],
+    [
+      'start',
+      401,
+      'unauthenticated',
+      undefined,
+      'previous-open',
+      'keep-previous',
+    ],
+    ['start', 403, 'forbidden', undefined, 'unknown', 'keep-previous'],
+    ['start', 404, 'not_found', undefined, 'unknown', 'keep-previous'],
+    [
+      'start',
+      415,
+      'unsupported_media_type',
+      undefined,
+      'previous-open',
+      'keep-previous',
+    ],
+    ['start', 423, 'account_locked', undefined, 'unknown', 'keep-previous'],
+    [
+      'start',
+      429,
+      'archive_job_running',
+      undefined,
+      'previous-open',
+      'keep-previous',
+    ],
+    [
+      'start',
+      undefined,
+      'transport_failed',
+      undefined,
+      'unknown',
+      'keep-previous',
+    ],
+    ['part', 200, undefined, undefined, 'open', 'accepted'],
+    ['part', 404, 'not_found', undefined, 'closed', 'show-error'],
+    ['part', 503, 'storage_unavailable', undefined, 'unknown', 'retry'],
+    ['part', 507, 'storage_full', undefined, 'open', 'retry'],
+    ['part', 408, 'request_timeout', undefined, 'open', 'retry'],
+    ['part', 400, 'invalid_request', undefined, 'open', 'delete'],
+    ['part', 413, 'payload_too_large', undefined, 'open', 'delete'],
+    ['part', 415, 'unsupported_media_type', undefined, 'open', 'delete'],
+    ['part', 401, 'unauthenticated', undefined, 'unknown', 'delete'],
+    ['part', 403, 'forbidden', undefined, 'unknown', 'delete'],
+    ['part', 423, 'account_locked', undefined, 'open', 'retry'],
+    ['part', undefined, 'transport_failed', undefined, 'unknown', 'retry'],
+    ['complete', 200, undefined, undefined, 'closed', 'accepted'],
+    ['complete', 429, 'archive_job_running', undefined, 'open', 'retry'],
+    [
+      'complete',
+      422,
+      'archive_invalid',
+      'import_retained',
+      'open',
+      'offer-retry',
+    ],
+    ['complete', 507, 'storage_full', undefined, 'open', 'offer-retry'],
+    ['complete', 423, 'account_locked', undefined, 'open', 'offer-retry'],
+    ['complete', 404, 'not_found', undefined, 'closed', 'show-error'],
+    [
+      'complete',
+      504,
+      'unexpected_response',
+      undefined,
+      'unknown',
+      'offer-retry',
+    ],
+    ['complete', 400, 'invalid_request', undefined, 'unknown', 'delete'],
+    ['complete', 401, 'unauthenticated', undefined, 'unknown', 'delete'],
+    ['complete', 403, 'forbidden', undefined, 'unknown', 'delete'],
+    ['complete', 409, 'path_conflict', undefined, 'unknown', 'delete'],
+    ['complete', 413, 'archive_too_large', undefined, 'unknown', 'delete'],
+    ['complete', 422, 'archive_invalid', undefined, 'unknown', 'delete'],
+    [
+      'complete',
+      undefined,
+      'transport_failed',
+      undefined,
+      'unknown',
+      'offer-retry',
+    ],
+    ['delete', 200, undefined, undefined, 'closed', 'clear-retry'],
+    ['delete', 404, 'not_found', undefined, 'closed', 'clear-retry'],
+    [
+      'delete',
+      503,
+      'storage_unavailable',
+      'import_closed',
+      'closed',
+      'clear-retry',
+    ],
+    ['delete', 429, 'archive_job_running', undefined, 'open', 'retry'],
+    ['delete', 507, 'storage_full', undefined, 'unknown', 'retry'],
+    ['delete', 503, 'storage_unavailable', undefined, 'unknown', 'retry'],
+    ['delete', 504, 'unexpected_response', undefined, 'unknown', 'retry'],
+    ['delete', undefined, 'transport_failed', undefined, 'unknown', 'retry'],
+    ['delete', 400, 'invalid_request', undefined, 'unknown', 'show-error'],
+    ['delete', 401, 'unauthenticated', undefined, 'unknown', 'show-error'],
+    ['delete', 403, 'forbidden', undefined, 'unknown', 'show-error'],
+    ['delete', 423, 'account_locked', undefined, 'unknown', 'show-error'],
+  ] as const;
+  for (const [step, status, code, reason, state, action] of cases)
+    assert.deepEqual(
+      importResponse(step, {
+        ...(status === undefined
+          ? {}
+          : { response: new Response(null, { status }) }),
+        ...(code === undefined ? {} : { error: { code, reason } }),
+      }),
+      { state, action },
+      `${step} ${status} ${code ?? ''} ${reason ?? ''}`,
+    );
+});
+
+for (const [step, closed] of [
+  ['part', false],
+  ['complete', false],
+  ['complete', true],
+] as const)
+  await test(`cleanup after a ${step} refusal retries DELETE only until closure is confirmed (${String(closed)})`, async (t) => {
+    configureClient('https://notes.invalid', undefined);
+    const workspaceId = '10000000-0000-4000-8000-000000000000';
+    const importId = '20000000-0000-4000-8000-000000000000';
+    const deletes: string[] = [];
+    t.mock.method(globalThis, 'fetch', async (request: Request) => {
+      if (step === 'part' && request.method === 'POST')
+        return Response.json({ importId, partBytes: 1 }, { status: 201 });
+      if (step === 'part' && request.url.endsWith('/parts/1'))
+        return Response.json({ partNumber: 1, size: 1 });
+      if (request.method !== 'DELETE')
+        return Response.json(
+          {
+            type: 'about:blank',
+            title: 'Import refused',
+            status: step === 'part' ? 413 : 422,
+            code: step === 'part' ? 'payload_too_large' : 'archive_invalid',
+            requestId: 'completion-refused',
+          },
+          { status: step === 'part' ? 413 : 422 },
+        );
+      deletes.push(request.url);
+      if (deletes.length > 1) return Response.json({ removed: true });
+      return Response.json(
+        {
+          type: 'about:blank',
+          title: closed ? 'Storage unavailable' : 'Archive job running',
+          status: closed ? 503 : 429,
+          code: closed ? 'storage_unavailable' : 'archive_job_running',
+          ...(closed ? { reason: 'import_closed' } : {}),
+          requestId: 'cancel-delete',
+        },
+        {
+          status: closed ? 503 : 429,
+          headers: {
+            'content-type': 'application/problem+json',
+            'retry-after': '0',
+          },
+        },
+      );
+    });
+    await assert.rejects(
+      step === 'part'
+        ? importAll(workspaceId, new File(['ab'], 'archive.zip'))
+        : resumeImport(workspaceId, importId),
+      (error) =>
+        error instanceof Error && !(error instanceof ResumableImportError),
+    );
+    assert.equal(deletes.length, closed ? 1 : 2);
+    assert.ok(deletes[0]?.endsWith(`/imports/${importId}`));
+    if (!closed) assert.equal(deletes[0], deletes[1]);
+  });
+
+await test('a terminal completion refusal deletes a staged upload', async (t) => {
+  configureClient('https://notes.invalid', undefined);
+  const workspaceId = '10000000-0000-4000-8000-000000000000';
+  const importId = '20000000-0000-4000-8000-000000000000';
+  const requests: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    requests.push(request.method);
+    if (request.method === 'DELETE') return Response.json({ removed: true });
+    return Response.json(
+      { status: 422, code: 'archive_invalid', requestId: 'completion-refused' },
+      { status: 422 },
+    );
+  });
+  await assert.rejects(
+    resumeImport(workspaceId, importId),
+    (error) =>
+      error instanceof Error && !(error instanceof ResumableImportError),
+  );
+  assert.deepEqual(requests, ['POST', 'DELETE']);
+});
+
+await test('a transient part error retries that part without restarting the upload', async (t) => {
+  configureClient('https://notes.invalid', undefined);
+  const workspaceId = '10000000-0000-4000-8000-000000000000';
+  const importId = '20000000-0000-4000-8000-000000000000';
+  const requests: string[] = [];
+  const parts: string[] = [];
+  let retried = false;
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    const action = request.url.split('/').at(-1) ?? '';
+    requests.push(`${request.method} ${action}`);
+    if (action === 'imports') return Response.json({ importId, partBytes: 1 });
+    if (action === 'complete')
+      return Response.json({
+        notes: 1,
+        attachments: 0,
+        skipped: { files: 0, kinds: [] },
+      });
+    parts.push(await request.text());
+    if (action === '2' && !retried) {
+      retried = true;
+      return Response.json(
+        {
+          type: 'about:blank',
+          title: 'Storage unavailable',
+          status: 503,
+          code: 'storage_unavailable',
+          requestId: 'test',
+        },
+        { status: 503, headers: { 'retry-after': '0' } },
+      );
+    }
+    return Response.json({ partNumber: Number(action), size: 1 });
+  });
+  assert.equal(
+    (await importAll(workspaceId, new File(['ab'], 'archive.zip'))).notes,
+    1,
+  );
+  assert.deepEqual(requests, [
+    'POST imports',
+    'PUT 1',
+    'PUT 2',
+    'PUT 2',
+    'POST complete',
+  ]);
+  assert.deepEqual(parts, ['a', 'b', 'b']);
+});
+
+await test('part retry exhaustion resumes at the failed part on the same upload', async (t) => {
+  configureClient('https://notes.invalid', undefined);
+  const workspaceId = '10000000-0000-4000-8000-000000000000';
+  const importId = '20000000-0000-4000-8000-000000000000';
+  const requests: string[] = [];
+  let partFailures = 0;
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    const action = request.url.split('/').at(-1);
+    requests.push(`${request.method} ${action}`);
+    if (action === 'imports') return Response.json({ importId, partBytes: 1 });
+    assert.ok(request.url.includes(`/imports/${importId}/`));
+    if (action === 'complete')
+      return Response.json({
+        notes: 1,
+        attachments: 0,
+        skipped: { files: 0, kinds: [] },
+      });
+    const bytes = await request.text();
+    if (action === '2' && ++partFailures <= 4) {
+      assert.equal(bytes, 'b');
+      return Response.json(
+        {
+          type: 'about:blank',
+          title: 'Storage unavailable',
+          status: 503,
+          code: 'storage_unavailable',
+          requestId: 'retry-exhausted',
+        },
+        { status: 503, headers: { 'retry-after': '0' } },
+      );
+    }
+    return Response.json({ partNumber: Number(action), size: 1 });
+  });
+  let retry: ResumableImportError['retry'];
+  await assert.rejects(
+    importAll(workspaceId, new File(['abc'], 'archive.zip')),
+    (error: unknown) => {
+      assert.ok(error instanceof ResumableImportError);
+      assert.equal(error.importId, importId);
+      retry = error.retry;
+      return true;
+    },
+  );
+  assert.ok(retry);
+  assert.equal((await retry()).notes, 1);
+  assert.deepEqual(requests, [
+    'POST imports',
+    'PUT 1',
+    'PUT 2',
+    'PUT 2',
+    'PUT 2',
+    'PUT 2',
+    'PUT 2',
+    'PUT 3',
+    'POST complete',
+  ]);
+});
+
+await test('a terminal part refusal deletes the failed upload', async (t) => {
+  configureClient('https://notes.invalid', undefined);
+  const workspaceId = '10000000-0000-4000-8000-000000000000';
+  const importId = '20000000-0000-4000-8000-000000000000';
+  const requests: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    requests.push(request.method);
+    if (request.method === 'POST')
+      return Response.json({ importId, partBytes: 1 });
+    if (request.method === 'DELETE') return Response.json({ removed: true });
+    return Response.json(
+      {
+        type: 'about:blank',
+        title: 'Invalid part',
+        status: 400,
+        code: 'invalid_request',
+        requestId: 'part-refused',
+      },
+      { status: 400 },
+    );
+  });
+  await assert.rejects(
+    importAll(workspaceId, new File(['x'], 'archive.zip')),
+    (error: unknown) =>
+      error instanceof Error && !(error instanceof ResumableImportError),
+  );
+  assert.deepEqual(requests, ['POST', 'PUT', 'DELETE']);
+});
+
+for (const retained of [false, true])
+  await test(`a path conflict offers a retry only for a retained upload (${String(retained)})`, async (t) => {
+    configureClient('https://notes.invalid', undefined);
+    const workspaceId = '10000000-0000-4000-8000-000000000000';
+    const importId = '20000000-0000-4000-8000-000000000000';
+    t.mock.method(globalThis, 'fetch', async () =>
+      Response.json(
+        {
+          type: 'about:blank',
+          title: 'Path conflict',
+          status: 409,
+          code: 'path_conflict',
+          requestId: 'test',
+          ...(retained ? { reason: 'import_retained' } : {}),
+        },
+        { status: 409 },
+      ),
+    );
+    await assert.rejects(
+      resumeImport(workspaceId, importId),
+      (error) =>
+        error instanceof Error &&
+        error instanceof ResumableImportError === retained,
+    );
+  });
+
+await test('retrying a partial import completes the same upload', async (t) => {
+  const workspaceId = '10000000-0000-4000-8000-000000000000';
+  const importId = '20000000-0000-4000-8000-000000000000';
+  const result = { notes: 1, attachments: 1, skipped: { files: 0, kinds: [] } };
+  configureClient('https://notes.invalid', undefined);
+  const requests: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    requests.push(request.url);
+    return requests.length === 1
+      ? Response.json(
+          {
+            type: 'about:blank',
+            title: 'Import incomplete',
+            status: 503,
+            code: 'import_incomplete',
+            requestId: 'test',
+            detail: '1 of 2 files were saved.',
+          },
+          { status: 503 },
+        )
+      : Response.json(result);
+  });
+  await assert.rejects(
+    resumeImport(workspaceId, importId),
+    (error) =>
+      error instanceof ResumableImportError && error.importId === importId,
+  );
+  assert.deepEqual(await resumeImport(workspaceId, importId), result);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0], requests[1]);
+  assert.ok(requests[0]?.includes(`/imports/${importId}/complete`));
+});
+
+await test('a gateway timeout keeps the upload ID for a completion retry', async (t) => {
+  configureClient('https://notes.invalid', undefined);
+  const workspaceId = '10000000-0000-4000-8000-000000000000';
+  const importId = '20000000-0000-4000-8000-000000000000';
+  const result = { notes: 1, attachments: 0, skipped: { files: 0, kinds: [] } };
+  const requests: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    requests.push(request.url);
+    if (requests.length > 1) return Response.json(result);
+    return new Response('<h1>Gateway timeout</h1>', {
+      status: 504,
+      headers: { 'content-type': 'text/html' },
+    });
+  });
+  await assert.rejects(
+    resumeImport(workspaceId, importId),
+    (error) =>
+      error instanceof ResumableImportError && error.importId === importId,
+  );
+  assert.deepEqual(await resumeImport(workspaceId, importId), result);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0], requests[1]);
+  assert.ok(requests[0]?.endsWith(`/imports/${importId}/complete`));
+});
 
 await test('the download name comes from the encoded form of the header', () => {
   assert.equal(
@@ -75,6 +526,25 @@ await test('each refusal of an import names its cause and the next step', () => 
   );
   for (const message of messages)
     assert.doesNotMatch(message, /[\u2013\u2014]|_/);
+});
+
+await test('a retained storage failure reports the saved-file count', () => {
+  const detail = '1 of 2 files were saved. Retry this import to continue.';
+  assert.equal(
+    importRefusalMessage({
+      code: 'storage_unavailable',
+      reason: 'import_retained',
+      detail,
+    }),
+    detail,
+  );
+  assert.equal(
+    importRefusalMessage({
+      code: 'storage_unavailable',
+      detail: 'Storage timed out.',
+    }),
+    importRefusalMessage({ code: 'storage_unavailable' }),
+  );
 });
 
 await test('a part that stops and a lost import ask for the zip file again', () => {
@@ -255,7 +725,10 @@ await test('a completion stops trying after the last wait, and at a final refusa
     assert.equal(readCode(answer.error), code);
     assert.equal(calls, 1);
     assert.deepEqual(waits, []);
-    assert.equal(completionRefusalPasses({ code }), false);
+    assert.notEqual(
+      importResponse('complete', { error: { code } }).action,
+      'retry',
+    );
   }
 });
 

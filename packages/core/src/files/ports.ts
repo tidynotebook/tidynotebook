@@ -743,6 +743,7 @@ export type ArchiveImportResult = {
 };
 
 export type ArchiveImportRepository = {
+  recordPartActivity(importId: string): Promise<void>;
   status(importId: string): Promise<{
     readonly result: ArchiveImportResult | null;
     readonly upload: ArchiveImportUpload | null;
@@ -753,7 +754,18 @@ export type ArchiveImportRepository = {
     sessionId: string | null,
   ): Promise<void>;
   publish(importId: string, generation: string): Promise<string | null>;
-  queueAttemptDelete(importId: string, generation: string): Promise<void>;
+  queueAttemptDelete(
+    importId: string,
+    generation: string,
+    attachmentId?: string,
+  ): Promise<void>;
+  queueUploadDelete(importId: string, generation: string): Promise<void>;
+  confirmUpload(
+    importId: string,
+    generation: string,
+    sessionId: string | null,
+  ): Promise<boolean>;
+  retire(importId: string, sessionId: string | null): Promise<void>;
   closeUnstarted(importId: string): Promise<boolean>;
   result(importId: string): Promise<ArchiveImportResult | null>;
   matchesProgress(

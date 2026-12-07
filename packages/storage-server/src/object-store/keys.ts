@@ -10,6 +10,8 @@
 
 /** The prefix of every staged object and every open upload. */
 export const stagingPrefix = 'staging/';
+export const archiveImportPrefix = `${stagingPrefix}imports/`;
+export const uploadMarkerSuffix = '.upload';
 
 /**
  * The prefix of the objects that a readiness probe writes and removes at
@@ -48,7 +50,7 @@ export function legacyStagingKey(objectId: string): string {
 
 /** The prefix of every import of one account, in every workspace. */
 export function accountImportPrefix(accountId: string): string {
-  return `${stagingPrefix}imports/${uuid(accountId)}/`;
+  return `${archiveImportPrefix}${uuid(accountId)}/`;
 }
 
 /**
@@ -66,6 +68,28 @@ export function importKey(
   return `${accountImportPrefix(accountId)}${uuid(workspaceId)}/${uuid(importId)}.zip`;
 }
 
+export function importIntakeFromKey(key: string): {
+  readonly accountId: string;
+  readonly workspaceId: string;
+  readonly importId: string;
+} | null {
+  if (!key.startsWith(archiveImportPrefix)) return null;
+  const [accountId, workspaceId, importId] = key
+    .slice(archiveImportPrefix.length)
+    .split(/[/.]/);
+  if (
+    accountId === undefined ||
+    workspaceId === undefined ||
+    importId === undefined ||
+    !uuidPattern.test(accountId) ||
+    !uuidPattern.test(workspaceId) ||
+    !uuidPattern.test(importId) ||
+    key !== importKey(workspaceId, accountId, importId)
+  )
+    return null;
+  return { accountId, workspaceId, importId };
+}
+
 export function importAttemptPrefix(
   workspaceId: string,
   accountId: string,
@@ -81,6 +105,17 @@ export function importAttemptKey(
   generation: string,
 ): string {
   return `${importAttemptPrefix(workspaceId, accountId, importId)}${uuid(generation)}.zip`;
+}
+
+export function importAttachmentKey(
+  workspaceId: string,
+  accountId: string,
+  importId: string,
+  generation: string,
+  objectId: string,
+): string {
+  const prefix = importAttemptPrefix(workspaceId, accountId, importId);
+  return `${prefix}${uuid(generation)}-attachment-${uuid(objectId)}`;
 }
 
 /**
@@ -103,9 +138,11 @@ export function isObjectPrefix(prefix: string): boolean {
   return prefix.endsWith('/') && isObjectKey(prefix.slice(0, -1));
 }
 
+const uuidPattern = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
 function uuid(value: string): string {
   const lower = value.toLowerCase();
-  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(lower))
+  if (!uuidPattern.test(lower))
     throw new Error('Tidy Notebook: an object key needs a UUID.');
   return lower;
 }
