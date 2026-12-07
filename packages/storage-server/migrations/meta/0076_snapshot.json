@@ -6924,6 +6924,15 @@
           "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "tasks_assignee_membership_fk": {
+          "name": "tasks_assignee_membership_fk",
+          "tableFrom": "tasks",
+          "tableTo": "memberships",
+          "columnsFrom": ["workspace_id", "assignee_id"],
+          "columnsTo": ["workspace_id", "account_id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {

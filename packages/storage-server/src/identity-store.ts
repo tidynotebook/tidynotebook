@@ -2017,8 +2017,10 @@ export function openIdentityStore(
       limit: number,
     ): Promise<boolean> {
       assertUuid(workspaceId, 'the workspace');
+      // A batch runs under the standard limit, so no erase statement holds
+      // its locks longer than a standard request.
       return inTransaction(null, null, async (client) => {
-        await setQueryWorkload(client, 'changeset');
+        await setQueryWorkload(client, 'standard');
         const rows = await client.query<{ done: boolean }>(
           'select notesapp_erase_workspace_batch($1, $2) as done',
           [workspaceId, limit],

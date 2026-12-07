@@ -31,76 +31,20 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
--- The assignee of a task stays a member, as the foreign key held before.
--- A workspace that waits for its erase ends its memberships in the request
--- and removes its tasks in the erase batches, so the check skips it there.
-ALTER TABLE public.tasks DROP CONSTRAINT tasks_assignee_membership_fk;
---> statement-breakpoint
-CREATE FUNCTION public.notesapp_check_task_assignee()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-BEGIN
-  IF NEW.assignee_id IS NULL THEN RETURN NULL; END IF;
-  -- The share lock holds the membership until commit, as a foreign key does.
-  PERFORM 1 FROM public.memberships m
-    WHERE m.workspace_id = NEW.workspace_id AND m.account_id = NEW.assignee_id
-    FOR KEY SHARE;
-  IF NOT FOUND AND EXISTS (SELECT 1 FROM public.tasks t
-      WHERE t.workspace_id = NEW.workspace_id AND t.id = NEW.id AND t.assignee_id = NEW.assignee_id) THEN
-    RAISE EXCEPTION 'insert or update on table "tasks" violates foreign key constraint "tasks_assignee_membership_fk"'
-      USING ERRCODE = '23503', CONSTRAINT = 'tasks_assignee_membership_fk', TABLE = 'tasks';
-  END IF;
-  RETURN NULL;
-END $$;
---> statement-breakpoint
-CREATE CONSTRAINT TRIGGER tasks_assignee_membership_fk
-  AFTER INSERT OR UPDATE OF workspace_id, assignee_id ON public.tasks
-  DEFERRABLE INITIALLY DEFERRED
-  FOR EACH ROW EXECUTE FUNCTION public.notesapp_check_task_assignee();
---> statement-breakpoint
-CREATE FUNCTION public.notesapp_check_removed_assignee()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-BEGIN
-  IF EXISTS (SELECT 1 FROM public.tasks t
-      WHERE t.workspace_id = OLD.workspace_id AND t.assignee_id = OLD.account_id)
-    AND NOT EXISTS (SELECT 1 FROM public.memberships m
-      WHERE m.workspace_id = OLD.workspace_id AND m.account_id = OLD.account_id)
-    AND EXISTS (SELECT 1 FROM public.workspaces w
-      WHERE w.id = OLD.workspace_id AND w.deleting_at IS NULL) THEN
-    RAISE EXCEPTION 'update or delete on table "memberships" violates foreign key constraint "tasks_assignee_membership_fk" on table "tasks"'
-      USING ERRCODE = '23503', CONSTRAINT = 'tasks_assignee_membership_fk', TABLE = 'memberships';
-  END IF;
-  RETURN NULL;
-END $$;
---> statement-breakpoint
-CREATE CONSTRAINT TRIGGER memberships_assignee_check
-  AFTER DELETE OR UPDATE OF workspace_id, account_id ON public.memberships
-  DEFERRABLE INITIALLY DEFERRED
-  FOR EACH ROW EXECUTE FUNCTION public.notesapp_check_removed_assignee();
---> statement-breakpoint
 CREATE INDEX workspace_erasures_requested ON public.workspace_erasures (requested_at);
 --> statement-breakpoint
--- Removes all members of a workspace in one statement, so the membership
--- triggers see the owner in their transition table, and tells each member
--- that its access ended. The task, reminder and delivery rows of the members
--- go with the erase batches, not in the request.
-CREATE FUNCTION public.notesapp_remove_workspace_members(p_workspace_id uuid)
+-- Tells each member that its access ended. The membership rows stay until
+-- the erase batches have removed the tasks that name them, so the assignee
+-- foreign key holds. The delete marker hides the workspace from every
+-- membership check in the meantime.
+CREATE FUNCTION public.notesapp_end_workspace_access(p_workspace_id uuid)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
-  prior_purge text := coalesce(current_setting('notesapp.purge', true), '');
-  removed uuid[];
   member_id uuid;
   next_cursor bigint;
 BEGIN
-  -- The last owner goes too, which notesapp_keep_owner refuses outside a purge.
-  -- An error rolls the setting back with its statement, so only the normal
-  -- exit restores it.
-  PERFORM set_config('notesapp.purge', 'on', true);
-  WITH gone AS (
-    DELETE FROM public.memberships WHERE workspace_id = p_workspace_id RETURNING account_id
-  )
-  SELECT coalesce(array_agg(account_id ORDER BY account_id), '{}') INTO removed FROM gone;
-  PERFORM set_config('notesapp.purge', prior_purge, true);
-  FOREACH member_id IN ARRAY removed LOOP
+  FOR member_id IN SELECT account_id FROM public.memberships
+    WHERE workspace_id = p_workspace_id ORDER BY account_id LOOP
     UPDATE public.workspace_cursors SET last_cursor = last_cursor + 1
       WHERE workspace_id = p_workspace_id RETURNING last_cursor INTO STRICT next_cursor;
     INSERT INTO public.sync_changes (workspace_id, cursor, entity_kind, entity_id, deleted)
@@ -111,7 +55,8 @@ END $$;
 --> statement-breakpoint
 -- Every access path to a workspace goes through a membership, a publication
 -- token, or an invitation token. All three end here, in the transaction of
--- the request, before any row of the workspace is erased.
+-- the request, before any row of the workspace is erased: the delete marker
+-- ends the memberships, and the links and invitations go.
 CREATE FUNCTION public.notesapp_queue_workspace_erasure(p_workspace_id uuid)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
@@ -120,7 +65,7 @@ BEGIN
   UPDATE public.publications SET revoked_at = now()
     WHERE workspace_id = p_workspace_id AND revoked_at IS NULL;
   DELETE FROM public.workspace_invitations WHERE workspace_id = p_workspace_id;
-  PERFORM public.notesapp_remove_workspace_members(p_workspace_id);
+  PERFORM public.notesapp_end_workspace_access(p_workspace_id);
   -- Open import uploads stop now, not when the erase removes the workspace row.
   INSERT INTO public.archive_multipart_scans (scope) VALUES (p_workspace_id::text)
     ON CONFLICT DO NOTHING;
@@ -230,7 +175,8 @@ BEGIN
     WHERE workspace_id = p_workspace_id ORDER BY account_id LOOP
     PERFORM public.notesapp_lock_account(member_id);
   END LOOP;
-  IF NOT EXISTS (SELECT 1 FROM public.memberships WHERE account_id = caller AND workspace_id <> p_workspace_id) THEN
+  IF NOT EXISTS (SELECT 1 FROM public.memberships m JOIN public.workspaces w ON w.id = m.workspace_id
+      WHERE m.account_id = caller AND m.workspace_id <> p_workspace_id AND w.deleting_at IS NULL) THEN
     RAISE EXCEPTION 'An account keeps its last workspace' USING ERRCODE = '42501';
   END IF;
   PERFORM public.notesapp_transfer_stranded_members(p_workspace_id, caller);
@@ -283,9 +229,11 @@ CREATE OR REPLACE FUNCTION public.notesapp_remove_account(p_account_id uuid)
     LOOP
       PERFORM public.notesapp_lock_account(affected);
     END LOOP;
+		-- A workspace that waits for its erase keeps its rows until the erase.
 		FOR held IN
 			SELECT m.workspace_id, m.role FROM public.memberships m
-			WHERE m.account_id = p_account_id ORDER BY m.workspace_id
+			JOIN public.workspaces w ON w.id = m.workspace_id
+			WHERE m.account_id = p_account_id AND w.deleting_at IS NULL ORDER BY m.workspace_id
 		LOOP
 			IF held.role = 'owner' THEN
 				PERFORM public.notesapp_transfer_stranded_members(held.workspace_id, p_account_id);
@@ -409,7 +357,9 @@ BEGIN
       WHERE workspace_id = p_workspace_id LIMIT p_batch));
   GET DIAGNOSTICS removed = ROW_COUNT;
   IF removed > 0 THEN RETURN false; END IF;
-  -- Only one row of each table is left. The workspace row goes last.
+  -- The tasks are gone, so the memberships go now, in one statement, so the
+  -- billing trigger sees the owner in its transition table. The workspace
+  -- row goes last.
   DELETE FROM public.memberships WHERE workspace_id = p_workspace_id;
   DELETE FROM public.workspace_cursors WHERE workspace_id = p_workspace_id;
   DELETE FROM public.workspace_usage WHERE workspace_id = p_workspace_id;
@@ -502,6 +452,339 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
+-- A workspace that waits for its erase keeps its membership rows until the
+-- erase batches remove its tasks. Every function below that reads a
+-- membership to grant access, count seats or usage, or send a reminder
+-- treats such a workspace as gone. The erase steps close its imports, so the
+-- account removal trigger skips it too.
+CREATE OR REPLACE FUNCTION public.notesapp_is_member(p_workspace_id uuid) RETURNS boolean
+	LANGUAGE sql
+	STABLE
+	SECURITY DEFINER
+	SET search_path = pg_catalog, public
+	AS $$
+		SELECT EXISTS (
+			SELECT 1
+			FROM public.memberships m
+			JOIN public.workspaces w ON w.id = m.workspace_id AND w.deleting_at IS NULL
+			WHERE m.workspace_id = p_workspace_id
+				AND m.account_id = public.notesapp_current_account()
+		)
+	$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.notesapp_member_role(p_workspace_id uuid)
+RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT CASE WHEN m.role <> 'owner' AND NOT public.notesapp_workspace_live_collaboration(p_workspace_id)
+    THEN 'viewer' ELSE m.role::text END
+  FROM public.memberships m
+  JOIN public.workspaces w ON w.id = m.workspace_id AND w.deleting_at IS NULL
+  WHERE m.workspace_id = p_workspace_id AND m.account_id = public.notesapp_current_account()
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.notesapp_shares_workspace_with(p_account_id uuid)
+	RETURNS boolean
+	LANGUAGE sql
+	STABLE
+	SECURITY DEFINER
+	SET search_path = pg_catalog, public
+	AS $$
+		SELECT p_account_id = public.notesapp_current_account()
+			OR EXISTS (
+				SELECT 1
+				FROM public.memberships mine
+				JOIN public.memberships theirs
+					ON theirs.workspace_id = mine.workspace_id
+				JOIN public.workspaces w ON w.id = mine.workspace_id AND w.deleting_at IS NULL
+				WHERE mine.account_id = public.notesapp_current_account()
+					AND theirs.account_id = p_account_id
+			)
+	$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.notesapp_notice_access(
+		p_session_id text,
+		p_account_id uuid)
+	RETURNS uuid[]
+	LANGUAGE sql
+	STABLE
+	SECURITY DEFINER
+	SET search_path = pg_catalog, public
+	AS $$
+		SELECT CASE WHEN EXISTS (
+			SELECT 1 FROM public.auth_session s
+			JOIN public.account_identities ai ON ai.auth_user_id = s.user_id
+			JOIN public.accounts a ON a.id = ai.account_id
+			WHERE s.id = p_session_id
+				AND s.expires_at > now()
+				AND a.id = p_account_id
+				AND a.state = 'enabled'
+				AND a.removed_at IS NULL)
+		THEN coalesce(
+			(SELECT array_agg(m.workspace_id ORDER BY m.workspace_id)
+				FROM public.memberships m
+				JOIN public.workspaces w ON w.id = m.workspace_id AND w.deleting_at IS NULL
+				WHERE m.account_id = p_account_id),
+			'{}'::uuid[])
+		ELSE NULL END
+	$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.notesapp_owner_seat_counts(p_owner uuid, p_emails text[])
+RETURNS TABLE(members_used integer, pending_invites integer, additional_places integer)
+LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
+  WITH owned AS MATERIALIZED (
+    SELECT m.workspace_id FROM public.memberships m
+      JOIN public.workspaces w ON w.id = m.workspace_id AND w.deleting_at IS NULL
+    WHERE m.account_id = p_owner AND m.role = 'owner'
+  ), counted AS MATERIALIZED (
+    SELECT DISTINCT m.account_id FROM public.memberships m JOIN owned USING (workspace_id)
+    WHERE m.account_id <> p_owner
+  ), addresses AS MATERIALIZED (
+    SELECT lower(btrim(u.email)) AS email FROM public.account_identities ai
+      JOIN public.auth_user u ON u.id = ai.auth_user_id
+    WHERE ai.account_id = p_owner OR ai.account_id IN (SELECT account_id FROM counted)
+  ), reserved AS MATERIALIZED (
+    SELECT DISTINCT i.email FROM public.workspace_invitations i JOIN owned USING (workspace_id)
+    WHERE i.status = 'pending' AND i.expires_at > now()
+      AND i.email NOT IN (SELECT email FROM addresses)
+  )
+  SELECT (SELECT count(*) FROM counted)::integer,
+    (SELECT count(*) FROM reserved)::integer,
+    (SELECT count(*) FROM (
+      SELECT unnest(p_emails) AS email
+      EXCEPT SELECT email FROM addresses
+      EXCEPT SELECT email FROM reserved
+    ) candidates)::integer
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.notesapp_owner_workspace_memberships(p_owner uuid, p_member uuid)
+RETURNS integer
+LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
+  SELECT count(*)::integer FROM public.memberships owned
+    JOIN public.memberships m ON m.workspace_id = owned.workspace_id
+    JOIN public.workspaces w ON w.id = owned.workspace_id AND w.deleting_at IS NULL
+  WHERE owned.account_id = p_owner AND owned.role = 'owner'
+    AND m.account_id = p_member AND m.role <> 'owner'
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.notesapp_notify_owner_seats(p_owner uuid)
+RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+DECLARE
+  recipient uuid;
+BEGIN
+  IF (SELECT member_limit FROM public.accounts WHERE id = p_owner) IS NULL THEN RETURN; END IF;
+  FOR recipient IN
+    SELECT p_owner UNION
+    SELECT m.account_id FROM public.memberships m JOIN public.memberships owned USING (workspace_id)
+      JOIN public.workspaces w ON w.id = m.workspace_id AND w.deleting_at IS NULL
+    WHERE owned.account_id = p_owner AND owned.role = 'owner' AND m.role = 'admin'
+  LOOP
+    PERFORM pg_notify('notesapp_sync', 'a:' || recipient::text);
+  END LOOP;
+END $$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.notesapp_account_usage(p_workspace_id uuid)
+	RETURNS TABLE (
+		used_bytes bigint,
+		limit_bytes bigint,
+		text_bytes bigint,
+		text_limit_bytes bigint,
+		standing text)
+	LANGUAGE plpgsql
+	SECURITY DEFINER
+	SET search_path = pg_catalog, public
+	AS $$
+	DECLARE
+		owner_id uuid;
+	BEGIN
+		IF NOT public.notesapp_is_member(p_workspace_id) THEN
+			RAISE EXCEPTION 'notesapp: the account is not a member of this workspace'
+				USING ERRCODE = '42501';
+		END IF;
+		owner_id := public.notesapp_workspace_owner(p_workspace_id);
+		IF owner_id IS NULL THEN
+			RAISE EXCEPTION 'notesapp: the workspace has no owner'
+				USING ERRCODE = '23503';
+		END IF;
+		PERFORM public.notesapp_lock_account(owner_id);
+		RETURN QUERY
+		SELECT coalesce((SELECT sum(w.bytes_used) FROM public.workspace_usage w
+				JOIN public.memberships m ON m.workspace_id = w.workspace_id
+				JOIN public.workspaces live ON live.id = w.workspace_id AND live.deleting_at IS NULL
+				WHERE m.account_id = owner_id AND m.role = 'owner'), 0)::bigint,
+			a.limit_bytes,
+			coalesce((SELECT sum(w.text_bytes) FROM public.workspace_usage w
+				JOIN public.memberships m ON m.workspace_id = w.workspace_id
+				JOIN public.workspaces live ON live.id = w.workspace_id AND live.deleting_at IS NULL
+				WHERE m.account_id = owner_id AND m.role = 'owner'), 0)::bigint,
+			a.text_limit_bytes,
+			public.notesapp_effective_standing(a)::text
+		FROM public.accounts a WHERE a.id = owner_id;
+	END
+	$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.notesapp_create_workspace(
+		p_workspace_id uuid,
+		p_name text)
+	RETURNS void
+	LANGUAGE plpgsql
+	SECURITY DEFINER
+	SET search_path = pg_catalog, public
+	AS $$
+	DECLARE
+		creator uuid := public.notesapp_current_account();
+		owned_limit integer;
+	BEGIN
+		IF creator IS NULL THEN
+			RAISE EXCEPTION 'notesapp: the transaction has no account identity'
+				USING ERRCODE = '42501';
+		END IF;
+		IF NOT public.notesapp_account_writable(creator) THEN
+			RAISE EXCEPTION 'notesapp: the account is locked'
+				USING ERRCODE = 'NA004';
+		END IF;
+		PERFORM public.notesapp_lock_account(creator);
+		SELECT (plan_limits ->> 'ownedWorkspaces')::integer INTO owned_limit
+			FROM public.accounts WHERE id = creator;
+		IF owned_limit IS NOT NULL AND
+			(SELECT count(*) FROM public.memberships m JOIN public.workspaces w ON w.id = m.workspace_id
+				WHERE m.account_id = creator AND m.role = 'owner' AND w.deleting_at IS NULL) >= owned_limit THEN
+			RAISE EXCEPTION 'notesapp: workspace count limit' USING ERRCODE = 'NA007';
+		END IF;
+		INSERT INTO public.workspaces (id, name, personal)
+			VALUES (p_workspace_id, p_name, false);
+		INSERT INTO public.workspace_usage (workspace_id, bytes_used)
+			VALUES (p_workspace_id, 0);
+		INSERT INTO public.workspace_cursors (workspace_id, last_cursor)
+			VALUES (p_workspace_id, 0);
+		INSERT INTO public.memberships (workspace_id, account_id, role)
+			VALUES (p_workspace_id, creator, 'owner');
+	END
+	$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.notesapp_transfer_stranded_members(p_workspace uuid, p_owner uuid)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE
+  member_id uuid;
+BEGIN
+  -- The queue tells each member that its access ended, and the erase removes
+  -- the tasks and memberships later.
+  FOR member_id IN SELECT account_id FROM public.memberships
+    WHERE workspace_id = p_workspace AND account_id <> p_owner LOOP
+    IF NOT EXISTS (SELECT 1 FROM public.memberships m JOIN public.workspaces w ON w.id = m.workspace_id
+        WHERE m.account_id = member_id AND m.workspace_id <> p_workspace AND w.deleting_at IS NULL) THEN
+      PERFORM public.notesapp_new_personal_workspace(member_id, gen_random_uuid(), 'Personal');
+    END IF;
+  END LOOP;
+  PERFORM pg_notify('notesapp_sync', 'a:' || p_owner::text);
+END $$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.notesapp_begin_dispatch(token uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE item public.tasks%ROWTYPE; delivery public.notification_deliveries%ROWTYPE;
+  schedule public.reminder_schedule%ROWTYPE; channel public.notification_channels%ROWTYPE;
+  pref public.account_preferences%ROWTYPE; badge integer; local_today date;
+BEGIN
+  SELECT t.* INTO item FROM public.notification_deliveries d
+    JOIN public.reminder_schedule s ON (s.workspace_id,s.id)=(d.workspace_id,d.schedule_id)
+    JOIN public.tasks t ON (t.workspace_id,t.id)=(s.workspace_id,s.task_id)
+    WHERE d.claim_token=token FOR SHARE OF t;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  SELECT c.* INTO channel FROM public.notification_deliveries d
+    JOIN public.notification_channels c ON (c.account_id,c.id)=(d.recipient_id,d.channel_id)
+    WHERE d.claim_token=token FOR SHARE OF c;
+  SELECT d.* INTO delivery FROM public.notification_deliveries d
+    WHERE d.claim_token=token AND d.state='claimed' AND d.claim_expiry>clock_timestamp() FOR UPDATE;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  SELECT * INTO schedule FROM public.reminder_schedule s WHERE s.workspace_id=delivery.workspace_id AND s.id=delivery.schedule_id;
+  SELECT * INTO pref FROM public.account_preferences p WHERE p.account_id=delivery.recipient_id FOR SHARE SKIP LOCKED;
+  IF delivery.provider_accepted_at IS NOT NULL AND delivery.received_at IS NOT NULL THEN
+    UPDATE public.notification_deliveries SET state='accepted',claim_token=NULL,claim_expiry=NULL,receipt_retry_at=NULL
+    WHERE claim_token=token;
+    RETURN NULL;
+  END IF;
+  IF item.state <> 'open' OR item.trashed_at IS NOT NULL OR item.assignee_id IS DISTINCT FROM delivery.recipient_id
+    OR item.occurrence_id IS DISTINCT FROM schedule.occurrence_id OR schedule.generation <> delivery.generation
+    OR schedule.state <> 'planned' OR schedule.recipient_id <> delivery.recipient_id
+    OR channel.enabled IS DISTINCT FROM true
+    OR channel.revision IS DISTINCT FROM delivery.channel_revision
+    OR (channel.kind <> 'webpush' AND
+      (SELECT (a.plan_limits ->> 'externalReminders')::boolean FROM public.accounts a
+        WHERE a.id = delivery.recipient_id) IS FALSE)
+    OR NOT EXISTS (SELECT FROM public.memberships m WHERE m.workspace_id=item.workspace_id AND m.account_id=delivery.recipient_id)
+    OR EXISTS (SELECT FROM public.workspaces w WHERE w.id=item.workspace_id AND w.deleting_at IS NOT NULL)
+  THEN
+    UPDATE public.notification_deliveries
+    SET state=CASE WHEN provider_accepted_at IS NULL THEN 'cancelled' ELSE 'accepted' END,
+      outcome_reason='invalidated',finished_at=coalesce(finished_at,clock_timestamp()),
+      claim_token=NULL,claim_expiry=NULL,receipt_retry_at=NULL
+    WHERE claim_token=token;
+    RETURN NULL;
+  END IF;
+  IF schedule.instant < clock_timestamp()-interval '12 hours' THEN
+    UPDATE public.notification_deliveries
+      SET state=CASE WHEN provider_accepted_at IS NULL THEN 'dead_letter' ELSE 'accepted' END,
+        outcome_reason='missed_window',finished_at=coalesce(finished_at,clock_timestamp()),
+        claim_token=NULL,claim_expiry=NULL,receipt_retry_at=NULL
+      WHERE claim_token=token;
+    RETURN NULL;
+  END IF;
+  IF schedule.preference_version IS DISTINCT FROM pref.task_preference_version THEN
+    UPDATE public.notification_deliveries
+    SET state=CASE WHEN provider_accepted_at IS NULL THEN 'retry' ELSE 'accepted' END,
+      outcome_reason='preferences_pending',next_attempt=now()+interval '30 seconds',
+      receipt_retry_at=CASE WHEN provider_accepted_at IS NOT NULL THEN now()+interval '30 seconds' END,
+      claim_token=NULL,claim_expiry=NULL
+    WHERE claim_token=token;
+    RETURN NULL;
+  END IF;
+  local_today := (now() AT TIME ZONE pref.time_zone)::date;
+  SELECT count(*) INTO badge FROM public.tasks t
+    JOIN public.memberships m ON (m.workspace_id,m.account_id)=(t.workspace_id,t.assignee_id)
+    JOIN public.workspaces w ON w.id=t.workspace_id AND w.deleting_at IS NULL
+    WHERE t.assignee_id=delivery.recipient_id AND t.state='open' AND t.trashed_at IS NULL AND t.due_date<=local_today;
+  IF delivery.provider_accepted_at IS NULL THEN
+    UPDATE public.notification_deliveries SET state='dispatching',attempt=attempt+1,
+      claim_expiry=clock_timestamp()+interval '60 seconds',outcome_reason=NULL,
+      receipt_id=CASE WHEN channel.kind='webpush' THEN coalesce(receipt_id,gen_random_uuid()) END
+    WHERE claim_token=token;
+  END IF;
+  RETURN jsonb_build_object('kind',channel.kind,'publicConfig',channel.public_config,'sealedConfig',channel.sealed_config,
+    'message',jsonb_build_object('title',CASE WHEN channel.show_task_name THEN item.title ELSE 'Reminder' END,
+      'body',public.notesapp_deadline_label(item.due_date,item.due_time,pref.time_zone,schedule.instant),
+      'url','/w/' || item.workspace_id || '/tasks/' ||
+        CASE WHEN item.due_date IS NULL THEN 'inbox' WHEN item.due_date<=local_today THEN 'today' ELSE 'upcoming' END || '/' || item.id,
+      'timestamp',floor(extract(epoch from schedule.instant)*1000)::bigint,'tag',
+      CASE WHEN channel.kind='webpush' AND NOT delivery.legacy_web_push_tag THEN
+        left(translate(encode(sha256(convert_to(delivery.schedule_id::text || '_' ||
+          delivery.generation::text || '_' || delivery.channel_id::text,'UTF8')),'base64'),'+/','-_'),32)
+      ELSE item.id::text || ':' || item.occurrence_id::text END,
+      'priority',item.priority,'badge',badge));
+END $$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.notesapp_queue_removed_account_archive_deletes()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+  intake record;
+BEGIN
+  FOR intake IN
+    SELECT d.workspace_id, d.object_key, d.session_id, d.generation
+      FROM public.archive_import_deletes d
+      JOIN public.workspaces w ON w.id = d.workspace_id AND w.deleting_at IS NULL
+      WHERE d.account_id = NEW.id AND d.action = 'session'
+    UNION ALL
+    SELECT u.workspace_id, 'staging/imports/' || NEW.id || '/' || u.workspace_id || '/' || u.import_id || '.zip',
+      u.session_id, u.generation
+      FROM public.archive_import_uploads u
+      JOIN public.workspaces w ON w.id = u.workspace_id AND w.deleting_at IS NULL
+      WHERE u.account_id = NEW.id AND NOT u.closed
+  LOOP
+    PERFORM public.notesapp_queue_archive_intake_removal(
+      intake.workspace_id, NEW.id, intake.object_key, intake.session_id, intake.generation);
+  END LOOP;
+  RETURN NEW;
+END
+$$;
+--> statement-breakpoint
 -- The next workspace to erase, and the size and age of the queue, for the
 -- erase job and its age signal. A workspace whose rows are gone stays in the
 -- queue until its stored objects are deleted too.
@@ -531,10 +814,8 @@ RETURNS integer LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, publ
     RETURNING attempts;
 $$;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION public.notesapp_remove_workspace_members(uuid),
+REVOKE ALL ON FUNCTION public.notesapp_end_workspace_access(uuid),
   public.notesapp_erase_workspace_step(uuid, integer),
-  public.notesapp_check_task_assignee(),
-  public.notesapp_check_removed_assignee(),
   public.notesapp_queue_workspace_erasure(uuid),
   public.notesapp_erase_workspace_batch(uuid, integer),
   public.notesapp_workspace_erasure_queue(),

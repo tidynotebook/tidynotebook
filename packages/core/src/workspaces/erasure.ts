@@ -51,7 +51,8 @@ export type WorkspaceErasureOptions = {
 export const workspaceErasureBoundMs = 24 * 60 * 60 * 1000;
 
 export const defaultWorkspaceErasureOptions: WorkspaceErasureOptions = {
-  batchRows: 2000,
+  // Small enough that one batch stays well under the 850 ms standard limit.
+  batchRows: 500,
   budgetMs: 20_000,
   boundMs: workspaceErasureBoundMs,
   now: () => new Date(),

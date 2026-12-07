@@ -2224,8 +2224,12 @@ export const tasks = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.workspaceId, t.id] }),
-    // The assignee stays a member through the deferred constraint trigger
-    // `tasks_assignee_membership_fk` of migration 0076, not a foreign key.
+    foreignKey({
+      name: 'tasks_assignee_membership_fk',
+      columns: [t.workspaceId, t.assigneeId],
+      foreignColumns: [memberships.workspaceId, memberships.accountId],
+    }),
+    // A membership delete finds the tasks that still name it here.
     index('tasks_assignee_idx')
       .on(t.workspaceId, t.assigneeId)
       .where(sql`${t.assigneeId} IS NOT NULL`),

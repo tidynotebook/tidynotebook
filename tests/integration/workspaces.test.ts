@@ -294,9 +294,10 @@ await test('an owner deletes a workspace that holds a note with History', async 
 
   const removed = await deleteWorkspace(store, actor, doomed);
   assert.equal(removed.ok, true, JSON.stringify(removed));
-  // The request hides the workspace and leaves its rows to the erase job.
+  // The request hides the workspace and leaves its rows, also its
+  // membership, to the erase job.
   const hidden = await rowsLeftIn(doomed);
-  assert.equal(hidden['memberships'], undefined, JSON.stringify(hidden));
+  assert.equal(hidden['memberships'], 1, JSON.stringify(hidden));
   assert.equal(hidden['revisions'], 2);
   const listed = await listWorkspaces(store, memberActor(accountId, kept));
   assert.deepEqual(
@@ -465,6 +466,23 @@ await test('a workspace with an assigned task and an open import is deleted and 
       doomed,
     );
     assert.equal(removed.ok, true, JSON.stringify(removed));
+    // The member keeps its row until the erase, but its access ends now.
+    const [keptRows] = await session.query<{ total: number }>(
+      'select count(*)::int as total from memberships where workspace_id = $1',
+      [doomed],
+    );
+    assert.equal(keptRows?.total, 2);
+    const memberView = await listWorkspaces(
+      store,
+      memberActor(memberId, doomed),
+    );
+    assert.equal(
+      memberView.ok &&
+        memberView.value.workspaces.some(
+          (entry) => entry.workspaceId === doomed,
+        ),
+      false,
+    );
     await eraseQueued();
     assert.deepEqual(await survivingWorkspaces([doomed, kept].sort()), [kept]);
 
@@ -486,10 +504,20 @@ await test('a workspace with an assigned task and an open import is deleted and 
     );
     assert.equal(queue?.next, null);
     assert.ok((queue?.queued ?? 0) >= 1);
-    await session.query(
-      'delete from archive_import_deletes where workspace_id = $1',
-      [doomed],
-    );
+    // Drain the import cleanup through its own finish call, which can add a
+    // marker row after a session row, and the workspace multipart scan.
+    for (let round = 0; round < 5; round += 1) {
+      const pending = await session.query<{ key: string; action: string }>(
+        'select object_key as key, action from archive_import_deletes where workspace_id = $1',
+        [doomed],
+      );
+      if (pending.length === 0) break;
+      for (const row of pending)
+        await session.query(
+          'select notesapp_finish_archive_import_delete($1, $2)',
+          [row.key, row.action],
+        );
+    }
     await session.query(
       'delete from archive_multipart_scans where scope = $1',
       [doomed],
@@ -503,6 +531,40 @@ await test('a workspace with an assigned task and an open import is deleted and 
   } finally {
     await session.close();
   }
+});
+
+await test('one erase batch of open imports finishes under the standard limit', async () => {
+  const accountId = randomUUID();
+  const doomed = randomUUID();
+  const kept = randomUUID();
+  await seedWorkspace(database, doomed, [{ accountId, role: 'owner' }]);
+  await seedWorkspace(database, kept, [{ accountId, role: 'owner' }]);
+  const session = await openSession(database.migrationUrl);
+  try {
+    await session.query(
+      `insert into archive_import_uploads (workspace_id, account_id, import_id, session_id)
+        select $1, $2, gen_random_uuid(), 'session-' || n from generate_series(1, $3) n`,
+      [doomed, accountId, defaultWorkspaceErasureOptions.batchRows],
+    );
+  } finally {
+    await session.close();
+  }
+  const removed = await deleteWorkspace(
+    store,
+    memberActor(accountId, doomed),
+    doomed,
+  );
+  assert.equal(removed.ok, true, JSON.stringify(removed));
+  // The store runs the batch under the standard 850 ms statement limit.
+  assert.equal(
+    await store.eraseWorkspaceBatch(
+      doomed,
+      defaultWorkspaceErasureOptions.batchRows,
+    ),
+    false,
+  );
+  await eraseQueued();
+  assert.deepEqual(await survivingWorkspaces([doomed, kept].sort()), [kept]);
 });
 
 await test('a workspace delete records each member removal against its owner', async () => {
@@ -521,6 +583,8 @@ await test('a workspace delete records each member removal against its owner', a
     doomed,
   );
   assert.equal(removed.ok, true, JSON.stringify(removed));
+  // The memberships go in the last erase batch, after the tasks.
+  await eraseQueued();
 
   const session = await openSession(database.migrationUrl);
   try {
