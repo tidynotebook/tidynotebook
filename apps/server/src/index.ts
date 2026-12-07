@@ -226,4 +226,7 @@ export {
 } from './analytics/recorder.ts';
 export type { AnalyticsSink, OutgoingEvent } from './analytics/sinks.ts';
 export { pseudonymOf } from './analytics/pseudonym.ts';
-export { AttemptCounters } from './plugins/attempt-store.ts';
+export {
+  AttemptCounters,
+  databaseAttemptCounter,
+} from './plugins/attempt-store.ts';

@@ -4037,6 +4037,10 @@ try {
         coordination.countAttempt(key, window),
       read: (key: string, window: number) =>
         coordination.readAttempt(key, window),
+      admit: (
+        limits: readonly { key: string; max: number }[],
+        window: number,
+      ) => coordination.admitAttempts(limits, window),
     };
     try {
       for (const era of ['modern', 'legacy'])

@@ -6,11 +6,12 @@
  *
  * Three bounds hold for every kind, before any kind reads an item:
  *
- * - The route group counts each client address, and an IPv6 address by its
- *   /64 prefix, so a host cannot draw a new address for each batch.
- * - One budget counts the batches of each account in the same window, in
- *   the counter that every replica shares, so a signed-in client cannot
- *   spread its batches over many addresses.
+ * - One admission counts the batch against its client address, and an IPv6
+ *   address by its /64 prefix, and against its account, in the counter that
+ *   every replica shares. A host cannot draw a new address for each batch,
+ *   and a signed-in client cannot spread its batches over many addresses.
+ *   The admission counts both keys or neither, and a key over its limit is
+ *   not written again.
  * - Each item carries a client id. An id that this process saw for the same
  *   kind and account is dropped, and a kind turns the id into its outgoing
  *   id, so a replay to another replica still makes one event downstream.
@@ -21,7 +22,10 @@
 import { requireSessionActor } from '../auth/actor.ts';
 import type { Analytics, CaptureContext } from '../analytics/recorder.ts';
 import { asksNotToTrack } from '../analytics/privacy.ts';
-import type { AttemptCounter } from '../plugins/attempt-store.ts';
+import {
+  attemptAddress,
+  type AttemptCounter,
+} from '../plugins/attempt-store.ts';
 import { noContent, type HandlerMap } from '../plugins/register.ts';
 import { AttemptsExceededError, NotFoundError } from '../plugins/problem.ts';
 import { readProperty } from '../values.ts';
@@ -38,9 +42,11 @@ export type IngestKind = {
 
 export type IngestDependencies = {
   readonly analytics: Analytics;
-  /** The counter that every replica shares. Absent counts nothing. */
-  readonly attempts?: AttemptCounter;
+  /** The counter that every replica shares. */
+  readonly attempts: AttemptCounter;
   readonly windowMs: number;
+  /** The batches that one client address sends in one window. */
+  readonly addressMax: number;
   /** The batches that one account sends in one window, over every kind. */
   readonly accountMax: number;
   readonly now?: () => number;
@@ -100,19 +106,23 @@ export function createIngestHandlers(
       if (kind === undefined || !kind.enabled())
         throw new NotFoundError('This kind of data is off on this server.');
       const { accountId } = resolved.actor;
-      if (dependencies.attempts !== undefined) {
-        const state = await dependencies.attempts.count(
-          `ingest-account:${accountId}`,
-          dependencies.windowMs,
-          now(),
+      const admission = await dependencies.attempts.admit(
+        [
+          {
+            key: `ingest:${attemptAddress(request.ip)}`,
+            max: dependencies.addressMax,
+          },
+          { key: `ingest-account:${accountId}`, max: dependencies.accountMax },
+        ],
+        dependencies.windowMs,
+        now(),
+      );
+      if (!admission.admitted) {
+        reply.header(
+          'retry-after',
+          String(Math.max(1, Math.ceil(admission.ttl / 1000))),
         );
-        if (state.current > dependencies.accountMax) {
-          reply.header(
-            'retry-after',
-            String(Math.max(1, Math.ceil(state.ttl / 1000))),
-          );
-          throw new AttemptsExceededError();
-        }
+        throw new AttemptsExceededError();
       }
       const context = {
         accountId,
