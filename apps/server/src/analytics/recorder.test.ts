@@ -48,7 +48,6 @@ await test('a captured event leaves with a pseudonym and catalog facts', async (
   const { recorder, sent } = harness();
   recorder.capture({ accountId: alice }, 'task.completed', {
     client: 'web',
-    overdue: false,
   });
   await recorder.flush();
   assert.equal(sent.length, 1);
@@ -59,7 +58,6 @@ await test('a captured event leaves with a pseudonym and catalog facts', async (
   assert.equal(event?.timestamp, '2026-12-08T10:15:00.000Z');
   assert.deepEqual(event?.properties, {
     client: 'web',
-    overdue: false,
     feature: 'tasks',
     priority: 'p1',
     source: 'server',
@@ -93,11 +91,11 @@ await test('the policy drops low priority and disabled events', async () => {
   const { recorder, sent } = harness({ policy });
   recorder.capture({ accountId: alice }, 'note.edited', { client: 'web' });
   recorder.capture({ accountId: alice }, 'workspace.created', {});
-  recorder.capture({ accountId: alice }, 'account.verified', {});
+  recorder.capture({ accountId: alice }, 'account.signed_in', {});
   await recorder.flush();
   assert.deepEqual(
     sent.flat().map((event) => event.name),
-    ['account.verified'],
+    ['account.signed_in'],
   );
   await recorder.close();
 });
@@ -111,7 +109,7 @@ await test('a client event passes ingest, and a server event from a client fails
     'accepted',
   );
   assert.equal(
-    recorder.ingest({ accountId: alice }, 'account.verified', {}),
+    recorder.ingest({ accountId: alice }, 'account.signed_in', {}),
     'dropped',
   );
   assert.equal(
@@ -164,13 +162,13 @@ await test('user.active leaves once a day with an id that every replica shares',
 await test('a batch that can pass later is sent again, and one that cannot is dropped', async () => {
   const failures = [new SinkError('status 503', true)];
   const { recorder, sent, logs } = harness({ failures });
-  recorder.capture({ accountId: alice }, 'account.verified', {});
+  recorder.capture({ accountId: alice }, 'account.signed_in', {});
   await recorder.flush();
   assert.equal(sent.length, 0);
   await recorder.flush();
   assert.equal(sent.length, 1);
   failures.push(new SinkError('status 400', false));
-  recorder.capture({ accountId: alice }, 'account.removed', {});
+  recorder.capture({ accountId: alice }, 'workspace.created', {});
   await recorder.flush();
   assert.equal(sent.length, 1);
   await recorder.flush();

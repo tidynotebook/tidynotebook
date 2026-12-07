@@ -161,7 +161,7 @@ await test('a browser event reaches the sink with a pseudonym', async () => {
     body: {
       events: [
         search,
-        { name: 'account.verified', properties: {} },
+        { name: 'account.signed_in', properties: {} },
         { name: 'search.performed', properties: { results: 'my query' } },
       ],
     },

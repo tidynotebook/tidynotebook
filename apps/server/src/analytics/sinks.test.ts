@@ -4,7 +4,7 @@ import { postHogSink, SinkError } from './sinks.ts';
 
 const event = {
   uuid: '00000000-0000-4000-8000-000000000009',
-  name: 'account.verified',
+  name: 'account.signed_in',
   distinctId: 'pseudonym',
   timestamp: '2026-12-08T10:00:00.000Z',
   properties: { feature: 'account' },
@@ -28,7 +28,7 @@ await test('the PostHog sink posts one batch with GeoIP off', async () => {
         api_key: 'phc_test',
         batch: [
           {
-            event: 'account.verified',
+            event: 'account.signed_in',
             uuid: event.uuid,
             timestamp: event.timestamp,
             properties: {
