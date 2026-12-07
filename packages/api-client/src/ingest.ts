@@ -4,8 +4,10 @@
  * A feature pushes items, and the transport sends them in typed batches
  * through the generated client. It bounds the queue, the items of a batch
  * and the bytes of a batch, so a batch always fits the body limit of the
- * route. A failed batch waits and goes again a few times, and a 429 answer
- * waits as long as its `Retry-After` says. A 404 answer means that the
+ * route. A failed batch waits and goes again on its own, with the same
+ * items, a few times, and a 429 answer waits as long as its `Retry-After`
+ * says. The wait holds for beacons too. A batch that is sending or waiting
+ * keeps its place in the bound of the queue. A 404 answer means that the
  * operator turned the kind off, so the transport stops and drops what it
  * holds. When the page hides, the rest goes as a beacon, because a closing
  * page cannot wait for an answer.
@@ -31,7 +33,7 @@ export type SendOutcome =
   | { readonly kind: 'off' };
 
 export type DropReason =
-  'queue_full' | 'too_large' | 'refused' | 'failed' | 'off';
+  'queue_full' | 'too_large' | 'refused' | 'failed' | 'off' | 'cleared';
 
 export type IngestTransportOptions<T> = {
   /** Builds the batch of the given items. */
@@ -56,6 +58,8 @@ export type IngestTransport<T> = {
   flush(): Promise<void>;
   /** Sends what is queued as beacons, for a page that hides. */
   flushWithBeacon(): void;
+  /** Drops what waits and keeps the transport running. */
+  clear(): void;
   /** Stops the timer and drops what is queued. */
   stop(): void;
   readonly stopped: boolean;
@@ -129,7 +133,14 @@ export function createIngestTransport<T>(
   const beacon = options.beacon ?? ingestClientBatchBeacon;
   const schedule = options.schedule ?? defaultSchedule;
   const queue: T[] = [];
-  let attempts = 0;
+  /** The batch that failed and goes again alone, with its failed tries. */
+  let retry: {
+    readonly items: readonly T[];
+    readonly batch: IngestBatch;
+    readonly attempts: number;
+  } | null = null;
+  /** The items of the batch that is sending now. */
+  let sending = 0;
   let pausedUntil = 0;
   let stopped = false;
   let running: Promise<void> | null = null;
@@ -161,15 +172,41 @@ export function createIngestTransport<T>(
     return null;
   }
 
+  /** Every item that the transport holds: queued, sending, or to retry. */
+  function held(): number {
+    return queue.length + sending + (retry?.items.length ?? 0);
+  }
+
+  /** The batch to send next: the batch to retry first, then the queue. */
+  function takeNext(): {
+    readonly items: readonly T[];
+    readonly batch: IngestBatch;
+    readonly attempts: number;
+  } | null {
+    if (retry !== null) {
+      const next = retry;
+      retry = null;
+      return next;
+    }
+    const next = takeBatch();
+    return next === null ? null : { ...next, attempts: 0 };
+  }
+
   function stop(): void {
     stopped = true;
     cancelTimer?.();
     cancelTimer = null;
     queue.length = 0;
+    retry = null;
   }
 
   function arm(ms: number): void {
-    if (stopped || cancelTimer !== null || queue.length === 0) return;
+    if (
+      stopped ||
+      cancelTimer !== null ||
+      (queue.length === 0 && retry === null)
+    )
+      return;
     cancelTimer = schedule(() => {
       cancelTimer = null;
       void flush();
@@ -178,35 +215,31 @@ export function createIngestTransport<T>(
 
   async function flushOnce(): Promise<void> {
     while (!stopped && now() >= pausedUntil) {
-      const next = takeBatch();
+      const next = takeNext();
       if (next === null) return;
       let outcome: SendOutcome;
+      sending = next.items.length;
       try {
         outcome = await send(next.batch);
       } catch {
         outcome = { kind: 'retry', waitMs: null };
+      } finally {
+        sending = 0;
       }
-      if (outcome.kind === 'sent') {
-        attempts = 0;
-        continue;
-      }
+      if (stopped) return;
+      if (outcome.kind === 'sent') continue;
       if (outcome.kind === 'off') {
-        drop('off', next.items.length + queue.length);
+        drop('off', next.items.length + held());
         stop();
         return;
       }
       if (outcome.kind === 'refused') {
         drop('refused', next.items.length);
-        attempts = 0;
         continue;
       }
-      attempts += 1;
-      if (attempts >= maxAttempts) {
-        drop('failed', next.items.length);
-        attempts = 0;
-      } else {
-        queue.unshift(...next.items);
-      }
+      const attempts = next.attempts + 1;
+      if (attempts >= maxAttempts) drop('failed', next.items.length);
+      else retry = { items: next.items, batch: next.batch, attempts };
       // Each failed try waits twice as long as the one before, up to five
       // minutes, unless the server asked for a wait.
       pausedUntil =
@@ -229,7 +262,7 @@ export function createIngestTransport<T>(
   return {
     push(item): void {
       if (stopped) return;
-      if (queue.length >= maxQueue) {
+      if (held() >= maxQueue) {
         drop('queue_full', 1);
         return;
       }
@@ -239,16 +272,24 @@ export function createIngestTransport<T>(
     },
     flush,
     flushWithBeacon(): void {
-      if (stopped) return;
+      if (stopped || now() < pausedUntil) return;
       cancelTimer?.();
       cancelTimer = null;
-      for (let next = takeBatch(); next !== null; next = takeBatch()) {
+      for (let next = takeNext(); next !== null; next = takeNext()) {
         if (!beacon(next.batch)) {
-          queue.unshift(...next.items);
+          if (next.attempts > 0) retry = next;
+          else queue.unshift(...next.items);
           arm(intervalMs);
           return;
         }
       }
+    },
+    clear(): void {
+      drop('cleared', queue.length + (retry?.items.length ?? 0));
+      queue.length = 0;
+      retry = null;
+      cancelTimer?.();
+      cancelTimer = null;
     },
     stop,
     get stopped(): boolean {

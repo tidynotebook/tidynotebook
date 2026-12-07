@@ -11,6 +11,7 @@ import {
 
 type Pushed = {
   readonly id: string;
+  readonly at: string;
   readonly name: string;
   readonly properties: unknown;
 };
@@ -18,12 +19,17 @@ type Pushed = {
 function fakeTransport() {
   const pushed: Pushed[] = [];
   let stopped = false;
+  let cleared = 0;
   const transport: IngestTransport<Pushed> = {
     push: (item) => {
       pushed.push(item);
     },
     flush: () => Promise.resolve(),
     flushWithBeacon: () => undefined,
+    clear: () => {
+      cleared += 1;
+      pushed.length = 0;
+    },
     stop: () => {
       stopped = true;
     },
@@ -31,7 +37,12 @@ function fakeTransport() {
       return stopped;
     },
   };
-  return { transport, pushed, isStopped: () => stopped };
+  return {
+    transport,
+    pushed,
+    isStopped: () => stopped,
+    clearCount: () => cleared,
+  };
 }
 
 function client(overrides: Partial<AnalyticsClientOptions> = {}) {
@@ -42,6 +53,7 @@ function client(overrides: Partial<AnalyticsClientOptions> = {}) {
     signals: {},
     transport: fake.transport,
     newId: () => 'id-1',
+    now: () => Date.parse('2026-12-08T10:00:00.000Z'),
     ...overrides,
   });
   return { analytics, ...fake };
@@ -51,19 +63,65 @@ await test('a client event goes to the transport', () => {
   const { analytics, pushed } = client();
   analytics.track('search.performed', { results: '2-10' });
   assert.deepEqual(pushed, [
-    { id: 'id-1', name: 'search.performed', properties: { results: '2-10' } },
+    {
+      id: 'id-1',
+      at: '2026-12-08T10:00:00.000Z',
+      name: 'search.performed',
+      properties: { results: '2-10' },
+    },
   ]);
 });
 
 await test('each gate stops every event', () => {
   for (const overrides of [
     { policy: null },
-    { accountAllows: false },
     { signals: { doNotTrack: '1' } },
     { signals: { globalPrivacyControl: true } },
   ] satisfies Partial<AnalyticsClientOptions>[]) {
     const { analytics } = client(overrides);
     assert.equal(analytics, silentAnalytics);
+  }
+});
+
+await test('the current choice of the account gates each event', () => {
+  const { analytics, pushed, clearCount } = client({ accountAllows: false });
+  analytics.track('search.performed', { results: '0' });
+  assert.deepEqual(pushed, []);
+  analytics.setAccountAllows(true);
+  analytics.track('search.performed', { results: '1' });
+  assert.equal(pushed.length, 1);
+  // An account that turns analytics off drops what waits and sends nothing.
+  analytics.setAccountAllows(false);
+  assert.equal(clearCount(), 1);
+  analytics.track('search.performed', { results: '2-10' });
+  assert.deepEqual(pushed, []);
+});
+
+await test('the default id works where crypto.randomUUID is missing', () => {
+  const original = Object.getOwnPropertyDescriptor(
+    globalThis.crypto,
+    'randomUUID',
+  );
+  Object.defineProperty(globalThis.crypto, 'randomUUID', {
+    value: undefined,
+    configurable: true,
+  });
+  try {
+    const fake = fakeTransport();
+    createAnalyticsClient({
+      policy: defaultAnalyticsPolicy,
+      accountAllows: true,
+      signals: {},
+      transport: fake.transport,
+    }).track('search.performed', { results: '0' });
+    assert.match(
+      fake.pushed[0]?.id ?? '',
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+  } finally {
+    if (original === undefined)
+      Reflect.deleteProperty(globalThis.crypto, 'randomUUID');
+    else Object.defineProperty(globalThis.crypto, 'randomUUID', original);
   }
 });
 

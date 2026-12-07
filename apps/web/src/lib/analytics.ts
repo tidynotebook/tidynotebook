@@ -7,6 +7,10 @@
  * account did not turn it off, the browser sends no Do Not Track or Global
  * Privacy Control signal, and the policy of the server takes the event. An
  * event that fails a check is dropped here, and the server checks it again.
+ *
+ * The choice of the account is read again before each event, and a change
+ * to off drops every event that waits, so a page that stays open after the
+ * account turned analytics off sends nothing more.
  */
 import {
   createIngestTransport,
@@ -17,6 +21,7 @@ import {
 import {
   analyticsAllows,
   checkAnalyticsEvent,
+  generateUUID,
   type AnalyticsEventOf,
   type AnalyticsPolicy,
   type AnalyticsProperties,
@@ -28,6 +33,8 @@ type ClientEvent = AnalyticsEventOf<'client'>;
 type QueuedEvent = {
   /** A random id that the server uses to drop a repeat of the event. */
   readonly id: string;
+  /** When the event happened. A retry sends the same time. */
+  readonly at: string;
   readonly name: string;
   readonly properties: Readonly<Record<string, AnalyticsValue>>;
 };
@@ -37,6 +44,11 @@ export type AnalyticsClient = {
     name: N,
     properties: AnalyticsProperties<N>,
   ): void;
+  /**
+   * Takes a new choice of the account in Settings. Off drops every event
+   * that waits.
+   */
+  setAccountAllows(allows: boolean): void;
   /** Stops sending and drops what waits, for example after sign-out. */
   stop(): void;
 };
@@ -44,6 +56,7 @@ export type AnalyticsClient = {
 /** The client of a browser that sends nothing. */
 export const silentAnalytics: AnalyticsClient = Object.freeze({
   track: () => undefined,
+  setAccountAllows: () => undefined,
   stop: () => undefined,
 });
 
@@ -60,7 +73,7 @@ export function browserRefusesTracking(signals: PrivacySignals): boolean {
 export type AnalyticsClientOptions = {
   /** The policy of the server, or `null` when analytics is off. */
   readonly policy: AnalyticsPolicy | null;
-  /** The choice of the account in Settings. */
+  /** The choice of the account in Settings when the client starts. */
   readonly accountAllows: boolean;
   readonly signals: PrivacySignals;
   /** The page whose hiding sends the rest. Absent outside a browser. */
@@ -69,19 +82,20 @@ export type AnalyticsClientOptions = {
   readonly transport?: IngestTransport<QueuedEvent>;
   /** Makes the id of each event. A test passes its own. */
   readonly newId?: () => string;
+  readonly now?: () => number;
 };
 
 export function createAnalyticsClient(
   options: AnalyticsClientOptions,
 ): AnalyticsClient {
   const { policy } = options;
-  if (
-    policy === null ||
-    !options.accountAllows ||
-    browserRefusesTracking(options.signals)
-  )
+  if (policy === null || browserRefusesTracking(options.signals))
     return silentAnalytics;
-  const newId = options.newId ?? (() => crypto.randomUUID());
+  // The helper works on a plain HTTP address too, where the browser has no
+  // `crypto.randomUUID`.
+  const newId = options.newId ?? generateUUID;
+  const now = options.now ?? Date.now;
+  let accountAllows = options.accountAllows;
   const transport =
     options.transport ??
     createIngestTransport<QueuedEvent>({
@@ -94,14 +108,19 @@ export function createAnalyticsClient(
   let stopped = false;
   return {
     track(name, properties): void {
-      if (stopped || !analyticsAllows(policy, name)) return;
+      if (stopped || !accountAllows || !analyticsAllows(policy, name)) return;
       const check = checkAnalyticsEvent(name, properties);
       if (!check.ok || check.event.source !== 'client') return;
       transport.push({
         id: newId(),
+        at: new Date(now()).toISOString(),
         name: check.event.name,
         properties: check.event.properties,
       });
+    },
+    setAccountAllows(allows): void {
+      accountAllows = allows;
+      if (!allows) transport.clear();
     },
     stop(): void {
       stopped = true;

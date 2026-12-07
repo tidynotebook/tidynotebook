@@ -14,12 +14,14 @@ import {
 
 type Item = {
   readonly id: string;
+  readonly at: string;
   readonly name: string;
   readonly properties: Record<string, string>;
 };
 
 const item = (index: number): Item => ({
   id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+  at: '2026-12-08T10:00:00.000Z',
   name: 'search.performed',
   properties: { results: String(index) },
 });
@@ -91,6 +93,7 @@ await test('a batch stays under the byte bound, and an item too large is dropped
   const { transport, sent, drops } = harness([], { maxBytes: 200 });
   transport.push({
     id: 'big',
+    at: '2026-12-08T10:00:00.000Z',
     name: 'x.y',
     properties: { results: 'z'.repeat(300) },
   });
@@ -200,6 +203,71 @@ await test('items that the browser did not take as a beacon stay queued', async 
   transport.flushWithBeacon();
   await transport.flush();
   assert.equal(sent.length, 1);
+});
+
+await test('a hidden page sends no beacon while the server asks to wait', async () => {
+  const { transport, sent, beacons, advance } = harness([
+    { kind: 'retry', waitMs: 60_000 },
+  ]);
+  transport.push(item(1));
+  await transport.flush();
+  transport.push(item(2));
+  transport.flushWithBeacon();
+  assert.deepEqual(beacons, []);
+  advance(60_000);
+  // After the wait, the failed batch goes alone first, then the new item.
+  transport.flushWithBeacon();
+  assert.equal(sent.length, 1);
+  assert.deepEqual(beacons, [
+    { kind: 'analytics', events: [item(1)] },
+    { kind: 'analytics', events: [item(2)] },
+  ]);
+});
+
+await test('a batch that is sending keeps its place, and a retry goes alone', async () => {
+  let answer: ((outcome: SendOutcome) => void) | undefined;
+  const sent: IngestBatch[] = [];
+  const { transport, drops, advance } = harness([], {
+    maxQueue: 2,
+    maxItems: 2,
+    send: (batch) => {
+      sent.push(batch);
+      if (sent.length > 1) return Promise.resolve({ kind: 'sent' });
+      return new Promise((resolve) => {
+        answer = resolve;
+      });
+    },
+  });
+  transport.push(item(1));
+  transport.push(item(2));
+  const first = transport.flush();
+  await Promise.resolve();
+  // The two items are sending, so the queue is full.
+  transport.push(item(3));
+  assert.deepEqual(drops, [['queue_full', 1]]);
+  answer?.({ kind: 'retry', waitMs: 1_000 });
+  await first;
+  // An item that comes during the wait does not join the failed batch.
+  advance(1_000);
+  await transport.flush();
+  assert.deepEqual(sent.slice(1), [
+    { kind: 'analytics', events: [item(1), item(2)] },
+  ]);
+});
+
+await test('clear drops what waits and keeps the transport running', async () => {
+  const { transport, sent, drops, advance } = harness([
+    { kind: 'retry', waitMs: 1_000 },
+  ]);
+  transport.push(item(1));
+  await transport.flush();
+  transport.push(item(2));
+  transport.clear();
+  assert.deepEqual(drops, [['cleared', 2]]);
+  advance(1_000);
+  transport.push(item(3));
+  await transport.flush();
+  assert.deepEqual(sent.at(-1), { kind: 'analytics', events: [item(3)] });
 });
 
 await test('an answer of the route says what happens to its batch', () => {
