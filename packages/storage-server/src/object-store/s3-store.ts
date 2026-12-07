@@ -14,10 +14,8 @@
  * identifier of the multipart upload on its first line and the declared size
  * on its second. A part finds its upload with one read of
  * the marker, and the daily cleanup finds a stale upload with a listing of
- * objects, which every service answers for a prefix. A listing of the
- * multipart uploads is not needed: MinIO answers it for one exact key only,
- * and a listing costs more than a read. The marker goes when the upload
- * completes or aborts.
+ * objects, which every service answers for a prefix. Archive cleanup also
+ * lists sessions directly to recover uploads that lost their markers.
  *
  * Each call that the client sends passes one step of its middleware, which
  * tells the counter of record 0193 whether the call is a write or a read
@@ -35,6 +33,7 @@ import {
   GetObjectCommand,
   HeadBucketCommand,
   HeadObjectCommand,
+  ListMultipartUploadsCommand,
   ListObjectsV2Command,
   ListPartsCommand,
   PutObjectCommand,
@@ -47,13 +46,21 @@ import { createHash, randomUUID } from 'node:crypto';
 import { s3CallKind, type ObjectCallCounter } from './calls.ts';
 import { exactLength } from './exact-length.ts';
 import {
+  importIntakeFromKey,
   isObjectKey,
   isObjectPrefix,
   probeKey,
   uploadMarkerSuffix,
 } from './keys.ts';
-import { createWriteProbe } from './write-probe.ts';
+import {
+  createWriteProbe,
+  failedWriteCheckMs,
+  writeCheckMs,
+} from './write-probe.ts';
+import { archiveMultipartPageSize } from './port.ts';
 import type {
+  MultipartCursor,
+  MultipartSession,
   ObjectStore,
   PendingUpload,
   StoredObject,
@@ -102,6 +109,56 @@ export type S3StoreSettings = {
 
 /** The most keys that one call of DeleteObjects takes. */
 const deleteBatch = 1000;
+
+function multipartOrder(
+  left: MultipartSession,
+  right: MultipartSession,
+): number {
+  if (left.key !== right.key) return left.key < right.key ? -1 : 1;
+  if (left.sessionId === right.sessionId) return 0;
+  return left.sessionId < right.sessionId ? -1 : 1;
+}
+
+function localMultipartPage(
+  sessions: Iterable<MultipartSession>,
+  cursor: MultipartCursor | null,
+) {
+  const after =
+    cursor === null
+      ? undefined
+      : {
+          key: cursor.keyMarker,
+          sessionId: cursor.uploadIdMarker ?? '',
+        };
+  const sorted: MultipartSession[] = [];
+  for (const session of sessions) {
+    if (after && multipartOrder(session, after) <= 0) continue;
+    const last = sorted.at(-1);
+    if (
+      last &&
+      sorted.length > archiveMultipartPageSize &&
+      multipartOrder(session, last) >= 0
+    )
+      continue;
+    const index = sorted.findIndex((item) => multipartOrder(session, item) < 0);
+    if (index >= 0) sorted.splice(index, 0, session);
+    else if (sorted.length <= archiveMultipartPageSize) sorted.push(session);
+    if (sorted.length > archiveMultipartPageSize + 1) sorted.pop();
+  }
+  if (sorted.length <= archiveMultipartPageSize)
+    return { sessions: sorted, next: null };
+  sorted.pop();
+  const last = sorted.at(-1);
+  if (!last) throw new Error('The multipart page has no last session.');
+  return {
+    sessions: sorted,
+    next: {
+      keyMarker: last.key,
+      uploadIdMarker: last.sessionId,
+      clientOrder: true as const,
+    },
+  };
+}
 
 /** A logger of the client that writes nothing. */
 const silentLogger = {
@@ -189,7 +246,10 @@ const temporaryS3Names = new Set([
   'ServiceUnavailableException',
 ]);
 
+class UnconfirmedMultipartAbort extends Error {}
+
 export function isTemporaryObjectError(error: unknown): boolean {
+  if (error instanceof UnconfirmedMultipartAbort) return true;
   if (error instanceof S3ServiceException) {
     const status = error.$metadata.httpStatusCode ?? 0;
     return (
@@ -266,6 +326,37 @@ export function openS3ObjectStore(
     { step: 'initialize', name: 'notesappCountCalls' },
   );
   const Bucket = settings.bucket;
+  let multipartCheck:
+    | {
+        readonly result: 'ok' | 'denied';
+        readonly until: number;
+      }
+    | undefined;
+  let checkingMultipart: Promise<'ok' | 'denied' | 'unavailable'> | undefined;
+  async function checkMultipartListing(signal: AbortSignal) {
+    try {
+      await client.send(
+        new ListMultipartUploadsCommand({ Bucket, MaxUploads: 1 }),
+        { abortSignal: signal },
+      );
+      multipartCheck = {
+        result: 'ok',
+        until: performance.now() + writeCheckMs,
+      };
+      return 'ok';
+    } catch (error) {
+      if (
+        !(error instanceof S3ServiceException) ||
+        error.$metadata.httpStatusCode !== 403
+      )
+        return 'unavailable';
+      multipartCheck = {
+        result: 'denied',
+        until: performance.now() + failedWriteCheckMs,
+      };
+      return 'denied';
+    }
+  }
   // One probe key for each process, so a probe object that a stop left
   // behind is one small object at most.
   const probeObject = probeKey(randomUUID());
@@ -338,19 +429,29 @@ export function openS3ObjectStore(
     uploadId: string,
     signal?: AbortSignal,
   ): Promise<void> {
-    signal?.throwIfAborted();
-    try {
-      await client.send(
-        new AbortMultipartUploadCommand({
-          Bucket,
-          Key: key,
-          UploadId: uploadId,
-        }),
-        signal && { abortSignal: signal },
-      );
-    } catch (error) {
-      if (!isMissing(error)) throw error;
+    const input = { Bucket, Key: key, UploadId: uploadId };
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      signal?.throwIfAborted();
+      try {
+        await client.send(
+          new AbortMultipartUploadCommand(input),
+          signal && { abortSignal: signal },
+        );
+        signal?.throwIfAborted();
+        // A part already in flight can survive an acknowledged abort.
+        const remaining = await client.send(
+          new ListPartsCommand({ ...input, MaxParts: 1 }),
+          signal && { abortSignal: signal },
+        );
+        if (!remaining.IsTruncated && !remaining.Parts?.length) return;
+      } catch (error) {
+        if (isMissing(error)) return;
+        throw error;
+      }
     }
+    throw new UnconfirmedMultipartAbort(
+      'The object store still holds parts of the aborted upload.',
+    );
   }
 
   async function removeUploadMarker(
@@ -609,10 +710,15 @@ export function openS3ObjectStore(
       }
     },
 
-    async writePart(key, partNumber, body, size) {
+    async writePart(key, partNumber, body, size, deadline) {
       const guarded = guardedBody(body, size);
+      const signal =
+        deadline === undefined
+          ? guarded.signal
+          : AbortSignal.any([guarded.signal, deadline]);
       try {
-        const uploadId = await uploadIdOf(checkedKey(key));
+        signal.throwIfAborted();
+        const uploadId = await uploadIdOf(checkedKey(key), signal);
         if (uploadId === null) {
           guarded.checked.destroy();
           return false;
@@ -626,12 +732,13 @@ export function openS3ObjectStore(
             Body: guarded.checked,
             ContentLength: size,
           }),
-          { abortSignal: guarded.signal },
+          { abortSignal: signal },
         );
         return true;
       } catch (error) {
         const failure = guarded.failure();
         if (failure !== null) throw failure;
+        deadline?.throwIfAborted();
         // The service removed the upload itself, for example by a rule of
         // its own for an upload that waits too long.
         if (isMissing(error)) return false;
@@ -743,6 +850,66 @@ export function openS3ObjectStore(
 
     removeUploadMarker,
 
+    async listArchiveMultipartPage(cursor, signal, key) {
+      signal.throwIfAborted();
+      // MinIO accepts an exact key or a bucket-wide listing, but a directory
+      // prefix can return an empty page even when it contains uploads.
+      const page = await client.send(
+        new ListMultipartUploadsCommand({
+          Bucket,
+          Prefix: key === undefined ? undefined : checkedKey(key),
+          KeyMarker: cursor?.clientOrder ? undefined : cursor?.keyMarker,
+          UploadIdMarker: cursor?.clientOrder
+            ? undefined
+            : (cursor?.uploadIdMarker ?? undefined),
+          MaxUploads: archiveMultipartPageSize,
+        }),
+        { abortSignal: signal },
+      );
+      const uploads = page.Uploads ?? [];
+      function* archiveSessions(limit: number): Iterable<MultipartSession> {
+        for (const [index, upload] of uploads.entries()) {
+          if (index >= limit) break;
+          signal.throwIfAborted();
+          if (
+            upload.Key &&
+            upload.UploadId &&
+            (key === undefined
+              ? importIntakeFromKey(upload.Key)
+              : upload.Key === key)
+          )
+            yield { key: upload.Key, sessionId: upload.UploadId };
+        }
+      }
+      // Bucket-wide MinIO listings can ignore both the requested limit and
+      // the markers. Keep only one page in a stable order on those servers.
+      if (
+        cursor?.clientOrder ||
+        (!page.IsTruncated && uploads.length > archiveMultipartPageSize)
+      )
+        return localMultipartPage(archiveSessions(Infinity), cursor);
+      const sessions = [...archiveSessions(archiveMultipartPageSize)];
+      const overflow = uploads.length > archiveMultipartPageSize;
+      const last = uploads[archiveMultipartPageSize - 1];
+      if (overflow && last?.Key && last.UploadId)
+        return {
+          sessions,
+          next: { keyMarker: last.Key, uploadIdMarker: last.UploadId },
+        };
+      if (!page.IsTruncated) return { sessions, next: null };
+      const keyMarker = page.NextKeyMarker || key;
+      const uploadIdMarker =
+        page.NextUploadIdMarker ||
+        (key === undefined ? null : (sessions.at(-1)?.sessionId ?? null));
+      if (
+        !keyMarker ||
+        (keyMarker === cursor?.keyMarker &&
+          uploadIdMarker === cursor.uploadIdMarker)
+      )
+        throw new Error('The multipart listing did not advance.');
+      return { sessions, next: { keyMarker, uploadIdMarker } };
+    },
+
     async *listUploads(prefix, signal): AsyncGenerator<PendingUpload> {
       for await (const item of objectsUnder(checkedPrefix(prefix), signal))
         if (item.key.endsWith(uploadMarkerSuffix))
@@ -756,6 +923,15 @@ export function openS3ObjectStore(
     lastUploadPartActivity,
 
     probe,
+
+    probeMultipartListing(signal) {
+      if (multipartCheck && performance.now() < multipartCheck.until)
+        return Promise.resolve(multipartCheck.result);
+      checkingMultipart ??= checkMultipartListing(signal).finally(() => {
+        checkingMultipart = undefined;
+      });
+      return checkingMultipart;
+    },
 
     room() {
       return Promise.resolve(null);

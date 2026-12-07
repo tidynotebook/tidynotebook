@@ -873,6 +873,34 @@ await test('the S3 store keeps the contract of the port', async (t) => {
     await t.test('the S3 store states no bound of its room', async () => {
       assert.equal(await bucket.store.room(), null);
     });
+    await t.test(
+      'the multipart scan caps an unpaged MinIO listing and resumes after the last session goes',
+      async () => {
+        const pageOf = bucket.store.listArchiveMultipartPage?.bind(
+          bucket.store,
+        );
+        assert.ok(pageOf);
+        const account = randomUUID();
+        const workspace = randomUUID();
+        const keys = Array.from({ length: 37 }, () =>
+          importKey(workspace, account, randomUUID()),
+        );
+        for (const key of keys) await bucket.store.startUpload(key, 1);
+        const signal = AbortSignal.timeout(5_000);
+        const first = await pageOf(null, signal);
+        assert.equal(first.sessions.length, 32);
+        assert.equal(first.next?.clientOrder, true);
+        assert.ok(first.next);
+        await bucket.store.abortUpload(first.next.keyMarker);
+        const second = await pageOf(first.next, signal);
+        assert.equal(second.next, null);
+        assert.deepEqual(
+          [...first.sessions, ...second.sessions].map(({ key }) => key).sort(),
+          keys.sort(),
+        );
+        for (const key of keys) await bucket.store.abortUpload(key);
+      },
+    );
     await t.test('a service that never answers ends the call', async () => {
       // Review of record 0192. The client had no timeout, so a call that
       // hung held a finalize, and the lock of its workspace, for ever.

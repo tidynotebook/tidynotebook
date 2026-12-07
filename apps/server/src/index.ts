@@ -167,7 +167,10 @@ export { createSyncCleanup } from './jobs/sync-cleanup.ts';
 export { createAttachmentCleanup } from './jobs/attachment-cleanup.ts';
 export {
   createObjectCleanup,
+  drainArchiveDeletes,
+  multipartAbortDelay,
   objectCleanupIntervalMs,
+  recoverArchiveMultiparts,
 } from './jobs/object-cleanup.ts';
 export { createPublicationCleanup } from './jobs/publication-cleanup.ts';
 export {

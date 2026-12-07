@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   archiveImportPrefix,
+  archiveMultipartPageSize,
   importKey,
   type ArchiveIntakeCandidate,
+  type MultipartCursor,
   type ObjectStore,
   type PendingUpload,
   type StoredObject,
@@ -153,6 +155,107 @@ await test('one process lists the store once a day, though the run is hourly', a
     null,
   );
   assert.equal(lists(), 2);
+});
+
+await test('scheduled multipart recovery scans one page per run and resumes from its saved cursor', async (t) => {
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  t.mock.method(AbortSignal, 'timeout', (ms: number) =>
+    ms === 60_000 ? AbortSignal.abort() : timeout(ms),
+  );
+  const { store } = memoryStore([], []);
+  const workspaceId = randomUUID();
+  const accountId = randomUUID();
+  const sessions = Array.from(
+    { length: 4 * archiveMultipartPageSize + 1 },
+    (_, index) => ({
+      key: importKey(workspaceId, accountId, randomUUID()),
+      sessionId: String(index),
+    }),
+  );
+  let saved: MultipartCursor | null = null;
+  let finished = false;
+  const listed: (MultipartCursor | null)[] = [];
+  const queued: string[] = [];
+  const run = createObjectCleanup(
+    {
+      ...store,
+      kind: 's3',
+      async listArchiveMultipartPage(cursor) {
+        listed.push(cursor);
+        const start = cursor === null ? 0 : Number(cursor.uploadIdMarker) + 1;
+        const page = sessions.slice(start, start + archiveMultipartPageSize);
+        const last = page.at(-1);
+        assert.ok(last);
+        return {
+          sessions: page,
+          next:
+            start + page.length < sessions.length
+              ? {
+                  keyMarker: last.key,
+                  uploadIdMarker: last.sessionId,
+                  clientOrder: true,
+                }
+              : null,
+        };
+      },
+    },
+    join(tmpdir(), 'notesapp-no-folder'),
+    {
+      dueArchiveDeletes: async () => [],
+      withArchiveDeleteClaim: async () => assert.fail('No deletes are due.'),
+      finishArchiveDelete: async () => assert.fail('No deletes are due.'),
+      retryArchiveDelete: async () => assert.fail('No deletes are due.'),
+      queueExpiredArchiveIntakes: async () => [],
+      archiveMultipart: {
+        read: async () => [],
+        defer: async () =>
+          assert.fail('The scanner saves sessions with the page.'),
+        due: async () => [],
+        recordAttempt: async () => assert.fail('No deletes are due.'),
+        finish: async () => assert.fail('No deletes are due.'),
+        async nextScan() {
+          return finished
+            ? undefined
+            : {
+                scope: 'all',
+                version: String(listed.length),
+                keyMarker: saved?.keyMarker ?? null,
+                uploadIdMarker: saved?.uploadIdMarker ?? null,
+                clientOrder: saved?.clientOrder === true,
+              };
+        },
+        async savePage(_scan, page, next) {
+          queued.push(...page.map(({ sessionId }) => sessionId));
+          saved = next;
+          finished = next === null;
+        },
+      },
+    },
+  );
+  t.after(() => run.close());
+  const now = new Date();
+  for (let hour = 0; hour < 5; hour += 1) {
+    const previous = sessions[hour * archiveMultipartPageSize - 1];
+    await run(new Date(now.getTime() + hour * 60 * 60_000));
+    assert.equal(listed.length, hour + 1);
+    assert.deepEqual(
+      listed.at(-1),
+      previous
+        ? {
+            keyMarker: previous.key,
+            uploadIdMarker: previous.sessionId,
+            clientOrder: true,
+          }
+        : null,
+    );
+    assert.deepEqual(
+      queued,
+      sessions
+        .slice(0, (hour + 1) * archiveMultipartPageSize)
+        .map(({ sessionId }) => sessionId),
+    );
+  }
+  assert.equal(finished, true);
 });
 
 await test('the intake sweep queues entries read before a listing failure', async (t) => {

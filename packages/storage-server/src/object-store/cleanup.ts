@@ -99,5 +99,7 @@ export async function removeStaleObjects(
     signal?.throwIfAborted();
     await store.remove(key, signal);
   }
-  return { objects: objects.length, uploads: uploads.length };
+  const detached =
+    (await store.removeStaleArchiveTrash?.(new Date(cutoff), signal)) ?? 0;
+  return { objects: objects.length + detached, uploads: uploads.length };
 }

@@ -423,13 +423,12 @@ const importResponseRules: Record<ImportStep, readonly ImportResponseRule[]> = {
     [otherwise, 'unknown', 'delete'],
   ],
   delete: [
+    [(answer) => accepted(answer) || missing(answer), 'closed', 'clear-retry'],
     [
-      (answer) =>
-        accepted(answer) ||
-        missing(answer) ||
-        importReason(answer.error) === 'import_closed',
+      ({ error, response }) =>
+        response?.status === 503 && importReason(error) === 'import_closed',
       'closed',
-      'clear-retry',
+      'retry',
     ],
     [statusIs(429), 'open', 'retry'],
     [statusIs(408, 507), 'unknown', 'retry'],
@@ -519,14 +518,41 @@ export class ReplacementImportError extends Error {
   }
 }
 
+export class ImportCancellationPendingError extends Error {
+  readonly retryCancellation: () => Promise<void>;
+
+  constructor(
+    refusal: Error,
+    cancellationMessage: string,
+    retryCancellation: () => Promise<void>,
+  ) {
+    super(`${refusal.message} ${cancellationMessage}`, { cause: refusal });
+    this.name = 'ImportCancellationPendingError';
+    this.retryCancellation = retryCancellation;
+  }
+}
+
 async function discardImport(
   workspaceId: string,
   importId: string,
+  refusal: Error,
 ): Promise<void> {
-  await sendImportWithRetries(
+  const answer = await sendImportWithRetries(
     'delete',
     () => abortWorkspaceImport({ path: { workspaceId, importId } }),
     [1_000],
+  );
+  if (importResponse('delete', answer).action === 'clear-retry') return;
+  const code = problemCode(answer.error);
+  const message =
+    answer.response?.status === 401 || code === 'unauthenticated'
+      ? 'Sign in, then retry cancellation to remove the saved parts.'
+      : (archiveJobMessage(code) ??
+        (code === 'storage_unavailable'
+          ? 'Storage is temporarily unavailable. Retry cancellation to remove the saved parts.'
+          : 'Cancellation is pending. Retry cancellation to remove the saved parts.'));
+  throw new ImportCancellationPendingError(refusal, message, () =>
+    discardImport(workspaceId, importId, refusal),
   );
 }
 
@@ -547,8 +573,10 @@ export async function resumeImport(
         importId,
         importRefusalMessage(answer.error),
       );
-    if (action === 'delete') await discardImport(workspaceId, importId);
-    throw refuseImport(answer.error);
+    const refusal = refuseImport(answer.error);
+    if (action === 'delete')
+      await discardImport(workspaceId, importId, refusal);
+    throw refusal;
   }
   return answer.data;
 }
@@ -600,8 +628,10 @@ export async function importAll(
           'The ZIP upload stopped. Retry the import to continue the upload.',
           () => sendFrom(part.partNumber),
         );
-      if (action === 'delete') await discardImport(workspaceId, importId);
-      throw refuseImport(sent.error);
+      const refusal = refuseImport(sent.error);
+      if (action === 'delete')
+        await discardImport(workspaceId, importId, refusal);
+      throw refusal;
     }
     return resumeImport(workspaceId, importId);
   }

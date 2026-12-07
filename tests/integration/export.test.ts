@@ -27,6 +27,7 @@ import { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { PassThrough } from 'node:stream';
 import { crc32 } from 'node:zlib';
 import pg from 'pg';
@@ -1046,13 +1047,14 @@ await test(
 );
 
 await test(
-  'an export keeps its lease until the HTTP response closes',
+  'an export keeps its lease while the HTTP response blocks more bytes',
   { timeout: 5_000 },
   async (t) => {
     t.mock.method(attachments, 'taskArchive', () =>
       Promise.resolve({
         async *read() {
-          yield Buffer.from('{"tasks":[],"completions":[]}\n');
+          const chunk = Buffer.alloc(1024, 32);
+          for (let index = 0; index < 256; index += 1) yield chunk;
         },
         close: () => Promise.resolve(),
       }),
@@ -1062,19 +1064,19 @@ await test(
     t.after(() => {
       held.response?.destroy();
     });
-    const end: unknown = Reflect.get(ServerResponse.prototype, 'end');
-    assert.ok(typeof end === 'function');
+    const write: unknown = Reflect.get(ServerResponse.prototype, 'write');
+    assert.ok(typeof write === 'function');
     t.mock.method(
       ServerResponse.prototype,
-      'end',
+      'write',
       function (this: ServerResponse, ...args: unknown[]) {
+        const written: unknown = Reflect.apply(write, this, args);
         if (this.getHeader('content-type') === 'application/zip') {
           held.response = this;
-          if (!this.headersSent) this.flushHeaders();
           pending.resolve(this);
-          return this;
+          return false;
         }
-        return Reflect.apply(end, this, args);
+        return written;
       },
     );
     const renew = t.mock.method(coordination, 'renewArchiveJob', () =>
@@ -1696,7 +1698,7 @@ await test('a start states the size of the archive, which has a bound', async ()
   assert.equal(readProperty(refused.error, 'code'), 'payload_too_large');
 });
 
-await test('an export of more than 1000 notes imports back whole', async () => {
+await test('an export of more than 1000 notes imports back whole', async (t) => {
   // Issue 243. The import refused an archive of more than 1000 files, and
   // the export writes up to the bound of the format, so a workspace of more
   // notes could not come back through its own export.
@@ -1788,7 +1790,66 @@ await test('an export of more than 1000 notes imports back whole', async () => {
   assert.equal(responseOf(refused.response).status, 409);
   assert.equal(readProperty(refused.error, 'code'), 'export_part_changed');
 
-  const exported = await exportWorkspace(exportRequest);
+  const releasing = Promise.withResolvers<void>();
+  const allowRelease = Promise.withResolvers<void>();
+  const release = coordination.releaseArchiveJob.bind(coordination);
+  let responseClosed = false;
+  const emit: unknown = Reflect.get(ServerResponse.prototype, 'emit');
+  assert.ok(typeof emit === 'function');
+  const responseEvents = t.mock.method(
+    ServerResponse.prototype,
+    'emit',
+    function (this: ServerResponse, ...args: unknown[]) {
+      if (
+        args[0] === 'close' &&
+        this.req.url === exportWorkspaceAddress({ workspaceId: sourceId })
+      )
+        responseClosed = true;
+      return Reflect.apply(emit, this, args);
+    },
+  );
+  const releaseJob = t.mock.method(
+    coordination,
+    'releaseArchiveJob',
+    async (id: string) => {
+      releasing.resolve();
+      await allowRelease.promise;
+      await release(id);
+    },
+  );
+  let received = false;
+  const downloading = exportWorkspace({
+    ...exportRequest,
+    signal: AbortSignal.timeout(15_000),
+  }).then((answer) => {
+    received = true;
+    return answer;
+  });
+  try {
+    await Promise.race([
+      releasing.promise,
+      delay(10_000, undefined, { ref: false }).then(() =>
+        assert.fail('The export did not start releasing its reservation.'),
+      ),
+    ]);
+    assert.equal(responseClosed, false);
+    const early = await inspectWorkspaceExport({
+      ...exportRequest,
+      query: { part: 'start' },
+    });
+    assert.equal(responseOf(early.response).status, 429);
+    assert.equal(received, false);
+  } finally {
+    allowRelease.resolve();
+  }
+  const exported = await downloading;
+  assert.equal(
+    responseOf(exported.response).status,
+    200,
+    JSON.stringify(exported.error),
+  );
+  releaseJob.mock.restore();
+  responseEvents.mock.restore();
   const archive = await archiveBytes(exported.data);
   const entries = readArchive(archive);
   assert.equal(entries.size, count + 1 + metadataPaths.length);
@@ -1803,7 +1864,9 @@ await test('an export of more than 1000 notes imports back whole', async () => {
       path: { workspaceId: sourceId },
       query,
     });
-    const checkedPart = responseOf(checked.response).headers.get(header);
+    const checkedResponse = responseOf(checked.response);
+    assert.equal(checkedResponse.status, 200);
+    const checkedPart = checkedResponse.headers.get(header);
     assert.ok(checkedPart);
     const downloaded = await exportWorkspace({
       ...exportRequest,

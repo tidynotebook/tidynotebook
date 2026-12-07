@@ -19,12 +19,14 @@ import {
   constants,
   link,
   mkdir,
+  mkdtemp,
   open,
   readdir,
   readFile,
   readlink,
   rename,
   rm,
+  rmdir,
   stat,
   statfs,
   symlink,
@@ -36,7 +38,7 @@ import type { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { exactLength } from './exact-length.ts';
 import { partNumberOf, readActivityInWorker } from './file-activity.ts';
-import { isObjectKey, isObjectPrefix } from './keys.ts';
+import { archiveImportPrefix, isObjectKey, isObjectPrefix } from './keys.ts';
 import type {
   ObjectStore,
   PendingUpload,
@@ -96,6 +98,9 @@ export function openFileObjectStore(
   const scratch = join(root, 'tmp');
   const uploads = join(root, 'uploads');
   const completedUploads = join(root, 'completed-uploads');
+  const archiveTrash = join(root, 'archive-trash');
+  const detachedName =
+    /^(\d+)-(?:[a-zA-Z0-9]{6}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
 
   function pathOf(key: string): string {
     if (!isObjectKey(key))
@@ -115,6 +120,40 @@ export function openFileObjectStore(
 
   function completedFolder(folder: string): string {
     return join(completedUploads, basename(folder));
+  }
+
+  async function detachAndRemoveArchive(
+    path: string,
+    signal?: AbortSignal,
+  ): Promise<boolean> {
+    signal?.throwIfAborted();
+    await mkdir(archiveTrash, { recursive: true });
+    const detached = await mkdtemp(join(archiveTrash, `${Date.now()}-`));
+    try {
+      signal?.throwIfAborted();
+      // Only one replica can move the live path. A delete that outlives its
+      // claim removes only its private path, even after another replica retries.
+      await rename(path, join(detached, 'contents'));
+    } catch (error) {
+      await rmdir(detached).catch(() => undefined);
+      if (isMissing(error) && (await statOf(path)) === null) return false;
+      throw error;
+    }
+    await rm(detached, { recursive: true, force: true });
+    return true;
+  }
+
+  async function removeUploadDirectory(
+    key: string,
+    folder: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    if (key.startsWith(archiveImportPrefix)) {
+      await detachAndRemoveArchive(folder, signal);
+    } else {
+      signal?.throwIfAborted();
+      await rm(folder, { recursive: true, force: true });
+    }
   }
 
   async function selectedArchive(folder: string): Promise<string | null> {
@@ -308,6 +347,10 @@ export function openFileObjectStore(
 
     async remove(key, signal) {
       signal?.throwIfAborted();
+      if (key.startsWith(archiveImportPrefix)) {
+        await detachAndRemoveArchive(pathOf(key), signal);
+        return;
+      }
       await rm(pathOf(key), { force: true });
     },
 
@@ -516,26 +559,43 @@ export function openFileObjectStore(
     },
 
     async abortUpload(key, signal) {
-      signal?.throwIfAborted();
       const folder = uploadFolder(key);
-      await rm(folder, { recursive: true, force: true });
-      signal?.throwIfAborted();
-      await rm(completedFolder(folder), { recursive: true, force: true });
+      await removeUploadDirectory(key, folder, signal);
+      await removeUploadDirectory(key, completedFolder(folder), signal);
     },
 
     async abortUploadSession(key, _sessionId, signal) {
-      signal?.throwIfAborted();
-      await rm(uploadFolder(key), { recursive: true, force: true });
+      await removeUploadDirectory(key, uploadFolder(key), signal);
     },
 
     uploadSession: () => Promise.resolve(null),
 
     async removeUploadMarker(key, signal) {
+      await removeUploadDirectory(
+        key,
+        completedFolder(uploadFolder(key)),
+        signal,
+      );
+    },
+
+    async removeStaleArchiveTrash(cutoff, signal) {
       signal?.throwIfAborted();
-      await rm(completedFolder(uploadFolder(key)), {
-        recursive: true,
-        force: true,
+      const entries = await readdir(archiveTrash).catch((error: unknown) => {
+        if (isMissing(error)) return [];
+        throw error;
       });
+      let removed = 0;
+      for (const entry of entries) {
+        signal?.throwIfAborted();
+        const detachedAt = detachedName.exec(entry)?.[1];
+        if (
+          detachedAt !== undefined &&
+          Number(detachedAt) < cutoff.getTime() &&
+          (await detachAndRemoveArchive(join(archiveTrash, entry), signal))
+        )
+          removed += 1;
+      }
+      return removed;
     },
 
     async *listUploads(prefix, signal): AsyncGenerator<PendingUpload> {

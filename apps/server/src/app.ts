@@ -132,7 +132,10 @@ import {
   redactUrl,
 } from './request-log.ts';
 import { createAttachmentCleanup } from './jobs/attachment-cleanup.ts';
-import { createObjectCleanup } from './jobs/object-cleanup.ts';
+import {
+  createObjectCleanup,
+  multipartAbortDelay,
+} from './jobs/object-cleanup.ts';
 import { scratchFolder } from './routes/scratch.ts';
 import { createPublicationCleanup } from './jobs/publication-cleanup.ts';
 import { createAccountRemoval } from './jobs/account-removal.ts';
@@ -1264,6 +1267,7 @@ async function composeApp(
     coordination,
     () =>
       app.log.warn('The server could not finish a pending archive deletion.'),
+    multipartAbortDelay(config.limits.requestTimeoutMs),
   );
   const cleanupPublications = createPublicationCleanup(content);
   // The removal of a locked account past its time, with its mails (record

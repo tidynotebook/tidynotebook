@@ -330,7 +330,9 @@ an installation between the two by copying the files.
 To use a store:
 
 1. Make a bucket, and a key pair that can read, write, list and delete in it.
-   Do not make the bucket public. The server sends each image itself, so it
+   Include `s3:ListBucketMultipartUploads` on the bucket. The server uses it
+   to find unfinished uploads whose markers are missing. Do not make the
+   bucket public. The server sends each image itself, so it
    gives no address of the store to a browser.
 2. Write the access key ID to a file named `s3_access_key_id`, and the secret
    access key to a file named `s3_secret_access_key`, in your secrets folder.
@@ -351,12 +353,15 @@ To use a store:
 The settings are in [Configuration](configuration.md#object-storage). The
 server still needs the storage folder, because it checks each upload and each
 import there for the time of one request. The readiness check reports
-`storage` as degraded when the store does not answer, or when it does not take
-a write. To check the write, each server writes and removes one small object
-under `probe/` at most once in ten minutes.
+`storage` as degraded when the store does not answer or does not take a write.
+If the store denies `ListMultipartUploads`, readiness reports
+`s3_list_multipart_uploads_permission`. To check the write, each server writes
+and removes one small object under `probe/` at most once in ten minutes.
 
 Each day, the server removes an upload that nobody finished and an import that
-nobody completed, when they are older than one day. Also add a lifecycle rule
+nobody completed, when they are older than one day. Each hourly archive
+recovery run scans one page of up to 32 multipart sessions. The next run
+continues from the saved position. Also add a lifecycle rule
 to the bucket that aborts an incomplete multipart upload after one day. The
 rule removes an upload that the server can no longer find, for example after a
 stop in the middle of a start. R2, MinIO and AWS each have such a rule.

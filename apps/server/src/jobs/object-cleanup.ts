@@ -10,20 +10,26 @@ import { readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   archiveImportPrefix,
+  defaultS3Timeouts,
   importIntakeFromKey,
   importKey,
   removeStaleObjects,
   deleteArchiveObject,
   stagingLifetimeMs,
+  type ArchiveCleanupDeadline,
+  type ArchiveMultipartQueue,
   type CoordinationHandle,
   type ArchiveIntakeCandidate,
   type ObjectStore,
+  type MultipartSession,
   type StaleObjectsRemoved,
 } from '@notesapp/storage-server';
 
 /** How often one process lists the store. */
 export const objectCleanupIntervalMs = 24 * 60 * 60 * 1000;
 const archiveDeleteBudgetMs = 60_000;
+const archiveMultipartRecoveryBudgetMs = 20_000;
+const archiveMultipartScanBudgetMs = 5_000;
 const archiveScanBudgetMs = 2_000;
 const archiveActivityWaitMs = 10_000;
 const archiveActivityReadMs = 30_000;
@@ -32,6 +38,12 @@ const archiveScanEntries = 100;
 // Older replicas publish activity when a part finishes. Leave an hour for an
 // in-flight part before treating storage that has reached its expiry as idle.
 const archiveInactivityMs = stagingLifetimeMs + 60 * 60 * 1000;
+
+/** Leave time for Node to detect an expired request and for S3 to settle its writes. */
+export function multipartAbortDelay(requestTimeoutMs: number): number {
+  const { connectionMs, idleMs } = defaultS3Timeouts;
+  return requestTimeoutMs + 30_000 + 3 * (connectionMs + idleMs);
+}
 
 export type ArchiveDeleteQueue = Pick<
   CoordinationHandle,
@@ -43,7 +55,10 @@ export type ArchiveDeleteQueue = Pick<
   Partial<
     Pick<
       CoordinationHandle,
-      'claimArchiveRetirementDelete' | 'preserveArchiveIntake'
+      | 'claimArchiveRetirementDelete'
+      | 'preserveArchiveIntake'
+      | 'archiveMultipart'
+      | 'readArchiveDeleteSession'
     >
   >;
 
@@ -68,6 +83,7 @@ export async function drainArchiveDeletes(
     readonly workspaceId?: string;
     readonly maxEntries?: number;
     readonly reportFailure?: (() => void) | undefined;
+    readonly multipartDelayMs?: number;
   },
 ): Promise<void> {
   const {
@@ -158,7 +174,26 @@ export async function drainArchiveDeletes(
                 return false;
               if (!canDelete()) return false;
               claim.assertHeld();
-              await deleteArchiveObject(objects, entry, claim.signal);
+              if (
+                entry.action === 'session' &&
+                pending.archiveMultipart &&
+                objects.listArchiveMultipartPage &&
+                options.multipartDelayMs !== undefined
+              ) {
+                if (
+                  !(await confirmArchiveAbort(
+                    objects,
+                    pending.archiveMultipart,
+                    entry.key,
+                    entry.sessionId ?? null,
+                    options.multipartDelayMs,
+                    claimedDeadline,
+                  ))
+                )
+                  return false;
+              } else {
+                await deleteArchiveObject(objects, entry, claim.signal);
+              }
               if (!canDelete()) return false;
               await pending.finishArchiveDelete(entry, claimedDeadline);
             } catch {
@@ -172,6 +207,144 @@ export async function drainArchiveDeletes(
       );
       if (!withinBudget()) return;
       if (!ran) skipped.add(entry.key);
+    }
+  }
+}
+
+async function finishMultipartAbort(
+  objects: ObjectStore,
+  pending: ArchiveMultipartQueue,
+  session: MultipartSession,
+  deadline: ArchiveCleanupDeadline,
+): Promise<void> {
+  const { key, sessionId } = session;
+  const { signal } = deadline;
+  signal.throwIfAborted();
+  await pending.recordAttempt(session, deadline);
+  signal.throwIfAborted();
+  await objects.abortUploadSession(key, sessionId, signal);
+  signal.throwIfAborted();
+  if ((await objects.uploadSession(key, signal)) === sessionId) {
+    signal.throwIfAborted();
+    await objects.removeUploadMarker(key, signal);
+  }
+  await pending.finish(session, deadline);
+}
+
+export async function confirmArchiveAbort(
+  objects: ObjectStore,
+  pending: ArchiveMultipartQueue,
+  key: string,
+  knownSession: string | null,
+  delayMs: number,
+  deadline: ArchiveCleanupDeadline,
+): Promise<boolean> {
+  const { signal } = deadline;
+  const saved = await pending.read(key, deadline);
+  const marker = await objects.uploadSession(key, signal);
+  const sessions = new Set([knownSession, marker]);
+  let waiting = false;
+  // Older replicas can clear both the marker and the original queue entry.
+  if (!knownSession && !marker) {
+    const page = await objects.listArchiveMultipartPage?.(null, signal, key);
+    for (const session of page?.sessions ?? []) sessions.add(session.sessionId);
+    waiting = Boolean(page?.next);
+  }
+  for (const sessionId of sessions) {
+    if (
+      sessionId === null ||
+      saved.some((entry) => entry.sessionId === sessionId)
+    )
+      continue;
+    await pending.defer({ key, sessionId }, delayMs, deadline);
+    waiting = true;
+  }
+  for (const session of saved) {
+    if (session.ready)
+      await finishMultipartAbort(objects, pending, session, deadline);
+    else waiting = true;
+  }
+  return !waiting && saved.length < 32;
+}
+
+export async function recoverArchiveMultiparts(
+  objects: ObjectStore,
+  pending: ArchiveDeleteQueue,
+  delayMs: number,
+  deadline: ArchiveCleanupDeadline,
+  workspaceId?: string,
+  reportFailure?: () => void,
+): Promise<void> {
+  const queue = pending.archiveMultipart;
+  if (!queue) return;
+  const { signal } = deadline;
+  const scanSignal = AbortSignal.any([
+    signal,
+    AbortSignal.timeout(archiveMultipartScanBudgetMs),
+  ]);
+  const scanDeadline = {
+    ...deadline,
+    signal: scanSignal,
+    expiresAt: Math.min(
+      deadline.expiresAt,
+      performance.now() + archiveMultipartScanBudgetMs,
+    ),
+  };
+  try {
+    const scan = await queue.nextScan(workspaceId, scanDeadline);
+    if (scan) {
+      const cursor =
+        scan.keyMarker === null
+          ? null
+          : {
+              keyMarker: scan.keyMarker,
+              uploadIdMarker: scan.uploadIdMarker,
+              ...(scan.clientOrder ? { clientOrder: true as const } : {}),
+            };
+      const page = await objects.listArchiveMultipartPage?.(cursor, scanSignal);
+      await queue.savePage(
+        scan,
+        page?.sessions ?? [],
+        page?.next ?? null,
+        delayMs,
+        scanDeadline,
+      );
+    }
+  } catch (error) {
+    if (!signal.aborted) {
+      if (!reportFailure) throw error;
+      reportFailure();
+    }
+  }
+  if (objects.listArchiveMultipartPage) {
+    if (signal.aborted) return;
+    for (const session of await queue.due(workspaceId, deadline)) {
+      if (signal.aborted) return;
+      await beforeAbort(
+        signal,
+        pending.withArchiveDeleteClaim(session.key, signal, async (claim) => {
+          const claimed = { ...deadline, signal: claim.signal, claim };
+          // The request that scheduled the session can also be the one to finish it.
+          if (
+            !(await queue.read(session.key, claimed)).some(
+              (entry) => entry.sessionId === session.sessionId && entry.ready,
+            )
+          )
+            return false;
+          try {
+            const recorded = await pending.readArchiveDeleteSession?.(claimed);
+            await finishMultipartAbort(objects, queue, session, claimed);
+            if (recorded === session.sessionId)
+              await pending.finishArchiveDelete(
+                { key: session.key, action: 'session' },
+                claimed,
+              );
+          } catch {
+            if (!signal.aborted) reportFailure?.();
+          }
+          return true;
+        }),
+      );
     }
   }
 }
@@ -384,6 +557,7 @@ export function createObjectCleanup(
   pending?: ArchiveDeleteQueue &
     Pick<CoordinationHandle, 'queueExpiredArchiveIntakes'>,
   reportFailure?: () => void,
+  multipartDelayMs = multipartAbortDelay(60_000),
 ): ObjectCleanup {
   let lastRun: number | null = null;
   let running: Promise<ObjectCleanupRun | null> | undefined;
@@ -407,13 +581,37 @@ export function createObjectCleanup(
         signal: AbortSignal.timeout(archiveDeleteBudgetMs),
         shutdown: signal,
         reportFailure,
+        multipartDelayMs,
       };
+      const drain = () =>
+        drainArchiveDeletes(objects, pending, options).catch(
+          (error: unknown) => {
+            if (!signal.aborted && !options.signal.aborted) throw error;
+          },
+        );
       // A new activity scan could otherwise occupy a reader needed by a due delete.
-      await drainArchiveDeletes(objects, pending, options);
+      await drain();
+      if (signal.aborted) return null;
+      await recoverArchiveMultiparts(
+        objects,
+        pending,
+        multipartDelayMs,
+        {
+          signal: AbortSignal.any([
+            signal,
+            AbortSignal.timeout(archiveMultipartRecoveryBudgetMs),
+          ]),
+          expiresAt: performance.now() + archiveMultipartRecoveryBudgetMs,
+        },
+        undefined,
+        reportFailure,
+      ).catch(() => {
+        if (!signal.aborted) reportFailure?.();
+      });
       if (signal.aborted) return null;
       await sweep?.run(now).catch(() => reportFailure?.());
       if (signal.aborted) return null;
-      await drainArchiveDeletes(objects, pending, options);
+      await drain();
     }
     if (signal.aborted) return null;
     if (lastRun !== null && now.getTime() - lastRun < objectCleanupIntervalMs)

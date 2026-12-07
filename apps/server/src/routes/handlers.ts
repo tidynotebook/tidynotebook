@@ -358,6 +358,7 @@ export function createHandlers(
       store,
       dependencies.attachments,
       dependencies.archiveJobs,
+      config.limits.requestTimeoutMs,
     ),
     ...createAdministrationHandlers({
       store,

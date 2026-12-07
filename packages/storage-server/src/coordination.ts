@@ -28,6 +28,7 @@ import type {
   ArchiveIntakeCandidate,
 } from './object-store/cleanup.ts';
 import { importIntakeFromKey } from './object-store/keys.ts';
+import type { MultipartCursor, MultipartSession } from './object-store/port.ts';
 import {
   databaseWorkloads,
   type ServerQueryLimits,
@@ -53,6 +54,49 @@ export type ArchiveCleanupDeadline = {
   readonly claim?: ArchiveDeleteClaim;
 };
 
+type MultipartScan = {
+  readonly scope: string;
+  readonly version: string;
+  readonly keyMarker: string | null;
+  readonly uploadIdMarker: string | null;
+  readonly clientOrder: boolean;
+};
+
+export type ArchiveMultipartQueue = {
+  read(
+    key: string,
+    deadline: ArchiveCleanupDeadline,
+  ): Promise<readonly (MultipartSession & { readonly ready: boolean })[]>;
+  defer(
+    session: MultipartSession,
+    delayMs: number,
+    deadline: ArchiveCleanupDeadline,
+  ): Promise<void>;
+  due(
+    workspaceId: string | undefined,
+    deadline: ArchiveCleanupDeadline,
+  ): Promise<readonly MultipartSession[]>;
+  recordAttempt(
+    session: MultipartSession,
+    deadline: ArchiveCleanupDeadline,
+  ): Promise<void>;
+  finish(
+    session: MultipartSession,
+    deadline: ArchiveCleanupDeadline,
+  ): Promise<void>;
+  nextScan(
+    workspaceId: string | undefined,
+    deadline: ArchiveCleanupDeadline,
+  ): Promise<MultipartScan | undefined>;
+  savePage(
+    scan: MultipartScan,
+    sessions: readonly MultipartSession[],
+    next: MultipartCursor | null,
+    delayMs: number,
+    deadline: ArchiveCleanupDeadline,
+  ): Promise<void>;
+};
+
 export type ArchiveDeleteClaim = {
   readonly key: string;
   readonly owner: string;
@@ -62,6 +106,7 @@ export type ArchiveDeleteClaim = {
 
 const archiveDeleteLeaseMs = 60_000;
 const archiveDeleteRenewMs = 10_000;
+const archiveJobReleaseBudgetMs = 5_000;
 
 /** The count of one key and the milliseconds left in its window. */
 export type AttemptCount = {
@@ -77,6 +122,7 @@ export type AttemptCount = {
  * every process wrote (record 0193).
  */
 export type CoordinationHandle = MonthlyUsageStore & {
+  readonly archiveMultipart: ArchiveMultipartQueue;
   /** Counts one attempt against `key` and answers the state after it. */
   countAttempt(key: string, windowMs: number): Promise<AttemptCount>;
   /** Answers the state of `key` without counting an attempt against it. */
@@ -169,6 +215,7 @@ export type CoordinationHandle = MonthlyUsageStore & {
     intakes: readonly ArchiveIntakeCandidate[],
     now: Date,
     inactiveBefore: Date,
+    deadline?: ArchiveCleanupDeadline,
   ): Promise<readonly string[]>;
   queueOrphanedArchiveIntake(
     accountId: string,
@@ -507,6 +554,90 @@ export function openCoordination(
   };
 
   return {
+    archiveMultipart: {
+      async read(key, deadline) {
+        const { rows } = await query<MultipartSession & { ready: boolean }>(
+          `select object_key as key, session_id as "sessionId", not_before <= clock_timestamp() as ready
+           from archive_multipart_retries where object_key = $1 order by not_before limit 32`,
+          [key],
+          deadline,
+        );
+        return rows;
+      },
+      async defer({ key, sessionId }, delayMs, deadline) {
+        const intake = importIntakeFromKey(key);
+        if (intake === null) return;
+        await query(
+          'select public.notesapp_defer_archive_multipart($1, $2, $3, $4)',
+          [key, sessionId, intake.workspaceId, delayMs],
+          deadline,
+        );
+      },
+      async due(workspaceId, deadline) {
+        const { rows } = await query<MultipartSession>(
+          `select object_key as key, session_id as "sessionId" from archive_multipart_retries
+           where not_before <= clock_timestamp() and ($1::uuid is null or workspace_id = $1)
+           order by last_attempt_at nulls first, not_before, object_key, session_id limit 32`,
+          [workspaceId ?? null],
+          deadline,
+        );
+        return rows;
+      },
+      async recordAttempt({ key, sessionId }, deadline) {
+        await query(
+          'select public.notesapp_attempt_archive_multipart($1, $2)',
+          [key, sessionId],
+          deadline,
+        );
+      },
+      async finish({ key, sessionId }, deadline) {
+        const intake = importIntakeFromKey(key);
+        if (intake === null) return;
+        await query(
+          'select public.notesapp_finish_archive_multipart($1, $2, $3, $4, $5)',
+          [
+            key,
+            sessionId,
+            intake.workspaceId,
+            intake.accountId,
+            intake.importId,
+          ],
+          deadline,
+        );
+      },
+      async nextScan(workspaceId, deadline) {
+        const { rows } = await query<MultipartScan>(
+          `select scope, version::text, key_marker as "keyMarker", upload_id_marker as "uploadIdMarker", client_order as "clientOrder"
+           from archive_multipart_scans where ready_at <= clock_timestamp() and ($1::text is null or scope = $1)
+           order by ready_at, scope limit 1`,
+          [workspaceId ?? null],
+          deadline,
+        );
+        return rows[0];
+      },
+      async savePage(scan, sessions, next, delayMs, deadline) {
+        const candidates = sessions.flatMap((session) => {
+          const intake = importIntakeFromKey(session.key);
+          return intake &&
+            (scan.scope === 'all' || scan.scope === intake.workspaceId)
+            ? [{ ...session, ...intake }]
+            : [];
+        });
+        await query(
+          'select public.notesapp_save_archive_multipart_page($1, $2, $3, $4, $5, $6, $7)',
+          [
+            scan.scope,
+            scan.version,
+            next?.keyMarker ?? null,
+            next?.uploadIdMarker ?? null,
+            next?.clientOrder === true,
+            JSON.stringify(candidates),
+            delayMs,
+          ],
+          deadline,
+        );
+      },
+    },
     async countAttempt(key, windowMs) {
       checkKey(key);
       const result = await query<{ current: number; ttl_ms: number }>(
@@ -685,7 +816,10 @@ export function openCoordination(
     },
 
     async releaseArchiveJob(id) {
-      await query('select notesapp_release_archive_job($1)', [id]);
+      await query('select notesapp_release_archive_job($1)', [id], {
+        signal: AbortSignal.timeout(archiveJobReleaseBudgetMs),
+        expiresAt: performance.now() + archiveJobReleaseBudgetMs,
+      });
     },
 
     async withArchiveJobFence(fence, accountId, run) {
@@ -759,7 +893,7 @@ export function openCoordination(
       );
     },
 
-    async queueExpiredArchiveIntakes(intakes, now, inactiveBefore) {
+    async queueExpiredArchiveIntakes(intakes, now, inactiveBefore, deadline) {
       if (intakes.length === 0) return [];
       const { rows } = await query<{ key: string }>(
         'select public.notesapp_queue_expired_archive_intakes($1, $2, $3, $4, $5) as key',
@@ -770,6 +904,7 @@ export function openCoordination(
           archiveWriteRoles,
           archiveInactivityCleanup,
         ],
+        deadline,
       );
       return rows.map(({ key }) => key);
     },

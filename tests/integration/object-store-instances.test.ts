@@ -12,6 +12,7 @@
  * sends its parts to both.
  */
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import fs, { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -22,28 +23,41 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import { promisify } from 'node:util';
 import {
   AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
   DeleteObjectCommand,
+  ListMultipartUploadsCommand,
+  ListPartsCommand,
   S3Client,
   S3ServiceException,
+  UploadPartCommand,
 } from '@aws-sdk/client-s3';
 import {
   abortWorkspaceImport,
   completeWorkspaceImport,
   createWorkspace,
+  deleteWorkspace,
   finalizeAttachment,
   getAccount,
   getAttachmentRevision,
   getReadiness,
   listFiles,
+  sendWorkspaceImportPart,
   signInWithPassword,
   startWorkspaceImport,
   uploadAttachment,
 } from '@notesapp/api-client';
 import { importPartBytes } from '@notesapp/core';
-import { bootstrapOwner, createApp, loadServerConfig } from '@notesapp/server';
+import {
+  bootstrapOwner,
+  createApp,
+  drainArchiveDeletes,
+  loadServerConfig,
+  multipartAbortDelay,
+  recoverArchiveMultiparts,
+} from '@notesapp/server';
 import {
   accountImportPrefix,
   attachmentKey,
@@ -51,6 +65,7 @@ import {
   importKey,
   openCoordination,
   openFileObjectStore,
+  provisionAccounts,
   provisionWorkspace,
   runMigrations,
   testAuthPassword,
@@ -61,7 +76,11 @@ import sharp from 'sharp';
 import { createDisposableDatabase, openSession } from './support/database.ts';
 import { migrationsBefore } from './support/earlier-schema.ts';
 import { importArchive } from './support/import.ts';
-import { createTestBucket, type TestBucket } from './support/object-store.ts';
+import {
+  createTestBucket,
+  testS3Endpoint,
+  type TestBucket,
+} from './support/object-store.ts';
 import { storedArchive } from './support/zip.ts';
 
 function responseOf(response: Response | undefined): Response {
@@ -174,28 +193,10 @@ await runMigrations({
   authPassword: testAuthPassword,
 });
 
-/** The two pairs: one on a shared directory, one on an S3 bucket. */
-const pairs = [
-  {
-    kind: 'filesystem',
-    one: await instance(environment(sharedRoot, {})),
-    two: await instance(environment(sharedRoot, {})),
-    store: fileStore,
-  },
-  {
-    kind: 's3',
-    one: await instance(
-      environment(await folder('replica-one'), bucket.environment),
-    ),
-    two: await instance(
-      environment(await folder('replica-two'), bucket.environment),
-    ),
-    store: bucket.store,
-  },
-] as const;
+const filesystem = await instance(environment(sharedRoot, {}));
 
 const signedIn = await signInWithPassword({
-  baseUrl: pairs[0].one.baseUrl,
+  baseUrl: filesystem.baseUrl,
   headers: { origin: 'http://127.0.0.1' },
   body: { email: ownerEmail, password: ownerPassword },
 });
@@ -203,6 +204,46 @@ const headers = {
   origin: 'http://127.0.0.1',
   cookie: cookieHeader(responseOf(signedIn.response).headers.getSetCookie()),
 };
+
+async function makeMultipartRetryDue(key: string): Promise<void> {
+  const db = await openSession(database.migrationUrl);
+  try {
+    assert.deepEqual(
+      await db.query(
+        "update archive_multipart_retries set not_before = now() - interval '1 second' where object_key = $1 returning object_key",
+        [key],
+      ),
+      [{ object_key: key }],
+    );
+  } finally {
+    await db.close();
+  }
+}
+
+async function recoverMultipart(workspaceId?: string): Promise<void> {
+  const queue = openCoordination(database.runtimeUrl);
+  const signal = AbortSignal.timeout(5_000);
+  const expiresAt = performance.now() + 5_000;
+  try {
+    await recoverArchiveMultiparts(
+      bucket.store,
+      queue,
+      multipartAbortDelay(60_000),
+      { signal, expiresAt },
+      workspaceId,
+    );
+    await drainArchiveDeletes(bucket.store, queue, {
+      now: new Date(),
+      signal,
+      deadline: expiresAt,
+      budgetMs: 5_000,
+      multipartDelayMs: multipartAbortDelay(60_000),
+      ...(workspaceId === undefined ? {} : { workspaceId }),
+    });
+  } finally {
+    await queue.close();
+  }
+}
 
 /** A new workspace of the owner, through the given instance. */
 async function newWorkspace(baseUrl: string, name: string): Promise<string> {
@@ -237,7 +278,12 @@ async function holds(store: ObjectStore, key: string): Promise<boolean> {
   return (await store.size(key)) !== null;
 }
 
-for (const pair of pairs) {
+async function testPair(pair: {
+  readonly kind: ObjectStore['kind'];
+  readonly one: Awaited<ReturnType<typeof instance>>;
+  readonly two: Awaited<ReturnType<typeof instance>>;
+  readonly store: ObjectStore;
+}): Promise<void> {
   await test(`${pair.kind}: a new replica completes an upload staged on schema 70`, async () => {
     const importId = legacyImports[pair.kind];
     const answer = await completeWorkspaceImport({
@@ -667,14 +713,93 @@ for (const pair of pairs) {
     );
     for (const answer of answers)
       assert.equal(answer.error, undefined, JSON.stringify(answer.error));
+    if (pair.kind === 's3') {
+      const db = await openSession(database.migrationUrl);
+      try {
+        const retired = await db.query<{ import_id: string }>(
+          'select import_id from archive_import_uploads where workspace_id = $1 and account_id = $2 and closed',
+          [workspaceId, accountId],
+        );
+        assert.equal(retired.length, answers.length - 1);
+        for (const { import_id: importId } of retired)
+          await makeMultipartRetryDue(
+            importKey(workspaceId, accountId, importId),
+          );
+        await recoverMultipart(workspaceId);
+      } finally {
+        await db.close();
+      }
+    }
     const open: string[] = [];
     for await (const upload of pair.store.listUploads(
-      accountImportPrefix(accountId),
+      `${accountImportPrefix(accountId)}${workspaceId}/`,
     ))
       open.push(upload.key);
     assert.equal(open.length, 1, open.join(', '));
   });
 }
+
+// The S3 cases need no connection from the filesystem replicas.
+try {
+  const peer = await instance(environment(sharedRoot, {}));
+  try {
+    await testPair({
+      kind: 'filesystem',
+      one: filesystem,
+      two: peer,
+      store: fileStore,
+    });
+  } finally {
+    await peer.app.close();
+  }
+} finally {
+  await filesystem.app.close();
+  fileStore.close();
+}
+
+const s3 = await instance(
+  environment(await folder('replica-one'), bucket.environment),
+);
+const s3Peer = await instance(
+  environment(await folder('replica-two'), bucket.environment),
+);
+try {
+  await testPair({ kind: 's3', one: s3, two: s3Peer, store: bucket.store });
+} finally {
+  await s3Peer.app.close();
+}
+
+await test('S3 readiness names missing permission to list multipart uploads', async (t) => {
+  const send: unknown = Reflect.get(S3Client.prototype, 'send');
+  assert.ok(typeof send === 'function');
+  t.mock.method(
+    S3Client.prototype,
+    'send',
+    function (this: S3Client, ...args: unknown[]) {
+      if (args[0] instanceof ListMultipartUploadsCommand)
+        return Promise.reject(
+          new S3ServiceException({
+            name: 'AccessDenied',
+            $fault: 'client',
+            $metadata: { httpStatusCode: 403 },
+          }),
+        );
+      return Reflect.apply(send, this, args);
+    },
+  );
+  assert.equal(await bucket.store.probe(), true);
+  const target = await instance(
+    environment(await folder('s3-denied-listing'), bucket.environment),
+  );
+  t.after(() => target.app.close());
+  const ready = await getReadiness({ baseUrl: target.baseUrl });
+  assert.equal(responseOf(ready.response).status, 503);
+  assert.equal(ready.error?.code, 'not_ready');
+  assert.equal(
+    ready.error?.detail,
+    'Degraded checks: s3_list_multipart_uploads_permission.',
+  );
+});
 
 await test(
   'server shutdown cancels a stalled S3 delete and leaves it in the outbox',
@@ -716,6 +841,13 @@ await test(
       if (request.method === 'DELETE' && request.url?.includes(key)) {
         response.once('close', () => disconnected.resolve());
         entered.resolve();
+        return;
+      }
+      if (request.method === 'GET' && request.url?.includes('uploads=')) {
+        response.writeHead(200, { 'content-type': 'application/xml' });
+        response.end(
+          '<ListMultipartUploadsResult><IsTruncated>false</IsTruncated></ListMultipartUploadsResult>',
+        );
         return;
       }
       response.writeHead(404, { 'content-type': 'application/xml' });
@@ -863,13 +995,17 @@ await test('a legacy completion refusal aborts multipart storage before deleting
     path: { workspaceId, importId },
   });
   assert.equal(responseOf(refused.response).status, 422);
+  assert.deepEqual(calls, []);
+  assert.equal((await bucket.store.uploadSession(key)) !== null, true);
+  await makeMultipartRetryDue(key);
+  await recoverMultipart(workspaceId);
   assert.deepEqual(calls.slice(0, 2), ['abort', 'marker']);
   assert.equal(await bucket.store.declaredSize(key), null);
   assert.deepEqual(await bucket.uploadsOf(key), []);
 });
 
 await test('cancel aborts the recorded multipart session even when its S3 marker is gone', async () => {
-  const target = pairs[1].one;
+  const target = s3;
   const workspaceId = await newWorkspace(
     target.baseUrl,
     'Cancel without marker',
@@ -891,16 +1027,671 @@ await test('cancel aborts the recorded multipart session even when its S3 marker
     headers,
     path,
   });
-  assert.equal(responseOf(cancelled.response).status, 200);
+  assert.equal(responseOf(cancelled.response).status, 503);
+  assert.equal((await bucket.uploadsOf(key)).length, 1);
+  await makeMultipartRetryDue(key);
+  const retried = await abortWorkspaceImport({
+    baseUrl: target.baseUrl,
+    headers,
+    path,
+  });
+  assert.equal(responseOf(retried.response).status, 200);
   assert.deepEqual(await bucket.uploadsOf(key), []);
+  const repeated = await abortWorkspaceImport({
+    baseUrl: target.baseUrl,
+    headers,
+    path,
+  });
+  assert.equal(
+    responseOf(repeated.response).status,
+    200,
+    JSON.stringify(repeated.error),
+  );
 });
 
-// Teardown
-for (const pair of pairs) {
-  await pair.one.app.close();
-  await pair.two.app.close();
-}
-pairs[0].store.close();
+await test('the multipart scan leaves a reversible retirement out of the retry queue', async (t) => {
+  const workspaceId = await newWorkspace(s3.baseUrl, 'Reversible retirement');
+  const db = await openSession(database.migrationUrl);
+  t.after(() => db.close());
+  const coordination = openCoordination(database.runtimeUrl);
+  t.after(() => coordination.close());
+  const observedAt = new Date(Date.now() - 2 * 86_400_000);
+  const entries = [
+    { importId: randomUUID(), sessionId: 'recoverable', claimed: false },
+    { importId: randomUUID(), sessionId: 'claimed', claimed: true },
+  ].map((entry) => ({
+    ...entry,
+    key: importKey(workspaceId, ownerId, entry.importId),
+  }));
+  for (const entry of entries) {
+    await db.query(
+      'insert into archive_import_uploads (workspace_id, account_id, import_id, session_id, closed) values ($1, $2, $3, $4, true)',
+      [workspaceId, ownerId, entry.importId, entry.sessionId],
+    );
+    await db.query(
+      `insert into archive_import_deletes (workspace_id, account_id, object_key, action, session_id, due_at,
+         retirement_observed_at, retirement_had_upload, retirement_delete_started)
+       values ($1, $2, $3, 'session', $4, now(), $5, true, $6)`,
+      [
+        workspaceId,
+        ownerId,
+        entry.key,
+        entry.sessionId,
+        observedAt,
+        entry.claimed,
+      ],
+    );
+  }
+  await db.query(
+    "update archive_multipart_scans set ready_at = now() - interval '1 hour' where scope = 'all'",
+  );
+  const deadline = {
+    signal: AbortSignal.timeout(3_000),
+    expiresAt: performance.now() + 3_000,
+  };
+  const scan = await coordination.archiveMultipart.nextScan(
+    undefined,
+    deadline,
+  );
+  assert.equal(scan?.scope, 'all');
+  assert.ok(scan);
+  await coordination.archiveMultipart.savePage(
+    scan,
+    entries,
+    null,
+    0,
+    deadline,
+  );
+  const reopen = entries[0];
+  assert.ok(reopen);
+  assert.equal(
+    await coordination.preserveArchiveIntake(
+      { key: reopen.key, action: 'session', retirementObservedAt: observedAt },
+      new Date(),
+      deadline,
+    ),
+    true,
+  );
+  assert.deepEqual(
+    await db.query(
+      'select session_id from archive_multipart_retries where workspace_id = $1',
+      [workspaceId],
+    ),
+    [{ session_id: 'claimed' }],
+  );
+});
+
+await test('failed multipart confirmations yield to later sessions', async (t) => {
+  const workspaceId = await newWorkspace(s3.baseUrl, 'Fair multipart retry');
+  const coordination = openCoordination(database.runtimeUrl);
+  t.after(() => coordination.close());
+  const deadline = {
+    signal: AbortSignal.timeout(5_000),
+    expiresAt: performance.now() + 5_000,
+  };
+  const sessions = Array.from({ length: 33 }, (_, i) => ({
+    key: importKey(workspaceId, ownerId, randomUUID()),
+    sessionId: String(i),
+  }));
+  for (const session of sessions)
+    await coordination.archiveMultipart.defer(session, 0, deadline);
+  const attempted: string[] = [];
+  t.mock.method(
+    bucket.store,
+    'abortUploadSession',
+    async (_key: string, sessionId: string) => {
+      attempted.push(sessionId);
+      if (sessionId !== '32') throw new Error('Temporary abort refusal.');
+    },
+  );
+  let failures = 0;
+  const run = () =>
+    recoverArchiveMultiparts(
+      bucket.store,
+      coordination,
+      0,
+      deadline,
+      workspaceId,
+      () => {
+        failures += 1;
+      },
+    );
+  await run();
+  assert.deepEqual(
+    attempted,
+    sessions.slice(0, 32).map(({ sessionId }) => sessionId),
+  );
+  await run();
+  assert.equal(attempted[32], '32');
+  assert.deepEqual(
+    await coordination.archiveMultipart.read(sessions[32]?.key ?? '', deadline),
+    [],
+  );
+  assert.ok(failures >= 32);
+});
+
+for (const pendingAborts of [1, 2])
+  await test(`legacy S3 cancellation confirms the session after ${pendingAborts} early acknowledgments`, async (t) => {
+    const target = s3;
+    const workspaceId = await newWorkspace(
+      target.baseUrl,
+      'Legacy multipart cancellation',
+    );
+    const importId = randomUUID();
+    const key = importKey(workspaceId, ownerId, importId);
+    await bucket.store.startUpload(key, importPartBytes * 2);
+    assert.equal(
+      await bucket.store.writePart(
+        key,
+        1,
+        Readable.from([Buffer.alloc(importPartBytes)]),
+        importPartBytes,
+      ),
+      true,
+    );
+    const [sessionId] = await bucket.uploadsOf(key);
+    assert.ok(sessionId);
+
+    const send: unknown = Reflect.get(S3Client.prototype, 'send');
+    assert.ok(typeof send === 'function');
+    let aborts = 0;
+    t.mock.method(
+      S3Client.prototype,
+      'send',
+      function (this: S3Client, ...args: unknown[]) {
+        const [command] = args;
+        if (
+          command instanceof AbortMultipartUploadCommand &&
+          command.input.Key === key &&
+          ++aborts <= pendingAborts
+        )
+          return Promise.resolve({ $metadata: { httpStatusCode: 204 } });
+        return Reflect.apply(send, this, args);
+      },
+    );
+
+    const beforeDeadline = await abortWorkspaceImport({
+      baseUrl: target.baseUrl,
+      headers,
+      path: { workspaceId, importId },
+    });
+    assert.equal(responseOf(beforeDeadline.response).status, 503);
+    assert.equal(aborts, 0);
+    assert.equal(await bucket.store.uploadSession(key), sessionId);
+    await makeMultipartRetryDue(key);
+    const cancelled = await abortWorkspaceImport({
+      baseUrl: target.baseUrl,
+      headers,
+      path: { workspaceId, importId },
+    });
+    if (pendingAborts === 1) {
+      assert.equal(responseOf(cancelled.response).status, 200);
+      assert.deepEqual(await bucket.uploadsOf(key), []);
+      assert.equal(await bucket.store.uploadSession(key), null);
+    } else {
+      assert.equal(responseOf(cancelled.response).status, 503);
+      assert.deepEqual(await bucket.uploadsOf(key), [sessionId]);
+      assert.equal(await bucket.store.uploadSession(key), sessionId);
+      const retried = await abortWorkspaceImport({
+        baseUrl: target.baseUrl,
+        headers,
+        path: { workspaceId, importId },
+      });
+      assert.equal(responseOf(retried.response).status, 200);
+      assert.deepEqual(await bucket.uploadsOf(key), []);
+      assert.equal(await bucket.store.uploadSession(key), null);
+    }
+  });
+
+await test('a v0.35.10 worker cannot clear recovery for a first S3 part still in flight', async (t) => {
+  const target = s3;
+  const workspaceId = await newWorkspace(
+    target.baseUrl,
+    'Mixed multipart cleanup',
+  );
+  const importId = randomUUID();
+  const key = importKey(workspaceId, ownerId, importId);
+  const size = importPartBytes;
+  await bucket.store.startUpload(key, size);
+  const sessionId = await bucket.store.uploadSession(key);
+  assert.ok(sessionId);
+  const client = new S3Client({
+    ...bucket.settings,
+    endpoint: testS3Endpoint,
+    forcePathStyle: true,
+    credentials: bucket.settings,
+  });
+  const legacyQueue = await openSession(database.runtimeUrl);
+  const db = await openSession(database.migrationUrl);
+  t.after(async () => {
+    client.destroy();
+    await Promise.all([db.close(), legacyQueue.close()]);
+  });
+  const partStarted = Promise.withResolvers<void>();
+  const finishPart = Promise.withResolvers<void>();
+  const send: unknown = Reflect.get(S3Client.prototype, 'send');
+  assert.ok(typeof send === 'function');
+  t.mock.method(
+    S3Client.prototype,
+    'send',
+    function (this: S3Client, ...args: unknown[]) {
+      const [command] = args;
+      if (command instanceof UploadPartCommand && command.input.Key === key) {
+        partStarted.resolve();
+        return finishPart.promise.then(() => Reflect.apply(send, this, args));
+      }
+      if (
+        command instanceof AbortMultipartUploadCommand &&
+        command.input.Key === key &&
+        this === client
+      )
+        return Promise.resolve({ $metadata: { httpStatusCode: 204 } });
+      return Reflect.apply(send, this, args);
+    },
+  );
+  const writing = bucket.store.writePart(
+    key,
+    1,
+    Readable.from([Buffer.alloc(size)]),
+    size,
+  );
+  try {
+    await Promise.race([
+      partStarted.promise,
+      delay(3_000, undefined, { ref: false }).then(() =>
+        assert.fail('The first part did not start.'),
+      ),
+    ]);
+    const cancelled = await abortWorkspaceImport({
+      baseUrl: target.baseUrl,
+      headers,
+      path: { workspaceId, importId },
+    });
+    assert.equal(responseOf(cancelled.response).status, 503);
+    const input = {
+      Bucket: bucket.settings.bucket,
+      Key: key,
+      UploadId: sessionId,
+    };
+    // A v0.35.10 worker accepts the abort acknowledgment and clears its queue.
+    await client.send(new AbortMultipartUploadCommand(input));
+    assert.deepEqual(
+      (await client.send(new ListPartsCommand(input))).Parts ?? [],
+      [],
+    );
+    await bucket.store.removeUploadMarker(key);
+    for (const action of ['session', 'marker', 'object'])
+      await legacyQueue.query(
+        'select notesapp_finish_archive_import_delete($1, $2)',
+        [key, action],
+      );
+    assert.deepEqual(
+      await db.query(
+        'select session_id, not_before > now() as waiting from archive_multipart_retries where object_key = $1',
+        [key],
+      ),
+      [{ session_id: sessionId, waiting: true }],
+    );
+  } finally {
+    finishPart.resolve();
+    assert.equal(await writing, true);
+  }
+  assert.equal(
+    (
+      await client.send(
+        new ListPartsCommand({
+          Bucket: bucket.settings.bucket,
+          Key: key,
+          UploadId: sessionId,
+        }),
+      )
+    ).Parts?.length,
+    1,
+  );
+  await makeMultipartRetryDue(key);
+  await recoverMultipart(workspaceId);
+  assert.equal(await bucket.store.uploadSession(key), null);
+  assert.deepEqual(await bucket.uploadsOf(key), []);
+
+  const orphanId = randomUUID();
+  const orphanKey = importKey(workspaceId, ownerId, orphanId);
+  await bucket.store.startUpload(orphanKey, size);
+  assert.equal(
+    await bucket.store.writePart(
+      orphanKey,
+      1,
+      Readable.from([Buffer.alloc(size)]),
+      size,
+    ),
+    true,
+  );
+  const orphanSession = await bucket.store.uploadSession(orphanKey);
+  await db.query(
+    'insert into archive_import_uploads (workspace_id, account_id, import_id, closed) values ($1, $2, $3, true)',
+    [workspaceId, ownerId, orphanId],
+  );
+  await bucket.store.removeUploadMarker(orphanKey);
+  assert.deepEqual(
+    await db.query(
+      'select session_id from archive_multipart_retries where object_key = $1',
+      [orphanKey],
+    ),
+    [],
+  );
+  await db.query(
+    "update archive_multipart_scans set ready_at = now() - interval '1 hour' where scope = 'all'",
+  );
+  await recoverMultipart();
+  assert.deepEqual(
+    await db.query(
+      'select session_id from archive_multipart_retries where object_key = $1',
+      [orphanKey],
+    ),
+    [{ session_id: orphanSession }],
+  );
+  await makeMultipartRetryDue(orphanKey);
+  await recoverMultipart(workspaceId);
+  assert.deepEqual(await bucket.uploadsOf(orphanKey), []);
+});
+
+await test('a deleted workspace scan resumes for a former member and keeps other workspace uploads', async (t) => {
+  const target = s3;
+  const workspaceId = randomUUID();
+  const editorId = randomUUID();
+  await provisionAccounts(database.migrationUrl, [editorId]);
+  await provisionWorkspace(database.migrationUrl, {
+    workspaceId,
+    name: 'Legacy workspace removal',
+    members: [
+      { accountId: ownerId, role: 'owner' },
+      { accountId: editorId, role: 'editor' },
+    ],
+  });
+  const keptWorkspace = await newWorkspace(
+    target.baseUrl,
+    'Other archive workspace',
+  );
+  const key = importKey(workspaceId, editorId, randomUUID());
+  const kept = importKey(keptWorkspace, ownerId, randomUUID());
+  await bucket.store.startUpload(kept, importPartBytes * 2);
+  await bucket.store.startUpload(key, importPartBytes * 2);
+  assert.equal(
+    await bucket.store.writePart(
+      key,
+      1,
+      Readable.from([Buffer.alloc(importPartBytes)]),
+      importPartBytes,
+    ),
+    true,
+  );
+  assert.equal((await bucket.uploadsOf(key)).length, 1);
+  const db = await openSession(database.migrationUrl);
+  t.after(() => db.close());
+  await db.query(
+    'delete from memberships where workspace_id = $1 and account_id = $2',
+    [workspaceId, editorId],
+  );
+
+  const send: unknown = Reflect.get(S3Client.prototype, 'send');
+  assert.ok(typeof send === 'function');
+  const cursor = 'staging/archive-scan-test';
+  const markers: (string | undefined)[] = [];
+  const listing = t.mock.method(
+    S3Client.prototype,
+    'send',
+    function (this: S3Client, ...args: unknown[]) {
+      const [command] = args;
+      if (
+        command instanceof ListMultipartUploadsCommand &&
+        command.input.Prefix === undefined
+      ) {
+        markers.push(command.input.KeyMarker);
+        if (command.input.KeyMarker === undefined)
+          return Promise.resolve({
+            IsTruncated: true,
+            NextKeyMarker: cursor,
+            NextUploadIdMarker: 'prior-page',
+          });
+        assert.equal(command.input.KeyMarker, cursor);
+        assert.equal(command.input.UploadIdMarker, 'prior-page');
+        return Reflect.apply(send, this, [
+          new ListMultipartUploadsCommand({ Bucket: command.input.Bucket }),
+          args[1],
+        ]);
+      }
+      return Reflect.apply(send, this, args);
+    },
+  );
+
+  const deleted = await deleteWorkspace({
+    baseUrl: target.baseUrl,
+    headers,
+    path: { workspaceId },
+  });
+  assert.equal(responseOf(deleted.response).status, 200);
+  assert.deepEqual(markers, [undefined]);
+  assert.equal((await bucket.uploadsOf(key)).length, 1);
+  assert.deepEqual(
+    await db.query(
+      'select key_marker, upload_id_marker from archive_multipart_scans where scope = $1',
+      [workspaceId],
+    ),
+    [{ key_marker: cursor, upload_id_marker: 'prior-page' }],
+  );
+  await recoverMultipart(workspaceId);
+  assert.deepEqual(markers, [undefined, cursor]);
+  listing.mock.restore();
+  await makeMultipartRetryDue(key);
+  await recoverMultipart(workspaceId);
+  assert.deepEqual(await bucket.uploadsOf(key), []);
+  assert.equal(await bucket.store.uploadSession(key), null);
+  assert.equal((await bucket.uploadsOf(kept)).length, 1);
+});
+
+// Set NOTESAPP_TEST_ROLLOUT_NETWORK to the network of the local Compose test stack.
+const rolloutNetwork = process.env.NOTESAPP_TEST_ROLLOUT_NETWORK;
+await test(
+  'the v0.35.10 image serves archive requests on schema 73',
+  {
+    skip:
+      rolloutNetwork === undefined
+        ? 'Requires the local rollout test network'
+        : false,
+    timeout: 75_000,
+  },
+  async (t) => {
+    assert.ok(rolloutNetwork);
+    const docker = promisify(execFile);
+    const container = `notesapp-test-v03510-${randomUUID()}`;
+    const image =
+      'ghcr.io/tidynotebook/tidynotebook:0.35.10@sha256:4c391dbb6f90948bce8ec4358d437ed1f9243f69537f73a4ae53496e52ae6eb6';
+    const inDocker = (url: string) => {
+      const local = new URL(url);
+      local.hostname = 'postgres';
+      local.port = '5432';
+      return local.href;
+    };
+    const env = environment('/var/lib/notesapp', {
+      ...bucket.environment,
+      NOTESAPP_S3_ENDPOINT: 'http://minio:9000',
+      NOTESAPP_DATABASE_URL: inDocker(database.runtimeUrl),
+      NOTESAPP_AUTH_DATABASE_URL: inDocker(database.authUrl),
+      NOTESAPP_ARCHIVE_INTAKE_V2: 'off',
+    });
+    t.after(() =>
+      docker('docker', ['rm', '-f', container], { timeout: 10_000 }).catch(
+        (error: unknown) => {
+          if (
+            !(error instanceof Error) ||
+            !error.message.includes('No such container')
+          )
+            throw error;
+        },
+      ),
+    );
+    await docker(
+      'docker',
+      [
+        'run',
+        '--detach',
+        '--name',
+        container,
+        '--network',
+        rolloutNetwork,
+        '--publish',
+        '127.0.0.1::3000',
+        '--tmpfs',
+        '/var/lib/notesapp:uid=10001,gid=10001',
+        '--entrypoint',
+        '/app/entrypoint.sh',
+        ...Object.entries(env).flatMap(([key, value]) => [
+          '--env',
+          `${key}=${value}`,
+        ]),
+        image,
+        'serve',
+      ],
+      { timeout: 30_000 },
+    );
+    const { stdout: address } = await docker(
+      'docker',
+      ['port', container, '3000/tcp'],
+      { timeout: 5_000 },
+    );
+    assert.match(address.trim(), /^127[.]0[.]0[.]1:\d+$/);
+    const baseUrl = `http://${address.trim()}`;
+    const startup = AbortSignal.timeout(20_000);
+    let readiness: unknown;
+    try {
+      for (;;) {
+        const response = await getReadiness({ baseUrl, signal: startup }).catch(
+          () => undefined,
+        );
+        readiness = response?.data ?? response?.error ?? readiness;
+        if (response?.response?.ok) {
+          assert.equal(
+            response.data?.checks.find(({ name }) => name === 'migration')
+              ?.status,
+            'ok',
+          );
+          break;
+        }
+        await delay(100, undefined, { signal: startup });
+      }
+    } catch (error) {
+      const logs = await docker('docker', ['logs', '--tail', '20', container], {
+        timeout: 5_000,
+      });
+      throw new Error(
+        `The previous image did not become ready. ${JSON.stringify(readiness)}\n${logs.stdout}${logs.stderr}`,
+        { cause: error },
+      );
+    }
+    const schema = await openSession(database.runtimeUrl);
+    try {
+      assert.deepEqual(
+        await schema.query('select notesapp_schema_version() as version'),
+        [{ version: 73 }],
+      );
+    } finally {
+      await schema.close();
+    }
+
+    const upgraded = s3.baseUrl;
+    const workspaceId = await newWorkspace(
+      baseUrl,
+      'Core rollout compatibility',
+    );
+    const archive = new Blob([
+      storedArchive([['rollback.md', '# Rollback\n']]),
+    ]);
+    const migratedImport = await importArchive({
+      headers,
+      path: { workspaceId },
+      body: { file: archive },
+      route: { start: baseUrl, part: () => baseUrl, complete: upgraded },
+    });
+    assert.equal(responseOf(migratedImport.response).status, 200);
+    assert.equal(migratedImport.data?.notes, 1);
+    assert.ok(migratedImport.importId);
+    const replay = await completeWorkspaceImport({
+      baseUrl,
+      headers,
+      path: { workspaceId, importId: migratedImport.importId },
+    });
+    assert.equal(responseOf(replay.response).status, 200);
+    assert.deepEqual(replay.data, migratedImport.data);
+
+    const startAndWrite = async (startAt: string) => {
+      const started = await startWorkspaceImport({
+        baseUrl: startAt,
+        headers,
+        path: { workspaceId },
+        body: { size: archive.size },
+      });
+      assert.equal(
+        responseOf(started.response).status,
+        201,
+        JSON.stringify(started.error),
+      );
+      assert.ok(started.data);
+      const path = { workspaceId, importId: started.data.importId };
+      const sent = await sendWorkspaceImportPart({
+        baseUrl,
+        headers,
+        path: { ...path, partNumber: 1 },
+        body: archive,
+      });
+      assert.equal(
+        responseOf(sent.response).status,
+        200,
+        JSON.stringify(sent.error),
+      );
+      return path;
+    };
+    const cancelledPath = await startAndWrite(upgraded);
+    const cancelledKey = importKey(
+      workspaceId,
+      ownerId,
+      cancelledPath.importId,
+    );
+    assert.equal((await bucket.uploadsOf(cancelledKey)).length, 1);
+    const cancelled = await abortWorkspaceImport({
+      baseUrl,
+      headers,
+      path: cancelledPath,
+    });
+    assert.equal(
+      responseOf(cancelled.response).status,
+      200,
+      JSON.stringify(cancelled.error),
+    );
+    assert.deepEqual(await bucket.uploadsOf(cancelledKey), []);
+    const closed = await completeWorkspaceImport({
+      baseUrl: upgraded,
+      headers,
+      path: cancelledPath,
+    });
+    assert.equal(responseOf(closed.response).status, 404);
+
+    const deletedPath = await startAndWrite(baseUrl);
+    const deletedKey = importKey(workspaceId, ownerId, deletedPath.importId);
+    assert.equal((await bucket.uploadsOf(deletedKey)).length, 1);
+    const deleted = await deleteWorkspace({
+      baseUrl,
+      headers,
+      path: { workspaceId },
+    });
+    assert.equal(
+      responseOf(deleted.response).status,
+      200,
+      JSON.stringify(deleted.error),
+    );
+    assert.deepEqual(await bucket.uploadsOf(deletedKey), []);
+  },
+);
+
+await s3.app.close();
 await bucket.destroy();
 for (const path of folders) await rm(path, { recursive: true, force: true });
 await database.destroy();

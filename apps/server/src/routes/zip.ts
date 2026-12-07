@@ -153,6 +153,7 @@ export function archiveLength(
 /** Produces the archive bytes, one entry at a time. */
 async function* archiveChunks(
   entries: AsyncIterable<ZipEntry>,
+  beforeEnd?: () => Promise<void>,
 ): AsyncGenerator<Buffer> {
   const directory: Buffer[] = [];
   let offset = 0;
@@ -178,10 +179,14 @@ async function* archiveChunks(
   if (offset + central.length + 22 > maxArchiveBytes)
     throw tooLarge(megabytes());
   yield central;
+  await beforeEnd?.();
   yield endRecord(directory.length, central.length, offset);
 }
 
 /** One readable ZIP archive of the given entries. */
-export function zipArchive(entries: AsyncIterable<ZipEntry>): Readable {
-  return Readable.from(archiveChunks(entries));
+export function zipArchive(
+  entries: AsyncIterable<ZipEntry>,
+  beforeEnd?: () => Promise<void>,
+): Readable {
+  return Readable.from(archiveChunks(entries, beforeEnd));
 }

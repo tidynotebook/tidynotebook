@@ -16,7 +16,11 @@ import {
 import { WorkspaceUnavailableError } from '@notesapp/storage-server';
 import type { AttachmentStore } from '@notesapp/storage-server';
 import { requireActor } from '../auth/actor.ts';
-import { drainArchiveDeletes } from '../jobs/object-cleanup.ts';
+import {
+  drainArchiveDeletes,
+  multipartAbortDelay,
+  recoverArchiveMultiparts,
+} from '../jobs/object-cleanup.ts';
 import { readParameter, readString, unwrap } from './accounts.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import { NotFoundError, RequestContractError } from '../plugins/problem.ts';
@@ -61,6 +65,7 @@ export function createWorkspaceHandlers(
   store: WorkspaceAdminStore,
   attachments?: AttachmentStore,
   archiveJobs?: ArchiveJobs,
+  requestTimeoutMs = 60_000,
 ): HandlerMap {
   return {
     listWorkspaces: async (request): Promise<HandlerResult> => {
@@ -142,19 +147,34 @@ export function createWorkspaceHandlers(
             'The server could not remove queued archive objects after workspace deletion.',
           );
         const budgetMs = 2_000;
+        const expiresAt = performance.now() + budgetMs;
         const signal = AbortSignal.timeout(budgetMs);
+        const maxEntries = 16;
+        const multipartDelayMs = multipartAbortDelay(requestTimeoutMs);
+        const { objects } = attachments;
         // The workspace is gone. A repeat of a delete for its intake keys is safe.
         const ran = await archiveJobs
           .runObjectCleanup(
-            () =>
-              drainArchiveDeletes(attachments.objects, archiveJobs, {
-                now: new Date(),
-                budgetMs,
-                signal,
-                maxEntries: 16,
+            async () => {
+              await recoverArchiveMultiparts(
+                objects,
+                archiveJobs,
+                multipartDelayMs,
+                { signal, expiresAt },
                 workspaceId,
                 reportFailure,
-              }),
+              ).catch(reportFailure);
+              await drainArchiveDeletes(objects, archiveJobs, {
+                now: new Date(),
+                budgetMs,
+                deadline: expiresAt,
+                signal,
+                maxEntries,
+                workspaceId,
+                reportFailure,
+                multipartDelayMs,
+              });
+            },
             workspaceId,
             signal,
           )

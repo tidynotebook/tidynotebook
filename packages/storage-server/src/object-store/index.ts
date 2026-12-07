@@ -50,6 +50,8 @@ export {
   type StaleObjectsRemoved,
 } from './cleanup.ts';
 export type {
+  MultipartCursor,
+  MultipartSession,
   ObjectStore,
   ObjectStoreKind,
   PendingUpload,
@@ -57,6 +59,7 @@ export type {
   StoredPart,
   UploadCompletion,
 } from './port.ts';
+export { archiveMultipartPageSize } from './port.ts';
 
 /** Which store an installation names, with what that store needs. */
 export type ObjectStoreSettings =

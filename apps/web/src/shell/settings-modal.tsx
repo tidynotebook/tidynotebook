@@ -36,7 +36,7 @@ import {
 } from '../lib/settings-address.ts';
 import { initialOf } from '../lib/initial.ts';
 import { useSession } from '../app.tsx';
-import type { SettingsImportOutcome } from '../features/accounts/account-settings.tsx';
+import type { SettingsImportOutcome } from '../features/accounts/settings-import.tsx';
 
 /** Loads the old Settings routes, which the frame chunk owns. */
 export function loadLegacySettings() {

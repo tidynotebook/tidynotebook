@@ -27,6 +27,20 @@ export type PendingUpload = {
   readonly startedAt: Date;
 };
 
+/** The most multipart sessions in one archive recovery page. */
+export const archiveMultipartPageSize = 32;
+
+export type MultipartCursor = {
+  readonly keyMarker: string;
+  readonly uploadIdMarker: string | null;
+  readonly clientOrder?: true;
+};
+
+export type MultipartSession = {
+  readonly key: string;
+  readonly sessionId: string;
+};
+
 /** One part of an upload that the store holds. */
 export type StoredPart = {
   readonly partNumber: number;
@@ -99,6 +113,9 @@ export type ObjectStore = {
   /** Removes one object. An object that is not there needs no removal. */
   remove(key: string, signal?: AbortSignal): Promise<void>;
 
+  /** Reclaims archive paths that were detached before an interrupted delete. */
+  removeStaleArchiveTrash?(cutoff: Date, signal?: AbortSignal): Promise<number>;
+
   /** Removes every object whose key starts with `prefix`. */
   removePrefix(prefix: string): Promise<void>;
 
@@ -126,6 +143,7 @@ export type ObjectStore = {
     partNumber: number,
     body: Readable,
     size: number,
+    signal?: AbortSignal,
   ): Promise<boolean>;
 
   /** The parts of the open upload of `key`, or `null` when none is open. */
@@ -165,6 +183,16 @@ export type ObjectStore = {
     signal?: AbortSignal,
   ): AsyncIterable<PendingUpload>;
 
+  /** Lists at most one archive recovery page independently of the upload markers. */
+  listArchiveMultipartPage?(
+    cursor: MultipartCursor | null,
+    signal: AbortSignal,
+    key?: string,
+  ): Promise<{
+    readonly sessions: readonly MultipartSession[];
+    readonly next: MultipartCursor | null;
+  }>;
+
   /** The latest stored part activity, including parts sent by older replicas. */
   lastUploadActivity(key: string, signal?: AbortSignal): Promise<Date | null>;
 
@@ -180,6 +208,11 @@ export type ObjectStore = {
    * states, and asks the bucket in between.
    */
   probe(): Promise<boolean>;
+
+  /** Whether the store permits listing the bucket's open multipart uploads. */
+  probeMultipartListing?(
+    signal: AbortSignal,
+  ): Promise<'ok' | 'denied' | 'unavailable'>;
 
   /**
    * The bytes that the store can still take, or `null` when the store states
