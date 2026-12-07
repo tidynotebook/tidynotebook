@@ -1648,6 +1648,8 @@ export const accountAuditEvents = pgTable(
  * `defaultSpellCheck` of `@notesapp/core`, which SQL cannot read.
  * `usage_analytics` states whether the account allows product analytics. Its
  * default is `defaultUsageAnalytics` of `@notesapp/core`.
+ * `usage_analytics_since` and `usage_analytics_period` name the current
+ * consent period. Only a trigger of record 0077 sets them.
  * `start_view` is null until the person chooses the page that opens first.
  */
 /**
@@ -1694,6 +1696,9 @@ export const accountPreferences = pgTable(
     usageAnalyticsSince: timestamp('usage_analytics_since', {
       withTimezone: true,
     }),
+    usageAnalyticsPeriod: uuid('usage_analytics_period')
+      .notNull()
+      .defaultRandom(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

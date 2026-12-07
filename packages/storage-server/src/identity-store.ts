@@ -78,6 +78,7 @@ import type {
   WorkspaceAdminTransaction,
   WorkspaceIcon,
   WorkspaceSummary,
+  AnalyticsConsent,
 } from '@notesapp/core';
 import {
   workspaceRoles,
@@ -85,7 +86,6 @@ import {
   WorkspaceMemberLimitExceeded,
   accountStates,
   defaultSpellCheck,
-  analyticsConsentPeriod,
   defaultUsageAnalytics,
   startViews,
   defaultTaskPreferences,
@@ -350,6 +350,7 @@ type PreferenceRow = {
   spell_check: boolean | null;
   usage_analytics: boolean | null;
   usage_analytics_since: Date | null;
+  usage_analytics_period: string | null;
   start_view: string | null;
   time_zone: string | null;
   time_zone_automatic: boolean | null;
@@ -361,19 +362,22 @@ type PreferenceRow = {
 };
 
 const preferenceColumns = `p.theme, p.theme_family, p.spell_check, p.start_view,
-  p.usage_analytics, p.usage_analytics_since, p.time_zone,
+  p.usage_analytics, p.usage_analytics_period, p.time_zone,
   p.time_zone_automatic, p.automatic_reminder_minutes, p.task_all_workspaces,
   p.task_list_sorts, p.task_show_name, p.task_preference_version`;
 
-function storedPreferences(row: PreferenceRow | undefined): Preferences {
+function storedPreferences(
+  row: PreferenceRow | undefined,
+  accountId: string,
+): Preferences {
   return {
     appearance: asAppearance(row?.theme ?? 'system'),
     themeFamily: asThemeFamily(row?.theme_family ?? defaultThemeFamily),
     spellCheck: row?.spell_check ?? defaultSpellCheck,
     usageAnalytics: row?.usage_analytics ?? defaultUsageAnalytics,
-    usageAnalyticsPeriod: analyticsConsentPeriod(
-      row?.usage_analytics_since?.getTime() ?? null,
-    ),
+    // An account without a settings row has had no opt-in. Its id names
+    // its period, as in notesapp_usage_analytics_allowed_accounts.
+    usageAnalyticsPeriod: row?.usage_analytics_period ?? accountId,
     startView: startViews.find((view) => view === row?.start_view) ?? null,
     tasks:
       row?.task_preference_version == null
@@ -462,16 +466,14 @@ export type IdentityStoreHandle = CollaborationStore &
     usageAnalyticsAllowed(accountId: string): Promise<boolean>;
     /**
      * The accounts of the given list that allow product analytics now, read
-     * in one query, each with the start of its current allowed period in
-     * milliseconds, or null when it allowed analytics from its start. A
-     * removed or unknown account is left out. The database cancels the query
-     * after `timeoutMs`, so a caller with a deadline gets its connection
-     * back.
+     * in one query, each with its current consent period. A removed or
+     * unknown account is left out. The database cancels the query after
+     * `timeoutMs`, so a caller with a deadline gets its connection back.
      */
     usageAnalyticsAllowedAccounts(
       accountIds: readonly string[],
       options?: { readonly timeoutMs?: number },
-    ): Promise<ReadonlyMap<string, number | null>>;
+    ): Promise<ReadonlyMap<string, AnalyticsConsent>>;
     /**
      * Stores one invitation of the operator command `pnpm account:invite`.
      * Answers `null` when an account already signs in with the address.
@@ -783,7 +785,7 @@ export function openIdentityStore(
           `select ${preferenceColumns} from account_preferences p where p.account_id=$1`,
           [accountId],
         );
-        return storedPreferences(rows.rows[0]);
+        return storedPreferences(rows.rows[0], accountId);
       },
 
       async standing(): Promise<AccountOwnStanding> {
@@ -922,7 +924,7 @@ export function openIdentityStore(
         const row = rows.rows[0];
         const themes = Array.isArray(row?.themes) ? row.themes : [];
         return {
-          ...storedPreferences(row),
+          ...storedPreferences(row, accountId),
           themes: themes.map((entry: unknown) =>
             importedThemeOf(themeRowOf(entry)),
           ),
@@ -1887,7 +1889,7 @@ export function openIdentityStore(
     async usageAnalyticsAllowedAccounts(
       accountIds: readonly string[],
       options: { readonly timeoutMs?: number } = {},
-    ): Promise<ReadonlyMap<string, number | null>> {
+    ): Promise<ReadonlyMap<string, AnalyticsConsent>> {
       for (const accountId of accountIds) assertUuid(accountId, 'the account');
       if (accountIds.length === 0) return new Map();
       const timeoutMs = Math.max(
@@ -1902,17 +1904,27 @@ export function openIdentityStore(
         return await withSignalClient(
           pool,
           async (client) => {
+            // Read committed: the deadline statement must not fix the
+            // snapshot, so the consent query sees an opt-out that commits
+            // before it starts.
             await client.query(
-              'begin isolation level repeatable read read only',
+              'begin isolation level read committed read only',
             );
             await setQueryDeadline(client, expiresAt);
-            const rows = await client.query<{ id: string; since: Date | null }>(
-              'select id, since from notesapp_usage_analytics_allowed_accounts($1::uuid[])',
+            const rows = await client.query<{
+              id: string;
+              since: Date | null;
+              period: string;
+            }>(
+              'select id, since, period from notesapp_usage_analytics_allowed_accounts($1::uuid[])',
               [[...accountIds]],
             );
             await client.query('commit');
             return new Map(
-              rows.rows.map((row) => [row.id, row.since?.getTime() ?? null]),
+              rows.rows.map((row) => [
+                row.id,
+                { since: row.since?.getTime() ?? null, period: row.period },
+              ]),
             );
           },
           AbortSignal.timeout(timeoutMs),

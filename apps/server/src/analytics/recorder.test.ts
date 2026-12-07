@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createLogger, type LogRecord } from '@notesapp/logging';
 import {
-  analyticsConsentPeriod,
   defaultAnalyticsPolicy,
+  type AnalyticsConsent,
   type AnalyticsPolicy,
 } from '@notesapp/core';
 import {
@@ -20,11 +20,19 @@ const bob = '00000000-0000-4000-8000-000000000002';
 /** A client time just before the clock of the harness. */
 const clientTime = '2026-12-08T10:14:00.000Z';
 
+/** The consent period of an account in these tests until it opts in again. */
+const firstPeriod = (accountId: string) => `period-of-${accountId}`;
+
 /** Every listed account allows analytics, from its start. */
 function allowAll(
   accountIds: readonly string[],
-): ReadonlyMap<string, number | null> {
-  return new Map(accountIds.map((accountId) => [accountId, null]));
+): ReadonlyMap<string, AnalyticsConsent> {
+  return new Map(
+    accountIds.map((accountId) => [
+      accountId,
+      { since: null, period: firstPeriod(accountId) },
+    ]),
+  );
 }
 
 function harness(
@@ -145,7 +153,7 @@ await test('a client event passes ingest, and a server event from a client fails
       { results: '2-10' },
       'c1',
       clientTime,
-      'initial',
+      firstPeriod(alice),
     ),
     'accepted',
   );
@@ -156,7 +164,7 @@ await test('a client event passes ingest, and a server event from a client fails
       {},
       'c2',
       clientTime,
-      'initial',
+      firstPeriod(alice),
     ),
     'dropped',
   );
@@ -167,7 +175,7 @@ await test('a client event passes ingest, and a server event from a client fails
       { results: 'my secret query' },
       'c3',
       clientTime,
-      'initial',
+      firstPeriod(alice),
     ),
     'dropped',
   );
@@ -256,6 +264,7 @@ await test('a full queue drops new events and counts them', async () => {
 function switchable() {
   const refused = new Set<string>();
   const since = new Map<string, number>();
+  const periods = new Map<string, string>();
   const reads: string[][] = [];
   const timeouts: number[] = [];
   const allowed: RecorderOptions['allowed'] = (accountIds, read) => {
@@ -265,11 +274,17 @@ function switchable() {
       new Map(
         accountIds
           .filter((accountId) => !refused.has(accountId))
-          .map((accountId) => [accountId, since.get(accountId) ?? null]),
+          .map((accountId) => [
+            accountId,
+            {
+              since: since.get(accountId) ?? null,
+              period: periods.get(accountId) ?? firstPeriod(accountId),
+            },
+          ]),
       ),
     );
   };
-  return { refused, since, reads, timeouts, allowed };
+  return { refused, since, periods, reads, timeouts, allowed };
 }
 
 await test('the choice is read before every attempt and never cached', async () => {
@@ -388,7 +403,7 @@ await test('a client event id gives the same outgoing id on every replica', asyn
       { results: '0' },
       '6f1c3b2a-0000-4000-8000-000000000001',
       clientTime,
-      'initial',
+      firstPeriod(alice),
     );
   await first.recorder.flush();
   await second.recorder.flush();
@@ -409,7 +424,7 @@ await test('a replay after UTC midnight keeps the id and the time of the event',
       { results: '0' },
       '6f1c3b2a-0000-4000-8000-000000000002',
       happenedAt,
-      'initial',
+      firstPeriod(alice),
     );
   await before.recorder.flush();
   await after.recorder.flush();
@@ -432,16 +447,17 @@ await test('a client time outside the window drops the event, and a time inside 
       { results: '0' },
       id,
       at,
-      'initial',
+      firstPeriod(alice),
     );
   assert.equal(send('old', '2026-03-01T11:59:59.000Z'), 'dropped');
   assert.equal(send('bad', 'not a time'), 'dropped');
   assert.equal(send('ahead', '2026-03-02T12:10:01.000Z'), 'dropped');
   assert.equal(send('near', '2026-03-02T12:05:00.000Z'), 'accepted');
+  assert.equal(send('offset', '2026-03-02T13:05:00.123456+01:00'), 'accepted');
   await recorder.flush();
   assert.deepEqual(
     sent.flat().map((event) => event.timestamp),
-    ['2026-03-02T12:05:00.000Z'],
+    ['2026-03-02T12:05:00.000Z', '2026-03-02T13:05:00.123456+01:00'],
   );
   await recorder.close();
 });
@@ -449,7 +465,7 @@ await test('a client time outside the window drops the event, and a time inside 
 await test('close cuts a consent read that runs past its deadline', async () => {
   const { recorder, sent, logs } = harness({
     allowed: () =>
-      new Promise<ReadonlyMap<string, number | null>>(() => undefined),
+      new Promise<ReadonlyMap<string, AnalyticsConsent>>(() => undefined),
   });
   recorder.capture({ accountId: alice }, 'account.signed_in', {});
   void recorder.flush();
@@ -552,6 +568,7 @@ await test('a browser event of an earlier consent period is not sent', async () 
   const consent = switchable();
   const since = Date.parse('2026-12-08T10:10:00.000Z');
   consent.since.set(alice, since);
+  consent.periods.set(alice, 'second-period');
   const { recorder, sent } = harness({ allowed: consent.allowed });
   const send = (id: string, period: string) =>
     recorder.ingest(
@@ -563,9 +580,38 @@ await test('a browser event of an earlier consent period is not sent', async () 
       period,
     );
   // A stale tab recorded this event in the period before the last opt-in.
-  assert.equal(send('stale', 'initial'), 'accepted');
-  assert.equal(send('current', analyticsConsentPeriod(since)), 'accepted');
+  assert.equal(send('stale', firstPeriod(alice)), 'accepted');
+  assert.equal(send('current', 'second-period'), 'accepted');
   await recorder.flush();
   assert.equal(sent.flat().length, 1);
+  await recorder.close();
+});
+
+await test('a browser event with the period of another account is not sent', async () => {
+  const consent = switchable();
+  const { recorder, sent } = harness({ allowed: consent.allowed });
+  // A tab of the former account sends its queue after another tab signed in
+  // as alice, so the session names alice and the event names bob's period.
+  recorder.ingest(
+    { accountId: alice },
+    'search.performed',
+    { results: '0' },
+    'former-account',
+    clientTime,
+    firstPeriod(bob),
+  );
+  recorder.ingest(
+    { accountId: alice },
+    'search.performed',
+    { results: '1' },
+    'own-account',
+    clientTime,
+    firstPeriod(alice),
+  );
+  await recorder.flush();
+  assert.deepEqual(
+    sent.flat().map((event) => event.properties['results']),
+    ['1'],
+  );
   await recorder.close();
 });

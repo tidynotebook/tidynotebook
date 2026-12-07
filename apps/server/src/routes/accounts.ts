@@ -20,7 +20,6 @@ import type {
   WorkspaceAdminStore,
 } from '@notesapp/core';
 import {
-  analyticsConsentPeriod,
   acceptLegalDocuments,
   createApiKey,
   defaultApiKeyDays,
@@ -117,8 +116,7 @@ function preferencesBody(
     themeFamily: preferences.themeFamily,
     spellCheck: preferences.spellCheck,
     usageAnalytics: preferences.usageAnalytics,
-    usageAnalyticsPeriod:
-      preferences.usageAnalyticsPeriod ?? analyticsConsentPeriod(null),
+    usageAnalyticsPeriod: preferences.usageAnalyticsPeriod,
     startView: preferences.startView,
     tasks: preferences.tasks,
     themes: preferences.themes.map((theme) => ({

@@ -547,7 +547,7 @@ export type AnalyticsBatch = {
          */
         at: string;
         /**
-         * The `usageAnalyticsPeriod` of the preferences that the client saw when it recorded the event. The server drops an event of another period.
+         * The `usageAnalyticsPeriod` of the preferences that the client saw when it recorded the event. The server drops the event when it is not the current period of the signed-in account.
          */
         consent: string;
         /**
@@ -2584,7 +2584,7 @@ export type Preferences = {
      */
     readonly usageAnalytics: boolean;
     /**
-     * The opaque id of the current consent period of product analytics. A new period starts each time the account turns analytics on. A browser sends it with each analytics event, and the server drops an event of an earlier period.
+     * The random id of the current consent period of product analytics. A new period with a new id starts each time the account turns analytics on, and no other account shares it. A browser sends it with each analytics event, and the server drops an event of an earlier period.
      */
     readonly usageAnalyticsPeriod?: string;
     /**
