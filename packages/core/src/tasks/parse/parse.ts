@@ -112,19 +112,21 @@ function memberMatches(text: string, members: readonly TaskMember[]) {
 /** A date beside a repeat rule is the first day of the rule. */
 function repeatFrom(
   text: string,
-  part: TaskPart | undefined,
+  span: InputRange | undefined,
   today: CalendarDate,
   start: CalendarDate,
   order: DateOrder,
 ): Extract<TaskPart, { kind: 'repeat' }> | null {
-  if (part?.kind !== 'repeat') return null;
+  if (!span) return null;
   const value = englishRepeat(
-    text.slice(part.start, part.end),
+    text.slice(span.start, span.end),
     today,
     order,
     start,
   );
-  return value ? { ...part, value } : null;
+  return value
+    ? { start: span.start, end: span.end, kind: 'repeat', value }
+    : null;
 }
 
 export function parseTaskInput(text: string, context: TaskParseContext) {
@@ -181,17 +183,15 @@ export function parseTaskInput(text: string, context: TaskParseContext) {
   const today = parseCalendarDate(local.date);
   if (!today)
     throw new RangeError('The reference date is outside the task calendar.');
+  // A rule that is not valid from today can be valid from a date beside it.
+  const pending: InputRange[] = [];
   for (const span of matches(text, repeatWords)) {
     if (!free(span)) continue;
     const rule = englishRepeat(span.text, today, context.dateOrder);
     if (rule) accept(span, { kind: 'repeat', value: rule });
     else {
       occupied.push(span);
-      issues.push({
-        start: span.start,
-        end: span.end,
-        reason: 'invalid_repeat',
-      });
+      pending.push(span);
     }
   }
   for (const span of matches(text, 'in [0-9]+ hours?')) {
@@ -214,21 +214,32 @@ export function parseTaskInput(text: string, context: TaskParseContext) {
     let value = englishDate(span.text, today, context.dateOrder);
     if (!value) continue;
     if (
-      englishWeekday(span.text) &&
+      englishWeekday(span.text.replace(/^(?:next|this) /i, '')) &&
       formatCalendarDate(value) === local.date &&
       time?.kind === 'time' &&
       time.value <= local.time
     )
       value = addDays(value, 7);
     const repeat = parts.findIndex((part) => part.kind === 'repeat');
-    const start =
-      repeat >= 0 &&
-      !parts.some((p) => p.kind === 'date' || p.kind === 'relativeTime')
-        ? repeatFrom(text, parts[repeat], today, value, context.dateOrder)
-        : null;
+    const first = !parts.some(
+      (p) => p.kind === 'date' || p.kind === 'relativeTime',
+    );
+    const start = first
+      ? repeatFrom(
+          text,
+          repeat >= 0 ? parts[repeat] : pending[0],
+          today,
+          value,
+          context.dateOrder,
+        )
+      : null;
     if (start) {
       occupied.push(span);
-      parts[repeat] = start;
+      if (repeat >= 0) parts[repeat] = start;
+      else {
+        pending.shift();
+        parts.push(start);
+      }
       parts.push({
         start: span.start,
         end: span.end,
@@ -239,6 +250,8 @@ export function parseTaskInput(text: string, context: TaskParseContext) {
     }
     accept(span, { kind: 'date', value: formatCalendarDate(value) });
   }
+  for (const span of pending)
+    issues.push({ start: span.start, end: span.end, reason: 'invalid_repeat' });
   for (const span of matches(text, 'p[1-4]')) {
     if (!free(span)) continue;
     const value = ([1, 2, 3, 4] as const)[Number(span.text[1]) - 1];

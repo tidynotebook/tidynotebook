@@ -301,3 +301,33 @@ await test('literal ranges stay title text', () => {
     },
   );
 });
+
+await test('a weekday with "this" moves on a week when its time has passed', () => {
+  const friday = { ...context, instant: Date.parse('2026-12-04T18:00Z') };
+  for (const text of ['Call this Friday 5pm', 'Call Friday 5pm']) {
+    const due = parseTaskInput(text, friday).parts.find(
+      (part) => part.kind === 'date',
+    );
+    assert.equal(due?.value, '2026-12-11', text);
+  }
+  const before = parseTaskInput('Call this Friday 7pm', friday).parts.find(
+    (part) => part.kind === 'date',
+  );
+  assert.equal(before?.value, '2026-12-04');
+});
+await test('an end date before today is valid from an earlier start date', () => {
+  const parsed = parseTaskInput(
+    'Run 2026-11-27 every day until yesterday',
+    context,
+  );
+  assert.deepEqual(parsed.issues, []);
+  assert.equal(parsed.title, 'Run');
+  const repeat = parsed.parts.find((part) => part.kind === 'repeat');
+  assert.ok(repeat?.kind === 'repeat');
+  assert.equal(repeat.value.anchor, '2026-11-27');
+  assert.equal(repeat.value.until, '2026-11-29');
+  assert.equal(
+    parseTaskInput('Run every day until yesterday', context).issues[0]?.reason,
+    'invalid_repeat',
+  );
+});
