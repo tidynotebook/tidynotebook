@@ -7,6 +7,15 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## 0.35.11 - 2026-12-07
+
+### Fixed
+
+- Keep **Retry cancellation** available until the server confirms it removed the upload parts. If the session expired, prompt the user to sign in before retrying. ([PR 849](https://github.com/tidynotebook/tidynotebook/pull/849))
+- Recover unfinished S3 uploads whose markers are missing. When a workspace is deleted, the cleanup also finds uploads from former members. ([PR 849](https://github.com/tidynotebook/tidynotebook/pull/849))
+- Move each file-store archive to a private path before deletion. Cleanup can safely retry after an interrupted delete. ([PR 849](https://github.com/tidynotebook/tidynotebook/pull/849))
+- Release the export reservation before the browser receives the complete ZIP, so the next export can start as soon as the download finishes. ([PR 849](https://github.com/tidynotebook/tidynotebook/pull/849))
+
 ### Operator changes
 
 - Apply migration `0072` to reach schema 73 before starting the new Core replicas. Core v0.35.10 can continue to serve on schema 73 during the rollout. To roll back, redeploy the v0.35.10 image and leave the database on schema 73. ([PR 849](https://github.com/tidynotebook/tidynotebook/pull/849))
