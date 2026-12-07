@@ -16,6 +16,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - Do not run this version beside an older one for the verification step. An older server does not ask for the password, and an older page cannot show the new password step. Update every server, then reload open sign-up pages.
 - An installation that serves a host name over plain HTTP always asks for the password at a verification link. Serve it over HTTPS to let the browser of the sign-up continue without the password step. A loopback address such as `localhost` keeps the direct step.
+- Each serving replica can now open up to 44 PostgreSQL connections, 2 more than before. Make sure that `max_connections` of the database allows this for every replica.
 
 ## 0.35.12 - 2026-12-08
 

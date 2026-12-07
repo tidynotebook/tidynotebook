@@ -568,7 +568,7 @@ await test('a password that sign-in would refuse as too long is asked again', as
   assert.equal(problemCode(asked.error), 'verification_password_required');
   // The handler, not the contract, refuses a password of the wrong length, so
   // every length gets the same answer as no password.
-  for (const password of ['a'.repeat(14), 'a'.repeat(513)]) {
+  for (const password of ['a'.repeat(14), 'a'.repeat(513), 'a'.repeat(5000)]) {
     const refused = await verifyAddress({
       headers: origin,
       body: { token, password },
@@ -957,6 +957,65 @@ await test('after another device sets the password, the sign-up browser gets no 
   }
 });
 
+/** Holds the registration lock of one address until `release` runs. */
+async function holdAddressLock(email: string) {
+  const client = new pg.Client({ connectionString: database.migrationUrl });
+  await client.connect();
+  const key = `registration:${createHash('sha256').update(email.toLowerCase()).digest('hex')}`;
+  await client.query(
+    "select pg_advisory_lock(hashtext('notesapp:address-registration'), hashtext($1))",
+    [key],
+  );
+  return {
+    /** Waits until another session waits for an advisory lock. */
+    waited: async () => {
+      for (let round = 0; round < 200; round += 1) {
+        const result = await client.query<{ waiting: string }>(
+          "select count(*)::text as waiting from pg_locks where locktype = 'advisory' and not granted",
+        );
+        if (Number(result.rows[0]?.waiting ?? '0') > 0) return;
+        await delay(25);
+      }
+      throw new Error('No request waited for the address lock.');
+    },
+    release: async () => {
+      await client.end();
+    },
+  };
+}
+
+await test('a proof that expires while verification waits for the lock asks for a password', async () => {
+  const email = `paused-${randomUUID()}@notes.invalid`;
+  const signup = await signUpForContinuation(email, 'paused-password-123456');
+  const browser = {
+    ...origin,
+    cookie: cookieHeader(responseOf(signup.response).headers.getSetCookie()),
+  };
+  const token = lastToken(email);
+  const lock = await holdAddressLock(email);
+  let verification;
+  try {
+    verification = verifyAddress({ headers: browser, body: { token } });
+    await lock.waited();
+    const db = await openSession(database.migrationUrl);
+    try {
+      await db.query(
+        "update auth_verification set expires_at = now() - interval '1 second' where identifier like 'notesapp-registration:%' and value = (select id from auth_user where email = $1)",
+        [email],
+      );
+    } finally {
+      await db.close();
+    }
+  } finally {
+    await lock.release();
+  }
+  const answered = await verification;
+  assert.equal(responseOf(answered.response).status, 409);
+  assert.equal(problemCode(answered.error), 'verification_password_required');
+  assert.equal(await sessionCount(email), 0);
+  assert.equal(await signsIn(email, 'paused-password-123456'), false);
+});
+
 await test('a verification in the sign-up browser and one in another browser at once keep one password', async () => {
   for (let round = 0; round < 4; round += 1) {
     const email = `race-${String(round)}-${randomUUID()}@notes.invalid`;
@@ -1293,31 +1352,59 @@ await test('production continuation cookies are secure and internal calls have n
   } finally {
     await secure.close();
   }
+  // The canonical origin is a loopback address, and a named host serves the
+  // same installation over plain HTTP. The host of the request decides.
   const plain = await createAuth(
     loadServerConfig({
       ...environment(database.runtimeUrl, database.authUrl, storageRoot),
-      NOTESAPP_ORIGIN: 'http://notes.example.test',
+      NOTESAPP_ORIGIN: 'http://127.0.0.1',
     }),
     { mail: null, allowSignUp: false, sessionAllowed: async () => false },
   );
   try {
     const userId = randomUUID();
-    const response = await plain.auth.api.beginRegistrationContinuation({
-      headers: new Headers({ 'x-notesapp-pending-registration-user': userId }),
-      asResponse: true,
-    });
-    // A named host over plain HTTP keeps no proof, so a link asks for a
-    // password there.
-    assert.equal(response.status, 200);
-    assert.deepEqual(response.headers.getSetCookie(), []);
-    assert.deepEqual(
-      await plain.auth.api.checkRegistrationContinuation({
+    const begin = (host: string | null) =>
+      plain.auth.api.beginRegistrationContinuation({
         headers: new Headers({
-          cookie: `better-auth.registration_continuation=${'a'.repeat(43)}`,
+          'x-notesapp-pending-registration-user': userId,
+          ...(host === null ? {} : { host }),
+        }),
+        asResponse: true,
+      });
+    for (const host of [
+      'notes.example.test',
+      'notes.example.test:8080',
+      null,
+    ]) {
+      const response = await begin(host);
+      // A named host over plain HTTP keeps no proof, so a link asks for a
+      // password there.
+      assert.equal(response.status, 200);
+      assert.deepEqual(response.headers.getSetCookie(), [], String(host));
+    }
+    const local = await begin('127.0.0.1:8080');
+    const cookie = local.headers.getSetCookie().at(0) ?? '';
+    assert.match(cookie, /^notesapp\.registration_continuation=/);
+    const pair = cookie.split(';')[0] ?? '';
+    const check = (host: string) =>
+      plain.auth.api.checkRegistrationContinuation({
+        headers: new Headers({
+          cookie: pair,
+          host,
+          'x-notesapp-verified-registration-user': userId,
+        }),
+      });
+    assert.deepEqual(await check('127.0.0.1:8080'), { matches: true });
+    assert.deepEqual(await check('notes.example.test'), { matches: false });
+    assert.deepEqual(
+      await plain.auth.api.completeRegistrationContinuation({
+        headers: new Headers({
+          cookie: pair,
+          host: 'notes.example.test',
           'x-notesapp-verified-registration-user': userId,
         }),
       }),
-      { matches: false },
+      { signedIn: false },
     );
   } finally {
     await plain.close();

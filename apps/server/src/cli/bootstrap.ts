@@ -85,7 +85,7 @@ export async function bootstrapOwner(
         ground: { kind: 'first-run' },
         newAccount: input.config.accounts,
       },
-      (key, run) => coordination.runSerialized(key, run),
+      (key, run) => coordination.runRegistrationSerialized(key, run),
     );
     if (!made.ok)
       throw new Error(

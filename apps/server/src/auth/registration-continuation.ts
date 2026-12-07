@@ -32,8 +32,19 @@ function userIndexOf(userId: string): string {
 
 const proofPattern = /^[A-Za-z0-9_-]{43}$/;
 
-/** Whether a host name names this computer, which no other host reaches. */
-function loopbackHost(hostname: string): boolean {
+/**
+ * Whether the host of a request names this computer, which no other host
+ * reaches. The Host check of the server already refused a host that it does
+ * not serve, so this reads a served host.
+ */
+function loopbackHost(host: string | null | undefined): boolean {
+  if (!host) return false;
+  let hostname: string;
+  try {
+    hostname = new URL(`http://${host}`).hostname;
+  } catch {
+    return false;
+  }
   return (
     hostname === 'localhost' ||
     hostname.endsWith('.localhost') ||
@@ -46,8 +57,9 @@ function loopbackHost(hostname: string): boolean {
  * The cookie of the proof, or `null` when this origin cannot keep one safe.
  * Over HTTPS it has the `__Host-` prefix, so the browser takes it only from
  * this exact host, with `Path=/` and no `Domain`, and a sibling host cannot
- * plant one. A cookie of an older name counts as absent. A named host over
- * plain HTTP gets no cookie, so a link always asks for a password there. A
+ * plant one. A cookie of an older name counts as absent. A request to a named
+ * host over plain HTTP gets no cookie, so a link always asks for a password
+ * there, also when the canonical origin is a loopback address. A request to a
  * loopback host keeps the cookie for a local installation.
  */
 function continuationCookie(ctx: GenericEndpointContext) {
@@ -59,8 +71,7 @@ function continuationCookie(ctx: GenericEndpointContext) {
   });
   const { domain: _domain, ...attributes } = made.attributes;
   const secure = attributes.secure === true;
-  if (!secure && !loopbackHost(new URL(ctx.context.baseURL).hostname))
-    return null;
+  if (!secure && !loopbackHost(ctx.headers?.get('host'))) return null;
   return {
     name: secure ? `__Host-${made.name.replace(/^__Secure-/, '')}` : made.name,
     attributes: { ...attributes, path: '/' },
