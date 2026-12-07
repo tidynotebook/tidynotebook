@@ -9,6 +9,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
+- Show a hint with **Add a channel** in the task details and beside **Automatic reminder** when a reminder has no notification channel that is on. The hint links to the guide, and you can close it.
+- Say in the Notifications settings when the browser blocks notifications from the site.
 - Choose what opens first in **Settings > General > Open first**: **Today in Tasks**, **Today's daily note** or **All notes**. The choice belongs to the account. The API accepts it as `startView` in the account preferences.
 - Give each workspace a mark: one or two letters from its name on a colour from the theme. Owners and admins can set other letters, an emoji, or another colour in **Edit workspace**. The workspace switcher shows a search field when the account has six or more workspaces. ([PR 856](https://github.com/tidynotebook/tidynotebook/pull/856))
 
@@ -23,6 +25,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- Tidy the **Add reminder** popover: the two modes have equal width, each choice shows the time the reminder fires, the Custom fields share one row, and the buttons are compact.
 - Draw the edges of the sidebar and the side region with the line colour, so they stay visible on light themes such as Gruvbox.
 - Pad the hover background of the task name and description in the task details.
 - Close the docked task details with **Escape**.
