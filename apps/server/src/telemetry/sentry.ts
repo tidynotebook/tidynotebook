@@ -14,13 +14,149 @@ import {
 import type { CheckoutWindow, PoolStats } from '@notesapp/storage-server';
 import type { Telemetry } from '../telemetry.ts';
 import type { SentrySettings } from './settings.ts';
-import { scrubAttributes, scrubBreadcrumb, scrubEvent } from './scrub.ts';
+import {
+  scrubAttributes,
+  scrubBreadcrumb,
+  scrubEvent,
+  scrubSpan,
+  scrubSpanName,
+} from './scrub.ts';
 
 /** How often the adapter sends the pool counts. */
 const poolInterval = 60_000;
 
 /** A path whose request trace is never kept. */
 const untracedPath = /^\/(api\/health|api\/ready|health\/)/;
+
+/** The longest time that one export to Sentry may take. */
+const exportDeadlineMs = 5_000;
+
+/** The time that the stop gives the pending exports before it drops them. */
+const closeDeadlineMs = 2_000;
+
+/**
+ * Counts the error events of one process and refuses those over the limit.
+ *
+ * The Developer plan holds 5,000 errors a month. A fault that repeats in a
+ * loop would use the month in an hour, so the rest of that hour stays on
+ * stdout only.
+ */
+export function createErrorBudget(
+  limit: number,
+  windowMs: number,
+): (now: number) => boolean {
+  let windowStart = Number.NEGATIVE_INFINITY;
+  let used = 0;
+  return (now) => {
+    if (now - windowStart >= windowMs) {
+      windowStart = now;
+      used = 0;
+    }
+    used += 1;
+    return used <= limit;
+  };
+}
+
+const withinErrorBudget = createErrorBudget(20, 3_600_000);
+
+type SamplingContext = {
+  readonly name: string;
+  readonly attributes: Readonly<Record<string, unknown>>;
+  readonly normalizedRequest?: { readonly url?: string };
+  readonly parentSampled?: boolean;
+  readonly parentSampleRate?: number;
+};
+
+/** The path of the request that a root span starts for, if it has one. */
+function sampledPath(context: SamplingContext): string {
+  const candidates = [
+    context.normalizedRequest?.url,
+    context.attributes['url.path'],
+    context.attributes['http.target'],
+    context.attributes['url.full'],
+    context.name.split(' ')[1],
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string' || candidate === '') continue;
+    try {
+      return new URL(candidate, 'http://localhost').pathname;
+    } catch {
+      continue;
+    }
+  }
+  return '';
+}
+
+/**
+ * The sampling of request traces.
+ *
+ * A streamed request span is named by its method alone when it starts, so
+ * the filter reads the path of the request. Every caller is outside this
+ * installation, so a sampling decision in an incoming trace header never
+ * overrides the local rate.
+ */
+export function createTracesSampler(
+  rate: number,
+): (context: SamplingContext) => number {
+  return (context) => (untracedPath.test(sampledPath(context)) ? 0 : rate);
+}
+
+type TransportFactory = NonNullable<Sentry.NodeOptions['transport']>;
+type Transport = ReturnType<TransportFactory>;
+
+// Exports to Sentry that have not ended. The stop cancels them after its
+// deadline, so a stalled endpoint never holds the process open.
+const pendingExports = new AbortController();
+
+/** A transport whose every export ends at its deadline or at the stop. */
+export function createDeadlineTransport(
+  deadlineMs: number,
+  stop: AbortSignal,
+): TransportFactory {
+  return (options) =>
+    Sentry.createTransport(options, async (request) =>
+      Sentry.suppressTracing(async () => {
+        const response = await fetch(options.url, {
+          method: 'POST',
+          body: request.body,
+          signal: AbortSignal.any([stop, AbortSignal.timeout(deadlineMs)]),
+        });
+        await response.body?.cancel();
+        return {
+          statusCode: response.status,
+          headers: {
+            'x-sentry-rate-limits': response.headers.get(
+              'x-sentry-rate-limits',
+            ),
+            'retry-after': response.headers.get('retry-after'),
+          },
+        };
+      }),
+    );
+}
+
+/**
+ * The transport, with the trace name of each envelope header scrubbed.
+ *
+ * The header repeats the name of the trace for dynamic sampling, outside
+ * every item that the callbacks below see.
+ */
+function scrubbingTransport(transport: Transport): Transport {
+  return {
+    send: (envelope) => {
+      const trace = envelope[0].trace;
+      if (
+        typeof trace === 'object' &&
+        trace !== null &&
+        'transaction' in trace &&
+        typeof trace.transaction === 'string'
+      )
+        trace.transaction = scrubSpanName(trace.transaction);
+      return transport.send(envelope);
+    },
+    flush: (timeout) => transport.flush(timeout),
+  };
+}
 
 function statusClass(status: unknown): string {
   return typeof status === 'number'
@@ -146,9 +282,14 @@ function sendPoolCounts(pools: readonly PoolStats[]): void {
 }
 
 const adapter: Telemetry = {
-  reportFault: (error, context) => {
+  reportFault: (error, context, request) => {
     Sentry.captureException(error, {
-      tags: contextAttributes(context),
+      tags: {
+        ...contextAttributes(context),
+        ...(request === undefined
+          ? {}
+          : { 'http.route': request.route, 'http.request.method': request.method }),
+      },
       ...(context.accountId === undefined
         ? {}
         : { user: { id: context.accountId } }),
@@ -176,7 +317,14 @@ const adapter: Telemetry = {
       attributes,
     });
   },
+  close: async () => {
+    clearInterval(poolTimer);
+    await Sentry.close(closeDeadlineMs);
+    pendingExports.abort();
+  },
 };
+
+let poolTimer: ReturnType<typeof setInterval> | undefined;
 
 /**
  * Starts the SDK, the record export and the pool counts.
@@ -189,7 +337,13 @@ export async function startSentry(
   transport?: Sentry.NodeOptions['transport'],
 ): Promise<void> {
   Sentry.init({
-    ...(transport === undefined ? {} : { transport }),
+    transport: (options) =>
+      scrubbingTransport(
+        (
+          transport ??
+          createDeadlineTransport(exportDeadlineMs, pendingExports.signal)
+        )(options),
+      ),
     dsn: settings.dsn,
     ...(settings.environment === null
       ? {}
@@ -214,19 +368,25 @@ export async function startSentry(
       stackFrameVariables: false,
       frameContextLines: 0,
     },
-    tracesSampler: ({ name, inheritOrSampleWith }) => {
-      const path = name.split(' ')[1] ?? '';
-      if (untracedPath.test(path)) return 0;
-      return inheritOrSampleWith(settings.tracesSampleRate);
+    tracesSampler: createTracesSampler(settings.tracesSampleRate),
+    // The Fastify integration captures a handler error before the error
+    // handler of the server classifies it, so a handled client error such as
+    // a missing note would arrive as a fault. The server reports its own
+    // faults, and the integration keeps only its request spans.
+    integrations: (defaults) => [
+      ...defaults.filter(
+        (integration) =>
+          integration.name !== 'Console' && integration.name !== 'Fastify',
+      ),
+      Sentry.fastifyIntegration({ shouldHandleError: () => false }),
+    ],
+    beforeSend: (event) => {
+      if (withinErrorBudget(Date.now())) return scrubEvent(event);
+      Sentry.metrics.count('telemetry.error_dropped', 1);
+      return null;
     },
-    integrations: (defaults) =>
-      defaults.filter((integration) => integration.name !== 'Console'),
-    beforeSend: (event) => scrubEvent(event),
     beforeBreadcrumb: (crumb) => scrubBreadcrumb(crumb),
-    beforeSendSpan: (span) => ({
-      ...span,
-      attributes: scrubAttributes(span.attributes),
-    }),
+    beforeSendSpan: (span) => scrubSpan(span),
     beforeSendLog: (log) => ({
       ...log,
       ...(log.attributes === undefined
@@ -251,8 +411,9 @@ export async function startSentry(
   ]);
   setTelemetry(adapter);
   observeRecords(forward);
-  setInterval(() => {
+  poolTimer = setInterval(() => {
     sendPoolCounts(poolStats());
     sendCheckoutWindows(takeCheckoutWindows());
-  }, poolInterval).unref();
+  }, poolInterval);
+  poolTimer.unref();
 }

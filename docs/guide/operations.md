@@ -619,8 +619,15 @@ project:
 - A check-in of each hourly maintenance run.
 
 No item holds a header, a cookie, a request body, a query value, an email
-address, a client address, a tool argument or note text. The user of an item
-is the account identifier only.
+address, a client address, a tool argument or note text. A request is named
+by its route template, such as `/api/workspaces/:workspaceId`, and never by
+the path that the client sent. The user of an item is the account identifier
+only.
+
+One server sends at most 20 errors to Sentry in one hour. The container log
+keeps every error. This limit keeps a fault that repeats from using the error
+quota of a small Sentry plan. Each export has a 5-second deadline, and a stop
+gives the pending exports 2 seconds before it drops them.
 
 ### Reminder delivery diagnostics
 

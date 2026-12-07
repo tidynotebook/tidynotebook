@@ -3,6 +3,7 @@
  * address, credential or note text in an error, a log or a metric.
  */
 import assert from 'node:assert/strict';
+import { request } from 'node:http';
 import test from 'node:test';
 import * as Sentry from '@sentry/node';
 import Fastify from 'fastify';
@@ -92,4 +93,64 @@ await test('an error, a log and a metric leave the process scrubbed', async () =
   assert.match(all, /queue_timeout/);
   assert.match(all, /account-1/);
   assert.match(all, /ws-1/);
+});
+
+function get(
+  port: number,
+  target: string,
+  headers: Readonly<Record<string, string>> = {},
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    request({ host: '127.0.0.1', port, path: target, headers }, (response) => {
+      response.resume();
+      response.on('end', resolve);
+    })
+      .on('error', reject)
+      .end();
+  });
+}
+
+await test('a listening server sends route templates and no path value', async () => {
+  // The SDK reads a request from the socket, so only a server that listens
+  // shows the attributes of the HTTP integration, such as the full URL.
+  sent.length = 0;
+  const app = Fastify();
+  app.get('/published/:token', async () => {
+    throw new Error('the note "my secret diary" failed');
+  });
+  app.get('/api/workspaces/:workspaceId/notes', async () => ({ ok: true }));
+  app.setErrorHandler(async (error, request, reply) => {
+    telemetry().reportFault(
+      error,
+      {},
+      { method: request.method, route: request.routeOptions.url ?? '' },
+    );
+    await reply.status(500).send({});
+  });
+  await app.listen({ host: '127.0.0.1', port: 0 });
+  try {
+    const address = app.server.address();
+    assert.ok(address !== null && typeof address === 'object');
+    await get(address.port, '/published/publication-token-1?ticket=t', {
+      'x-forwarded-for': '203.0.113.9',
+    });
+    await get(address.port, '/api/workspaces/ws%20private%C3%A9/notes');
+  } finally {
+    await app.close();
+  }
+  await Sentry.flush(2000);
+  const all = sent.join('\n');
+  for (const secret of [
+    'publication-token-1',
+    'ticket',
+    'private',
+    '203.0.113.9',
+    'my secret diary',
+    'cpu_description',
+    'kernel_version',
+  ])
+    assert.equal(all.includes(secret), false, `sent: ${secret}`);
+  assert.match(all, /"url":"\/published\/\[redacted\]"/);
+  assert.match(all, /"name":"GET \/api\/workspaces\/:workspaceId\/notes"/);
+  assert.match(all, /"handled":true/);
 });

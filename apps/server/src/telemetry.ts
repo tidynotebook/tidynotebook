@@ -16,10 +16,20 @@ export type CheckInStatus = 'in_progress' | 'ok' | 'error';
 /** Attributes of one metric. Each value has a closed set. */
 export type MetricAttributes = Readonly<Record<string, string>>;
 
+/** The request of a fault, by its route template and never by its path. */
+export type FaultRequest = {
+  readonly method: string;
+  readonly route: string;
+};
+
 /** The calls that an adapter implements. */
 export type Telemetry = {
   /** A server fault that the client saw as an internal error. */
-  readonly reportFault: (error: unknown, context: LogContext) => void;
+  readonly reportFault: (
+    error: unknown,
+    context: LogContext,
+    request?: FaultRequest,
+  ) => void;
   /** One state of one run. The start returns the id that the end repeats. */
   readonly checkIn: (
     job: MonitoredJob,
@@ -42,6 +52,8 @@ export type Telemetry = {
     unit: 'millisecond' | 'none',
     attributes: MetricAttributes,
   ) => void;
+  /** Sends what is pending inside a deadline and then drops the rest. */
+  readonly close: () => Promise<void>;
 };
 
 const off: Telemetry = {
@@ -50,13 +62,45 @@ const off: Telemetry = {
   count: () => {},
   gauge: () => {},
   distribution: () => {},
+  close: async () => {},
 };
 
 let current: Telemetry = off;
 
+// Telemetry is optional, so a failure of the adapter must never fail the
+// request or the job that reports through it.
+function contained<Args extends unknown[], Result>(
+  call: (...args: Args) => Result,
+  fallback: Result,
+): (...args: Args) => Result {
+  return (...args) => {
+    try {
+      return call(...args);
+    } catch {
+      return fallback;
+    }
+  };
+}
+
 /** Sets the adapter of this process, or `null` for none. */
 export function setTelemetry(adapter: Telemetry | null): void {
-  current = adapter ?? off;
+  current =
+    adapter === null
+      ? off
+      : {
+          reportFault: contained(adapter.reportFault, undefined),
+          checkIn: contained(adapter.checkIn, undefined),
+          count: contained(adapter.count, undefined),
+          gauge: contained(adapter.gauge, undefined),
+          distribution: contained(adapter.distribution, undefined),
+          close: async () => {
+            try {
+              await adapter.close();
+            } catch {
+              // The process stops anyway, and stdout holds every record.
+            }
+          },
+        };
 }
 
 /** The adapter of this process. */

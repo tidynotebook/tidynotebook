@@ -127,7 +127,11 @@ import {
   servesBrowserAssets,
   statFile,
 } from './plugins/static-assets.ts';
-import { attachRequestLogging, problemInstance } from './request-log.ts';
+import {
+  attachRequestLogging,
+  problemInstance,
+  routeTemplate,
+} from './request-log.ts';
 import { createAttachmentCleanup } from './jobs/attachment-cleanup.ts';
 import {
   createObjectCleanup,
@@ -679,11 +683,15 @@ export async function createAppWithHandlers(
     // `setErrorHandler` replaces Fastify's own error logging, so a fault that
     // the client never sees in detail would otherwise leave no trace at all.
     // Record server faults and storage outages under the caller's request id.
-    if (code === 'internal_error' || code === 'storage_unavailable')
-      telemetry().reportFault(error, requestLogContext(request));
-    logger.bind(requestLogContext(request)).emit('http.request.failed', {
-      errorName: errorName(error),
-    });
+    if (code === 'internal_error' || code === 'storage_unavailable') {
+      telemetry().reportFault(error, requestLogContext(request), {
+        method: request.method,
+        route: routeTemplate(request),
+      });
+      logger.bind(requestLogContext(request)).emit('http.request.failed', {
+        errorName: errorName(error),
+      });
+    }
     if (code === 'storage_unavailable')
       reply.header('retry-after', storageRetryAfterSeconds);
     if (await answerProtocolError(request, reply, status)) return;
