@@ -130,6 +130,9 @@ function post(message: DeviceSearchMessage): boolean {
   return true;
 }
 
+/** Counts the closes, so a prepare queued before a close does not run. */
+let generation = 0;
+
 function forget(): void {
   held?.unsubscribe();
   held = null;
@@ -142,6 +145,7 @@ function forget(): void {
  * wait for it.
  */
 export function closeDeviceSearch(): void {
+  generation += 1;
   forget();
   ready = Promise.resolve();
 }
@@ -181,7 +185,9 @@ function follow(source: DeviceNotes): Held {
  * edit or a save reads that note alone.
  */
 export function prepareDeviceSearch(source: DeviceNotes): Promise<void> {
+  const asked = generation;
   const step = ready.then(async () => {
+    if (generation !== asked) return;
     const state = follow(source);
     if (workerFailed || (!state.all && state.changed.size === 0)) return;
     const all = state.all;

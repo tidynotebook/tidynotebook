@@ -88,6 +88,22 @@ await test('a close during a read keeps the notes of that read out of every work
   search.closeDeviceSearch();
 });
 
+await test('a prepare queued before a close does not run after it', async () => {
+  search.closeDeviceSearch();
+  workers.length = 0;
+  const notes = notesOf('closed');
+  const first = search.prepareDeviceSearch(notes.source);
+  await settle();
+  // A reopen queues a second prepare behind the read of the first.
+  const queued = search.prepareDeviceSearch(notes.source);
+  search.closeDeviceSearch();
+  notes.reads[0]?.resolve([note('secret', 'closed account text')]);
+  await first;
+  await queued;
+  assert.equal(notes.reads.length, 1);
+  assert.equal(workers.length, 0);
+});
+
 await test('a query during the first prepare waits for its notes', async () => {
   search.closeDeviceSearch();
   workers.length = 0;

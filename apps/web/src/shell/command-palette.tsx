@@ -228,7 +228,11 @@ function useContentHits(
                 : { request, warmedBefore: loaded.deviceSearchWarmups() },
             );
           },
-          () => {},
+          () => {
+            // A search that failed brings no fuller answer, so the palette
+            // stops waiting for one.
+            if (!controller.signal.aborted) setPartial(null);
+          },
         );
       };
       if (loaded.deviceSearchWarmups() !== partial.warmedBefore) again();

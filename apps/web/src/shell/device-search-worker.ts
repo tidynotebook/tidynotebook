@@ -23,6 +23,15 @@ let queue: readonly LocalSearchFile[] = [];
 let warming: ReturnType<typeof setTimeout> | null = null;
 /** True when a query was answered before the warm up parsed every note. */
 let answeredEarly = false;
+/**
+ * The parses of the cache when a query last found every note in it. Only a
+ * parse can drop a note from the cache, so with no parse since, no check.
+ */
+let checkedParses = -1;
+
+/** True when this is the current text of a note, and not a removed one. */
+const live = (file: LocalSearchFile): boolean =>
+  files.get(file.fileId) === file;
 
 /** How many notes one step of the warm up parses before a query can run. */
 const warmStep = 32;
@@ -38,7 +47,7 @@ function warm(from: number): void {
   while (at < queue.length && parsed < warmStep) {
     const file = queue[at];
     at += 1;
-    if (file !== undefined && cache.cached(file) === null) {
+    if (file !== undefined && live(file) && !cache.holds(file)) {
       cache.read(file);
       parsed += 1;
     }
@@ -78,7 +87,7 @@ export default function handleDeviceSearch(
       cache = createReadableCache(capacity);
       queue = ordered;
     } else if (message.reset) queue = ordered;
-    else queue = [...queue, ...message.upserts];
+    else queue = [...queue, ...message.upserts].filter(live);
     warm(0);
     return null;
   }
@@ -86,12 +95,12 @@ export default function handleDeviceSearch(
   // the end of the warm up its answer can skip a note, and the warm up then
   // tells the page to ask again. A note that the cache dropped, such as for
   // older revisions that filled it, goes back to the warm up.
-  if (warming === null) {
-    const missing = ordered.filter((file) => cache.cached(file) === null);
+  if (warming === null && cache.parses() !== checkedParses) {
+    const missing = ordered.filter((file) => !cache.holds(file));
     if (missing.length > 0) {
       queue = missing;
       warming = setTimeout(() => warm(0), 0);
-    }
+    } else checkedParses = cache.parses();
   }
   const complete = warming === null;
   if (!complete) answeredEarly = true;
