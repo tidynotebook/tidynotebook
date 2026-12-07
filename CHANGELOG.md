@@ -9,8 +9,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
-- Edit a task in the list: double-click it, press **F2**, or select **Edit** in its actions. Natural language input sets the deadline, priority, assignee and repeat rule, as for a new task.
-- Close the docked task details with a click on an empty part of the task list.
+- Edit a task in the list: press **F2**, select **Edit** in its actions, or double-click it on a wide screen. Natural language input sets the deadline, priority, assignee and repeat rule, as for a new task.
+- Close the task details beside the list with a click on an empty part of the list.
 - Choose what opens first in **Settings > General > Open first**: **Today in Tasks**, **Today's daily note** or **All notes**. The choice belongs to the account. The API accepts it as `startView` in the account preferences.
 - Give each workspace a mark: one or two letters from its name on a colour from the theme. Owners and admins can set other letters, an emoji, or another colour in **Edit workspace**. The workspace switcher shows a search field when the account has six or more workspaces. ([PR 856](https://github.com/tidynotebook/tidynotebook/pull/856))
 
@@ -28,7 +28,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Close the docked task details with **Escape**.
 - Start a repeat rule on the date that is typed beside it, such as `today 20:15 every day`. Before, the date stayed in the task name.
 - Keep a word with `'s`, such as `tomorrow's`, in the task name.
-- Read `this Friday` as the next Friday, as `next Friday` already was.
+- Read `this Friday` as `Friday`. Before, `this` stayed in the task name.
 
 ### Operator changes
 

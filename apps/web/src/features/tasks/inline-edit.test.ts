@@ -170,3 +170,9 @@ await test('a typed weekday with a kept time that passed moves on a week', () =>
     '2026-12-04',
   );
 });
+
+await test('a saved word stays title text when a new word shares its letters', () => {
+  const parsed = typedParts(parse, 'Call together today', 'Call today');
+  assert.equal(parsed.title, 'Call together today');
+  assert.deepEqual(parsed.parts, []);
+});

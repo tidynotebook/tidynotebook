@@ -55,3 +55,27 @@ await test('groups without an edit or with the row in place stay the same', () =
   const anchor = editAnchor(groups, 'c', keyOf);
   assert.equal(keepEditedRow(groups, anchor, keyOf), groups);
 });
+
+await test('the edited row keeps its place when a sync change reorders its group', () => {
+  const anchor = editAnchor(groups, 'b', keyOf);
+  const reordered = [
+    ['Overdue', [{ id: 'a', v: 1 }]],
+    [
+      'Today',
+      [
+        { id: 'c', v: 1 },
+        { id: 'b', v: 2 },
+      ],
+    ],
+  ] as const;
+  assert.deepEqual(keepEditedRow(reordered, anchor, keyOf), [
+    ['Overdue', [{ id: 'a', v: 1 }]],
+    [
+      'Today',
+      [
+        { id: 'b', v: 2 },
+        { id: 'c', v: 1 },
+      ],
+    ],
+  ]);
+});

@@ -39,7 +39,8 @@ export function keepEditedRow<R>(
   if (
     found &&
     found.group === anchor.group &&
-    found.groupIndex === anchor.groupIndex
+    found.groupIndex === anchor.groupIndex &&
+    found.index === anchor.index
   )
     return groups;
   const row = found?.row ?? anchor.row;

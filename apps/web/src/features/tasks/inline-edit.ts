@@ -68,45 +68,64 @@ type Parse<P extends Range & { readonly kind: string }, I extends Range> = {
 /** Longer lines compare by their common prefix and suffix only. */
 const alignLimit = 250_000;
 
+type Token = { readonly text: string; readonly start: number };
+
+/** The words and the spaces of a line, in order. */
+function tokens(line: string): Token[] {
+  return Array.from(line.matchAll(/\s+|\S+/g), (match) => ({
+    text: match[0],
+    start: match.index,
+  }));
+}
+
 /**
  * For each character of `before`, its place in `after` when a longest common
- * subsequence keeps it, or -1. Lines past the limit keep only their common
- * prefix and suffix.
+ * subsequence of whole words and spaces keeps it, or -1. Whole words keep a
+ * saved word from matching letters of a new word, such as `to` in
+ * `together`. Lines past the limit keep only their common prefix and suffix.
  */
 function alignment(before: string, after: string): Int32Array {
-  const n = before.length,
-    m = after.length;
-  const place = new Int32Array(n).fill(-1);
+  const x = tokens(before),
+    y = tokens(after);
+  const n = x.length,
+    m = y.length;
+  const place = new Int32Array(before.length).fill(-1);
+  const keep = (a: number, b: number) => {
+    const from = x[a],
+      to = y[b];
+    if (!from || !to) return;
+    for (let index = 0; index < from.text.length; index += 1)
+      place[from.start + index] = to.start + index;
+  };
+  const same = (a: number, b: number) => x[a]?.text === y[b]?.text;
   if (n * m > alignLimit) {
     let prefix = 0;
-    while (prefix < Math.min(n, m) && before[prefix] === after[prefix]) {
-      place[prefix] = prefix;
+    while (prefix < Math.min(n, m) && same(prefix, prefix)) {
+      keep(prefix, prefix);
       prefix += 1;
     }
     for (
       let suffix = 1;
-      suffix <= Math.min(n, m) - prefix &&
-      before[n - suffix] === after[m - suffix];
+      suffix <= Math.min(n, m) - prefix && same(n - suffix, m - suffix);
       suffix += 1
     )
-      place[n - suffix] = m - suffix;
+      keep(n - suffix, m - suffix);
     return place;
   }
   const lengths = new Int32Array((n + 1) * (m + 1));
   for (let a = n - 1; a >= 0; a -= 1)
     for (let b = m - 1; b >= 0; b -= 1)
-      lengths[a * (m + 1) + b] =
-        before[a] === after[b]
-          ? (lengths[(a + 1) * (m + 1) + b + 1] ?? 0) + 1
-          : Math.max(
-              lengths[(a + 1) * (m + 1) + b] ?? 0,
-              lengths[a * (m + 1) + b + 1] ?? 0,
-            );
+      lengths[a * (m + 1) + b] = same(a, b)
+        ? (lengths[(a + 1) * (m + 1) + b + 1] ?? 0) + 1
+        : Math.max(
+            lengths[(a + 1) * (m + 1) + b] ?? 0,
+            lengths[a * (m + 1) + b + 1] ?? 0,
+          );
   let a = 0,
     b = 0;
   while (a < n && b < m) {
-    if (before[a] === after[b]) {
-      place[a] = b;
+    if (same(a, b)) {
+      keep(a, b);
       a += 1;
       b += 1;
     } else if (

@@ -693,8 +693,10 @@ function TaskListContent({
     edit(task: Task) {
       const key = task.workspaceId + task.id;
       // An open edit stays until Save or Cancel, so its draft is not lost.
-      if (editingRow !== null && editingRow !== key) {
-        document.getElementById('task-edit-title')?.focus();
+      // An edit whose editor went away, such as after a role change, ends.
+      const open = document.getElementById('task-edit-title');
+      if (open && editingRow !== key) {
+        open.focus();
         return;
       }
       // The editor code loads when an edit starts, so the list screen stays small.

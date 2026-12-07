@@ -12,9 +12,10 @@ to you. Select a task to see its details.
 4. Press Enter in the name or description to save the task and start another line. Press Esc to discard the open line. A click outside the line closes it if both fields are empty.
 
 A date beside a repeat rule is the first day of the rule. For example,
-`Water the plants Friday every week` starts on Friday. `next Friday` and
-`this Friday` mean the next Friday. A word with `'s`, such as `tomorrow's`,
-stays part of the name.
+`Water the plants Friday every week` starts on Friday. `this Friday` means the
+same as `Friday`: on a Friday it is today, and the Friday after once the time
+of the deadline has passed. `next Friday` on a Friday is the Friday after. A
+word with `'s`, such as `tomorrow's`, stays part of the name.
 
 Use the properties to set a deadline, repeat rule, priority, assignee, or reminder. Choose **P1**, **P2**, or **P3** to show a priority beside the task
 name. **P4** is the default and leaves the priority off the list.
@@ -49,8 +50,8 @@ the app shows where to find it.
 
 ## Change a task
 
-To change a task in the list, double-click it, press **F2** on it, or select
-**Edit** in its actions. The task opens in the same editor as a new task. Type
+To change a task in the list, press **F2** on it or select **Edit** in its
+actions. On a wide screen, you can also double-click it. The task opens in the same editor as a new task. Type
 words such as `tomorrow 5pm`, `p1` or `every Monday` to change the deadline,
 priority or repeat rule. Words that were already in the name stay part of the
 name. Press **Enter** to save or **Escape** to cancel. A click outside the
@@ -59,8 +60,9 @@ editor saves the changes.
 Open its details to change the deadline or repeat rule. For a reminder, select
 **Add reminder**. Choose **Before the deadline** for a task that has a deadline
 time, or **At a time** for one occurrence. You can add more than one reminder.
-Press **Escape**, select the close button, or click an empty part of the list
-to close the details.
+Press **Escape** or select the close button to close the details. When the
+details show beside the list, a click on an empty part of the list also closes
+them.
 
 An app that creates a task through the API or MCP can attach a link to the
 place the task came from, such as an email or an issue. The details show it as

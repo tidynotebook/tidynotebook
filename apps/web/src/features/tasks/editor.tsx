@@ -131,6 +131,17 @@ function TaskEditor({
     kept?.repeat,
   );
   const writeDraft = existing?.draft?.write;
+  // A change typed while a save runs keeps the editor open after the save.
+  const draftNow = useRef('');
+  draftNow.current = JSON.stringify([
+    line,
+    description,
+    date,
+    time,
+    assignee,
+    priority,
+    manualRepeat,
+  ]);
   useEffect(() => {
     if (!writeDraft || !original) return;
     writeDraft({
@@ -178,7 +189,11 @@ function TaskEditor({
         !pressInsideEditor.current &&
         !(
           event.target instanceof Element &&
-          event.target.closest('[aria-controls="task-line"], #task-add-notice')
+          event.target.closest(
+            existing
+              ? '#task-add-notice'
+              : '[aria-controls="task-line"], #task-add-notice',
+          )
         )
       )
         finishOutside.current();
@@ -233,16 +248,23 @@ function TaskEditor({
     time === null && !relative && word('time') === undefined
       ? original?.due?.time
       : undefined;
-  const parsedDay =
-    relative?.value.date ??
-    (datePart && inheritedTime
+  // A typed assignee reads the line in their time zone.
+  const lineZone =
+    people.find((member) => member.accountId === (assignee ?? word('assignee')))
+      ?.timeZone ?? selectedZone;
+  const rolledDay =
+    datePart && inheritedTime
       ? rollPastWeekday(
           line.slice(datePart.start, datePart.end),
           datePart.value,
           inheritedTime,
-          floatingTimeAt(instant, selectedZone),
+          floatingTimeAt(instant, lineZone),
         )
-      : datePart?.value) ??
+      : undefined;
+  const parsedDay =
+    relative?.value.date ??
+    rolledDay ??
+    datePart?.value ??
     repeat?.value.anchor;
   const timed =
     time ?? relative?.value.time ?? word('time') ?? original?.due?.time ?? '';
@@ -250,18 +272,16 @@ function TaskEditor({
     date ??
     parsedDay ??
     ((original ? (original.due?.date ?? '') : initialDate) ||
-      (timed
-        ? floatingTimeAt(
-            instant,
-            people.find(
-              (member) => member.accountId === (assignee ?? word('assignee')),
-            )?.timeZone ?? selectedZone,
-          ).date
-        : ''));
+      (timed ? floatingTimeAt(instant, lineZone).date : ''));
   const repeatRule =
     manualRepeat === undefined
       ? repeat
-        ? writableRepeat(repeat.value)
+        ? writableRepeat(
+            // A deadline that moved on a week takes the rule with it.
+            rolledDay && repeat.value.anchor === datePart?.value
+              ? { ...repeat.value, anchor: rolledDay }
+              : repeat.value,
+          )
         : original?.repeat
           ? writableRepeat(original.repeat)
           : null
@@ -376,8 +396,11 @@ function TaskEditor({
     }
     setBusy(true);
     try {
-      if (await update(fields, revision)) close(restoreFocus);
-      else setFailure('The task could not be saved on this device. Try again.');
+      const sent = draftNow.current;
+      if (await update(fields, revision)) {
+        if (draftNow.current === sent) close(restoreFocus);
+      } else
+        setFailure('The task could not be saved on this device. Try again.');
     } finally {
       setBusy(false);
     }
