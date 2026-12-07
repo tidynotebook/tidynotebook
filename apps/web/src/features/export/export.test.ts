@@ -272,6 +272,57 @@ await test('a refused upload keeps cancellation available while the closed uploa
   );
 });
 
+await test('a refused upload tells the user to sign in when cancellation returns 401', async (t) => {
+  configureClient('https://notes.invalid', undefined);
+  const workspaceId = '10000000-0000-4000-8000-000000000000';
+  const importId = '20000000-0000-4000-8000-000000000000';
+  let signedIn = false;
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    if (request.method === 'POST')
+      return Response.json({ importId, partBytes: 1 }, { status: 201 });
+    if (request.method === 'PUT')
+      return Response.json(
+        {
+          type: 'about:blank',
+          title: 'Part too large',
+          status: 413,
+          code: 'payload_too_large',
+          requestId: 'part-refused',
+        },
+        { status: 413 },
+      );
+    assert.equal(request.method, 'DELETE');
+    return signedIn
+      ? Response.json({ removed: true })
+      : Response.json(
+          {
+            type: 'about:blank',
+            title: 'Sign-in required',
+            status: 401,
+            code: 'unauthenticated',
+            requestId: 'cancel-refused',
+          },
+          { status: 401 },
+        );
+  });
+  const failure: unknown = await importAll(
+    workspaceId,
+    new File(['a'], 'archive.zip'),
+  ).then(
+    () => assert.fail('The refused upload must stop.'),
+    (error: unknown) => error,
+  );
+  assert.ok(failure instanceof ImportCancellationPendingError);
+  assert.match(failure.message, /Sign in, then retry cancellation/);
+  assert.ok(failure.cause instanceof Error);
+  assert.equal(
+    failure.cause.message,
+    importRefusalMessage({ code: 'payload_too_large' }),
+  );
+  signedIn = true;
+  await failure.retryCancellation();
+});
+
 await test('a terminal completion refusal deletes a staged upload', async (t) => {
   configureClient('https://notes.invalid', undefined);
   const workspaceId = '10000000-0000-4000-8000-000000000000';

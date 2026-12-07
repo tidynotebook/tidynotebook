@@ -158,6 +158,10 @@ await test('one process lists the store once a day, though the run is hourly', a
 });
 
 await test('scheduled multipart recovery scans one page per run and resumes from its saved cursor', async (t) => {
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  t.mock.method(AbortSignal, 'timeout', (ms: number) =>
+    ms === 60_000 ? AbortSignal.abort() : timeout(ms),
+  );
   const { store } = memoryStore([], []);
   const workspaceId = randomUUID();
   const accountId = randomUUID();
@@ -207,6 +211,7 @@ await test('scheduled multipart recovery scans one page per run and resumes from
         defer: async () =>
           assert.fail('The scanner saves sessions with the page.'),
         due: async () => [],
+        recordAttempt: async () => assert.fail('No deletes are due.'),
         finish: async () => assert.fail('No deletes are due.'),
         async nextScan() {
           return finished

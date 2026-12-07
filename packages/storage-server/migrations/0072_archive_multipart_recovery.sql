@@ -3,10 +3,12 @@ CREATE TABLE public.archive_multipart_retries (
   session_id text NOT NULL,
   workspace_id uuid NOT NULL,
   not_before timestamptz NOT NULL,
+  last_attempt_at timestamptz,
   PRIMARY KEY (object_key, session_id)
 );
 --> statement-breakpoint
-CREATE INDEX archive_multipart_retries_due ON public.archive_multipart_retries (not_before, object_key);
+CREATE INDEX archive_multipart_retries_due ON public.archive_multipart_retries
+  (last_attempt_at NULLS FIRST, not_before, object_key, session_id);
 --> statement-breakpoint
 CREATE TABLE public.archive_multipart_scans (
   scope text PRIMARY KEY,
@@ -37,9 +39,26 @@ RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
   ON CONFLICT DO NOTHING
 $$;
 --> statement-breakpoint
-CREATE FUNCTION public.notesapp_finish_archive_multipart(p_key text, p_session text)
+CREATE FUNCTION public.notesapp_attempt_archive_multipart(p_key text, p_session text)
 RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-  DELETE FROM public.archive_multipart_retries WHERE object_key = p_key AND session_id = p_session
+  UPDATE public.archive_multipart_retries SET last_attempt_at = clock_timestamp()
+    WHERE object_key = p_key AND session_id = p_session
+$$;
+--> statement-breakpoint
+CREATE FUNCTION public.notesapp_finish_archive_multipart(
+  p_key text, p_session text, p_workspace uuid, p_account uuid, p_import uuid)
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  WITH finished AS (
+    DELETE FROM public.archive_multipart_retries WHERE object_key = p_key AND session_id = p_session
+    RETURNING object_key
+  ), cleared_upload AS (
+    UPDATE public.archive_import_uploads SET session_id = NULL
+    WHERE workspace_id = p_workspace AND account_id = p_account AND import_id = p_import
+      AND closed AND session_id = p_session AND EXISTS (SELECT 1 FROM finished)
+  )
+  UPDATE public.archive_import_deletes SET session_id = NULL
+    WHERE object_key = p_key AND action = 'session' AND session_id = p_session
+      AND EXISTS (SELECT 1 FROM finished)
 $$;
 --> statement-breakpoint
 CREATE FUNCTION public.notesapp_save_archive_multipart_page(
@@ -64,18 +83,23 @@ BEGIN
     AND (NOT EXISTS (SELECT 1 FROM public.workspaces w WHERE w.id = s."workspaceId")
       OR NOT EXISTS (SELECT 1 FROM public.accounts a WHERE a.id = s."accountId" AND a.removed_at IS NULL)
       OR EXISTS (SELECT 1 FROM public.archive_import_uploads u
-        WHERE u.workspace_id = s."workspaceId" AND u.account_id = s."accountId" AND u.import_id = s."importId" AND u.closed))
+        WHERE u.workspace_id = s."workspaceId" AND u.account_id = s."accountId" AND u.import_id = s."importId" AND u.closed
+          AND NOT EXISTS (SELECT 1 FROM public.archive_import_deletes d
+            WHERE d.object_key = s.key AND d.action = 'session'
+              AND d.retirement_observed_at IS NOT NULL AND NOT d.retirement_delete_started)))
   ON CONFLICT DO NOTHING;
 END
 $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.notesapp_queue_workspace_multipart_scan(),
   public.notesapp_defer_archive_multipart(text, text, uuid, bigint),
-  public.notesapp_finish_archive_multipart(text, text),
+  public.notesapp_attempt_archive_multipart(text, text),
+  public.notesapp_finish_archive_multipart(text, text, uuid, uuid, uuid),
   public.notesapp_save_archive_multipart_page(text, bigint, text, text, boolean, jsonb, bigint) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.notesapp_defer_archive_multipart(text, text, uuid, bigint),
-  public.notesapp_finish_archive_multipart(text, text),
+  public.notesapp_attempt_archive_multipart(text, text),
+  public.notesapp_finish_archive_multipart(text, text, uuid, uuid, uuid),
   public.notesapp_save_archive_multipart_page(text, bigint, text, text, boolean, jsonb, bigint) TO notesapp_app;
 --> statement-breakpoint
 GRANT SELECT ON public.archive_multipart_retries, public.archive_multipart_scans TO notesapp_app;

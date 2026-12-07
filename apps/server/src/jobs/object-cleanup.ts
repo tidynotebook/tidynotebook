@@ -28,6 +28,8 @@ import {
 /** How often one process lists the store. */
 export const objectCleanupIntervalMs = 24 * 60 * 60 * 1000;
 const archiveDeleteBudgetMs = 60_000;
+const archiveMultipartRecoveryBudgetMs = 20_000;
+const archiveMultipartScanBudgetMs = 5_000;
 const archiveScanBudgetMs = 2_000;
 const archiveActivityWaitMs = 10_000;
 const archiveActivityReadMs = 30_000;
@@ -218,6 +220,8 @@ async function finishMultipartAbort(
   const { key, sessionId } = session;
   const { signal } = deadline;
   signal.throwIfAborted();
+  await pending.recordAttempt(session, deadline);
+  signal.throwIfAborted();
   await objects.abortUploadSession(key, sessionId, signal);
   signal.throwIfAborted();
   if ((await objects.uploadSession(key, signal)) === sessionId) {
@@ -274,7 +278,46 @@ export async function recoverArchiveMultiparts(
   const queue = pending.archiveMultipart;
   if (!queue) return;
   const { signal } = deadline;
+  const scanSignal = AbortSignal.any([
+    signal,
+    AbortSignal.timeout(archiveMultipartScanBudgetMs),
+  ]);
+  const scanDeadline = {
+    ...deadline,
+    signal: scanSignal,
+    expiresAt: Math.min(
+      deadline.expiresAt,
+      performance.now() + archiveMultipartScanBudgetMs,
+    ),
+  };
+  try {
+    const scan = await queue.nextScan(workspaceId, scanDeadline);
+    if (scan) {
+      const cursor =
+        scan.keyMarker === null
+          ? null
+          : {
+              keyMarker: scan.keyMarker,
+              uploadIdMarker: scan.uploadIdMarker,
+              ...(scan.clientOrder ? { clientOrder: true as const } : {}),
+            };
+      const page = await objects.listArchiveMultipartPage?.(cursor, scanSignal);
+      await queue.savePage(
+        scan,
+        page?.sessions ?? [],
+        page?.next ?? null,
+        delayMs,
+        scanDeadline,
+      );
+    }
+  } catch (error) {
+    if (!signal.aborted) {
+      if (!reportFailure) throw error;
+      reportFailure();
+    }
+  }
   if (objects.listArchiveMultipartPage) {
+    if (signal.aborted) return;
     for (const session of await queue.due(workspaceId, deadline)) {
       if (signal.aborted) return;
       await beforeAbort(
@@ -304,25 +347,6 @@ export async function recoverArchiveMultiparts(
       );
     }
   }
-  if (signal.aborted) return;
-  const scan = await queue.nextScan(workspaceId, deadline);
-  if (!scan) return;
-  const cursor =
-    scan.keyMarker === null
-      ? null
-      : {
-          keyMarker: scan.keyMarker,
-          uploadIdMarker: scan.uploadIdMarker,
-          ...(scan.clientOrder ? { clientOrder: true as const } : {}),
-        };
-  const page = await objects.listArchiveMultipartPage?.(cursor, signal);
-  await queue.savePage(
-    scan,
-    page?.sessions ?? [],
-    page?.next ?? null,
-    delayMs,
-    deadline,
-  );
 }
 
 async function* listArchiveIntakes(
@@ -559,16 +583,25 @@ export function createObjectCleanup(
         reportFailure,
         multipartDelayMs,
       };
+      const drain = () =>
+        drainArchiveDeletes(objects, pending, options).catch(
+          (error: unknown) => {
+            if (!signal.aborted && !options.signal.aborted) throw error;
+          },
+        );
       // A new activity scan could otherwise occupy a reader needed by a due delete.
-      await drainArchiveDeletes(objects, pending, options);
+      await drain();
       if (signal.aborted) return null;
       await recoverArchiveMultiparts(
         objects,
         pending,
         multipartDelayMs,
         {
-          signal: AbortSignal.any([signal, options.signal]),
-          expiresAt: options.deadline,
+          signal: AbortSignal.any([
+            signal,
+            AbortSignal.timeout(archiveMultipartRecoveryBudgetMs),
+          ]),
+          expiresAt: performance.now() + archiveMultipartRecoveryBudgetMs,
         },
         undefined,
         reportFailure,
@@ -578,7 +611,7 @@ export function createObjectCleanup(
       if (signal.aborted) return null;
       await sweep?.run(now).catch(() => reportFailure?.());
       if (signal.aborted) return null;
-      await drainArchiveDeletes(objects, pending, options);
+      await drain();
     }
     if (signal.aborted) return null;
     if (lastRun !== null && now.getTime() - lastRun < objectCleanupIntervalMs)

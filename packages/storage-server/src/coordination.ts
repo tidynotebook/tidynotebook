@@ -76,6 +76,10 @@ export type ArchiveMultipartQueue = {
     workspaceId: string | undefined,
     deadline: ArchiveCleanupDeadline,
   ): Promise<readonly MultipartSession[]>;
+  recordAttempt(
+    session: MultipartSession,
+    deadline: ArchiveCleanupDeadline,
+  ): Promise<void>;
   finish(
     session: MultipartSession,
     deadline: ArchiveCleanupDeadline,
@@ -572,16 +576,31 @@ export function openCoordination(
         const { rows } = await query<MultipartSession>(
           `select object_key as key, session_id as "sessionId" from archive_multipart_retries
            where not_before <= clock_timestamp() and ($1::uuid is null or workspace_id = $1)
-           order by not_before, object_key limit 32`,
+           order by last_attempt_at nulls first, not_before, object_key, session_id limit 32`,
           [workspaceId ?? null],
           deadline,
         );
         return rows;
       },
-      async finish({ key, sessionId }, deadline) {
+      async recordAttempt({ key, sessionId }, deadline) {
         await query(
-          'select public.notesapp_finish_archive_multipart($1, $2)',
+          'select public.notesapp_attempt_archive_multipart($1, $2)',
           [key, sessionId],
+          deadline,
+        );
+      },
+      async finish({ key, sessionId }, deadline) {
+        const intake = importIntakeFromKey(key);
+        if (intake === null) return;
+        await query(
+          'select public.notesapp_finish_archive_multipart($1, $2, $3, $4, $5)',
+          [
+            key,
+            sessionId,
+            intake.workspaceId,
+            intake.accountId,
+            intake.importId,
+          ],
           deadline,
         );
       },

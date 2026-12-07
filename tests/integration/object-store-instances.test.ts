@@ -1037,6 +1037,137 @@ await test('cancel aborts the recorded multipart session even when its S3 marker
   });
   assert.equal(responseOf(retried.response).status, 200);
   assert.deepEqual(await bucket.uploadsOf(key), []);
+  const repeated = await abortWorkspaceImport({
+    baseUrl: target.baseUrl,
+    headers,
+    path,
+  });
+  assert.equal(
+    responseOf(repeated.response).status,
+    200,
+    JSON.stringify(repeated.error),
+  );
+});
+
+await test('the multipart scan leaves a reversible retirement out of the retry queue', async (t) => {
+  const workspaceId = await newWorkspace(s3.baseUrl, 'Reversible retirement');
+  const db = await openSession(database.migrationUrl);
+  t.after(() => db.close());
+  const coordination = openCoordination(database.runtimeUrl);
+  t.after(() => coordination.close());
+  const observedAt = new Date(Date.now() - 2 * 86_400_000);
+  const entries = [
+    { importId: randomUUID(), sessionId: 'recoverable', claimed: false },
+    { importId: randomUUID(), sessionId: 'claimed', claimed: true },
+  ].map((entry) => ({
+    ...entry,
+    key: importKey(workspaceId, ownerId, entry.importId),
+  }));
+  for (const entry of entries) {
+    await db.query(
+      'insert into archive_import_uploads (workspace_id, account_id, import_id, session_id, closed) values ($1, $2, $3, $4, true)',
+      [workspaceId, ownerId, entry.importId, entry.sessionId],
+    );
+    await db.query(
+      `insert into archive_import_deletes (workspace_id, account_id, object_key, action, session_id, due_at,
+         retirement_observed_at, retirement_had_upload, retirement_delete_started)
+       values ($1, $2, $3, 'session', $4, now(), $5, true, $6)`,
+      [
+        workspaceId,
+        ownerId,
+        entry.key,
+        entry.sessionId,
+        observedAt,
+        entry.claimed,
+      ],
+    );
+  }
+  await db.query(
+    "update archive_multipart_scans set ready_at = now() - interval '1 hour' where scope = 'all'",
+  );
+  const deadline = {
+    signal: AbortSignal.timeout(3_000),
+    expiresAt: performance.now() + 3_000,
+  };
+  const scan = await coordination.archiveMultipart.nextScan(
+    undefined,
+    deadline,
+  );
+  assert.equal(scan?.scope, 'all');
+  assert.ok(scan);
+  await coordination.archiveMultipart.savePage(
+    scan,
+    entries,
+    null,
+    0,
+    deadline,
+  );
+  const reopen = entries[0];
+  assert.ok(reopen);
+  assert.equal(
+    await coordination.preserveArchiveIntake(
+      { key: reopen.key, action: 'session', retirementObservedAt: observedAt },
+      new Date(),
+      deadline,
+    ),
+    true,
+  );
+  assert.deepEqual(
+    await db.query(
+      'select session_id from archive_multipart_retries where workspace_id = $1',
+      [workspaceId],
+    ),
+    [{ session_id: 'claimed' }],
+  );
+});
+
+await test('failed multipart confirmations yield to later sessions', async (t) => {
+  const workspaceId = await newWorkspace(s3.baseUrl, 'Fair multipart retry');
+  const coordination = openCoordination(database.runtimeUrl);
+  t.after(() => coordination.close());
+  const deadline = {
+    signal: AbortSignal.timeout(5_000),
+    expiresAt: performance.now() + 5_000,
+  };
+  const sessions = Array.from({ length: 33 }, (_, i) => ({
+    key: importKey(workspaceId, ownerId, randomUUID()),
+    sessionId: String(i),
+  }));
+  for (const session of sessions)
+    await coordination.archiveMultipart.defer(session, 0, deadline);
+  const attempted: string[] = [];
+  t.mock.method(
+    bucket.store,
+    'abortUploadSession',
+    async (_key: string, sessionId: string) => {
+      attempted.push(sessionId);
+      if (sessionId !== '32') throw new Error('Temporary abort refusal.');
+    },
+  );
+  let failures = 0;
+  const run = () =>
+    recoverArchiveMultiparts(
+      bucket.store,
+      coordination,
+      0,
+      deadline,
+      workspaceId,
+      () => {
+        failures += 1;
+      },
+    );
+  await run();
+  assert.deepEqual(
+    attempted,
+    sessions.slice(0, 32).map(({ sessionId }) => sessionId),
+  );
+  await run();
+  assert.equal(attempted[32], '32');
+  assert.deepEqual(
+    await coordination.archiveMultipart.read(sessions[32]?.key ?? '', deadline),
+    [],
+  );
+  assert.ok(failures >= 32);
 });
 
 for (const pendingAborts of [1, 2])

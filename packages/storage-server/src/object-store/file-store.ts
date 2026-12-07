@@ -136,7 +136,7 @@ export function openFileObjectStore(
       await rename(path, join(detached, 'contents'));
     } catch (error) {
       await rmdir(detached).catch(() => undefined);
-      if (isMissing(error)) return false;
+      if (isMissing(error) && (await statOf(path)) === null) return false;
       throw error;
     }
     await rm(detached, { recursive: true, force: true });

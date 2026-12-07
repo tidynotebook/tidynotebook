@@ -11,7 +11,7 @@ import fs, { mkdtemp, rm } from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -550,6 +550,39 @@ await test('scheduled object cleanup reclaims a file detached by an interrupted 
     uploads: 0,
   });
   assert.deepEqual(await fs.readdir(trash), []);
+});
+
+await test('an archive removal reports a missing destination while the live archive remains', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'notesapp-detached-missing-'));
+  const store = openFileObjectStore(root);
+  const key = importKey(randomUUID(), randomUUID(), randomUUID());
+  const rename = fs.rename;
+  t.after(async () => {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+    store.close();
+    await rm(root, { recursive: true, force: true });
+  });
+  await store.write(key, Readable.from(['live']), 4);
+  const mock = t.mock.method(
+    fs,
+    'rename',
+    async (
+      source: Parameters<typeof rename>[0],
+      destination: Parameters<typeof rename>[1],
+    ) => {
+      assert.equal(typeof destination, 'string');
+      await rm(dirname(String(destination)), { recursive: true, force: true });
+      await rename(source, destination);
+    },
+  );
+  syncBuiltinESMExports();
+  await assert.rejects(store.remove(key), { code: 'ENOENT' });
+  assert.equal(await store.size(key), 4);
+  mock.mock.restore();
+  syncBuiltinESMExports();
+  await store.remove(key);
+  assert.equal(await store.size(key), null);
 });
 
 await test('a repeated deletion name cannot replace another detached archive', async (t) => {

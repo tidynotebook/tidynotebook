@@ -521,11 +521,12 @@ export class ReplacementImportError extends Error {
 export class ImportCancellationPendingError extends Error {
   readonly retryCancellation: () => Promise<void>;
 
-  constructor(refusal: Error, retryCancellation: () => Promise<void>) {
-    super(
-      `${refusal.message} Cancellation is pending. Retry cancellation to remove the saved parts.`,
-      { cause: refusal },
-    );
+  constructor(
+    refusal: Error,
+    cancellationMessage: string,
+    retryCancellation: () => Promise<void>,
+  ) {
+    super(`${refusal.message} ${cancellationMessage}`, { cause: refusal });
     this.name = 'ImportCancellationPendingError';
     this.retryCancellation = retryCancellation;
   }
@@ -541,10 +542,18 @@ async function discardImport(
     () => abortWorkspaceImport({ path: { workspaceId, importId } }),
     [1_000],
   );
-  if (importResponse('delete', answer).action !== 'clear-retry')
-    throw new ImportCancellationPendingError(refusal, () =>
-      discardImport(workspaceId, importId, refusal),
-    );
+  if (importResponse('delete', answer).action === 'clear-retry') return;
+  const code = problemCode(answer.error);
+  const message =
+    answer.response?.status === 401 || code === 'unauthenticated'
+      ? 'Sign in, then retry cancellation to remove the saved parts.'
+      : (archiveJobMessage(code) ??
+        (code === 'storage_unavailable'
+          ? 'Storage is temporarily unavailable. Retry cancellation to remove the saved parts.'
+          : 'Cancellation is pending. Retry cancellation to remove the saved parts.'));
+  throw new ImportCancellationPendingError(refusal, message, () =>
+    discardImport(workspaceId, importId, refusal),
+  );
 }
 
 /** Retries completion with the upload that already holds the ZIP. */
