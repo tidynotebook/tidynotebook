@@ -25,6 +25,10 @@ import type { ConsentRecord, ConsentVersions } from '../identity/legal.ts';
 /** The three appearance choices that an account can store. */
 export type AppearanceChoice = 'system' | 'light' | 'dark';
 
+/** The pages that can open when the app opens. */
+export const startViews = ['tasks', 'daily-note', 'notes'] as const;
+export type StartView = (typeof startViews)[number];
+
 /**
  * Settings that follow an account to every device.
  *
@@ -33,12 +37,15 @@ export type AppearanceChoice = 'system' | 'light' | 'dark';
  * browser package, and a server that knew the palette names would have to be
  * released again for every new theme. `spellCheck` states whether the editor
  * asks the browser to check the spelling of a note (record 0103).
+ * `startView` is null until the person chooses one, so a client can still
+ * follow the older daily note setting of a workspace.
  */
 export type Preferences = {
   readonly tasks: TaskPreferences;
   readonly appearance: AppearanceChoice;
   readonly themeFamily: string;
   readonly spellCheck: boolean;
+  readonly startView: StartView | null;
 };
 
 /**
@@ -88,6 +95,7 @@ export type PreferencesChange = {
   readonly appearance?: string | undefined;
   readonly themeFamily?: string | undefined;
   readonly spellCheck?: boolean | undefined;
+  readonly startView?: string | undefined;
 };
 
 /** What an account reads about itself besides its settings. */

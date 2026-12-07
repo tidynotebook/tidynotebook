@@ -19,6 +19,7 @@ import {
   type DailyNoteLayout,
   type DailyNoteLayoutProblem,
   type DailyNoteSettings,
+  type StartView,
 } from '@notesapp/core';
 import type { CalendarMonth } from './calendar-month.ts';
 import { cachedObject } from './member-settings.ts';
@@ -126,6 +127,26 @@ export function opensTodayAtStart(input: {
   readonly stillOnStart: boolean;
 }): boolean {
   return input.openOnStart && input.startedOnNoteList && input.stillOnStart;
+}
+
+/** The path inside a workspace that opens first for a start view. */
+export function startPath(startView: StartView | null | undefined): string {
+  return startView === 'notes' || startView === 'daily-note'
+    ? '/'
+    : '/tasks/today';
+}
+
+/**
+ * Whether the start opens the note of today. An account that never chose a
+ * start view follows the older daily note setting of the workspace.
+ */
+export function startOpensDailyNote(
+  startView: StartView | null | undefined,
+  workspaceOpenOnStart: boolean,
+): boolean {
+  return (
+    startView === 'daily-note' || (startView == null && workspaceOpenOnStart)
+  );
 }
 
 /** The name of the daily note settings in their browser settings key. */

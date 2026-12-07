@@ -1629,6 +1629,7 @@ export const accountAuditEvents = pgTable(
  * the registry is browser code. `spell_check` states whether the editor asks
  * the browser to check the spelling of a note (record 0103). Its default is
  * `defaultSpellCheck` of `@notesapp/core`, which SQL cannot read.
+ * `start_view` is null until the person chooses the page that opens first.
  */
 /**
  * The legal documents that one account accepted (record 0120): the version
@@ -1663,6 +1664,7 @@ export const accountPreferences = pgTable('account_preferences', {
   theme: text('theme').notNull().default('system'),
   themeFamily: text('theme_family').notNull().default('default'),
   spellCheck: boolean('spell_check').notNull().default(true),
+  startView: text('start_view'),
   updatedAt: timestamp('updated_at', { withTimezone: true })
     .notNull()
     .defaultNow(),

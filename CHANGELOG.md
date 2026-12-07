@@ -7,6 +7,19 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Added
+
+- Choose what opens first in **Settings > General > Open first**: **Today in Tasks**, **Today's daily note** or **All notes**. The choice belongs to the account. The API accepts it as `startView` in the account preferences.
+
+### Changed
+
+- Move **Time zone** from the Tasks settings to the new **General** page, next to **Open first**.
+- Remove the **Open today's note when the app opens** switch from the Daily notes settings. **Open first** replaces it. An account that has not chosen a start view keeps the stored switch value of each workspace.
+
+### Operator changes
+
+- Apply migration `0073` to reach schema 74 before starting the new Core replicas. The migration adds a nullable `start_view` column to `account_preferences`. The previous Core can continue to serve on schema 74 during the rollout and leaves the column unchanged. To roll back, redeploy the previous image and leave the database on schema 74.
+
 ## 0.35.11 - 2026-12-07
 
 ### Fixed

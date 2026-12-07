@@ -825,6 +825,8 @@ components:
       $ref: './components/schemas/Uuid.yaml'
     Appearance:
       $ref: './components/schemas/Appearance.yaml'
+    StartView:
+      $ref: './components/schemas/StartView.yaml'
     ThemeFamily:
       $ref: './components/schemas/ThemeFamily.yaml'
     ThemeColour:

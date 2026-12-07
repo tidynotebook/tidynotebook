@@ -16,6 +16,8 @@ import {
   layoutToStore,
   noTemplateValue,
   opensTodayAtStart,
+  startOpensDailyNote,
+  startPath,
   parseCachedSettings,
   settingsProblem,
   templateChoices,
@@ -262,4 +264,20 @@ await test('an unchanged or a broken layout is not stored', () => {
     ),
     null,
   );
+});
+
+await test('the start view chooses the first page', () => {
+  assert.equal(startPath('tasks'), '/tasks/today');
+  assert.equal(startPath(null), '/tasks/today');
+  assert.equal(startPath(undefined), '/tasks/today');
+  assert.equal(startPath('notes'), '/');
+  assert.equal(startPath('daily-note'), '/');
+});
+
+await test('a chosen start view replaces the workspace daily note switch', () => {
+  assert.equal(startOpensDailyNote('daily-note', false), true);
+  assert.equal(startOpensDailyNote('notes', true), false);
+  assert.equal(startOpensDailyNote('tasks', true), false);
+  assert.equal(startOpensDailyNote(null, true), true);
+  assert.equal(startOpensDailyNote(undefined, false), false);
 });

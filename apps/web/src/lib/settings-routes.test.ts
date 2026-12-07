@@ -87,6 +87,7 @@ await test('the modal groups its sections as the wireframe does, with no Sign ou
       ['Security', 'Plan and billing'],
       ['Security', 'Devices'],
       ['Security', 'API keys and apps'],
+      ['Preferences', 'General'],
       ['Preferences', 'Appearance and editor'],
       ['Preferences', 'Tasks'],
       ['Preferences', 'Notifications'],
@@ -107,6 +108,12 @@ await test('the modal groups its sections as the wireframe does, with no Sign ou
     settingsPages.find((page) => page.path === 'appearance')?.sections,
     ['appearance', 'spelling'],
   );
+  // Time zone applies to tasks and daily notes, so it is beside Start view.
+  assert.deepEqual(
+    settingsPages.find((page) => page.path === 'general')?.sections,
+    ['start-view', 'task-time-zone'],
+  );
+  assert.equal(settingsPageForAnchor('#task-time-zone-heading'), 'general');
   // Delete account is in the Danger zone of Account.
   assert.deepEqual(
     settingsPages.find((page) => page.path === 'account')?.sections,

@@ -48,6 +48,7 @@ import {
   effectiveTemplateId,
   formatCachedSettings,
   opensTodayAtStart,
+  startOpensDailyNote,
   parseCachedSettings,
   settingsProblem,
 } from '../../lib/daily-note.ts';
@@ -140,6 +141,7 @@ export function DailyNotesProvider({
   const { store } = useLocalStore();
   const files = useFiles();
   const accountId = session.account?.accountId ?? null;
+  const startView = session.account?.preferences.startView;
   const { settings, save, saveProblem } = useMemberSettings(
     dailyNoteSettingsSource,
     accountId,
@@ -291,13 +293,14 @@ export function DailyNotesProvider({
     if (
       opensTodayAtStart({
         openOnStart:
-          settings.status === 'ready' && settings.settings.openOnStart,
+          settings.status === 'ready' &&
+          startOpensDailyNote(startView, settings.settings.openOnStart),
         startedOnNoteList: first.onNoteList,
         stillOnStart,
       })
     )
       openDate(today(), true);
-  }, [location.key, waiting, settings, openDate]);
+  }, [location.key, waiting, settings, openDate, startView]);
 
   const value = useMemo<DailyNotesValue>(
     () => ({ settings, save, saveProblem, open, waiting, openProblem }),

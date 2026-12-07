@@ -39,7 +39,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 
 import { deleteGlyph } from '../lib/delete-label.ts';
-import { useWorkspace } from '../app.tsx';
+import { useSession, useWorkspace } from '../app.tsx';
+import { startPath } from '../lib/daily-note.ts';
 import { addressInWorkspace, isMemberOf } from '../lib/workspace-choice.ts';
 import { initialOf } from '../lib/initial.ts';
 import { actionIcon } from './action-icons.tsx';
@@ -64,6 +65,7 @@ export function WorkspaceHome(): ReactNode {
   const { state, reload } = useWorkspace();
   const navigate = useNavigate();
   const location = useLocation();
+  const startView = useSession().account?.preferences.startView;
 
   useEffect(() => {
     if (state.status === 'ready')
@@ -71,7 +73,7 @@ export function WorkspaceHome(): ReactNode {
         addressInWorkspace(
           state.workspaceId,
           location.pathname === '/'
-            ? { ...location, pathname: '/tasks/today' }
+            ? { ...location, pathname: startPath(startView) }
             : location,
         ),
         {
@@ -79,7 +81,7 @@ export function WorkspaceHome(): ReactNode {
           replace: true,
         },
       );
-  }, [state, navigate, location]);
+  }, [state, navigate, location, startView]);
 
   return (
     <WorkspaceStatus

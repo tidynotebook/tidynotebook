@@ -17,7 +17,6 @@ import {
   type DailyNoteSettings,
 } from '@notesapp/core';
 import {
-  Switch,
   SettingEditRow,
   Button,
   DialogBody,
@@ -179,13 +178,6 @@ export function DailyNoteSettingsFields(): ReactNode {
     <>
       <LayoutFields settings={settings} onSave={daily.save} />
       <DailyTemplatePicker settings={settings} onSave={daily.save} />
-      <Switch
-        label="Open today's note when the app opens"
-        checked={settings.openOnStart}
-        onChange={(checked) => {
-          daily.save({ ...settings, openOnStart: checked });
-        }}
-      />
       {daily.saveProblem === null ? null : (
         <Notice tone="problem" message={daily.saveProblem} />
       )}

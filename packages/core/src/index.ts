@@ -377,12 +377,14 @@ export type {
   ImportedTheme,
   Preferences,
   PreferencesChange,
+  StartView,
   ThemeImport,
   WorkspaceAdminStore,
   WorkspaceAdminTransaction,
   WorkspaceSummary,
   WorkspaceBoundary,
 } from './workspaces/ports.ts';
+export { startViews } from './workspaces/ports.ts';
 export {
   readOwnStanding,
   appearanceChoices,
