@@ -1,0 +1,85 @@
+/**
+ * The second listener of the operator API (see `./edge-gate.ts`).
+ *
+ * It hands each request to the same Fastify instance, so a request on it runs
+ * every hook and limit of the public listener. The gate reads which listener
+ * accepted a connection from the set below, never from the request, so no
+ * header, host name or forwarded address can move a request to this listener.
+ */
+import { once } from 'node:events';
+import { createServer, type IncomingMessage } from 'node:http';
+import type { AddressInfo, Socket } from 'node:net';
+import type { FastifyInstance } from 'fastify';
+
+const operatorSockets = new WeakSet<Socket>();
+
+/** Whether the operator listener accepted the connection of a request. */
+export function onOperatorListener(request: IncomingMessage): boolean {
+  return operatorSockets.has(request.socket);
+}
+
+/** The socket and the limits of the operator listener. */
+export type OperatorListenerOptions = {
+  readonly host: string;
+  readonly port: number;
+  /** The header and time limits of the public listener. */
+  readonly maxHeaderSize: number;
+  readonly headersTimeout: number;
+  readonly requestTimeout: number;
+};
+
+const listeners = new WeakMap<FastifyInstance, () => Promise<number>>();
+
+/**
+ * Builds the operator listener of an instance before it starts. Closing the
+ * instance closes the listener too. `listenOperator` opens its socket.
+ */
+export function attachOperatorListener(
+  app: FastifyInstance,
+  options: OperatorListenerOptions,
+): void {
+  const server = createServer(
+    {
+      maxHeaderSize: options.maxHeaderSize,
+      headersTimeout: options.headersTimeout,
+      requestTimeout: options.requestTimeout,
+    },
+    (request, response) => {
+      app.routing(request, response);
+    },
+  );
+  server.on('connection', (socket: Socket) => {
+    operatorSockets.add(socket);
+  });
+  app.addHook('onClose', async () => {
+    if (!server.listening) return;
+    const closed = once(server, 'close');
+    server.close();
+    server.closeIdleConnections();
+    await closed;
+  });
+  listeners.set(app, async () => {
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(options.port, options.host, () => {
+        server.off('error', reject);
+        resolve();
+      });
+    });
+    const address: AddressInfo | string | null = server.address();
+    return typeof address === 'object' && address !== null
+      ? address.port
+      : options.port;
+  });
+}
+
+/**
+ * Opens the socket of the operator listener of an instance, and returns its
+ * port. An instance with no operator listener returns `null`.
+ */
+export async function listenOperator(
+  app: FastifyInstance,
+): Promise<number | null> {
+  const listen = listeners.get(app);
+  return listen === undefined ? null : listen();
+}

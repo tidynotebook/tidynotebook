@@ -181,6 +181,10 @@ export function requestId(supplied: unknown): string {
 }
 
 import { createEdgeGate } from './edge-gate.ts';
+import {
+  attachOperatorListener,
+  onOperatorListener,
+} from './operator-listener.ts';
 import { answersAnyHost, gateOperation, hostName } from './plugins/host.ts';
 export { hostName } from './plugins/host.ts';
 import {
@@ -484,13 +488,23 @@ export async function createAppWithHandlers(
   // The edge gate runs before the Host check, so a request that skipped the
   // edge learns nothing about the served hosts. See `./edge-gate.ts`.
   const gate = config.edgeGate;
-  if (gate.proof !== null || gate.internalNetworks !== null) {
+  if (config.operatorListen !== null)
+    attachOperatorListener(app, {
+      ...config.operatorListen,
+      maxHeaderSize: config.limits.headerBytes,
+      headersTimeout: Math.min(
+        maxHeadersTimeoutMs,
+        config.limits.requestTimeoutMs,
+      ),
+      requestTimeout: config.limits.requestTimeoutMs,
+    });
+  if (gate.proof !== null || gate.operatorListener) {
     const decide = createEdgeGate(gate);
     const proofHeader = gate.proof?.header;
     app.addHook('onRequest', async (request, reply) => {
       const id = request.routeOptions.config.operationId;
       const decision = decide({
-        peer: request.socket.remoteAddress,
+        listener: onOperatorListener(request.raw) ? 'operator' : 'public',
         proof:
           proofHeader === undefined ? undefined : request.headers[proofHeader],
         operation: gateOperation(id),

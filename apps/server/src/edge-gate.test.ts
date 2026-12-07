@@ -3,9 +3,9 @@ import test from 'node:test';
 import {
   createEdgeGate,
   readEdgeProof,
-  readInternalNetworks,
   type EdgeGateConfig,
   type GateOperation,
+  type GateRequest,
 } from './edge-gate.ts';
 
 const secret = 'a'.repeat(40);
@@ -14,93 +14,78 @@ const proof = { header: 'x-edge-proof', secrets: [secret] };
 
 function decide(
   config: EdgeGateConfig,
-  peer: string | undefined,
   presented: string | readonly string[] | undefined,
   operation: GateOperation = 'other',
+  listener: GateRequest['listener'] = 'public',
 ) {
-  return createEdgeGate(config)({ peer, proof: presented, operation });
+  return createEdgeGate(config)({ listener, proof: presented, operation });
 }
 
 await test('a request through the edge with the secret passes', () => {
-  const config = { proof, internalNetworks: null };
-  assert.equal(decide(config, '100.64.0.9', secret), 'pass');
+  const config = { proof, operatorListener: false };
+  assert.equal(decide(config, secret), 'pass');
 });
 
 await test('a request without the secret or with a wrong one is refused', () => {
-  const config = { proof, internalNetworks: null };
-  assert.equal(decide(config, '100.64.0.9', undefined), 'refuse');
-  assert.equal(decide(config, '100.64.0.9', `${secret}x`), 'refuse');
-  assert.equal(decide(config, '100.64.0.9', ''), 'refuse');
+  const config = { proof, operatorListener: false };
+  assert.equal(decide(config, undefined), 'refuse');
+  assert.equal(decide(config, `${secret}x`), 'refuse');
+  assert.equal(decide(config, ''), 'refuse');
   // A repeated header is never a proof.
-  assert.equal(decide(config, '100.64.0.9', [secret, secret]), 'refuse');
+  assert.equal(decide(config, [secret, secret]), 'refuse');
 });
 
 await test('both secrets pass while one replaces the other', () => {
   const config = {
     proof: { header: 'x-edge-proof', secrets: [secret, nextSecret] },
-    internalNetworks: null,
+    operatorListener: false,
   };
-  assert.equal(decide(config, '203.0.113.5', secret), 'pass');
-  assert.equal(decide(config, '203.0.113.5', nextSecret), 'pass');
+  assert.equal(decide(config, secret), 'pass');
+  assert.equal(decide(config, nextSecret), 'pass');
 });
 
-await test('a probe passes without the secret', () => {
-  const config = { proof, internalNetworks: null };
-  assert.equal(decide(config, '203.0.113.5', undefined, 'probe'), 'pass');
+await test('a probe passes without the secret on each listener', () => {
+  const config = { proof, operatorListener: true };
+  assert.equal(decide(config, undefined, 'probe'), 'pass');
+  assert.equal(decide(config, undefined, 'probe', 'operator'), 'pass');
 });
 
-await test('an internal peer with no proof skips the proof check', () => {
-  const config = { proof, internalNetworks: ['fd00::/8'] };
-  assert.equal(decide(config, 'fd12:3456::7', undefined), 'pass');
-  assert.equal(decide(config, '100.64.0.9', undefined), 'refuse');
+await test('the operator API answers only on its own listener', () => {
+  const config = { proof, operatorListener: true };
+  assert.equal(decide(config, undefined, 'operator', 'operator'), 'pass');
+  // The public listener hides it, with or without the proof.
+  assert.equal(decide(config, undefined, 'operator'), 'hide');
+  assert.equal(decide(config, secret, 'operator'), 'hide');
 });
 
-await test('the operator API answers only an internal request', () => {
-  const config = { proof, internalNetworks: ['fd00::/8', '10.0.0.0/8'] };
-  assert.equal(decide(config, 'fd12::1', undefined, 'operator'), 'pass');
+await test('the operator listener serves no other operation', () => {
+  for (const config of [
+    { proof, operatorListener: true },
+    { proof: null, operatorListener: true },
+  ]) {
+    assert.equal(decide(config, undefined, 'other', 'operator'), 'hide');
+    assert.equal(decide(config, secret, 'other', 'operator'), 'hide');
+  }
+});
+
+await test('with no operator listener the operator API keeps its old rule', () => {
   assert.equal(
-    decide(config, '::ffff:10.1.2.3', undefined, 'operator'),
+    decide({ proof: null, operatorListener: false }, undefined, 'operator'),
     'pass',
   );
-  // Through the platform edge, with or without the proof.
-  assert.equal(decide(config, '100.64.0.9', undefined, 'operator'), 'hide');
-  assert.equal(decide(config, '100.64.0.9', secret, 'operator'), 'hide');
-  // A tunnel of the edge inside the private network still adds the proof.
-  assert.equal(decide(config, 'fd12::1', secret, 'operator'), 'hide');
-  assert.equal(decide(config, undefined, undefined, 'operator'), 'hide');
+  assert.equal(
+    decide({ proof, operatorListener: false }, secret, 'operator'),
+    'pass',
+  );
+  assert.equal(
+    decide({ proof, operatorListener: false }, undefined, 'operator'),
+    'refuse',
+  );
 });
 
-await test('with no internal networks the operator API keeps its old rule', () => {
-  const config = { proof: null, internalNetworks: null };
-  assert.equal(decide(config, '203.0.113.5', undefined, 'operator'), 'pass');
-});
-
-await test('internal networks alone do not ask for a proof', () => {
-  const config = { proof: null, internalNetworks: ['loopback'] };
-  assert.equal(decide(config, '203.0.113.5', undefined), 'pass');
-  assert.equal(decide(config, '127.0.0.1', undefined, 'operator'), 'pass');
-  assert.equal(decide(config, '::1', undefined, 'operator'), 'pass');
-  assert.equal(decide(config, '203.0.113.5', undefined, 'operator'), 'hide');
-});
-
-await test('the networks take addresses, ranges and names', () => {
-  assert.deepEqual(readInternalNetworks(undefined), {
-    ok: true,
-    networks: null,
-  });
-  assert.deepEqual(readInternalNetworks(' , '), { ok: true, networks: null });
-  assert.deepEqual(readInternalNetworks('fd00::/8, 10.0.0.1,uniquelocal'), {
-    ok: true,
-    networks: ['fd00::/8', '10.0.0.1', 'uniquelocal'],
-  });
-  for (const bad of [
-    '10.0.0.0/33',
-    'fd00::/129',
-    'example.test',
-    '10.0.0.0/08',
-  ])
-    assert.equal(readInternalNetworks(bad).ok, false, bad);
-  assert.equal(readInternalNetworks('10.0.0.1,10.0.0.1').ok, false);
+await test('an operator listener alone asks for no proof', () => {
+  const config = { proof: null, operatorListener: true };
+  assert.equal(decide(config, undefined), 'pass');
 });
 
 await test('the proof needs a header and one or two good secrets', () => {

@@ -63,15 +63,16 @@ application removes the header before any handler reads it.
 To change the secret, name the old and the new secret, separated by a comma.
 Change the rule of the edge to the new secret. Then remove the old secret.
 
-**Keep the operator API on the private network.** Name the private network of
-the platform in `NOTESAPP_INTERNAL_NETWORKS`. The operator API then answers only
-a connection from that network that carries no edge proof. Every other request
-gets the answer of an unknown address. A request from that network with no
-edge proof also needs no proof for the other operations.
+**Keep the operator API on the private network.** Name a second port in
+`NOTESAPP_OPERATOR_PORT`. The operator API then answers only on that port, and
+the main port gives it the answer of an unknown address. The operator port
+answers no other operation, except the health and readiness checks, and takes
+no edge proof. The server decides by the port that accepted the connection,
+never by a header or a host name.
 
-Name only the network of your own services. Do not name a range that holds the
-address from which the platform edge connects to the application. A caller
-that skips the edge would then count as internal.
+Do not publish the operator port. Route no public domain, tunnel or proxy to
+it. Your other services name it on the private network of the platform, for
+example `http://app.internal:3001`.
 
 ### The TLS profile
 

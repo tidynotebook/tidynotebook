@@ -314,6 +314,24 @@ await test('a listening port outside the range stops startup', () => {
   }
 });
 
+await test('the operator API has its own port only when one is named', () => {
+  const plain = loadServerConfig(valid);
+  assert.equal(plain.operatorListen, null);
+  assert.equal(plain.edgeGate.operatorListener, false);
+  const split = loadServerConfig(
+    environment({ NOTESAPP_HOST: '::', NOTESAPP_OPERATOR_PORT: '3001' }),
+  );
+  assert.deepEqual(split.operatorListen, { host: '::', port: 3001 });
+  assert.equal(split.edgeGate.operatorListener, true);
+  for (const value of ['0', '65536', 'http', '3000']) {
+    assert.throws(
+      () => loadServerConfig(environment({ NOTESAPP_OPERATOR_PORT: value })),
+      (error: unknown) => error instanceof ConfigError,
+      value,
+    );
+  }
+});
+
 await test('a deployment trusts no proxy until it names one', () => {
   assert.deepEqual(loadServerConfig(valid).trustedProxies, []);
   assert.deepEqual(

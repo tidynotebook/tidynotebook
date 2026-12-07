@@ -54,11 +54,7 @@ import {
   readServedOrigins,
   type ServedOrigin,
 } from './served-origins.ts';
-import {
-  readEdgeProof,
-  readInternalNetworks,
-  type EdgeGateConfig,
-} from './edge-gate.ts';
+import { readEdgeProof, type EdgeGateConfig } from './edge-gate.ts';
 import { readTrustedProxies } from './trusted-proxies.ts';
 
 const logLevels = [
@@ -166,6 +162,15 @@ export type ServerConfig = {
     readonly port: number;
   };
   /**
+   * The second socket of the operator API, on the host of `listen`, or `null`
+   * when the operator API answers on `listen`. No public domain may route to
+   * it. See `./edge-gate.ts`.
+   */
+  readonly operatorListen: {
+    readonly host: string;
+    readonly port: number;
+  } | null;
+  /**
    * The proxies whose forwarded headers this deployment believes.
    *
    * An empty list trusts nothing, so the client address is the peer address
@@ -175,8 +180,8 @@ export type ServerConfig = {
    */
   readonly trustedProxies: readonly string[];
   /**
-   * The edge proof and the internal networks of `./edge-gate.ts`. Both parts
-   * are `null` unless the deployment names them.
+   * The edge proof of `./edge-gate.ts`, `null` unless the deployment names
+   * it, and whether the operator API has its own listener.
    */
   readonly edgeGate: EdgeGateConfig;
   /** Level of the structured log. `silent` disables logging. */
@@ -422,7 +427,7 @@ export const optionalVariables = [
   'NOTESAPP_TRUSTED_PROXIES',
   'NOTESAPP_EDGE_PROOF_HEADER',
   'NOTESAPP_EDGE_PROOF_SECRETS',
-  'NOTESAPP_INTERNAL_NETWORKS',
+  'NOTESAPP_OPERATOR_PORT',
   'NOTESAPP_SMTP_URL',
   'NOTESAPP_SMTP_HOST',
   'NOTESAPP_SMTP_PORT',
@@ -707,7 +712,7 @@ const configSchema: SchemaObject = {
     NOTESAPP_TRUSTED_PROXIES: { type: 'string', maxLength: 1024 },
     NOTESAPP_EDGE_PROOF_HEADER: { type: 'string', maxLength: 64 },
     NOTESAPP_EDGE_PROOF_SECRETS: { type: 'string', maxLength: 1025 },
-    NOTESAPP_INTERNAL_NETWORKS: { type: 'string', maxLength: 1024 },
+    NOTESAPP_OPERATOR_PORT: positiveInteger,
     NOTESAPP_LOG_LEVEL: { type: 'string', enum: [...logLevels] },
     NOTESAPP_MAX_BODY_BYTES: positiveInteger,
     NOTESAPP_MAX_HEADER_BYTES: positiveInteger,
@@ -908,8 +913,6 @@ export function loadServerConfig(
     secretSource(environment, 'NOTESAPP_EDGE_PROOF_SECRETS'),
   );
   if (!edgeProof.ok) throw new ConfigError([edgeProof.issue]);
-  const internalNetworks = readInternalNetworks(raw.NOTESAPP_INTERNAL_NETWORKS);
-  if (!internalNetworks.ok) throw new ConfigError([internalNetworks.issue]);
   const listen = {
     host: raw.NOTESAPP_HOST ?? defaultListenHost,
     port:
@@ -927,9 +930,19 @@ export function loadServerConfig(
         ? defaultShutdownDeadlineMs
         : Number(raw.NOTESAPP_SHUTDOWN_DEADLINE_MS),
   };
+  const operatorListen =
+    raw.NOTESAPP_OPERATOR_PORT === undefined
+      ? null
+      : { host: listen.host, port: Number(raw.NOTESAPP_OPERATOR_PORT) };
   const partial: string[] = [];
   if (listen.port > highestPort)
     partial.push('NOTESAPP_PORT: name a port between 1 and 65535.');
+  if (operatorListen !== null && operatorListen.port > highestPort)
+    partial.push('NOTESAPP_OPERATOR_PORT: name a port between 1 and 65535.');
+  if (operatorListen !== null && operatorListen.port === listen.port)
+    partial.push(
+      'NOTESAPP_OPERATOR_PORT: name a port other than NOTESAPP_PORT, so that the operator API has a listener of its own.',
+    );
   // The public port of the origin was the listening port before decision 0042.
   // A deployment that named one and no listening port would move from that
   // port to 3000 in silence, so it stops here instead and reads which value
@@ -995,9 +1008,10 @@ export function loadServerConfig(
     servedOrigins: withMcpOrigin(served.origins, mcpOrigin),
     listen,
     trustedProxies: trusted.proxies,
+    operatorListen,
     edgeGate: {
       proof: edgeProof.proof,
-      internalNetworks: internalNetworks.networks,
+      operatorListener: operatorListen !== null,
     },
     logLevel: isLogLevel(raw.NOTESAPP_LOG_LEVEL)
       ? raw.NOTESAPP_LOG_LEVEL
