@@ -1,6 +1,7 @@
 /** The bounded cache of the bodies of published notes (review R5). */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
   createRenderCache,
   publishedRenderKey,
@@ -48,6 +49,18 @@ await test('the cache keeps its bounds and drops the oldest body first', async (
   await cache.body('large', large.render);
   await cache.body('large', large.render);
   assert.equal(large.calls(), 2);
+});
+
+await test('a body that nobody reads goes at its time limit', async () => {
+  const cache = createRenderCache({
+    entries: 4,
+    characters: 1000,
+    maxAgeMs: 50,
+  });
+  await cache.body('a', counting('<p>one</p>').render);
+  assert.equal(cache.size(), 1);
+  await delay(120);
+  assert.equal(cache.size(), 0);
 });
 
 await test('a body goes after its time limit, also when nobody reads it', async () => {

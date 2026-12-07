@@ -59,12 +59,20 @@ export function createRenderCache(
     kept.delete(key);
     characters -= body.length;
   };
+  let timer: NodeJS.Timeout | undefined;
+  // One timer waits for the next expiry, so no body outlives its limit.
   const dropExpired = () => {
+    clearTimeout(timer);
+    timer = undefined;
     const oldest = now() - maxAgeMs;
-    for (const [key, entry] of kept)
+    let next = Infinity;
+    for (const [key, entry] of kept) {
       if (entry.renderedAt <= oldest) drop(key, entry.body);
+      else next = Math.min(next, entry.renderedAt + maxAgeMs);
+    }
+    if (next !== Infinity)
+      timer = setTimeout(dropExpired, Math.max(0, next - now())).unref();
   };
-  setInterval(dropExpired, Math.max(1000, maxAgeMs / 4)).unref();
   return {
     body: async (key, render) => {
       dropExpired();
@@ -88,6 +96,7 @@ export function createRenderCache(
           break;
         drop(oldest, value.body);
       }
+      if (timer === undefined) dropExpired();
       return body;
     },
     size: () => kept.size,
