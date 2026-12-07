@@ -1,8 +1,9 @@
 /**
- * The first-party ingest of product analytics events (`POST
- * /api/analytics/events`). The contract bounds the batch and the shape of
- * each value. The recorder checks each event against the catalog and drops
- * what fails, so the answer never says which event passed.
+ * The first-party ingest of client data (`POST /api/ingest`). The contract
+ * bounds the batch and the shape of each value, and the `kind` of a batch
+ * picks its checks and its sink. A kind that the operator did not turn on
+ * answers 404. The analytics recorder checks each event against the catalog
+ * and drops what fails, so the answer never says which event passed.
  */
 import { requireSessionActor } from '../auth/actor.ts';
 import type { Analytics } from '../analytics/recorder.ts';
@@ -11,19 +12,26 @@ import { noContent, type HandlerMap } from '../plugins/register.ts';
 import { NotFoundError } from '../plugins/problem.ts';
 import { readProperty } from '../values.ts';
 
+/** The receivers of each kind of batch. */
+export type IngestDependencies = {
+  readonly analytics: Analytics;
+};
+
 function eventsOf(body: unknown): readonly unknown[] {
   const events = readProperty(body, 'events');
   return Array.isArray(events) ? events : [];
 }
 
-export function createAnalyticsHandlers(
-  analytics: Analytics,
-): Pick<HandlerMap, 'recordAnalyticsEvents'> {
+export function createIngestHandlers(
+  dependencies: IngestDependencies,
+): Pick<HandlerMap, 'ingestClientBatch'> {
+  const { analytics } = dependencies;
   return {
-    recordAnalyticsEvents: async (request) => {
+    ingestClientBatch: async (request) => {
       const resolved = requireSessionActor(request);
-      if (analytics.policy === null)
-        throw new NotFoundError('Product analytics is off on this server.');
+      const kind = readProperty(request.body, 'kind');
+      if (kind !== 'analytics' || analytics.policy === null)
+        throw new NotFoundError('This kind of data is off on this server.');
       const context = {
         accountId: resolved.actor.accountId,
         doNotTrack: asksNotToTrack(request.headers),

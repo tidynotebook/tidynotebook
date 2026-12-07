@@ -44,7 +44,6 @@ export const analyticsVariables = [
   'NOTESAPP_ANALYTICS_POSTHOG_HOST',
   'NOTESAPP_ANALYTICS_POSTHOG_KEY',
   'NOTESAPP_ANALYTICS_ID_KEY',
-  'NOTESAPP_ANALYTICS_RATE_LIMIT_MAX',
 ] as const;
 
 export type AnalyticsEnvironment = Partial<
@@ -64,10 +63,6 @@ export const analyticsSchemaProperties = {
   // describes it.
   NOTESAPP_ANALYTICS_POSTHOG_KEY: { type: 'string' },
   NOTESAPP_ANALYTICS_ID_KEY: { type: 'string' },
-  NOTESAPP_ANALYTICS_RATE_LIMIT_MAX: {
-    type: 'string',
-    pattern: '^[1-9][0-9]{0,9}$',
-  },
 } as const;
 
 export type AnalyticsRead =

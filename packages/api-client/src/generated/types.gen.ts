@@ -533,6 +533,25 @@ export type AddressVerified = {
 };
 
 /**
+ * A batch of product analytics events from the analytics catalog. The server checks each event against the catalog and drops what fails.
+ */
+export type AnalyticsBatch = {
+    kind: 'analytics';
+    events: Array<{
+        /**
+         * The catalog name of the event.
+         */
+        name: string;
+        /**
+         * The catalog properties of the event.
+         */
+        properties: {
+            [key: string]: string | number | boolean;
+        };
+    }>;
+};
+
+/**
  * One key of the account. No secret or digest is included.
  */
 export type ApiKey = {
@@ -7545,87 +7564,6 @@ export type UpdateAccountResponses = {
 
 export type UpdateAccountResponse = UpdateAccountResponses[keyof UpdateAccountResponses];
 
-export type RecordAnalyticsEventsData = {
-    /**
-     * Up to 50 events from the analytics catalog.
-     */
-    body: {
-        events: Array<{
-            /**
-             * The catalog name of the event.
-             */
-            name: string;
-            /**
-             * The catalog properties of the event.
-             */
-            properties: {
-                [key: string]: string | number | boolean;
-            };
-        }>;
-    };
-    headers?: {
-        /**
-         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
-         */
-        'x-request-id'?: string;
-    };
-    path?: never;
-    query?: never;
-    url: '/api/analytics/events';
-};
-
-export type RecordAnalyticsEventsErrors = {
-    /**
-     * The request did not match the contract.
-     */
-    400: ProblemDetails;
-    /**
-     * The request carries no usable session.
-     */
-    401: ProblemDetails;
-    /**
-     * The actor may not perform this operation.
-     */
-    403: ProblemDetails;
-    /**
-     * The requested resource does not exist.
-     */
-    404: ProblemDetails;
-    /**
-     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
-     */
-    413: ProblemDetails;
-    /**
-     * The request media type is not supported.
-     */
-    415: ProblemDetails;
-    /**
-     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
-     */
-    423: ProblemDetails;
-    /**
-     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193). The code names the cause: rate_limited, archive_job_running or download_limit. Nothing changed.
-     */
-    429: ProblemDetails;
-    /**
-     * The service failed to complete the request.
-     */
-    500: ProblemDetails;
-    /**
-     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
-     */
-    503: ProblemDetails;
-};
-
-export type RecordAnalyticsEventsError = RecordAnalyticsEventsErrors[keyof RecordAnalyticsEventsErrors];
-
-export type RecordAnalyticsEventsResponses = {
-    /**
-     * The server took the batch. Some events can still be dropped by the checks above, and the answer does not say which.
-     */
-    202: unknown;
-};
-
 export type GetAuthSessionData = {
     body?: never;
     path?: never;
@@ -8375,6 +8313,74 @@ export type GetHealthResponses = {
 };
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
+
+export type IngestClientBatchData = {
+    /**
+     * One typed batch. `analytics` is the only kind now. A new kind becomes one more member of a `oneOf` that `kind` tells apart.
+     */
+    body: AnalyticsBatch;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/ingest';
+};
+
+export type IngestClientBatchErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations (record 0201). The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows (record 0193). The code names the cause: rate_limited, archive_job_running or download_limit. Nothing changed.
+     */
+    429: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type IngestClientBatchError = IngestClientBatchErrors[keyof IngestClientBatchErrors];
+
+export type IngestClientBatchResponses = {
+    /**
+     * The server took the batch. Some events can still be dropped by the checks above, and the answer does not say which.
+     */
+    202: unknown;
+};
 
 export type GetInstallationData = {
     body?: never;

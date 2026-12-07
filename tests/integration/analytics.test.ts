@@ -20,7 +20,7 @@ import test from 'node:test';
 import {
   configureClient,
   getAccount,
-  recordAnalyticsEvents,
+  ingestClientBatch,
   signInWithPassword,
   updatePreferences,
 } from '@notesapp/api-client';
@@ -156,9 +156,10 @@ const search = {
 } as const;
 
 await test('a browser event reaches the sink with a pseudonym', async () => {
-  const answer = await recordAnalyticsEvents({
+  const answer = await ingestClientBatch({
     headers,
     body: {
+      kind: 'analytics',
       events: [
         search,
         { name: 'account.signed_in', properties: {} },
@@ -178,9 +179,9 @@ await test('a browser event reaches the sink with a pseudonym', async () => {
 await test('Do Not Track and Global Privacy Control stop every event', async () => {
   sent.length = 0;
   for (const header of [{ dnt: '1' }, { 'sec-gpc': '1' }]) {
-    const answer = await recordAnalyticsEvents({
+    const answer = await ingestClientBatch({
       headers: { ...headers, ...header },
-      body: { events: [search] },
+      body: { kind: 'analytics', events: [search] },
     });
     assert.equal(responseOf(answer.response).status, 202);
   }
@@ -197,7 +198,10 @@ await test('an account that turns analytics off sends nothing', async () => {
   assert.equal(off.data?.usageAnalytics, false);
   analytics.forget(accountId);
   assert.equal(await identity.usageAnalyticsAllowed(accountId), false);
-  await recordAnalyticsEvents({ headers, body: { events: [search] } });
+  await ingestClientBatch({
+    headers,
+    body: { kind: 'analytics', events: [search] },
+  });
   await analytics.flush();
   assert.deepEqual(sent, []);
   await updatePreferences({ headers, body: { usageAnalytics: true } });
@@ -214,9 +218,9 @@ await test('an unknown account allows nothing', async () => {
 });
 
 await test('a request with no session is refused', async () => {
-  const answer = await recordAnalyticsEvents({
+  const answer = await ingestClientBatch({
     headers: { origin: 'http://127.0.0.1' },
-    body: { events: [search] },
+    body: { kind: 'analytics', events: [search] },
   });
   assert.equal(responseOf(answer.response).status, 401);
 });
@@ -224,9 +228,9 @@ await test('a request with no session is refused', async () => {
 await test('a server with analytics off answers 404', async () => {
   configureClient(offServer.baseUrl, undefined);
   try {
-    const answer = await recordAnalyticsEvents({
+    const answer = await ingestClientBatch({
       headers,
-      body: { events: [search] },
+      body: { kind: 'analytics', events: [search] },
     });
     assert.equal(responseOf(answer.response).status, 404);
   } finally {

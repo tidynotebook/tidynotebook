@@ -8,7 +8,7 @@ import type { PublicFooterOptions } from '@notesapp/ui/public-footer';
  * lives in the file of its area, and this file only assembles the map.
  */
 import { analyticsOffRecorder, type Analytics } from '../analytics/recorder.ts';
-import { createAnalyticsHandlers } from './analytics.ts';
+import { createIngestHandlers } from './ingest.ts';
 import { requireActor } from '../auth/actor.ts';
 import type {
   HostedPlanStore,
@@ -319,7 +319,7 @@ export function createHandlers(
             return result;
           },
         }),
-    ...createAnalyticsHandlers(analytics),
+    ...createIngestHandlers({ analytics }),
     ...createOperatorHandlers({
       store: dependencies.operator ?? missingOperatorStore(),
       identity: config.hostedPlanWriterIdentity,
