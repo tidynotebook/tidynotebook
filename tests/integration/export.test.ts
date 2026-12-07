@@ -75,6 +75,7 @@ import {
   importKey,
   openWorkspaceStore,
   provisionAccounts,
+  WorkspaceUnavailableError,
 } from '@notesapp/storage-server';
 import {
   commitChangeset,
@@ -1619,6 +1620,20 @@ await test('a task backup includes Trash, reminder rules and old completions fro
     assert.deepEqual(Buffer.concat(parts), tasks);
   } finally {
     await frozen.close();
+  }
+  const hidden = await attachments.taskArchive(
+    memberActor(accountId, target),
+    target,
+  );
+  try {
+    await session.query('select public.notesapp_queue_workspace_erasure($1)', [
+      target,
+    ]);
+    await assert.rejects(async () => {
+      for await (const _chunk of hidden.read()) continue;
+    }, WorkspaceUnavailableError);
+  } finally {
+    await hidden.close().catch(() => undefined);
   }
 });
 
