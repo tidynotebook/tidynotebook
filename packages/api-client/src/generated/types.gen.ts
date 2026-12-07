@@ -2539,6 +2539,10 @@ export type Preferences = {
      */
     readonly themes: Array<ImportedTheme>;
     /**
+     * The stored start view of the account. Null means no choice yet: the client opens the daily note when the old daily note setting of the workspace asks for it, and Today otherwise.
+     */
+    readonly startView?: StartView | null;
+    /**
      * The task settings. A server with task support supplies them.
      */
     readonly tasks?: TaskPreferences;
@@ -2560,6 +2564,10 @@ export type PreferencesInput = {
      * Whether the editor checks the spelling of a note.
      */
     spellCheck?: boolean;
+    /**
+     * The start view to store.
+     */
+    startView?: StartView;
     /**
      * Change task settings or report a device time zone.
      */
@@ -3352,6 +3360,11 @@ export type StartSnapshotInput = {
      */
     pageSize?: number;
 };
+
+/**
+ * The page that opens when the app opens. The value tasks opens Today, daily-note opens the daily note of today, and notes opens All notes.
+ */
+export type StartView = 'tasks' | 'daily-note' | 'notes';
 
 /**
  * The size of the zip archive that one import sends.

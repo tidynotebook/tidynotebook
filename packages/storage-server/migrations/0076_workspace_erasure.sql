@@ -314,4 +314,4 @@ GRANT EXECUTE ON FUNCTION public.notesapp_erase_workspace_batch(uuid, integer),
 REVOKE ALL ON public.workspace_erasures FROM PUBLIC;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_schema_version() RETURNS integer
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$ SELECT 76; $$;
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$ SELECT 77; $$;

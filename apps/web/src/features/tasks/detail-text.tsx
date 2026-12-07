@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
   focusOutlineInset,
+  inlineTaskEditBleed,
   inlineTaskEditTarget,
   inlineTextAreaClassName,
 } from '@notesapp/ui';
@@ -70,7 +71,7 @@ export function TaskDetailText({
         maxLength={title ? 500 : 10000}
         value={draft}
         enterKeyHint="done"
-        className={`${inlineTextAreaClassName(title ? 'detail-title' : 'description')} wrap-anywhere bg-hover`}
+        className={`${inlineTextAreaClassName(title ? 'detail-title' : 'description')} ${inlineTaskEditTarget} wrap-anywhere rounded-md bg-hover`}
         onChange={(event) => setDraft(event.currentTarget.value)}
         onBlur={(event) => void finish('blur', event.currentTarget.value)}
         onKeyDown={(event) => {
@@ -118,6 +119,7 @@ export function TaskDetailText({
         </div>
       );
   }
+  if (!readOnly) content = <div className={inlineTaskEditBleed}>{content}</div>;
   return title ? (
     <h2 aria-label={value} className={`min-w-0 flex-1 wrap-anywhere ${type}`}>
       {content}

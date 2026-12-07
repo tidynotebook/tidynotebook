@@ -13,6 +13,7 @@ export function TaskActionMenu({
   row,
   copy,
   trash,
+  sourceAction,
   reportLink,
 }: {
   task: Task;
@@ -21,6 +22,8 @@ export function TaskActionMenu({
   row?: boolean;
   copy: () => void;
   trash: () => void;
+  /** Opens the source link form, for a task without a link it can show. */
+  sourceAction?: { label: string; run: () => void } | undefined;
   reportLink: (message: string) => void;
 }) {
   return (
@@ -45,6 +48,15 @@ export function TaskActionMenu({
         },
         ...(!readOnly
           ? [
+              ...(sourceAction
+                ? [
+                    {
+                      id: 'source',
+                      label: sourceAction.label,
+                      onSelect: sourceAction.run,
+                    },
+                  ]
+                : []),
               { id: 'copy', label: 'Make a copy', onSelect: copy },
               {
                 id: 'trash',
