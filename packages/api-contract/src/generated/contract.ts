@@ -2083,9 +2083,9 @@ export const sharedDefinitions: JsonSchema = {
     },
     "Shared103": {
       "type": "string",
+      "format": "uuid",
       "readOnly": true,
-      "maxLength": 64,
-      "description": "The opaque id of the current consent period of product analytics. A new period starts each time the account turns analytics on. A browser sends it with each analytics event, and the server drops an event of an earlier period."
+      "description": "The random id of the current consent period of product analytics. A new period with a new id starts each time the account turns analytics on, and no other account shares it. A browser sends it with each analytics event, and the server drops an event of an earlier period."
     },
     "Shared104": {
       "type": "array",
@@ -15516,8 +15516,8 @@ export const operations: readonly OperationEntry[] = [
                 },
                 "consent": {
                   "type": "string",
-                  "maxLength": 64,
-                  "description": "The `usageAnalyticsPeriod` of the preferences that the client saw when it recorded the event. The server drops an event of another period."
+                  "format": "uuid",
+                  "description": "The `usageAnalyticsPeriod` of the preferences that the client saw when it recorded the event. The server drops the event when it is not the current period of the signed-in account."
                 },
                 "name": {
                   "type": "string",

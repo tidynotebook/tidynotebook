@@ -1,25 +1,36 @@
 ALTER TABLE "account_preferences" ADD COLUMN "usage_analytics" boolean DEFAULT true NOT NULL;--> statement-breakpoint
 ALTER TABLE "account_preferences" ADD COLUMN "usage_analytics_since" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "account_preferences" ADD COLUMN "usage_analytics_period" uuid DEFAULT gen_random_uuid() NOT NULL;--> statement-breakpoint
 
--- The start of the current period in which an account allows analytics.
--- A change from off to on starts a new period, so an event that the server
--- captured while the account was off is never sent after it turns on again.
--- Null means that the account allowed analytics from its start.
-CREATE FUNCTION public.notesapp_usage_analytics_since()
+-- The current period in which an account allows analytics. A change from off
+-- to on starts a new period. `usage_analytics_since` is its start, so an
+-- event that the server captured while the account was off is never sent
+-- after it turns on again. Null means that the account allowed analytics
+-- from its start. `usage_analytics_period` is a random id of the period that
+-- a browser sends with its events, so the server drops an event of an
+-- earlier period or of another account. Only this trigger sets the two
+-- columns: a new row starts with a new id and no start, and an update keeps
+-- them unless it turns analytics on.
+CREATE FUNCTION public.notesapp_usage_analytics_period()
 RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-  IF TG_OP = 'UPDATE' AND NEW.usage_analytics AND NOT OLD.usage_analytics THEN
+  IF TG_OP = 'INSERT' THEN
+    NEW.usage_analytics_since := NULL;
+    NEW.usage_analytics_period := gen_random_uuid();
+  ELSIF NEW.usage_analytics AND NOT OLD.usage_analytics THEN
     NEW.usage_analytics_since := clock_timestamp();
-  ELSIF TG_OP = 'UPDATE' THEN
+    NEW.usage_analytics_period := gen_random_uuid();
+  ELSE
     NEW.usage_analytics_since := OLD.usage_analytics_since;
+    NEW.usage_analytics_period := OLD.usage_analytics_period;
   END IF;
   RETURN NEW;
 END
 $$;
-CREATE TRIGGER account_preferences_usage_analytics_since
-  BEFORE UPDATE ON public.account_preferences
-  FOR EACH ROW EXECUTE FUNCTION public.notesapp_usage_analytics_since();
+CREATE TRIGGER account_preferences_usage_analytics_period
+  BEFORE INSERT OR UPDATE ON public.account_preferences
+  FOR EACH ROW EXECUTE FUNCTION public.notesapp_usage_analytics_period();
 --> statement-breakpoint
 
 -- Whether an account allows product analytics events. The default matches
@@ -30,7 +41,8 @@ CREATE TRIGGER account_preferences_usage_analytics_since
 -- The analytics recorder checks the accounts of a batch outside any request
 -- transaction, where the row policy shows no row, before each send attempt.
 -- These functions answer which accounts allow analytics now and nothing
--- else. A removed or unknown account allows nothing.
+-- else. A removed or unknown account allows nothing. An account without a
+-- settings row has had no opt-in, and its account id names its period.
 CREATE FUNCTION public.notesapp_usage_analytics_allowed(target uuid)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -45,9 +57,10 @@ REVOKE ALL ON FUNCTION public.notesapp_usage_analytics_allowed(uuid) FROM PUBLIC
 GRANT EXECUTE ON FUNCTION public.notesapp_usage_analytics_allowed(uuid) TO notesapp_app;
 --> statement-breakpoint
 CREATE FUNCTION public.notesapp_usage_analytics_allowed_accounts(targets uuid[])
-RETURNS TABLE (id uuid, since timestamptz)
+RETURNS TABLE (id uuid, since timestamptz, period uuid)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-  SELECT a.id, p.usage_analytics_since FROM public.accounts a
+  SELECT a.id, p.usage_analytics_since, coalesce(p.usage_analytics_period, a.id)
+    FROM public.accounts a
     LEFT JOIN public.account_preferences p ON p.account_id = a.id
     WHERE a.id = ANY (targets) AND a.removed_at IS NULL
       AND coalesce(p.usage_analytics, true)

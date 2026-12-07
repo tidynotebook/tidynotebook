@@ -42,11 +42,11 @@ properties:
             event older than one day or more than ten minutes ahead.
         consent:
           type: string
-          maxLength: 64
+          format: uuid
           description: >-
             The `usageAnalyticsPeriod` of the preferences that the client saw
-            when it recorded the event. The server drops an event of another
-            period.
+            when it recorded the event. The server drops the event when it is
+            not the current period of the signed-in account.
         name:
           type: string
           description: The catalog name of the event.

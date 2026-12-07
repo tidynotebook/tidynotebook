@@ -1,5 +1,5 @@
 {
-  "id": "ca4d70e0-6841-409e-9408-3b191b5bceb1",
+  "id": "88018a3a-2456-4bd4-85fc-bda109d9143e",
   "prevId": "10f3aaea-f27a-45ea-b71c-12177083660a",
   "version": "7",
   "dialect": "postgresql",
@@ -434,6 +434,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "usage_analytics_period": {
+          "name": "usage_analytics_period",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
         },
         "updated_at": {
           "name": "updated_at",
