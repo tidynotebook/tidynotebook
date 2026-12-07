@@ -1,12 +1,9 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import {
   Button,
-  CloseIcon,
   ExternalLinkIcon,
   FieldValue,
-  IconSlot,
   Inline,
-  LinkIcon,
   PencilIcon,
   Stack,
   TextField,
@@ -54,6 +51,13 @@ export function TaskSource({
     setError('');
     if (restoreFocus) requestAnimationFrame(() => editButton.current?.focus());
   }
+  async function remove() {
+    setBusy(true);
+    const saved = await save(null);
+    setBusy(false);
+    if (saved) stop(false);
+    else setError('The link did not change. Try again.');
+  }
   async function commit() {
     if (draft === null || busy) return;
     const text = draft.trim();
@@ -95,6 +99,17 @@ export function TaskSource({
             }}
           />
           <Inline gap={2} justify="end">
+            {url && (
+              <Button
+                variant="ghost"
+                size="compact"
+                tone="danger"
+                disabled={busy}
+                onClick={() => void remove()}
+              >
+                Remove
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="compact"
@@ -129,40 +144,25 @@ export function TaskSource({
             data-button-role="field"
             className={`${buttonClassName({ variant: 'ghost', size: 'field' })} max-w-full`}
           >
-            <FieldValue icon={<LinkIcon />}>
-              <span className="block truncate text-accent">{host}</span>
+            <FieldValue icon={<ExternalLinkIcon />}>
+              <span className="block truncate text-accent underline">
+                {host}
+              </span>
             </FieldValue>
-            <span
-              aria-hidden="true"
-              className="inline-flex shrink-0 text-muted"
-            >
-              <IconSlot className="glyph:size-icon-property">
-                <ExternalLinkIcon />
-              </IconSlot>
-            </span>
           </a>
         </div>
         {!readOnly && (
-          <Inline gap={0} className="shrink-0">
-            <Button
-              buttonRef={editButton}
-              variant="ghost"
-              iconSize="row"
-              icon={<PencilIcon />}
-              label="Edit source link"
-              onClick={() => {
-                setError('');
-                setDraft(url ?? '');
-              }}
-            />
-            <Button
-              variant="ghost"
-              iconSize="row"
-              icon={<CloseIcon />}
-              label="Remove source link"
-              onClick={() => void save(null)}
-            />
-          </Inline>
+          <Button
+            buttonRef={editButton}
+            variant="ghost"
+            iconSize="row"
+            icon={<PencilIcon />}
+            label="Edit source link"
+            onClick={() => {
+              setError('');
+              setDraft(url ?? '');
+            }}
+          />
         )}
       </Inline>
     </TaskFieldRow>
