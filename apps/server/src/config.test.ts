@@ -19,6 +19,7 @@ import {
   startFailureMessage,
   templateBlanks,
 } from './config.ts';
+import { sentryVariables } from './telemetry/settings.ts';
 
 const valid: Record<string, string> = {
   NOTESAPP_ORIGIN: 'http://127.0.0.1',
@@ -613,7 +614,7 @@ await test('every optional setting reaches the container of the Compose file', a
   };
   const protectedFile = (name: string): string | undefined =>
     Object.entries(protectedFiles).find(([secret]) => secret === name)?.[1];
-  for (const name of optionalVariables) {
+  for (const name of [...optionalVariables, ...sentryVariables]) {
     // A secret arrives as its protected file, because a file is the form
     // that Compose mounts (record 0207). The Compose files never set the
     // variable of a secret.
