@@ -115,11 +115,36 @@ export function storageProbe(
     }
     // A store that never answers must not hold the readiness answer, as a
     // database that drops every packet does not (record 0192).
-    if (!(await withDeadline(() => objects.probe(), storeReadTimeoutMs, false)))
+    const [available, multipart] = await Promise.all([
+      withDeadline(() => objects.probe(), storeReadTimeoutMs, false),
+      withDeadline(
+        () =>
+          objects.probeMultipartListing?.(
+            AbortSignal.timeout(storeReadTimeoutMs),
+          ) ?? Promise.resolve('ok' as const),
+        storeReadTimeoutMs,
+        'unavailable' as const,
+      ),
+    ]);
+    if (multipart === 'denied')
+      return {
+        name: 's3_list_multipart_uploads_permission',
+        status: 'degraded',
+        detail:
+          'The object store denies ListMultipartUploads. Check s3:ListBucketMultipartUploads on the bucket.',
+      };
+    if (!available)
       return {
         name: 'storage',
         status: 'degraded',
         detail: 'The object store does not answer.',
+      };
+    if (multipart === 'unavailable')
+      return {
+        name: 's3_list_multipart_uploads',
+        status: 'degraded',
+        detail:
+          'The object store did not complete the ListMultipartUploads check.',
       };
     return {
       name: 'storage',

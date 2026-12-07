@@ -59,6 +59,7 @@ type MultipartScan = {
   readonly version: string;
   readonly keyMarker: string | null;
   readonly uploadIdMarker: string | null;
+  readonly clientOrder: boolean;
 };
 
 export type ArchiveMultipartQueue = {
@@ -586,7 +587,7 @@ export function openCoordination(
       },
       async nextScan(workspaceId, deadline) {
         const { rows } = await query<MultipartScan>(
-          `select scope, version::text, key_marker as "keyMarker", upload_id_marker as "uploadIdMarker"
+          `select scope, version::text, key_marker as "keyMarker", upload_id_marker as "uploadIdMarker", client_order as "clientOrder"
            from archive_multipart_scans where ready_at <= clock_timestamp() and ($1::text is null or scope = $1)
            order by ready_at, scope limit 1`,
           [workspaceId ?? null],
@@ -603,12 +604,13 @@ export function openCoordination(
             : [];
         });
         await query(
-          'select public.notesapp_save_archive_multipart_page($1, $2, $3, $4, $5, $6)',
+          'select public.notesapp_save_archive_multipart_page($1, $2, $3, $4, $5, $6, $7)',
           [
             scan.scope,
             scan.version,
             next?.keyMarker ?? null,
             next?.uploadIdMarker ?? null,
+            next?.clientOrder === true,
             JSON.stringify(candidates),
             delayMs,
           ],

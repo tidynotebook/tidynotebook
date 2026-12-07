@@ -13,6 +13,7 @@ CREATE TABLE public.archive_multipart_scans (
   version bigint NOT NULL DEFAULT 0,
   key_marker text,
   upload_id_marker text,
+  client_order boolean NOT NULL DEFAULT false,
   ready_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 --> statement-breakpoint
@@ -42,7 +43,8 @@ RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 $$;
 --> statement-breakpoint
 CREATE FUNCTION public.notesapp_save_archive_multipart_page(
-  p_scope text, p_version bigint, p_key_marker text, p_upload_id_marker text, p_sessions jsonb, p_delay bigint)
+  p_scope text, p_version bigint, p_key_marker text, p_upload_id_marker text,
+  p_client_order boolean, p_sessions jsonb, p_delay bigint)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
   IF p_scope <> 'all' AND p_key_marker IS NULL THEN
@@ -50,6 +52,7 @@ BEGIN
   ELSE
     UPDATE public.archive_multipart_scans SET version = version + 1,
       key_marker = p_key_marker, upload_id_marker = p_upload_id_marker,
+      client_order = p_client_order,
       ready_at = clock_timestamp() + CASE WHEN p_key_marker IS NULL THEN interval '1 hour' ELSE interval '0' END
     WHERE scope = p_scope AND version = p_version;
   END IF;
@@ -69,11 +72,11 @@ $$;
 REVOKE ALL ON FUNCTION public.notesapp_queue_workspace_multipart_scan(),
   public.notesapp_defer_archive_multipart(text, text, uuid, bigint),
   public.notesapp_finish_archive_multipart(text, text),
-  public.notesapp_save_archive_multipart_page(text, bigint, text, text, jsonb, bigint) FROM PUBLIC;
+  public.notesapp_save_archive_multipart_page(text, bigint, text, text, boolean, jsonb, bigint) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.notesapp_defer_archive_multipart(text, text, uuid, bigint),
   public.notesapp_finish_archive_multipart(text, text),
-  public.notesapp_save_archive_multipart_page(text, bigint, text, text, jsonb, bigint) TO notesapp_app;
+  public.notesapp_save_archive_multipart_page(text, bigint, text, text, boolean, jsonb, bigint) TO notesapp_app;
 --> statement-breakpoint
 GRANT SELECT ON public.archive_multipart_retries, public.archive_multipart_scans TO notesapp_app;
 --> statement-breakpoint

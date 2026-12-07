@@ -30,6 +30,7 @@ export type PendingUpload = {
 export type MultipartCursor = {
   readonly keyMarker: string;
   readonly uploadIdMarker: string | null;
+  readonly clientOrder?: true;
 };
 
 export type MultipartSession = {
@@ -204,6 +205,11 @@ export type ObjectStore = {
    * states, and asks the bucket in between.
    */
   probe(): Promise<boolean>;
+
+  /** Whether the store permits listing the bucket's open multipart uploads. */
+  probeMultipartListing?(
+    signal: AbortSignal,
+  ): Promise<'ok' | 'denied' | 'unavailable'>;
 
   /**
    * The bytes that the store can still take, or `null` when the store states

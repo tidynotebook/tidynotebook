@@ -536,13 +536,17 @@ await test('scheduled object cleanup reclaims a file detached by an interrupted 
   syncBuiltinESMExports();
 
   const now = new Date();
+  await fs.writeFile(
+    join(trash, `${now.getTime()}-${randomUUID()}`),
+    'old detached archive',
+  );
   assert.deepEqual(await removeStaleObjects(store, now, true), {
     objects: 0,
     uploads: 0,
   });
   const later = new Date(now.getTime() + stagingLifetimeMs + 1_000);
   assert.deepEqual(await removeStaleObjects(store, later, true), {
-    objects: 1,
+    objects: 2,
     uploads: 0,
   });
   assert.deepEqual(await fs.readdir(trash), []);

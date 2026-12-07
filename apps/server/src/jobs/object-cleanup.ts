@@ -318,6 +318,7 @@ export async function recoverArchiveMultiparts(
         : {
             keyMarker: scan.keyMarker,
             uploadIdMarker: scan.uploadIdMarker,
+            ...(scan.clientOrder ? { clientOrder: true as const } : {}),
           };
     const page = await objects.listArchiveMultipartPage?.(cursor, signal);
     await queue.savePage(

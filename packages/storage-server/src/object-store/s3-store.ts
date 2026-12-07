@@ -52,8 +52,13 @@ import {
   probeKey,
   uploadMarkerSuffix,
 } from './keys.ts';
-import { createWriteProbe } from './write-probe.ts';
+import {
+  createWriteProbe,
+  failedWriteCheckMs,
+  writeCheckMs,
+} from './write-probe.ts';
 import type {
+  MultipartCursor,
   MultipartSession,
   ObjectStore,
   PendingUpload,
@@ -103,6 +108,57 @@ export type S3StoreSettings = {
 
 /** The most keys that one call of DeleteObjects takes. */
 const deleteBatch = 1000;
+const multipartPageSize = 32;
+
+function multipartOrder(
+  left: MultipartSession,
+  right: MultipartSession,
+): number {
+  if (left.key !== right.key) return left.key < right.key ? -1 : 1;
+  if (left.sessionId === right.sessionId) return 0;
+  return left.sessionId < right.sessionId ? -1 : 1;
+}
+
+function localMultipartPage(
+  sessions: Iterable<MultipartSession>,
+  cursor: MultipartCursor | null,
+) {
+  const after =
+    cursor === null
+      ? undefined
+      : {
+          key: cursor.keyMarker,
+          sessionId: cursor.uploadIdMarker ?? '',
+        };
+  const sorted: MultipartSession[] = [];
+  for (const session of sessions) {
+    if (after && multipartOrder(session, after) <= 0) continue;
+    const last = sorted.at(-1);
+    if (
+      last &&
+      sorted.length > multipartPageSize &&
+      multipartOrder(session, last) >= 0
+    )
+      continue;
+    const index = sorted.findIndex((item) => multipartOrder(session, item) < 0);
+    if (index >= 0) sorted.splice(index, 0, session);
+    else if (sorted.length <= multipartPageSize) sorted.push(session);
+    if (sorted.length > multipartPageSize + 1) sorted.pop();
+  }
+  if (sorted.length <= multipartPageSize)
+    return { sessions: sorted, next: null };
+  sorted.pop();
+  const last = sorted.at(-1);
+  if (!last) throw new Error('The multipart page has no last session.');
+  return {
+    sessions: sorted,
+    next: {
+      keyMarker: last.key,
+      uploadIdMarker: last.sessionId,
+      clientOrder: true as const,
+    },
+  };
+}
 
 /** A logger of the client that writes nothing. */
 const silentLogger = {
@@ -270,6 +326,37 @@ export function openS3ObjectStore(
     { step: 'initialize', name: 'notesappCountCalls' },
   );
   const Bucket = settings.bucket;
+  let multipartCheck:
+    | {
+        readonly result: 'ok' | 'denied';
+        readonly until: number;
+      }
+    | undefined;
+  let checkingMultipart: Promise<'ok' | 'denied' | 'unavailable'> | undefined;
+  async function checkMultipartListing(signal: AbortSignal) {
+    try {
+      await client.send(
+        new ListMultipartUploadsCommand({ Bucket, MaxUploads: 1 }),
+        { abortSignal: signal },
+      );
+      multipartCheck = {
+        result: 'ok',
+        until: performance.now() + writeCheckMs,
+      };
+      return 'ok';
+    } catch (error) {
+      if (
+        !(error instanceof S3ServiceException) ||
+        error.$metadata.httpStatusCode !== 403
+      )
+        return 'unavailable';
+      multipartCheck = {
+        result: 'denied',
+        until: performance.now() + failedWriteCheckMs,
+      };
+      return 'denied';
+    }
+  }
   // One probe key for each process, so a probe object that a stop left
   // behind is one small object at most.
   const probeObject = probeKey(randomUUID());
@@ -771,26 +858,49 @@ export function openS3ObjectStore(
         new ListMultipartUploadsCommand({
           Bucket,
           Prefix: key === undefined ? undefined : checkedKey(key),
-          KeyMarker: cursor?.keyMarker,
-          UploadIdMarker: cursor?.uploadIdMarker ?? undefined,
-          MaxUploads: 32,
+          KeyMarker: cursor?.clientOrder ? undefined : cursor?.keyMarker,
+          UploadIdMarker: cursor?.clientOrder
+            ? undefined
+            : (cursor?.uploadIdMarker ?? undefined),
+          MaxUploads: multipartPageSize,
         }),
         { abortSignal: signal },
       );
-      const sessions: MultipartSession[] = [];
-      for (const upload of page.Uploads ?? []) {
-        if (
-          upload.Key &&
-          upload.UploadId &&
-          (key === undefined
-            ? importIntakeFromKey(upload.Key)
-            : upload.Key === key)
-        )
-          sessions.push({ key: upload.Key, sessionId: upload.UploadId });
+      const uploads = page.Uploads ?? [];
+      function* archiveSessions(limit: number): Iterable<MultipartSession> {
+        for (const [index, upload] of uploads.entries()) {
+          if (index >= limit) break;
+          signal.throwIfAborted();
+          if (
+            upload.Key &&
+            upload.UploadId &&
+            (key === undefined
+              ? importIntakeFromKey(upload.Key)
+              : upload.Key === key)
+          )
+            yield { key: upload.Key, sessionId: upload.UploadId };
+        }
       }
+      // Bucket-wide MinIO listings can ignore both the requested limit and
+      // the markers. Keep only one page in a stable order on those servers.
+      if (
+        cursor?.clientOrder ||
+        (!page.IsTruncated && uploads.length > multipartPageSize)
+      )
+        return localMultipartPage(archiveSessions(Infinity), cursor);
+      const sessions = [...archiveSessions(multipartPageSize)];
+      const overflow = uploads.length > multipartPageSize;
+      const last = uploads[multipartPageSize - 1];
+      if (overflow && last?.Key && last.UploadId)
+        return {
+          sessions,
+          next: { keyMarker: last.Key, uploadIdMarker: last.UploadId },
+        };
       if (!page.IsTruncated) return { sessions, next: null };
-      const keyMarker = page.NextKeyMarker;
-      const uploadIdMarker = page.NextUploadIdMarker ?? null;
+      const keyMarker = page.NextKeyMarker || key;
+      const uploadIdMarker =
+        page.NextUploadIdMarker ||
+        (key === undefined ? null : (sessions.at(-1)?.sessionId ?? null));
       if (
         !keyMarker ||
         (keyMarker === cursor?.keyMarker &&
@@ -813,6 +923,15 @@ export function openS3ObjectStore(
     lastUploadPartActivity,
 
     probe,
+
+    probeMultipartListing(signal) {
+      if (multipartCheck && performance.now() < multipartCheck.until)
+        return Promise.resolve(multipartCheck.result);
+      checkingMultipart ??= checkMultipartListing(signal).finally(() => {
+        checkingMultipart = undefined;
+      });
+      return checkingMultipart;
+    },
 
     room() {
       return Promise.resolve(null);

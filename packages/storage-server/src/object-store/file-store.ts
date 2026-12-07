@@ -99,7 +99,8 @@ export function openFileObjectStore(
   const uploads = join(root, 'uploads');
   const completedUploads = join(root, 'completed-uploads');
   const archiveTrash = join(root, 'archive-trash');
-  const detachedName = /^(\d+)-[a-zA-Z0-9]{6}$/;
+  const detachedName =
+    /^(\d+)-(?:[a-zA-Z0-9]{6}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
 
   function pathOf(key: string): string {
     if (!isObjectKey(key))

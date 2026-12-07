@@ -7,6 +7,11 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Operator changes
+
+- Apply migration `0072` to reach schema 73 before starting the new Core replicas. Core v0.35.10 can continue to serve on schema 73 during the rollout. To roll back, redeploy the v0.35.10 image and leave the database on schema 73. ([PR 849](https://github.com/tidynotebook/tidynotebook/pull/849))
+- Grant the Core S3 credentials `s3:ListBucketMultipartUploads` on the configured bucket. The readiness check reports when this permission is missing. ([PR 849](https://github.com/tidynotebook/tidynotebook/pull/849))
+
 ## 0.35.10 - 2026-12-07
 
 ### Fixed
