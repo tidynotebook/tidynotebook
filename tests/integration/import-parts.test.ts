@@ -79,9 +79,8 @@ import {
 } from './support/database.ts';
 import { firstSave } from './support/documents.ts';
 import {
-  requireSetup,
   setupDiagnostics,
-  setupStep,
+  setupRequest,
   signInForSetup,
 } from './support/session.ts';
 import { startTestServer } from './support/server.ts';
@@ -98,8 +97,13 @@ function readProperty(value: unknown, key: string): unknown {
   return Object.fromEntries(Object.entries(value))[key];
 }
 
+// Each resource registers its cleanup as it opens, so a setup that fails
+// still drops the database and removes the storage directory.
+await using cleanup = new AsyncDisposableStack();
 const database = await createDisposableDatabase();
+cleanup.defer(() => database.destroy());
 const storageRoot = await mkdtemp(join(tmpdir(), 'notesapp-import-parts-'));
+cleanup.defer(() => rm(storageRoot, { recursive: true, force: true }));
 
 /** The room that the store states, which each test sets. */
 let statedRoom = Number.MAX_SAFE_INTEGER;
@@ -111,18 +115,22 @@ const objects: ObjectStore = {
 };
 
 const identity = openIdentityStore(database.runtimeUrl);
+cleanup.defer(() => identity.close());
 const content = openWorkspaceStore(
   database.runtimeUrl,
   createDocumentService(),
   { poolSize: 4 },
 );
+cleanup.defer(() => content.close());
 const attachments = openAttachmentStore(database.runtimeUrl, objects, {
   poolSize: 4,
 });
+cleanup.defer(() => attachments.close());
 const coordination = openCoordination(database.runtimeUrl, {
   poolSize: 2,
   archiveInactivityCleanup: true,
 });
+cleanup.defer(() => coordination.close());
 const environment: Record<string, string> = {
   NOTESAPP_ORIGIN: 'http://127.0.0.1',
   NOTESAPP_DATABASE_URL: database.runtimeUrl,
@@ -137,11 +145,13 @@ const environment: Record<string, string> = {
 };
 const config = loadServerConfig(environment);
 const authPool = createAuthPool(config);
+cleanup.defer(() => authPool.end());
 const auth = await createAuth(
   config,
   { mail: null, sessionAllowed: sessionAllowedBy(identity) },
   authPool,
 );
+cleanup.defer(() => auth.close());
 const adapter = createIdentityAdapter({
   auth: auth.auth,
   identity,
@@ -159,16 +169,15 @@ const server = await startTestServer({
   identity: adapter.resolver,
   protocols: [createAuthProtocol(config, auth.auth)],
 });
+cleanup.defer(() => server.close());
 configureClient(server.baseUrl, undefined);
 
-await setupStep('bootstrap', () =>
-  bootstrapOwner({
-    config,
-    email: 'parts-owner@notes.invalid',
-    name: 'PartsOwner',
-    password: 'a-strong-parts-password',
-  }),
-);
+await bootstrapOwner({
+  config,
+  email: 'parts-owner@notes.invalid',
+  name: 'PartsOwner',
+  password: 'a-strong-parts-password',
+});
 const headers = {
   origin: 'http://127.0.0.1',
   cookie: await signInForSetup({
@@ -176,18 +185,16 @@ const headers = {
     password: 'a-strong-parts-password',
   }),
 };
-const account = await setupStep('account', () => getAccount({ headers }));
-requireSetup('account', account);
-const workspaces = await setupStep('workspaces', () =>
+const account = await setupRequest('account', () => getAccount({ headers }));
+const accountId = account.data?.accountId ?? '';
+if (accountId === '')
+  throw new Error('Integration setup failed at account: no account ID.');
+const workspaces = await setupRequest('workspaces', () =>
   listWorkspaces({ headers }),
 );
-requireSetup('workspaces', workspaces);
-const accountId = account.data?.accountId ?? '';
 const workspaceId = workspaces.data?.workspaces[0]?.workspaceId ?? '';
-if (accountId === '' || workspaceId === '')
-  throw new Error(
-    'Integration setup: the owner has no account or no workspace.',
-  );
+if (workspaceId === '')
+  throw new Error('Integration setup failed at workspaces: no workspace.');
 
 /** Starts an import of `size` bytes, and answers the generated answer. */
 function start(size: number, scope = workspaceId) {
@@ -4234,14 +4241,3 @@ await test('a writable repeatable-read transaction can take the archive fence', 
   );
   assert.equal(seen, 'owner');
 });
-
-// Teardown
-await server.close();
-await auth.close();
-await authPool.end();
-await attachments.close();
-await coordination.close();
-await content.close();
-await identity.close();
-await rm(storageRoot, { recursive: true, force: true });
-await database.destroy();

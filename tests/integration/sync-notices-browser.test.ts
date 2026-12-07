@@ -50,7 +50,7 @@ import {
 import { createDisposableDatabase, openSession } from './support/database.ts';
 import { firstSave } from './support/documents.ts';
 import { socketClassWith } from './support/notices.ts';
-import { requireSetup, signInForSetup } from './support/session.ts';
+import { setupRequest, signInForSetup } from './support/session.ts';
 
 function responseOf(response: Response | undefined): Response {
   if (response === undefined)
@@ -135,16 +135,16 @@ const cookie = await signInForSetup({
   origin,
 });
 const headers = { origin, cookie };
-const account = await getAccount({ headers });
-requireSetup('account', account);
-const workspaces = await listWorkspaces({ headers });
-requireSetup('workspaces', workspaces);
+const account = await setupRequest('account', () => getAccount({ headers }));
 const accountId = account.data?.accountId ?? '';
+if (accountId === '')
+  throw new Error('Integration setup failed at account: no account ID.');
+const workspaces = await setupRequest('workspaces', () =>
+  listWorkspaces({ headers }),
+);
 const workspaceId = workspaces.data?.workspaces[0]?.workspaceId ?? '';
-if (accountId === '' || workspaceId === '')
-  throw new Error(
-    'Integration setup: the owner has no account or no workspace.',
-  );
+if (workspaceId === '')
+  throw new Error('Integration setup failed at workspaces: no workspace.');
 
 /** One device: its store, lease keeper, coordinator and engine. */
 type Device = {
