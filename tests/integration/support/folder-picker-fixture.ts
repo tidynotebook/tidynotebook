@@ -72,6 +72,10 @@ export function useDailyNotes() {
   };
 }
 
+export function useAccountZone() {
+  return null;
+}
+
 export function today() {
   return { year: 2026, month: 10, day: 27 };
 }

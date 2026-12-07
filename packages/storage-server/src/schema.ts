@@ -1646,6 +1646,7 @@ export const accountAuditEvents = pgTable(
  * the registry is browser code. `spell_check` states whether the editor asks
  * the browser to check the spelling of a note (record 0103). Its default is
  * `defaultSpellCheck` of `@notesapp/core`, which SQL cannot read.
+ * `start_view` is null until the person chooses the page that opens first.
  */
 /**
  * The legal documents that one account accepted (record 0120): the version
@@ -1664,26 +1665,36 @@ export const accountConsents = pgTable('account_consents', {
     .defaultNow(),
 });
 
-export const accountPreferences = pgTable('account_preferences', {
-  accountId: uuid('account_id')
-    .primaryKey()
-    .references(() => accounts.id),
-  timeZone: text('time_zone'),
-  timeZoneAutomatic: boolean('time_zone_automatic').notNull().default(true),
-  taskPreferenceVersion: integer('task_preference_version')
-    .notNull()
-    .default(0),
-  taskShowName: boolean('task_show_name').notNull().default(true),
-  taskAllWorkspaces: boolean('task_all_workspaces').notNull().default(false),
-  taskListSorts: jsonb('task_list_sorts').notNull().default({}),
-  automaticReminderMinutes: integer('automatic_reminder_minutes').default(0),
-  theme: text('theme').notNull().default('system'),
-  themeFamily: text('theme_family').notNull().default('default'),
-  spellCheck: boolean('spell_check').notNull().default(true),
-  updatedAt: timestamp('updated_at', { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+export const accountPreferences = pgTable(
+  'account_preferences',
+  {
+    accountId: uuid('account_id')
+      .primaryKey()
+      .references(() => accounts.id),
+    timeZone: text('time_zone'),
+    timeZoneAutomatic: boolean('time_zone_automatic').notNull().default(true),
+    taskPreferenceVersion: integer('task_preference_version')
+      .notNull()
+      .default(0),
+    taskShowName: boolean('task_show_name').notNull().default(true),
+    taskAllWorkspaces: boolean('task_all_workspaces').notNull().default(false),
+    taskListSorts: jsonb('task_list_sorts').notNull().default({}),
+    automaticReminderMinutes: integer('automatic_reminder_minutes').default(0),
+    theme: text('theme').notNull().default('system'),
+    themeFamily: text('theme_family').notNull().default('default'),
+    spellCheck: boolean('spell_check').notNull().default(true),
+    startView: text('start_view'),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check(
+      'account_preferences_start_view_check',
+      sql`${table.startView} IN ('tasks', 'daily-note', 'notes')`,
+    ),
+  ],
+);
 
 /**
  * The themes that one account imported (record 0143).

@@ -18270,6 +18270,18 @@
               "$ref": "#/components/schemas/ImportedTheme"
             }
           },
+          "startView": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StartView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "readOnly": true,
+            "description": "The stored start view of the account. Null means no choice yet: the client opens the daily note when the old daily note setting of the workspace asks for it, and Today otherwise."
+          },
           "tasks": {
             "allOf": [
               {
@@ -18306,6 +18318,14 @@
           "spellCheck": {
             "type": "boolean",
             "description": "Whether the editor checks the spelling of a note."
+          },
+          "startView": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StartView"
+              }
+            ],
+            "description": "The start view to store."
           },
           "tasks": {
             "oneOf": [
@@ -20028,6 +20048,15 @@
             "maximum": 500
           }
         }
+      },
+      "StartView": {
+        "type": "string",
+        "description": "The page that opens when the app opens. The value tasks opens Today, daily-note opens the daily note of today, and notes opens All notes.",
+        "enum": [
+          "tasks",
+          "daily-note",
+          "notes"
+        ]
       },
       "StartWorkspaceImportInput": {
         "type": "object",

@@ -19,6 +19,7 @@ import {
   type DailyNoteLayout,
   type DailyNoteLayoutProblem,
   type DailyNoteSettings,
+  type StartView,
 } from '@notesapp/core';
 import type { CalendarMonth } from './calendar-month.ts';
 import { cachedObject } from './member-settings.ts';
@@ -126,6 +127,87 @@ export function opensTodayAtStart(input: {
   readonly stillOnStart: boolean;
 }): boolean {
   return input.openOnStart && input.startedOnNoteList && input.stillOnStart;
+}
+
+/** The path inside a workspace that opens first for a start view. */
+export function startPath(startView: StartView | null | undefined): string {
+  return startView === 'notes' || startView === 'daily-note'
+    ? '/'
+    : '/tasks/today';
+}
+
+/**
+ * Whether the start opens the note of today. An account that never chose a
+ * start view follows the older daily note setting of the workspace.
+ */
+export function startOpensDailyNote(
+  startView: StartView | null | undefined,
+  workspaceOpenOnStart: boolean,
+): boolean {
+  return (
+    startView === 'daily-note' || (startView == null && workspaceOpenOnStart)
+  );
+}
+
+/**
+ * The start view in force: the choice of the account, or before one, what the
+ * older daily note switch of the workspace opens.
+ */
+export function effectiveStartView(
+  startView: StartView | null | undefined,
+  workspaceOpenOnStart: boolean,
+): StartView {
+  return (
+    startView ??
+    (startOpensDailyNote(null, workspaceOpenOnStart) ? 'daily-note' : 'tasks')
+  );
+}
+
+/**
+ * Marks the history entry of an application launch. The value changes with
+ * each page load, so a reload of that entry is not a launch again.
+ */
+export const applicationLaunch = Math.random().toString(36).slice(2);
+
+/** Whether a history state marks the launch of this page load. */
+export function isApplicationLaunch(state: unknown): boolean {
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    'applicationStart' in state &&
+    state.applicationStart === applicationLaunch
+  );
+}
+
+/** Whether an address that names no workspace opens the start view. */
+export function opensStartView(address: {
+  readonly pathname: string;
+  readonly search: string;
+  readonly hash: string;
+}): boolean {
+  return (
+    address.pathname === '/' && address.search === '' && address.hash === ''
+  );
+}
+
+/**
+ * Whether the first page is a bare launch on the note list, where the note
+ * of today may open. An address with a search or a hash is a deep link, and a
+ * direct link to a page is not a launch.
+ */
+export function launchedOnNoteList(first: {
+  readonly page: string | null;
+  readonly pathname: string;
+  readonly search: string;
+  readonly hash: string;
+  readonly applicationStart: boolean;
+}): boolean {
+  return (
+    first.applicationStart &&
+    first.search === '' &&
+    first.hash === '' &&
+    (first.page === 'notes' || first.pathname.endsWith('/tasks/today'))
+  );
 }
 
 /** The name of the daily note settings in their browser settings key. */

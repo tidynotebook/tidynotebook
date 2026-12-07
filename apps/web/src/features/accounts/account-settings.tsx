@@ -29,6 +29,7 @@ import {
   ComputerIcon,
   BellIcon,
   TaskListIcon,
+  SettingsIcon,
   Dialog,
   DialogBody,
   DialogClose,
@@ -148,6 +149,7 @@ import {
   NotificationPrivacy,
 } from './notification-settings.tsx';
 import { TaskSettings } from './task-settings.tsx';
+import { GeneralSettings } from './general-settings.tsx';
 import { ThemeSettings } from './theme-settings.tsx';
 import {
   sectionOf,
@@ -172,6 +174,7 @@ function settingsSection(key: SettingsSectionKey): PageSection {
 
 /** The icon of each page in the modal sidebar. */
 const pageIcons: Readonly<Record<SettingsPagePath, ReactNode>> = {
+  general: <SettingsIcon />,
   appearance: <PaletteIcon />,
   tasks: <TaskListIcon />,
   notifications: <BellIcon />,
@@ -929,10 +932,11 @@ export function SettingsModal({
   // Each section renders in the order of the page, and the type holds one
   // body for each name of the list (decision 0137).
   const sectionBodies: Record<SettingsSectionKey, ReactNode> = {
+    'start-view': <GeneralSettings />,
+    'task-time-zone': null,
     appearance: <ThemeSettings />,
     'task-lists': <TaskSettings />,
     'task-reminders': null,
-    'task-time-zone': null,
     'notification-channels': <NotificationSettings />,
     'notification-privacy': <NotificationPrivacy />,
     spelling: <SpellCheckSettings />,

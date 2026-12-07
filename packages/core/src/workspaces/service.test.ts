@@ -182,6 +182,7 @@ function createFakeStore(): FakeStore {
             themeFamily: 'tokyo-night',
             tasks: defaultTaskPreferences,
             spellCheck: defaultSpellCheck,
+            startView: null,
           },
         ),
       savePreferences: (value: Preferences) => {
@@ -200,6 +201,7 @@ function createFakeStore(): FakeStore {
             themeFamily: 'tokyo-night',
             tasks: defaultTaskPreferences,
             spellCheck: defaultSpellCheck,
+            startView: null,
           }),
           themes: [...(themes.get(actor.accountId) ?? [])],
         });
@@ -446,6 +448,7 @@ await test('an appearance outside the union is rejected', async () => {
     themeFamily: 'nord',
     tasks: defaultTaskPreferences,
     spellCheck: true,
+    startView: null,
   });
 });
 
@@ -460,6 +463,7 @@ await test('a change keeps every setting that it does not name', async () => {
     themeFamily: 'tokyo-night',
     tasks: defaultTaskPreferences,
     spellCheck: false,
+    startView: null,
   });
   // A theme write that does not know the spell check leaves it off.
   const theme = await updatePreferences(store, actorFor(alice), {
@@ -472,6 +476,7 @@ await test('a change keeps every setting that it does not name', async () => {
     themeFamily: 'nord',
     tasks: defaultTaskPreferences,
     spellCheck: false,
+    startView: null,
   });
   const on = await updatePreferences(store, actorFor(alice), {
     spellCheck: true,
@@ -482,7 +487,27 @@ await test('a change keeps every setting that it does not name', async () => {
     themeFamily: 'nord',
     tasks: defaultTaskPreferences,
     spellCheck: true,
+    startView: null,
   });
+});
+
+await test('a start view is stored and an unknown one is refused', async () => {
+  const store = createFakeStore();
+  const bad = await updatePreferences(store, actorFor(alice), {
+    startView: 'calendar',
+  });
+  assert.equal(bad.ok ? '' : bad.error.code, 'forbidden');
+  assert.equal(store.preferences.get(alice), undefined);
+  const chosen = await updatePreferences(store, actorFor(alice), {
+    startView: 'daily-note',
+  });
+  assert.equal(chosen.ok, true);
+  assert.equal(store.preferences.get(alice)?.startView, 'daily-note');
+  const theme = await updatePreferences(store, actorFor(alice), {
+    appearance: 'dark',
+  });
+  assert.equal(theme.ok, true);
+  assert.equal(store.preferences.get(alice)?.startView, 'daily-note');
 });
 
 await test('a refused member stores no other member', async () => {
@@ -720,6 +745,7 @@ await test('a setting names an imported theme only while the account holds it', 
     themeFamily: 'default',
     tasks: defaultTaskPreferences,
     spellCheck: true,
+    startView: null,
   });
   const stale = await updatePreferences(store, actorFor(alice), {
     appearance: 'dark',
