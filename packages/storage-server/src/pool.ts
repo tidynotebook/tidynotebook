@@ -29,11 +29,14 @@ import {
   type ServerQueryLimits,
 } from './database-workloads.ts';
 import {
+  checkoutOutcome,
   poolObserver,
   queryFaultKind,
   queryVerb,
+  recordCheckout,
   trackPool,
   untrackPool,
+  type CheckoutOutcome,
   type PoolName,
 } from './pool-observer.ts';
 
@@ -464,6 +467,7 @@ type ClientConnectCallback = Parameters<pg.Client['connect']>[0];
 class ClosingPool extends pg.Pool {
   readonly #open = new Set<pg.PoolClient>();
   readonly #name: PoolName;
+  readonly #max: number;
 
   constructor(config: DatabasePoolConfig) {
     const options: DatabasePoolConfig = {
@@ -490,7 +494,8 @@ class ClosingPool extends pg.Pool {
     };
     super(options);
     this.#name = config.poolName ?? 'other';
-    trackPool(this, this.#name, config.max ?? 10);
+    this.#max = config.max ?? 10;
+    trackPool(this, this.#name, this.#max);
     // The pool has already dropped the client, and the next checkout opens a
     // new one. A query that needs the database reports its own failure, so
     // nothing is lost here.
@@ -517,8 +522,11 @@ class ClosingPool extends pg.Pool {
   override connect(callback: ConnectCallback): void;
   override connect(callback?: ConnectCallback): Promise<pg.PoolClient> | void {
     const started = performance.now();
-    const report = (outcome: 'ok' | 'failed'): void => {
-      poolObserver().checkout(this.#name, performance.now() - started, outcome);
+    const queued = this.idleCount === 0 && this.totalCount >= this.#max;
+    const report = (outcome: CheckoutOutcome): void => {
+      const waitMs = performance.now() - started;
+      recordCheckout(this.#name, waitMs, outcome, queued);
+      poolObserver().checkout(this.#name, waitMs, outcome);
     };
     if (callback === undefined)
       return super.connect().then(
@@ -527,13 +535,13 @@ class ClosingPool extends pg.Pool {
           return client;
         },
         (error: unknown) => {
-          report('failed');
+          report(checkoutOutcome(error));
           if (error instanceof Error) checkoutFailures.add(error);
           throw error;
         },
       );
     super.connect((error, client, release) => {
-      report(error instanceof Error ? 'failed' : 'ok');
+      report(error instanceof Error ? checkoutOutcome(error) : 'ok');
       if (error instanceof Error) checkoutFailures.add(error);
       callback(error, client, release);
     });

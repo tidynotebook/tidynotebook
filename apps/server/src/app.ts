@@ -480,10 +480,11 @@ export async function createAppWithHandlers(
   // Only a fault becomes a record. A query that succeeds writes nothing.
   setPoolObserver({
     checkout: (pool, waitMs, outcome) => {
-      if (outcome === 'failed')
+      if (outcome !== 'ok')
         logger.emit('database.checkout_failed', {
           pool,
           waitMs: Math.round(waitMs),
+          cause: outcome,
         });
     },
     queryStart: (pool) => (fault) => {

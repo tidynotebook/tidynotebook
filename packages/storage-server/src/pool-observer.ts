@@ -61,13 +61,31 @@ export type QueryVerb =
   | 'lock'
   | 'other';
 
+/**
+ * How one checkout ended. A queue timeout waited for a free client of a full
+ * pool. A connect timeout or error happened while a new client connected.
+ */
+export type CheckoutOutcome =
+  'ok' | 'queue_timeout' | 'connect_timeout' | 'connect_error';
+
+/** The checkouts of one pool name since the last read of the window. */
+export type CheckoutWindow = {
+  readonly name: PoolName;
+  readonly checkouts: number;
+  /** Checkouts that found the pool full, with no idle client. */
+  readonly queued: number;
+  readonly waitTotalMs: number;
+  readonly waitMaxMs: number;
+  readonly failures: number;
+};
+
 /** The receiver of every pool report. */
 export type PoolObserver = {
-  /** One checkout waited this long for a client, or failed. */
+  /** One checkout waited this long for a client, and ended so. */
   readonly checkout: (
     pool: PoolName,
     waitMs: number,
-    outcome: 'ok' | 'failed',
+    outcome: CheckoutOutcome,
   ) => void;
   /**
    * One query starts. The returned function is called once when it ends,
@@ -119,6 +137,55 @@ export function poolStats(): readonly PoolStats[] {
     idle: pool.idleCount,
     waiting: pool.waitingCount,
   }));
+}
+
+type MutableWindow = {
+  -readonly [Key in keyof CheckoutWindow]: CheckoutWindow[Key];
+};
+
+const windows = new Map<PoolName, MutableWindow>();
+
+/** Adds one checkout to the window of its pool name. */
+export function recordCheckout(
+  name: PoolName,
+  waitMs: number,
+  outcome: CheckoutOutcome,
+  queued: boolean,
+): void {
+  const window = windows.get(name) ?? {
+    name,
+    checkouts: 0,
+    queued: 0,
+    waitTotalMs: 0,
+    waitMaxMs: 0,
+    failures: 0,
+  };
+  window.checkouts += 1;
+  if (queued) window.queued += 1;
+  if (outcome !== 'ok') window.failures += 1;
+  window.waitTotalMs += waitMs;
+  window.waitMaxMs = Math.max(window.waitMaxMs, waitMs);
+  windows.set(name, window);
+}
+
+/** The checkout window of each pool name, which this call starts again. */
+export function takeCheckoutWindows(): readonly CheckoutWindow[] {
+  const taken = [...windows.values()];
+  windows.clear();
+  return taken;
+}
+
+/**
+ * The outcome of one failed checkout. pg-pool names the two timeouts only in
+ * the error message, so the message is the one signal.
+ */
+export function checkoutOutcome(error: unknown): CheckoutOutcome {
+  const message = error instanceof Error ? error.message : '';
+  if (message === 'timeout exceeded when trying to connect')
+    return 'queue_timeout';
+  if (message === 'Connection terminated due to connection timeout')
+    return 'connect_timeout';
+  return 'connect_error';
 }
 
 const faultBySqlState: Readonly<Record<string, QueryFaultKind>> = {

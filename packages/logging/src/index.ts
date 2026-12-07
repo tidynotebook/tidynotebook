@@ -71,10 +71,14 @@ export type LogEventFields = {
     readonly pool: string;
     readonly kind: string;
   };
-  /** One checkout of a pooled connection failed after this wait. */
+  /**
+   * One checkout of a pooled connection failed after this wait. The cause
+   * is a queue timeout, a connect timeout or a connect error.
+   */
   readonly 'database.checkout_failed': {
     readonly pool: string;
     readonly waitMs: number;
+    readonly cause: string;
   };
   /** One run of a maintenance job completed. It feeds the job metrics. */
   readonly 'maintenance.completed': {
@@ -161,7 +165,10 @@ export const logEventCatalog = {
   'maintenance.failed': { level: 'error', fields: ['job'] },
   'maintenance.completed': { level: 'info', fields: ['job', 'durationMs'] },
   'database.query_failed': { level: 'warn', fields: ['pool', 'kind'] },
-  'database.checkout_failed': { level: 'warn', fields: ['pool', 'waitMs'] },
+  'database.checkout_failed': {
+    level: 'warn',
+    fields: ['pool', 'waitMs', 'cause'],
+  },
   'notifications.health': {
     level: 'info',
     fields: [

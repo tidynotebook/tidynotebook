@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createServer, type Socket } from 'node:net';
 import test from 'node:test';
 import { openPool } from './pool.ts';
 import {
+  checkoutOutcome,
   poolStats,
   queryFaultKind,
   queryVerb,
   setPoolObserver,
+  takeCheckoutWindows,
 } from './pool-observer.ts';
 
 await test('a query reports its first keyword and never its text', () => {
@@ -54,8 +58,17 @@ await test('an open pool reports its counts and a failed checkout', async () => 
       poolStats().find((stats) => stats.name === 'identity'),
       { name: 'identity', max: 3, total: 0, idle: 0, waiting: 0 },
     );
+    takeCheckoutWindows();
     await assert.rejects(pool.query('select 1'));
-    assert.deepEqual(checkouts, [{ pool: 'identity', outcome: 'failed' }]);
+    assert.deepEqual(checkouts, [
+      { pool: 'identity', outcome: 'connect_error' },
+    ]);
+    const [window] = takeCheckoutWindows();
+    assert.ok(window);
+    assert.equal(window.name, 'identity');
+    assert.equal(window.checkouts, 1);
+    assert.equal(window.queued, 0);
+    assert.equal(window.failures, 1);
   } finally {
     setPoolObserver(null);
     await pool.end();
@@ -64,4 +77,60 @@ await test('an open pool reports its counts and a failed checkout', async () => 
     poolStats().some((stats) => stats.name === 'identity'),
     false,
   );
+});
+
+await test('a full pool names a queue timeout apart from a connect timeout', async () => {
+  // A server that accepts a connection and never answers holds the one
+  // client in its startup, so the second checkout waits in the queue.
+  const sockets = new Set<Socket>();
+  const server = createServer((socket) => sockets.add(socket));
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  assert.ok(address !== null && typeof address === 'object');
+  const outcomes: string[] = [];
+  setPoolObserver({
+    checkout: (_pool, _waitMs, outcome) => outcomes.push(outcome),
+    queryStart: () => () => {},
+  });
+  const pool = openPool({
+    connectionString: `postgresql://nobody@127.0.0.1:${address.port}/none`,
+    poolName: 'coordination',
+    max: 1,
+    connectionTimeoutMillis: 300,
+  });
+  try {
+    takeCheckoutWindows();
+    const first = pool.connect();
+    const second = pool.connect();
+    await Promise.allSettled([first, second]);
+    assert.deepEqual(outcomes.toSorted(), ['connect_timeout', 'queue_timeout']);
+    const [window] = takeCheckoutWindows();
+    assert.ok(window);
+    assert.equal(window.checkouts, 2);
+    assert.equal(window.queued, 1);
+    assert.equal(window.failures, 2);
+    assert.ok(window.waitMaxMs >= 250);
+    assert.deepEqual(takeCheckoutWindows(), []);
+  } finally {
+    setPoolObserver(null);
+    await pool.end();
+    for (const socket of sockets) socket.destroy();
+    server.close();
+  }
+});
+
+await test('a checkout outcome reads the two pg-pool timeout messages', () => {
+  assert.equal(
+    checkoutOutcome(new Error('timeout exceeded when trying to connect')),
+    'queue_timeout',
+  );
+  assert.equal(
+    checkoutOutcome(
+      new Error('Connection terminated due to connection timeout'),
+    ),
+    'connect_timeout',
+  );
+  assert.equal(checkoutOutcome(new Error('ECONNREFUSED')), 'connect_error');
+  assert.equal(checkoutOutcome('x'), 'connect_error');
 });

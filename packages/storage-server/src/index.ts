@@ -11,6 +11,9 @@ export { openPool, poolSizes, processConnectionLimit } from './pool.ts';
 export {
   poolStats,
   setPoolObserver,
+  takeCheckoutWindows,
+  type CheckoutOutcome,
+  type CheckoutWindow,
   type PoolName,
   type PoolObserver,
   type PoolStats,
