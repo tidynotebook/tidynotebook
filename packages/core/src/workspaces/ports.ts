@@ -1,3 +1,4 @@
+import type { WorkspaceIcon } from './icon.ts';
 import type { AccountChannels } from '../tasks/channels.ts';
 import type {
   TaskPreferences,
@@ -120,6 +121,8 @@ export type WorkspaceSummary = {
   /** True for the workspace that was created with the account. */
   readonly personal: boolean;
   readonly memberCount?: number;
+  /** The custom mark, absent for the default. A reader then draws the default. */
+  readonly icon?: WorkspaceIcon;
 };
 
 export type WorkspaceBoundary = Pick<
@@ -231,8 +234,12 @@ export type AccountTransaction = {
  * and a content write of one workspace cannot interleave.
  */
 export type WorkspaceAdminTransaction = {
-  /** The name of the workspace and whether it is a personal one. */
-  describe(): Promise<{ name: string; personal: boolean } | null>;
+  /** The name, the personal flag and the custom mark of the workspace. */
+  describe(): Promise<{
+    name: string;
+    personal: boolean;
+    icon: WorkspaceIcon;
+  } | null>;
   /** The current role of one account, or `null` for a stranger. */
   role(accountId: string): Promise<Role | null>;
   /**
@@ -245,6 +252,8 @@ export type WorkspaceAdminTransaction = {
   accountWorkspaceCount(): Promise<number>;
   /** Renames the workspace. */
   rename(name: string): Promise<void>;
+  /** Stores the custom mark of the workspace. */
+  setIcon(icon: WorkspaceIcon): Promise<void>;
   /** Deletes the workspace and every record that belongs to it. */
   destroy(): Promise<void>;
   /**
