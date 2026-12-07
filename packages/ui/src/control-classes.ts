@@ -233,7 +233,7 @@ export function buttonClassName(
   const sizeClass = options.iconOnly
     ? `ui-icon-button ${iconSizes[options.iconSize ?? 'header']} p-0 ${compact && options.iconSize === 'row' ? 'fine:pl-1' : ''}`
     : size === 'segment'
-      ? 'min-w-0 px-1 py-field-block text-center coarse:py-touch-row'
+      ? 'min-w-0 px-2 py-field-block text-center coarse:py-touch-row'
       : field
         ? `${textPadding} py-1 coarse:py-touch-row`
         : `${compactSize ? 'h-compact-control' : 'h-control'} ${textPadding} coarse:h-touch-target coarse:min-w-touch-target`;

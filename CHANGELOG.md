@@ -12,6 +12,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Show a hint with **Add a channel** in the task details and beside **Automatic reminder** when a reminder has no notification channel that is on. The hint links to the guide, and you can close it.
 - Say in the Notifications settings when the browser blocks notifications from the site.
 
+### Fixed
+
+- Tidy the **Add reminder** popover: the two modes have equal width, each choice shows the time the reminder fires, the Custom fields share one row, and the buttons are compact.
+
 ## 0.35.11 - 2026-12-07
 
 ### Fixed

@@ -45,7 +45,7 @@ the app shows where to find it.
 ## Change a task
 
 Open its details to change the deadline or repeat rule. For a reminder, select
-**Add reminder**. Choose **Before the deadline** for a task that has a deadline
+**Add reminder**. Choose **Before deadline** for a task that has a deadline
 time, or **At a time** for one occurrence. You can add more than one reminder.
 
 Use **Move to Trash** in the task actions to remove a task from your lists.
