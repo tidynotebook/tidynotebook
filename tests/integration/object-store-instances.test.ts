@@ -193,28 +193,10 @@ await runMigrations({
   authPassword: testAuthPassword,
 });
 
-/** The two pairs: one on a shared directory, one on an S3 bucket. */
-const pairs = [
-  {
-    kind: 'filesystem',
-    one: await instance(environment(sharedRoot, {})),
-    two: await instance(environment(sharedRoot, {})),
-    store: fileStore,
-  },
-  {
-    kind: 's3',
-    one: await instance(
-      environment(await folder('replica-one'), bucket.environment),
-    ),
-    two: await instance(
-      environment(await folder('replica-two'), bucket.environment),
-    ),
-    store: bucket.store,
-  },
-] as const;
+const filesystem = await instance(environment(sharedRoot, {}));
 
 const signedIn = await signInWithPassword({
-  baseUrl: pairs[0].one.baseUrl,
+  baseUrl: filesystem.baseUrl,
   headers: { origin: 'http://127.0.0.1' },
   body: { email: ownerEmail, password: ownerPassword },
 });
@@ -296,7 +278,12 @@ async function holds(store: ObjectStore, key: string): Promise<boolean> {
   return (await store.size(key)) !== null;
 }
 
-for (const pair of pairs) {
+async function testPair(pair: {
+  readonly kind: ObjectStore['kind'];
+  readonly one: Awaited<ReturnType<typeof instance>>;
+  readonly two: Awaited<ReturnType<typeof instance>>;
+  readonly store: ObjectStore;
+}): Promise<void> {
   await test(`${pair.kind}: a new replica completes an upload staged on schema 70`, async () => {
     const importId = legacyImports[pair.kind];
     const answer = await completeWorkspaceImport({
@@ -752,6 +739,36 @@ for (const pair of pairs) {
   });
 }
 
+// The S3 cases need no connection from the filesystem replicas.
+try {
+  const peer = await instance(environment(sharedRoot, {}));
+  try {
+    await testPair({
+      kind: 'filesystem',
+      one: filesystem,
+      two: peer,
+      store: fileStore,
+    });
+  } finally {
+    await peer.app.close();
+  }
+} finally {
+  await filesystem.app.close();
+  fileStore.close();
+}
+
+const s3 = await instance(
+  environment(await folder('replica-one'), bucket.environment),
+);
+const s3Peer = await instance(
+  environment(await folder('replica-two'), bucket.environment),
+);
+try {
+  await testPair({ kind: 's3', one: s3, two: s3Peer, store: bucket.store });
+} finally {
+  await s3Peer.app.close();
+}
+
 await test('S3 readiness names missing permission to list multipart uploads', async (t) => {
   const send: unknown = Reflect.get(S3Client.prototype, 'send');
   assert.ok(typeof send === 'function');
@@ -988,7 +1005,7 @@ await test('a legacy completion refusal aborts multipart storage before deleting
 });
 
 await test('cancel aborts the recorded multipart session even when its S3 marker is gone', async () => {
-  const target = pairs[1].one;
+  const target = s3;
   const workspaceId = await newWorkspace(
     target.baseUrl,
     'Cancel without marker',
@@ -1024,7 +1041,7 @@ await test('cancel aborts the recorded multipart session even when its S3 marker
 
 for (const pendingAborts of [1, 2])
   await test(`legacy S3 cancellation confirms the session after ${pendingAborts} early acknowledgments`, async (t) => {
-    const target = pairs[1].one;
+    const target = s3;
     const workspaceId = await newWorkspace(
       target.baseUrl,
       'Legacy multipart cancellation',
@@ -1096,7 +1113,7 @@ for (const pendingAborts of [1, 2])
   });
 
 await test('a v0.35.10 worker cannot clear recovery for a first S3 part still in flight', async (t) => {
-  const target = pairs[1].one;
+  const target = s3;
   const workspaceId = await newWorkspace(
     target.baseUrl,
     'Mixed multipart cleanup',
@@ -1247,7 +1264,7 @@ await test('a v0.35.10 worker cannot clear recovery for a first S3 part still in
 });
 
 await test('a deleted workspace scan resumes for a former member and keeps other workspace uploads', async (t) => {
-  const target = pairs[1].one;
+  const target = s3;
   const workspaceId = randomUUID();
   const editorId = randomUUID();
   await provisionAccounts(database.migrationUrl, [editorId]);
@@ -1449,7 +1466,7 @@ await test(
       await schema.close();
     }
 
-    const upgraded = pairs[1].one.baseUrl;
+    const upgraded = s3.baseUrl;
     const workspaceId = await newWorkspace(
       baseUrl,
       'Core rollout compatibility',
@@ -1543,12 +1560,7 @@ await test(
   },
 );
 
-// Teardown
-for (const pair of pairs) {
-  await pair.one.app.close();
-  await pair.two.app.close();
-}
-pairs[0].store.close();
+await s3.app.close();
 await bucket.destroy();
 for (const path of folders) await rm(path, { recursive: true, force: true });
 await database.destroy();
