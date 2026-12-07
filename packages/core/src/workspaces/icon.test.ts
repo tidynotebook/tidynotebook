@@ -14,7 +14,7 @@ await test('the monogram of a name follows one rule for each kind of name', () =
     ['Personal', 'PR'],
     ['Tidy Notebook', 'TN'],
     ['tidy-notebook', 'TN'],
-    ['TidyNotebook', 'TN'],
+    ['QuickNotes', 'QN'],
     ['  my   work  ', 'MW'],
     ['Aiea', 'AI'],
     ['Q', 'Q'],

@@ -68,7 +68,7 @@ export function isWorkspaceIconColor(
  * The words of a name: runs of letters and digits.
  *
  * A change from a lower-case to an upper-case letter also starts a word, so
- * "TidyNotebook" has two words.
+ * "QuickNotes" has two words.
  */
 function wordsOf(name: string): string[] {
   return (
@@ -146,6 +146,20 @@ export function normalizeWorkspaceIconText(text: string): string | null {
   if (parts.length === 1 && emoji.test(value)) return value;
   if (parts.length > 2) return null;
   return parts.every((part) => letterOrDigit.test(part)) ? value : null;
+}
+
+/**
+ * The part of a summary that carries a custom mark.
+ *
+ * A workspace with no custom letters and no custom colour has no `icon`, so
+ * a response for it stays the same as before marks existed.
+ */
+export function customIconPart(icon: WorkspaceIcon | undefined): {
+  readonly icon?: WorkspaceIcon;
+} {
+  return icon === undefined || (icon.text === null && icon.color === null)
+    ? {}
+    : { icon };
 }
 
 /** The mark to draw for a workspace. */

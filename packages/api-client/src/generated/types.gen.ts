@@ -4160,7 +4160,7 @@ export type Workspace = {
      */
     readonly memberCount?: number;
     /**
-     * The custom mark of the workspace. A reader that gets no value draws the default mark.
+     * The custom mark of the workspace. The answer leaves it out when the workspace uses the default mark, and a reader then draws the default.
      */
     readonly icon?: WorkspaceIcon;
 };

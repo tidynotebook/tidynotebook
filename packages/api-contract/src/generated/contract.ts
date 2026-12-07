@@ -2913,7 +2913,7 @@ export const sharedDefinitions: JsonSchema = {
         }
       ],
       "readOnly": true,
-      "description": "The custom mark of the workspace. A reader that gets no value draws the default mark."
+      "description": "The custom mark of the workspace. The answer leaves it out when the workspace uses the default mark, and a reader then draws the default."
     },
     "Shared180": {
       "allOf": [

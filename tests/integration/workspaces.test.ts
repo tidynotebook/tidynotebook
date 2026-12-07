@@ -244,7 +244,7 @@ await test('the mark of a workspace is stored, listed and cleared under the runt
         )?.icon
       : undefined;
   };
-  assert.deepEqual(await listedIcon(), { text: null, color: null });
+  assert.equal(await listedIcon(), undefined);
 
   const stored = await updateWorkspaceIcon(store, actor, workspaceId, {
     text: 'RQ',
@@ -257,7 +257,7 @@ await test('the mark of a workspace is stored, listed and cleared under the runt
     text: null,
     color: null,
   });
-  assert.deepEqual(await listedIcon(), { text: null, color: null });
+  assert.equal(await listedIcon(), undefined);
 });
 
 await test('the database refuses a mark colour that is not a theme token', async () => {

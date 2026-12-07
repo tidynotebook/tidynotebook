@@ -502,10 +502,10 @@ export const workspaces = pgTable('workspaces', {
   name: text('name').notNull(),
   /** True for the workspace that was created together with its account. */
   personal: boolean('personal').notNull().default(false),
-  /** Custom letters of the workspace mark. Null shows the monogram of the name. */
-  iconText: text('icon_text'),
-  /** Colour of the workspace mark. Null shows the colour that the ID gives. */
-  iconColor: text('icon_color'),
+  // `icon_text` and `icon_color` (migration 0073) are read and written with
+  // SQL in `identity-store.ts`. They are not listed here, because Drizzle
+  // names every column in an insert, and upgrade tests provision a
+  // workspace on a database that has not reached that migration yet.
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
     .defaultNow(),

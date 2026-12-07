@@ -121,7 +121,7 @@ export type WorkspaceSummary = {
   /** True for the workspace that was created with the account. */
   readonly personal: boolean;
   readonly memberCount?: number;
-  /** The custom mark. A reader that has no value draws the default mark. */
+  /** The custom mark, absent for the default. A reader then draws the default. */
   readonly icon?: WorkspaceIcon;
 };
 

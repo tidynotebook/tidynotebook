@@ -400,6 +400,7 @@ export {
   updateWorkspaceIcon,
 } from './workspaces/service.ts';
 export {
+  customIconPart,
   defaultWorkspaceIconColor,
   isWorkspaceIconColor,
   normalizeWorkspaceIconText,

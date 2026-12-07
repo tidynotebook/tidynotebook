@@ -90,6 +90,7 @@ import {
   installationRoles,
   isTaskListSorts,
   isThemeFamilyId,
+  customIconPart,
   isWorkspaceIconColor,
   OperationalError,
   registrationPolicies,
@@ -730,7 +731,7 @@ export function openIdentityStore(
           personal: row.personal,
           role: asRole(row.role),
           ...(row.member_count > 1 ? { memberCount: row.member_count } : {}),
-          icon: storedIcon(row),
+          ...customIconPart(storedIcon(row)),
         }));
       },
 

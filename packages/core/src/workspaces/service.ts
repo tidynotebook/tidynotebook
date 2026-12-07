@@ -17,7 +17,7 @@ import { actionsForRole, authorize } from '../identity/actor.ts';
 import { fail, ok, type Result } from '../files/model.ts';
 import { pageSize } from '../files/read.ts';
 import { holdsFamily, settingsOf } from './themes.ts';
-import type { WorkspaceIcon } from './icon.ts';
+import { customIconPart, type WorkspaceIcon } from './icon.ts';
 import type {
   AccountOwnStanding,
   AccountSettings,
@@ -155,7 +155,7 @@ export function updateWorkspace(
       name,
       role: allowed.value,
       personal: described?.personal ?? false,
-      ...(described === null ? {} : { icon: described.icon }),
+      ...customIconPart(described?.icon),
     });
   });
 }
@@ -186,7 +186,7 @@ export function updateWorkspaceIcon(
       name: described.name,
       role: allowed.value,
       personal: described.personal,
-      icon: described.icon,
+      ...customIconPart(described.icon),
     });
   });
 }

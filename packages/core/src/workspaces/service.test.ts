@@ -348,10 +348,7 @@ await test('an owner or an admin stores the mark, and an editor cannot', async (
     text: null,
     color: null,
   });
-  assert.deepEqual(cleared.ok ? cleared.value.icon : null, {
-    text: null,
-    color: null,
-  });
+  assert.equal(cleared.ok ? cleared.value.icon : null, undefined);
 });
 
 await test('only the owner deletes a workspace', async () => {
