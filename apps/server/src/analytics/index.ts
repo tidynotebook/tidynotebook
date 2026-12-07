@@ -6,13 +6,11 @@ import {
   createAnalyticsRecorder,
   type Analytics,
   type ConsentRead,
-  type RecorderOptions,
 } from './recorder.ts';
 import { logSink, postHogSink, type JsonPost } from './sinks.ts';
 
 export type AnalyticsDependencies = {
   readonly allowed: ConsentRead;
-  readonly firstTimes?: RecorderOptions['firstTimes'];
   readonly logger: Logger;
   readonly post?: JsonPost;
 };
@@ -36,9 +34,6 @@ export function createAnalytics(
     idKey: config.idKey,
     sink,
     allowed: dependencies.allowed,
-    ...(dependencies.firstTimes === undefined
-      ? {}
-      : { firstTimes: dependencies.firstTimes }),
     logger: dependencies.logger,
   });
 }

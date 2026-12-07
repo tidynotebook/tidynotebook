@@ -20,6 +20,7 @@ properties:
       required:
         - id
         - at
+        - consent
         - name
         - properties
       properties:
@@ -37,8 +38,15 @@ properties:
           description: >-
             When the event happened, which the client gives with the id and
             keeps for every retry, so a replay on a later day carries the
-            same time. The server drops an event older than one day and uses
-            its own time for an event that is more than ten minutes ahead.
+            same time. The server sends this time unchanged, and drops an
+            event older than one day or more than ten minutes ahead.
+        consent:
+          type: string
+          maxLength: 64
+          description: >-
+            The `usageAnalyticsPeriod` of the preferences that the client saw
+            when it recorded the event. The server drops an event of another
+            period.
         name:
           type: string
           description: The catalog name of the event.

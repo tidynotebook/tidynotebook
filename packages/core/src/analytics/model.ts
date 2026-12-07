@@ -138,3 +138,14 @@ export function sizeBucket(bytes: number): SizeBucket {
   if (bytes < 10_000_000) return '<10MB';
   return '10MB+';
 }
+
+/**
+ * The opaque id of one consent period of an account. A period starts each
+ * time the account turns analytics on, and `sinceMs` is that start, or null
+ * for the period that ran from the start of the account. A browser sends the
+ * id that it saw with each event, so the server can drop an event of an
+ * earlier period.
+ */
+export function analyticsConsentPeriod(sinceMs: number | null): string {
+  return sinceMs === null ? 'initial' : `since-${String(sinceMs)}`;
+}

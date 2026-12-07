@@ -22,6 +22,10 @@ properties:
     description: >-
       Whether the account allows product analytics events. The server sends
       events only when its operator turns analytics on too.
+  startView:
+    allOf:
+      - $ref: './StartView.yaml'
+    description: The start view to store.
   tasks:
     oneOf:
       - $ref: './TaskPreferencesChange.yaml'

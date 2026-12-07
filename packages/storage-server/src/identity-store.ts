@@ -85,7 +85,9 @@ import {
   WorkspaceMemberLimitExceeded,
   accountStates,
   defaultSpellCheck,
+  analyticsConsentPeriod,
   defaultUsageAnalytics,
+  startViews,
   defaultTaskPreferences,
   importedFamilyOf,
   installationRoles,
@@ -110,7 +112,9 @@ import {
 import {
   openPool,
   poolSizes,
+  setQueryDeadline,
   setQueryWorkload,
+  withSignalClient,
   withWorkspaceLockAllowance,
 } from './pool.ts';
 import {
@@ -345,6 +349,8 @@ type PreferenceRow = {
   theme_family: string | null;
   spell_check: boolean | null;
   usage_analytics: boolean | null;
+  usage_analytics_since: Date | null;
+  start_view: string | null;
   time_zone: string | null;
   time_zone_automatic: boolean | null;
   automatic_reminder_minutes: number | null;
@@ -354,8 +360,8 @@ type PreferenceRow = {
   task_preference_version: number | null;
 };
 
-const preferenceColumns = `p.theme, p.theme_family, p.spell_check,
-  p.usage_analytics, p.time_zone,
+const preferenceColumns = `p.theme, p.theme_family, p.spell_check, p.start_view,
+  p.usage_analytics, p.usage_analytics_since, p.time_zone,
   p.time_zone_automatic, p.automatic_reminder_minutes, p.task_all_workspaces,
   p.task_list_sorts, p.task_show_name, p.task_preference_version`;
 
@@ -365,6 +371,10 @@ function storedPreferences(row: PreferenceRow | undefined): Preferences {
     themeFamily: asThemeFamily(row?.theme_family ?? defaultThemeFamily),
     spellCheck: row?.spell_check ?? defaultSpellCheck,
     usageAnalytics: row?.usage_analytics ?? defaultUsageAnalytics,
+    usageAnalyticsPeriod: analyticsConsentPeriod(
+      row?.usage_analytics_since?.getTime() ?? null,
+    ),
+    startView: startViews.find((view) => view === row?.start_view) ?? null,
     tasks:
       row?.task_preference_version == null
         ? defaultTaskPreferences
@@ -973,7 +983,7 @@ export function openIdentityStore(
           `update account_preferences set theme=$2, theme_family=$3, spell_check=$4,
             time_zone=$5, time_zone_automatic=$6, automatic_reminder_minutes=$7,
             task_all_workspaces=$8, task_show_name=$9, task_list_sorts=$10,
-            usage_analytics=$11, updated_at=now() where account_id=$1`,
+            start_view=$11, usage_analytics=$12, updated_at=now() where account_id=$1`,
           [
             accountId,
             preferences.appearance,
@@ -985,6 +995,7 @@ export function openIdentityStore(
             preferences.tasks.allWorkspaces,
             preferences.tasks.showTaskName,
             preferences.tasks.listSorts,
+            preferences.startView,
             preferences.usageAnalytics,
           ],
         );
@@ -1883,18 +1894,32 @@ export function openIdentityStore(
         1,
         Math.min(60_000, Math.round(options.timeoutMs ?? 10_000)),
       );
-      return inTransaction(null, null, async (client) => {
-        await client.query("select set_config('statement_timeout', $1, true)", [
-          `${String(timeoutMs)}ms`,
-        ]);
-        const rows = await client.query<{ id: string; since: Date | null }>(
-          'select id, since from notesapp_usage_analytics_allowed_accounts($1::uuid[])',
-          [[...accountIds]],
+      // The budget covers the checkout and the query. At its end the client
+      // is destroyed, so the database stops the query and the pool gets the
+      // slot back.
+      const expiresAt = performance.now() + timeoutMs;
+      try {
+        return await withSignalClient(
+          pool,
+          async (client) => {
+            await client.query(
+              'begin isolation level repeatable read read only',
+            );
+            await setQueryDeadline(client, expiresAt);
+            const rows = await client.query<{ id: string; since: Date | null }>(
+              'select id, since from notesapp_usage_analytics_allowed_accounts($1::uuid[])',
+              [[...accountIds]],
+            );
+            await client.query('commit');
+            return new Map(
+              rows.rows.map((row) => [row.id, row.since?.getTime() ?? null]),
+            );
+          },
+          AbortSignal.timeout(timeoutMs),
         );
-        return new Map(
-          rows.rows.map((row) => [row.id, row.since?.getTime() ?? null]),
-        );
-      });
+      } catch (error) {
+        throw operational(error);
+      }
     },
 
     operatorInvite(

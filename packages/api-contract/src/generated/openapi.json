@@ -13745,6 +13745,7 @@
               "required": [
                 "id",
                 "at",
+                "consent",
                 "name",
                 "properties"
               ],
@@ -13758,7 +13759,12 @@
                   "type": "string",
                   "format": "date-time",
                   "maxLength": 40,
-                  "description": "When the event happened, which the client gives with the id and keeps for every retry, so a replay on a later day carries the same time. The server drops an event older than one day and uses its own time for an event that is more than ten minutes ahead."
+                  "description": "When the event happened, which the client gives with the id and keeps for every retry, so a replay on a later day carries the same time. The server sends this time unchanged, and drops an event older than one day or more than ten minutes ahead."
+                },
+                "consent": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "description": "The `usageAnalyticsPeriod` of the preferences that the client saw when it recorded the event. The server drops an event of another period."
                 },
                 "name": {
                   "type": "string",
@@ -18405,6 +18411,12 @@
             "readOnly": true,
             "description": "True when the account allows product analytics events. The server sends events only when its operator turns analytics on too."
           },
+          "usageAnalyticsPeriod": {
+            "type": "string",
+            "readOnly": true,
+            "maxLength": 64,
+            "description": "The opaque id of the current consent period of product analytics. A new period starts each time the account turns analytics on. A browser sends it with each analytics event, and the server drops an event of an earlier period."
+          },
           "themes": {
             "type": "array",
             "readOnly": true,
@@ -18413,6 +18425,18 @@
             "items": {
               "$ref": "#/components/schemas/ImportedTheme"
             }
+          },
+          "startView": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StartView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "readOnly": true,
+            "description": "The stored start view of the account. Null means no choice yet: the client opens the daily note when the old daily note setting of the workspace asks for it, and Today otherwise."
           },
           "tasks": {
             "allOf": [
@@ -18454,6 +18478,14 @@
           "usageAnalytics": {
             "type": "boolean",
             "description": "Whether the account allows product analytics events. The server sends events only when its operator turns analytics on too."
+          },
+          "startView": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StartView"
+              }
+            ],
+            "description": "The start view to store."
           },
           "tasks": {
             "oneOf": [
@@ -20176,6 +20208,15 @@
             "maximum": 500
           }
         }
+      },
+      "StartView": {
+        "type": "string",
+        "description": "The page that opens when the app opens. The value tasks opens Today, daily-note opens the daily note of today, and notes opens All notes.",
+        "enum": [
+          "tasks",
+          "daily-note",
+          "notes"
+        ]
       },
       "StartWorkspaceImportInput": {
         "type": "object",

@@ -29,6 +29,7 @@ import type {
   WorkspacePage,
   WorkspaceSummary,
 } from './ports.ts';
+import { startViews } from './ports.ts';
 
 /**
  * The appearance choices, for a transport that narrows an unknown value.
@@ -277,6 +278,12 @@ export function updatePreferences(
       if (known === undefined) return fail<AccountSettings>('forbidden');
       appearance = known;
     }
+    let startView = current.startView;
+    if (change.startView !== undefined) {
+      const known = startViews.find((view) => view === change.startView);
+      if (known === undefined) return fail<AccountSettings>('forbidden');
+      startView = known;
+    }
     const themeFamily = change.themeFamily ?? current.themeFamily;
     if (!isThemeFamilyId(themeFamily) || !(await holdsFamily(tx, themeFamily)))
       return fail<AccountSettings>('forbidden');
@@ -289,6 +296,7 @@ export function updatePreferences(
       tasks === current.tasks &&
       appearance === current.appearance &&
       themeFamily === current.themeFamily &&
+      startView === current.startView &&
       (change.spellCheck ?? current.spellCheck) === current.spellCheck &&
       (change.usageAnalytics ?? current.usageAnalytics) ===
         current.usageAnalytics
@@ -300,6 +308,7 @@ export function updatePreferences(
       themeFamily,
       spellCheck: change.spellCheck ?? current.spellCheck,
       usageAnalytics: change.usageAnalytics ?? current.usageAnalytics,
+      startView,
     };
     if (!(await tx.savePreferences(checked)))
       return fail<AccountSettings>('forbidden');

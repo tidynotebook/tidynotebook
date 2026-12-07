@@ -148,6 +148,7 @@ await test('an account that never chose has its spelling checked', async () => {
     themeFamily: 'default',
     spellCheck: true,
     usageAnalytics: true,
+    startView: null,
     themes: [],
     tasks: defaultTaskPreferences,
   });
@@ -164,6 +165,7 @@ await test('a write keeps every setting that it does not name', async () => {
     themeFamily: 'default',
     spellCheck: false,
     usageAnalytics: true,
+    startView: null,
     themes: [],
     tasks: defaultTaskPreferences,
   });
@@ -179,6 +181,7 @@ await test('a write keeps every setting that it does not name', async () => {
     themeFamily: 'ink',
     spellCheck: false,
     usageAnalytics: true,
+    startView: null,
     themes: [],
     tasks: defaultTaskPreferences,
   });
@@ -190,6 +193,7 @@ await test('a write keeps every setting that it does not name', async () => {
     themeFamily: 'ink',
     spellCheck: true,
     usageAnalytics: true,
+    startView: null,
     themes: [],
     tasks: defaultTaskPreferences,
   });
@@ -223,9 +227,22 @@ await test('a refused write changes nothing', async () => {
     themeFamily: 'ink',
     spellCheck: true,
     usageAnalytics: true,
+    startView: null,
     themes: [],
     tasks: defaultTaskPreferences,
   });
+});
+
+await test('a start view is stored and survives other writes', async () => {
+  const chosen = await updatePreferences({
+    headers,
+    body: { startView: 'daily-note' },
+  });
+  assert.equal(chosen.error, undefined, JSON.stringify(chosen.error));
+  assert.equal(chosen.data?.startView, 'daily-note');
+  await updatePreferences({ headers, body: { spellCheck: true } });
+  const account = await getAccount({ headers });
+  assert.equal(account.data?.preferences.startView, 'daily-note');
 });
 
 await test('a stale device report cannot replace a manual zone or queue another schedule change', async () => {

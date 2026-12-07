@@ -418,6 +418,9 @@ await test('a settings write names only the settings it changes', () => {
   assert.equal(validate({}), false);
   assert.equal(validate({ spellCheck: 'no' }), false);
   assert.equal(validate({ spellCheck: true, language: 'en' }), false);
+  assert.equal(validate({ startView: 'daily-note' }), true);
+  assert.equal(validate({ startView: 'calendar' }), false);
+  assert.equal(validate({ startView: null }), false);
 });
 
 await test('a number in a path arrives as text and is read as a number', () => {
