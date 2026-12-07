@@ -7,9 +7,13 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
-### Security
+### Changed
 
-- A verification link that opens in a different browser than the sign-up asks for a new password before it makes the account. The new password replaces the password of the sign-up. A person who signs up with the address of another person cannot sign in to the account that the owner of the address finishes.
+- A verification link that opens in a different browser than the sign-up asks for the password of the account. The browser of the sign-up then signs in with that password.
+
+### Operator changes
+
+- Do not run this version beside an older one for the verification step. An older server does not ask for the password, and an older page cannot show the new password step. Update every server, then reload open sign-up pages.
 
 ## 0.35.12 - 2026-12-08
 

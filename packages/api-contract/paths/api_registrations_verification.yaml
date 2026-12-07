@@ -5,10 +5,9 @@ post:
     Takes the token of a verification link. A valid token marks the address
     verified and makes the account. A matching short-lived browser continuation
     proof can start one session after verification. Existing sessions are never
-    replaced. Without that proof the request must give a new password, which
-    replaces the password of the sign-up before the account exists, so a person
-    who signed up with the address of another person keeps no access. The
-    person then signs in with the new password. Existing
+    replaced. Without that proof the first use must give a password, which
+    becomes the password of the account. The person then signs in with that
+    password. Existing
     verification links remain valid and idempotent until expiry. An
     expired, a replaced and an unknown token all take one refusal. The token
     travels in the body, so it reaches no address log.

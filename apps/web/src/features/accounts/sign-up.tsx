@@ -20,9 +20,9 @@ import {
  * open the link in the message. It says the same for every address, because
  * the server answers the same, so the page never tells a stranger whether an
  * address has an account. The verification page opens the link: it makes the
- * account. A matching browser proof continues once. Another browser sets a
- * new password first, because the person who signed up may not own the
- * address. The token travels in the fragment, so no server log holds it.
+ * account. A matching browser proof continues once. In another browser the
+ * person sets the password of the account at the link. The token travels in
+ * the fragment, so no server log holds it.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';

@@ -8,12 +8,11 @@
  * its separate short-lived proof (0239), or the person signs in. A pending
  * identity user that nobody verifies expires, and the hourly run removes it.
  *
- * **The link proves the address, not the password.** Anybody can sign up with
- * the address of another person and choose the password. So the link makes
- * the account with that password only in the browser that signed up. Any
- * other browser sets a new password first, which replaces the chosen one
- * before the account exists, so a stranger never holds the password of an
- * account of another person.
+ * **The browser that signed up continues.** The link makes the account with
+ * the password of the sign-up in the browser that signed up. In any other
+ * browser the person sets the password at the link, and the browser of the
+ * sign-up then signs in with that password. Verifications and sign-ups of one
+ * identity run one at a time, on every server.
  *
  * **One answer for every address.** A new address, a pending address and an
  * address that already signs in all end in the same success, so a stranger
@@ -39,7 +38,7 @@
  * person. Over the limit the sign-up still answers the same and sends nothing
  * (record 0141).
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type {
   ConsentVersions,
   LegalDocuments,
@@ -56,6 +55,7 @@ import {
   normalizeEmail,
   ok,
   openSignUpAction,
+  passwordProblem,
   personalWorkspaceName,
   registerAccount,
 } from '@notesapp/core';
@@ -102,8 +102,20 @@ export type OpenRegistrationDependencies = {
   readonly useChallenge: (digest: string, expiresAt: Date) => Promise<boolean>;
   /** The controls that a new account starts with (record 0189). */
   readonly newAccount: NewAccountSettings;
+  /**
+   * Runs one step alone for its key on every server of the installation. The
+   * composition gives the advisory lock of the coordination store.
+   */
+  readonly serialize: <T>(key: string, run: () => Promise<T>) => Promise<T>;
+  /** Removes the browser proof of a pending identity user. */
+  readonly revokeContinuation: (authUserId: string) => Promise<void>;
   readonly clock: () => Date;
 };
+
+/** The lock key of one identity user. It names no address. */
+function identityKey(authUserId: string): string {
+  return `registration:${createHash('sha256').update(authUserId).digest('hex')}`;
+}
 
 /** What a person gives to sign up. */
 export type SignUpInput = {
@@ -163,7 +175,24 @@ export async function signUpOpen(
     existing === null
       ? null
       : { linked: (await identity.accountOf(existing.user.id)) !== null };
-  const action = openSignUpAction(linked);
+  let action = openSignUpAction(linked);
+  // Each branch takes the lock of an identity and reads its account, so the
+  // time does not show a pending address. A verification that linked the
+  // identity since the first read wins, and the address gets the message.
+  action = await dependencies.serialize(
+    identityKey(existing?.user.id ?? randomUUID()),
+    async () => {
+      const relinked = await identity.accountOf(
+        existing?.user.id ?? randomUUID(),
+      );
+      if (action !== 'replace' || existing === null) return action;
+      if (relinked !== null) return 'notify';
+      await context.internalAdapter
+        .deleteUser(existing.user.id)
+        .catch(rethrowAuthError);
+      return action;
+    },
+  );
   if (action === 'notify') {
     // The same work as a new sign-up: one hash of the password, one message.
     await context.password.hash(input.password);
@@ -177,10 +206,6 @@ export async function signUpOpen(
     );
     return ok(null);
   }
-  if (action === 'replace' && existing !== null)
-    await context.internalAdapter
-      .deleteUser(existing.user.id)
-      .catch(rethrowAuthError);
   let authUserId: string;
   try {
     const created: unknown = await auth.api.signUpEmail({
@@ -232,14 +257,19 @@ export type Verified = {
   readonly email: string;
   /** Whether this use made the account, so its first note goes in once. */
   readonly created: boolean;
+  /**
+   * Whether this use made the account in the browser of the sign-up, which
+   * alone continues into a session.
+   */
+  readonly continues: boolean;
 };
 
 /**
  * Proves the address of one pending sign-up and makes its account.
  *
  * An expired, a forged and a replaced token all answer one refusal. A second
- * use of a valid token answers the account that the first use made. A first
- * use from another browser than the sign-up needs a new password.
+ * use of a valid token answers the account that the first use made. In
+ * another browser than the sign-up, the first use sets the password.
  */
 export async function verifyOpen(
   dependencies: OpenRegistrationDependencies,
@@ -250,58 +280,85 @@ export async function verifyOpen(
   if (claim === null) return fail('verification_invalid');
   const authUserId = claim.authUserId;
   const context = await dependencies.auth.$context;
-  const user = await context.internalAdapter
+  const found = await context.internalAdapter
     .findUserById(authUserId)
     .catch(rethrowAuthError);
-  if (user === null) return fail('verification_invalid');
-  const before = await dependencies.identity.accountOf(authUserId);
-  if (before !== null) {
-    if (!user.emailVerified)
+  if (found === null) return fail('verification_invalid');
+  const existing = async (
+    accountId: string,
+    email: string,
+    emailVerified: boolean,
+  ): Promise<Result<Verified>> => {
+    if (!emailVerified)
       await context.internalAdapter
         .updateUser(authUserId, { emailVerified: true })
         .catch(rethrowAuthError);
     return ok({
       authUserId,
-      accountId: before,
-      email: user.email,
+      accountId,
+      email,
       created: false,
+      continues: false,
     });
-  }
-  if (!(await access.sameBrowser(authUserId))) {
-    if (access.password === null) return fail('verification_password_required');
+  };
+  const linked = await dependencies.identity.accountOf(authUserId);
+  if (linked !== null)
+    return existing(linked, found.email, found.emailVerified);
+  const sameBrowser = await access.sameBrowser(authUserId);
+  let hash: string | null = null;
+  if (!sameBrowser) {
+    // A password that sign-in would refuse counts as no password.
+    if (access.password === null || passwordProblem(access.password) !== null)
+      return fail('verification_password_required');
     if (await dependencies.breached(access.password))
       return fail('password_breached');
-    await context.internalAdapter
-      .updatePassword(authUserId, await context.password.hash(access.password))
-      .catch(rethrowAuthError);
+    hash = await context.password.hash(access.password);
   }
-  const made = await registerAccount(dependencies.identity, {
-    authUserId,
-    ground: { kind: 'open' },
-    accountId: randomUUID(),
-    workspaceId: randomUUID(),
-    workspaceName: personalWorkspaceName,
-    newAccount: dependencies.newAccount,
-  });
-  if (!made.ok) return fail(made.error.code);
-  // The account keeps the versions that the person accepted at the sign-up.
-  // A version raised since then asks again at the first sign-in.
-  const consent = claim.consent;
-  const actor = verifyActor(made.value, []);
-  if (consent !== null && actor.ok)
-    await dependencies.accounts.account(actor.value, (tx) =>
-      tx.recordConsent(consent),
-    );
-  // The account exists, so the address counts as proved from now on and the
-  // person can sign in.
-  await context.internalAdapter
-    .updateUser(authUserId, { emailVerified: true })
-    .catch(rethrowAuthError);
-  return ok({
-    authUserId,
-    accountId: made.value,
-    email: user.email,
-    created: true,
+  return dependencies.serialize(identityKey(authUserId), async () => {
+    // Read again under the lock: another verification can have made the
+    // account, and a sign-up can have replaced the identity user.
+    const user = await context.internalAdapter
+      .findUserById(authUserId)
+      .catch(rethrowAuthError);
+    if (user === null) return fail('verification_invalid');
+    const before = await dependencies.identity.accountOf(authUserId);
+    if (before !== null)
+      return existing(before, user.email, user.emailVerified);
+    if (hash !== null) {
+      await context.internalAdapter
+        .updatePassword(authUserId, hash)
+        .catch(rethrowAuthError);
+      await dependencies.revokeContinuation(authUserId);
+    }
+    const made = await registerAccount(dependencies.identity, {
+      authUserId,
+      ground: { kind: 'open' },
+      accountId: randomUUID(),
+      workspaceId: randomUUID(),
+      workspaceName: personalWorkspaceName,
+      newAccount: dependencies.newAccount,
+    });
+    if (!made.ok) return fail(made.error.code);
+    // The account keeps the versions that the person accepted at the sign-up.
+    // A version raised since then asks again at the first sign-in.
+    const consent = claim.consent;
+    const actor = verifyActor(made.value, []);
+    if (consent !== null && actor.ok)
+      await dependencies.accounts.account(actor.value, (tx) =>
+        tx.recordConsent(consent),
+      );
+    // The account exists, so the address counts as proved from now on and the
+    // person can sign in.
+    await context.internalAdapter
+      .updateUser(authUserId, { emailVerified: true })
+      .catch(rethrowAuthError);
+    return ok({
+      authUserId,
+      accountId: made.value,
+      email: user.email,
+      created: true,
+      continues: hash === null,
+    });
   });
 }
 

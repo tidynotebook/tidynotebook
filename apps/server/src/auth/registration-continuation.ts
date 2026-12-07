@@ -11,6 +11,7 @@ import {
 } from 'better-auth/api';
 import { setSessionCookie } from 'better-auth/cookies';
 import type { BetterAuthPlugin } from 'better-auth';
+import type { GenericEndpointContext } from '@better-auth/core';
 
 export const registrationContinuationSeconds = 15 * 60;
 
@@ -24,6 +25,34 @@ function identifierOf(proof: string): string {
   return `notesapp-registration:${createHash('sha256').update(proof).digest('hex')}`;
 }
 
+/** The record that names the proof of one pending user, so it can be revoked. */
+function userIndexOf(userId: string): string {
+  return `notesapp-registration-user:${createHash('sha256').update(userId).digest('hex')}`;
+}
+
+const proofPattern = /^[A-Za-z0-9_-]{43}$/;
+
+/**
+ * The cookie of the proof. Over HTTPS it has the `__Host-` prefix, so the
+ * browser takes it only from this exact host, with `Path=/` and no `Domain`,
+ * and a sibling host cannot plant one. A cookie of an older name counts as
+ * absent.
+ */
+function continuationCookie(ctx: GenericEndpointContext) {
+  const made = ctx.context.createAuthCookie('registration_continuation', {
+    maxAge: registrationContinuationSeconds,
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+  });
+  const { domain: _domain, ...attributes } = made.attributes;
+  const secure = attributes.secure === true;
+  return {
+    name: secure ? `__Host-${made.name.replace(/^__Secure-/, '')}` : made.name,
+    attributes: { ...attributes, path: '/' },
+  };
+}
+
 /** No URL is assigned to these endpoints, so only the server API can call them. */
 export function registrationContinuationPlugin() {
   return {
@@ -33,23 +62,24 @@ export function registrationContinuationPlugin() {
         { method: 'POST' },
         async (ctx) => {
           const proof = randomBytes(32).toString('base64url');
-          const cookie = ctx.context.createAuthCookie(
-            'registration_continuation',
-            {
-              maxAge: registrationContinuationSeconds,
-              httpOnly: true,
-              sameSite: 'lax',
-              path: '/',
-            },
+          const cookie = continuationCookie(ctx);
+          const userId = ctx.headers?.get(pendingRegistrationUserHeader) ?? '';
+          const expiresAt = new Date(
+            Date.now() + registrationContinuationSeconds * 1000,
           );
           // Every accepted signup, including a known address, does the same
           // storage and cookie work. The public answer cannot expose existence.
           await ctx.context.internalAdapter.createVerificationValue({
             identifier: identifierOf(proof),
-            value: ctx.headers?.get(pendingRegistrationUserHeader) ?? '',
-            expiresAt: new Date(
-              Date.now() + registrationContinuationSeconds * 1000,
+            value: userId,
+            expiresAt,
+          });
+          await ctx.context.internalAdapter.createVerificationValue({
+            identifier: userIndexOf(
+              userId === '' ? randomBytes(32).toString('base64url') : userId,
             ),
+            value: identifierOf(proof),
+            expiresAt,
           });
           ctx.setCookie(cookie.name, proof, cookie.attributes);
           return ctx.json({ accepted: true });
@@ -60,13 +90,9 @@ export function registrationContinuationPlugin() {
       checkRegistrationContinuation: createAuthEndpoint(
         { method: 'POST' },
         async (ctx) => {
-          const cookie = ctx.context.createAuthCookie(
-            'registration_continuation',
-            { httpOnly: true, sameSite: 'lax', path: '/' },
-          );
-          const proof = ctx.getCookie(cookie.name);
+          const proof = ctx.getCookie(continuationCookie(ctx).name);
           const userId = ctx.headers?.get(verifiedRegistrationUserHeader);
-          if (!proof || !/^[A-Za-z0-9_-]{43}$/.test(proof) || !userId)
+          if (!proof || !proofPattern.test(proof) || !userId)
             return ctx.json({ matches: false });
           const pending =
             await ctx.context.internalAdapter.findVerificationValue(
@@ -83,17 +109,10 @@ export function registrationContinuationPlugin() {
       completeRegistrationContinuation: createAuthEndpoint(
         { method: 'POST' },
         async (ctx) => {
-          const cookie = ctx.context.createAuthCookie(
-            'registration_continuation',
-            {
-              httpOnly: true,
-              sameSite: 'lax',
-              path: '/',
-            },
-          );
+          const cookie = continuationCookie(ctx);
           const proof = ctx.getCookie(cookie.name);
           const userId = ctx.headers?.get(verifiedRegistrationUserHeader);
-          if (!proof || !/^[A-Za-z0-9_-]{43}$/.test(proof) || !userId)
+          if (!proof || !proofPattern.test(proof) || !userId)
             return ctx.json({ signedIn: false });
           const identifier = identifierOf(proof);
           const pending =
@@ -136,6 +155,27 @@ export function registrationContinuationPlugin() {
           if (session === null) return ctx.json({ signedIn: false });
           await setSessionCookie(ctx, { session, user });
           return ctx.json({ signedIn: true });
+        },
+      ),
+      // Removes the proof of one pending user, wherever its browser is. A
+      // verification that sets a new password calls it, so the browser of the
+      // sign-up cannot use its proof later.
+      revokeRegistrationContinuation: createAuthEndpoint(
+        { method: 'POST' },
+        async (ctx) => {
+          const userId = ctx.headers?.get(verifiedRegistrationUserHeader);
+          if (!userId) return ctx.json({ revoked: false });
+          const index = userIndexOf(userId);
+          const entry =
+            await ctx.context.internalAdapter.findVerificationValue(index);
+          if (entry !== null)
+            await ctx.context.internalAdapter.deleteVerificationByIdentifier(
+              entry.value,
+            );
+          await ctx.context.internalAdapter.deleteVerificationByIdentifier(
+            index,
+          );
+          return ctx.json({ revoked: entry !== null });
         },
       ),
     },

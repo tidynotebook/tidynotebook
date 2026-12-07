@@ -537,23 +537,39 @@ await test('a second sign-up for a pending address replaces it and its password'
   assert.equal(await signsIn(email, 'owner-of-address-12345'), true);
 });
 
-await test('a stranger who signs up with the address of another person keeps no access', async () => {
-  const email = `victim-${randomUUID()}@notes.invalid`;
-  const strangerPassword = 'stranger-chosen-password-123';
-  const ownerPassword = 'owner-chosen-password-12345';
-  await signUp(email, strangerPassword);
+await test('a link opened in another browser sets the password of the account', async () => {
+  const email = `other-browser-${randomUUID()}@notes.invalid`;
+  const signUpPassword = 'sign-up-chosen-password-123';
+  const linkPassword = 'link-chosen-password-1234567';
+  await signUp(email, signUpPassword);
   const token = lastToken(email);
-  // The owner of the address opens the link in their own browser.
   const asked = await verifyAddress({ headers: origin, body: { token } });
   assert.equal(responseOf(asked.response).status, 409);
   assert.equal(problemCode(asked.error), 'verification_password_required');
   const verified = await verifyAddress({
     headers: origin,
-    body: { token, password: ownerPassword },
+    body: { token, password: linkPassword },
   });
   assert.deepEqual(verified.data, { email });
-  assert.equal(await signsIn(email, strangerPassword), false);
-  assert.equal(await signsIn(email, ownerPassword), true);
+  assert.equal(await signsIn(email, signUpPassword), false);
+  assert.equal(await signsIn(email, linkPassword), true);
+});
+
+await test('a password that sign-in would refuse as too long is asked again', async () => {
+  const email = `long-${randomUUID()}@notes.invalid`;
+  await signUp(email, 'sign-up-chosen-password-123');
+  const token = lastToken(email);
+  // 300 characters outside the basic plane: 300 code points, 600 UTF-16 units.
+  const asked = await verifyAddress({
+    headers: origin,
+    body: { token, password: '\u{1F600}'.repeat(300) },
+  });
+  assert.equal(problemCode(asked.error), 'verification_password_required');
+  const verified = await verifyAddress({
+    headers: origin,
+    body: { token, password: 'link-chosen-password-1234567' },
+  });
+  assert.deepEqual(verified.data, { email });
 });
 
 await test('a used challenge makes no second account, and a forged one none', async () => {
@@ -847,7 +863,7 @@ await test('the signup browser continues once after verification without storing
   assert.equal(await signsIn(email, 'continue-password-123456'), true);
 });
 
-await test('concurrent continuation consumes one proof and creates exactly one session', async () => {
+await test('after another device sets the password, the sign-up browser gets no session', async () => {
   const email = `concurrent-${randomUUID()}@notes.invalid`;
   const signup = await signUpForContinuation(email, 'continue-password-123456');
   const browser = {
@@ -868,11 +884,72 @@ await test('concurrent continuation consumes one proof and creates exactly one s
     verifyAddress({ headers: browser, body: { token } }),
   ]);
   assert.ok(results.every((result) => result.response?.status === 200));
-  assert.equal(
-    results.filter((result) => result.data?.signedIn === true).length,
-    1,
-  );
-  assert.equal(await sessionCount(email), 1);
+  assert.ok(results.every((result) => result.data?.signedIn !== true));
+  assert.equal(await sessionCount(email), 0);
+  // The verification removed the proof of the sign-up browser.
+  const db = await openSession(database.migrationUrl);
+  try {
+    const left = await db.query<{ count: string }>(
+      "select count(*)::text as count from auth_verification where identifier like 'notesapp-registration:%' and value = (select id from auth_user where email = $1)",
+      [email],
+    );
+    assert.equal(left[0]?.count, '0');
+  } finally {
+    await db.close();
+  }
+});
+
+await test('a verification in the sign-up browser and one in another browser at once keep one password', async () => {
+  for (let round = 0; round < 4; round += 1) {
+    const email = `race-${String(round)}-${randomUUID()}@notes.invalid`;
+    const signUpPassword = 'sign-up-chosen-password-123';
+    const linkPassword = 'link-chosen-password-1234567';
+    const signup = await signUpForContinuation(email, signUpPassword);
+    const browser = {
+      ...origin,
+      cookie: cookieHeader(responseOf(signup.response).headers.getSetCookie()),
+    };
+    const token = lastToken(email);
+    const [own, other] = await Promise.all([
+      verifyAddress({ headers: browser, body: { token } }),
+      verifyAddress({
+        headers: origin,
+        body: { token, password: linkPassword },
+      }),
+    ]);
+    assert.equal(own.response?.status, 200);
+    assert.equal(other.response?.status, 200);
+    const ownWon = own.data?.signedIn === true;
+    // The later request changes nothing: one password signs in.
+    assert.equal(await signsIn(email, signUpPassword), ownWon);
+    assert.equal(await signsIn(email, linkPassword), !ownWon);
+  }
+});
+
+await test('a sign-up for the address during its verification keeps the account whole', async () => {
+  for (let round = 0; round < 4; round += 1) {
+    const email = `race-signup-${String(round)}-${randomUUID()}@notes.invalid`;
+    await signUp(email, 'sign-up-chosen-password-123');
+    const token = lastToken(email);
+    const linkPassword = 'link-chosen-password-1234567';
+    const [verified] = await Promise.all([
+      verifyAddress({
+        headers: origin,
+        body: { token, password: linkPassword },
+      }),
+      signUpForContinuation(email, 'second-sign-up-password-12'),
+    ]);
+    if (verified.response?.status === 200) {
+      // The verification won, so the account exists and the second sign-up
+      // only sent a message to the address.
+      assert.equal(await signsIn(email, linkPassword), true);
+      assert.equal(await signsIn(email, 'second-sign-up-password-12'), false);
+    } else {
+      // The second sign-up won and replaced the pending identity first.
+      assert.equal(problemCode(verified.error), 'verification_invalid');
+      assert.equal(await signsIn(email, linkPassword), false);
+    }
+  }
 });
 
 await test('concurrent first verification also creates only one session', async () => {
@@ -1111,14 +1188,34 @@ await test('production continuation cookies are secure and internal calls have n
     { mail: null, allowSignUp: false, sessionAllowed: async () => false },
   );
   try {
+    const userId = randomUUID();
     const response = await secure.auth.api.beginRegistrationContinuation({
+      headers: new Headers({ 'x-notesapp-pending-registration-user': userId }),
       asResponse: true,
     });
     const cookie = response.headers.getSetCookie().at(0) ?? '';
+    // The prefix binds the cookie to this exact host, so a sibling host
+    // cannot plant a proof.
+    assert.match(cookie, /^__Host-/);
+    assert.match(cookie, /; Path=\/(;|$)/i);
+    assert.doesNotMatch(cookie, /; Domain=/i);
     assert.match(cookie, /; Secure/i);
     assert.match(cookie, /; HttpOnly/i);
     assert.match(cookie, /; SameSite=Lax/i);
     assert.match(cookie, /Max-Age=900/i);
+    const [name = '', value = ''] = (cookie.split(';')[0] ?? '').split('=');
+    const check = async (cookieName: string) =>
+      secure.auth.api.checkRegistrationContinuation({
+        headers: new Headers({
+          cookie: `${cookieName}=${value}`,
+          'x-notesapp-verified-registration-user': userId,
+        }),
+      });
+    assert.deepEqual(await check(name), { matches: true });
+    // A proof under the older cookie name counts as absent.
+    assert.deepEqual(await check(name.replace(/^__Host-/, '__Secure-')), {
+      matches: false,
+    });
   } finally {
     await secure.close();
   }
@@ -1126,6 +1223,7 @@ await test('production continuation cookies are secure and internal calls have n
     'beginRegistrationContinuation',
     'checkRegistrationContinuation',
     'completeRegistrationContinuation',
+    'revokeRegistrationContinuation',
   ]) {
     const response = await app.inject({
       method: 'POST',

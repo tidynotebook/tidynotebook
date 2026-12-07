@@ -78,7 +78,7 @@ export type SetupDependencies = {
   /** What an open sign-up and its verification need (record 0114). */
   readonly open: Omit<
     OpenRegistrationDependencies,
-    'auth' | 'identity' | 'accounts' | 'newAccount'
+    'auth' | 'identity' | 'accounts' | 'newAccount' | 'revokeContinuation'
   >;
 };
 
@@ -93,6 +93,11 @@ export function createSetupHandlers(
     identity,
     accounts: identity,
     newAccount: dependencies.newAccount,
+    revokeContinuation: async (authUserId) => {
+      const headers = new Headers();
+      headers.set(verifiedRegistrationUserHeader, authUserId);
+      await auth.api.revokeRegistrationContinuation({ headers });
+    },
   };
 
   /** Writes the welcome note into the personal workspace of an account. */
@@ -312,6 +317,14 @@ export function createSetupHandlers(
       if (!verified.ok) throw new DomainProblemError(verified.error);
       if (verified.value.created)
         await welcome(verified.value.accountId, request);
+      // Only the use that made the account in the browser of the sign-up
+      // continues into a session.
+      if (!verified.value.continues)
+        return {
+          status: 200,
+          mediaType: jsonMediaType,
+          body: { email: verified.value.email },
+        };
       const headers = toRequestHeaders(request);
       headers.set(verifiedRegistrationUserHeader, verified.value.authUserId);
       const continuation = await tryRegistrationContinuation(

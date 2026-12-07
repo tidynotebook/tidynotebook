@@ -45,7 +45,11 @@ Some installations let anybody make an account. The sign-in screen then shows
 6. If you open the link in a different browser or on a different device, the
    page asks you to set your password again. Enter a password of at least 15
    characters, and select **Finish account**. Then sign in with your address
-   and this password.
+   and this password, also in the browser where you signed up.
+
+The browser where you signed up signs you in from the link only within 15
+minutes of the sign-up, and only when that browser finishes the account. After
+that, sign in with your address and password.
 
 Until you open the link, a sign-in says that the address is not proved yet. If
 the message does not come, look in your spam folder. You can also sign up
