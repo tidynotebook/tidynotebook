@@ -12,7 +12,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Fixed
 
 - Reserve an archive job before export reads begin. Keep the reservation until PostgreSQL stops an interrupted export. ([PR 846](https://github.com/tidynotebook/tidynotebook/pull/846))
-- Protect an import in progress when another import starts or a cancel request arrives. Retry temporary storage failures without sending parts that the server already saved. ([PR 846](https://github.com/tidynotebook/tidynotebook/pull/846))
+- Protect an import in progress when another import starts or a cancel request arrives. After a temporary storage failure, resume the ZIP upload from the first part for which the browser received no confirmation. ([PR 846](https://github.com/tidynotebook/tidynotebook/pull/846))
 - Queue cleanup when an import is cancelled, fails permanently, or loses its workspace. Try to reclaim storage from due cleanup entries before refusing a new import for lack of disk space. ([PR 846](https://github.com/tidynotebook/tidynotebook/pull/846))
 
 ### Operator changes
