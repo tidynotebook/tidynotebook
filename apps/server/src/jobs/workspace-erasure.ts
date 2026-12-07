@@ -21,9 +21,9 @@ export function createWorkspaceErasure(
 ): () => Promise<void> {
   return () =>
     runWorkspaceErasure(store, {
+      // An empty queue reports age zero, so the age alert sees the job run.
       queue: (queued, oldestAgeSeconds) => {
-        if (queued > 0)
-          logger.emit('workspace.erasure.queue', { queued, oldestAgeSeconds });
+        logger.emit('workspace.erasure.queue', { queued, oldestAgeSeconds });
       },
       overdue: (oldestAgeSeconds, boundSeconds) => {
         logger.emit('workspace.erasure.overdue', {

@@ -147,3 +147,30 @@ await test('an erasure older than the bound is reported as overdue', async () =>
 
   assert.deepEqual(events.at(-1), { kind: 'overdue', age: 120, bound: 60 });
 });
+
+await test('an erasure that waits for its object cleanup past the bound is overdue', async () => {
+  const now = new Date('2026-12-08T10:00:00Z');
+  const requested = new Date(now.getTime() - 120_000);
+  const store: WorkspaceErasureStore = {
+    erasureQueue: () =>
+      Promise.resolve({
+        nextWorkspaceId: null,
+        queued: 1,
+        oldestRequestedAt: requested,
+      }),
+    eraseWorkspaceBatch: () => assert.fail('no batch is due'),
+    noteErasureFailure: () => assert.fail('no batch failed'),
+  };
+  const { events, report } = recorder();
+
+  await runWorkspaceErasure(
+    store,
+    report,
+    options(() => now),
+  );
+
+  assert.deepEqual(events, [
+    { kind: 'queue', queued: 1, age: 120 },
+    { kind: 'overdue', age: 120, bound: 60 },
+  ]);
+});

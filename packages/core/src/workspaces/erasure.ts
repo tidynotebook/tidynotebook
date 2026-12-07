@@ -18,7 +18,7 @@ export type WorkspaceErasureQueue = {
 /** What the erasure run needs from storage. */
 export type WorkspaceErasureStore = {
   erasureQueue(): Promise<WorkspaceErasureQueue>;
-  /** Erases at most `limit` rows, and answers true once the workspace is gone. */
+  /** Erases at most `limit` rows, and answers true once the rows of the workspace are gone. */
   eraseWorkspaceBatch(workspaceId: string, limit: number): Promise<boolean>;
   /** Counts a failed batch, and answers the attempts so far. */
   noteErasureFailure(workspaceId: string): Promise<number>;
@@ -84,14 +84,18 @@ export async function runWorkspaceErasure(
                 1000,
             ),
           );
-    if (queue.nextWorkspaceId === null) {
-      report.queue(queue.queued, oldestAgeSeconds);
-      return;
-    }
-    if (options.now().getTime() - started >= options.budgetMs) {
+    const finish = () => {
       report.queue(queue.queued, oldestAgeSeconds);
       if (oldestAgeSeconds * 1000 > options.boundMs)
         report.overdue(oldestAgeSeconds, Math.floor(options.boundMs / 1000));
+    };
+    // A queued workspace with no next batch waits for its object cleanup.
+    if (queue.nextWorkspaceId === null) {
+      finish();
+      return;
+    }
+    if (options.now().getTime() - started >= options.budgetMs) {
+      finish();
       return;
     }
     try {
@@ -99,9 +103,7 @@ export async function runWorkspaceErasure(
     } catch (error) {
       const attempts = await store.noteErasureFailure(queue.nextWorkspaceId);
       report.failed(erasureErrorClass(error), attempts);
-      report.queue(queue.queued, oldestAgeSeconds);
-      if (oldestAgeSeconds * 1000 > options.boundMs)
-        report.overdue(oldestAgeSeconds, Math.floor(options.boundMs / 1000));
+      finish();
       return;
     }
   }
