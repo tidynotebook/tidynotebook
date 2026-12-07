@@ -234,6 +234,7 @@ export function createExportHandlers(
     actor: Actor,
     workspaceId: string,
     signal: AbortSignal,
+    lease: ArchiveJobLease,
   ): Promise<readonly ArchivePlanRow[]> {
     const rows: ArchivePlanRow[] = [];
     let after: string | null = null;
@@ -246,6 +247,7 @@ export function createExportHandlers(
         planPageSize,
         'path',
         signal,
+        lease,
       );
       rows.push(...page);
       // One more file than the format holds is enough to refuse the export.
@@ -260,6 +262,7 @@ export function createExportHandlers(
     workspaceId: string,
     part: NonNullable<ReturnType<typeof readPart>>,
     signal: AbortSignal,
+    lease: ArchiveJobLease,
   ) {
     const page = await attachments.archivePlan(
       actor,
@@ -268,6 +271,7 @@ export function createExportHandlers(
       planPageSize + 1,
       'id',
       signal,
+      lease,
     );
     let bytes = 0;
     const files: ArchivePlanRow[] = [];
@@ -315,6 +319,7 @@ export function createExportHandlers(
             .filter((row) => row.kind === 'note')
             .map((row) => row.headRevisionId),
           signal,
+          lease,
         ),
       );
       for (const row of batch) {
@@ -328,6 +333,7 @@ export function createExportHandlers(
               workspaceId,
               row.headRevisionId,
               signal,
+              lease,
             ),
           );
           if (found === null)
@@ -362,7 +368,7 @@ export function createExportHandlers(
     signal.throwIfAborted();
     lease.assertHeld();
     unwrapDomain(
-      await attachments.permitArchiveRead(actor, workspaceId, signal),
+      await attachments.permitArchiveRead(actor, workspaceId, signal, lease),
     );
     const areas = readableAreas(request);
     const part = readPart(readOptionalText(request.query, 'part'));
@@ -371,10 +377,10 @@ export function createExportHandlers(
     lease.assertHeld();
     const { files, next } =
       areas.notes && part !== null
-        ? await planPart(actor, workspaceId, part, signal)
+        ? await planPart(actor, workspaceId, part, signal, lease)
         : {
             files: areas.notes
-              ? await planArchive(actor, workspaceId, signal)
+              ? await planArchive(actor, workspaceId, signal, lease)
               : [],
             next: null,
           };
@@ -445,10 +451,17 @@ export function createExportHandlers(
       lease.assertHeld();
       const modified = new Date();
       let reading: Promise<unknown> | undefined;
+      let readFailure: ArchiveBackendUnconfirmedError | undefined;
       function trackRead<T>(read: Promise<T>): Promise<T> {
-        const work = read.finally(() => {
-          reading = undefined;
-        });
+        const work = read
+          .catch((error: unknown) => {
+            if (error instanceof ArchiveBackendUnconfirmedError)
+              readFailure = error;
+            throw error;
+          })
+          .finally(() => {
+            reading = undefined;
+          });
         reading = work;
         return work;
       }
@@ -481,9 +494,10 @@ export function createExportHandlers(
         checkedPart,
         next,
         content,
-        async close() {
+        close: async () => {
           await reading?.catch(() => undefined);
           await taskArchive?.close();
+          if (readFailure) throw readFailure;
         },
       };
     } catch (error) {
@@ -526,15 +540,12 @@ export function createExportHandlers(
     reply.raw.once('close', disconnect);
     if (reply.raw.destroyed || reply.raw.closed) disconnect();
     try {
-      const recoveryMs = readableAreas(request).tasks
-        ? taskArchiveRecoveryMs
-        : 0;
       const lease = await reserveArchiveJob(
         jobs,
         reply,
         actor.accountId,
         0,
-        recoveryMs,
+        taskArchiveRecoveryMs,
       );
       try {
         const signal = AbortSignal.any([client.signal, lease.signal]);

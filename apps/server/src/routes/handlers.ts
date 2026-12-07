@@ -135,6 +135,7 @@ function missingArchiveJobs(): ArchiveJobs {
     dueArchiveDeletes: unavailable,
     finishArchiveDelete: unavailable,
     retryArchiveDelete: unavailable,
+    preserveArchiveIntake: unavailable,
     runObjectCleanup: unavailable,
     queueOrphanedArchiveIntake: unavailable,
     reserve: unavailable,

@@ -538,70 +538,105 @@ await test(
   },
 );
 
-await test(
-  'disconnecting during a streamed note read waits for database cancellation before releasing the slot',
-  { timeout: 8_000 },
-  async (t) => {
-    const note = await createFile({
-      headers: browser(cookie),
-      path: { workspaceId },
-      body: {
-        fileId: randomUUID(),
-        path: 'streamed-note-cancel.md',
-        revisionId: randomUUID(),
-        mutationId: randomUUID(),
-        deviceId: 'export-test',
-        document: firstSave('# Note\n'),
-      },
-    });
-    assert.equal(responseOf(note.response).status, 201);
-    const admin = new pg.Pool({ connectionString: database.runtimeUrl });
-    const query: unknown = Reflect.get(pg.Client.prototype, 'query');
-    assert.ok(typeof query === 'function');
-    const paused = 'select pg_sleep(10) /* export note read */';
-    const active = async () =>
-      (
-        await admin.query(
-          "select 1 from pg_stat_activity where datname = current_database() and state = 'active' and query = $1",
-          [paused],
-        )
-      ).rowCount === 1;
-    t.mock.method(
-      pg.Client.prototype,
-      'query',
-      function (this: pg.Client, ...args: unknown[]) {
-        const sql = args[0];
-        return typeof sql === 'string' &&
-          sql.startsWith('SELECT r.id, c.markdown')
-          ? Reflect.apply(query, this, [paused, args.at(-1)])
-          : Reflect.apply(query, this, args);
-      },
-    );
-    const released = Promise.withResolvers<boolean>();
-    const release = coordination.releaseArchiveJob.bind(coordination);
-    t.mock.method(coordination, 'releaseArchiveJob', async (id: string) => {
-      const stopped = !(await active());
-      await release(id);
-      released.resolve(stopped);
-    });
-    const controller = new AbortController();
-    try {
-      const response = await exportWorkspace({
+for (const lost of [false, true])
+  await test(
+    lost
+      ? 'an export keeps its slot after the note socket and cancel request fail'
+      : 'disconnecting during a streamed note read waits for database cancellation before releasing the slot',
+    { timeout: 8_000 },
+    async (t) => {
+      const note = await createFile({
         headers: browser(cookie),
         path: { workspaceId },
-        parseAs: 'stream',
-        signal: controller.signal,
+        body: {
+          fileId: randomUUID(),
+          path: `streamed-note-cancel-${String(lost)}.md`,
+          revisionId: randomUUID(),
+          mutationId: randomUUID(),
+          deviceId: 'export-test',
+          document: firstSave('# Note\n'),
+        },
       });
-      assert.equal(responseOf(response.response).status, 200);
-      await until(active, 'the streamed note query is active');
-      controller.abort();
-      assert.equal(await released.promise, true);
-    } finally {
-      controller.abort();
-      await admin.end();
-    }
-  },
-);
+      assert.equal(responseOf(note.response).status, 201);
+      const admin = new pg.Pool({ connectionString: database.runtimeUrl });
+      const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+      assert.ok(typeof query === 'function');
+      const paused = 'select pg_sleep(10) /* export note read */';
+      let databaseSocket: Socket | undefined;
+      const cancelled = Promise.withResolvers<void>();
+      const active = async () =>
+        (
+          await admin.query(
+            "select 1 from pg_stat_activity where datname = current_database() and state = 'active' and query = $1",
+            [paused],
+          )
+        ).rowCount === 1;
+      t.mock.method(
+        pg.Client.prototype,
+        'query',
+        function (this: pg.Client, ...args: unknown[]) {
+          const sql = args[0];
+          if (
+            typeof sql === 'string' &&
+            sql.startsWith('SELECT r.id, c.markdown')
+          ) {
+            const socket = readProperty(
+              readProperty(this, 'connection'),
+              'stream',
+            );
+            assert.ok(socket instanceof Socket);
+            databaseSocket = socket;
+            const callback = args.at(-1);
+            return Reflect.apply(
+              query,
+              this,
+              typeof callback === 'function' ? [paused, callback] : [paused],
+            );
+          }
+          if (
+            lost &&
+            typeof sql === 'string' &&
+            sql.startsWith('select pg_cancel_backend(pid)')
+          ) {
+            cancelled.resolve();
+            return Reflect.apply(query, this, [
+              sql.replace('pg_cancel_backend(pid)', 'false'),
+              ...args.slice(1),
+            ]);
+          }
+          return Reflect.apply(query, this, args);
+        },
+      );
+      const released = Promise.withResolvers<boolean>();
+      const release = coordination.releaseArchiveJob.bind(coordination);
+      t.mock.method(coordination, 'releaseArchiveJob', async (id: string) => {
+        const stopped = !(await active());
+        await release(id);
+        released.resolve(stopped);
+      });
+      const controller = new AbortController();
+      try {
+        const response = await exportWorkspace({
+          headers: browser(cookie),
+          path: { workspaceId },
+          parseAs: 'stream',
+          signal: controller.signal,
+        });
+        assert.equal(responseOf(response.response).status, 200);
+        await until(active, 'the streamed note query is active');
+        controller.abort();
+        if (lost) {
+          await cancelled.promise;
+          databaseSocket?.destroy();
+        }
+        assert.equal(await released.promise, true);
+      } finally {
+        controller.abort();
+        if (lost) databaseSocket?.destroy();
+        await admin.end();
+      }
+    },
+  );
 
 for (const confirmed of [true, false])
   await test(
@@ -734,6 +769,11 @@ for (const confirmed of [true, false])
           recoveryBlocked = false;
           await released.promise;
         }
+        const next = await inspectWorkspaceExport({
+          headers: browser(cookie),
+          path: { workspaceId },
+        });
+        assert.equal(responseOf(next.response).status, 200);
         return;
       }
       assert.equal(await released.promise, true);
@@ -745,6 +785,115 @@ for (const confirmed of [true, false])
       assert.equal(responseOf(next.response).status, 200);
     },
   );
+
+await test(
+  'a replacement archive recovery worker stops an expired PostgreSQL reader',
+  { timeout: 8_000 },
+  async (t) => {
+    const old = openAttachmentStore(database.runtimeUrl, attachments.objects, {
+      reclaimExpiredArchiveReads: true,
+    });
+    let oldClosed = false;
+    t.after(async () => {
+      if (!oldClosed) await old.close();
+    });
+    const backend = new pg.Client({ connectionString: database.runtimeUrl });
+    backend.on('error', () => undefined);
+    await backend.connect();
+    const admin = await openSession(database.migrationUrl);
+    const observer = await openSession(database.runtimeUrl);
+    t.after(() => observer.close());
+    const accountId = account.data?.accountId;
+    assert.ok(accountId);
+    const id = randomUUID();
+    const reserved = await coordination.reserveArchiveJob(
+      id,
+      accountId,
+      60_000,
+      { account: 1, installation: 2 },
+      0,
+    );
+    assert.equal(reserved.state, 'reserved');
+    const {
+      rows: [registered],
+    } = await backend.query<{ pid: number }>('select pg_backend_pid() as pid');
+    assert.ok(registered);
+    t.after(async () => {
+      try {
+        await admin.query(
+          'select pg_terminate_backend(pid, 500) from pg_stat_activity where pid = $1',
+          [registered.pid],
+        );
+      } finally {
+        await backend.end();
+        await admin.close();
+        await coordination.releaseArchiveJob(id);
+      }
+    });
+    assert.deepEqual(
+      (
+        await backend.query(
+          'select notesapp_hold_task_archive_job($1, $2) as held',
+          [id, accountId],
+        )
+      ).rows,
+      [{ held: true }],
+    );
+    const paused = 'select pg_sleep(30) /* abandoned archive read */';
+    const read = backend.query(paused).catch(() => undefined);
+    await until(
+      async () =>
+        (
+          await observer.query(
+            'select pid from pg_stat_activity where pid = $1 and query = $2 and state = $3',
+            [registered.pid, paused, 'active'],
+          )
+        ).length === 1,
+      'the abandoned archive read is active',
+    );
+    await old.close();
+    oldClosed = true;
+    await admin.query(
+      "update archive_jobs set expires_at = clock_timestamp() - interval '1 second' where id = $1",
+      [id],
+    );
+    assert.deepEqual(
+      await observer.query(
+        `select reader.id, reader.pid from public.notesapp_expired_archive_readers() reader
+         join pg_stat_activity activity on activity.pid = reader.pid
+         where reader.id = $1 and activity.backend_start is not null`,
+        [id],
+      ),
+      [{ id, pid: registered.pid }],
+    );
+    const inspect = () =>
+      inspectWorkspaceExport({
+        headers: browser(cookie),
+        path: { workspaceId },
+      });
+    assert.equal(responseOf((await inspect()).response).status, 429);
+    const replacement = openAttachmentStore(
+      database.runtimeUrl,
+      attachments.objects,
+      { reclaimExpiredArchiveReads: true },
+    );
+    t.after(() => replacement.close());
+    await until(
+      async () =>
+        (await admin.query('select id from archive_jobs where id = $1', [id]))
+          .length === 0,
+      'the replacement releases the abandoned slot',
+    );
+    await read;
+    assert.deepEqual(
+      await admin.query('select pid from pg_stat_activity where pid = $1', [
+        registered.pid,
+      ]),
+      [],
+    );
+    assert.equal(responseOf((await inspect()).response).status, 200);
+  },
+);
 
 await test(
   'an in-flight renewal preserves the recovery time after an unconfirmed cancellation',

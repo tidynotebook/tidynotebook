@@ -9,6 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Operator changes
 
+- Apply migration `0071` and roll out the new Core with `NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP=off`, the default. The new replicas still process uploads that users cancel and uploads in deleted workspaces. After all serving replicas run the new Core, set `NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP=on` in a second rollout to reclaim inactive uploads. ([PR 846](https://github.com/tidynotebook/tidynotebook/pull/846))
 - During a rolling upgrade from v0.35.9, an old replica can remove an unfinished archive upload when its upload record in storage is 24 hours old, even if it received a part recently. Finish replacing v0.35.9 replicas promptly. ([PR 846](https://github.com/tidynotebook/tidynotebook/pull/846))
 
 ## 0.35.9 - 2026-12-07

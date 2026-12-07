@@ -677,7 +677,9 @@ await test(
   'server shutdown cancels a stalled S3 delete and leaves it in the outbox',
   { timeout: 8_000 },
   async (t) => {
-    const coordination = openCoordination(database.runtimeUrl);
+    const coordination = openCoordination(database.runtimeUrl, {
+      archiveInactivityCleanup: true,
+    });
     t.after(() => coordination.close());
     const importId = randomUUID();
     const key = importKey(legacyWorkspaceId, ownerId, importId);
@@ -706,7 +708,10 @@ await test(
       },
     );
     const target = await instance(
-      environment(await folder('s3-shutdown'), bucket.environment),
+      environment(await folder('s3-shutdown'), {
+        ...bucket.environment,
+        NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP: 'on',
+      }),
     );
     intervalMock.mock.restore();
     const entered = Promise.withResolvers<void>();
@@ -738,8 +743,17 @@ await test(
     let closing: Promise<void> | undefined;
     try {
       assert.ok(tick);
+      const queued = await coordination.dueArchiveDeletes(new Date());
+      assert.ok(
+        queued.some((entry) => entry.key === key && entry.action === 'session'),
+      );
       tick();
-      await entered.promise;
+      await Promise.race([
+        entered.promise,
+        delay(3_000, undefined, { ref: false }).then(() =>
+          assert.fail('The queued S3 delete did not start.'),
+        ),
+      ]);
       closing = target.app.close();
       await Promise.race([
         closing,

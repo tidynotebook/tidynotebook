@@ -3,6 +3,9 @@ import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parentPort, Worker, workerData } from 'node:worker_threads';
 
+const maxActivityWorkers = 8;
+const activeFolders = new Set<string>();
+
 export function partNumberOf(name: string): number | null {
   const match = /^part-([0-9]{5})$/.exec(name);
   return match === null ? null : Number(match[1]);
@@ -71,9 +74,13 @@ export async function readActivityInWorker(
   readParts = false,
 ): Promise<Date | null> {
   signal.throwIfAborted();
+  const key = JSON.stringify(folders);
+  if (activeFolders.has(key) || activeFolders.size >= maxActivityWorkers)
+    throw new Error('The filesystem archive activity reader is busy.');
   const worker = new Worker(new URL(import.meta.url), {
     workerData: { archiveActivityFolders: folders, readParts },
   });
+  activeFolders.add(key);
   const result = Promise.withResolvers<number | null>();
   worker.once('message', (value: unknown) => {
     if (value === null || (typeof value === 'number' && Number.isFinite(value)))
@@ -84,16 +91,22 @@ export async function readActivityInWorker(
       );
   });
   worker.once('error', result.reject);
-  worker.once('exit', () =>
+  worker.once('exit', () => {
+    activeFolders.delete(key);
     result.reject(
       new Error('The archive activity worker exited before it answered.'),
-    ),
-  );
+    );
+  });
   using _abort = addAbortListener(signal, () => result.reject(signal.reason));
   try {
     const modifiedAt = await result.promise;
     return modifiedAt === null ? null : new Date(modifiedAt);
   } finally {
-    await worker.terminate();
+    const stopped = worker.terminate();
+    if (signal.aborted) {
+      // Kernel I/O can delay termination. Keep its worker budget until exit.
+      worker.unref();
+      void stopped.catch(() => undefined);
+    } else await stopped;
   }
 }

@@ -101,7 +101,7 @@ import {
 } from '@notesapp/storage-server';
 import { requireActor } from '../auth/actor.ts';
 import { inspectImage } from '../jobs/inspect-image.ts';
-import { beforeAbort, drainArchiveDeletes } from '../jobs/object-cleanup.ts';
+import { drainArchiveDeletes } from '../jobs/object-cleanup.ts';
 import { watchBodyIdle } from '../plugins/body-idle-timeout.ts';
 import {
   ArchiveRefusedError,
@@ -211,8 +211,10 @@ async function checkBodyRoom(
   bodyBytes: number,
   otherJobBytes: number,
 ): Promise<void> {
-  await mkdir(folder, { recursive: true });
-  const volume = await statfs(folder);
+  const volume = await withImportStorage(async () => {
+    await mkdir(folder, { recursive: true });
+    return statfs(folder);
+  });
   const refusal = bodyRoomRefusal(
     statedBytes,
     bodyBytes,
@@ -856,14 +858,14 @@ async function commitArchive(
     }
   } catch (error) {
     const refusal = classifyError(
-      error instanceof ArchiveSourceReadError
-        ? importStorageFailure(error.cause)
-        : error,
+      importStorageFailure(
+        error instanceof ArchiveSourceReadError ? error.cause : error,
+      ),
     );
     if (
-      intake.legacy &&
       done > 0 &&
-      (refusal.status < 500 || refusal.code === 'storage_unavailable')
+      (refusal.code === 'storage_unavailable' ||
+        (intake.legacy && refusal.status < 500))
     )
       throw new ImportIncompleteError(
         `${String(done)} of ${String(total)} files were saved. ${refusal.detail} Retry this import to continue from the saved files.`,
@@ -915,7 +917,7 @@ async function checkStoreRoom(
   attachments: AttachmentStore,
   bytes: number,
 ): Promise<void> {
-  const room = await attachments.objects.room();
+  const room = await withImportStorage(() => attachments.objects.room());
   if (room !== null && room - archiveDiskReserveBytes < bytes) throw noRoom();
 }
 
@@ -931,20 +933,17 @@ async function checkImportStartRoom(
     if (!(error instanceof StorageFullError)) throw error;
     const budgetMs = 2_000;
     const signal = AbortSignal.timeout(budgetMs);
-    await beforeAbort(
-      signal,
-      jobs
-        .runObjectCleanup(() =>
-          drainArchiveDeletes(attachments.objects, jobs, {
-            now: new Date(),
-            budgetMs,
-            signal,
-            maxEntries: 16,
-            reportFailure,
-          }),
-        )
-        .catch(reportFailure),
-    );
+    await jobs
+      .runObjectCleanup(() =>
+        drainArchiveDeletes(attachments.objects, jobs, {
+          now: new Date(),
+          budgetMs,
+          signal,
+          maxEntries: 16,
+          reportFailure,
+        }),
+      )
+      .catch(reportFailure);
     await checkStoreRoom(attachments, bytes);
   }
 }
@@ -1631,10 +1630,9 @@ export function createImportHandlers(
         if (error instanceof NotFoundError) return await savedOrNotFound();
         if (error instanceof ArchiveCommitUnknownError) throw error;
         lease.assertHeld();
-        const failure =
-          error instanceof ArchiveSourceReadError
-            ? importStorageFailure(error.cause)
-            : error;
+        const failure = importStorageFailure(
+          error instanceof ArchiveSourceReadError ? error.cause : error,
+        );
         terminal ||=
           (copiedArchive || legacyArchive) &&
           classifyError(failure).status < 500;

@@ -122,6 +122,31 @@ await test('retrying a partial import completes the same upload', async (t) => {
   assert.ok(requests[0]?.includes(`/imports/${importId}/complete`));
 });
 
+await test('a gateway timeout keeps the upload ID for a completion retry', async (t) => {
+  configureClient('https://notes.invalid', undefined);
+  const workspaceId = '10000000-0000-4000-8000-000000000000';
+  const importId = '20000000-0000-4000-8000-000000000000';
+  const result = { notes: 1, attachments: 0, skipped: { files: 0, kinds: [] } };
+  const requests: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    requests.push(request.url);
+    if (requests.length > 1) return Response.json(result);
+    return new Response('<h1>Gateway timeout</h1>', {
+      status: 504,
+      headers: { 'content-type': 'text/html' },
+    });
+  });
+  await assert.rejects(
+    resumeImport(workspaceId, importId),
+    (error) =>
+      error instanceof ResumableImportError && error.importId === importId,
+  );
+  assert.deepEqual(await resumeImport(workspaceId, importId), result);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0], requests[1]);
+  assert.ok(requests[0]?.endsWith(`/imports/${importId}/complete`));
+});
+
 await test('the download name comes from the encoded form of the header', () => {
   assert.equal(
     downloadName(
@@ -185,6 +210,25 @@ await test('each refusal of an import names its cause and the next step', () => 
   );
   for (const message of messages)
     assert.doesNotMatch(message, /[\u2013\u2014]|_/);
+});
+
+await test('a retained storage failure reports the saved-file count', () => {
+  const detail = '1 of 2 files were saved. Retry this import to continue.';
+  assert.equal(
+    importRefusalMessage({
+      code: 'storage_unavailable',
+      reason: 'import_retained',
+      detail,
+    }),
+    detail,
+  );
+  assert.equal(
+    importRefusalMessage({
+      code: 'storage_unavailable',
+      detail: 'Storage timed out.',
+    }),
+    importRefusalMessage({ code: 'storage_unavailable' }),
+  );
 });
 
 await test('a part that stops and a lost import ask for the zip file again', () => {

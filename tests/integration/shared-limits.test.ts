@@ -14,7 +14,6 @@ import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import { getSetupStatus, signInWithPassword } from '@notesapp/api-client';
-import { OperationalError } from '@notesapp/core';
 import { createApp, loadServerConfig } from '@notesapp/server';
 import { openCoordination } from '@notesapp/storage-server';
 import { createDisposableDatabase, openSession } from './support/database.ts';
@@ -217,7 +216,7 @@ await test('serialized work of one key waits for the work before it in another p
   }
 });
 
-await test('serialized work reports a failed unlock and preserves earlier errors', async (t) => {
+await test('serialized work preserves its result and earlier errors after a failed unlock', async (t) => {
   const coordination = openCoordination(database.runtimeUrl, { poolSize: 1 });
   t.after(() => coordination.close());
   const query: unknown = Reflect.get(pg.Client.prototype, 'query');
@@ -239,10 +238,9 @@ await test('serialized work reports a failed unlock and preserves earlier errors
     coordination.runSerialized(name, () => Promise.reject(first)),
     (error) => error === first,
   );
-  await assert.rejects(
-    coordination.runSerialized(name, () => Promise.resolve(true)),
-    (error) =>
-      error instanceof OperationalError && error.kind === 'unavailable',
+  assert.equal(
+    await coordination.runSerialized(name, () => Promise.resolve(true)),
+    true,
   );
   stopped.mock.restore();
   assert.equal(

@@ -712,6 +712,12 @@ function settingsFocusShown(element: HTMLElement): boolean {
 }
 
 /** The Settings modal over the current page. */
+export type SettingsImportOutcome = {
+  readonly retryImportId: string | null;
+  readonly notice: string;
+  readonly error: string;
+};
+
 export function SettingsModal({
   workspaceId,
   initial,
@@ -719,6 +725,9 @@ export function SettingsModal({
   onChoose,
   onClose,
   returnFocus,
+  importing,
+  importOutcome,
+  onImport,
 }: {
   readonly workspaceId: string;
   /** The first letter of the account, as the avatar of the header shows it. */
@@ -729,6 +738,9 @@ export function SettingsModal({
   readonly onChoose: (page: string) => void;
   readonly onClose: () => void;
   readonly returnFocus: (() => void) | undefined;
+  readonly importing: boolean;
+  readonly importOutcome: SettingsImportOutcome | null;
+  readonly onImport: (run: () => Promise<SettingsImportOutcome>) => void;
 }): ReactNode {
   const phoneLayout = usePhoneSettings();
   const wideLayout = useSyncExternalStore(
@@ -748,16 +760,11 @@ export function SettingsModal({
   const workspaceExport =
     exportPart?.workspaceId === workspaceId ? exportPart : null;
   const nextExportPart = workspaceExport?.next ?? null;
-  const [importing, setImporting] = useState(false);
-  const [importNotice, setImportNotice] = useState('');
-  const [importRetry, setImportRetry] = useState<{
-    workspaceId: string;
-    importId: string;
-  } | null>(null);
-  const retryImportId =
-    importRetry?.workspaceId === workspaceId ? importRetry.importId : null;
-  // A refused import is a problem, not news, so it has its own notice.
-  const [importError, setImportError] = useState('');
+  const {
+    retryImportId = null,
+    notice: importNotice = '',
+    error: importError = '',
+  } = importOutcome ?? {};
   const [removing, setRemoving] = useState(false);
   const [actionHeaderTarget, setActionHeaderTarget] =
     useState<HTMLDivElement | null>(null);
@@ -773,25 +780,30 @@ export function SettingsModal({
   );
   const importInput = useRef<HTMLInputElement | null>(null);
   const requestSync = useRequestSync();
-  function runImport(run: () => ReturnType<typeof importAll>): void {
-    setImporting(true);
-    setImportNotice('');
-    setImportError('');
-    void run()
-      .then((result) => {
-        setImportRetry(null);
-        setImportNotice(importResultSentence(result));
+  function runImport(
+    run: () => ReturnType<typeof importAll>,
+    previousImportId: string | null = null,
+  ): void {
+    onImport(async () => {
+      try {
+        const result = await run();
         requestSync();
-      })
-      .catch((failure: unknown) => {
-        setImportRetry(
-          failure instanceof ResumableImportError
-            ? { workspaceId, importId: failure.importId }
-            : null,
-        );
-        setImportError(transferFailureMessage(failure));
-      })
-      .finally(() => setImporting(false));
+        return {
+          retryImportId: null,
+          notice: importResultSentence(result),
+          error: '',
+        };
+      } catch (failure) {
+        return {
+          retryImportId:
+            failure instanceof ResumableImportError
+              ? failure.importId
+              : previousImportId,
+          notice: '',
+          error: transferFailureMessage(failure),
+        };
+      }
+    });
   }
   const titleId = useId();
   const pageTitleId = useId();
@@ -1057,13 +1069,22 @@ export function SettingsModal({
           type="file"
           accept=".zip,application/zip"
           aria-label="Choose a workspace zip archive"
+          disabled={importing}
           onChange={(event): void => {
             const file = event.target.files?.[0];
             if (file === undefined) return;
             event.target.value = '';
-            runImport(() => importAll(workspaceId, file));
+            runImport(() => importAll(workspaceId, file), retryImportId);
           }}
         />
+        {retryImportId ? (
+          <SettingActionRow
+            label="Replace the current upload"
+            actionLabel="Choose a different ZIP"
+            disabled={importing}
+            onClick={() => importInput.current?.click()}
+          />
+        ) : null}
         <SettingActionRow
           label="Import workspace…"
           actionLabel={retryImportId ? 'Retry import' : 'Import'}

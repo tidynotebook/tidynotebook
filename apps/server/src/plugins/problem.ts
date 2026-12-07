@@ -1168,6 +1168,7 @@ export function classifyError(error: unknown): {
       status: 503,
       code: error.code,
       detail: error.message,
+      reason: 'import_retained',
       issues: [],
     };
   if (error instanceof ArchiveCommitUnknownError)

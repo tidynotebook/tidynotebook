@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { registerHooks } from 'node:module';
 import { Window } from 'happy-dom';
+import { configureClient } from '@notesapp/api-client';
 import {
   act,
   createElement,
@@ -2161,6 +2162,74 @@ await test('phone admin draft forms keep one frame and return focus without a sa
     setAdministrator(false);
     restoreMatchMedia(descriptor);
   }
+});
+
+await test('Settings keeps the same archive retry after the modal closes', async (t) => {
+  finishSettingsPlaceholderLoad();
+  finishSettingsLoad();
+  configureClient('http://localhost', undefined);
+  const importId = '20000000-0000-4000-8000-000000000000';
+  const entered = Promise.withResolvers<void>();
+  const completion = Promise.withResolvers<Response>();
+  t.after(() => completion.resolve(new Response(null, { status: 500 })));
+  const requests: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    const path = new URL(request.url).pathname;
+    requests.push(path);
+    if (path.endsWith('/imports'))
+      return Response.json({ importId, partBytes: 1 });
+    if (path.endsWith('/parts/1'))
+      return Response.json({ partNumber: 1, size: 1 });
+    if (!path.endsWith(`/${importId}/complete`)) return refuseNetwork();
+    if (requests.length === 3) {
+      entered.resolve();
+      return completion.promise;
+    }
+    return Response.json({
+      notes: 1,
+      attachments: 0,
+      skipped: { files: 0, kinds: [] },
+    });
+  });
+  const location = '/w/one/notes/start?settings=export-import';
+  await show(location);
+  const file = dialog()?.querySelector<HTMLInputElement>('input[type=file]');
+  assert.ok(file);
+  Object.defineProperty(file, 'files', {
+    value: [new File(['x'], 'notes.zip')],
+  });
+  const select = () =>
+    file.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await act(async () => select());
+  await entered.promise;
+  assert.equal(file.disabled, true);
+  // A second change can already be queued before React disables the field.
+  await act(async () => select());
+  await click(button('Close Settings'));
+  assert.equal(dialog(), null);
+  await act(async () => {
+    completion.resolve(
+      Response.json(
+        {
+          type: 'about:blank',
+          title: 'Import incomplete',
+          status: 503,
+          code: 'import_incomplete',
+          requestId: 'settings-import',
+          detail: 'One file was saved.',
+        },
+        { status: 503 },
+      ),
+    );
+  });
+  await act(async () => go(location));
+  await settle();
+  assert.match(dialog()?.textContent ?? '', /One file was saved/);
+  assert.ok(button('Choose a different ZIP'));
+  await click(button('Retry import'));
+  assert.equal(requests.length, 4);
+  assert.equal(requests[2], requests[3]);
+  assert.ok(button('Import'));
 });
 
 await release();

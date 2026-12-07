@@ -16,7 +16,7 @@ import {
 import { WorkspaceUnavailableError } from '@notesapp/storage-server';
 import type { AttachmentStore } from '@notesapp/storage-server';
 import { requireActor } from '../auth/actor.ts';
-import { beforeAbort, drainArchiveDeletes } from '../jobs/object-cleanup.ts';
+import { drainArchiveDeletes } from '../jobs/object-cleanup.ts';
 import { readParameter, readString, unwrap } from './accounts.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import { NotFoundError, RequestContractError } from '../plugins/problem.ts';
@@ -143,9 +143,8 @@ export function createWorkspaceHandlers(
           );
         const budgetMs = 2_000;
         const signal = AbortSignal.timeout(budgetMs);
-        await beforeAbort(
-          signal,
-          archiveJobs.runObjectCleanup(() =>
+        await archiveJobs
+          .runObjectCleanup(() =>
             drainArchiveDeletes(attachments.objects, archiveJobs, {
               now: new Date(),
               budgetMs,
@@ -154,8 +153,8 @@ export function createWorkspaceHandlers(
               workspaceId,
               reportFailure,
             }),
-          ),
-        ).catch(reportFailure);
+          )
+          .catch(reportFailure);
       }
       return {
         status: 200,

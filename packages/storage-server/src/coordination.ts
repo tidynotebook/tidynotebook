@@ -25,6 +25,7 @@ import type {
   ArchiveDelete,
   ArchiveIntakeCandidate,
 } from './object-store/cleanup.ts';
+import { importIntakeFromKey } from './object-store/keys.ts';
 import {
   databaseWorkloads,
   type ServerQueryLimits,
@@ -145,6 +146,10 @@ export type CoordinationHandle = MonthlyUsageStore & {
   ): Promise<boolean>;
   finishArchiveDelete(entry: ArchiveDelete): Promise<void>;
   retryArchiveDelete(entry: ArchiveDelete, now: Date): Promise<void>;
+  preserveArchiveIntake(
+    entry: ArchiveDelete,
+    latestPart: Date,
+  ): Promise<boolean>;
   /** Closes every pooled connection. */
   close(): Promise<void>;
 };
@@ -241,8 +246,12 @@ function countOf(
 /** Opens the shared state of one installation over the runtime role. */
 export function openCoordination(
   databaseUrl: string,
-  options: { readonly poolSize?: number } = {},
+  options: {
+    readonly poolSize?: number;
+    readonly archiveInactivityCleanup?: boolean;
+  } = {},
 ): CoordinationHandle {
+  const archiveInactivityCleanup = options.archiveInactivityCleanup === true;
   const pool = openPool({
     connectionString: databaseUrl,
     max: options.poolSize ?? poolSizes.coordination,
@@ -371,20 +380,18 @@ export function openCoordination(
             ? new CoordinationLockTimeoutError(failure)
             : failure;
         }
-        let completed = false;
         try {
-          const value = await run();
-          completed = true;
-          return value;
+          return await run();
         } finally {
-          await client
-            .query('select pg_advisory_unlock(hashtext($1)::bigint)', [
-              serialLockName(key),
-            ])
-            .catch((error: unknown) => {
-              failed = true;
-              if (completed) throw operational(error);
-            });
+          try {
+            await client.query(
+              'select pg_advisory_unlock(hashtext($1)::bigint)',
+              [serialLockName(key)],
+            );
+          } catch {
+            // Closing the session releases the lock without changing the result of the work.
+            failed = true;
+          }
         }
       } finally {
         if (!failed)
@@ -499,18 +506,32 @@ export function openCoordination(
     },
 
     async dueArchiveDeletes(now, workspaceId) {
-      const result = await query<ArchiveDelete>(
-        'select object_key as key, action, session_id as "sessionId" from notesapp_due_archive_import_deletes($1, $2)',
-        [now, workspaceId ?? null],
+      const result = await query<
+        Omit<ArchiveDelete, 'retirementObservedAt'> & {
+          observedAt: Date | null;
+        }
+      >(
+        'select object_key as key, action, session_id as "sessionId", retirement_observed_at as "observedAt" from notesapp_due_archive_import_deletes($1, $2, $3)',
+        [now, workspaceId ?? null, archiveInactivityCleanup],
       );
-      return result.rows;
+      return result.rows.map(({ observedAt, ...entry }) =>
+        observedAt === null
+          ? entry
+          : { ...entry, retirementObservedAt: observedAt },
+      );
     },
 
     async queueExpiredArchiveIntakes(intakes, now, inactiveBefore) {
       if (intakes.length === 0) return [];
       const { rows } = await query<{ key: string }>(
-        'select public.notesapp_queue_expired_archive_intakes($1, $2, $3, $4) as key',
-        [JSON.stringify(intakes), now, inactiveBefore, archiveWriteRoles],
+        'select public.notesapp_queue_expired_archive_intakes($1, $2, $3, $4, $5) as key',
+        [
+          JSON.stringify(intakes),
+          now,
+          inactiveBefore,
+          archiveWriteRoles,
+          archiveInactivityCleanup,
+        ],
       );
       return rows.map(({ key }) => key);
     },
@@ -548,6 +569,23 @@ export function openCoordination(
         action,
         now,
       ]);
+    },
+
+    async preserveArchiveIntake({ key, retirementObservedAt }, latestPart) {
+      const intake = importIntakeFromKey(key);
+      if (intake === null || retirementObservedAt === undefined) return false;
+      const { rows } = await query<{ kept: boolean }>(
+        'select public.notesapp_keep_archive_intake($1, $2, $3, $4, $5, $6) as kept',
+        [
+          intake.workspaceId,
+          intake.accountId,
+          intake.importId,
+          retirementObservedAt,
+          latestPart,
+          archiveWriteRoles,
+        ],
+      );
+      return rows[0]?.kept === true;
     },
 
     async addUsage(entries) {

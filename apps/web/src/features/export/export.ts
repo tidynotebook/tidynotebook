@@ -119,12 +119,18 @@ const importRefusals: Readonly<Record<string, string>> = {
 /** The message of a refused import. */
 export function importRefusalMessage(error: unknown): string {
   const code = problemCode(error);
+  const retained =
+    error !== null &&
+    typeof error === 'object' &&
+    'reason' in error &&
+    error.reason === 'import_retained';
   // The server states how many files came in, or which note it refused and
   // why, which only it knows.
   if (
     (code === 'import_incomplete' ||
       code === 'import_commit_unknown' ||
-      code === 'unrenderable_note') &&
+      code === 'unrenderable_note' ||
+      (code === 'storage_unavailable' && retained)) &&
     problemDetail(error) !== ''
   )
     return problemDetail(error);
@@ -426,6 +432,8 @@ export async function resumeImport(
       code === 'import_incomplete' ||
       code === 'import_commit_unknown' ||
       code === 'transport_failed' ||
+      (code === 'unexpected_response' &&
+        (answer.response?.status ?? 0) >= 500) ||
       reason === 'import_retained'
     )
       throw new ResumableImportError(

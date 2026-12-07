@@ -24,6 +24,7 @@ import { join } from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import { Worker } from 'node:worker_threads';
 import { CompleteMultipartUploadCommand, S3Client } from '@aws-sdk/client-s3';
 import {
   accountImportPrefix,
@@ -703,6 +704,49 @@ await test(
       controller.abort(reason);
       await assert.rejects(pending, (error) => error === reason);
     } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
+await test(
+  'a filesystem activity check releases its caller while the worker stops',
+  { timeout: 5_000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), 'notesapp-activity-'));
+    const stop = Promise.withResolvers<void>();
+    const terminate: unknown = Reflect.get(Worker.prototype, 'terminate');
+    assert.ok(typeof terminate === 'function');
+    const stopWorker = (worker: Worker): Promise<number> => {
+      const result: unknown = Reflect.apply(terminate, worker, []);
+      assert.ok(result instanceof Promise);
+      return result;
+    };
+    let waiting = false;
+    let stopping: Promise<number> | undefined;
+    t.mock.method(Worker.prototype, 'terminate', function (this: Worker) {
+      if (waiting) return stopWorker(this);
+      waiting = true;
+      return (stopping = stop.promise.then(() => stopWorker(this)));
+    });
+    try {
+      const store = openFileObjectStore(root);
+      const first = importKey(randomUUID(), randomUUID(), randomUUID());
+      const next = importKey(randomUUID(), randomUUID(), randomUUID());
+      await store.startUpload(first, 1);
+      await store.startUpload(next, 1);
+      const controller = new AbortController();
+      const reason = new Error('The activity check was cancelled.');
+      const pending = store.lastUploadActivity(first, controller.signal);
+      controller.abort(reason);
+      await assert.rejects(pending, (error) => error === reason);
+      assert.equal(waiting, true);
+      assert.ok(
+        await store.lastUploadActivity(next, new AbortController().signal),
+      );
+    } finally {
+      stop.resolve();
+      await stopping;
       await rm(root, { recursive: true, force: true });
     }
   },

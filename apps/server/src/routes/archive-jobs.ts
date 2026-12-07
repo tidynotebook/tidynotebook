@@ -77,6 +77,7 @@ export type ArchiveJobs = {
   readonly dueArchiveDeletes: CoordinationHandle['dueArchiveDeletes'];
   readonly finishArchiveDelete: (entry: ArchiveDelete) => Promise<void>;
   readonly retryArchiveDelete: CoordinationHandle['retryArchiveDelete'];
+  readonly preserveArchiveIntake: CoordinationHandle['preserveArchiveIntake'];
   readonly runObjectCleanup: (run: () => Promise<void>) => Promise<boolean>;
   readonly queueOrphanedArchiveIntake: CoordinationHandle['queueOrphanedArchiveIntake'];
   readonly reserve: (
@@ -102,16 +103,20 @@ export function coordinatedArchiveJobs(
     | 'dueArchiveDeletes'
     | 'finishArchiveDelete'
     | 'retryArchiveDelete'
+    | 'preserveArchiveIntake'
     | 'runExclusive'
     | 'queueOrphanedArchiveIntake'
     | 'runSerialized'
   >,
 ): ArchiveJobs {
   return {
-    dueArchiveDeletes: (now) => coordination.dueArchiveDeletes(now),
+    dueArchiveDeletes: (now, workspaceId) =>
+      coordination.dueArchiveDeletes(now, workspaceId),
     finishArchiveDelete: (entry) => coordination.finishArchiveDelete(entry),
     retryArchiveDelete: (entry, now) =>
       coordination.retryArchiveDelete(entry, now),
+    preserveArchiveIntake: (entry, latestPart) =>
+      coordination.preserveArchiveIntake(entry, latestPart),
     runObjectCleanup: (run) => coordination.runExclusive('objects', run),
     queueOrphanedArchiveIntake: (...args) =>
       coordination.queueOrphanedArchiveIntake(...args),

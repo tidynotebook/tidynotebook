@@ -36,7 +36,8 @@ const archiveInactivityMs = stagingLifetimeMs + 60 * 60 * 1000;
 export type ArchiveDeleteQueue = Pick<
   CoordinationHandle,
   'dueArchiveDeletes' | 'finishArchiveDelete' | 'retryArchiveDelete'
->;
+> &
+  Partial<Pick<CoordinationHandle, 'preserveArchiveIntake'>>;
 
 export async function beforeAbort<T>(
   signal: AbortSignal,
@@ -53,6 +54,7 @@ export async function drainArchiveDeletes(
   options: {
     readonly now: Date;
     readonly budgetMs: number;
+    readonly deadline?: number;
     readonly signal?: AbortSignal;
     readonly shutdown?: AbortSignal;
     readonly workspaceId?: string;
@@ -68,13 +70,14 @@ export async function drainArchiveDeletes(
     shutdown,
   } = options;
   const signal = options.signal ?? AbortSignal.timeout(budgetMs);
-  const deadline = performance.now() + budgetMs;
+  const deletionSignal = shutdown
+    ? AbortSignal.any([signal, shutdown])
+    : signal;
+  const deadline = options.deadline ?? performance.now() + budgetMs;
   let remaining = maxEntries;
-  const canRun = () =>
-    !signal.aborted &&
-    !shutdown?.aborted &&
-    remaining > 0 &&
-    performance.now() < deadline;
+  const withinBudget = () =>
+    !deletionSignal.aborted && performance.now() < deadline;
+  const canRun = () => remaining > 0 && withinBudget();
   while (canRun()) {
     const due = await pending.dueArchiveDeletes(now, options.workspaceId);
     if (due.length === 0) return;
@@ -82,13 +85,32 @@ export async function drainArchiveDeletes(
       if (!canRun()) return;
       remaining -= 1;
       try {
-        const deletion = deleteArchiveObject(objects, entry, shutdown);
-        if (shutdown) await beforeAbort(shutdown, deletion);
-        else await deletion;
-        if (shutdown?.aborted) return;
+        if (entry.retirementObservedAt !== undefined) {
+          const check = AbortSignal.any([
+            deletionSignal,
+            AbortSignal.timeout(archiveActivityReadMs),
+          ]);
+          const latestPart = await beforeAbort(
+            check,
+            objects.lastUploadPartActivity(entry.key, check),
+          );
+          if (!withinBudget()) return;
+          if (latestPart === undefined)
+            throw new Error('The archive part activity check did not finish.');
+          if (latestPart !== null && latestPart > entry.retirementObservedAt) {
+            if (await pending.preserveArchiveIntake?.(entry, latestPart))
+              continue;
+            throw new Error(
+              'The archive intake received another part before cleanup.',
+            );
+          }
+        }
+        const deletion = deleteArchiveObject(objects, entry, deletionSignal);
+        await beforeAbort(deletionSignal, deletion);
+        if (deletionSignal.aborted) return;
         await pending.finishArchiveDelete(entry);
       } catch {
-        if (shutdown?.aborted) return;
+        if (deletionSignal.aborted) return;
         reportFailure?.();
         await pending.retryArchiveDelete(entry, now);
       }
@@ -320,14 +342,20 @@ export function createObjectCleanup(
     );
   async function run(now: Date): Promise<ObjectCleanupRun | null> {
     if (pending) {
-      await sweep?.run(now).catch(() => reportFailure?.());
-      if (signal.aborted) return null;
-      await drainArchiveDeletes(objects, pending, {
+      const options = {
         now,
         budgetMs: archiveDeleteBudgetMs,
+        deadline: performance.now() + archiveDeleteBudgetMs,
+        signal: AbortSignal.timeout(archiveDeleteBudgetMs),
         shutdown: signal,
         reportFailure,
-      });
+      };
+      // A new activity scan could otherwise occupy a reader needed by a due delete.
+      await drainArchiveDeletes(objects, pending, options);
+      if (signal.aborted) return null;
+      await sweep?.run(now).catch(() => reportFailure?.());
+      if (signal.aborted) return null;
+      await drainArchiveDeletes(objects, pending, options);
     }
     if (signal.aborted) return null;
     if (lastRun !== null && now.getTime() - lastRun < objectCleanupIntervalMs)

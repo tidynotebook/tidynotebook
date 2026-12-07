@@ -119,7 +119,10 @@ const content = openWorkspaceStore(
 const attachments = openAttachmentStore(database.runtimeUrl, objects, {
   poolSize: 4,
 });
-const coordination = openCoordination(database.runtimeUrl, { poolSize: 2 });
+const coordination = openCoordination(database.runtimeUrl, {
+  poolSize: 2,
+  archiveInactivityCleanup: true,
+});
 const environment: Record<string, string> = {
   NOTESAPP_ORIGIN: 'http://127.0.0.1',
   NOTESAPP_DATABASE_URL: database.runtimeUrl,
@@ -337,6 +340,57 @@ await test('an account holds one open import', async () => {
   assert.deepEqual(await partsOf(second), []);
 });
 
+await test(
+  'start returns its confirmed upload when the serialization connection fails on unlock',
+  { timeout: 5_000 },
+  async (t) => {
+    const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+    assert.ok(typeof query === 'function');
+    const disconnected = Promise.withResolvers<void>();
+    let failed = false;
+    t.mock.method(
+      pg.Client.prototype,
+      'query',
+      function (this: pg.Client, ...args: unknown[]) {
+        const [sql, values] = args;
+        if (
+          !failed &&
+          sql === 'select pg_advisory_unlock(hashtext($1)::bigint)' &&
+          Array.isArray(values) &&
+          values[0] === `notesapp:serial:import-start:${accountId}`
+        ) {
+          failed = true;
+          this.once('end', () => disconnected.resolve());
+          const callback = args.at(-1);
+          assert.ok(typeof callback === 'function');
+          queueMicrotask(() => {
+            Reflect.apply(callback, undefined, [
+              new Error('Connection terminated unexpectedly.'),
+            ]);
+          });
+          return undefined;
+        }
+        return Reflect.apply(query, this, args);
+      },
+    );
+    const started = await start(1);
+    assert.equal(
+      responseOf(started.response).status,
+      201,
+      JSON.stringify(started.error),
+    );
+    assert.ok(started.data);
+    assert.equal(failed, true);
+    await disconnected.promise;
+    const uploaded = await part(started.data.importId, 1, new Uint8Array(1));
+    assert.equal(
+      responseOf(uploaded.response).status,
+      200,
+      JSON.stringify(uploaded.error),
+    );
+  },
+);
+
 await test('workspace deletion clears its upload before another import starts', async (t) => {
   const created = await createWorkspace({
     headers,
@@ -347,11 +401,38 @@ await test('workspace deletion clears its upload before another import starts', 
   const archive = storedArchive([['removed.md', '# Import\n']]);
   const path = await stageArchive(archive, scope);
   const key = importKey(scope, accountId, path.importId);
+  const backlog = importAttemptPrefix(workspaceId, accountId, randomUUID());
+  const admin = new pg.Pool({ connectionString: database.migrationUrl });
+  t.after(async () => {
+    try {
+      await admin.query(
+        'delete from archive_import_deletes where starts_with(object_key, $1)',
+        [backlog],
+      );
+    } finally {
+      await admin.end();
+    }
+  });
+  await admin.query(
+    `insert into archive_import_deletes (workspace_id, account_id, object_key, action, due_at)
+     select $1, $2, $3 || i || '.zip', 'object', clock_timestamp() - interval '1 minute'
+     from generate_series(1, 16) i`,
+    [workspaceId, accountId, backlog],
+  );
   const deleted = await deleteWorkspace({
     headers,
     path: { workspaceId: scope },
   });
   assert.equal(responseOf(deleted.response).status, 200);
+  assert.equal(
+    (
+      await admin.query<{ count: string }>(
+        'select count(*) from archive_import_deletes where starts_with(object_key, $1)',
+        [backlog],
+      )
+    ).rows[0]?.count,
+    '16',
+  );
   const due = new Date(Date.now() + 1_000);
   assert.equal(await files.listParts(key), null);
   t.mock.method(
@@ -375,6 +456,64 @@ await test('workspace deletion clears its upload before another import starts', 
     false,
   );
 });
+
+await test(
+  'workspace deletion releases the cleanup lock at its storage deadline',
+  { timeout: 8_000 },
+  async (t) => {
+    const workspace = await createWorkspace({
+      headers,
+      body: { name: 'Stalled workspace cleanup' },
+    });
+    assert.ok(workspace.data);
+    const scope = workspace.data.workspaceId;
+    const path = await stageArchive(
+      storedArchive([['stalled.md', '# Import\n']]),
+      scope,
+    );
+    const key = importKey(scope, accountId, path.importId);
+    const resume = Promise.withResolvers<void>();
+    const finished = Promise.withResolvers<void>();
+    const abort = objects.abortUploadSession.bind(objects);
+    let signal: AbortSignal | undefined;
+    t.mock.method(
+      objects,
+      'abortUploadSession',
+      async (...args: Parameters<typeof abort>) => {
+        if (args[0] !== key) return abort(...args);
+        signal = args[2];
+        try {
+          await resume.promise;
+          await abort(...args).catch(() => undefined);
+        } finally {
+          finished.resolve();
+        }
+      },
+    );
+    const observer = openCoordination(database.runtimeUrl);
+    try {
+      const deleted = await deleteWorkspace({
+        headers,
+        path: { workspaceId: scope },
+      });
+      assert.equal(responseOf(deleted.response).status, 200);
+      assert.equal(signal?.aborted, true);
+      assert.equal(
+        await observer.runExclusive('objects', async () => undefined),
+        true,
+      );
+      assert.ok(
+        (await observer.dueArchiveDeletes(new Date(), scope)).some(
+          (entry) => entry.key === key,
+        ),
+      );
+    } finally {
+      resume.resolve();
+      if (signal) await finished.promise;
+      await observer.close();
+    }
+  },
+);
 
 await test('a start also clears an unregistered upload from a workspace erased outside the route', async (t) => {
   const created = await createWorkspace({
@@ -576,22 +715,29 @@ await test('starting another import reclaims an intake after the account becomes
 });
 
 await test(
-  'a slow delete leaves the cleanup lock held after the start deadline',
+  'a slow delete releases the cleanup lock at the start deadline and stays queued',
   { timeout: 8_000 },
   async (t) => {
     const [key] = await uploadsOfRemovedOwner(t, 1, true);
     assert.ok(key);
-    const entered = Promise.withResolvers<void>();
+    const entered = Promise.withResolvers<AbortSignal | undefined>();
     const proceed = Promise.withResolvers<void>();
+    const finished = Promise.withResolvers<void>();
     const abort = objects.abortUploadSession.bind(objects);
     t.after(() => proceed.resolve());
-    t.mock.method(
+    const deletion = t.mock.method(
       objects,
       'abortUploadSession',
       async (...args: Parameters<ObjectStore['abortUploadSession']>) => {
         if (args[0] === key) {
-          entered.resolve();
+          entered.resolve(args[2]);
           await proceed.promise;
+          try {
+            await abort(...args);
+          } finally {
+            finished.resolve();
+          }
+          return;
         }
         return abort(...args);
       },
@@ -600,22 +746,22 @@ await test(
       Promise.resolve(archiveDiskReserveBytes),
     );
     const opening = start(1);
-    await entered.promise;
+    const signal = await entered.promise;
     assert.equal(responseOf((await opening).response).status, 507);
+    assert.equal(signal?.aborted, true);
     assert.equal(
       await coordination.runExclusive('objects', () => Promise.resolve()),
-      false,
+      true,
     );
     proceed.resolve();
-    let acquired = false;
-    for (let retry = 0; retry < 50 && !acquired; retry += 1) {
-      acquired = await coordination.runExclusive('objects', () =>
-        Promise.resolve(),
-      );
-      if (!acquired) await delay(20);
-    }
-    assert.equal(acquired, true);
-    assert.equal(await files.listParts(key), null);
+    await finished.promise;
+    deletion.mock.restore();
+    assert.equal((await files.listParts(key))?.length, 1);
+    assert.ok(
+      (await coordination.dueArchiveDeletes(new Date())).some(
+        (entry) => entry.key === key,
+      ),
+    );
   },
 );
 
@@ -718,7 +864,11 @@ await test('scheduled cleanup queues unrecorded orphan and expired uploads befor
   );
   await cleanup(now);
   assert.deepEqual(
-    new Set(remove.mock.calls.map((call) => call.arguments[0])),
+    new Set(
+      remove.mock.calls
+        .map((call) => call.arguments[0])
+        .filter((key) => key === orphan || key === expired || key === fresh),
+    ),
     new Set([orphan, expired]),
   );
   assert.equal(await files.listParts(expired), null);
@@ -771,6 +921,56 @@ await test('scheduled cleanup preserves a legacy intake with a recent part and a
     path: { workspaceId, importId },
   });
   assert.equal(responseOf(completed.response).status, 200);
+});
+
+await test('the rollout gate preserves writable inactive uploads and still removes deleted workspace uploads', async (t) => {
+  const removed = await createWorkspace({
+    headers,
+    body: { name: 'Retired during rollout' },
+  });
+  assert.ok(removed.data);
+  const oldPath = await stageArchive(
+    storedArchive([['removed.md', '# Note\n']]),
+    removed.data.workspaceId,
+  );
+  const oldKey = importKey(oldPath.workspaceId, accountId, oldPath.importId);
+  const admin = new pg.Pool({ connectionString: database.migrationUrl });
+  const disabled = openCoordination(database.runtimeUrl);
+  t.after(async () => {
+    await Promise.all([admin.end(), disabled.close()]);
+  });
+  await admin.query('select public.notesapp_erase_workspace($1)', [
+    oldPath.workspaceId,
+  ]);
+
+  const key = importKey(workspaceId, accountId, randomUUID());
+  const now = new Date();
+  const old = new Date(now.getTime() - 27 * 60 * 60_000);
+  const folder = join(
+    storageRoot,
+    'uploads',
+    createHash('sha256').update(key).digest('hex'),
+  );
+  await files.startUpload(key, 1);
+  assert.equal(await files.writePart(key, 1, Readable.from(['x']), 1), true);
+  await fs.utimes(join(folder, 'key'), old, old);
+  await fs.utimes(join(folder, 'part-00001'), old, old);
+  await fs.utimes(folder, old, old);
+  const off = createObjectCleanup(objects, join(storageRoot, 'tmp'), disabled);
+  const on = createObjectCleanup(
+    objects,
+    join(storageRoot, 'tmp'),
+    coordination,
+  );
+  try {
+    await off(now);
+    assert.equal((await files.listParts(key))?.length, 1);
+    assert.equal(await files.listParts(oldKey), null);
+    await on(now);
+    assert.equal(await files.listParts(key), null);
+  } finally {
+    await Promise.all([off.close(), on.close()]);
+  }
 });
 
 await test(
@@ -1172,6 +1372,104 @@ await test('the sweep rechecks parts published by an older server after the acti
   }
 });
 
+for (const recorded of [false, true])
+  await test(`the outbox keeps a legacy part written after retirement when the intake is ${recorded ? 'recorded' : 'unrecorded'}`, async (t) => {
+    const importId = randomUUID();
+    const key = importKey(workspaceId, accountId, importId);
+    const now = new Date();
+    const old = new Date(now.getTime() - 27 * 60 * 60_000);
+    const archive = storedArchive([
+      [`legacy-late-${String(recorded)}.md`, '# Import\n'],
+    ]);
+    const folder = join(
+      storageRoot,
+      'uploads',
+      createHash('sha256').update(key).digest('hex'),
+    );
+    const admin = new pg.Pool({ connectionString: database.migrationUrl });
+    const legacy = await openSession(database.runtimeUrl, accountId);
+    t.after(async () => {
+      await Promise.all([admin.end(), legacy.close()]);
+    });
+    await files.startUpload(key, archive.length);
+    await fs.utimes(join(folder, 'key'), old, old);
+    await fs.utimes(folder, old, old);
+    if (recorded)
+      await admin.query(
+        `insert into public.archive_import_uploads (workspace_id, account_id, import_id, parts)
+         values ($1, $2, $3, '[]')`,
+        [workspaceId, accountId, importId],
+      );
+    const status = () =>
+      admin.query<{ closed: boolean; parts: unknown }>(
+        'select closed, parts from public.archive_import_uploads where workspace_id = $1 and account_id = $2 and import_id = $3',
+        [workspaceId, accountId, importId],
+      );
+    const due = coordination.dueArchiveDeletes.bind(coordination);
+    let wrote = false;
+    t.mock.method(
+      coordination,
+      'dueArchiveDeletes',
+      async (...args: Parameters<typeof due>) => {
+        const entries = await due(...args);
+        if (
+          !wrote &&
+          entries.some(
+            (entry) => entry.key === key && entry.retirementObservedAt,
+          )
+        ) {
+          assert.equal((await status()).rows[0]?.closed, true);
+          assert.ok(
+            !(
+              await legacy.query<{ object_key: string }>(
+                'select object_key from notesapp_due_archive_import_deletes($1)',
+                [args[0]],
+              )
+            ).some((entry) => entry.object_key === key),
+          );
+          assert.equal(
+            await files.writePart(
+              key,
+              1,
+              Readable.from([archive]),
+              archive.length,
+            ),
+            true,
+          );
+          wrote = true;
+        }
+        return entries;
+      },
+    );
+    const cleanup = createObjectCleanup(
+      objects,
+      join(storageRoot, 'tmp'),
+      coordination,
+    );
+    try {
+      await cleanup(now);
+      assert.equal(wrote, true);
+      assert.equal((await files.listParts(key))?.length, 1);
+      if (recorded)
+        assert.deepEqual((await status()).rows, [{ closed: false, parts: [] }]);
+      else {
+        assert.deepEqual((await status()).rows, []);
+        const imported = await completeWorkspaceImport({
+          headers,
+          path: { workspaceId, importId },
+        });
+        assert.equal(
+          responseOf(imported.response).status,
+          200,
+          JSON.stringify(imported.error),
+        );
+      }
+    } finally {
+      await cleanup.close();
+      await files.abortUpload(key);
+    }
+  });
+
 await test('temporary part storage failure allows the same part to be sent again', async (t) => {
   const archive = storedArchive([['part-retry.md', '# Contents\n']]);
   const upload = await start(archive.length);
@@ -1188,6 +1486,26 @@ await test('temporary part storage failure allows the same part to be sent again
   write.mock.restore();
   assert.equal(
     responseOf((await part(importId, 1, archive)).response).status,
+    200,
+  );
+});
+
+await test('a temporary storage room error is a retryable import part response', async (t) => {
+  const started = await start(1);
+  assert.ok(started.data, JSON.stringify(started.error));
+  const { importId } = started.data;
+  const room = t.mock.method(objects, 'room', async () => {
+    throw Object.assign(new Error('Storage room lookup timed out.'), {
+      code: 'ETIMEDOUT',
+    });
+  });
+  const refused = await part(importId, 1, new Uint8Array(1));
+  assert.equal(responseOf(refused.response).status, 503);
+  assert.equal(readProperty(refused.error, 'code'), 'storage_unavailable');
+  assert.ok(refused.response?.headers.has('retry-after'));
+  room.mock.restore();
+  assert.equal(
+    responseOf((await part(importId, 1, new Uint8Array(1))).response).status,
     200,
   );
 });
@@ -2510,12 +2828,24 @@ for (const notes of [0, 1])
     assert.equal(responseOf(failed.response).status, 503);
     assert.ok(failed.response?.headers.has('retry-after'));
     assert.equal(readProperty(failed.error, 'code'), 'storage_unavailable');
-    if (notes > 0)
+    if (notes > 0) {
       assert.match(
         String(readProperty(failed.error, 'detail')),
         /1 of 2 files were saved/,
       );
-    assert.equal(write.mock.callCount(), 1);
+      const failedAgain = await complete();
+      assert.equal(responseOf(failedAgain.response).status, 503);
+      assert.ok(failedAgain.response?.headers.has('retry-after'));
+      assert.equal(
+        readProperty(failedAgain.error, 'code'),
+        'storage_unavailable',
+      );
+      assert.match(
+        String(readProperty(failedAgain.error, 'detail')),
+        /1 of 2 files were saved/,
+      );
+    }
+    assert.equal(write.mock.callCount(), notes + 1);
     assert.equal(await files.size(intake), archive.length);
     write.mock.restore();
     const retried = await complete();

@@ -865,7 +865,9 @@ async function composeApp(
   if (config.disableScheduledAccountRemoval)
     await identity.disableScheduledAccountRemoval();
   // The attempt counters and the job locks that every process shares.
-  const coordination = openCoordination(config.databaseUrl);
+  const coordination = openCoordination(config.databaseUrl, {
+    archiveInactivityCleanup: config.archiveInactivityCleanup,
+  });
   opened.push(() => coordination.close());
   // The content store uses the same runtime role. It opens its own pool,
   // because a content transaction holds the workspace lock for the length of a
@@ -902,6 +904,7 @@ async function composeApp(
     ...databaseProbes(() => content.probeDatabase()),
   ];
   const attachments = openAttachmentStore(config.databaseUrl, objects, {
+    reclaimExpiredArchiveReads: true,
     reportTaskArchiveRecovery: (pending) =>
       logger.emit('archive.backend_recovery', { pending }),
   });
@@ -1398,14 +1401,19 @@ async function composeApp(
       async () => {
         cleanupStopped = true;
         clearInterval(cleanupTimer);
-        await cleanupObjects.close();
-        await cleanupRunning;
-        // Stop the streams while the stores that they release still run.
-        await gateway.close();
-        await liveCluster.close();
-        await stopNotifications();
-        await stopNotificationHealth();
-        await notificationWork.close();
+        await Promise.all([
+          (async () => {
+            await cleanupObjects.close();
+            await cleanupRunning;
+          })(),
+          (async () => {
+            await gateway.close();
+            await liveCluster.close();
+            await stopNotifications();
+            await stopNotificationHealth();
+            await notificationWork.close();
+          })(),
+        ]);
         await auth.close();
         await authPool.end();
         await attachments.close();

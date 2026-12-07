@@ -133,17 +133,18 @@ its note, and an import that arrives in parts in the storage directory. To use
 an S3 compatible store instead, add `docker/compose.s3.yaml` to `COMPOSE_FILE`,
 then set these values. See [Object storage](operations.md#object-storage).
 
-| Setting                              | What it does                                                                                                                              |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `NOTESAPP_OBJECT_STORE`              | `filesystem`, the default, keeps everything in the storage directory. `s3` uses an S3 compatible store. `docker/compose.s3.yaml` sets it. |
-| `NOTESAPP_S3_BUCKET`                 | The bucket of the store.                                                                                                                  |
-| `NOTESAPP_S3_REGION`                 | The region of the bucket, for example `auto` for Cloudflare R2 or `us-east-1` for AWS.                                                    |
-| `NOTESAPP_S3_ENDPOINT`               | The address of the store, for example of R2 or of a MinIO server. Empty uses AWS itself.                                                  |
-| `NOTESAPP_S3_ACCESS_KEY_ID`          | The access key ID, on a platform that mounts no file. Compose reads it from the `s3_access_key_id` file.                                  |
-| `NOTESAPP_S3_ACCESS_KEY_ID_FILE`     | The file that holds the access key ID. Compose sets it.                                                                                   |
-| `NOTESAPP_S3_SECRET_ACCESS_KEY`      | The secret access key, on a platform that mounts no file. Compose reads it from the `s3_secret_access_key` file.                          |
-| `NOTESAPP_S3_SECRET_ACCESS_KEY_FILE` | The file that holds the secret access key. Compose sets it.                                                                               |
-| `NOTESAPP_ARCHIVE_INTAKE_V2`         | `on` enables the new import retry behavior and is the default. `off` keeps import completion compatible with older replicas.              |
+| Setting                               | What it does                                                                                                                              |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `NOTESAPP_OBJECT_STORE`               | `filesystem`, the default, keeps everything in the storage directory. `s3` uses an S3 compatible store. `docker/compose.s3.yaml` sets it. |
+| `NOTESAPP_S3_BUCKET`                  | The bucket of the store.                                                                                                                  |
+| `NOTESAPP_S3_REGION`                  | The region of the bucket, for example `auto` for Cloudflare R2 or `us-east-1` for AWS.                                                    |
+| `NOTESAPP_S3_ENDPOINT`                | The address of the store, for example of R2 or of a MinIO server. Empty uses AWS itself.                                                  |
+| `NOTESAPP_S3_ACCESS_KEY_ID`           | The access key ID, on a platform that mounts no file. Compose reads it from the `s3_access_key_id` file.                                  |
+| `NOTESAPP_S3_ACCESS_KEY_ID_FILE`      | The file that holds the access key ID. Compose sets it.                                                                                   |
+| `NOTESAPP_S3_SECRET_ACCESS_KEY`       | The secret access key, on a platform that mounts no file. Compose reads it from the `s3_secret_access_key` file.                          |
+| `NOTESAPP_S3_SECRET_ACCESS_KEY_FILE`  | The file that holds the secret access key. Compose sets it.                                                                               |
+| `NOTESAPP_ARCHIVE_INTAKE_V2`          | `on` enables the new import retry behavior and is the default. `off` keeps import completion compatible with older replicas.              |
+| `NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP` | `on` reclaims inactive archive uploads. Keep the default `off` until all replicas run the release that includes migration `0071`.         |
 
 For a multi-replica rollout to schema 71, set `NOTESAPP_ARCHIVE_INTAKE_V2`
 to `off` on each new replica. Set it to `on` after all replicas run the new

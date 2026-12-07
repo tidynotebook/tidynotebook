@@ -11,7 +11,10 @@
 import {
   cancelArchiveQuery,
   createTaskArchiveRecovery,
+  holdArchiveRead,
   openTaskArchive,
+  stopArchiveBackend,
+  unlockArchiveRead,
   type ArchiveBackend,
   type TaskArchive,
 } from './task-archive.ts';
@@ -62,6 +65,7 @@ export type AttachmentStore = {
     actor: Actor,
     workspaceId: string,
     signal: AbortSignal,
+    readFence?: ArchiveJobFence,
   ): Promise<Result<void>>;
   taskArchive(
     actor: Actor,
@@ -96,6 +100,7 @@ export type AttachmentStore = {
     limit: number,
     order?: 'path' | 'id',
     signal?: AbortSignal,
+    readFence?: ArchiveJobFence,
   ): Promise<readonly ArchivePlanRow[]>;
 
   /** Reads the Markdown of a batch of immutable revisions from an export plan. */
@@ -104,6 +109,7 @@ export type AttachmentStore = {
     workspaceId: string,
     revisionIds: readonly string[],
     signal?: AbortSignal,
+    readFence?: ArchiveJobFence,
   ): Promise<ReadonlyMap<string, string>>;
 
   /**
@@ -149,6 +155,7 @@ export type AttachmentStore = {
     workspaceId: string,
     revisionId: string,
     signal?: AbortSignal,
+    readFence?: ArchiveJobFence,
   ): Promise<AttachmentBytes | null>;
 
   /**
@@ -229,6 +236,7 @@ export type AttachmentStoreOptions = {
   readonly poolSize?: number;
   readonly statementTimeoutMs?: number;
   readonly reportTaskArchiveRecovery?: (pending: number) => void;
+  readonly reclaimExpiredArchiveReads?: boolean;
   /**
    * Runs inside the locked reclaim transaction, after the object was claimed
    * and before its bytes are deleted.
@@ -285,6 +293,7 @@ export function openAttachmentStore(
   const taskArchiveRecovery = createTaskArchiveRecovery(
     archiveControl,
     options.reportTaskArchiveRecovery,
+    options.reclaimExpiredArchiveReads,
   );
 
   /**
@@ -408,10 +417,11 @@ export function openAttachmentStore(
     options: {
       readonly readOnly?: true;
       readonly archiveFence?: ArchiveJobFence | undefined;
+      readonly readFence?: ArchiveJobFence | undefined;
       readonly signal?: AbortSignal | undefined;
     } = {},
   ): Promise<T> {
-    const { signal } = options;
+    const { signal, readFence } = options;
     signal?.throwIfAborted();
     let client: pg.PoolClient;
     try {
@@ -421,27 +431,25 @@ export function openAttachmentStore(
     }
     let cancel: Disposable | undefined;
     let cancelling: Promise<void> | undefined;
-    try {
-      signal?.throwIfAborted();
-      if (signal) {
-        const {
-          rows: [backend],
-        } = await client.query<ArchiveBackend>(
-          'select pid, backend_start::text as started from pg_stat_activity where pid = pg_backend_pid()',
-        );
-        signal.throwIfAborted();
-        if (backend === undefined)
-          throw new Error('The export backend has no activity row.');
-        cancel = addAbortListener(signal, () => {
-          // If the control connection fails, the query still has a database deadline.
-          cancelling = cancelArchiveQuery(archiveControl, backend).catch(
-            () => undefined,
-          );
-        });
-      }
+    let pending: Promise<void> | undefined;
+    let backend: ArchiveBackend | undefined;
+    let held = false;
+    const stop = (registered: ArchiveBackend) =>
+      (cancelling ??= stopArchiveBackend(
+        archiveControl,
+        registered,
+        () => client.end(),
+        pending,
+        taskArchiveRecovery.start,
+      ));
+    async function transact(): Promise<T> {
       signal?.throwIfAborted();
       await client.query(options.readOnly ? 'begin read only' : 'begin');
       signal?.throwIfAborted();
+      if (readFence) {
+        held = true;
+        await holdArchiveRead(client, readFence, actor.accountId);
+      }
       if (options.archiveFence)
         await assertArchiveJobFence(
           client,
@@ -465,35 +473,76 @@ export function openAttachmentStore(
         'select id from workspaces where id = $1',
         [workspaceId],
       );
-      if (seen.rowCount === 0) {
-        throw new WorkspaceUnavailableError(workspaceId);
-      }
+      if (seen.rowCount === 0) throw new WorkspaceUnavailableError(workspaceId);
       signal?.throwIfAborted();
       const result = await action(client);
       signal?.throwIfAborted();
       await client.query('commit');
+      if (readFence) {
+        signal?.throwIfAborted();
+        await unlockArchiveRead(client, readFence);
+        held = false;
+      }
       return result;
+    }
+    try {
+      signal?.throwIfAborted();
+      if (signal || readFence) {
+        const {
+          rows: [registered],
+        } = await client.query<ArchiveBackend>(
+          'select pid, backend_start::text as started from pg_stat_activity where pid = pg_backend_pid()',
+        );
+        signal?.throwIfAborted();
+        if (registered === undefined)
+          throw new Error('The export backend has no activity row.');
+        backend = registered;
+        if (signal)
+          cancel = addAbortListener(signal, () => {
+            if (held) {
+              void stop(registered).catch(() => undefined);
+              return;
+            }
+            // If the control connection fails, the query still has a database deadline.
+            cancelling = cancelArchiveQuery(archiveControl, registered).catch(
+              () => undefined,
+            );
+          });
+      }
+      const work = transact();
+      if (readFence)
+        pending = work.then(
+          () => undefined,
+          () => undefined,
+        );
+      return await work;
     } catch (err: unknown) {
-      await cancelling;
-      try {
-        await client.query('rollback');
-      } catch {
-        // Rollback failure is ignored after an error.
+      if (held && backend) await stop(backend);
+      else {
+        await cancelling;
+        try {
+          await client.query('rollback');
+        } catch {
+          // Rollback failure is ignored after an error.
+        }
       }
       signal?.throwIfAborted();
       const failure = operational(err);
       throw failure.kind === 'unavailable' ? failure : err;
     } finally {
       cancel?.[Symbol.dispose]();
-      await cancelling;
-      client.release(signal?.aborted);
+      try {
+        await cancelling;
+      } finally {
+        client.release(held || signal?.aborted);
+      }
     }
   }
 
   return {
     objects,
 
-    permitArchiveRead(actor, workspaceId, signal) {
+    permitArchiveRead(actor, workspaceId, signal, readFence) {
       return withClient(
         actor,
         workspaceId,
@@ -503,7 +552,7 @@ export function openAttachmentStore(
             actor,
             workspaceId,
           ),
-        { readOnly: true, signal },
+        { readOnly: true, signal, readFence },
       );
     },
 
@@ -699,6 +748,7 @@ export function openAttachmentStore(
       limit,
       order = 'path',
       signal,
+      readFence,
     ) {
       return withClient(
         actor,
@@ -740,17 +790,18 @@ export function openAttachmentStore(
             updatedAt: row.updated_at,
           }));
         },
-        { readOnly: true, signal },
+        { readOnly: true, signal, readFence },
       );
     },
 
-    async readArchiveNotes(actor, workspaceId, revisionIds, signal) {
+    async readArchiveNotes(actor, workspaceId, revisionIds, signal, readFence) {
       if (revisionIds.length === 0) return new Map();
       return withClient(
         actor,
         workspaceId,
         async (client) => {
           await setQueryWorkload(client, 'bulkRead');
+          signal?.throwIfAborted();
           const result = await client.query<{ id: string; markdown: string }>(
             `SELECT r.id, c.markdown
            FROM revisions r
@@ -762,7 +813,7 @@ export function openAttachmentStore(
           );
           return new Map(result.rows.map((row) => [row.id, row.markdown]));
         },
-        { readOnly: true, signal },
+        { readOnly: true, signal, readFence },
       );
     },
 
@@ -793,12 +844,13 @@ export function openAttachmentStore(
       workspaceId,
       revisionId,
       signal,
+      readFence,
     ): Promise<AttachmentBytes | null> {
       const revision = await withClient(
         actor,
         workspaceId,
         (client) => revisionMetadata(client, workspaceId, revisionId),
-        { readOnly: true, signal },
+        { readOnly: true, signal, readFence },
       );
       const bytes = await openRevisionBytes(workspaceId, revision, signal);
       if (bytes === null) return null;
@@ -817,7 +869,7 @@ export function openAttachmentStore(
           actor,
           workspaceId,
           (client) => revisionMetadata(client, workspaceId, revisionId),
-          { readOnly: true, signal },
+          { readOnly: true, signal, readFence },
         );
         if (current?.digest !== bytes.digest) return null;
         signal?.throwIfAborted();

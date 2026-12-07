@@ -126,10 +126,57 @@ async function terminateCursor(
 export function createTaskArchiveRecovery(
   pool: pg.Pool,
   reportPending?: (pending: number) => void,
+  reclaimExpired = false,
 ): { readonly start: StartRecovery; readonly close: () => Promise<void> } {
   const controller = new AbortController();
   const { signal } = controller;
   const pending = new Set<Promise<void>>();
+  let sweep: Promise<void> | undefined;
+  // PostgreSQL keeps the reservation and the reader's session lock if Core stops first.
+  const expiredReaders = `from public.notesapp_expired_archive_readers() reader
+    join pg_stat_activity activity on activity.pid = reader.pid`;
+  async function stopExpiredReaders(): Promise<void> {
+    const { rows } = await pool.query<ArchiveBackend & { id: string }>(
+      `select reader.id, reader.pid, activity.backend_start::text as started ${expiredReaders}
+        where activity.backend_start is not null`,
+    );
+    for (const { id, pid, started } of rows) {
+      if (signal.aborted) return;
+      const target = `${expiredReaders} where reader.id = $1 and reader.pid = $2
+        and activity.backend_start = $3::timestamptz`;
+      const values = [id, pid, started];
+      try {
+        await pool.query(
+          `select pg_cancel_backend(reader.pid) ${target}`,
+          values,
+        );
+        if (signal.aborted) return;
+        await pool.query(
+          `select pg_terminate_backend(reader.pid, 500) ${target}`,
+          values,
+        );
+        if (signal.aborted) return;
+        // This can remove the row only after every reader releases its session lock.
+        await pool.query('select public.notesapp_release_archive_job($1)', [
+          id,
+        ]);
+      } catch {
+        // PostgreSQL retains the reservation and its lock for the next pass.
+      }
+    }
+  }
+  const runSweep = () => {
+    if (signal.aborted || sweep) return;
+    sweep = stopExpiredReaders()
+      .catch(() => undefined)
+      .finally(() => {
+        sweep = undefined;
+      });
+  };
+  const sweepTimer = reclaimExpired
+    ? setInterval(runSweep, 5_000).unref()
+    : undefined;
+  if (reclaimExpired) runSweep();
 
   async function recover(
     backend: ArchiveBackend,
@@ -174,16 +221,18 @@ export function createTaskArchiveRecovery(
     },
     async close() {
       controller.abort();
-      await Promise.allSettled(pending);
+      clearInterval(sweepTimer);
+      await Promise.allSettled([sweep, ...pending]);
     },
   };
 }
 
-async function stopCursor(
+export async function stopArchiveBackend(
   pool: pg.Pool,
   backend: ArchiveBackend,
   disconnect: () => Promise<void>,
   pending?: Promise<void>,
+  recover?: StartRecovery,
 ): Promise<void> {
   const abort = new AbortController();
   let timer: NodeJS.Timeout | undefined;
@@ -200,11 +249,37 @@ async function stopCursor(
       }),
     ]);
   } catch {
-    throw new ArchiveBackendUnconfirmedError();
+    throw new ArchiveBackendUnconfirmedError(
+      recover && ((reservation) => recover(backend, reservation)),
+    );
   } finally {
     clearTimeout(timer);
     void close().catch(() => undefined);
   }
+}
+
+export async function holdArchiveRead(
+  client: pg.PoolClient,
+  fence: ArchiveJobFence,
+  accountId: string,
+): Promise<void> {
+  const { rows } = await client.query<{ held: boolean }>(
+    'select public.notesapp_hold_task_archive_job($1, $2) as held',
+    [fence.id, accountId],
+  );
+  if (rows[0]?.held !== true) fence.lost();
+}
+
+export async function unlockArchiveRead(
+  client: pg.PoolClient,
+  fence: ArchiveJobFence,
+): Promise<void> {
+  const { rows } = await client.query<{ released: boolean }>(
+    'select public.notesapp_unlock_task_archive_job($1) as released',
+    [fence.id],
+  );
+  if (rows[0]?.released !== true)
+    throw new Error('The export did not release its reservation lock.');
 }
 
 /** Commit freezes the cursor rows and releases their database snapshot before a download waits on its reader. */
@@ -243,19 +318,13 @@ export async function openTaskArchive(
     (stopping ??=
       backend === undefined
         ? disconnect().catch(() => undefined)
-        : stopRegisteredBackend(backend, disconnect));
-  async function stopRegisteredBackend(
-    backend: ArchiveBackend,
-    disconnect: () => Promise<void>,
-  ): Promise<void> {
-    try {
-      await stopCursor(controlPool, backend, disconnect, pending);
-    } catch {
-      throw new ArchiveBackendUnconfirmedError(
-        recover && ((reservation) => recover(backend, reservation)),
-      );
-    }
-  }
+        : stopArchiveBackend(
+            controlPool,
+            backend,
+            disconnect,
+            pending,
+            recover,
+          ));
   const cancel =
     signal &&
     addAbortListener(signal, () => {
@@ -299,11 +368,8 @@ export async function openTaskArchive(
       throw new Error('The export backend has no activity row.');
     if (fence !== undefined) {
       fenced = true;
-      const job = await query<{ held: boolean }>(
-        'select public.notesapp_hold_task_archive_job($1, $2) as held',
-        [fence.id, actor.accountId],
-      );
-      if (job.rows[0]?.held !== true) fence.lost();
+      signal?.throwIfAborted();
+      await holdArchiveRead(client, fence, actor.accountId);
     }
     await query(
       `declare export_tasks scroll cursor with hold for
@@ -343,14 +409,8 @@ export async function openTaskArchive(
       await query('close export_tasks');
       await restoreQueryWorkload(client, originalTimeout, false);
       if (fence !== undefined) {
-        const unlocked = await query<{ released: boolean }>(
-          'select public.notesapp_unlock_task_archive_job($1) as released',
-          [fence.id],
-        );
-        if (unlocked.rows[0]?.released !== true)
-          throw new Error(
-            'The task export did not release its reservation lock.',
-          );
+        signal?.throwIfAborted();
+        await unlockArchiveRead(client, fence);
       }
     } catch (error) {
       failed = true;

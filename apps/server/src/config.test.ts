@@ -1488,3 +1488,23 @@ await test('hosted plan display requires a portal and defaults to off', () => {
     /hosted plan display needs NOTESAPP_ACCOUNT_PORTAL_URL/,
   );
 });
+await test('archive inactivity cleanup requires its own rollout setting', () => {
+  assert.equal(loadServerConfig(valid).archiveInactivityCleanup, false);
+  assert.equal(
+    loadServerConfig(environment({ NOTESAPP_ARCHIVE_INTAKE_V2: 'on' }))
+      .archiveInactivityCleanup,
+    false,
+  );
+  assert.equal(
+    loadServerConfig(environment({ NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP: 'on' }))
+      .archiveInactivityCleanup,
+    true,
+  );
+  assert.throws(
+    () =>
+      loadServerConfig(
+        environment({ NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP: 'auto' }),
+      ),
+    /NOTESAPP_ARCHIVE_INACTIVITY_CLEANUP/,
+  );
+});
