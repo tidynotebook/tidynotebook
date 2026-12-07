@@ -1178,6 +1178,8 @@ async function composeApp(
           useChallenge: (digest, expiresAt) =>
             identity.useChallenge(digest, expiresAt),
           breached: auth.breached,
+          serialize: (key, run) =>
+            coordination.runRegistrationSerialized(key, run),
           clock: () => new Date(),
         },
       }),
