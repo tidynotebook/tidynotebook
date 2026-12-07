@@ -122,6 +122,7 @@ import {
 } from '../../lib/sessions.ts';
 import {
   downloadAll,
+  ImportCancellationPendingError,
   importAll,
   ReplacementImportError,
   ResumableImportError,
@@ -714,7 +715,13 @@ function settingsFocusShown(element: HTMLElement): boolean {
 
 /** The Settings modal over the current page. */
 export type SettingsImportOutcome = {
-  readonly retry: (() => ReturnType<typeof importAll>) | null;
+  readonly retry:
+    | {
+        readonly kind: 'import';
+        readonly run: () => ReturnType<typeof importAll>;
+      }
+    | { readonly kind: 'cancel'; readonly run: () => Promise<void> }
+    | null;
   readonly notice: string;
   readonly error: string;
 };
@@ -782,27 +789,36 @@ export function SettingsModal({
   const importInput = useRef<HTMLInputElement | null>(null);
   const requestSync = useRequestSync();
   function runImport(
-    run: () => ReturnType<typeof importAll>,
+    run: () => Promise<Awaited<ReturnType<typeof importAll>> | void>,
     previousRetry: SettingsImportOutcome['retry'] = null,
   ): void {
     onImport(async () => {
       try {
         const result = await run();
-        requestSync();
+        if (result !== undefined) requestSync();
         return {
           retry: null,
-          notice: importResultSentence(result),
+          notice:
+            result === undefined
+              ? 'The ZIP upload was cancelled.'
+              : importResultSentence(result),
           error: '',
         };
       } catch (failure) {
         return {
           retry:
-            failure instanceof ResumableImportError
-              ? (failure.retry ??
-                (() => resumeImport(workspaceId, failure.importId)))
-              : failure instanceof ReplacementImportError
-                ? previousRetry
-                : null,
+            failure instanceof ImportCancellationPendingError
+              ? { kind: 'cancel', run: failure.retryCancellation }
+              : failure instanceof ResumableImportError
+                ? {
+                    kind: 'import',
+                    run:
+                      failure.retry ??
+                      (() => resumeImport(workspaceId, failure.importId)),
+                  }
+                : failure instanceof ReplacementImportError
+                  ? previousRetry
+                  : null,
           notice: '',
           error: transferFailureMessage(failure),
         };
@@ -1090,16 +1106,26 @@ export function SettingsModal({
           />
         ) : null}
         <SettingActionRow
-          label="Import workspace…"
-          actionLabel={retry ? 'Retry import' : 'Import'}
+          label={
+            retry?.kind === 'cancel' ? 'Cancel ZIP upload' : 'Import workspace…'
+          }
+          actionLabel={
+            retry?.kind === 'cancel'
+              ? 'Retry cancellation'
+              : retry
+                ? 'Retry import'
+                : 'Import'
+          }
           help={
-            retry
-              ? 'Continue the current upload.'
-              : 'A zip of Markdown files and images. Paths and links are kept.'
+            retry?.kind === 'cancel'
+              ? 'Remove the saved parts of the refused upload.'
+              : retry
+                ? 'Continue the current upload.'
+                : 'A zip of Markdown files and images. Paths and links are kept.'
           }
           disabled={importing}
           onClick={() => {
-            if (retry) runImport(retry);
+            if (retry) runImport(retry.run);
             else importInput.current?.click();
           }}
         />

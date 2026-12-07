@@ -519,15 +519,33 @@ export class ReplacementImportError extends Error {
   }
 }
 
+export class ImportCancellationPendingError extends Error {
+  readonly retryCancellation: () => Promise<void>;
+
+  constructor(refusal: Error, retryCancellation: () => Promise<void>) {
+    super(
+      `${refusal.message} Cancellation is pending. Retry cancellation to remove the saved parts.`,
+      { cause: refusal },
+    );
+    this.name = 'ImportCancellationPendingError';
+    this.retryCancellation = retryCancellation;
+  }
+}
+
 async function discardImport(
   workspaceId: string,
   importId: string,
+  refusal: Error,
 ): Promise<void> {
-  await sendImportWithRetries(
+  const answer = await sendImportWithRetries(
     'delete',
     () => abortWorkspaceImport({ path: { workspaceId, importId } }),
     [1_000],
   );
+  if (importResponse('delete', answer).action !== 'clear-retry')
+    throw new ImportCancellationPendingError(refusal, () =>
+      discardImport(workspaceId, importId, refusal),
+    );
 }
 
 /** Retries completion with the upload that already holds the ZIP. */
@@ -547,8 +565,10 @@ export async function resumeImport(
         importId,
         importRefusalMessage(answer.error),
       );
-    if (action === 'delete') await discardImport(workspaceId, importId);
-    throw refuseImport(answer.error);
+    const refusal = refuseImport(answer.error);
+    if (action === 'delete')
+      await discardImport(workspaceId, importId, refusal);
+    throw refusal;
   }
   return answer.data;
 }
@@ -600,8 +620,10 @@ export async function importAll(
           'The ZIP upload stopped. Retry the import to continue the upload.',
           () => sendFrom(part.partNumber),
         );
-      if (action === 'delete') await discardImport(workspaceId, importId);
-      throw refuseImport(sent.error);
+      const refusal = refuseImport(sent.error);
+      if (action === 'delete')
+        await discardImport(workspaceId, importId, refusal);
+      throw refusal;
     }
     return resumeImport(workspaceId, importId);
   }

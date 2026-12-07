@@ -8,6 +8,7 @@ import {
   downloadRefusalMessage,
   exportCheckCause,
   exportCheckMessage,
+  ImportCancellationPendingError,
   importAll,
   importRefusalMessage,
   importResponse,
@@ -223,6 +224,47 @@ for (const [step, closed] of [
     assert.ok(deletes[0]?.endsWith(`/imports/${importId}`));
     if (!closed) assert.equal(deletes[0], deletes[1]);
   });
+
+await test('a refused upload keeps cancellation available after both DELETE attempts are busy', async (t) => {
+  configureClient('https://notes.invalid', undefined);
+  const workspaceId = '10000000-0000-4000-8000-000000000000';
+  const importId = '20000000-0000-4000-8000-000000000000';
+  const deletes: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    if (request.method === 'POST')
+      return Response.json({ importId, partBytes: 1 }, { status: 201 });
+    if (request.url.endsWith('/parts/1'))
+      return Response.json({ partNumber: 1, size: 1 });
+    if (request.url.endsWith('/parts/2'))
+      return Response.json(
+        { status: 413, code: 'payload_too_large', requestId: 'part-refused' },
+        { status: 413 },
+      );
+    assert.equal(request.method, 'DELETE');
+    deletes.push(request.url);
+    if (deletes.length > 2) return Response.json({ removed: true });
+    return Response.json(
+      { status: 429, code: 'archive_job_running', requestId: 'cancel-busy' },
+      { status: 429, headers: { 'retry-after': '0' } },
+    );
+  });
+  const failure: unknown = await importAll(
+    workspaceId,
+    new File(['ab'], 'archive.zip'),
+  ).then(
+    () => assert.fail('The refused part must stop the upload.'),
+    (error: unknown) => error,
+  );
+  assert.equal(deletes.length, 2);
+  assert.ok(failure instanceof ImportCancellationPendingError);
+  await failure.retryCancellation();
+  assert.deepEqual(
+    deletes,
+    Array(3).fill(
+      `https://notes.invalid/api/workspaces/${workspaceId}/imports/${importId}`,
+    ),
+  );
+});
 
 await test('a terminal completion refusal deletes a staged upload', async (t) => {
   configureClient('https://notes.invalid', undefined);
