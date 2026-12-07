@@ -1683,6 +1683,13 @@ export const accountPreferences = pgTable('account_preferences', {
   themeFamily: text('theme_family').notNull().default('default'),
   spellCheck: boolean('spell_check').notNull().default(true),
   usageAnalytics: boolean('usage_analytics').notNull().default(true),
+  /**
+   * When the account last turned analytics on, or null when it allowed it
+   * from its start. A trigger of migration 0077 sets it.
+   */
+  usageAnalyticsSince: timestamp('usage_analytics_since', {
+    withTimezone: true,
+  }),
   updatedAt: timestamp('updated_at', { withTimezone: true })
     .notNull()
     .defaultNow(),

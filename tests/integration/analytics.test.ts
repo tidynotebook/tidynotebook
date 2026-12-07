@@ -110,7 +110,8 @@ const analytics = createAnalyticsRecorder({
       return Promise.resolve();
     },
   },
-  allowed: (accountIds) => identity.usageAnalyticsAllowedAccounts(accountIds),
+  allowed: (accountIds, read) =>
+    identity.usageAnalyticsAllowedAccounts(accountIds, read),
   logger: quiet,
   flushIntervalMs: 60_000,
 });
@@ -223,24 +224,34 @@ await test('an account that turns analytics off sends nothing', async () => {
   assert.equal(await identity.usageAnalyticsAllowed(accountId), false);
   assert.deepEqual(
     await identity.usageAnalyticsAllowedAccounts([accountId]),
-    new Set(),
+    new Map(),
   );
   await ingestClientBatch({
     headers,
     body: { kind: 'analytics', events: [search()] },
   });
-  await analytics.flush();
-  assert.deepEqual(sent, []);
+  // The account turns analytics on again before the flush. The event of
+  // the period without consent still sends nothing.
   await updatePreferences({ headers, body: { usageAnalytics: true } });
   assert.equal(await identity.usageAnalyticsAllowed(accountId), true);
+  const since = (await identity.usageAnalyticsAllowedAccounts([accountId])).get(
+    accountId,
+  );
+  assert.equal(typeof since, 'number');
+  await analytics.flush();
+  assert.deepEqual(sent, []);
 });
 
 await test('an unknown account allows nothing', async () => {
   const unknown = '00000000-0000-4000-8000-0000000000ff';
   assert.equal(await identity.usageAnalyticsAllowed(unknown), false);
   assert.deepEqual(
-    await identity.usageAnalyticsAllowedAccounts([accountId, unknown]),
-    new Set([accountId]),
+    [
+      ...(
+        await identity.usageAnalyticsAllowedAccounts([accountId, unknown])
+      ).keys(),
+    ],
+    [accountId],
   );
 });
 

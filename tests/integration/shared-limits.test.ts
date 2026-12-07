@@ -137,6 +137,17 @@ await test('admissions from two processes at the same time admit the maximum', a
         await right.readAttempt(`admit-address-${String(index)}`, 60_000)
       ).current;
     assert.equal(counted, 5);
+    // A refused admission leaves no row, not even one with a zero count.
+    const session = await openSession(database.migrationUrl);
+    try {
+      const rows = await session.query<{ key: string; count: number }>(
+        `select key, count from attempt_counters where key like 'admit-address-%'`,
+      );
+      assert.equal(rows.length, 5);
+      assert.ok(rows.every((row) => row.count === 1));
+    } finally {
+      await session.close();
+    }
     // A full key refuses without a write, so its row keeps its count.
     const before = await left.readAttempt('admit-account', 60_000);
     assert.equal(
