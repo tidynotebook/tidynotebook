@@ -6,6 +6,7 @@ import {
   addRequestLogContext,
   attachLogContext,
   currentLogContext,
+  logRequestId,
   requestLogContext,
   routeGroupOf,
   setProcessLogContext,
@@ -42,7 +43,7 @@ await test('a record in a request gets the request context without a bind', asyn
   const memory = createMemorySink();
   const logger = createLogger(memory.sink, { ambient: currentLogContext });
   setProcessLogContext({ release: 'abc123', environment: 'staging' });
-  const app = Fastify({ genReqId: () => 'request-7' });
+  const app = Fastify({ genReqId: () => '7d0c4d4e-9b1a-4f7e-8c2d-2b4a6f0e1c37' });
   attachLogContext(app);
   app.addHook('preHandler', async (request) => {
     addRequestLogContext(request, {
@@ -73,7 +74,7 @@ await test('a record in a request gets the request context without a bind', asyn
     ),
   );
   assert.deepEqual(context, {
-    requestId: 'request-7',
+    requestId: '7d0c4d4e-9b1a-4f7e-8c2d-2b4a6f0e1c37',
     accountId: 'account-1',
     workspaceId: 'ws-9',
     routeGroup: 'api_read',
@@ -84,7 +85,7 @@ await test('a record in a request gets the request context without a bind', asyn
   assert.deepEqual(afterResponse, {
     release: 'abc123',
     environment: 'staging',
-    requestId: 'request-7',
+    requestId: '7d0c4d4e-9b1a-4f7e-8c2d-2b4a6f0e1c37',
     routeGroup: 'api_read',
     workspaceId: 'ws-9',
     accountId: 'account-1',
@@ -103,4 +104,12 @@ await test('a job runs in a context of its own', async () => {
   assert.equal(memory.records[0]?.['jobName'], 'sync');
   assert.equal(memory.records[0]?.['clientKind'], 'job');
   assert.equal('jobName' in (memory.records[1] ?? {}), false);
+});
+
+await test('a record keeps a request id of the UUID form only', () => {
+  const uuid = '7D0C4D4E-9B1A-4F7E-8C2D-2B4A6F0E1C37';
+  assert.equal(logRequestId(uuid), uuid.toLowerCase());
+  const replaced = logRequestId('my.secret.diary');
+  assert.match(replaced, /^[0-9a-f-]{36}$/);
+  assert.notEqual(replaced, 'my.secret.diary');
 });
